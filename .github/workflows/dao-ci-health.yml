@@ -1,0 +1,43 @@
+name: DAO CI health diagnostic
+
+# Diagnostic complementaire, en lecture seule et sans secrets DEV.
+# Le resultat d'un workflow en panne ne devient jamais un PASS applicatif.
+on:
+  workflow_run:
+    workflows:
+      - "DAO CI and DEV deploy"
+      - "DAO DEV recette navigateur"
+      - "DAO Projects Sync"
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dao-ci-health-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  classify:
+    # No extra hosted runner for healthy or intentionally cancelled runs.
+    if: >-
+      ${{ github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch run diagnostics without loading environment secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$SOURCE_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_ID" > "$RUNNER_TEMP/dao-ci-source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_ID/jobs?per_page=100" > "$RUNNER_TEMP/dao-ci-source-jobs.json"
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Classify failure family and publish evidence
+        run: node scripts/classify-actions-run.mjs "$RUNNER_TEMP/dao-ci-source-run.json" "$RUNNER_TEMP/dao-ci-source-jobs.json"
