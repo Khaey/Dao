@@ -3,8 +3,15 @@ name: DAO DEV recette navigateur
 # Recette Playwright sur le DEV partage (https://dao-dev.logiclab.fr).
 # Utilisation des comptes de recette reservee a refs/heads/main.
 # Les branches PR passent les trois gates CI jetables sans secrets DEV.
-# Lancement manuel sur main ou appel depuis un autre workflow sur main avec `secrets: inherit`. Methode : docs/e2e-environments.md, section « Recette DEV dans GitHub Actions ».
+# Auto après deploy-dev SUCCESS (workflow_run) + lancement manuel main / workflow_call. Methode : docs/e2e-environments.md, section « Recette DEV dans GitHub Actions ».
 on:
+  # Launch a trusted, read-only smoke after CI has deployed the exact main SHA.
+  # The workflow_run context has access to environment secrets: validate the
+  # originating run AND the deploy-dev job before starting the secret-bearing job.
+  workflow_run:
+    workflows: ["DAO CI and DEV deploy"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       specs:
@@ -31,23 +38,87 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   branch-main-check:
-    name: Branche main obligatoire (sans secrets)
+    name: Vérifier la provenance et le SHA (sans secrets)
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      should_run: ${{ steps.guard.outputs.should_run }}
+      expected_sha: ${{ steps.guard.outputs.expected_sha }}
+      source_run_id: ${{ steps.guard.outputs.source_run_id }}
+      mode: ${{ steps.guard.outputs.mode }}
     steps:
-      - name: Refuser les branches de travail pour la recette partagee
+      - name: Contrôler main, CI, déploiement et absence de course
+        id: guard
+        shell: bash
         env:
-          WORKFLOW_REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_KIND: ${{ github.event_name }}
+          SOURCE_EVENT: ${{ github.event.workflow_run.event }}
+          SOURCE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          SOURCE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SOURCE_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          if [ "$WORKFLOW_REF" != "refs/heads/main" ]; then
-            echo "::error::Recette DEV avec comptes partages reservee a main. Les PR doivent utiliser les trois gates CI jetables."
-            exit 1
+          set -Eeuo pipefail
+          echo "should_run=false" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "SKIP: lancement hors main (aucun secret chargé)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          current_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$EVENT_KIND" = "workflow_run" ]; then
+            if [ "$SOURCE_EVENT" != push ] || [ "$SOURCE_CONCLUSION" != success ] ||
+               [ "$SOURCE_BRANCH" != main ] || [ "$SOURCE_REPO" != "$GITHUB_REPOSITORY" ]; then
+              echo "SKIP: origine non autorisée ou CI non verte" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$SOURCE_SHA" != "$current_sha" ]; then
+              echo "SKIP: livraison obsolète, main a avancé (ne pas tester une autre version)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            deploy_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "deploy-dev") | .conclusion' | tail -n 1)"
+            if [ "$deploy_status" != success ]; then
+              echo "::error::Le run source n'atteste pas un deploy-dev réussi"
+              exit 1
+            fi
+            expected_sha="$SOURCE_SHA"
+            mode=auto
+            source_run_id="$SOURCE_RUN_ID"
+          elif [ "$EVENT_KIND" = workflow_dispatch ] || [ "$EVENT_KIND" = push ]; then
+            if [ "$GITHUB_SHA" != "$current_sha" ]; then
+              echo "SKIP: SHA de recette différent du main courant" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            expected_sha="$current_sha"
+            mode=manual
+            source_run_id=""
+          else
+            echo "SKIP: événement non autorisé" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "should_run=true"
+            echo "expected_sha=$expected_sha"
+            echo "source_run_id=$source_run_id"
+            echo "mode=$mode"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Recette DEV admise"
+            echo "- Mode : $mode"
+            echo "- SHA : \`$expected_sha\`"
+            echo "- CI source : \`$source_run_id\`"
+            echo "- Aucun compte de test utilisé dans ce job de contrôle."
+          } >> "$GITHUB_STEP_SUMMARY"
   recette:
     needs: branch-main-check
+    if: needs.branch-main-check.outputs.should_run == 'true'
     name: Recette navigateur DEV
     runs-on: ubuntu-latest
     # Les secrets DAO_RECETTE_* sont des secrets de l'environnement GitHub « dev ».
@@ -60,12 +131,16 @@ jobs:
     env:
       PLAYWRIGHT_BASE_URL: https://dao-dev.logiclab.fr
       DAO_DEV_RECETTE: "1"
+      DAO_RECETTE_AUTO: ${{ needs.branch-main-check.outputs.mode == 'auto' && '1' || '0' }}
+      DAO_RECETTE_EXPECTED_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
+      DAO_RECETTE_SOURCE_RUN_ID: ${{ needs.branch-main-check.outputs.source_run_id }}
     steps:
       # Hors du dépôt, chemin absolu sans « .. » (exigé par upload-artifact).
       - name: Préparer le dossier de sortie
         run: echo "DAO_RECETTE_OUTPUT_DIR=$RUNNER_TEMP/dao-dev-recette" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.branch-main-check.outputs.expected_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -86,9 +161,9 @@ jobs:
       - name: Lancer la recette
         working-directory: dao-frontend
         env:
-          INPUT_SPECS: ${{ inputs.specs }}
-          INPUT_GREP: ${{ inputs.grep }}
-          INPUT_APPAREILS: ${{ inputs.appareils }}
+          INPUT_SPECS: ${{ needs.branch-main-check.outputs.mode == 'auto' && 'tests/dev-recette/smoke.spec.ts' || inputs.specs }}
+          INPUT_GREP: ${{ needs.branch-main-check.outputs.mode == 'auto' && '' || inputs.grep }}
+          INPUT_APPAREILS: ${{ needs.branch-main-check.outputs.mode == 'auto' && 'tous' || inputs.appareils }}
           DAO_RECETTE_PASSWORD: ${{ secrets.DAO_RECETTE_PASSWORD }}
           DAO_RECETTE_ADMIN_EMAIL: ${{ secrets.DAO_RECETTE_ADMIN_EMAIL }}
           DAO_RECETTE_ADMIN_PASSWORD: ${{ secrets.DAO_RECETTE_ADMIN_PASSWORD }}
@@ -119,7 +194,7 @@ jobs:
           esac
           if [ -n "$INPUT_GREP" ]; then args+=(--grep="$INPUT_GREP"); fi
           npx playwright test "${args[@]}"
-      - name: Résumé PASS / FAIL / UNTESTED
+      - name: Résumé PASS / FAIL / FLAKY / UNTESTED avec preuve du SHA
         if: always()
         run: node scripts/dev-recette-summary.mjs "$DAO_RECETTE_OUTPUT_DIR/rapport/resultats.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Publier le rapport et les captures
