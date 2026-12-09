@@ -1,10 +1,12 @@
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+import { hasSession } from "./roles";
 
 // #560 — Recette DEV du parcours métrés. Écrit uniquement des métrés fictifs nommés
 // « RECETTE jj/mm — … (test, ne pas traiter) » ; aucune suppression, aucun prix, pas de PROD.
 // Chantiers de recette existants sur DEV (Client A) :
 //  - créé avec l'assistant (#543), sans gestionnaire affecté ;
-//  - créé manuellement « RECETTE 03/11 — Rénovation appartement Sousse », gestionnaire = Client B.
+//  - créé manuellement « RECETTE 03/11 — Rénovation appartement Sousse », lots attribués ; Gestionnaire affecté =
+//    compte de recette DAO_RECETTE_GESTIONNAIRE_* depuis le 09/12/2026 (Client B n’est plus Gestionnaire depuis le 15/11).
 const ASSISTANT_PROJECT = "0f9fd432-a6c2-4fa4-a54a-3b92af3f4fb6";
 const MANUAL_PROJECT = "a5aed924-00b0-4a5c-b976-314bea21a514";
 const day = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Tunis" });
@@ -71,10 +73,10 @@ test("Métrés : chantier assistant sans gestionnaire, soumission sans auto-vali
 
 // Décision du propriétaire (07/11/2026) : après attribution, les métrés prévisionnels sont figés ; les quantités
 // mesurées sur le chantier passent par les métrés d'exécution du suivi. Le chantier manuel de recette a tous ses lots attribués.
-// La validation par un gestionnaire affecté reste couverte par la CI (pile jetable) : aucun chantier DEV en
-// préparation n'a de gestionnaire affecté, et la recette ne modifie pas les affectations réelles.
+// La validation par le Gestionnaire affecté est recettée dans metres-execution-gestionnaire.spec.ts (#577).
 test("Métrés : chantier attribué, métrés prévisionnels figés et historique conservé", async ({ as, snap }) => {
-  for (const role of ["clientA", "clientB"] as const) {
+  for (const role of ["clientA", "gestionnaire"] as const) {
+    if (role === "gestionnaire" && !hasSession(role)) continue;
     const page = await as(role);
     await page.goto(`/app/projects/${MANUAL_PROJECT}/metres`);
     await waitForContent(page);
