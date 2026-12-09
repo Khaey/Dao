@@ -86,9 +86,10 @@ Réglages : <https://github.com/Khaey/Dao/settings/environments>, environnement 
 | --- | --- | --- |
 | Admin | `DAO_RECETTE_ADMIN_EMAIL` | `DAO_RECETTE_ADMIN_PASSWORD` ou commun |
 | Client A | `DAO_RECETTE_CLIENT_A_EMAIL` | `DAO_RECETTE_CLIENT_A_PASSWORD` ou commun |
-| Client B (aussi Gestionnaire, `client` + `dao_reviewer`) | `DAO_RECETTE_CLIENT_B_EMAIL` | `DAO_RECETTE_CLIENT_B_PASSWORD` ou commun |
+| Client B (`client` seul depuis le 15/11/2026) | `DAO_RECETTE_CLIENT_B_EMAIL` | `DAO_RECETTE_CLIENT_B_PASSWORD` ou commun |
 | Artisan A | `DAO_RECETTE_ARTISAN_A_EMAIL` | `DAO_RECETTE_ARTISAN_A_PASSWORD` ou commun |
 | Artisan B | `DAO_RECETTE_ARTISAN_B_EMAIL` | `DAO_RECETTE_ARTISAN_B_PASSWORD` ou commun |
+| Gestionnaire (`dao_reviewer`, facultatif) | `DAO_RECETTE_GESTIONNAIRE_EMAIL` | `DAO_RECETTE_GESTIONNAIRE_PASSWORD` ou commun |
 
 Le mot de passe commun est `DAO_RECETTE_PASSWORD` ; un mot de passe par rôle le remplace. Les secrets
 `DAO_TEST_CLIENT_*` / `DAO_TEST_CONTRACTOR_*` existants servent aux fixtures email (`dev-real-email.yml`)

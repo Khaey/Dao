@@ -100,6 +100,8 @@ jobs:
           DAO_RECETTE_ARTISAN_A_PASSWORD: ${{ secrets.DAO_RECETTE_ARTISAN_A_PASSWORD }}
           DAO_RECETTE_ARTISAN_B_EMAIL: ${{ secrets.DAO_RECETTE_ARTISAN_B_EMAIL }}
           DAO_RECETTE_ARTISAN_B_PASSWORD: ${{ secrets.DAO_RECETTE_ARTISAN_B_PASSWORD }}
+          DAO_RECETTE_GESTIONNAIRE_EMAIL: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_EMAIL }}
+          DAO_RECETTE_GESTIONNAIRE_PASSWORD: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_PASSWORD }}
         run: |
           set -Eeuo pipefail
           args=(--config=playwright.recette.config.ts)
