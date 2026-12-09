@@ -1,44 +1,96 @@
 #!/usr/bin/env node
-// Résumé PASS / FAIL / UNTESTED d'une recette DEV Playwright (rapport JSON),
-// écrit en Markdown pour $GITHUB_STEP_SUMMARY. Usage : node scripts/dev-recette-summary.mjs <resultats.json>
+// Reliable DEV recipe verdict. Produces a step summary AND a machine-readable
+// artifact; a missing/partial/flaky report can never be declared successful.
 import fs from 'node:fs';
+import path from 'node:path';
 
-const file = process.argv[2];
-if (!file || !fs.existsSync(file)) {
-  console.log('## Recette DEV\n\n**FAIL** : aucun rapport JSON produit (échec avant les tests, voir les logs).');
-  process.exit(0);
-}
-const report = JSON.parse(fs.readFileSync(file, 'utf8'));
-const rows = [];
-function walk(suite, titles) {
-  const here = suite.title && !suite.title.endsWith('.ts') ? [...titles, suite.title] : titles;
-  for (const spec of suite.specs || []) {
-    for (const t of spec.tests || []) {
-      const last = (t.results || []).at(-1) || {};
-      const verdict = t.status === 'skipped' ? 'UNTESTED'
-        : t.status === 'expected' || t.status === 'flaky' ? 'PASS' : 'FAIL';
-      const error = verdict === 'FAIL'
-        ? String(last.error?.message || '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0].slice(0, 160)
-        : '';
-      rows.push({ file: spec.file, title: [...here, spec.title].join(' › '), project: t.projectName, verdict, error });
-    }
+const reportPath = process.argv[2];
+const outputPath = reportPath ? path.join(path.dirname(reportPath), 'recette-verdict.json') : null;
+const metadata = {
+  source_sha: process.env.DAO_RECETTE_EXPECTED_SHA || null,
+  source_ci_run_id: process.env.DAO_RECETTE_SOURCE_RUN_ID || null,
+  recipe_run_id: process.env.GITHUB_RUN_ID || null,
+  recipe_run_attempt: process.env.GITHUB_RUN_ATTEMPT || null,
+  mode: process.env.DAO_RECETTE_AUTO === '1' ? 'automatic-smoke' : 'manual',
+  environment: 'dev',
+  url: 'https://dao-dev.logiclab.fr',
+};
+const clean = value => String(value ?? '')
+  .replace(/\u001b\[[0-9;]*m/g, '')
+  .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[email]')
+  .replace(/\beyJ[A-Za-z0-9_.-]{30,}\b/g, '[token]')
+  .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+  .replace(/[\r\n]+/g, ' ')
+  .trim();
+const cell = value => clean(value).replace(/\|/g, '\\|');
+const results = [];
+let globalFailures = [];
+
+if (!reportPath || !fs.existsSync(reportPath)) {
+  globalFailures.push('Rapport JSON absent : tests non executés ou echec avant la recette.');
+} else {
+  try {
+    const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+    if (!Array.isArray(report.suites)) throw new Error('Tableau suites manquant');
+    const walk = (suite, titles) => {
+      const current = suite.title && !suite.title.endsWith('.ts') ? [...titles, suite.title] : titles;
+      for (const spec of suite.specs || []) {
+        for (const test of spec.tests || []) {
+          const last = (test.results || []).at(-1) || {};
+          const verdict = test.status === 'expected' || test.status === 'passed' ? 'PASS'
+            : test.status === 'flaky' ? 'FLAKY'
+            : test.status === 'skipped' ? 'UNTESTED' : 'FAIL';
+          results.push({
+            file: spec.file ?? suite.file ?? 'unknown',
+            title: [...current, spec.title].join(' › '),
+            project: test.projectName ?? 'unknown',
+            verdict,
+            error: verdict === 'FAIL' || verdict === 'FLAKY'
+              ? clean(last.error?.message || last.status || test.status).slice(0, 180) : '',
+          });
+        }
+      }
+      for (const child of suite.suites || []) walk(child, current);
+    };
+    for (const suite of report.suites) walk(suite, []);
+    if (!results.length) globalFailures.push('Rapport valide mais aucun scénario mesuré.');
+    globalFailures = globalFailures.concat((report.errors || []).map(x => clean(x.message ?? x)).filter(Boolean));
+  } catch {
+    // Never echo raw JSON; malformed reports could contain credentials.
+    globalFailures.push('Rapport JSON mal formé : aucun verdict fiable.');
   }
-  for (const child of suite.suites || []) walk(child, here);
 }
-for (const suite of report.suites || []) walk(suite, []);
-
-const count = v => rows.filter(r => r.verdict === v).length;
-const cell = s => String(s).replace(/\|/g, '\\|');
+const counts = {
+  PASS: results.filter(x => x.verdict === 'PASS').length,
+  FAIL: results.filter(x => x.verdict === 'FAIL').length,
+  FLAKY: results.filter(x => x.verdict === 'FLAKY').length,
+  UNTESTED: results.filter(x => x.verdict === 'UNTESTED').length,
+};
+const verdict = globalFailures.length || counts.FAIL ? 'FAIL'
+  : counts.UNTESTED ? 'INCOMPLETE'
+  : counts.FLAKY ? 'FLAKY'
+  : 'PASS';
+const summary = { ...metadata, verdict, counts, global_failures: globalFailures, scenarios: results };
+if (outputPath) {
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, JSON.stringify(summary, null, 2) + '\n', { mode: 0o600 });
+}
 const lines = [
-  '## Recette DEV — https://dao-dev.logiclab.fr',
+  '## Recette DEV — ' + metadata.url,
   '',
-  `**PASS ${count('PASS')} · FAIL ${count('FAIL')} · UNTESTED ${count('UNTESTED')}**`,
+  '**Verdict ' + verdict + ' : PASS ' + counts.PASS +
+    ' · FAIL ' + counts.FAIL + ' · FLAKY ' + counts.FLAKY + ' · UNTESTED ' + counts.UNTESTED + '**',
+  '',
+  'Mode : ' + metadata.mode + ' · SHA : ' + (metadata.source_sha || 'non attesté') +
+    ' · CI source : ' + (metadata.source_ci_run_id || 'manuel'),
   '',
   '| Résultat | Appareil | Scénario | Fichier | Détail |',
   '|---|---|---|---|---|',
-  ...rows.map(r => `| ${r.verdict} | ${r.project} | ${cell(r.title)} | ${r.file} | ${cell(r.error)} |`),
+  ...results.map(x => '| ' + x.verdict + ' | ' + cell(x.project) + ' | ' +
+    cell(x.title) + ' | ' + cell(x.file) + ' | ' + cell(x.error) + ' |'),
   '',
-  'Rapport HTML et captures : artefact du run (dossier `html/` et `captures/`).',
+  'Rapport HTML et captures d’échecs : artefact du run. Verdict JSON : recette-verdict.json.',
 ];
-for (const e of report.errors || []) lines.push('', `Erreur globale : ${cell(String(e.message || '').split('\n')[0].slice(0, 200))}`);
+for (const error of globalFailures) lines.push('', 'Erreur globale : ' + clean(error).slice(0, 220));
 console.log(lines.join('\n'));
+if (verdict !== 'PASS') process.exitCode = 1;

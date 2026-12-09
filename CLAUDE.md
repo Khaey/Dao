@@ -63,7 +63,7 @@ les PR ouvertes, la CI au SHA exact et le dernier commentaire du propriétaire p
   par le système.
 - **Pas de mode Simple/Avancé** : un seul parcours ; sous-lots, dates, dépendances, jalons, métrés,
   échéancier sont des options **facultatives et indépendantes**, révélées quand on les ajoute.
-- Rapporter les résultats en `PASS / FAIL / UNTESTED` ; jamais de faux PASS, jamais revendiquer
+- Rapporter les résultats en `PASS / FAIL / FLAKY / UNTESTED` ; jamais de faux PASS, jamais revendiquer
   une recette navigateur ou un déploiement non constatés.
 
 ### Exécution des tests — GitHub Actions comme socle commun (04/11/2026)
@@ -74,9 +74,11 @@ consommer le quota de leur session avec des recettes répétitives. Cela ne chan
 ni les 3 gates CI obligatoires sur la pile Supabase jetable, ni la responsabilité
 de correction et de revue de l'agent.
 
-**Recette avec les vrais comptes de test DEV** : utiliser uniquement le workflow
-`.github/workflows/dev-recette.yml` **depuis `main`** après `deploy-dev` réussi
-et vérification des migrations. Consulter la procédure et les options
+**Recette avec les comptes de test DEV** : après un `deploy-dev` réussi
+sur `main`, `.github/workflows/dev-recette.yml` exécute automatiquement un smoke
+**authentifié en lecture seule** desktop/mobile, lié au SHA du déploiement.
+Les campagnes transactionnelles restent manuelles et ciblées, sans tests destructifs
+sur des chantiers persistants ni relance inutile d'une campagne déjà valide. Consulter la procédure et les options
 `specs`/`grep`/`appareils` dans
 [`docs/e2e-environments.md`](docs/e2e-environments.md). Les secrets sont dans
 l'environnement GitHub `dev` : **ne jamais les lire ou les recopier dans Claude

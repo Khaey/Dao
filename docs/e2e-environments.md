@@ -67,11 +67,12 @@ ajouter de mention automatique d'un environnement inexistant aux bilans.
 
 **Ce qui existe**
 
-- Workflow `.github/workflows/dev-recette.yml` (« DAO DEV recette navigateur »), lancement manuel
+- Workflow `.github/workflows/dev-recette.yml` (« DAO DEV recette navigateur »), lancement **automatique**
+  après le `deploy-dev` réussi du workflow CI sur `main` (`workflow_run`), manuel
   (`workflow_dispatch`) ou appel depuis un autre workflow (`workflow_call` + `secrets: inherit`).
   Cible figée sur <https://dao-dev.logiclab.fr> ; la config refuse toute autre URL.
 - Config `dao-frontend/playwright.recette.config.ts`, scénarios dans `dao-frontend/tests/dev-recette/`.
-  Projets `desktop` (1440 px) et `mobile` (375 px), un worker, aucune relance automatique.
+  Projets `desktop` (1440 px) et `mobile` (375 px), un worker, aucun retry silencieux.
 - `smoke.spec.ts` : recette de base **en lecture seule** (tableau de bord des 5 rôles, accès Admin à
   Utilisateurs & rôles, refus d'administration pour Gestionnaire (« Administration réservée ») et Artisan (« Accès réservé au back-office »), API protégées en 401 pour
   un anonyme, débordement horizontal mobile).
@@ -120,7 +121,31 @@ et ne sont pas utilisés ici.
    (onglet Actions, ou outil GitHub `actions_run_trigger` → `run_workflow`,
    `workflow_id: dev-recette.yml`, `ref: main`, inputs `specs`, `grep`, `appareils`).
    **Aucune recette authentifiée depuis une branche PR** : tester les specs par la CI isolée avant fusion.
-4. Lire le résumé PASS / FAIL / UNTESTED du run (résumé du job ou fin des logs de l'étape
+4. Lire le résumé PASS / FAIL / FLAKY / UNTESTED du run (résumé du job ou fin des logs de l'étape
    « Résumé »), puis télécharger l'artefact `recette-dev-<run>-<tentative>` : `html/` (rapport
-   Playwright), `captures/` (captures nommées `appareil-sujet.png`), `resultats.json`.
+   Playwright), captures sur demande ou en échec, `resultats.json` et `recette-verdict.json`.
 5. Rapporter sur l'issue propriétaire le lien du run et les verdicts, sans identifiant.
+
+## COPILOT 5 — Industrialisation et surveillance des recettes (09/12/2026)
+
+**Deux niveaux distincts après chaque livraison :**
+
+1. La CI obligatoire `backend-verify`, `frontend-build`, `full-e2e` s'exécute sur PR et sur `main` ; après fusion, `deploy-dev` attend leurs résultats et déploie l'artefact vérifié. Le FULL E2E vérifie 192 tests sur la pile Supabase jetable sur le `main` de référence (voir [run 48377339686](https://github.com/Khaey/Dao/actions/runs/48377339686)).
+2. Lorsqu'un run `DAO CI and DEV deploy` **termine avec succès à la suite d'un push sur main**, `dev-recette.yml` est déclenché par `workflow_run`. Un job **sans secrets** contrôle : l'événement source `push`, la conclusion `success`, la branche et le dépôt, le **SHA source identique au main actuel**, puis le job `deploy-dev` réellement `success` dans le run source. Si une nouvelle livraison a avancé `main`, la recette obsolète est signalée SKIP, jamais PASS. Le job authentifié n'existe dans la suite qu'après cette admission et checkout **l'exact SHA validé**. Le job authentifié revérifie le SHA de main juste avant **et après** les tests : une livraison concurrente rend le verdict non attribuable et provoque un échec plutôt qu'un faux PASS.
+3. En mode automatique, lancer uniquement `tests/dev-recette/smoke.spec.ts` sur desktop/mobile avec les comptes de recette présents dans GitHub Environment `dev`. Ce parcours est **en lecture seule** et la CI teste qu'il ne contient pas d'opérations d'écriture. Les captures systématiques du mode manuel sont désactivées en automatique ; Playwright conserve les captures des échecs et le rapport HTML/JSON. `concurrency: dao-dev-recette` sérialise l'accès aux comptes.
+4. Le statut GitHub Actions de la recette est indépendant de la CI qui a déjà déployé. Un échec de recette doit rester **rouge et visible**, jamais transmué en succès du déploiement. `recette-verdict.json` associe `source_sha`, `source_ci_run_id`, `recipe_run_id`, `mode`, scénarios, rôles/appareils et compteurs. Le parseur refuse tout faux PASS : rapport manquant/vide/mal formé, FAIL, FLAKY ou UNTESTED ne donnent pas `PASS`. Les détails de diagnostic sont nettoyés pour masquer les emails et les jetons connus.
+5. Les campagnes manuelles ciblées conservent les paramètres `specs`, `grep`, `appareils`, pour les recettes d'écriture ou de validation métier. **Ne pas déclencher automatiquement la suite transactionnelle entière** contre des chantiers DEV persistants : certains tests (#577/#587) dépendent d'IDs de projets fixes, d'états du chantier et de données créées par un test précédent. Ce reliquat relève d'une future migration vers fixtures autonomes/versionnées et ne doit pas provoquer de réinitialisation du DEV partagé. Les écarts métier #577 restent chez le Coordinateur Mission 2.
+6. `dao-ci-health.yml` classe les runs non verts de la CI, de la recette et de Projects Sync à partir de leurs métadonnées GitHub, **sans charger de secret et sans prétendre diagnostiquer la cause racine** : `INFRA_BEFORE_JOB`, `DEPLOY_DEV`, `RECETTE_DEV`, `CI_GATE`, `WORKFLOW_JOB`, `INDETERMINE`. Les succès et annulations ne consomment pas de runner de diagnostic. Une annotation GitHub avertit sur les échecs ; aucun ticket/alerte externe n'est créé automatiquement sans politique de déduplication approuvée.
+7. Le préflight des fixtures professionnelles (ticket [#396](https://github.com/Khaey/Dao/issues/396)) est exécuté **hors réseau**, sous mock de `globalThis.fetch`, après sélection du chemin CI mais **avant la pile Supabase lourde**, et couvre l'interdiction des mauvaises cibles, HTTP 401/403/409, refus de duplication des identités, réutilisation d'un compte existant et RPC propriétaire. Ces tests préventifs ne prouvent pas à eux seuls les droits RLS réels : le FULL E2E sur base jetable reste obligatoire.
+
+### Coûts, redondances et mesures — #85 / #186
+
+- Référence mesurée : [CI main 48377339686](https://github.com/Khaey/Dao/actions/runs/48377339686) : **192/192 Playwright PASS, 48 fichiers, deux workers, 11,9 minutes de navigateur**. La CI doit continuer à préserver ces 192 tests sur la pile jetable. Les performances historiques des 48 tests de #85 ne doivent pas être comparées directement à 192 tests sans normalisation.
+- Durées de jobs GitHub observées (pas une promesse SLA) : sur [main 48377339686](https://github.com/Khaey/Dao/actions/runs/48377339686), backend **58 s**, frontend **56 s**, FULL E2E **970 s** et deploy-dev **30 s** ; sur [recette verte 43764308889](https://github.com/Khaey/Dao/actions/runs/43764308889), recette navigateur **77 s** ; sur [recette rouge 48380994512](https://github.com/Khaey/Dao/actions/runs/48380994512), recette **404 s** et **8 PASS/4 FAIL/4 UNTESTED**. Les recettes rouges peuvent durer plus longtemps à cause des timeouts. L'impact réel sur les minutes et le stockage d'artefacts de l'automatisation sera mesuré après premier déclenchement réussi.
+- La validation mobile isolée et la validation de la page publique ont un chevauchement avec le FULL E2E ; elles peuvent fournir un signal ciblé plus tôt. **Aucune suppression** tant que les gains et la couverture ajoutée n'ont pas été mesurés. Le rapport automatique évite les captures systématiques de tous les passages verts, réduisant artefacts et risques de divulgation.
+- Les erreurs `DAO Projects Sync` `startup_failure` du [09/12](https://github.com/Khaey/Dao/actions/runs/48382088055) se produisent **avant tout job** : le classificateur les signale comme `INFRA_BEFORE_JOB`, pas comme bug métier. La cause exacte (facturation, refus GitHub, permissions, réglages d'environnement) reste non démontrée tant que les journaux ou réglages d'administration ne l'expliquent pas.
+- Les mises à jour de la configuration de l'environnement GitHub `dev` et la rotation des comptes nécessitent un administrateur autorisé. Les secrets ne sont ni copiés dans les sessions IA ni contenus dans les artefacts. Cet environnement est également utilisé par les workflows de courrier : **ne pas restreindre ses branches/tags aveuglément**.
+
+### Livrables par run
+
+**Recette automatique PASS** : URL du run, SHA source, CI déployante, nombre de scénarios desktop/mobile, `recette-verdict.json`, rapport HTML. **Recette FAIL/INCOMPLETE/FLAKY** : même traçabilité, captures d'échec, catégorie de diagnostic, corrective affectée à l'owner du domaine concerné. Sans aucune intervention manuelle, seuls les checks peuvent attester le résultat ; les corrections applicatives nécessitent toujours un responsable identifié.

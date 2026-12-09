@@ -23,6 +23,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: dao-backend/package-lock.json
+      - name: Test DEV recipe and Actions diagnostic parsers (offline)
+        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs scripts/tests/recette-automation.test.mjs
       - name: Initialize backend verification timing summary
         run: |
           {
@@ -181,6 +183,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: dao-frontend/package-lock.json
+      - name: Preflight professional fixtures (mocked HTTP, no DEV writes)
+        if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
+        run: node --test scripts/tests/professional-catalog-preflight.test.mjs
       - name: Install pinned Supabase CLI
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         # Since v1.7.2 the action lets CLI >= 2.108 use its ECR/GHCR/Docker Hub

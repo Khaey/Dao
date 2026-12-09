@@ -38,6 +38,9 @@ export const test = base.extend<RecetteFixtures>({
   },
   snap: async ({}, use, testInfo) => {
     await use(async (page: Page, name: string) => {
+      // Le smoke automatique conserve JSON/HTML et screenshots seulement en cas d\u2019échec.
+      // Les campagnes manuelles gardent les captures explicites existantes.
+      if (process.env.DAO_RECETTE_AUTO === "1") return;
       const safe = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
       const dir = path.join(outputRoot(), "rapport", "captures");
       fs.mkdirSync(dir, { recursive: true });

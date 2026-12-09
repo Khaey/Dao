@@ -42,9 +42,11 @@ l'analyse, au code et au diagnostic.** Ne pas multiplier les jobs a l'identique.
 - Le developpement, les revues et les corrections restent sous la responsabilite
   de l'agent owner ; les 3 gates obligatoires (backend-verify, frontend-build,
   FULL E2E Supabase jetable) restent inchanges et se font sur le SHA exact.
-- Pour verifier le **DEV deja deploye** avec les comptes de test, utiliser le
-  workflow partage `.github/workflows/dev-recette.yml` sur **main uniquement**,
-  apres `deploy-dev` SUCCESS et les migrations DEV confirmees. Les specs sont
+- Après chaque `deploy-dev` SUCCESS sur `main`, le workflow partagé
+  `.github/workflows/dev-recette.yml` lance automatiquement le **smoke authentifié
+  en lecture seule** (desktop/mobile) sur le SHA exact du déploiement. Les
+  campagnes métier transactionnelles restent manuelles/ciblées ; ne pas relancer
+  l'ensemble sur des chantiers DEV persistants sans fixtures autonomes. Les specs sont
   dans `dao-frontend/tests/dev-recette/` ; choisir `specs`, `grep` et
   `appareils` pour une recette utile et ciblee. Voir
   `docs/e2e-environments.md` (« Recette DEV dans GitHub Actions »).
@@ -60,7 +62,7 @@ l'analyse, au code et au diagnostic.** Ne pas multiplier les jobs a l'identique.
 - Tester une PR avant fusion par les 3 gates **jetables**, sans secrets DEV.
   Les audits exclusivement SQL/API n'ont pas besoin d'une recette navigateur
   superflue ; ils gardent leurs propres preuves de tests JWT/RLS et de schema.
-- Publier lien du run, SHA deploye, PASS/FAIL/UNTESTED et reference de l'artefact
+- Publier lien du run, SHA deploye, PASS/FAIL/FLAKY/UNTESTED et reference de l'artefact
   dans l'issue owner. Les rapports/captures ne doivent contenir ni secrets, ni
   cookies, ni donnees personnelles reelles ; pas de trace/video. Le DEV partage
   n'est ni une base a reinitialiser ni un espace de tests destructifs.
