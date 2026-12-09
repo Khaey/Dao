@@ -366,6 +366,12 @@
       "agent": "DAO Périmètre attribué",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 601,
+      "agent": "DAO Simulateur public",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }

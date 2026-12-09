@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Card, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
+import { readPendingSimulation } from '../../../components/simulator/storage';
 
 type InvitationRegistration = {
   expected_role: 'client' | 'contractor';
@@ -26,10 +27,20 @@ export default function Register() {
   const [businessName, setBusinessName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [fromSimulation, setFromSimulation] = useState(false);
 
   useEffect(() => {
     const target = invitationReturn(window.location.search);
     setReturnTo(target);
+    // Simulateur public (#601) : compte Client, coordonnées déjà saisies reprises si présentes.
+    const pending = new URLSearchParams(window.location.search).get('simulation') ? readPendingSimulation() : null;
+    if (!target && pending) {
+      setFromSimulation(true);
+      setAccountType('client');
+      if (pending.contact?.name) setName(pending.contact.name);
+      if (pending.contact?.email) setEmail(pending.contact.email);
+      if (pending.contact?.phone) setPhone(pending.contact.phone);
+    }
     if (!target) {
       setCheckingInvitation(false);
       return;
@@ -107,6 +118,7 @@ export default function Register() {
   return <main className="flex min-h-screen items-center justify-center px-5">
     <Card className="w-full max-w-md">
       <p className="text-sm font-semibold text-teal">D.A.O</p><h1 className="mt-2 text-3xl font-bold">Créer votre espace</h1>
+      {fromSimulation && <p className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-sm text-ink/80">Votre simulation sera reprise en brouillon de chantier dès votre compte créé.</p>}
       {checkingInvitation ? <p className="mt-8 text-sm text-black/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-8 space-y-4">
         <Input placeholder="Nom complet" value={name} onChange={event => setName(event.target.value)} required maxLength={160} />
         {!guided && <Input placeholder="Téléphone tunisien (optionnel)" value={phone} onChange={event => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" />}

@@ -1,0 +1,429 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
+import { durationLabel, range, tnd } from '../../../dao-backend/src/simulator/pdf';
+import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
+import { savePendingSimulation } from './storage';
+
+const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
+const img = (name: string) => `/simulateur/${name}.webp`;
+type Option = { v: string; l: string; d: string; i?: string };
+type StepId = 'kind' | 'model' | 'stage' | 'dwelling' | 'rooms' | 'condition' | 'sizes' | 'wishes' | 'place' | 'timing';
+type Screen = StepId | 'analyse' | 'report' | 'contact' | 'sent';
+
+const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string; multi?: boolean; optional?: boolean; cols: string; opts: Option[] }> = {
+  kind: { t: 'Quel est votre projet ?', s: 'Choisissez ce qui s’en rapproche le plus. Vous pourrez tout ajuster ensuite.', cols: 'sm:grid-cols-2', opts: [
+    { v: 'construction', l: 'Construire ma maison', d: 'Sur mon terrain, à partir de zéro', i: 'construire' },
+    { v: 'renovation', l: 'Rénover mon logement', d: 'Une pièce ou tout le logement', i: 'renover' }] },
+  model: { t: 'Quelle maison imaginez-vous ?', s: 'Une idée générale suffit : les plans viendront plus tard.', cols: 'sm:grid-cols-3', opts: [
+    { v: 'single_storey', l: 'Villa de plain-pied', d: 'Tout sur un niveau, simple à vivre', i: 'plainpied' },
+    { v: 'r1', l: 'Villa avec étage (R+1)', d: 'Nuit à l’étage, jour au rez-de-chaussée', i: 'r1' },
+    { v: 'r1_flat', l: 'Maison et appartement à l’étage', d: 'Un niveau pour vous, un pour la famille ou la location', i: 'r1loc' }] },
+  stage: { t: 'Où en êtes-vous ?', s: 'Cela nous dit quelles études prévoir.', cols: 'sm:grid-cols-2 lg:grid-cols-4', opts: [
+    { v: 'idea', l: 'J’ai une idée', d: 'Rien n’est encore dessiné', i: 'idee' },
+    { v: 'land', l: 'J’ai le terrain', d: 'Pas encore de plans', i: 'terrain' },
+    { v: 'plans', l: 'J’ai les plans', d: 'Dessinés par un architecte', i: 'plans' },
+    { v: 'permit', l: 'J’ai l’autorisation', d: 'Le permis de bâtir est obtenu', i: 'chantier' }] },
+  dwelling: { t: 'Quel logement rénovez-vous ?', s: 'Les prix au m² publiés diffèrent entre maison et appartement.', cols: 'sm:grid-cols-2', opts: [
+    { v: 'house', l: 'Une maison', d: 'Villa, maison individuelle', i: 'r1' },
+    { v: 'apartment', l: 'Un appartement', d: 'Dans un immeuble ou une résidence', i: 'maison' }] },
+  rooms: { t: 'Quelles pièces voulez-vous rénover ?', s: 'Plusieurs choix possibles.', multi: true, cols: 'grid-cols-2 lg:grid-cols-3', opts: [
+    { v: 'kitchen', l: 'Cuisine', d: 'Meubles, faïence, sol, réseaux', i: 'cuisine' },
+    { v: 'bathroom', l: 'Salle de bain', d: 'Douche, sanitaires, carrelage', i: 'sdb' },
+    { v: 'living', l: 'Séjour', d: 'Sol, peinture, éclairage', i: 'sejour' },
+    { v: 'bedrooms', l: 'Chambres', d: 'Sol, peinture, prises', i: 'chambre' },
+    { v: 'whole', l: 'Tout le logement', d: 'Une rénovation complète', i: 'veranda' },
+    { v: 'facade', l: 'Façade', d: 'Enduit, peinture extérieure', i: 'facade' }] },
+  condition: { t: 'Quelle rénovation envisagez-vous ?', s: 'Votre impression suffit.', cols: 'sm:grid-cols-2', opts: [
+    { v: 'refresh', l: 'Rafraîchir', d: 'Peinture, sols, petits aménagements', i: 'rafraichir' },
+    { v: 'full', l: 'Tout refaire', d: 'Réseaux, sanitaires, mises aux normes', i: 'refaire' }] },
+  wishes: { t: 'Des envies en plus ?', s: 'Facultatif : ajoutez-les maintenant ou plus tard.', multi: true, optional: true, cols: 'grid-cols-2 lg:grid-cols-5', opts: [
+    { v: 'pool', l: 'Piscine', d: 'Le grand classique', i: 'piscine' },
+    { v: 'garage', l: 'Garage', d: 'Fermé ou en abri', i: 'garage' },
+    { v: 'terrace', l: 'Terrasse', d: 'Pour vivre dehors', i: 'terrasse' },
+    { v: 'garden', l: 'Jardin', d: 'Plantations, allées', i: 'jardin' },
+    { v: 'kitchen', l: 'Cuisine équipée', d: 'Meubles et plan de travail', i: 'cuisineeq' }] },
+  timing: { t: 'Quand aimeriez-vous commencer ?', s: 'Une simple indication, sans engagement.', cols: 'sm:grid-cols-2 lg:grid-cols-4', opts: [
+    { v: 'asap', l: 'Dès que possible', d: 'Le projet est prêt' },
+    { v: 'months_3_6', l: 'Dans 3 à 6 mois', d: 'Je prépare le dossier' },
+    { v: 'months_6_12', l: 'Dans 6 à 12 mois', d: 'Je prends le temps' },
+    { v: 'later', l: 'Je me renseigne', d: 'Pour voir ce que cela implique' }] },
+};
+const SIZES: Record<SizeKey, { l: string; i: string; vals: number[] }> = {
+  surface: { l: 'Surface habitable', i: 'plainpied', vals: [120, 160, 200, 280] },
+  pool: { l: 'Bassin de la piscine', i: 'piscine', vals: [24, 32, 50] },
+  whole: { l: 'Tout le logement', i: 'veranda', vals: [80, 120, 180] },
+  kitchen: { l: 'Cuisine', i: 'cuisine', vals: [8, 12, 16] },
+  bathroom: { l: 'Salle de bain', i: 'sdb', vals: [4, 6, 9] },
+  living: { l: 'Séjour', i: 'sejour', vals: [20, 30, 45] },
+  bedrooms: { l: 'Chambres (au total)', i: 'chambre', vals: [12, 25, 40] },
+  facade: { l: 'Façade', i: 'facade', vals: [80, 150, 250] },
+};
+const GOVS = ['Tunis', 'Ariana', 'Ben Arous', 'La Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili'];
+const TOP_GOVS: Array<[string, string]> = [['Tunis', 'Grand Tunis'], ['Ariana', 'Grand Tunis'], ['Ben Arous', 'Grand Tunis'], ['Nabeul', 'Cap Bon, Hammamet'], ['Sousse', 'Sahel'], ['Monastir', 'Sahel'], ['Sfax', 'Sud-Est'], ['Bizerte', 'Nord']];
+const TIERS = [['standard', 'Standard'], ['confort', 'Confort'], ['premium', 'Premium']] as const;
+const RELEVANCE = { usual: null, verify: 'À confirmer', conditional: 'Selon la situation', optional: 'Facultatif' } as const;
+
+const flow = (a: Partial<Answers>): StepId[] => !a.kind ? ['kind']
+  : a.kind === 'construction' ? ['kind', 'model', 'stage', 'sizes', 'wishes', 'place', 'timing'] : ['kind', 'dwelling', 'rooms', 'condition', 'sizes', 'place', 'timing'];
+const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
+  : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as SizeKey] : [])] : (a.rooms ?? []) as SizeKey[];
+const kt = (millimes: number) => tnd(millimes).replace(' TND', '');
+
+function Photo({ name, className = '' }: { name?: string; className?: string }) {
+  if (!name) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={img(name)} alt="" loading="lazy" className={`h-full w-full object-cover ${className}`} />;
+}
+
+export default function Simulator() {
+  const [answers, setAnswers] = useState<Partial<Answers>>({ tier: 'confort', sizes: {}, wishes: [], rooms: [] });
+  const [screen, setScreen] = useState<Screen>('kind');
+  const [history, setHistory] = useState<Screen[]>([]);
+  const [catalog, setCatalog] = useState<SimCatalog | null>(null);
+  const [catalogError, setCatalogError] = useState('');
+  const [tab, setTab] = useState<'cost' | 'lots' | 'duration' | 'complexity' | 'checks'>('cost');
+  const [contact, setContact] = useState({ firstName: '', lastName: '', phone: '', email: '' });
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [sent, setSent] = useState<{ reference: string; email: string } | null>(null);
+  const [analyseStep, setAnalyseStep] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('dao-simulateur-session') ?? 'null');
+      if (saved?.answers?.kind) { setAnswers(saved.answers); setScreen(saved.screen === 'sent' || saved.screen === 'analyse' ? 'report' : saved.screen ?? 'kind'); }
+    } catch { /* session vide */ }
+    fetch('/api/public/simulator').then(async response => {
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.data) throw new Error(payload.error || 'Simulateur indisponible.');
+      setCatalog(payload.data);
+    }).catch(error => setCatalogError(error.message || 'Simulateur indisponible.'));
+  }, []);
+  useEffect(() => {
+    try { sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ answers, screen })); } catch { /* stockage indisponible */ }
+  }, [answers, screen]);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [screen]);
+
+  const valid = useMemo(() => { try { return answers.kind ? validateAnswers(answers) : null; } catch { return null; } }, [answers]);
+  const report: Report | null = useMemo(() => (catalog && valid ? simulate(catalog, valid) : null), [catalog, valid]);
+
+  const go = useCallback((next: Screen) => { setHistory(h => [...h, screen]); setScreen(next); }, [screen]);
+  const back = () => setHistory(h => { const copy = [...h]; const previous = copy.pop(); if (previous) setScreen(previous); return copy; });
+  const steps = flow(answers);
+  const nextOf = (id: StepId): Screen => { const i = steps.indexOf(id); return i < steps.length - 1 ? steps[i + 1] : 'analyse'; };
+
+  useEffect(() => {
+    if (screen !== 'analyse') return;
+    setAnalyseStep(0);
+    let i = 0;
+    const timer = setInterval(() => { i += 1; setAnalyseStep(i); if (i > 4) { clearInterval(timer); setScreen('report'); } }, 450);
+    return () => clearInterval(timer);
+  }, [screen]);
+
+  const set = (patch: Partial<Answers>) => setAnswers(a => ({ ...a, ...patch }));
+  const choose = (id: StepId, value: string) => {
+    if (id === 'kind') {
+      if (answers.kind !== value) setAnswers({ kind: value as Answers['kind'], tier: answers.tier ?? 'confort', sizes: {}, wishes: [], rooms: [], governorate: answers.governorate, abroad: answers.abroad, timing: answers.timing });
+      setHistory(h => [...h, screen]); setScreen(value === 'construction' ? 'model' : 'dwelling'); return;
+    }
+    set({ [id]: value } as Partial<Answers>);
+    setTimeout(() => go(nextOf(id)), 160);
+  };
+  const toggle = (id: 'rooms' | 'wishes', value: string) => setAnswers(a => {
+    const list = new Set<string>((a[id] as string[] | undefined) ?? []);
+    if (list.has(value)) list.delete(value); else list.add(value);
+    return { ...a, [id]: [...list] };
+  });
+  const toggleWork = (code: string, selected: boolean) => setAnswers(a => {
+    const removed = new Set(a.removed ?? []), added = new Set(a.added ?? []);
+    if (selected) { removed.delete(code); added.add(code); } else { added.delete(code); removed.add(code); }
+    return { ...a, removed: [...removed], added: [...added] };
+  });
+  const setSize = (key: SizeKey, value: number | null) => setAnswers(a => ({ ...a, sizes: { ...(a.sizes ?? {}), [key]: value ?? undefined } }));
+
+  async function submitContact(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError('');
+    if (!contact.firstName.trim() || !contact.lastName.trim()) return setFormError('Indiquez votre prénom et votre nom.');
+    if (contact.phone.replace(/\D/g, '').length < 8) return setFormError('Indiquez un numéro de téléphone valide.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.email.trim())) return setFormError('Indiquez une adresse e-mail valide.');
+    if (!consent) return setFormError('Cochez la case d’accord pour recevoir le rapport.');
+    setSending(true);
+    try {
+      const response = await fetch('/api/public/simulator', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'report', answers: valid, contact, consent }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Le rapport n’a pas pu être envoyé.');
+      setSent(payload.data);
+      go('sent');
+    } catch (error: any) { setFormError(error.message); } finally { setSending(false); }
+  }
+
+  function continueToAccount(target: 'register' | 'login') {
+    savePendingSimulation({ answers: valid, contact: sent ? { name: `${contact.firstName} ${contact.lastName}`.trim(), email: contact.email.trim(), phone: contact.phone.trim() } : null });
+    window.location.assign(target === 'register' ? '/auth/register?simulation=1' : '/auth/login?retour=%2Fapp%2Fprojects%2Fnew%2Fassistant');
+  }
+
+  const header = (label: string, step = 0, total = 0) => <header className="sticky top-0 z-30 border-b border-ink/10 bg-sand/95 backdrop-blur">
+    <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:px-6">
+      <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-clay" aria-hidden="true">.</span></Link>
+      <span className="text-sm font-semibold text-ink/70">{label}</span>
+      {history.length ? <button onClick={back} className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>← Retour</button> : <Link href="/" className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>Quitter</Link>}
+    </div>
+    {total ? <div className="h-1 bg-ink/10" aria-hidden="true"><div className="h-1 bg-teal transition-all" style={{ width: `${Math.round(step / total * 100)}%` }} /></div> : null}
+  </header>;
+
+  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70">{catalogError} Aucune estimation n’est inventée en attendant : réessayez dans un instant.</p><Link href="/" className={`mt-8 inline-flex rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Revenir à l’accueil</Link></main></div>;
+
+  // ---------- Questions ----------
+  if ((steps as string[]).includes(screen) || screen === 'kind') {
+    const id = screen as StepId;
+    const step = steps.indexOf(id) + 1, total = Math.max(steps.length, 7);
+    const isLast = step === total;
+    let body: React.ReactNode = null, canContinue = true, hint = '', showNext = false, optional = false;
+    const title = id === 'sizes' ? 'Quelles dimensions, à peu près ?' : id === 'place' ? 'Où se trouve le chantier ?' : OPTIONS[id].t;
+    const sub = id === 'sizes' ? 'Un ordre de grandeur suffit. Vous pourrez le modifier dans le rapport.' : id === 'place' ? 'Pour vous mettre en relation avec des professionnels de votre région.' : OPTIONS[id].s;
+    if (id === 'sizes') {
+      showNext = true; hint = 'Modifiable dans le rapport';
+      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}</div>;
+    } else if (id === 'place') {
+      showNext = true; canContinue = !!answers.governorate; hint = answers.governorate ? `Chantier à ${answers.governorate}` : 'Choisissez un gouvernorat';
+      body = <div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{TOP_GOVS.map(([g, r]) => <button key={g} type="button" aria-pressed={answers.governorate === g} onClick={() => set({ governorate: g })}
+          className={`rounded-card border-2 bg-white px-4 py-3 text-left font-semibold ${answers.governorate === g ? 'border-teal bg-teal/5' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>{g}<small className="block text-xs font-normal text-ink/60">{r}</small></button>)}</div>
+        <div className="mt-5 flex flex-wrap items-center gap-3"><label htmlFor="sim-gov" className="font-semibold">Autre gouvernorat</label>
+          <select id="sim-gov" value={TOP_GOVS.some(t => t[0] === answers.governorate) ? '' : answers.governorate ?? ''} onChange={e => e.target.value && set({ governorate: e.target.value })} className={`min-h-11 rounded-control border border-ink/20 bg-white px-3 ${focus}`}>
+            <option value="">Choisir…</option>{GOVS.map(g => <option key={g}>{g}</option>)}</select></div>
+        <label className="mt-4 flex items-center gap-3 text-ink/80"><input type="checkbox" className="h-5 w-5 accent-teal" checked={!!answers.abroad} onChange={e => set({ abroad: e.target.checked })} /> Je vis à l’étranger et suivrai le chantier à distance</label>
+      </div>;
+    } else {
+      const q = OPTIONS[id];
+      const current = q.multi ? ((answers[id as 'rooms' | 'wishes'] as string[] | undefined) ?? []) : answers[id as keyof Answers];
+      const on = (v: string) => q.multi ? (current as string[]).includes(v) : current === v;
+      showNext = !!q.multi; optional = !!q.optional;
+      if (q.multi) { const n = (current as string[]).length; canContinue = optional || n > 0; hint = n ? `${n} sélectionné${n > 1 ? 's' : ''}` : 'Touchez une ou plusieurs images'; }
+      body = <div className={`grid gap-3 ${q.cols}`}>{q.opts.map(o => <button key={o.v} type="button" aria-pressed={on(o.v)} onClick={() => q.multi ? toggle(id as 'rooms' | 'wishes', o.v) : choose(id, o.v)}
+        className={`group relative overflow-hidden rounded-panel border-2 bg-white text-left transition ${on(o.v) ? 'border-teal ring-2 ring-teal/20' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
+        {o.i ? <div className="aspect-[4/3] overflow-hidden bg-ink/5"><Photo name={o.i} className="transition duration-300 group-hover:scale-[1.03]" /></div> : null}
+        {q.multi ? <span aria-hidden="true" className={`absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full border-2 text-sm font-bold ${on(o.v) ? 'border-teal bg-teal text-white' : 'border-white bg-white/80 text-transparent'}`}>✓</span> : null}
+        <div className={o.i ? 'p-4' : 'p-5'}><b className="block text-base">{o.l}</b><small className="mt-1 block text-sm text-ink/65">{o.d}</small></div>
+      </button>)}</div>;
+    }
+    return <div className="min-h-screen bg-sand pb-28 text-ink">
+      {header(`Question ${step} sur ${total}`, step, total)}
+      <main className="mx-auto max-w-6xl px-5 py-8 md:px-6 md:py-12">
+        <Trail answers={answers} steps={steps} current={id} onEdit={s => go(s)} />
+        <p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Simulation gratuite · {isLast ? 'dernière question' : `environ ${Math.max(1, Math.ceil((total - step) * 0.3))} min`}</p>
+        <h1 ref={heading} tabIndex={-1} className="mt-3 text-3xl font-bold leading-tight outline-none md:text-4xl">{title}</h1>
+        <p className="mt-3 max-w-2xl text-ink/70">{sub}</p>
+        <div className="mt-8">{body}</div>
+      </main>
+      {showNext ? <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-5 py-3 md:px-6">
+        <span className="mr-auto text-sm text-ink/60">{hint}</span>
+        {optional ? <button onClick={() => go(nextOf(id))} className={`rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Passer</button> : null}
+        <button disabled={!canContinue} onClick={() => go(nextOf(id))} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white hover:bg-tealdark disabled:opacity-40 ${focus}`}>Continuer</button>
+      </div></div> : null}
+    </div>;
+  }
+
+  if (screen === 'analyse' || !report) {
+    const lines = ['Lecture du référentiel BTP publié', 'Composition des lots de votre projet', 'Évaluation de la complexité et des durées', 'Calcul du coût avec les prix vérifiés', 'Préparation de votre rapport'];
+    return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}
+      <main className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:px-6">
+        <div className="aspect-[4/3] overflow-hidden rounded-panel"><Photo name="analyse" /></div>
+        <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Rapport en préparation</p>
+          <h1 ref={heading} tabIndex={-1} className="mt-3 text-3xl font-bold outline-none">Nous analysons votre projet…</h1>
+          <ol className="mt-6 space-y-3" aria-live="polite">{lines.map((l, i) => <li key={l} className={`flex items-center gap-3 ${i < analyseStep ? 'text-ink' : i === analyseStep ? 'font-semibold text-teal' : 'text-ink/40'}`}>
+            <span aria-hidden="true" className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${i < analyseStep ? 'bg-teal text-white' : 'border-2 border-current'}`}>{i < analyseStep ? '✓' : ''}</span>{l}</li>)}</ol>
+          {!catalog ? <p className="mt-6 text-sm text-ink/60" role="status">Chargement du référentiel…</p> : <button onClick={() => setScreen('report')} className={`mt-6 text-sm font-semibold text-teal underline ${focus}`}>Voir le rapport tout de suite</button>}
+        </div></main></div>;
+  }
+
+  // ---------- Rapport ----------
+  const selectedLots = report.lots.filter(l => l.selected);
+  const selectedWorks = selectedLots.reduce((n, l) => n + l.works.filter(w => w.selected).length, 0);
+  const costValue = report.cost.status === 'unavailable' ? 'Non chiffré' : `${kt(report.cost.totalMin)} – ${kt(report.cost.totalMax)}`;
+  const duration = report.schedule.status === 'unavailable' ? 'À venir' : durationLabel(report.schedule.totalMinDays, report.schedule.totalMaxDays);
+  const missingSizes = sizeKeys(answers).filter(k => !answers.sizes?.[k]);
+  const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
+    className={`rounded-panel border-2 bg-white p-4 text-left ${tab === id ? 'border-teal' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
+    <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
+  const meter = <span className="mt-2 flex gap-1" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
+
+  if (screen === 'contact' || screen === 'sent') {
+    return <div className="min-h-screen bg-sand text-ink">{header(screen === 'sent' ? 'Rapport envoyé' : 'Rapport complet')}
+      <main className="mx-auto grid max-w-6xl gap-10 px-5 py-10 md:px-6 lg:grid-cols-[1.1fr_.9fr] [&>*]:min-w-0">
+        {screen === 'sent' && sent ? <div>
+          <div className="rounded-panel border border-teal/30 bg-teal/5 p-5"><h1 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">Votre rapport est en route, {contact.firstName} !</h1>
+            <p className="mt-2 text-ink/75">Le PDF (réf. {sent.reference}) a été envoyé à <b>{sent.email}</b>. Pensez à vérifier vos courriers indésirables.</p></div>
+          <div className="mt-6 rounded-panel border border-ink/10 bg-white p-6"><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Étape suivante, facultative</p>
+            <h2 className="mt-2 text-2xl font-bold">Transformez votre simulation en chantier</h2>
+            <p className="mt-2 text-ink/70">Créez votre espace client gratuit : vos {selectedWorks} travaux et {selectedLots.length} lots sont repris dans un brouillon de chantier, que vous complétez avant de recevoir des offres.</p>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row"><button onClick={() => continueToAccount('register')} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Créer mon espace client</button>
+              <button onClick={() => continueToAccount('login')} className={`rounded-xl border-2 border-ink px-6 py-3 font-semibold ${focus}`}>J’ai déjà un compte</button></div></div>
+          <button onClick={() => setScreen('report')} className={`mt-6 text-sm font-semibold text-teal underline ${focus}`}>Revenir au rapport</button>
+        </div> : <div>
+          <p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Rapport complet offert</p>
+          <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold outline-none md:text-4xl">Où vous envoyer votre rapport ?</h1>
+          <p className="mt-3 text-ink/70">Vous recevez par e-mail le PDF complet à votre nom : coût par poste et ses sources, complexité, durées, lots et points à vérifier.</p>
+          <form onSubmit={submitContact} noValidate className="mt-6 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Prénom" autoComplete="given-name" value={contact.firstName} onChange={v => setContact(c => ({ ...c, firstName: v }))} />
+              <Field label="Nom" autoComplete="family-name" value={contact.lastName} onChange={v => setContact(c => ({ ...c, lastName: v }))} />
+            </div>
+            <Field label="Téléphone mobile" type="tel" inputMode="tel" autoComplete="tel" placeholder={answers.abroad ? '+33 6 12 34 56 78' : '+216 20 123 456'} value={contact.phone} onChange={v => setContact(c => ({ ...c, phone: v }))} />
+            <Field label="Adresse e-mail" type="email" autoComplete="email" placeholder="vous@exemple.tn" value={contact.email} onChange={v => setContact(c => ({ ...c, email: v }))} />
+            <label className="flex items-start gap-3 text-sm text-ink/80"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-teal" checked={consent} onChange={e => setConsent(e.target.checked)} />
+              <span>J’accepte que D.A.O. enregistre ces informations et ma simulation pour m’envoyer ce rapport par e-mail. Elles ne sont ni revendues ni utilisées à d’autres fins.</span></label>
+            {formError ? <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{formError}</p> : null}
+            <button disabled={sending} className={`w-full rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
+          </form>
+          <button onClick={() => setScreen('report')} className={`mt-4 text-sm font-semibold text-teal underline ${focus}`}>← Revenir au rapport</button>
+        </div>}
+        <aside className="rounded-panel border border-ink/10 bg-white p-6">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink/60">Votre rapport</p>
+          <h2 className="mt-1 text-xl font-bold">{report.title}</h2>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Coût indicatif</dt><dd className="font-bold">{costValue}{report.cost.status !== 'unavailable' ? ' TND' : ''}</dd></div>
+            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Complexité</dt><dd className="font-bold">{report.complexity.label}</dd></div>
+            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Durée</dt><dd className="font-bold">{duration}</dd></div>
+            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Lots</dt><dd className="font-bold">{selectedLots.length} lots, {selectedWorks} travaux</dd></div>
+          </dl>
+          <ul className="mt-5 space-y-2 text-sm text-ink/75">{['Coût par poste avec ses sources publiques vérifiées', 'Complexité et ses raisons', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier et qui s’en charge'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
+          <p className="mt-4 text-xs text-ink/60">Estimation indicative, non contractuelle.</p>
+        </aside>
+      </main></div>;
+  }
+
+  return <div className="min-h-screen bg-sand pb-24 text-ink">
+    {header('Rapport de simulation')}
+    <section className="border-b border-ink/10 bg-white">
+      <div className="mx-auto max-w-6xl px-5 py-8 md:px-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-ink/60">Référentiel {report.catalogVersion ?? 'D.A.O.'} · estimation indicative</p>
+            <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
+            {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
+            <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
+          <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+          {kpi('cost', 'Coût indicatif', `${costValue}${report.cost.status !== 'unavailable' ? ' TND' : ''}`, report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
+          {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
+          {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
+          {kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`)}
+          {kpi('checks', 'Points à vérifier', String(report.checks.length), 'Avant de démarrer')}
+        </div>
+      </div>
+    </section>
+    <main className="mx-auto grid max-w-6xl gap-8 px-5 py-8 md:px-6 lg:grid-cols-[1fr_320px]">
+      <div className="min-w-0">
+        <div role="tablist" aria-label="Détail du rapport" className="flex gap-1 overflow-x-auto border-b border-ink/10">
+          {([['cost', 'Coût'], ['lots', 'Lots et travaux'], ['duration', 'Durée'], ['complexity', 'Complexité'], ['checks', 'Points à vérifier']] as const).map(([k, l]) =>
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold ${tab === k ? 'border-teal text-teal' : 'border-transparent text-ink/60 hover:text-ink'} ${focus}`}>{l}</button>)}
+        </div>
+        <div role="tabpanel" className="pt-6">
+          {tab === 'cost' ? <div>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Estimation indicative</p>
+                <p className="mt-1 text-3xl font-bold">{report.cost.status === 'unavailable' ? 'Pas encore chiffrable' : range(report.cost.totalMin, report.cost.totalMax)}</p>
+                {report.cost.status !== 'unavailable' && answers.kind === 'construction' && answers.sizes?.surface ? <p className="mt-1 text-sm text-ink/60">Soit {tnd(report.cost.totalMin / answers.sizes.surface)} à {tnd(report.cost.totalMax / answers.sizes.surface)} par m² habitable</p> : null}</div>
+              {report.cost.tierApplies ? <div><p className="mb-1.5 text-sm font-semibold text-ink/60">Gamme de finitions</p><div role="group" aria-label="Gamme de finitions" className="inline-flex rounded-xl bg-ink/5 p-1">
+                {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
+            </div>
+            {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
+            {report.cost.status === 'unavailable' ? <p className="mt-6 rounded-card border border-ink/10 bg-white p-4 text-ink/75">Aucun prix vérifié par D.A.O. ne couvre encore ce projet. Nous ne publions pas d’estimation non sourcée : les professionnels vous répondront par devis, lot par lot.</p>
+              : <CostBars report={report} />}
+            {report.cost.unpriced.length ? <p className="mt-4 text-sm text-ink/70"><b>Non chiffré faute de prix vérifié :</b> {report.cost.unpriced.map(u => u.label).join(', ')}.</p> : null}
+            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.</div>
+            {report.sources.length ? <p className="mt-3 text-xs text-ink/60">Sources : {report.sources.map((s, i) => <span key={s.code}>{i ? ' · ' : ''}{s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.publisher}</a> : s.publisher}</span>)}</p> : null}
+          </div> : null}
+          {tab === 'lots' ? <div className="space-y-3">{report.lots.map((lot, n) => <details key={lot.id} open={n < 2 && lot.selected} className="rounded-panel border border-ink/10 bg-white">
+            <summary className={`flex cursor-pointer list-none items-center gap-3 p-4 ${focus}`}><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${lot.selected ? 'bg-ink text-white' : 'bg-ink/10 text-ink/50'}`}>{n + 1}</span>
+              <span className="flex-1"><b className={lot.selected ? '' : 'text-ink/50'}>{lot.label}</b><small className="block text-ink/60">{lot.works.filter(w => w.selected).length} travaux retenus sur {lot.works.length}</small></span><span aria-hidden="true" className="text-ink/40">▾</span></summary>
+            <ul className="border-t border-ink/10 p-2">{lot.works.map(w => <li key={w.id}><label className="flex cursor-pointer items-start gap-3 rounded-card p-3 hover:bg-sand">
+              <input type="checkbox" className="mt-1 h-5 w-5 accent-teal" checked={w.selected} onChange={e => toggleWork(w.code, e.target.checked)} />
+              <span className="flex-1"><b className={w.selected ? '' : 'text-ink/60'}>{w.label}</b><small className="block text-ink/60">{w.reason}</small></span>
+              {RELEVANCE[w.relevance] ? <span className="rounded-full bg-ink/5 px-2 py-1 text-xs font-semibold text-ink/70">{RELEVANCE[w.relevance]}</span> : null}</label></li>)}</ul>
+          </details>)}</div> : null}
+          {tab === 'duration' ? <Schedule report={report} /> : null}
+          {tab === 'complexity' ? <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Complexité du projet</p>
+            <div className="mt-1 flex flex-wrap items-center gap-4"><p className="text-3xl font-bold">{report.complexity.label}</p><span className="w-44">{meter}</span></div>
+            <p className="mt-1 text-sm text-ink/60">Niveau {report.complexity.level} sur 5, selon les facteurs ci-dessous (règles D.A.O., indicatif).</p>
+            <ul className="mt-5 space-y-3">{report.complexity.factors.map(f => <li key={f.label} className="rounded-card border border-ink/10 bg-white p-4"><b>{f.label}</b><p className="mt-1 text-sm text-ink/70">{f.detail}</p></li>)}</ul></div> : null}
+          {tab === 'checks' ? <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">À vérifier avant de démarrer</p>
+            <ul className="mt-4 space-y-3">{report.checks.map(c => <li key={c.title} className="flex flex-col gap-1 rounded-card border border-ink/10 bg-white p-4 sm:flex-row sm:items-start sm:justify-between"><span><b>{c.title}</b><small className="block text-sm text-ink/70">{c.detail}</small></span><span className="shrink-0 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-ink/70">{c.who}</span></li>)}</ul></div> : null}
+        </div>
+      </div>
+      <aside className="h-fit rounded-panel border border-ink/10 bg-white p-6 lg:sticky lg:top-24">
+        <div className="-mx-6 -mt-6 mb-5 aspect-[16/9] overflow-hidden rounded-t-panel"><Photo name={answers.kind === 'construction' ? (answers.model === 'r1_flat' ? 'r1loc' : answers.model === 'single_storey' ? 'plainpied' : 'r1') : 'renover'} /></div>
+        <h2 className="text-xl font-bold">Votre rapport complet</h2>
+        <p className="mt-1 text-sm text-ink/65">Un PDF à garder et à montrer aux professionnels.</p>
+        <ul className="mt-4 space-y-2 text-sm">{['Coût par poste et ses sources', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
+        <button onClick={() => go('contact')} className={`mt-5 w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir mon rapport PDF</button>
+        <p className="mt-2 text-center text-xs text-ink/60">Gratuit, par e-mail</p>
+        <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
+      </aside>
+    </main>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 backdrop-blur lg:hidden"><button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button></div>
+  </div>;
+}
+
+function Field({ label, onChange, ...props }: { label: string; onChange: (value: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
+  return <label className="block text-sm font-semibold">{label}<input {...props} onChange={e => onChange(e.target.value)} className={`mt-1.5 block min-h-12 w-full rounded-control border border-ink/20 bg-white px-3 text-base font-normal ${focus}`} /></label>;
+}
+
+function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
+  const size = SIZES[sizeKey];
+  const [custom, setCustom] = useState('');
+  return <div className={`flex flex-col gap-3 ${compact ? '' : 'rounded-panel border border-ink/10 bg-white p-4'} sm:flex-row sm:items-center`}>
+    <div className="flex items-center gap-3 sm:w-56">{compact ? null : <span className="h-12 w-16 shrink-0 overflow-hidden rounded-card"><Photo name={size.i} /></span>}<b>{size.l}{compact ? ' : non précisée' : ''}</b></div>
+    <div className="flex flex-wrap items-center gap-2">
+      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} m²</button>)}
+      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre surface en m²</span><input inputMode="numeric" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(/\D/g, '').slice(0, 4))}
+        onBlur={() => { const n = Number(custom); if (n) onChange(n); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> m²</label>
+      {!compact ? <button type="button" aria-pressed={value == null} onClick={() => onChange(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
+    </div></div>;
+}
+
+function CostBars({ report }: { report: Report }) {
+  const max = Math.max(1, ...report.cost.lines.map(l => l.max));
+  return <ul className="mt-6 space-y-3">{report.cost.lines.map(l => <li key={l.code} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[220px_1fr_auto]">
+    <span className="text-sm font-semibold sm:order-1">{l.label}<small className="block font-normal text-ink/55">{l.basis}</small></span>
+    <b className="text-right text-sm sm:order-3">{kt(l.min)} – {kt(l.max)}</b>
+    <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${l.max / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${l.min / max * 100}%` }} /></span>
+  </li>)}<li className="flex justify-between border-t border-ink/10 pt-3 font-bold"><span>Total indicatif</span><span>{range(report.cost.totalMin, report.cost.totalMax)}</span></li></ul>;
+}
+
+function Schedule({ report }: { report: Report }) {
+  const s = report.schedule;
+  if (s.status === 'unavailable') return <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Durée indicative</p><p className="mt-2 text-2xl font-bold">Bientôt disponible</p><p className="mt-2 text-ink/70">{s.notes[0]}</p></div>;
+  const total = Math.max(1, s.totalMaxDays);
+  return <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Durée indicative</p><p className="mt-1 text-3xl font-bold">{durationLabel(s.totalMinDays, s.totalMaxDays)}</p>
+    <ul className="mt-6 space-y-3">{s.phases.map(p => <li key={p.label} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[200px_1fr_auto]">
+      <span className="text-sm font-semibold sm:order-1">{p.label}</span>
+      <b className="text-right text-sm sm:order-3">{durationLabel(p.minDays, p.maxDays)}</b>
+      <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 rounded-full bg-clay/30" style={{ left: `${p.startMinDays / total * 100}%`, width: `${(p.startMaxDays + p.maxDays - p.startMinDays) / total * 100}%` }} /><i className="absolute inset-y-0 rounded-full bg-clay" style={{ left: `${p.startMinDays / total * 100}%`, width: `${p.minDays / total * 100}%` }} /></span></li>)}</ul>
+    <p className="mt-4 text-sm text-ink/60">{s.notes.join(' ')}</p></div>;
+}
+
+const TRAIL_LABELS: Partial<Record<StepId, (a: Partial<Answers>) => string | null>> = {
+  kind: a => a.kind === 'construction' ? 'Construire' : a.kind === 'renovation' ? 'Rénover' : null,
+  model: a => a.model ? OPTIONS.model.opts.find(o => o.v === a.model)!.l : null,
+  stage: a => a.stage ? OPTIONS.stage.opts.find(o => o.v === a.stage)!.l : null,
+  dwelling: a => a.dwelling ? OPTIONS.dwelling.opts.find(o => o.v === a.dwelling)!.l : null,
+  rooms: a => a.rooms?.length ? OPTIONS.rooms.opts.filter(o => a.rooms!.includes(o.v as any)).map(o => o.l).join(', ') : null,
+  condition: a => a.condition ? OPTIONS.condition.opts.find(o => o.v === a.condition)!.l : null,
+  wishes: a => a.wishes?.length ? OPTIONS.wishes.opts.filter(o => a.wishes!.includes(o.v as any)).map(o => o.l).join(', ') : null,
+  place: a => a.governorate ?? null,
+};
+function Trail({ answers, steps, current, onEdit }: { answers: Partial<Answers>; steps: StepId[]; current: StepId | null; onEdit: (step: StepId) => void }) {
+  const end = current ? steps.indexOf(current) : steps.length;
+  const chips = steps.slice(0, end).map(s => [s, TRAIL_LABELS[s]?.(answers)] as const).filter(([, l]) => l);
+  if (!chips.length) return null;
+  return <div className="mb-6 mt-4 flex flex-wrap gap-2">{chips.map(([s, l]) => <button key={s} onClick={() => onEdit(s)} className={`rounded-full border border-ink/15 bg-white px-3 py-1.5 text-sm hover:border-ink/40 ${focus}`}>{l} <span aria-hidden="true" className="text-ink/40">✎</span><span className="sr-only"> (modifier)</span></button>)}</div>;
+}

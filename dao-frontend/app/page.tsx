@@ -55,10 +55,10 @@ export default function Home() {
             <h1 id="titre-hero" className="mt-4 text-4xl font-bold leading-tight sm:text-5xl lg:text-6xl">Du projet au chantier, chaque étape devient claire.</h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-ink/70">D.A.O réunit maîtres d’ouvrage, artisans et entreprises dans un même espace : décrire les travaux par lots, comparer des offres et suivre le chantier ensemble.</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/auth/register" className={`inline-flex items-center justify-center rounded-xl bg-teal px-6 py-3.5 text-base font-semibold text-white shadow-sm hover:bg-tealdark ${focus}`}>J’ai un projet</Link>
+              <Link href="/simulateur" className={`inline-flex items-center justify-center rounded-xl bg-teal px-6 py-3.5 text-base font-semibold text-white shadow-sm hover:bg-tealdark ${focus}`}>Simuler mon projet</Link>
               <Link href="/auth/register" className={`inline-flex items-center justify-center rounded-xl border-2 border-ink bg-transparent px-6 py-3.5 text-base font-semibold text-ink hover:bg-ink hover:text-white ${focus}`}>Je suis professionnel</Link>
             </div>
-            <p className="mt-4 text-sm text-ink/65">À l’inscription, vous choisissez votre type de compte : Client ou Artisan / Entreprise.</p>
+            <p className="mt-4 text-sm text-ink/65">Gratuit et sans compte : coût indicatif, complexité, durée et lots de votre construction ou rénovation en quelques clics. <Link href="/auth/register" className={`rounded-md font-semibold text-teal underline ${focus}`}>Créer un compte directement</Link></p>
           </div>
 
           <div className="relative overflow-hidden rounded-[2rem] bg-teal p-6 text-white shadow-xl sm:p-8" role="img" aria-label="Illustration : un projet découpé en lots de travaux">
@@ -91,7 +91,10 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-            <Link href="/auth/register" className={`mt-10 inline-flex items-center justify-center rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-teal/90 ${focus}`}>Créer mon espace client</Link>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <Link href="/simulateur" className={`inline-flex items-center justify-center rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-teal/90 ${focus}`}>Simuler mon projet</Link>
+              <Link href="/auth/register" className={`inline-flex items-center justify-center rounded-xl border-2 border-ink px-6 py-3.5 font-semibold text-ink hover:bg-ink hover:text-white ${focus}`}>Créer mon espace client</Link>
+            </div>
           </div>
         </section>
 

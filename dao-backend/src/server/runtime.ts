@@ -44,6 +44,9 @@ import { createBtpTakeoffHandler } from './btpTakeoffHandler.js';
 import { createProjectWorkItemsHandler } from './projectWorkItemsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
 import { createOceStatusHandler } from './oceStatusHandler.js';
+import { createHash } from 'node:crypto';
+import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
+import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from './simulatorHandler.js';
 
 function env(name: string) { const value = process.env[name]; if (!value) throw new Error(`Missing environment variable: ${name}`); return value; }
 
@@ -279,4 +282,42 @@ export function createNativeWorkSituationEventsApi(request: Request) {
 export function createDocumentDossierApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
   return createDocumentDossierHandler(new DocumentDossierService(db), resolveActor);
+}
+
+/**
+ * Simulateur public (#601). La façade publique lit uniquement la RPC anon `btp_sim_catalog_v1`
+ * (référentiel publié + barème vérifié). La clé secrète ne sert qu'à enregistrer une demande
+ * de rapport consentie (RPC réservée à service_role) ; elle n'est jamais exposée.
+ */
+let simulatorService: SimulatorService | null = null;
+function simulator() {
+  if (simulatorService) return simulatorService;
+  const url = env('NEXT_PUBLIC_SUPABASE_URL');
+  const publicDb = createClient(url, env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+  simulatorService = new SimulatorService(publicDb as any,
+    () => createClient(url, env('DAO_SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } }) as any,
+    new ResendSimulatorMailer(), () => emailConfiguration());
+  return simulatorService;
+}
+function simulatorClientHash(request: Request) {
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip')?.trim();
+  if (!ip) return null;
+  return createHash('sha256').update(`${process.env.DAO_SUPABASE_SECRET_KEY ?? ''}:simulateur:${ip}`).digest('hex');
+}
+export function createSimulatorPublicApi() {
+  return createSimulatorPublicHandler(simulator(), simulatorClientHash);
+}
+export function createSimulatorClaimApi(request: Request) {
+  const { db, resolveActor } = requestScope(request);
+  const assistant = new ProjectAssistantService(db as any, new DaoReferentialProvider(db as any));
+  return createSimulatorClaimHandler((actorId, input) => claimSimulation({
+    report: raw => simulator().report(raw),
+    governorates: async () => { const { data, error } = await db.from('governorates').select('id,name_fr'); if (error) throw error; return data ?? []; },
+    answersByReference: async reference => { const { data, error } = await db.rpc('simulator_report_answers_v1', { p_reference: reference }); if (error) throw error; return data; },
+    assistant,
+  }, actorId, input), resolveActor);
+}
+export function createSimulatorAdminApi(request: Request) {
+  const { db, resolveActor } = requestScope(request);
+  return createSimulatorAdminHandler(db as any, resolveActor);
 }
