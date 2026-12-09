@@ -23,6 +23,22 @@ test('the secret-bearing job cannot run without the no-secret provenance gate', 
   assert.match(yaml, /environment: dev/);
 });
 
+test('manual and callable recipes refuse an undeployed main SHA', () => {
+  const yaml = file('.github/workflows/dev-recette.yml');
+  assert.match(yaml, /EVENT_KIND.*workflow_dispatch.*EVENT_KIND.*workflow_call/);
+  assert.match(yaml, /last_deploy_run=.*actions\/workflows\/ci\.yml\/runs/);
+  assert.match(yaml, /manual_deploy_status.*deploy-dev/);
+  assert.match(yaml, /Aucune CI main avec deploy-dev SUCCESS/);
+});
+
+test('verdict is tied to actual test discovery and post-test SHA check', () => {
+  const yaml = file('.github/workflows/dev-recette.yml');
+  assert.match(yaml, /npx playwright test.*--list/);
+  assert.match(yaml, /DAO_RECETTE_EXPECTED_TESTS=\$expected_count/);
+  assert.match(yaml, /DAO_RECETTE_SHA_VERIFIED=1/);
+  assert.match(yaml, /smoke automatique doit contenir au moins 20 tests/);
+});
+
 test('automatic smoke suite remains read-only in DEV', () => {
   const source = file('dao-frontend/tests/dev-recette/smoke.spec.ts');
   assert.doesNotMatch(source, /\.(?:click|fill|press|check|uncheck)\s*\(/);
