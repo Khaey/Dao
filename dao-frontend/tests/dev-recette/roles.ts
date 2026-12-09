@@ -7,9 +7,11 @@ import path from "node:path";
 export const ROLES = {
   admin: { key: "ADMIN", label: "Admin" },
   clientA: { key: "CLIENT_A", label: "Client A" },
-  clientB: { key: "CLIENT_B", label: "Client B (Gestionnaire)" },
+  clientB: { key: "CLIENT_B", label: "Client B" },
   artisanA: { key: "ARTISAN_A", label: "Artisan A" },
   artisanB: { key: "ARTISAN_B", label: "Artisan B" },
+  // Facultatif : compte staff `dao_reviewer` affecté aux chantiers de recette (#577).
+  gestionnaire: { key: "GESTIONNAIRE", label: "Gestionnaire" },
 } as const;
 
 export type Role = keyof typeof ROLES;
