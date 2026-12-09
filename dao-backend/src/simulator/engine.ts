@@ -285,6 +285,7 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
   if (a.kind === 'construction') {
     if (a.stage === 'idea' || a.stage === 'land') out.push({ title: 'Autorisation de bâtir', detail: 'À obtenir avant le démarrage du gros œuvre.', who: 'Architecte et commune' });
     if (!a.sizes?.surface) out.push({ title: 'Surface habitable', detail: 'Non précisée : le coût ne peut pas être calculé.', who: 'Vous' });
+    if (a.wishes?.includes('pool') && !a.sizes?.pool) out.push({ title: 'Surface du bassin', detail: 'Non précisée : la piscine n’est pas chiffrée.', who: 'Vous' });
   } else {
     if (a.condition === 'full') out.push({ title: 'Diagnostic de l’existant', detail: 'Réseaux, humidité et structure à contrôler avant de chiffrer.', who: 'Professionnel ou bureau d’études' });
     for (const room of a.rooms ?? []) if (!a.sizes?.[room] && (room === 'whole' || room === 'living' || room === 'bedrooms' || room === 'facade')) {
@@ -311,6 +312,7 @@ function summary(a: Answers): string[] {
   const out: string[] = [];
   if (a.kind === 'construction') {
     if (a.sizes?.surface) out.push(`Surface habitable déclarée : ${a.sizes.surface} m².`);
+    if (a.sizes?.pool && a.wishes?.includes('pool')) out.push(`Bassin de piscine déclaré : ${a.sizes.pool} m².`);
     const stage = { idea: 'Le projet n’est pas encore dessiné.', land: 'Vous avez le terrain ; les plans restent à faire.', plans: 'Vos plans existent déjà.', permit: 'L’autorisation de bâtir est obtenue.' }[a.stage ?? 'idea'];
     if (a.stage) out.push(stage);
     if (a.wishes?.length) out.push(`Envies : ${a.wishes.map(w => ({ pool: 'piscine', garage: 'garage', terrace: 'terrasse', garden: 'jardin', kitchen: 'cuisine équipée' }[w])).join(', ')}.`);

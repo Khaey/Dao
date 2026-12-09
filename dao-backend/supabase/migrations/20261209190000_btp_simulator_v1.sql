@@ -313,6 +313,14 @@ insert into public.btp_sim_sources(code,title,publisher,source_kind,uri,publishe
   'https://www.medina-construction.tn/wiki/cout-renovation-maison-tunisie/',null,'2026-12-09','Entreprise du secteur. Date de publication non indiquée (titre 2026). HT/TTC non précisé.'),
  ('medina-renovation-appartement','Coût d’une rénovation d’appartement en Tunisie : prix au m² et détails des travaux','Medina Construction','market_survey',
   'https://www.medina-construction.tn/wiki/cout-renovation-appartement/',null,'2026-12-09','Entreprise du secteur. Matériaux et main-d’œuvre inclus, hors conception. Date non indiquée (titre 2026).'),
+ ('protunisie-construction-2026','Prix au m² construction Tunisie 2026 : guide complet','ProTunisie','market_survey',
+  'https://protunisie.com/architecte/prix-au-m2-de-la-construction-en-tunisie/','2026-09-23','2026-12-09','Annuaire de professionnels. Mis à jour le 23/09/2026. Prix hors terrain. Sert au recoupement des prix au m² et des forfaits.'),
+ ('protunisie-piscine','Piscine hors-sol ou enterrée en Tunisie : prix, installation et guide','ProTunisie','market_survey',
+  'https://protunisie.com/piscinistes/piscine-hors-sol-ou-enterree/','2025-06-10','2026-12-09','Annuaire de piscinistes. Le prix au m² figure dans l’article lié « piscine enterrée en béton » (04/11/2026).'),
+ ('medina-peinture-2026','Travaux de peinture en Tunisie : prix 2026, intérieur et façade','Medina Construction','market_survey',
+  'https://www.medina-construction.tn/travaux-de-peinture-interieur-et-exterieur/',null,'2026-12-09','Entreprise du secteur. « Prix indicatifs des travaux de peinture en Tunisie (2026) ». Fourniture et pose.'),
+ ('tunisiapromo-construire-2026','Construire sa maison en Tunisie en 2026 : budget, étapes et démarches','Tunisiapromo','market_survey',
+  'https://www.tunisiapromo.com/fr/blog/construire-maison-tunisie-2026-guide-complet',null,'2026-12-09','Portail immobilier. Seule source tunisienne trouvée avec des durées par phase. La page refuse la lecture automatique : extrait relevé via le moteur de recherche, à confirmer en ouvrant le lien.'),
  ('dao-regles-admin','Règles D.A.O. saisies et validées par l’Admin','D.A.O.','dao_rule',null,null,'2026-12-09','Pour les valeurs sans publication externe (ex. durées) : saisies par l’Admin, jamais servies avant sa vérification.');
 
 with seed(code,measure,kind,scope,variant,basis,label,lots,works,pos,vmin,vmax,src,locator) as (values
@@ -339,7 +347,12 @@ with seed(code,measure,kind,scope,variant,basis,label,lots,works,pos,vmin,vmax,s
  ('cost.renovation.apartment.refresh','cost','renovation','apartment','refresh','m2','Rénovation partielle d’un appartement, au m²','{}','{}',12,400000,800000,'medina-renovation-appartement','« Rénovation partielle (peinture, sols, mise à jour électrique) : 400 à 800 TND/m² ».'),
  ('cost.renovation.apartment.full','cost','renovation','apartment','full','m2','Rénovation totale d’un appartement, au m²','{}','{}',13,800000,1500000,'medina-renovation-appartement','« Rénovation totale (réaménagement, sanitaires, isolation) : 800 à 1 500 TND/m² ».'),
  ('cost.renovation.kitchen','cost','renovation','kitchen','all','unit','Cuisine équipée','{btp_lot_kitchen}','{btp_work_kitchen}',20,4000000,12000000,'medina-renovation-appartement','Prix par pièce : « Cuisine équipée : 4 000 à 12 000 TND ».'),
- ('cost.renovation.bathroom','cost','renovation','bathroom','all','unit','Salle de bains complète','{btp_lot_plumbing,btp_lot_finishes}','{btp_work_bathroom_equipment}',21,5000000,15000000,'medina-renovation-appartement','Prix par pièce : « Salle de bains complète : 5 000 à 15 000 TND ».')
+ ('cost.renovation.bathroom','cost','renovation','bathroom','all','unit','Salle de bains complète','{btp_lot_plumbing,btp_lot_finishes}','{btp_work_bathroom_equipment}',21,5000000,15000000,'medina-renovation-appartement','Prix par pièce : « Salle de bains complète : 5 000 à 15 000 TND ».'),
+ ('cost.renovation.facade','cost','renovation','facade','all','m2','Peinture et protection de façade, au m²','{}','{btp_work_facade_render}',22,30000,95000,'medina-peinture-2026','Tableau des prix : « Peinture façade : 30 – 95 TND/m² » (peinture extérieure et protection de façade).'),
+ ('cost.construction.pool','cost','construction','pool','all','m2','Piscine enterrée en béton armé, au m² de bassin','{btp_lot_outdoor}','{btp_work_pool}',35,1600000,2100000,'protunisie-piscine','« entre 1 600 et 2 100 DT par m² de plan d’eau pour un bassin en béton armé » (avec équipements de base).'),
+ -- Construction : durées par phase (jours, enchaînées)
+ ('duration.construction.structure','duration','construction','house','all','project','Gros œuvre (fondations, structure, toiture)','{}','{}',10,120,240,'tunisiapromo-construire-2026','Étapes : gros œuvre « 4 à 8 mois » ; total réaliste « 12 à 24 mois », permis compris.'),
+ ('duration.construction.second_work','duration','construction','house','all','project','Second œuvre et finitions','{}','{}',20,120,240,'tunisiapromo-construire-2026','Étapes : second œuvre « 4 à 8 mois ».')
 ), ins as (
   insert into public.btp_sim_rates(code,measure,project_kind,scope,variant,basis,label_fr,lot_codes,work_codes,position,status,current_revision)
   select code,measure,kind,scope,variant,basis,label,lots,works,pos,'pending',1 from seed returning id,code

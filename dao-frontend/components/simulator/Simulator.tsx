@@ -53,6 +53,7 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
 };
 const SIZES: Record<SizeKey, { l: string; i: string; vals: number[] }> = {
   surface: { l: 'Surface habitable', i: 'plainpied', vals: [120, 160, 200, 280] },
+  pool: { l: 'Bassin de la piscine', i: 'piscine', vals: [24, 32, 50] },
   whole: { l: 'Tout le logement', i: 'veranda', vals: [80, 120, 180] },
   kitchen: { l: 'Cuisine', i: 'cuisine', vals: [8, 12, 16] },
   bathroom: { l: 'Salle de bain', i: 'sdb', vals: [4, 6, 9] },
@@ -67,7 +68,7 @@ const RELEVANCE = { usual: null, verify: 'À confirmer', conditional: 'Selon la 
 
 const flow = (a: Partial<Answers>): StepId[] => !a.kind ? ['kind']
   : a.kind === 'construction' ? ['kind', 'model', 'stage', 'sizes', 'wishes', 'place', 'timing'] : ['kind', 'dwelling', 'rooms', 'condition', 'sizes', 'place', 'timing'];
-const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'construction' ? ['surface']
+const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
   : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as SizeKey] : [])] : (a.rooms ?? []) as SizeKey[];
 const kt = (millimes: number) => tnd(millimes).replace(' TND', '');
 

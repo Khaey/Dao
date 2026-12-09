@@ -13,9 +13,9 @@ export async function btpSimulatorCases(db, test, { as }) {
 
   await test('simulator: imported barème is pending, cited and never served to the public', async () => {
     const list = await as('admin', () => admin('list'));
-    eq(list.rates.length, 20);
+    eq(list.rates.length, 24);
     eq(list.rates.every(r => r.status === 'pending' && r.sourceLocator.length > 10 && r.min > 0 && r.max >= r.min), true);
-    eq(list.sources.filter(s => s.uri?.startsWith('https://')).length, 3);
+    eq(list.sources.filter(s => s.uri?.startsWith('https://')).length, 7);
     const pub = await asAnon(catalog);
     eq(pub.rates.length, 0);
     eq(pub.sources.length, 0);

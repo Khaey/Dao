@@ -61,6 +61,14 @@ test('simulator: construction costs come only from verified rates, per poste and
   const premium = simulate(catalog, { ...answers, tier: 'premium' });
   assert.ok(premium.cost.totalMax > report.cost.totalMax);
   assert.match(report.cost.notes.join(' '), /non contractuelle/);
+  // piscine au m² de bassin : chiffrée seulement quand la surface du bassin est déclarée
+  const poolCatalog = { ...catalog, rates: [...rates, R({ scope: 'pool', min: 1_600_000, max: 2_100_000, label: 'Piscine', lotCodes: ['btp_lot_outdoor'], workCodes: ['btp_work_pool'] })] };
+  assert.ok(simulate(poolCatalog, answers).cost.unpriced.some(u => u.code === 'btp_work_pool'));
+  assert.ok(simulate(poolCatalog, answers).checks.some(c => c.title === 'Surface du bassin'));
+  const withPool = simulate(poolCatalog, validateAnswers({ ...answers, sizes: { surface: 200, pool: 32 } }));
+  const pool = withPool.cost.lines.find(l => l.label === 'Piscine');
+  assert.equal(pool?.min, 51_200_000); assert.equal(pool?.max, 67_200_000); // 32 m² × 1 600 à 2 100 TND
+  assert.ok(!withPool.cost.unpriced.some(u => u.code === 'btp_work_pool'));
   // durées : phases vérifiées du modèle R+1, la phase parallèle démarre avec la précédente
   assert.equal(report.schedule.status, 'available');
   assert.deepEqual(report.schedule.phases.map(p => p.label), ['Études', 'Gros œuvre', 'Extérieurs']);

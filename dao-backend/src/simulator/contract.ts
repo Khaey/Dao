@@ -19,7 +19,7 @@ export type Dwelling = 'house' | 'apartment';
 export type Room = 'whole' | 'kitchen' | 'bathroom' | 'living' | 'bedrooms' | 'facade';
 export type Condition = 'refresh' | 'full';
 export type Timing = 'asap' | 'months_3_6' | 'months_6_12' | 'later';
-export type SizeKey = 'surface' | Room;
+export type SizeKey = 'surface' | 'pool' | Room;
 
 export type Answers = {
   kind: SimKind;
@@ -81,5 +81,5 @@ export type Report = {
 
 /** Bornes de saisie communes au navigateur et au serveur. */
 export const SIZE_LIMITS: Record<SizeKey, [number, number]> = {
-  surface: [20, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
+  surface: [20, 2000], pool: [8, 100], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
 };
