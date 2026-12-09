@@ -93,7 +93,8 @@ test('missing report fails rather than declaring success', () => {
   const { proc, result } = run('expected', '', true);
   assert.equal(proc.status, 1);
   assert.equal(result.verdict, 'FAIL');
-  assert.equal(result.global_failures.length, 1);
+  assert.ok(result.global_failures.length >= 1);
+  assert.match(result.global_failures.join(' '), /Rapport JSON absent/);
 });
 
 test('error summaries mask PII and bearer tokens', () => {
