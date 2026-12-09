@@ -91,7 +91,7 @@ jobs:
             expected_sha="$SOURCE_SHA"
             mode=auto
             source_run_id="$SOURCE_RUN_ID"
-          elif [ "$EVENT_KIND" = workflow_dispatch ] || [ "$EVENT_KIND" = push ]; then
+          elif [ "$EVENT_KIND" = workflow_dispatch ] || [ "$EVENT_KIND" = workflow_call ]; then
             if [ "$GITHUB_SHA" != "$current_sha" ]; then
               echo "SKIP: SHA de recette différent du main courant" >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -202,6 +202,20 @@ jobs:
             *) echo "Valeur appareils inconnue : $INPUT_APPAREILS" >&2; exit 2 ;;
           esac
           if [ -n "$INPUT_GREP" ]; then args+=(--grep="$INPUT_GREP"); fi
+          # L'inventaire Playwright sert de contrat d'exhaustivite :
+          # un JSON tronque ou une partie des tests oubliee ne vaut jamais PASS.
+          listing="$(npx playwright test "${args[@]}" --list)"
+          expected_count="$(printf '%s\n' "$listing" | sed -nE 's/^Total: ([0-9]+) tests? in [0-9]+ files?$/\1/p' | tail -n 1)"
+          if [[ ! "$expected_count" =~ ^[0-9]+$ ]] || [ "$expected_count" -lt 1 ]; then
+            echo "::error::Impossible de determiner le nombre de tests Playwright attendus"
+            exit 2
+          fi
+          if [ "$DAO_RECETTE_AUTO" = "1" ] && [ "$expected_count" -lt 20 ]; then
+            echo "::error::Le smoke automatique doit contenir au moins 20 tests (six roles, desktop/mobile)"
+            exit 2
+          fi
+          echo "DAO_RECETTE_EXPECTED_TESTS=$expected_count" >> "$GITHUB_ENV"
+          echo "Nombre de scenarios Playwright attendus : $expected_count" >> "$GITHUB_STEP_SUMMARY"
           npx playwright test "${args[@]}"
       - name: Vérifier le SHA de main après les tests
         if: always() && needs.branch-main-check.outputs.should_run == 'true'
@@ -216,6 +230,7 @@ jobs:
             exit 1
           fi
           echo "POST_RECETTE_SHA_VERIFIED=$EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "DAO_RECETTE_SHA_VERIFIED=1" >> "$GITHUB_ENV"
       - name: Résumé PASS / FAIL / FLAKY / UNTESTED avec preuve du SHA
         if: always()
         run: node scripts/dev-recette-summary.mjs "$DAO_RECETTE_OUTPUT_DIR/rapport/resultats.json" | tee -a "$GITHUB_STEP_SUMMARY"
