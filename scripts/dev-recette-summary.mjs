@@ -5,9 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const reportPath = process.argv[2];
+const expectedCountRaw = process.env.DAO_RECETTE_EXPECTED_TESTS || '';
+const expectedTestCount = /^[1-9][0-9]*$/.test(expectedCountRaw)
+  ? Number(expectedCountRaw) : null;
+const shaVerified = process.env.DAO_RECETTE_SHA_VERIFIED === '1';
 const outputPath = reportPath ? path.join(path.dirname(reportPath), 'recette-verdict.json') : null;
 const metadata = {
   source_sha: process.env.DAO_RECETTE_EXPECTED_SHA || null,
+  sha_verified: shaVerified,
+  expected_test_count: expectedTestCount,
   source_ci_run_id: process.env.DAO_RECETTE_SOURCE_RUN_ID || null,
   recipe_run_id: process.env.GITHUB_RUN_ID || null,
   recipe_run_attempt: process.env.GITHUB_RUN_ATTEMPT || null,
@@ -60,6 +66,18 @@ if (!reportPath || !fs.existsSync(reportPath)) {
     globalFailures.push('Rapport JSON mal formé : aucun verdict fiable.');
   }
 }
+// The report itself cannot attest that the source/deployed revision still
+// matches main. The post-test GitHub API guard sets this only on success.
+if (process.env.DAO_RECETTE_EXPECTED_SHA && !shaVerified) {
+  globalFailures.push('Revision non attestee apres la recette : SHA modifie ou controle non execute.');
+}
+if (process.env.DAO_RECETTE_AUTO === '1' && expectedTestCount === null) {
+  globalFailures.push('Inventaire Playwright attendu absent pour la recette automatique.');
+}
+if (expectedTestCount !== null && results.length !== expectedTestCount) {
+  globalFailures.push('Rapport partiel : ' + results.length +
+    ' scenarios mesures sur ' + expectedTestCount + ' attendus.');
+}
 const counts = {
   PASS: results.filter(x => x.verdict === 'PASS').length,
   FAIL: results.filter(x => x.verdict === 'FAIL').length,
@@ -70,7 +88,7 @@ const verdict = globalFailures.length || counts.FAIL ? 'FAIL'
   : counts.UNTESTED ? 'INCOMPLETE'
   : counts.FLAKY ? 'FLAKY'
   : 'PASS';
-const summary = { ...metadata, verdict, counts, global_failures: globalFailures, scenarios: results };
+const summary = { ...metadata, verdict, observed_test_count: results.length, counts, global_failures: globalFailures, scenarios: results };
 if (outputPath) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(summary, null, 2) + '\n', { mode: 0o600 });
@@ -82,7 +100,9 @@ const lines = [
     ' · FAIL ' + counts.FAIL + ' · FLAKY ' + counts.FLAKY + ' · UNTESTED ' + counts.UNTESTED + '**',
   '',
   'Mode : ' + metadata.mode + ' · SHA : ' + (metadata.source_sha || 'non attesté') +
-    ' · CI source : ' + (metadata.source_ci_run_id || 'manuel'),
+    ' · CI source : ' + (metadata.source_ci_run_id || 'manuel') +
+    ' · SHA vérifié : ' + (shaVerified ? 'oui' : 'non') +
+    ' · Scénarios attendus : ' + (expectedTestCount ?? 'non attesté'),
   '',
   '| Résultat | Appareil | Scénario | Fichier | Détail |',
   '|---|---|---|---|---|',
