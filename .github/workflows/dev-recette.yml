@@ -142,6 +142,15 @@ jobs:
         with:
           ref: ${{ needs.branch-main-check.outputs.expected_sha }}
           persist-credentials: false
+      - name: Vérifier le SHA de main juste avant la recette
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_SHA"
+          echo "PRE_RECETTE_SHA_VERIFIED=$EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -194,6 +203,19 @@ jobs:
           esac
           if [ -n "$INPUT_GREP" ]; then args+=(--grep="$INPUT_GREP"); fi
           npx playwright test "${args[@]}"
+      - name: Vérifier le SHA de main après les tests
+        if: always() && needs.branch-main-check.outputs.should_run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
+        run: |
+          set -Eeuo pipefail
+          current_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$current_sha" != "$EXPECTED_SHA" ]; then
+            echo "::error::main a avancé pendant la recette : résultat non attribuable avec certitude au DEV courant"
+            exit 1
+          fi
+          echo "POST_RECETTE_SHA_VERIFIED=$EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Résumé PASS / FAIL / FLAKY / UNTESTED avec preuve du SHA
         if: always()
         run: node scripts/dev-recette-summary.mjs "$DAO_RECETTE_OUTPUT_DIR/rapport/resultats.json" | tee -a "$GITHUB_STEP_SUMMARY"
