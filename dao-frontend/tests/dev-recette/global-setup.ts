@@ -18,12 +18,14 @@ export default async function globalSetup(config: FullConfig) {
 
   const browser = await chromium.launch();
   const report: string[] = [];
+  const missingRoles: string[] = [];
   try {
     for (const role of Object.keys(ROLES) as Role[]) {
       const label = ROLES[role].label;
       const creds = credentials(role);
       if (!creds) {
         report.push(`${label} : non configuré (secret DAO_RECETTE_${ROLES[role].key}_EMAIL ou mot de passe absent)`);
+        missingRoles.push(label);
         continue;
       }
       const context = await browser.newContext({ baseURL, locale: "fr-FR" });
@@ -38,6 +40,7 @@ export default async function globalSetup(config: FullConfig) {
         report.push(`${label} : connecté`);
       } catch {
         // Message volontairement générique : aucune donnée de connexion.
+        missingRoles.push(label);
         report.push(`${label} : ÉCHEC de connexion (identifiants à vérifier)`);
       } finally {
         await context.close();
@@ -47,4 +50,7 @@ export default async function globalSetup(config: FullConfig) {
     await browser.close();
   }
   console.log(`Connexions de recette :\n- ${report.join("\n- ")}`);
+  if (process.env.DAO_RECETTE_AUTO === "1" && missingRoles.length) {
+    throw new Error(`Préflight recette automatique REFUSÉ : ${missingRoles.length} rôle(s) absent(s) ou non connectable(s) (${missingRoles.join(", ")})`);
+  }
 }
