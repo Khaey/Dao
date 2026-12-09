@@ -135,7 +135,7 @@ jobs:
           wait "$build_pid" || status=1
           wait "$browser_pid" || status=1
           exit "$status"
-      - name: Discover the expected 186 Playwright tests
+      - name: Discover the expected 192 Playwright tests
         working-directory: dao-frontend
         shell: bash
         run: |
