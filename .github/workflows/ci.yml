@@ -24,7 +24,7 @@ jobs:
           cache: npm
           cache-dependency-path: dao-backend/package-lock.json
       - name: Test DEV recipe and Actions diagnostic parsers (offline)
-        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs
+        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs scripts/tests/recette-automation.test.mjs
       - name: Initialize backend verification timing summary
         run: |
           {
