@@ -65,6 +65,14 @@ administratif n'est pas attestable par cette PR**.
 La gestion des utilisateurs est limitee aux comptes de test DEV ; ne pas
 ajouter de mention automatique d'un environnement inexistant aux bilans.
 
+**Admission des campagnes manuelles (COPILOT 5)** : même depuis `main`,
+une commande `workflow_dispatch` ou `workflow_call` doit retrouver une CI
+`push/main` **SUCCESS sur le SHA courant**, avec le job `deploy-dev`
+également **SUCCESS**. Tant que ce déploiement n'est pas attesté, la recette
+refuse le lancement avant de charger des identifiants. Le `source_ci_run_id`
+est conservé même pour la recette manuelle. Une requête manuelle pendant
+un déploiement en cours ne vaut donc jamais preuve de la version actuelle.
+
 **Contrôle anti-faux-PASS (COPILOT 5, 09/12/2026)** : le workflow inventorie
 automatiquement avec `playwright test --list` le nombre exact de scénarios
 sélectionnés, puis exige que le JSON contienne exactement ce nombre de
