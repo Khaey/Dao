@@ -65,6 +65,18 @@ administratif n'est pas attestable par cette PR**.
 La gestion des utilisateurs est limitee aux comptes de test DEV ; ne pas
 ajouter de mention automatique d'un environnement inexistant aux bilans.
 
+**Contrôle anti-faux-PASS (COPILOT 5, 09/12/2026)** : le workflow inventorie
+automatiquement avec `playwright test --list` le nombre exact de scénarios
+sélectionnés, puis exige que le JSON contienne exactement ce nombre de
+résultats. Le smoke automatique comporte **au minimum 20 tests**
+(10 scénarios par appareil, dont les six rôles actuellement définis) ;
+un raccourcissement accidentel n'est pas valide. Après les tests, la
+vérification de `main` doit confirmer le SHA attendu : l'absence de
+l'attestation `DAO_RECETTE_SHA_VERIFIED=1` rend aussi
+`recette-verdict.json` rouge, même si les assertions Playwright ont réussi.
+Un rapport manquant, partiel, FLAKY, UNTESTED ou un SHA non vérifié ne peut
+pas être déclaré PASS.
+
 **Ce qui existe**
 
 - Workflow `.github/workflows/dev-recette.yml` (« DAO DEV recette navigateur »), lancement **automatique**
