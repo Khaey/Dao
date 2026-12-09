@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../dev-recette-summary.mjs', import.meta.url));
 
-function run(status, error = '', missing = false) {
+function run(status, error = '', missing = false, overrides = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'dao-recette-verdict-'));
   const report = path.join(dir, 'resultats.json');
   if (!missing) {
@@ -26,7 +26,10 @@ function run(status, error = '', missing = false) {
     encoding: 'utf8',
     env: { ...process.env, DAO_RECETTE_AUTO: '1',
       DAO_RECETTE_EXPECTED_SHA: '0123456789abcdef0123456789abcdef01234567',
-      DAO_RECETTE_SOURCE_RUN_ID: '12345' },
+      DAO_RECETTE_SOURCE_RUN_ID: '12345',
+      DAO_RECETTE_SHA_VERIFIED: '1',
+      DAO_RECETTE_EXPECTED_TESTS: '1',
+      ...overrides },
   });
   const result = JSON.parse(readFileSync(path.join(dir, 'recette-verdict.json'), 'utf8'));
   rmSync(dir, { recursive: true, force: true });
@@ -61,6 +64,29 @@ test('skipped is explicitly INCOMPLETE (not a green check)', () => {
   assert.equal(proc.status, 1);
   assert.equal(result.verdict, 'INCOMPLETE');
   assert.equal(result.counts.UNTESTED, 1);
+});
+
+test('SHA verification failure cannot emit a PASS artifact', () => {
+  const { proc, result } = run('expected', '', false, { DAO_RECETTE_SHA_VERIFIED: '' });
+  assert.equal(proc.status, 1);
+  assert.equal(result.verdict, 'FAIL');
+  assert.equal(result.sha_verified, false);
+  assert.match(result.global_failures.join(' '), /Revision non attestee/);
+});
+
+test('partial JSON report cannot emit PASS for discovered tests', () => {
+  const { proc, result } = run('expected', '', false, { DAO_RECETTE_EXPECTED_TESTS: '2' });
+  assert.equal(proc.status, 1);
+  assert.equal(result.verdict, 'FAIL');
+  assert.equal(result.observed_test_count, 1);
+  assert.equal(result.expected_test_count, 2);
+});
+
+test('automatic recipe requires the Playwright discovery inventory', () => {
+  const { proc, result } = run('expected', '', false, { DAO_RECETTE_EXPECTED_TESTS: '' });
+  assert.equal(proc.status, 1);
+  assert.equal(result.verdict, 'FAIL');
+  assert.match(result.global_failures.join(' '), /Inventaire Playwright/);
 });
 
 test('missing report fails rather than declaring success', () => {
