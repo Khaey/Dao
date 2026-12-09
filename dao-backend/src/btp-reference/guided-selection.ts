@@ -53,8 +53,9 @@ const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const sorted = <T extends { code: string }>(items: T[]) => [...items].sort((a, b) => cmp(a.code, b.code));
 const node = ({ id, code, label, sourceRef, projectTypes, relevance }: BtpLot | BtpSubLot): NodeRef =>
   ({ id, code, label, sourceRef, projectTypes: [...projectTypes], relevance });
+const wordSeparators = /[^\p{L}\p{N}]+/gu;
 export function normalizeGuidedText(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, ' ').trim();
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(wordSeparators, ' ').trim();
 }
 function inputUnit(name: string): string | null { try { return expectedInputUnit(name); } catch { return null; } }
 
@@ -114,14 +115,19 @@ export function suggestGuidedWorks(catalog: GuidedCatalog, query: GuidedQuery) {
     || (query.nature !== undefined && !['construction', 'renovation', 'extension', 'repair', 'other', 'small_work'].includes(query.nature))
     || (query.includeWithoutEvidence !== undefined && typeof query.includeWithoutEvidence !== 'boolean')
     || (query.text !== undefined && typeof query.text !== 'string')) throw new GuidedCatalogError('query', 'filtre invalide');
-  const tokens = normalizeGuidedText(query.text ?? '').split(' ').filter(Boolean);
+  const text = query.text?.trim() ?? '';
+  const tokens = normalizeGuidedText(text).split(' ').filter(Boolean);
+  if (text && !tokens.length) return structuredClone({ contractVersion: 1 as const, catalogVersion: catalog.catalogVersion, query, groups: [] });
   const groups = catalog.groups.map(g => ({ lot: g.lot, subLots: g.subLots.map(s => ({ subLot: s.subLot, works: s.works.flatMap((work): GuidedSuggestion[] => {
     if (work.lifecycle !== 'active') return [];
     const nature = query.nature;
     const covered = !!nature && nature !== 'small_work' && [g.lot.projectTypes, s.subLot.projectTypes, work.applicability.projectTypes].every(types => types.includes(nature));
     if (!covered && nature && nature !== 'small_work' && !query.includeWithoutEvidence) return [];
-    const haystack = normalizeGuidedText([g.lot.label, g.lot.code, s.subLot.label, s.subLot.code, work.label, work.code, ...work.aliases].join(' '));
-    if (!tokens.every(t => haystack.includes(t))) return [];
+    const haystack = normalizeGuidedText([g.lot.label, g.lot.code, s.subLot.label, s.subLot.code, work.label, work.code, ...work.aliases].join(' ')).split(' ');
+    // Short terms such as ITE identify complete words. Keep prefix search for longer input.
+    if (!tokens.every(token => haystack.some(word => word === token
+      || (token.length >= 4 && word.startsWith(token))
+      || (/^[a-z]{3,}s$/.test(token) && word === token.slice(0, -1))))) return [];
     const applicableRules = work.rules.filter(r => !r.condition.project_type || r.condition.project_type === nature);
     const requires = (r: Rule, name: string) => r.effect.requires === name || (Array.isArray(r.effect.requires) && r.effect.requires.includes(name));
     const studyRules = applicableRules.filter(r => requires(r, 'technical_study'));

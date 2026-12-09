@@ -502,6 +502,20 @@ await backofficeCases(db,test);
 await professionalCases(db,test);
 await projectAssistantCases(db,test,{U,gov,as});
 await projectAssistantRealReferentialCases(db,test,{as});
+await test('#599 villa, bathroom and leak against published V2 seed', async () => {
+ const { buildGuidedCatalog } = await import('../dist/src/btp-reference/guided-selection.js');
+ const { qualifyPublishedWorks } = await import('../dist/tests/fixtures/guided-scenarios-599.js');
+ await db.exec('begin');
+ try {
+  const draft = (await db.query("select id from public.btp_catalog_versions where code='TN-2026.3'")).rows[0];
+  await as('admin', () => db.query("select public.btp_admin_publish_draft($1,'Qualification locale #599')", [draft.id]));
+  const catalog = buildGuidedCatalog(await catalogSnapshot(null), { kind: 'published_active' });
+  eq(catalog.catalogVersion.code, 'TN-2026.3');
+  qualifyPublishedWorks(catalog);
+ } finally {
+  await db.exec('rollback');
+ }
+});
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
 await projectWorkItemsCases(db,test,{U,gov,as});
