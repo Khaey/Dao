@@ -237,6 +237,16 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Assistant** : la création transcrit atomiquement les ouvrages retenus en occurrences (idempotent, sans doublon au rejeu) ; reprise idempotente des chantiers déjà créés par l'assistant. Entrée guidée : type de lieu, nature des travaux, surface facultative (information, jamais une quantité), une question à la fois avec « Passer » / « Je ne sais pas », ou « Décrire directement ». | Livré | #577, #543 |
 | **Deux entrées explicites** sur « Nouveau chantier » : « Avec l'assistant » et « Créer manuellement » (toujours disponible). Capacité Settings `client.project_assistant` (défaut activée, global/rôle/compte) : masque l'entrée et la base refuse un nouveau brouillon d'assistant. | Livré | #577, #423 |
 
+## 12 septies. Simulateur public sans compte (#601)
+
+| Décision | État | Source |
+| --- | --- | --- |
+| **Parcours public** `/simulateur` (bouton « Simuler mon projet » de l'accueil, même thème) : clients seulement, construction et rénovation ; une question par écran, réponses au clic avec **photos (pas de pictogrammes)** ; rapport à l'écran (coût par poste et gamme standard/confort/premium, complexité, durée par phase, lots, points à vérifier). Coût toujours « estimation indicative, non contractuelle ». | Livré | #601 |
+| **Barème du simulateur** distinct de la base de prix par ouvrage (#551) : valeurs par m², par unité, par part du total (points de base) ou par projet, pour le coût et la durée. Chaque valeur cite une source (URL + extrait). **Seules les valeurs vérifiées par un Admin** sont publiées par la façade publique `btp_sim_catalog_v1` (anon, lecture seule) ; révisions et événements append-only, aucune suppression (retrait tracé). Écran Admin « Barème simulateur » `/app/dao/simulator`. | Livré | #601 |
+| **Source des prix** (décision du propriétaire, 09/12/2026) : barème pré-rempli depuis des guides tunisiens publiés (limmobilier.tn 13/11/2025, medina-construction.tn), importé **« à vérifier »** ; rien n'apparaît au public avant le clic « Vérifier » d'Ahmed. Aucune source fiable de durées : elles sont saisies et vérifiées par l'Admin (source « Règles D.A.O. »). Sans valeur vérifiée : « Bientôt disponible », jamais un montant inventé. | Livré | #601 |
+| **Données personnelles** : rien n'est écrit en base pendant la simulation (calcul dans le navigateur, revérifié côté serveur). Seule la demande de PDF, avec **consentement explicite** versionné, enregistre nom, prénom, e-mail, téléphone, réponses et empreinte du rapport (`dao_private.simulator_report_requests`, service_role seulement, limites 3/h par e-mail et 10/h par client). PDF envoyé par e-mail (Resend) ; WhatsApp hors périmètre (payant). | Livré | #601 |
+| **Reprise en compte** : après inscription ou connexion, la simulation (navigateur, ou référence du lien e-mail si l'e-mail confirmé du compte est celui de la demande) devient un **brouillon de l'assistant BTP** avec les mêmes ouvrages ; le Client relit puis crée son chantier. | Livré | #601, #543 |
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Signature électronique : fournisseur, niveau de signature, preuves, revue juridique tunisienne (#383).

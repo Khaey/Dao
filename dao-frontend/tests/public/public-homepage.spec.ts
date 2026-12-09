@@ -2,12 +2,12 @@ import { test, expect } from '@playwright/test';
 
 // Page publique : aucune donnée ni compte requis.
 
-test('accueil : deux parcours visibles reliés à l’inscription existante', async ({ page }) => {
+test('accueil : simulateur pour les clients et inscription existante pour les professionnels', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  const project = page.getByRole('link', { name: 'J’ai un projet', exact: true });
+  const project = page.getByRole('link', { name: 'Simuler mon projet', exact: true }).first();
   const professional = page.getByRole('link', { name: 'Je suis professionnel', exact: true });
-  await expect(project).toHaveAttribute('href', '/auth/register');
+  await expect(project).toHaveAttribute('href', '/simulateur');
   await expect(professional).toHaveAttribute('href', '/auth/register');
   // Pas de présélection de rôle : le choix reste dans le formulaire d’inscription.
   expect(await project.getAttribute('href')).not.toContain('role');
@@ -50,7 +50,7 @@ test('accueil : clavier (lien d’évitement) et mobile sans défilement horizon
   await expect(page.getByRole('link', { name: 'Aller au contenu' })).toBeFocused();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByRole('link', { name: 'J’ai un projet', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Simuler mon projet', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Je suis professionnel', exact: true })).toBeVisible();
 });
 

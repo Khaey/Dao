@@ -8,6 +8,11 @@ on:
     branches: [main]
     paths:
       - 'dao-frontend/app/page.tsx'
+      - 'dao-frontend/app/simulateur/**'
+      - 'dao-frontend/components/simulator/**'
+      - 'dao-frontend/app/api/public/simulator/**'
+      - 'dao-frontend/public/simulateur/**'
+      - 'dao-backend/src/simulator/**'
       - 'dao-frontend/tests/public/**'
       - 'dao-frontend/playwright.public.config.ts'
       - '.github/workflows/public-homepage-validation.yml'
@@ -15,6 +20,11 @@ on:
     branches: [main]
     paths:
       - 'dao-frontend/app/page.tsx'
+      - 'dao-frontend/app/simulateur/**'
+      - 'dao-frontend/components/simulator/**'
+      - 'dao-frontend/app/api/public/simulator/**'
+      - 'dao-frontend/public/simulateur/**'
+      - 'dao-backend/src/simulator/**'
       - 'dao-frontend/tests/public/**'
       - 'dao-frontend/playwright.public.config.ts'
       - '.github/workflows/public-homepage-validation.yml'

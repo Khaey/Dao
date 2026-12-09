@@ -1,0 +1,191 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { simulate, validateAnswers, SimulatorInputError, selectedWorkIds } from '../src/simulator/engine.js';
+import { renderSimulationPdf, range } from '../src/simulator/pdf.js';
+import { SimulatorService, claimSimulation, validateContact, reportEmail } from '../src/simulator/service.js';
+import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from '../src/server/simulatorHandler.js';
+import type { SimCatalog, SimRate } from '../src/simulator/contract.js';
+
+// Référentiel au format de la façade publique ; les prix ci-dessous sont des valeurs
+// de TEST (source « test-fixture »), jamais des prix de marché.
+const W = (code: string, relevance: string, types = ['construction', 'renovation']) => ({ id: `id-${code}`, code, label: code.replace('btp_work_', ''), unitCode: 'm2', relevance, projectTypes: types, aliases: [] });
+const L = (code: string, works: any[], types = ['construction', 'renovation']) => ({ id: `id-${code}`, code, label: code.replace('btp_lot_', ''), relevance: 'usual', projectTypes: types,
+  subLots: [{ id: `sub-${code}`, code: `sub-${code}`, label: 'sub', relevance: 'usual', projectTypes: types, works }] });
+const lots = [
+  L('btp_lot_studies', [W('btp_work_architectural_plans', 'verify', ['construction']), W('btp_work_soil_study', 'conditional', ['construction'])], ['construction']),
+  L('btp_lot_existing', [W('btp_work_selective_demolition', 'verify', ['renovation'])], ['renovation']),
+  L('btp_lot_earth_structure', [W('btp_work_foundations', 'verify', ['construction']), W('btp_work_masonry', 'usual', ['construction'])], ['construction']),
+  L('btp_lot_plumbing', [W('btp_work_water_network', 'usual'), W('btp_work_bathroom_equipment', 'conditional')]),
+  L('btp_lot_electrical', [W('btp_work_electrical_network', 'verify')]),
+  L('btp_lot_finishes', [W('btp_work_tiling', 'conditional'), W('btp_work_painting', 'usual')]),
+  L('btp_lot_kitchen', [W('btp_work_kitchen', 'optional')]),
+  L('btp_lot_outdoor', [W('btp_work_terrace', 'optional'), W('btp_work_pool', 'optional')]),
+] as any;
+let n = 0;
+const R = (partial: Partial<SimRate>): SimRate => ({ code: `r${n++}`, measure: 'cost', projectKind: 'construction', scope: 'house', variant: 'all', basis: 'm2', label: 'x', lotCodes: [], workCodes: [],
+  position: n, revision: 1, min: 0, max: 0, sourceCode: 'test-fixture', sourceLocator: 'test', verifiedAt: '2026-12-09', ...partial });
+const rates: SimRate[] = [
+  R({ variant: 'standard', min: 800_000, max: 1_200_000, label: 'base standard' }),
+  R({ variant: 'confort', min: 1_200_000, max: 1_500_000, label: 'base confort' }),
+  R({ variant: 'premium', min: 1_500_000, max: 2_500_000, label: 'base premium' }),
+  R({ basis: 'share_bp', min: 4500, max: 4500, label: 'Gros œuvre', lotCodes: ['btp_lot_earth_structure'] }),
+  R({ basis: 'share_bp', min: 800, max: 800, label: 'Plomberie', lotCodes: ['btp_lot_plumbing'] }),
+  R({ basis: 'share_bp', min: 500, max: 500, label: 'Divers' }),
+  R({ basis: 'share_bp', min: 500, max: 1000, label: 'Architecte', lotCodes: ['btp_lot_studies'], workCodes: ['btp_work_architectural_plans'] }),
+  R({ scope: 'permit', basis: 'unit', min: 2_000_000, max: 5_000_000, label: 'Permis', lotCodes: ['btp_lot_studies'] }),
+  R({ scope: 'kitchen', basis: 'unit', min: 4_000_000, max: 12_000_000, label: 'Cuisine', lotCodes: ['btp_lot_kitchen'], workCodes: ['btp_work_kitchen'] }),
+  R({ projectKind: 'renovation', scope: 'apartment', variant: 'full', min: 800_000, max: 1_500_000, label: 'Rénovation totale' }),
+  R({ projectKind: 'renovation', scope: 'bathroom', basis: 'unit', min: 5_000_000, max: 15_000_000, label: 'Salle de bains', lotCodes: ['btp_lot_plumbing'] }),
+  R({ measure: 'duration', scope: 'r1', basis: 'project', min: 30, max: 60, label: 'Études' }),
+  R({ measure: 'duration', scope: 'r1', basis: 'project', min: 120, max: 180, label: 'Gros œuvre', lotCodes: ['btp_lot_earth_structure'] }),
+  R({ measure: 'duration', scope: 'r1', basis: 'project', variant: 'parallel', min: 20, max: 40, label: 'Extérieurs', lotCodes: ['btp_lot_outdoor'] }),
+];
+const catalog: SimCatalog = { catalogVersion: { code: 'TN-TEST', countryCode: 'TN', effectiveFrom: '2026-01-01' }, lots, rates,
+  sources: [{ code: 'test-fixture', title: 'Jeu de test', publisher: 'Tests', kind: 'market_survey', uri: 'https://example.invalid', publishedOn: null, accessedOn: '2026-12-09' }] };
+
+test('simulator: construction costs come only from verified rates, per poste and per tier', () => {
+  const answers = validateAnswers({ kind: 'construction', model: 'r1', stage: 'land', wishes: ['kitchen', 'pool'], sizes: { surface: 200 }, governorate: 'Nabeul', tier: 'standard' });
+  const report = simulate(catalog, answers);
+  assert.equal(report.title, 'Villa R+1 à Nabeul');
+  const byLabel = Object.fromEntries(report.cost.lines.map(l => [l.label, l]));
+  assert.equal(byLabel['Gros œuvre'].min, 72_000_000); // 200 m² × 800 TND × 45 %
+  assert.equal(byLabel['Gros œuvre'].max, 108_000_000);
+  assert.equal(byLabel['Architecte'].min, 8_000_000);
+  assert.equal(byLabel['Architecte'].max, 24_000_000);
+  assert.equal(byLabel['Cuisine'].min, 4_000_000);
+  assert.ok(byLabel['Permis']);
+  assert.equal(report.cost.totalMin, report.cost.lines.reduce((s, l) => s + l.min, 0));
+  assert.equal(report.cost.status, 'partial'); // la piscine et l'électricité n'ont aucun prix vérifié
+  assert.ok(report.cost.unpriced.some(u => u.code === 'btp_work_pool'));
+  assert.ok(report.cost.tierApplies);
+  const premium = simulate(catalog, { ...answers, tier: 'premium' });
+  assert.ok(premium.cost.totalMax > report.cost.totalMax);
+  assert.match(report.cost.notes.join(' '), /non contractuelle/);
+  // durées : phases vérifiées du modèle R+1, la phase parallèle démarre avec la précédente
+  assert.equal(report.schedule.status, 'available');
+  assert.deepEqual(report.schedule.phases.map(p => p.label), ['Études', 'Gros œuvre', 'Extérieurs']);
+  assert.equal(report.schedule.phases[2].startMinDays, report.schedule.phases[1].startMinDays);
+  assert.equal(report.schedule.totalMaxDays, 240);
+  assert.ok(report.complexity.level >= 4);
+  assert.ok(report.checks.some(c => c.title === 'Autorisation de bâtir'));
+});
+
+test('simulator: no verified rate means no invented figure', () => {
+  const empty = { ...catalog, rates: [] };
+  const report = simulate(empty, validateAnswers({ kind: 'construction', model: 'single_storey', sizes: { surface: 150 } }));
+  assert.equal(report.cost.status, 'unavailable');
+  assert.equal(report.cost.lines.length, 0);
+  assert.equal(report.cost.totalMax, 0);
+  assert.equal(report.schedule.status, 'unavailable');
+  assert.equal(report.sources.length, 0);
+  const noSurface = simulate(catalog, validateAnswers({ kind: 'construction', model: 'r1' }));
+  assert.ok(!noSurface.cost.lines.some(l => l.label === 'Gros œuvre'));
+  assert.ok(noSurface.checks.some(c => c.title === 'Surface habitable'));
+});
+
+test('simulator: renovation selects works by room and prices rooms by m² or forfait', () => {
+  const report = simulate(catalog, validateAnswers({ kind: 'renovation', dwelling: 'apartment', rooms: ['bathroom', 'living', 'facade'], condition: 'full', sizes: { living: 30 } }));
+  const selected = report.lots.flatMap(l => l.works.filter(w => w.selected).map(w => w.code));
+  assert.ok(selected.includes('btp_work_bathroom_equipment'));
+  assert.ok(selected.includes('btp_work_selective_demolition'));
+  assert.ok(!selected.includes('btp_work_kitchen'));
+  assert.ok(!selected.includes('btp_work_architectural_plans'));
+  assert.equal(report.cost.lines.find(l => l.label.startsWith('Séjour'))!.min, 24_000_000);
+  assert.ok(report.cost.lines.some(l => l.label === 'Salle de bains'));
+  assert.deepEqual(report.cost.unpriced.map(u => u.code), ['facade']);
+  assert.equal(report.cost.tierApplies, false);
+});
+
+test('simulator: visitor toggles override the rules; answers are strictly validated', () => {
+  const report = simulate(catalog, validateAnswers({ kind: 'construction', model: 'r1', removed: ['btp_work_masonry'], added: ['btp_work_terrace'] }));
+  const works = Object.fromEntries(report.lots.flatMap(l => l.works).map(w => [w.code, w.selected]));
+  assert.equal(works.btp_work_masonry, false);
+  assert.equal(works.btp_work_terrace, true);
+  assert.ok(selectedWorkIds(report).includes('id-btp_work_terrace'));
+  assert.throws(() => validateAnswers({ kind: 'villa' }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'construction', price: 1 }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'construction', sizes: { surface: 5 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'construction', removed: ['<script>'] }), SimulatorInputError);
+  assert.throws(() => validateContact({ firstName: 'A', lastName: 'B', phone: '12', email: 'x@y.tn' }), SimulatorInputError);
+  assert.deepEqual(validateContact({ firstName: ' Sami ', lastName: 'Ben Ali', phone: '+216 98-123-456', email: 'Sami@Example.TN' }),
+    { firstName: 'Sami', lastName: 'Ben Ali', phone: '+216 98 123 456', email: 'sami@example.tn' });
+});
+
+test('simulator PDF: valid PDF 1.4, WinAnsi accents, disclaimer and sources', () => {
+  const answers = validateAnswers({ kind: 'construction', model: 'r1', stage: 'idea', wishes: ['kitchen'], sizes: { surface: 180 }, tier: 'confort', abroad: true });
+  const report = simulate(catalog, answers);
+  const bytes = renderSimulationPdf({ reference: 'SIM-261209-ABCDE', firstName: 'Sami', createdAt: new Date('2026-12-09T18:00:00Z'), answers, report, publicUrl: 'https://dao-dev.logiclab.fr' });
+  const source = new TextDecoder('windows-1252').decode(bytes);
+  assert.equal(source.slice(0, 8), '%PDF-1.4');
+  assert.match(source, /%%EOF$/);
+  assert.match(source, /Gros œuvre/);
+  assert.match(source, /non contractuelle/);
+  assert.match(source, /Sources des prix/);
+  assert.match(source, /Jeu de test/);
+  const xref = Number(source.match(/startxref\n(\d+)/)![1]);
+  assert.equal(source.slice(xref, xref + 4), 'xref');
+  assert.equal(range(1_234_000, 1_234_000), '1 250 TND');
+});
+
+test('simulator service: report is recomputed server-side, consent recorded, PDF e-mailed', async () => {
+  const calls: any[] = [];
+  const publicDb = { rpc: async (name: string) => { calls.push(name); return { data: catalog, error: null }; } };
+  const serverDb = { rpc: async (name: string, args: any) => { calls.push([name, args]); return name === 'simulator_report_request_v1' ? { data: { id: 'req-1', reference: 'SIM-261209-ABCDE' }, error: null } : { data: null, error: null }; } };
+  const sent: any[] = [];
+  const config = { apiKey: 'k', from: 'D.A.O <noreply@example.invalid>', publicUrl: 'https://dao-dev.logiclab.fr' };
+  const service = new SimulatorService(publicDb, () => serverDb, { send: async (m, _c, key) => { sent.push([m, key]); } }, () => config);
+  await assert.rejects(service.requestReport({ answers: { kind: 'construction' }, contact: { firstName: 'Sami', lastName: 'B', phone: '98123456', email: 's@example.tn' }, consent: false, clientHash: null }), SimulatorInputError);
+  const result = await service.requestReport({ answers: { kind: 'construction', model: 'r1', sizes: { surface: 200 } },
+    contact: { firstName: 'Sami', lastName: 'B', phone: '98123456', email: 's@example.tn' }, consent: true, clientHash: 'a'.repeat(64) });
+  assert.deepEqual(result, { reference: 'SIM-261209-ABCDE', email: 's@example.tn' });
+  const insert = calls.find(c => Array.isArray(c) && c[0] === 'simulator_report_request_v1')[1].p_input;
+  assert.equal(insert.consentVersion, 'simulateur-2026-12-09');
+  assert.equal(insert.report.engine.version, 'simulator-rules-1');
+  assert.match(insert.reportSha256, /^[0-9a-f]{64}$/);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1], 'simulator-report/req-1');
+  assert.equal(sent[0][0].attachments[0].filename, 'simulation-dao-SIM-261209-ABCDE.pdf');
+  assert.ok(calls.some(c => Array.isArray(c) && c[0] === 'simulator_report_mark_v1' && c[1].p_status === 'sent'));
+  // échec d'envoi : statut « failed » enregistré, message neutre
+  const failing = new SimulatorService(publicDb, () => serverDb, { send: async () => { throw new Error('provider detail'); } }, () => config);
+  await assert.rejects(failing.requestReport({ answers: { kind: 'construction' }, contact: { firstName: 'Sami', lastName: 'B', phone: '98123456', email: 's@example.tn' }, consent: true, clientHash: null }),
+    (e: any) => e.code === 'EMAIL_DELIVERY' && !/provider/.test(e.message));
+  const mail = reportEmail({ contact: { firstName: 'Sami<b>', lastName: 'B', phone: '98123456', email: 's@example.tn' }, reference: 'SIM-1', report: simulate(catalog, validateAnswers({ kind: 'construction' })),
+    publicUrl: 'https://x.example', from: 'D.A.O <a@b.tn>', pdf: new Uint8Array([1]) });
+  assert.ok(!mail.html.includes('Sami<b>'));
+});
+
+test('simulator handlers: public API is strict; claim requires a JWT; admin passes through the RPC', async () => {
+  const handler = createSimulatorPublicHandler({ catalog: async () => catalog, requestReport: async () => ({ reference: 'SIM-1', email: 'x' }) }, () => null);
+  const get = await handler(new Request('https://x/api/public/simulator'));
+  assert.equal(get.status, 200);
+  assert.match(get.headers.get('cache-control')!, /public/);
+  assert.equal((await handler(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'report', extra: 1 }) }))).status, 400);
+  assert.equal((await handler(new Request('https://x', { method: 'POST', body: 'x'.repeat(20_000) }))).status, 400);
+  assert.equal((await handler(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'report', answers: {}, contact: {}, consent: true }) }))).status, 200);
+  const claim = createSimulatorClaimHandler(async () => ({ draftId: 'd', revision: 1 }), async h => h === 'Bearer ok' ? { id: 'u' } : null);
+  assert.equal((await claim(new Request('https://x', { method: 'POST', body: '{}' }))).status, 401);
+  assert.equal((await claim(new Request('https://x', { method: 'POST', headers: { authorization: 'Bearer ok' }, body: JSON.stringify({ answers: {} }) }))).status, 200);
+  assert.equal((await claim(new Request('https://x', { method: 'POST', headers: { authorization: 'Bearer ok' }, body: JSON.stringify({ answers: {}, reference: 'x' }) }))).status, 400);
+  const admin = createSimulatorAdminHandler({ rpc: async () => ({ data: null, error: { code: '42501' } }) }, async () => ({ id: 'u' }));
+  assert.equal((await admin(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'verify', input: {} }) }))).status, 403);
+  assert.equal((await admin(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'drop' }) }))).status, 400);
+});
+
+test('simulator claim: simulation becomes an assistant draft with the same works', async () => {
+  const edits: any[] = [];
+  const result = await claimSimulation({
+    report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
+    governorates: async () => [{ id: 'gov-nabeul', name_fr: 'Nabeul' }],
+    assistant: {
+      analyze: async (_actor, input) => { assert.equal(input.governorateId, 'gov-nabeul'); assert.equal(input.projectType, 'construction'); assert.match(input.description, /Villa R\+1/);
+        return { draftId: 'draft', revision: 1, proposal: { items: [
+          { id: 'id-btp_work_masonry', kind: 'work', selected: true }, { id: 'id-btp_work_pool', kind: 'work', selected: false }, { id: 'id-btp_work_kitchen', kind: 'work', selected: false },
+        ] } }; },
+      edit: async (_actor, input) => { edits.push(input.toggle); return { draftId: 'draft', revision: input.expectedRevision + 1, proposal: { items: [] } }; },
+    },
+  }, 'user', { answers: { kind: 'construction', model: 'r1', governorate: 'Nabeul', wishes: ['pool'], removed: ['btp_work_masonry'] } });
+  assert.deepEqual(edits, [{ itemId: 'id-btp_work_masonry', selected: false }, { itemId: 'id-btp_work_pool', selected: true }]);
+  assert.deepEqual(result, { draftId: 'draft', revision: 3 });
+  await assert.rejects(claimSimulation({ report: async () => { throw new Error('no'); }, governorates: async () => [], assistant: {} as any }, 'user', { reference: 'bad' }), SimulatorInputError);
+});

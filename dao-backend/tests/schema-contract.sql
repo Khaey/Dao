@@ -45,9 +45,11 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261106000000','20261107000000','20261107010000','20261107020000','20261107030000'];
   expected_versions := expected_versions || ARRAY['20261107040000'];
   expected_versions := expected_versions || ARRAY['20261115120000'];
+  expected_versions := expected_versions || ARRAY['20261209190000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
+  expected_tables := expected_tables || ARRAY['btp_sim_sources','btp_sim_rates','btp_sim_rate_revisions','btp_sim_rate_events'];
   expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events'];
   SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
     INTO actual_versions

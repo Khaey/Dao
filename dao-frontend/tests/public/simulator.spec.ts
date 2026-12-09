@@ -1,0 +1,124 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Simulateur public (#601) sans compte ni Supabase : la façade et l'envoi du PDF sont simulés
+// par interception réseau. Les montants ci-dessous sont des valeurs de TEST, pas des prix de marché.
+const work = (code: string, label: string, relevance: string, types = ['construction', 'renovation']) => ({ id: `00000000-0000-4000-8000-${code.length.toString().padStart(12, '0')}${code}`.slice(0, 36), code, label, unitCode: 'm2', relevance, projectTypes: types, aliases: [] });
+const lot = (code: string, label: string, works: any[], types = ['construction', 'renovation']) => ({ id: `lot-${code}`, code, label, relevance: 'usual', projectTypes: types,
+  subLots: [{ id: `sub-${code}`, code: `sub-${code}`, label, relevance: 'usual', projectTypes: types, works }] });
+let i = 0;
+const rate = (p: Record<string, unknown>) => ({ code: `test.${i++}`, measure: 'cost', projectKind: 'construction', scope: 'house', variant: 'all', basis: 'm2', label: 'x', lotCodes: [], workCodes: [], position: i,
+  revision: 1, min: 0, max: 0, sourceCode: 'test-source', sourceLocator: 'test', verifiedAt: '2026-12-09', ...p });
+const catalog = {
+  catalogVersion: { code: 'TN-TEST', countryCode: 'TN', effectiveFrom: '2026-01-01' },
+  lots: [
+    lot('btp_lot_studies', 'Études et préparation', [{ ...work('btp_work_architectural_plans', 'Plans architecturaux', 'verify', ['construction']), id: 'a0000000-0000-4000-8000-000000000001' }], ['construction']),
+    lot('btp_lot_earth_structure', 'Terrassement et gros œuvre', [{ ...work('btp_work_masonry', 'Maçonnerie et cloisons', 'usual', ['construction']), id: 'a0000000-0000-4000-8000-000000000002' }], ['construction']),
+    lot('btp_lot_plumbing', 'Plomberie et sanitaires', [{ ...work('btp_work_water_network', 'Réseaux alimentation et évacuation', 'usual'), id: 'a0000000-0000-4000-8000-000000000003' }]),
+    lot('btp_lot_outdoor', 'Aménagements extérieurs', [{ ...work('btp_work_pool', 'Piscine', 'optional'), id: 'a0000000-0000-4000-8000-000000000004' }]),
+  ],
+  rates: [
+    rate({ variant: 'standard', min: 800000, max: 1200000, label: 'Base standard' }),
+    rate({ variant: 'confort', min: 1200000, max: 1500000, label: 'Base confort' }),
+    rate({ variant: 'premium', min: 1500000, max: 2500000, label: 'Base premium' }),
+    rate({ basis: 'share_bp', min: 4500, max: 4500, label: 'Gros œuvre (fondations, murs, toiture)', lotCodes: ['btp_lot_earth_structure'] }),
+    rate({ basis: 'share_bp', min: 800, max: 800, label: 'Plomberie et sanitaires', lotCodes: ['btp_lot_plumbing'] }),
+    rate({ basis: 'share_bp', min: 500, max: 1000, label: 'Architecte et ingénieur', lotCodes: ['btp_lot_studies'], workCodes: ['btp_work_architectural_plans'] }),
+  ],
+  sources: [{ code: 'test-source', title: 'Source de test', publisher: 'Éditeur de test', kind: 'market_survey', uri: 'https://example.invalid/test', publishedOn: null, accessedOn: '2026-12-09' }],
+};
+
+async function mockApi(page: Page, posts: any[]) {
+  await page.route('**/api/public/simulator', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: catalog } });
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { data: { reference: 'SIM-261209-AB12C', email: 'sami@example.tn' } } });
+  });
+}
+
+test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail et passage au compte', async ({ page }, testInfo) => {
+  const posts: any[] = [];
+  await mockApi(page, posts);
+  await page.goto('/simulateur');
+  await expect(page.getByRole('heading', { level: 1, name: 'Quel est votre projet ?' })).toBeVisible();
+  await expect(page.locator('img[src="/simulateur/construire.webp"]')).toBeVisible();
+  await page.getByRole('button', { name: /Construire ma maison/ }).click();
+  await page.getByRole('button', { name: /Villa avec étage/ }).click();
+  await page.getByRole('button', { name: /J’ai le terrain/ }).click();
+  await page.getByRole('button', { name: '200 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Piscine/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Villa R+1 à Nabeul' })).toBeVisible({ timeout: 10_000 });
+
+  // 200 m² × 1 200 à 1 500 TND (confort) : gros œuvre 45 % = 108 000 à 135 000 TND
+  const panel = page.getByRole('tabpanel');
+  await expect(panel.getByText('Gros œuvre (fondations, murs, toiture)')).toBeVisible();
+  await expect(panel.getByText('108 000 – 135 000')).toBeVisible();
+  await expect(panel.locator('p', { hasText: 'Non chiffré faute de prix vérifié' })).toContainText('Piscine');
+  await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Premium' }).click();
+  await expect(panel.getByText('135 000 – 225 000')).toBeVisible();
+  const shot = testInfo.outputPath(`simulateur-rapport-${testInfo.project.name}.png`);
+  await page.screenshot({ path: shot, fullPage: true });
+  await testInfo.attach(`simulateur-rapport-${testInfo.project.name}`, { path: shot, contentType: 'image/png' });
+
+  await page.getByRole('tab', { name: 'Lots et travaux' }).click();
+  await page.getByRole('checkbox', { name: /Plans architecturaux/ }).uncheck();
+  await page.getByRole('tab', { name: 'Coût' }).click();
+  await expect(panel.getByText('Architecte et ingénieur')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Recevoir mon rapport PDF' }).click();
+  await page.getByLabel('Prénom').fill('Sami');
+  await page.getByLabel('Nom', { exact: true }).fill('Ben Ali');
+  await page.getByLabel('Téléphone mobile').fill('+216 98 123 456');
+  await page.getByLabel('Adresse e-mail').fill('sami@example.tn');
+  await page.getByRole('button', { name: 'Recevoir mon rapport gratuit' }).click();
+  await expect(page.getByText('Cochez la case d’accord pour recevoir le rapport.')).toBeVisible();
+  expect(posts).toHaveLength(0);
+  await page.getByRole('checkbox', { name: /J’accepte que D\.A\.O\./ }).check();
+  await page.getByRole('button', { name: 'Recevoir mon rapport gratuit' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Votre rapport est en route, Sami/ })).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(posts[0].consent).toBe(true);
+  expect(posts[0].answers).toMatchObject({ kind: 'construction', model: 'r1', stage: 'land', governorate: 'Nabeul', tier: 'premium', removed: ['btp_work_architectural_plans'] });
+  expect(Object.keys(posts[0])).not.toContain('report');
+
+  await page.getByRole('button', { name: 'Créer mon espace client' }).click();
+  await expect(page).toHaveURL(/\/auth\/register\?simulation=1$/);
+  await expect(page.getByText('Votre simulation sera reprise')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Client/ })).toBeChecked();
+  await expect(page.getByPlaceholder('Email')).toHaveValue('sami@example.tn');
+  const pending = await page.evaluate(() => JSON.parse(localStorage.getItem('dao-simulation-en-attente') ?? 'null'));
+  expect(pending.answers.kind).toBe('construction');
+});
+
+test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }) => {
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } }));
+  await page.goto('/simulateur');
+  await page.getByRole('button', { name: /Rénover mon logement/ }).click();
+  await page.getByRole('button', { name: /Un appartement/ }).click();
+  await page.getByRole('button', { name: /Salle de bain/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Tout refaire/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Tunis/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Je me renseigne/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Rénovation : salle de bain à Tunis/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText(/\d TND/);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('simulateur : lien du rapport e-mail garde la référence pour la reprise', async ({ page }) => {
+  await page.goto('/simulateur/reprendre?ref=SIM-261209-AB12C');
+  await expect(page.getByRole('heading', { name: 'Reprendre ma simulation' })).toBeVisible();
+  const pending = await page.evaluate(() => JSON.parse(localStorage.getItem('dao-simulation-en-attente') ?? 'null'));
+  expect(pending.reference).toBe('SIM-261209-AB12C');
+  await page.goto('/simulateur/reprendre?ref=../../x');
+  await expect(page.getByRole('heading', { name: 'Lien incomplet' })).toBeVisible();
+});
