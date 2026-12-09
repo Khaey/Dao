@@ -38,9 +38,9 @@ export async function btpSimulatorCases(db, test, { as }) {
     await as('admin', () => admin('verify', { rateId: rate.id, expectedRevision: 1, note: 'Vérifié sur la source' }));
     let pub = await asAnon(catalog);
     eq(pub.rates.length, 1); eq(pub.rates[0].code, 'cost.construction.house.confort'); eq(pub.rates[0].min, 1200000);
-    eq(pub.sources.length, 1); eq(pub.sources[0].code, 'limmobilier-2025-construction');
+    eq(pub.sources.length, 1); eq(pub.sources[0].code, 'protunisie-construction-2026');
     eq(JSON.stringify(pub).includes('created_by'), false);
-    const source = (await as('admin', () => admin('list'))).sources.find(s => s.code === 'limmobilier-2025-construction');
+    const source = (await as('admin', () => admin('list'))).sources.find(s => s.code === 'protunisie-construction-2026');
     await as('admin', () => admin('record', { rateId: rate.id, expectedRevision: 1, min: 1250000, max: 1550000, sourceId: source.id, sourceLocator: 'Nouvelle lecture du tableau' }));
     pub = await asAnon(catalog);
     eq(pub.rates.length, 0);
