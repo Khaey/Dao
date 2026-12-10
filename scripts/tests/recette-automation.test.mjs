@@ -19,7 +19,7 @@ test('auto recipe is activated after a completed DAO CI workflow on main', () =>
 test('the secret-bearing job cannot run without the no-secret provenance gate', () => {
   const yaml = file('.github/workflows/dev-recette.yml');
   assert.match(yaml, /recette:\s*\n\s*needs: branch-main-check\s*\n\s*if: needs\.branch-main-check\.outputs\.should_run == 'true'/);
-  assert.match(yaml, /mode == 'auto' && 'tests\/dev-recette\/smoke\.spec\.ts'/);
+  assert.match(yaml, /mode == 'auto' && 'tests\/dev-recette\/smoke\.spec\.ts tests\/dev-recette\/referentiel-599\.spec\.ts'/);
   assert.match(yaml, /environment: dev/);
 });
 

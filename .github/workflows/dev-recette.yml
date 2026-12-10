@@ -182,7 +182,7 @@ jobs:
       - name: Lancer la recette
         working-directory: dao-frontend
         env:
-          INPUT_SPECS: ${{ needs.branch-main-check.outputs.mode == 'auto' && 'tests/dev-recette/smoke.spec.ts' || inputs.specs }}
+          INPUT_SPECS: ${{ needs.branch-main-check.outputs.mode == 'auto' && 'tests/dev-recette/smoke.spec.ts tests/dev-recette/referentiel-599.spec.ts' || inputs.specs }}
           INPUT_GREP: ${{ needs.branch-main-check.outputs.mode == 'auto' && '' || inputs.grep }}
           INPUT_APPAREILS: ${{ needs.branch-main-check.outputs.mode == 'auto' && 'tous' || inputs.appareils }}
           DAO_RECETTE_PASSWORD: ${{ secrets.DAO_RECETTE_PASSWORD }}
