@@ -378,6 +378,12 @@
       "agent": "DAO Identité visuelle",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 619,
+      "agent": "DAO Refonte métier",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
