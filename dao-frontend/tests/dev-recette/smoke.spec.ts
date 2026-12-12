@@ -23,19 +23,27 @@ test("Admin : Utilisateurs & rôles accessible", async ({ as, snap }) => {
   await snap(page, "admin-utilisateurs-roles");
 });
 
-// Gestionnaire : staff sans droit Admin. Artisan : hors back-office.
-const refusals = {
-  clientB: "Administration réservée",
-  artisanA: "Accès réservé au back-office",
-} as const;
-
+// Client B a le seul rôle client depuis le 15/11/2026, comme Artisan A
+// n'a pas le rôle DAO staff : tous deux sont refusés à l'entrée du back-office.
+// « Administration réservée » est le refus d'un staff sans droit dao_admin,
+// et ne s'applique donc pas à Client B. Preuve DEV #605 : run 48445924509.
 for (const role of ["clientB", "artisanA"] as const) {
   test(`${ROLES[role].label} : administration refusée`, async ({ as, snap }) => {
     const page = await as(role);
+    const deniedResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/dao/backoffice" &&
+        url.searchParams.get("view") === "users";
+    });
     await page.goto("/app/dao/users");
+    // Ce n'est pas seulement une erreur de libellé : le serveur doit refuser
+    // effectivement l'accès aux données (RLS / backoffice_read).
+    expect((await deniedResponse).status()).toBe(403);
     await expect(
-      page.getByRole("alert").filter({ hasText: refusals[role] }),
+      page.getByRole("alert").filter({ hasText: "Accès réservé au back-office" }),
     ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inviter un membre staff" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Dossier du compte" })).toHaveCount(0);
     await snap(page, `${role}-administration-refusee`);
   });
 }
