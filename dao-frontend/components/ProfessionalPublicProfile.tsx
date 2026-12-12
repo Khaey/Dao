@@ -295,7 +295,7 @@ export default function ProfessionalPublicProfile({ id, previewOverride }: { id:
     </div>}
 
     <Card className="overflow-hidden p-0">
-      <div aria-hidden="true" className="h-24 bg-[linear-gradient(120deg,rgba(15,118,110,0.18),rgba(247,245,239,0.9)_55%,rgba(217,119,69,0.16))] sm:h-32" />
+      <div aria-hidden="true" className="h-24 bg-[linear-gradient(120deg,rgba(242,107,29,0.18),rgba(242,236,228,0.9)_55%,rgba(242,107,29,0.16))] sm:h-32" />
       <div className="px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="-mt-10 flex items-end justify-between gap-4 sm:-mt-12">
           <div className="space-y-1.5">

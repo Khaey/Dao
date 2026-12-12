@@ -285,7 +285,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
             const tags = compare && !awarded ? [offer.priceMillimes === lowest && 'Prix le plus bas', offer.durationDays === fastest && 'Délai le plus court'].filter(Boolean) as string[] : [];
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
             const details=quoteLines[offer.itemId]??[]; const attached=documents[offer.versionId]??[];
-            return <article key={offer.itemId} data-testid="offer-card" className={`flex flex-col rounded-2xl border p-4 transition sm:p-5 ${isWinner ? 'border-teal/40 bg-white shadow-[0_8px_24px_rgba(15,118,110,0.10)] ring-1 ring-teal/20' : declined ? 'border-black/5 bg-sand/40 opacity-75' : 'border-black/[0.08] bg-white'}`}>
+            return <article key={offer.itemId} data-testid="offer-card" className={`flex flex-col rounded-2xl border p-4 transition sm:p-5 ${isWinner ? 'border-teal/40 bg-white shadow-[0_8px_24px_rgba(184,78,11,0.10)] ring-1 ring-teal/20' : declined ? 'border-black/5 bg-sand/40 opacity-75' : 'border-black/[0.08] bg-white'}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-black/45">Offre {index + 1}</p>
