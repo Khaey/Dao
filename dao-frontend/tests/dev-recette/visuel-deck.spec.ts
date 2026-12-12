@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support";
-import type { Role } from "./roles";
+import { hasSession, type Role } from "./roles";
 
 // Captures de référence pour la refonte visuelle « Identité du deck » (plan du 12/12/2026).
 // LECTURE SEULE : on ouvre des pages et on les capture, sans aucun clic d'action ni écriture.
@@ -34,6 +34,17 @@ const CONNECTED: Partial<Record<Role, Screen[]>> = {
     { name: "artisan-tableau-de-bord", path: "/app/artisan" },
     { name: "artisan-offres", path: "/app/artisan/offers" },
     { name: "artisan-profil", path: "/app/artisan/profile" },
+  ],
+  // Client B est le Gestionnaire affecté au chantier attribué (cf. parcours-chantier.spec.ts).
+  clientB: [
+    { name: "gestionnaire-affecte-dossier", path: `/app/dao/projects/${AWARDED}` },
+    { name: "gestionnaire-affecte-metres", path: `/app/projects/${AWARDED}/metres` },
+  ],
+  // Compte staff `dao_reviewer` facultatif : capturé seulement si son secret existe.
+  gestionnaire: [
+    { name: "gestionnaire-tableau-de-bord", path: "/app" },
+    { name: "gestionnaire-chantiers", path: "/app/dao/projects" },
+    { name: "gestionnaire-dossier", path: `/app/dao/projects/${AWARDED}` },
   ],
   admin: [
     { name: "admin-chantiers", path: "/app/dao/projects" },
@@ -72,6 +83,7 @@ for (const screen of PUBLIC) {
 for (const [role, screens] of Object.entries(CONNECTED) as [Role, Screen[]][]) {
   for (const screen of screens) {
     test(`Visuel : ${screen.name}`, async ({ as, snap }) => {
+      test.skip(role === "gestionnaire" && !hasSession(role), "Compte Gestionnaire de recette non configuré (UNTESTED)");
       const page = await as(role);
       const errors = trackErrors(page);
       const response = await page.goto(screen.path);
