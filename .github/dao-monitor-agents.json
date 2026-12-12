@@ -372,6 +372,12 @@
       "agent": "DAO Simulateur public",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 612,
+      "agent": "DAO Identité visuelle",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
