@@ -4,6 +4,7 @@ import { awardLifecycleCases } from './award-lifecycle-cases.mjs';
 import { projectAssistantCases, projectAssistantRealReferentialCases } from './project-assistant-cases.mjs';
 import { btpAdminCases } from './btp-admin-cases.mjs';
 import { btpEstimateCases } from './btp-estimate-cases.mjs';
+import { btpTypedPriceCases } from './btp-typed-price-cases.mjs';
 import { projectWorkItemsCases } from './project-work-items-cases.mjs';
 import { lotScopeChangesCases } from './lot-scope-changes-cases.mjs';
 import { btpSimulatorCases } from './btp-simulator-cases.mjs';
@@ -519,6 +520,7 @@ await test('#599 villa, bathroom and leak against published V2 seed', async () =
 });
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
+await btpTypedPriceCases(db,test,{as});
 await test('#629 typed tariff identities preserve work FK and reject incompatible parent/values', async () => {
  await db.exec('begin');
  try {
