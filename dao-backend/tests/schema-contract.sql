@@ -53,6 +53,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213030000'];
   expected_versions := expected_versions || ARRAY['20261213040000'];
   expected_versions := expected_versions || ARRAY['20261213050000'];
+  expected_versions := expected_versions || ARRAY['20261213070000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
@@ -346,6 +347,7 @@ BEGIN
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.btp_price_command_v1(text,jsonb,text)',
     'public.btp_price_typed_command_v1(text,jsonb,text)',
+    'dao_private.btp_public_qualified_benchmark_v1()',
     'public.btp_price_list_v1(uuid)',
     'public.btp_estimate_command_v1(text,jsonb,text)',
     'public.btp_estimate_snapshot_v1(uuid)'
