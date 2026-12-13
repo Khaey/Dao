@@ -113,8 +113,12 @@ export function checkPublicSimulatorCatalog(payload, policy) {
   if (data.rates.some(rate => rate?.measure !== 'duration'))
     throw Error('Public simulator exposed an unqualified cost');
   const referenced = new Set(data.rates.map(rate => rate?.sourceCode));
+  const sources = new Set(data.sources.map(source => source?.code));
   if (referenced.has(undefined) || referenced.has(null) ||
-      data.sources.some(source => !referenced.has(source?.code)))
+      sources.has(undefined) || sources.has(null) ||
+      [...referenced].some(code => !sources.has(code)) ||
+      [...sources].some(code => !referenced.has(code)) ||
+      sources.size !== data.sources.length)
     throw Error('Public simulator source provenance does not match duration-only rates');
   return { rateCount: data.rates.length, costCount: 0, sourceCount: data.sources.length };
 }
