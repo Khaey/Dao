@@ -521,6 +521,21 @@ await test('#599 villa, bathroom and leak against published V2 seed', async () =
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
 await btpTypedPriceCases(db,test,{as});
+await test('#629 T5a public projection remains cost-free without verified licence approval', async () => {
+  const before = (await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog;
+  eq(before.rates.filter(r=>r.measure==='cost').length,0);
+  const projected = (await db.query("select dao_private.btp_public_qualified_benchmark_v1() as result")).rows[0].result;
+  eq(projected.rates.length,0);
+  eq(projected.sources.length,0);
+  await db.exec('set role anon');
+  try {
+    const publicResult=(await db.query('select public.btp_sim_catalog_v1() as catalog')).rows[0].catalog;
+    eq(publicResult.rates.filter(r=>r.measure==='cost').length,0);
+    await denied('select * from dao_private.btp_public_price_approvals','42501');
+    await denied('select dao_private.btp_public_qualified_benchmark_v1()','42501');
+  } finally { await db.exec('reset role'); }
+});
+
 await test('#629 typed tariff identities preserve work FK and reject incompatible parent/values', async () => {
  await db.exec('begin');
  try {
