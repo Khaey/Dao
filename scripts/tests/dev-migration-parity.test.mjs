@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('138 Git migrations map to audited 152 DEV rows; historical blobs pinned',()=>{
+test('140 Git migrations map to audited 154 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,138);
-  assert.equal(result.devCount,152);
+  assert.equal(result.gitCount,140);
+  assert.equal(result.devCount,154);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -49,6 +49,8 @@ test('138 Git migrations map to audited 152 DEV rows; historical blobs pinned',(
     ['20261213055000_btp_public_canonical_projection_v1.sql','a3aa336b4542a44bc8ac03fa1a9b4bbc885be826','20261213135402','btp_public_canonical_projection_v1_20261213055000','named-replay:#629'],
     ['20261213056000_btp_public_price_review_v1.sql','b877c63624305305a2be60685a6d80b9cc289607','20261213135406','btp_public_price_review_v1_20261213056000','named-replay:#629'],
     ['20261213200000_project_budget_v1.sql','f2fcaba120bbd808ee6390198c2599a1c675e9a7','20261213140401','project_budget_v1_20261213200000','named-replay:#619'],
+    ['20261213202000_project_today_v1.sql','4f34c6e50c32f98ac8d5b0f092f4e4e2a130aa7d','20261213141319','project_today_v1_20261213202000','named-replay:#619'],
+    ['20261213211000_project_location_links_v1.sql','72cc0591578d4b6010ee67a58d5a2f85205b0fa4','20261213141228','project_location_links_v1_20261213211000','named-replay:#619'],
     ['20261213140000_lot_scope_change_price_v1.sql','fa6afac787951710141e58d4b64c467ed5dbc708','20261213124626','lot_scope_change_price_v1_20261213140000','named-replay:#619'],
     ['20261213180000_project_decisions_v1.sql','2c6a0cefa550c0d25e2f71d6cdb41d67c4bc14b2','20261213124714','project_decisions_v1_20261213180000','named-replay:#619'],
   ];
