@@ -127,8 +127,13 @@ export function verifyReadOnlyEvidence(evidence, manifest, migrationFiles, readF
   if (!evidence || !Array.isArray(evidence.ledger)) throw Error('Missing DB evidence');
   const ledger = compareMigrationParity(migrationFiles, evidence.ledger, manifest, readFile);
   const contract = checkSemanticContract(evidence.contract);
-  return {verdict:ledger.pass && contract.pass ? 'PASS_PARITY' : 'FAIL_PARITY',
-    ledger, contract};
+  // Distinguish an unapplied known migration from an unknown/modified history,
+  // and a semantic SQL contract regression from both. Every non-PASS is fatal.
+  const verdict = ledger.missing.length ? 'DEPLOY_INCOMPLETE'
+    : ledger.unexpected.length || ledger.unapprovedGit.length || ledger.changedGit.length
+      ? 'DRIFT_UNMAPPED'
+    : !contract.pass ? 'CONTRACT_MISMATCH' : 'PASS_PARITY';
+  return {verdict,ledger,contract};
 }
 
 function probe(connection, query) {
