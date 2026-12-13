@@ -86,7 +86,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
   return <nav aria-label={match ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
     <div className="mx-auto flex max-w-xl items-stretch">
       {items.map(item => { const Icon = item.icon; return <Link key={item.key} href={item.href} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
-        <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
+        <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
         <span className="max-w-full truncate">{item.label}</span></Link>; })}
       <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><Menu size={21} strokeWidth={1.8} aria-hidden="true" /><span>Plus</span></button>
     </div>
