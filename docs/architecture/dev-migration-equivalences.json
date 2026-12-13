@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "publicCostPolicy": "t1_duration_only",
   "baselineCommit": "067556a2d30bbe3a084cb44a349e4a553b95cfa0",
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
