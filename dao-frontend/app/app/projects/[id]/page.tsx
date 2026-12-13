@@ -5,7 +5,7 @@ import ReviewHistory from '../../../../components/backoffice/ReviewHistory';
 
 import Link from 'next/link';
 import { FormEvent, TouchEvent as ReactTouchEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Archive, ArrowRight, Building2, Camera, CalendarDays, Check, ChevronDown, ChevronLeft, ClipboardCheck, FileText, Hammer, History, Inbox, LayoutDashboard, Lock, MapPin, MessageCircle, MoreHorizontal, Pencil, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Users, Wallet } from 'lucide-react';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { Badge, Card, DataTable, Input, SectionHeading, StatCard, StatusBadge, type DataColumn } from '../../../../components/ui';
@@ -57,6 +57,9 @@ export default function ProjectDetail() {
     return () => { document.removeEventListener('pointerdown', onPointer); document.removeEventListener('keydown', onKey); };
   }, [moreOpen]);
   const [invitationLotId, setInvitationLotId] = useState<string | null>(null);
+  // Le menu latéral (grand écran) change d'entrée par l'adresse : la page suit `?tab=`.
+  const tabParam = useSearchParams().get('tab');
+  useEffect(() => { const wanted = resolveProjectTab(tabParam); if (wanted) setActiveTab(wanted); }, [tabParam]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     // Anciens liens (?tab=overview, lots, tracking, dao…) et nouveaux slugs ouvrent la même entrée.
@@ -357,7 +360,7 @@ export default function ProjectDetail() {
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Avancement des travaux</dt><dd className="mt-1.5 text-base font-bold leading-snug text-ink">{stageLabels[project.project_stage] ?? 'À préciser'}</dd></div>
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Complétude du dossier</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-teal">{completion}%</dd><dd className="mt-2"><ProgressBar value={completion} label="Complétude du dossier" /></dd></div>
     </dl>
-    <div className="relative -mx-4 sm:mx-0">
+    <div className="relative -mx-4 sm:mx-0 lg:hidden">
       {/* #619 C1 : six entrées principales qui défilent sur mobile, menu secondaire « Plus » toujours visible à droite. */}
       <div className="flex items-stretch border-b border-black/10">
         <nav ref={tabNav} aria-label="Sections du projet" className="min-w-0 flex-1 overflow-x-auto px-4 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"><div className="flex min-w-max gap-1">{PRIMARY_PROJECT_TABS.map(tab => { const Icon = tabIcons[tab.id]; const active = activeTab === tab.id; return <button key={tab.id} type="button" title={tab.question} aria-current={active ? 'true' : undefined} onClick={() => selectTab(tab.id)} className={`relative inline-flex min-h-12 items-center gap-2 rounded-t-lg px-3.5 text-sm font-semibold transition after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal ${active ? 'text-ink after:bg-teal' : 'text-ink/65 after:bg-transparent hover:text-ink'}`}><Icon size={16} aria-hidden="true" className={active ? 'text-teal' : ''} />{tab.label}{tab.id === 'works' && <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none ${active ? 'bg-teal/10 text-teal' : 'bg-ink/[0.06] text-ink/70'}`}>{activeRequests.length}</span>}{tab.id === 'decisions' && decisionRows.length > 0 && <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none ${active ? 'bg-teal/10 text-teal' : 'bg-vif/15 text-ink'}`}>{decisionRows.length}</span>}</button>; })}</div></nav>
