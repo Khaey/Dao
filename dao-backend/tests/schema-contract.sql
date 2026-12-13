@@ -63,6 +63,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213083000'];
   expected_versions := expected_versions || ARRAY['20261213110000'];
   expected_versions := expected_versions || ARRAY['20261213120000'];
+  expected_versions := expected_versions || ARRAY['20261213150000'];
   expected_versions := expected_versions || ARRAY['20261213140000'];
   expected_versions := expected_versions || ARRAY['20261213161500'];
   expected_versions := expected_versions || ARRAY['20261213200000'];
@@ -80,6 +81,7 @@ BEGIN
   expected_tables := expected_tables || ARRAY['btp_sim_sources','btp_sim_rates','btp_sim_rate_revisions','btp_sim_rate_events'];
   expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events'];
   expected_tables := expected_tables || ARRAY['engineering_professionals','engineering_qualifications','engineering_qualification_events'];
+  expected_tables := expected_tables || ARRAY['schedule_delay_causes'];
   expected_tables := expected_tables || ARRAY['engineering_mandates','engineering_mandate_events'];
   SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
     INTO actual_versions
@@ -405,7 +407,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: takeoff writes must stay RPC-only and anonymous reads closed';
   END IF;
   -- #577 : occurrences d'ouvrage du chantier lues et écrites uniquement par RPC JWT.
-  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events','schedule_delay_causes']) LOOP
     IF has_table_privilege('authenticated','public.'||missing_name,'SELECT')
        OR has_table_privilege('authenticated','public.'||missing_name,'INSERT')
        OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
@@ -429,6 +431,8 @@ BEGIN
     'public.project_work_item_bulk_v1(text,jsonb,text)',
     'public.lot_scope_changes_snapshot_v1(uuid)',
     'public.lot_scope_change_command_v1(text,jsonb,text)',
+    'public.schedule_delays_v1(uuid)',
+    'public.schedule_delay_cause_command_v1(jsonb,text)',
     'public.lot_scope_change_price_command_v1(text,jsonb,text)',
     'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)'
