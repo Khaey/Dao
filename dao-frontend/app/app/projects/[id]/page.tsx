@@ -60,7 +60,8 @@ export default function ProjectDetail() {
   const [invitationLotId, setInvitationLotId] = useState<string | null>(null);
   // Le menu latéral (grand écran) change d'entrée par l'adresse : la page suit `?tab=`.
   const tabParam = useSearchParams().get('tab');
-  useEffect(() => { const wanted = resolveProjectTab(tabParam); if (wanted) setActiveTab(wanted); }, [tabParam]);
+  const [seenTabParam, setSeenTabParam] = useState(tabParam);
+  if (tabParam !== seenTabParam) { setSeenTabParam(tabParam); const wanted = resolveProjectTab(tabParam); if (wanted) setActiveTab(wanted); } // même rendu : pas d'instant où l'ancienne entrée reste affichée
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     // Anciens liens (?tab=overview, lots, tracking, dao…) et nouveaux slugs ouvrent la même entrée.
