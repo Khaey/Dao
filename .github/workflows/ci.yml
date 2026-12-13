@@ -574,9 +574,13 @@ jobs:
           cat "$package" | ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev \
             "umask 077; cat > '/opt/dao/$package'"
       - name: Deploy verified revision over SSH
+        id: deploy_revision
         run: |
           set -Eeuo pipefail
-          ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'bash -se' <<'DAO_REMOTE'
+          umask 077
+          deploy_log="$(mktemp)"
+          trap 'rm -f -- "$deploy_log"' EXIT
+          ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'bash -se' <<'DAO_REMOTE' | tee "$deploy_log"
           set -Eeuo pipefail
           echo "DEPLOY_TIMING stage=ssh_connection_complete epoch_ms=$(date +%s%3N)"
           run_dir="/opt/dao/incoming/${{ github.run_id }}-${{ github.run_attempt }}"
@@ -608,7 +612,22 @@ jobs:
           bash "$payload/ops/deploy-dev.sh" "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" "$payload" "$env_payload" "$git_token_file"
 
           DAO_REMOTE
+          # Only a successful remote exit and the exact trusted server marker
+          # can classify a stale revision. SSH, build and deployment errors stay red.
+          if grep -Fxq "DEPLOY_SKIPPED reason=main_advanced sha=$GITHUB_SHA" "$deploy_log"; then
+            if grep -q '^DEPLOY_RELEASE ' "$deploy_log"; then
+              echo '::error::Conflicting deployment outcomes'; exit 1
+            fi
+            echo 'outcome=obsolete' >> "$GITHUB_OUTPUT"
+          else
+            grep -Fxq "DEPLOY_RELEASE sha=$GITHUB_SHA path=/opt/dao/releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$deploy_log"
+            echo 'outcome=deployed' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Record obsolete deployment
+        if: steps.deploy_revision.outputs.outcome == 'obsolete'
+        run: echo 'OBSOLETE_MAIN: server refused activation; no release or parity attested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify selected DEV release SHA after deployment
+        if: steps.deploy_revision.outputs.outcome == 'deployed'
         run: |
           set -Eeuo pipefail
           expected="/opt/dao/releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -619,6 +638,7 @@ jobs:
           fi
           echo "DEV_SELECTED_RELEASE_SHA=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify DEV migration parity after deployment
+        if: steps.deploy_revision.outputs.outcome == 'deployed'
         env:
           DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
           DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
@@ -646,12 +666,15 @@ jobs:
 
   ci-timing-summary:
     if: always()
-    needs: [backend-verify, frontend-build, full-e2e, deploy-dev]
+    needs: [e2e-scope, backend-verify, frontend-build, full-e2e, deploy-dev]
     name: CI timing summary
     runs-on: ubuntu-latest
     permissions:
       actions: read
     steps:
+      - name: Record obsolete main before deployment
+        if: github.event_name == 'push' && needs.deploy-dev.result == 'skipped' && (needs.e2e-scope.outputs.mode == 'obsolete' || (needs.full-e2e.result == 'success' && needs.full-e2e.outputs.deploy_candidate == 'false'))
+        run: echo 'OBSOLETE_MAIN: no DEV release attempted.' >> "$GITHUB_STEP_SUMMARY"
       - name: Report critical job and workflow durations
         shell: bash
         env:

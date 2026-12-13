@@ -17,6 +17,13 @@ export function classifyActionsRun(run, jobs) {
       run?.conclusion === 'success' &&
       list.some(job => job.name === 'Recette navigateur DEV' && job.conclusion === 'skipped'))
     return { category: 'RECETTE_SKIPPED', explanation: 'Workflow terminé mais job navigateur ignoré : aucun verdict métier PASS attesté.' };
+  if (run?.name === 'DAO CI and DEV deploy' && run?.event === 'push' && run?.conclusion === 'success') {
+    const confirmed = (jobName, stepName) => list.some(j => j.name === jobName && j.conclusion === 'success' && j.steps?.some(s => s.name === stepName && s.conclusion === 'success'));
+    if (confirmed('CI timing summary', 'Record obsolete main before deployment') || confirmed('deploy-dev', 'Record obsolete deployment'))
+      return { category: 'OBSOLETE_MAIN', explanation: 'SHA dépassé explicitement confirmé ; aucune livraison DEV attestée.' };
+    if (list.some(j => j.name === 'deploy-dev' && j.conclusion === 'skipped'))
+      return { category: 'DEPLOY_NOT_RUN', explanation: 'Déploiement ignoré sans preuve explicite du motif ; aucune livraison DEV attestée.' };
+  }
   if (run?.conclusion === 'success')
     return { category: 'PASS', explanation: 'Workflow terminé avec succès (ne prouve pas à lui seul une recette DEV).' };
   if (failed.some(j => j.name === 'deploy-dev'))

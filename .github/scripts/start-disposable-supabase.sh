@@ -33,7 +33,10 @@ clean_project() {
   done
   local listeners
   listeners="$(ss -H -ltn '( sport = :54322 or sport = :54324 )')"
-  if [[ -n "$listeners" ]]; then
+  # Docker NAT can publish a port without a userspace listener in ss.
+  local published
+  published="$(docker ps --format '{{.Ports}}')"
+  if [[ -n "$listeners" ]] || grep -Eq '(^|[ ,])[^ ,]*:5432[24]->' <<< "$published"; then
     echo "::error::Local DB/SMTP port 54322 or 54324 still occupied; refusing unrelated cleanup."
     docker ps --format '{{.Names}} {{.Ports}}'
     exit 1

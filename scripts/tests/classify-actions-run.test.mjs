@@ -46,3 +46,11 @@ test('success does not claim DEV browser testing', () => {
   assert.equal(x.category, 'PASS');
   assert.ok(x.explanation.includes('ne prouve pas'));
 });
+
+test('explicit obsolete deployment is not a failure or a release', () => {
+  const marker = { name: 'Record obsolete deployment', conclusion: 'success' };
+  const j = { jobs: [{ name: 'deploy-dev', conclusion: 'success', steps: [marker] }] };
+  assert.equal(classifyActionsRun(run('success'), j).category, 'OBSOLETE_MAIN');
+  assert.equal(classifyActionsRun(run('failure'), { jobs: [...j.jobs, { name: 'frontend-build', conclusion: 'failure' }] }).category, 'CI_GATE');
+  assert.equal(classifyActionsRun(run('success'), jobs(['deploy-dev', 'skipped'])).category, 'DEPLOY_NOT_RUN');
+});

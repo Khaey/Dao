@@ -11,7 +11,7 @@ const WATCHED = new Map([
   ['DAO DEV recette navigateur', { issue: 605, events: ['workflow_run', 'workflow_dispatch', 'workflow_call'] }],
   ['DAO Projects Sync', { issue: 186, events: ['pull_request_target', 'push', 'workflow_dispatch'] }],
 ]);
-const NO_ALERT = new Set(['PASS', 'CANCELLED', 'RECETTE_SKIPPED']);
+const NO_ALERT = new Set(['PASS', 'CANCELLED', 'RECETTE_SKIPPED', 'OBSOLETE_MAIN']);
 
 function safeName(value) {
   return String(value || '').replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 60);
