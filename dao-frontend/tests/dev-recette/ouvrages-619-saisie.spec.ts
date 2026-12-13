@@ -32,14 +32,30 @@ test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, s
   const projectId = PROJECT;
   await page.goto(`/app/projects/${projectId}/ouvrages`);
   await waitForContent(page);
-  const rows = page.getByRole("button", { name: /^Ouvrir / });
-  const count = await rows.count();
-  let entry = page.getByText("Saisir une quantité");
-  let found = false;
-  for (let i = 0; i < count && !found; i++) {
-    await rows.nth(i).click();
-    found = (await entry.count()) > 0;
-    if (!found) await page.keyboard.press("Escape");
+  const entry = page.getByText("Saisir une quantité");
+  const search = async () => {
+    const rows = page.getByRole("button", { name: /^Ouvrir / });
+    const count = await rows.count();
+    for (let i = 0; i < count; i++) {
+      await rows.nth(i).click();
+      if (await entry.count()) return true;
+      await page.keyboard.press("Escape");
+    }
+    return false;
+  };
+  let found = await search();
+  if (!found) {
+    // Aucun ouvrage éligible : ajout d'un ouvrage du référentiel dans le premier lot modifiable (ajout fictif, jamais retiré).
+    const add = page.getByLabel("Ajouter des ouvrages dans un lot");
+    if (await add.count()) {
+      await add.selectOption({ index: 1 });
+      const picker = page.getByTestId("work-picker");
+      await picker.getByLabel("Rechercher un ouvrage").fill("Carrelage et faïence");
+      await picker.getByRole("checkbox", { name: /Carrelage et faïence/ }).first().check();
+      await picker.getByRole("button", { name: /Ajouter 1 ouvrage/ }).click();
+      await waitForContent(page);
+      found = await search();
+    }
   }
   test.skip(!found, "Aucun ouvrage du référentiel sans métré sur ce chantier : E3 non testable (UNTESTED)");
   await page.getByLabel("Quantité", { exact: true }).fill("2,5");
