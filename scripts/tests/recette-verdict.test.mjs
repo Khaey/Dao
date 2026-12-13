@@ -45,6 +45,38 @@ test('PASS requires all scenarios actually tested', () => {
   assert.equal(result.mode, 'automatic-smoke');
 });
 
+test('role and duration metadata come from test fixture annotations, without emails', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'dao-recette-roles-'));
+  const report = path.join(dir, 'resultats.json');
+  writeFileSync(report, JSON.stringify({
+    stats: { duration: 1234 },
+    suites: [{ title: 'smoke.spec.ts', file: 'smoke.spec.ts', specs: [{
+      title: 'Client B refusal', file: 'smoke.spec.ts', tests: [{
+        projectName: 'mobile', status: 'expected',
+        annotations: [{ type: 'dao.role', description: 'clientB' },
+          { type: 'ticket', description: 'private@example.tn' }],
+        results: [{ duration: 281, status: 'passed' }],
+      }],
+    }] }],
+    errors: [],
+  }));
+  const proc = spawnSync(process.execPath, [script, report], {
+    encoding: 'utf8',
+    env: { ...process.env, DAO_RECETTE_AUTO: '1',
+      DAO_RECETTE_EXPECTED_SHA: '0123456789abcdef0123456789abcdef01234567',
+      DAO_RECETTE_SHA_VERIFIED: '1', DAO_RECETTE_EXPECTED_TESTS: '1' },
+  });
+  const result = JSON.parse(readFileSync(path.join(dir, 'recette-verdict.json'), 'utf8'));
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(proc.status, 0);
+  assert.deepEqual(result.scenarios[0].roles, ['clientB']);
+  assert.equal(result.scenarios[0].duration_ms, 281);
+  assert.equal(result.test_wall_duration_ms, 1234);
+  assert.equal(result.observed_attempt_duration_ms, 281);
+  assert.equal(JSON.stringify(result).includes('private@example.tn'), false);
+  assert.match(proc.stdout, /Client B refusal/);
+});
+
 test('unexpected Playwright result is a failing verdict', () => {
   const { proc, result } = run('unexpected', 'Test failed');
   assert.equal(proc.status, 1);

@@ -46,6 +46,14 @@ test('automatic smoke suite remains read-only in DEV', () => {
   assert.doesNotMatch(source, /\bfetch\s*\(/);
 });
 
+test('Client B and Artisan refusals assert server-side HTTP 403, not a stale staff label', () => {
+  const smoke = file('dao-frontend/tests/dev-recette/smoke.spec.ts');
+  assert.match(smoke, /for \(const role of \["clientB", "artisanA"\] as const\)/);
+  assert.match(smoke, /expect\(\(await deniedResponse\)\.status\(\)\)\.toBe\(403\)/);
+  assert.match(smoke, /hasText: "Accès réservé au back-office"/);
+  assert.doesNotMatch(smoke, /clientB:\s*"Administration réservée"/);
+});
+
 test('existing mandatory CI gates are preserved', () => {
   const yaml = file('.github/workflows/ci.yml');
   for (const name of ['backend-verify:', 'frontend-build:', 'full-e2e:', 'deploy-dev:']) {
