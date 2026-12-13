@@ -1,0 +1,62 @@
+# Temporary #605 pre-merge DEV credential attestation. Remove after proof.
+# Read-only: never deploys, applies SQL, mutates environment or logs secrets.
+name: DEV parity pre-merge credential proof (temporary #605)
+on:
+  push:
+    branches:
+      - fix/605-dev-migration-parity
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dao-dev-parity-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-dev-readonly:
+    if: github.repository == 'Khaey/Dao' && github.ref == 'refs/heads/fix/605-dev-migration-parity'
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install PostgreSQL client only if absent
+        run: |
+          set -Eeuo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null
+          fi
+          command -v psql >/dev/null
+      - name: Verify DAO DEV migration parity with TLS verify-full and least privilege
+        env:
+          DAO_PARITY_SHA: ${{ github.sha }}
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$DAO_PARITY_SHA"
+          node scripts/dev-migration-parity.mjs > "$RUNNER_TEMP/dao-dev-parity-proof.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const p=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/dao-dev-parity-proof.json","utf8"));
+            if(p.verdict!=="PASS_PARITY" || !p.contract?.pass || !p.ledger?.pass || !p.publicHttp)
+              process.exit(1);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              "### #605 DEV read-only parity proof\n"+
+              "Commit: `"+p.sha+"`\n"+
+              "Verdict: **"+p.verdict+"**\n"+
+              "Git migrations: "+p.ledger.gitCount+"\n"+
+              "DEV ledger: "+p.ledger.devCount+"\n"+
+              "Public unqualified costs: "+p.publicHttp.costCount+"\n");
+          '
+      - name: Clean short-lived proof artifact
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/dao-dev-parity-proof.json"
