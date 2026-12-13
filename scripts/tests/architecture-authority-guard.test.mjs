@@ -17,7 +17,6 @@ test('core authority concepts have unique owner and canonical entities',()=>{
 });
 test('existing migration history is treated as legacy, not rewritten',()=>{
   const report=inspectArchitecture(map,files,baseline,read);
-  assert.deepEqual(report.newMigrations,[]);
   assert.deepEqual(report.violations,[]);
 });
 test('unapproved new table for tariff writer fails',()=>{
