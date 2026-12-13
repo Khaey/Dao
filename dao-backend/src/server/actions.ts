@@ -14,6 +14,7 @@ import { SiteExecutionService } from '../services/SiteExecutionService.js';
 import { SiteTechnicalQualityService } from '../services/SiteTechnicalQualityService.js';
 import { QuotePdfService } from '../services/QuotePdfService.js';
 import { DomainError } from '../lib/errors.js';
+import { normalizeOptionalPhone } from '../lib/phone.js';
 
 export type BackendServices = {
   projects: ProjectService;
@@ -71,7 +72,10 @@ export async function archiveProject(s: BackendServices, actor: AuthenticatedAct
 }
 export async function upsertProjectPrivateDetails(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown>) {
   requireActor(actor);
-  return s.projects.upsertPrivateDetails(input);
+  return s.projects.upsertPrivateDetails({
+    ...input,
+    contact_phone: normalizeOptionalPhone(input.contact_phone, 'Téléphone du chantier'),
+  });
 }
 export async function publishProject(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown>) {
   requireActor(actor);
@@ -164,14 +168,6 @@ export async function deleteProjectDocument(s: BackendServices, actor: Authentic
   return s.documents.deleteProjectDocument(documentId);
 }
 
-function normalizeOptionalTunisianPhone(value: unknown) {
-  if (value == null || typeof value !== 'string' || !value.trim()) return null;
-  const compact = value.trim().replace(/[\s().-]/g, '');
-  if (/^\d{8}$/.test(compact)) return `+216${compact}`;
-  if (/^00216\d{8}$/.test(compact)) return `+${compact.slice(2)}`;
-  return compact;
-}
-
 export async function initializeProfile(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown> = {}) {
   requireActor(actor);
   if (input.account_type !== 'client' && input.account_type !== 'contractor') {
@@ -187,7 +183,7 @@ export async function initializeProfile(s: BackendServices, actor: Authenticated
   }
   return s.profiles.initialize({
     display_name: input.display_name,
-    phone_e164: normalizeOptionalTunisianPhone(input.phone_e164),
+    phone_e164: normalizeOptionalPhone(input.phone_e164),
     account_type: accountType,
     business_name: accountType === 'contractor' ? businessName : null,
   });
@@ -196,7 +192,7 @@ export async function updateProfile(s: BackendServices, actor: AuthenticatedActo
   requireActor(actor);
   return s.profiles.update({
     ...input,
-    phone_e164: normalizeOptionalTunisianPhone(input.phone_e164),
+    phone_e164: normalizeOptionalPhone(input.phone_e164),
   });
 }
 export async function generateAiProposal(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown>) {

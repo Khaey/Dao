@@ -44,6 +44,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | Gestionnaire (`dao_reviewer`) : back-office sur le périmètre staff/chantiers affectés ; peut **préparer ou proposer** (avec auteur, motif, version), jamais accepter à la place du Client ou de l'Artisan ni modifier un accord accepté. | Livré / P10 | D-038, D-042, #408 §5 |
 | Espaces staff distincts : **Admin** = pilotage plateforme (gouvernance, paramètres, délégations, audit) ; **Gestionnaire** = suivi opérationnel. « Suivi terrain » ne liste que les chantiers où l'utilisateur staff est **affecté** (`review_assignments`) ; l'Admin non affecté n'a pas de suivi natif, il garde le back-office global. | Livré | #441 (#442, #444, #447, #452), #501 |
 | Messagerie privée liée aux memberships actifs, append-only, sans accès staff automatique. | Livré | D-044, #116 |
+| **Téléphone international** : profils (`profile_contacts.phone_e164`) et contact privé du chantier (`project_private_details.contact_phone`) acceptent tout numéro **E.164** (`+` indicatif, 7 à 15 chiffres), comme le profil professionnel. **+216 reste le défaut** : 8 chiffres saisis → `+216…`, `00…` → `+…` (`dao-backend/src/lib/phone.ts`) ; validation commune `dao_private.is_valid_phone_e164`. | Livré | #617 |
 
 ## 2. Projet, lots et sous-lots officiels
 

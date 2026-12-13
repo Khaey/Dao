@@ -56,6 +56,9 @@ test('autonomous Supabase integration', async () => {
       assert.ok(rejected.error,`forged role ${account_type} must be rejected`);
     }
     const profileOnlyUpdate=await forgedRoleApi.rpc('update_my_profile',{p_display_name:'Profil sans rôle',p_phone_e164:null});assert.ifError(profileOnlyUpdate.error);assert.equal(profileOnlyUpdate.data.display_name,'Profil sans rôle');
+    // #617 : numéros internationaux E.164 acceptés, +216 toujours valide, formats non E.164 refusés.
+    for(const phone of ['+33612345678','+21653738397','+15145550199']){const updated=await forgedRoleApi.rpc('update_my_profile',{p_display_name:'Profil sans rôle',p_phone_e164:phone});assert.ifError(updated.error);const stored=await admin.from('profile_contacts').select('phone_e164').eq('user_id',forgedRoleUser.id).single();assert.ifError(stored.error);assert.equal(stored.data.phone_e164,phone);}
+    for(const phone of ['0612345678','+0612345678','+12345','+1234567890123456','+33 6 12 34 56 78']){const refused=await forgedRoleApi.rpc('update_my_profile',{p_display_name:'Profil sans rôle',p_phone_e164:phone});assert.equal(refused.error?.code,'23514',`phone ${phone} must be rejected`);}
     const noForgedRole=await admin.from('user_roles').select('role').eq('user_id',forgedRoleUser.id);assert.ifError(noForgedRole.error);assert.deepEqual(noForgedRole.data,[]);
     const directRoleInsert=await forgedRoleApi.from('user_roles').insert({user_id:forgedRoleUser.id,role:'dao_admin'});assert.ok(directRoleInsert.error,'authenticated signup cannot directly assign a role');
     const client=await login(actors.clientA), a=await login(actors.plumberA), b=await login(actors.plumberB), other=await login(actors.clientB), dual=await login(actors.dual);
