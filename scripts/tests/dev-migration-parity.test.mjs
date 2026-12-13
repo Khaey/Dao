@@ -15,6 +15,7 @@ const sampleContract={
   t1AnonCannotReadPriceTables:true,t2TariffType:true,t2ParentGuard:true,
   t2ParentUpdateGuard:true,t2IdentityCheck:true,t2TypeForeignKey:true,
   t2RevisionTypeForeignKey:true,
+  probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
 test('123 Git migrations map to audited 135 DEV rows; historical blobs pinned',()=>{
@@ -37,6 +38,11 @@ test('semantic T1/T2 contracts must be proved, not inferred from ledger',()=>{
   assert.deepEqual(no.contract.failed,['t1PublicCostsHidden']);
   const noTrigger=checkSemanticContract({...sampleContract,t2ParentGuard:false});
   assert.equal(noTrigger.pass,false);
+  for(const key of ['probeReadOnlyTransaction','probeLeastPrivilegeLogin']){
+    const check=checkSemanticContract({...sampleContract,[key]:false});
+    assert.equal(check.pass,false);
+    assert.deepEqual(check.failed,[key]);
+  }
 });
 test('one truly missing mapped migration fails closed',()=>{
   const candidate=db.find(d=>d.name.includes('simulator_unqualified_cost_containment'));
