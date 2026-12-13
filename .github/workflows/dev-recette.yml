@@ -83,8 +83,8 @@ jobs:
               echo "SKIP: livraison obsolète, main a avancé (ne pas tester une autre version)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            deploy_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "deploy-dev") | .conclusion' | tail -n 1)"
-            if [ "$deploy_status" != success ]; then
+            deploy_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" --jq '[.jobs[] | select(.name == "deploy-dev" and .conclusion == "success") | select(any(.steps[]?; .name == "Verify selected DEV release SHA after deployment" and .conclusion == "success") and any(.steps[]?; .name == "Verify DEV migration parity after deployment" and .conclusion == "success"))] | length == 1')"
+            if [ "$deploy_status" != true ]; then
               echo "::error::Le run source n'atteste pas un deploy-dev réussi"
               exit 1
             fi
@@ -103,8 +103,8 @@ jobs:
               echo "::error::Aucune CI main avec deploy-dev SUCCESS pour le SHA courant ; recette manuelle refusee avant deploiement"
               exit 1
             fi
-            manual_deploy_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$last_deploy_run/jobs?per_page=100" --jq '.jobs[] | select(.name == "deploy-dev") | .conclusion' | tail -n 1)"
-            if [ "$manual_deploy_status" != success ]; then
+            manual_deploy_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$last_deploy_run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "deploy-dev" and .conclusion == "success") | select(any(.steps[]?; .name == "Verify selected DEV release SHA after deployment" and .conclusion == "success") and any(.steps[]?; .name == "Verify DEV migration parity after deployment" and .conclusion == "success"))] | length == 1')"
+            if [ "$manual_deploy_status" != true ]; then
               echo "::error::Le run CI main ne confirme pas un deploy-dev reussi pour ce SHA"
               exit 1
             fi

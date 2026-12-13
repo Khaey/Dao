@@ -61,7 +61,7 @@ test('Lots : version, duplication, retrait et historique', async ({ page, e2eCli
   await expect(page.getByText('Lot électricité E2E', { exact: true })).not.toBeVisible();
 
   await openProjectTab(page, 'Historique');
-  await page.getByRole('button', { name: /Lot plomberie E2E version 2/ }).click();
+  await page.getByRole('button', { name: /^Lot plomberie E2E version 2\s+\d+ versions?$/ }).click();
   await expect(page.getByText('v2', { exact: true })).toBeVisible();
 });
 

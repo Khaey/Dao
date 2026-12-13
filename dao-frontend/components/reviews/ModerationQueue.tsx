@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
-import { Card } from '../ui';
+import { Card, DataTable, SidePanel, StatusBadge, ToolButton, type DataColumn, type StatusTone } from '../ui';
 import { Stars } from './ReviewStars';
 import { formatReviewMonth, moderateReview, moderationPage, reportReasons, type ModerationAction, type ModerationFilter, type ModerationItem } from '../../lib/reviews';
 
@@ -25,7 +25,7 @@ function QueueItem({ item, onChanged }: { item: ModerationItem; onChanged: () =>
     catch (exception) { setError((exception as Error).message); } finally { setBusy(false); }
   }
 
-  return <li className="space-y-3 border-t border-black/5 pt-5 first:border-t-0 first:pt-0">
+  return <div className="space-y-3">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="font-semibold text-ink"><Link href={`/app/dao/professionals/${item.contractor_id}/dossier`} className="underline-offset-4 hover:text-teal hover:underline">{item.contractor_name}</Link></p>
@@ -70,11 +70,20 @@ function QueueItem({ item, onChanged }: { item: ModerationItem; onChanged: () =>
       {item.response_status === 'published' && <button type="button" className={secondary} onClick={() => setPending('hide_response')}>Masquer la réponse…</button>}
       {item.response_status === 'hidden' && <button type="button" disabled={busy} className={secondary} onClick={() => void run('restore_response')}>Rétablir la réponse</button>}
     </div>}
-  </li>;
+  </div>;
 }
 
 const filters: Array<[ModerationFilter, string]> = [['reported', 'Signalés'], ['edited', 'Modifiés après masquage'], ['hidden', 'Masqués'], ['all', 'Tous']];
 const PAGE = 30;
+const statusTones: Record<ModerationItem['status'], StatusTone> = { published: 'success', hidden: 'waiting', withdrawn: 'neutral' };
+const openReportCount = (item: ModerationItem) => item.reports.filter(report => report.status === 'open').length;
+const columns: DataColumn<ModerationItem>[] = [
+  { id: 'contractor', header: 'Professionnel', sortValue: i => i.contractor_name, cell: i => <><span className="block break-words font-semibold text-ink group-hover:text-teal">{i.contractor_name}</span><span className="block text-xs text-black/50">Par {i.author_name || i.author}{i.edited ? ' · modifié' : ''}</span>{i.edited_since_hidden && <span className="mt-1 block"><StatusBadge tone="waiting">Modifié depuis le masquage</StatusBadge></span>}</> },
+  { id: 'rating', header: 'Note', hideBelow: 'sm', sortValue: i => i.rating, cell: i => <Stars value={i.rating} /> },
+  { id: 'status', header: 'État', sortValue: i => statusNames[i.status], cell: i => <StatusBadge tone={statusTones[i.status]}>{statusNames[i.status]}</StatusBadge> },
+  { id: 'reports', header: 'Signalements', align: 'right', hideBelow: 'md', sortValue: openReportCount, cell: i => openReportCount(i) > 0 ? <StatusBadge tone="problem">{openReportCount(i)} ouvert{openReportCount(i) > 1 ? 's' : ''}</StatusBadge> : <span className="text-black/45">—</span> },
+  { id: 'month', header: 'Période', hideBelow: 'lg', sortValue: i => i.month, cell: i => <span className="text-black/60">{[i.governorate, formatReviewMonth(i.month)].filter(Boolean).join(' · ')}</span> },
+];
 
 /** Staff: reviews to moderate (server-paginated), with fraud indicators. */
 export default function ModerationQueue() {
@@ -93,7 +102,11 @@ export default function ModerationQueue() {
     try { const page = await moderationPage(filter, PAGE, items.length); setItems([...items, ...page.items]); setTotal(page.total); }
     catch (exception) { setError((exception as Error).message); } finally { setLoadingMore(false); }
   }
-  useEffect(() => { setItems(null); void load(filter); }, [filter]);
+  useEffect(() => { setItems(null); setSelectedId(null); void load(filter); }, [filter]);
+  // #619 U1 — file en tableau ; l'avis complet et ses actions s'ouvrent dans le panneau latéral (mêmes contrôles qu'avant).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = items?.find(item => item.id === selectedId) ?? null;
+  const close = useCallback(() => setSelectedId(null), []);
 
   return <section className="mx-auto w-full max-w-5xl space-y-6">
     <div className="space-y-2">
@@ -108,10 +121,14 @@ export default function ModerationQueue() {
     {error && <Card><p role="alert" className="text-sm text-red-700">{error}</p></Card>}
     {!items && <Card><p role="status" className="text-sm text-black/55">Chargement…</p></Card>}
     {items && items.length === 0 && !error && <Card className="flex items-center gap-3 text-sm text-black/60"><ShieldCheck aria-hidden="true" size={20} className="text-teal" />Aucun avis dans cette file.</Card>}
-    {items && items.length > 0 && <Card className="space-y-5 sm:p-7">
+    {items && items.length > 0 && <div className="space-y-3">
       <p className="text-sm text-black/55" aria-live="polite">{items.length} sur {total}</p>
-      <ul className="space-y-5">{items.map((item) => <QueueItem key={item.id} item={item} onChanged={() => load()} />)}</ul>
-      {items.length < total && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className={`${secondary} w-full justify-center`}>{loadingMore ? 'Chargement…' : 'Charger plus'}</button>}
-    </Card>}
+      <DataTable label="Avis à modérer" rows={items} rowKey={item => item.id} columns={columns} selectedKey={selected?.id ?? null}
+        onRowActivate={item => setSelectedId(item.id)} rowActionLabel={item => `Examiner l’avis sur ${item.contractor_name}`} />
+      {items.length < total && <ToolButton disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'Chargement…' : 'Charger plus'}</ToolButton>}
+    </div>}
+    <SidePanel open={Boolean(selected)} onClose={close} label="Avis à modérer" title={selected && <><p className="text-xs font-bold uppercase tracking-[0.14em] text-black/45">Avis</p><h2 className="mt-1 text-xl font-bold">{selected.contractor_name}</h2></>}>
+      {selected && <QueueItem key={selected.id} item={selected} onChanged={() => load()} />}
+    </SidePanel>
   </section>;
 }

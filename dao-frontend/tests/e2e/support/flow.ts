@@ -93,7 +93,9 @@ export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, s
 export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Décisions' | 'Travaux' | 'Planning' | 'Budget' | 'Preuves' | 'Équipe' | 'Documents' | 'Historique' | 'Consultation') {
   // Grand écran : les entrées sont dans le menu latéral (« Ce chantier ») ; sinon bandeau d'entrées et menu « Plus ».
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
-    await page.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
+    const entry = page.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) });
+    await entry.click();
+    await expect(entry).toHaveAttribute('aria-current', 'page');
     return;
   }
   const secondary = ['Équipe', 'Documents', 'Historique', 'Consultation'].includes(label);
@@ -103,4 +105,14 @@ export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Déci
   } else {
     await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
   }
+}
+
+/** Ouvre le dossier d'une revue depuis le tableau « Revues en attente » (panneau latéral). */
+export async function openReview(page: Page, title: string) {
+  const row = page.getByRole('grid', { name: 'Revues en attente' }).getByRole('row').filter({ hasText: title }).first();
+  await expect(row).toBeVisible();
+  const heading = page.getByRole('heading', { name: title, exact: true }).first();
+  // Le panneau reste ouvert quand la ligne suit la personne d'un filtre à l'autre : ne pas le rouvrir.
+  if (!(await heading.isVisible())) await row.click();
+  await expect(heading).toBeVisible();
 }
