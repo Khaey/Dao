@@ -38,7 +38,7 @@ export function checkAuthorityMap(map) {
 // authentication or a substitute for the normal branch protections.
 export function gitSqlBlobSha(sql){
   const payload=Buffer.from(sql,'utf8');
-  return createHash('sha1').update('blob '+payload.length+'\\0').update(payload).digest('hex');
+  return createHash('sha1').update('blob '+payload.length+'\0').update(payload).digest('hex');
 }
 export function createdTables(sql){
   // Ignore SQL comments so a migration description is not treated as a writer.
