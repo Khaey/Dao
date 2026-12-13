@@ -29,7 +29,7 @@ async function fixtureProject(client:import("@playwright/test").Page,title:strin
   const link=client.getByRole("link",{name:title,exact:true}).first();
   await expect(link).toBeVisible();
   const href=await link.getAttribute("href");
-  const match=/^\\/app\\/projects\\/([0-9a-f-]{36})$/.exec(href??"");
+  const match=new RegExp("^/app/projects/([0-9a-f-]{36})$").exec(href??"");
   expect(match, "Identifiant du projet RECETTE explicitement trouvé").not.toBeNull();
   return match![1];
 }
