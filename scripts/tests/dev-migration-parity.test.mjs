@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('145 Git migrations map to audited 159 DEV rows; historical blobs pinned',()=>{
+test('146 Git migrations map to audited 160 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,145);
-  assert.equal(result.devCount,159);
+  assert.equal(result.gitCount,146);
+  assert.equal(result.devCount,160);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -53,6 +53,7 @@ test('145 Git migrations map to audited 159 DEV rows; historical blobs pinned',(
     ['20261213056000_btp_public_price_review_v1.sql','b877c63624305305a2be60685a6d80b9cc289607','20261213135406','btp_public_price_review_v1_20261213056000','named-replay:#629'],
     ['20261213090000_btp_sim_legacy_cost_writer_guard.sql','6cd6d25ed97316c26cc12203cafb4f0fa04b860b','20261213142534','btp_sim_legacy_cost_writer_guard_20261213090000','named-replay:#629'],
     ['20261213150000_schedule_delay_causes_v1.sql','64f850c5cc84f27d77e82c02df44915003a623cb','20261213142857','schedule_delay_causes_v1_20261213150000','named-replay:#619'],
+    ['20261213220000_project_decisions_prices_offers_v1.sql','2ee9d80dc5a48b0c59df356325f03ca50037bd1f','20261213155404','project_decisions_prices_offers_v1_20261213220000','named-replay:#619'],
     ['20261213200000_project_budget_v1.sql','f2fcaba120bbd808ee6390198c2599a1c675e9a7','20261213140401','project_budget_v1_20261213200000','named-replay:#619'],
     ['20261213202000_project_today_v1.sql','4f34c6e50c32f98ac8d5b0f092f4e4e2a130aa7d','20261213141319','project_today_v1_20261213202000','named-replay:#619'],
     ['20261213211000_project_location_links_v1.sql','72cc0591578d4b6010ee67a58d5a2f85205b0fa4','20261213141228','project_location_links_v1_20261213211000','named-replay:#619'],
