@@ -88,13 +88,13 @@ export default function CanonicalTariffAdmin() {
         throw Error('Précisez la référence vérifiable de la source (au moins 10 caractères).');
       if (!form.scopeCode.match(/^[a-z][a-z0-9_]{1,39}$/) && !editing) throw Error('Code de périmètre invalide.');
       let fields: Record<string, unknown> = {
-        sourceId: form.sourceId, observedOn: form.observedOn, validFrom: form.validFrom,
+        observedOn: form.observedOn, validFrom: form.validFrom,
         ...(form.validTo ? { validTo: form.validTo } : {}),
         sourceLocator: form.sourceLocator.trim(), conditions: form.conditions.trim(),
         includedScopeCodes: form.includedScopeCodes.split(',').map(s => s.trim()).filter(Boolean),
       };
       if (!editing) {
-        fields = { ...fields, tariffType: typedKind, countryCode: form.countryCode, projectKind: form.projectKind,
+        fields = { ...fields, sourceId: form.sourceId, tariffType: typedKind, countryCode: form.countryCode, projectKind: form.projectKind,
           buildingUsage: form.buildingUsage, scopeCode: form.scopeCode, variant: form.variant,
           basis: isShare ? 'share_bp' : typedKind === 'project_benchmark' ? 'm2' : form.basis,
           ...(typedKind === 'project_benchmark' || isShare || form.basis === 'm2' ? { surfaceDefinition: form.surfaceDefinition } : {}),
