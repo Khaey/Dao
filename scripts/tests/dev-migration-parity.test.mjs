@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('125 Git migrations map to audited 137 DEV rows; historical blobs pinned',()=>{
+test('128 Git migrations map to audited 140 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,125);
-  assert.equal(result.devCount,137);
+  assert.equal(result.gitCount,128);
+  assert.equal(result.devCount,140);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,4);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -38,6 +38,18 @@ test('125 Git migrations map to audited 137 DEV rows; historical blobs pinned',(
   assert.equal(t3b.gitBlob,'dc50b77ee766b58714f27d058519cf7904069f6f');
   assert.deepEqual(t3b.dev,[{version:'20261213074538',name:'btp_price_typed_command_v1_20261213050000'}]);
   assert.equal(t3b.provenance,'named-replay:#629');
+  const mapped=[
+    ['20261213060000_simulator_claim_provenance_v1.sql','09f338c392210a60b98dadefd2473d86a1a1ed15','20261213081232','simulator_claim_provenance_v1_20261213060000','named-replay:#629'],
+    ['20261213080000_engineering_professional_qualifications.sql','d7a54da5cbbcbe80d532b80e5569aaa5cca90c23','20261213080147','engineering_professional_qualifications_20261213080000','named-replay:#664'],
+    ['20261213110000_legacy_ai_lot_scope_guard_v1.sql','d29114e09fdc9ef1007cc3302644e9e9bdf1fc13','20261213081814','legacy_ai_lot_scope_guard_v1_20261213110000','named-replay:#635'],
+  ];
+  for (const [file,gitBlob,version,name,provenance] of mapped) {
+    const entry=manifest.entries.find(e=>e.file===file);
+    assert.ok(entry,file+' unmapped');
+    assert.equal(entry.gitBlob,gitBlob);
+    assert.deepEqual(entry.dev,[{version,name}]);
+    assert.equal(entry.provenance,provenance);
+  }
 });
 test('semantic T1/T2 contracts must be proved, not inferred from ledger',()=>{
   const yes=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,read);
