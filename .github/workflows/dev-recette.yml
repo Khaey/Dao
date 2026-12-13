@@ -171,6 +171,7 @@ jobs:
       - name: Verify DEV migration parity before recipe
         env:
           DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
           DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
           DAO_PARITY_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
         run: |
@@ -258,6 +259,7 @@ jobs:
         if: always() && needs.branch-main-check.outputs.should_run == 'true'
         env:
           DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
           DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
           DAO_PARITY_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
         run: |
