@@ -28,6 +28,18 @@ Les migrations versionnées T1/T2 ont été appliquées à Supabase DEV via vers
 5. **Méthode d'import** : rapport d'équivalences **ligne par ligne**, avec `old_source → new_item_id/revision`, checksum et justification. Relevés incompatibles restent historiques. Une migration ne réécrit jamais une révision déjà utilisée dans un PDF ou un devis.
 6. **Publication** : les prix réels éligibles sont publiables après contrôle de licence, source, date, TVA, unité, inclusions, droits et séparation auteur/vérificateur. Toute modification crée une nouvelle révision, sans rétroactivité sur les rapports existants.
 
+## T8 — sources réelles et droits de réutilisation (contrôle du 13/12/2026)
+
+**Aucune insertion ni autorisation de prix public n'en résulte.** Une information de marché consultable n'est pas automatiquement licenciée pour alimenter la base commerciale D.A.O.
+
+| Source candidate | Vérification | Décision publication |
+| --- | --- | --- |
+| [Medina Construction — coût rénovation appartement](https://www.medina-construction.tn/wiki/cout-renovation-appartement/) | Tableau public de fourchettes indicatives (article mis à jour le 13/03/2025 malgré des intitulés ultérieurs « 2026 »), sources secondaires évoquées et pied de page « tous droits réservés ». Pas de permission explicite trouvée de réutilisation des barèmes dans D.A.O. | **NON ÉLIGIBLE** sans autorisation de réutilisation et validation du périmètre, de la date, de la fiscalité et de l'unité d'ouvrage. |
+| [Limmobilier.tn — prix construction 2025](https://v3.limmobilier.tn/article/24/estimation-du-cout-de-construction-d-une-maison-en-tunisie-en-2025-prix-au-m2-electricite-plomberie-et-finitions.html) | Publication datée du 13/11/2025 ; les [mentions de confidentialité](https://v3.limmobilier.tn/confidentialites) limitent la reproduction à l'usage privé. Des parts de budget global ne sont pas des prix unitaires d'ouvrages. | **NON ÉLIGIBLE** à un import commercial sans autorisation expresse ; aucune ventilation additive. |
+| [INS Tunisie — indice IPVI matériaux](https://www.ins.tn/statistiques/89) | Indice statistique institutionnel mis à jour le 30/11/2026, par branche (matériaux, céramique, verre), sans prix d'ouvrage, pose, surface, TVA ni inclusions. | **INDICE DE CONTEXTE SEULEMENT** ; ne jamais convertir directement en tarif unitaire ou benchmark. |
+
+Un candidat ne devient **`real` publiable** qu'avec : accord/licence archivé et vérifié, date de consultation, zone, montant en millimes et unité compatible, surface définie, TVA, éléments inclus/exclus, révision canonique, auteur distinct du vérificateur et approbation spécifique à la version publiée du catalogue. Sinon garder `unavailable`. Les sources existantes `fictitious_test` restent exclusivement des fixtures non publiables. Aucun URL consultable n'autorise à lui seul une republication ou un scraping commercial.
+
 ## Chemin de convergence
 
 - **T1–T2** : confinement public et registre typé, déjà sur `main` ; base DEV contrôlée.
