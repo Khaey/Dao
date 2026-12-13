@@ -1,68 +1,41 @@
 'use client';
-// #619 « Aujourd'hui » : où en est-on ? Synthèse en cartes (style Deck, composants F1 uniquement).
-// Lecture seule via la RPC project_today_v1 ; le branchement dans page.tsx appartient au fil Navigation (C1).
-import { useEffect, useState } from 'react';
-import { FileText } from 'lucide-react';
-import { supabaseBrowser } from '../../lib/supabase-browser';
-import { formatMillimes } from '../../lib/money';
-import { Card, SectionHeading, StatCard, StatusBadge, type StatusTone } from '../ui';
-import { todayHeadline, todayProofLabel, todayStatusLabel, type ProjectToday, type TodayLot } from '../../../dao-backend/src/project-journey/today';
+import { Card, SectionHeading, Input } from '../ui';
+import { ArrowRight, MapPin, Lock, CalendarDays, ChevronDown, Check, Pencil } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { fieldClass, primaryAction, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
+import ReviewOpportunities from '../reviews/ReviewOpportunities';
+import QuantitiesCard from '../takeoffs/QuantitiesCard';
+import { formatDate, labelClass, formatTnd } from './shared';
+import type { ProjectDetailContext } from './context';
+import TodayProgress from './TodayProgress';
 
-const statusTone: Record<TodayLot['status'], StatusTone> = { not_started: 'neutral', in_progress: 'action', completed: 'success' };
-const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
-
-export function TodayTab({ projectId }: { projectId: string }) {
-  const [data, setData] = useState<ProjectToday | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    let live = true;
-    supabaseBrowser().rpc('project_today_v1', { p_project_id: projectId }).then(({ data: row, error: err }) => {
-      if (!live) return;
-      if (err) setError('La synthèse du chantier est indisponible pour le moment.'); else setData(row as ProjectToday);
-    });
-    return () => { live = false; };
-  }, [projectId]);
-
-  if (error) return <Card role="alert" className="text-sm text-red-700">{error}</Card>;
-  if (!data) return <Card className="text-sm text-black/55" aria-busy="true">Chargement de la synthèse…</Card>;
-  const lotNames = new Map(data.lots.map(l => [l.award_item_id, l.title]));
-  return <div className="space-y-5">
-    <section aria-label="Avancement global" className="flex flex-wrap items-center justify-between gap-5 rounded-panel bg-ink p-6 text-white sm:p-8">
-      <div className="min-w-0">
-        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Aujourd’hui<span className="text-vif">.</span></h2>
-        <p className="mt-2 max-w-xl text-base text-white/80">{todayHeadline(data)}</p>
+export default function TodayTab({ ctx }: { ctx: ProjectDetailContext }) {
+  const { canEdit, canEditLots, id, isClient, location, nextStepShown, optionalList, preparationItems, privateForm, project, projectEdit, projectEditRef, projectForm, savePrivateDetails, saveProject, saving, setPrivateForm, setProjectEdit, setProjectForm, team, totalLotBudget } = ctx;
+  return (
+    <div className="space-y-5">
+    <TodayProgress projectId={id} />
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-5">
+        <Card className="p-5 sm:p-6"><SectionHeading eyebrow="Résumé" title="Votre dossier en un coup d’œil" description="Suivez séparément l’avancement administratif DAO et celui des travaux." />
+          <div className="mt-5 flex items-start gap-3 rounded-xl bg-teal/[0.06] p-4 ring-1 ring-inset ring-teal/15"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-teal ring-1 ring-teal/15"><ArrowRight size={16} aria-hidden="true" /></span><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Dossier DAO</p><p data-testid="journey-next-step" className="mt-1 text-sm font-semibold text-ink">{nextStepShown}</p></div></div>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-sand p-4"><dt className="flex items-center gap-1.5 text-xs font-medium text-ink/65"><MapPin size={13} aria-hidden="true" />Localisation</dt><dd className="mt-1 break-words font-semibold text-ink">{location || 'À préciser'}</dd><dd className="mt-1.5 flex items-center gap-1 text-xs text-ink/65"><Lock size={12} aria-hidden="true" />L’adresse exacte reste privée.</dd></div>
+            <div className="rounded-xl bg-sand p-4"><dt className="flex items-center gap-1.5 text-xs font-medium text-ink/65"><CalendarDays size={13} aria-hidden="true" />Calendrier souhaité</dt><dd className="mt-1 font-semibold text-ink">Début : {formatDate(project.desired_start_date)}</dd><dd className="mt-0.5 font-semibold text-ink">Fin : {formatDate(project.desired_end_date)}</dd></div>
+          </dl>
+        </Card>
+        <details className="group rounded-2xl border border-black/[0.06] bg-white [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-4 text-sm font-semibold text-ink transition hover:bg-sand/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sand text-ink/70"><Lock size={15} /></span>Coordonnées privées / Accès chantier — ouvrir<ChevronDown size={16} aria-hidden="true" className="ml-auto shrink-0 text-ink/55 transition group-open:rotate-180" /></summary>
+          <div className="border-t border-black/[0.06] p-5 sm:p-6"><SectionHeading title="Informations privées et confidentielles" description="Réservées aux participants disposant d’une autorisation explicite. Jamais visibles sur le marketplace." />{team.can_view_private_details ? <form onSubmit={savePrivateDetails} className="mt-5 grid gap-4 sm:grid-cols-2"><label className={cn(labelClass, 'sm:col-span-2')}>Adresse exacte<textarea aria-label="Adresse exacte" className={cn(fieldClass, 'mt-2 min-h-20 read-only:bg-sand/60')} readOnly={!canEdit} value={privateForm.exact_address ?? ''} onChange={event => setPrivateForm((value: any) => ({ ...value, exact_address: event.target.value }))} /></label><label className={cn(labelClass, 'sm:col-span-2')}>Instructions d’accès<textarea aria-label="Instructions d’accès" className={cn(fieldClass, 'mt-2 min-h-20 read-only:bg-sand/60')} readOnly={!canEdit} value={privateForm.access_instructions ?? ''} onChange={event => setPrivateForm((value: any) => ({ ...value, access_instructions: event.target.value }))} /></label><label className={labelClass}>Téléphone<Input aria-label="Téléphone privé" className="mt-2 min-h-11 read-only:bg-sand/60" readOnly={!canEdit} value={privateForm.contact_phone ?? ''} placeholder="+216XXXXXXXX" onChange={event => setPrivateForm((value: any) => ({ ...value, contact_phone: event.target.value }))} /></label><label className={labelClass}>Email<Input aria-label="Email privé" className="mt-2 min-h-11 read-only:bg-sand/60" type="email" readOnly={!canEdit} value={privateForm.contact_email ?? ''} onChange={event => setPrivateForm((value: any) => ({ ...value, contact_email: event.target.value }))} /></label>{canEdit && <div className="sm:col-span-2"><button type="submit" className={primaryAction} disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button></div>}</form> : <p className="mt-4 flex items-center gap-2 rounded-xl bg-sand px-4 py-3 text-sm text-ink/70"><Lock size={14} aria-hidden="true" />Vous n’avez pas accès aux coordonnées privées de ce chantier.</p>}</div>
+        </details>
+        <Card className="p-5 sm:p-6"><SectionHeading title="Préparation du dossier" description="Obligatoire avant la revue D.A.O." action={<span className="rounded-full bg-ink/[0.06] px-2.5 py-1 text-xs font-semibold tabular-nums text-ink/80">{preparationItems.filter(([, done]) => done).length}/{preparationItems.length}</span>} /><ul className="mt-5 space-y-3">{preparationItems.map(([label, done]) => <li key={label} className="flex items-center gap-3 text-sm"><span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? 'bg-teal text-white' : 'border border-dashed border-ink/30'}`}>{done && <Check size={13} />}</span><span className={done ? 'text-ink/65' : 'font-semibold text-ink'}>{label}</span><span className="sr-only">{done ? ' — fait' : ' — à faire'}</span></li>)}</ul>{optionalList}</Card>
       </div>
-      <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-4 border-vif text-2xl font-bold tabular-nums" role="img" aria-label={`Avancement global ${data.global_percent} %`}>{data.global_percent} %</div>
-    </section>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard label="Lots en cours" value={data.lots_running} tone="action" />
-      <StatCard label="Lots terminés" value={data.lots_done} tone="success" />
-      <StatCard label="Retard maximal" value="—" hint="Disponible avec le suivi des retards" />
-      <StatCard label="Décisions en attente" value={data.decisions_pending} tone={data.decisions_pending ? 'waiting' : 'neutral'} />
+      <div className="min-w-0 space-y-5">
+        {isClient && project.project_stage !== 'not_started' && <ReviewOpportunities projectId={id} />}
+        <Card className="p-5 sm:p-6"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Budget des lots</p><p className="mt-2 break-words text-2xl font-bold tabular-nums tracking-tight text-ink">{formatTnd(totalLotBudget)}</p><p className="mt-1 text-xs text-ink/65">Total des budgets indicatifs · Budget projet : {formatTnd(project.indicative_budget_millimes)}</p>{canEditLots && <button type="button" className={cn(secondaryAction, 'mt-5 w-full')} onClick={() => setProjectEdit(value => !value)}><Pencil size={15} aria-hidden="true" />{projectEdit ? 'Fermer' : 'Modifier le projet'}</button>}</Card>
+        <QuantitiesCard projectId={id} participant={isClient || canEdit} />
+        {projectEdit && <div ref={projectEditRef} className="scroll-mt-24"><Card className="p-5 sm:p-6"><p className="text-sm font-bold text-ink">Informations du projet</p><form onSubmit={saveProject} className="mt-4 space-y-4"><label className={labelClass}>Titre<Input aria-label="Titre du projet" className="mt-2 min-h-11" value={projectForm.title ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, title: event.target.value }))} required /></label><label className={labelClass}>Description<textarea aria-label="Description du projet" className={cn(fieldClass, 'mt-2 min-h-24')} value={projectForm.description ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, description: event.target.value }))} /></label><label className={labelClass}>Budget indicatif (TND)<Input aria-label="Budget indicatif du projet (TND)" className="mt-2 min-h-11" type="number" min="0" step="0.001" value={projectForm.indicative_budget_tnd ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, indicative_budget_tnd: event.target.value }))} /></label><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"><label className={labelClass}>Début souhaité<Input aria-label="Début souhaité du projet" className="mt-2 min-h-11" type="date" value={projectForm.desired_start_date ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, desired_start_date: event.target.value }))} /></label><label className={labelClass}>Fin souhaitée<Input aria-label="Fin souhaitée du projet" className="mt-2 min-h-11" type="date" min={projectForm.desired_start_date || undefined} value={projectForm.desired_end_date ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, desired_end_date: event.target.value }))} /></label></div><button type="submit" className={cn(primaryAction, 'w-full sm:w-auto')} disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button></form></Card></div>}
+      </div>
     </div>
-    <Card className="space-y-4">
-      <SectionHeading title="Avancement par lot" />
-      {data.lots.length === 0 ? <p className="text-sm text-black/55">Aucun lot attribué : l’avancement apparaît dès la première attribution.</p> :
-        <div className="overflow-x-auto"><table className="w-full min-w-[34rem] text-left text-sm">
-          <thead><tr className="text-xs uppercase tracking-wide text-black/50"><th className="py-2 pr-3 font-semibold">Lot</th><th className="py-2 pr-3 font-semibold">Avancement</th><th className="py-2 pr-3 text-right font-semibold">%</th><th className="py-2 font-semibold">Preuve</th></tr></thead>
-          <tbody className="divide-y divide-black/10">{data.lots.map(lot => {
-            const proof = todayProofLabel(lot);
-            return <tr key={lot.award_item_id}>
-              <td className="py-3 pr-3"><p className="font-semibold text-ink">{lot.title}</p><p className="text-xs text-black/55">{lot.contractor_name} · {formatMillimes(lot.agreed_millimes)}</p></td>
-              <td className="py-3 pr-3"><div className="h-2 w-32 overflow-hidden rounded-full bg-black/[0.07]" role="progressbar" aria-label={`Avancement ${lot.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={lot.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${lot.percent}%` }} /></div></td>
-              <td className="py-3 pr-3 text-right tabular-nums">{lot.percent} %</td>
-              <td className="py-3"><StatusBadge tone={proof ? statusTone[lot.status] : 'neutral'}>{proof ?? todayStatusLabel[lot.status]}</StatusBadge></td>
-            </tr>; })}</tbody>
-        </table></div>}
-      <p className="border-l-2 border-black/10 pl-3 text-xs text-black/55">L’avancement global est pondéré par les montants attribués : un lot cher pèse davantage qu’un petit lot.</p>
-    </Card>
-    <Card className="space-y-4">
-      <SectionHeading title="Dernières preuves" />
-      {data.latest_proofs.length === 0 ? <p className="text-sm text-black/55">Aucun justificatif joint pour le moment.</p> :
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.latest_proofs.map(p => <li key={p.document_id} className="flex items-start gap-3 rounded-panel border border-black/10 bg-sand p-4">
-          <FileText size={20} aria-hidden className="mt-0.5 shrink-0 text-teal" />
-          <div className="min-w-0"><p className="truncate font-semibold text-ink" title={p.name}>{p.name}</p><p className="text-xs text-black/55">{lotNames.get(p.award_item_id) ?? 'Lot attribué'} · {day(p.created_at)}</p></div>
-        </li>)}</ul>}
-    </Card>
-  </div>;
+    </div>
+  );
 }
