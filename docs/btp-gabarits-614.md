@@ -14,6 +14,18 @@ son lot/sous-lot/ouvrage, son unité, sa source, ses modèles et règles, ainsi
 que les mentions `to_confirm` et `usage=not_documented`. Le groupe renvoyé
 pour Maison et Appartement est volontairement identique à nature égale.
 
+Le périmètre d'un projet Appartement doit être renseigné séparément :
+`whole_building` (bâtiment entier), `unit_in_existing_building` (logement dans
+un immeuble existant), ou `unspecified` en l'absence de réponse. Cette valeur
+est déclarée par l'appelant (`caller_reported`) et n'est jamais déduite du
+nom du gabarit. Maison accepte le bâtiment entier ou l'absence de réponse.
+Le périmètre seul ne fournit aucune preuve d'applicabilité : les ouvrages
+restent identiques et `usage=not_documented` dans les trois cas. En particulier,
+un appartement neuf peut désigner la construction d'un immeuble ou seulement
+l'aménagement d'un logement. Avant d'exclure ou de recommander terrassement,
+fondations, ossature, façades et réseaux, il faut une qualification éditoriale
+vérifiable ouvrage par ouvrage et une nouvelle version contrôlée du catalogue.
+
 Une future qualification métier devra fournir une source vérifiable pour
 chaque affirmation propre à un bâtiment, puis créer une nouvelle version du
 catalogue via le processus d'administration. Elle devra distinguer travaux

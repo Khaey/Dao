@@ -10,15 +10,25 @@ export const guidedBuildingTemplates = [
 ] as const satisfies readonly { id: string; usage: GuidedUsage; nature: GuidedNature; label: string }[];
 
 export type GuidedBuildingTemplateId = (typeof guidedBuildingTemplates)[number]['id'];
+/** Project boundary supplied by the caller, never inferred from 'apartment'. */
+export type GuidedBuildingScope = 'whole_building' | 'unit_in_existing_building';
 
 /**
  * Returns a versioned consultation of the existing reference. The catalogue
  * records work applicability by nature, but no house/apartment evidence. A
  * template must therefore never claim that its candidates are required.
  */
-export function consultGuidedBuildingTemplate(catalog: GuidedCatalog, id: GuidedBuildingTemplateId) {
+export function consultGuidedBuildingTemplate(
+  catalog: GuidedCatalog, id: GuidedBuildingTemplateId,
+  context?: { scope?: GuidedBuildingScope },
+) {
   const template = guidedBuildingTemplates.find(item => item.id === id);
   if (!template) throw new RangeError('Gabarit de consultation inconnu');
+  if (context && (typeof context !== 'object' || Array.isArray(context)
+    || Object.keys(context).some(key => key !== 'scope')
+    || (context.scope !== undefined && !['whole_building', 'unit_in_existing_building'].includes(context.scope))
+    || (template.usage === 'house' && context.scope === 'unit_in_existing_building')))
+    throw new RangeError('Périmètre du bâtiment invalide');
   const result = suggestGuidedWorks(catalog, { usage: template.usage, nature: template.nature });
   return {
     template: { ...template },
@@ -28,8 +38,10 @@ export function consultGuidedBuildingTemplate(catalog: GuidedCatalog, id: Guided
     qualification: {
       nature: 'covered_only' as const,
       usage: 'not_documented' as const,
+      scope: context?.scope ?? 'unspecified' as GuidedBuildingScope | 'unspecified',
+      scopeSource: context?.scope ? 'caller_reported' as const : 'not_provided' as const,
       selection: 'explicit_confirmation_required' as const,
-      reason: 'Le catalogue documente la nature des travaux, sans prouver la pertinence pour ce type de bâtiment. Chaque ouvrage et ses conditions restent à confirmer.',
+      reason: 'Le catalogue documente la nature des travaux, sans prouver la pertinence pour ce type et ce périmètre de bâtiment. Chaque ouvrage et ses conditions restent à confirmer.',
     },
     groups: result.groups,
   };
