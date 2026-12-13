@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const script = fileURLToPath(new URL('../dev-professional-catalog.mjs', import.meta.url));
 const mock = fileURLToPath(new URL('./helpers/mock-professional-catalog.mjs', import.meta.url));
@@ -63,4 +64,74 @@ test('professional details use owner RPC and deduplication guards', () => {
   assert.ok(!source.includes("method: 'POST', ...json({ contractor_id:"));
   assert.ok(source.includes("Duplicate fixture row"));
   assert.ok(source.includes("Duplicate portfolio fixture"));
+});
+
+// Exercise the real final-verification function without importing the executable
+// provisioner. Every dependency is synthetic; no credentials, fetch or DEV writes.
+async function verifySyntheticCatalog(overrides = {}, logs = []) {
+  const source = readFileSync(script, 'utf8');
+  const start = source.indexOf('async function main() {');
+  const end = source.indexOf('\nmain().catch(', start);
+  assert.ok(start >= 0 && end > start, 'Review changed provisioner entrypoint');
+  const count = 20;
+  const make = (n, fields = {}) => Array.from({ length: n }, (_, i) => ({ id: String(i), ...fields }));
+  const data = {
+    trades: make(3),
+    contractor_profiles: make(count, { verification_status: 'verified', public_identity_status: 'approved' }),
+    contractor_profile_details: make(count),
+    contractor_files: make(count, { status: 'ready' }),
+    portfolio_projects: make(count),
+    portfolio_assets: make(count * 2, { status: 'ready' }),
+    ...overrides,
+  };
+  const signedIn = [];
+  await runInNewContext('(' + source.slice(start, end).trim() + ')()', {
+    COUNT: count,
+    config: () => ({}),
+    rows: async (_c, table, query) => {
+      assert.ok(Object.hasOwn(data, table), 'Unexpected mock table: ' + table);
+      if (table === 'contractor_files' || table === 'portfolio_assets') {
+        assert.match(query, /(?:^|&)status=in\.\(ready,approved\)(?:&|$)/);
+        if (table === 'contractor_files') assert.match(query, /purpose=eq\.logo/);
+        return data[table].filter(row => ['ready', 'approved'].includes(row.status));
+      }
+      return data[table];
+    },
+    request: async (_c, path) => {
+      assert.ok(path.startsWith('/rest/v1/delegations?'));
+      return make(10);
+    },
+    provisionOne: async (_c, index) => ({ email: 'synthetic-' + index, userId: 'u' + index, contractorId: 'c' + index }),
+    signIn: async (_c, _email, id) => { signedIn.push(id); },
+    fail: message => { throw new Error(message); },
+    console: { log: message => logs.push(message) },
+  }, { timeout: 1000 });
+  assert.equal(new Set(signedIn).size, count);
+  return logs;
+}
+
+test('ready media is not advertised as final approved publication', async () => {
+  const logs = await verifySyntheticCatalog();
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /accounts=20 logins=PASS profiles=ready_for_final_moderation logos=20 portfolio_projects=20 portfolio_assets=40$/);
+});
+
+for (const [table, minimum] of [['contractor_files', 20], ['portfolio_projects', 20], ['portfolio_assets', 40]]) {
+  test('catalog rejects insufficient ' + table + ' before reporting success', async () => {
+    const logs = [];
+    await assert.rejects(verifySyntheticCatalog({ [table]: Array.from({ length: minimum - 1 }, () => ({ status: 'approved' })) }, logs), /Published media verification failed/);
+    assert.deepEqual(logs, []);
+  });
+}
+
+test('pending media cannot satisfy the ready/approved count', async () => {
+  const logs = [];
+  await assert.rejects(verifySyntheticCatalog({ portfolio_assets: Array.from({ length: 40 }, (_, i) => ({ status: i === 39 ? 'pending' : 'approved' })) }, logs), /Published media verification failed/);
+  assert.deepEqual(logs, []);
+});
+
+test('an unapproved public identity prevents the successful catalog verdict', async () => {
+  const logs = [];
+  await assert.rejects(verifySyntheticCatalog({ contractor_profiles: Array.from({ length: 20 }, (_, i) => ({ verification_status: 'verified', public_identity_status: i === 19 ? 'pending' : 'approved' })) }, logs), /Published contractor verification failed/);
+  assert.deepEqual(logs, []);
 });
