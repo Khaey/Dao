@@ -1,38 +1,173 @@
+#!/usr/bin/env node
+// #605 / #631 ARCH-07. Read-only, fail-closed proof of Git <-> DAO Supabase DEV.
+// Historical ledger equivalences are EXPLICIT and Git blobs are pinned.
+// Do not auto-apply migrations or infer historical equivalence from similar names.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-export function compareVersions(files, rows) {
-  const versions = files.filter(x => x.endsWith('.sql')).map(x => {
-    const m = /^(\d{14})_.+\.sql$/.exec(x);
-    if (!m) throw Error('Invalid migration filename');
-    return m[1];
-  });
-  if (!versions.length || !rows.length || rows.some(x => !/^\d{14}$/.test(x))) throw Error('Empty or invalid migration ledger');
-  if (new Set(versions).size !== versions.length || new Set(rows).size !== rows.length) throw Error('Duplicate migration version');
-  return { expected: versions.length, applied: rows.length, missing: versions.filter(x => !rows.includes(x)).sort(), unexpected: rows.filter(x => !versions.includes(x)).sort() };
+
+const MIGRATIONS = 'dao-backend/supabase/migrations';
+const MANIFEST = 'docs/architecture/dev-migration-equivalences.json';
+const REQUIRED = ['t1PublicCostsHidden', 't1PublicDurationsRetained',
+  't1AnonCanExecute', 't1AnonCannotReadPriceTables',
+  't2TariffType', 't2ParentGuard', 't2ParentUpdateGuard',
+  't2IdentityCheck', 't2TypeForeignKey', 't2RevisionTypeForeignKey'];
+const FILENAME = /^(\d{14})_[a-zA-Z0-9_]+\.sql$/;
+
+export function gitBlobHash(bytes) {
+  const b = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+  return createHash('sha1').update(Buffer.from('blob ' + b.length + '\0'))
+    .update(b).digest('hex');
 }
-export function validateTarget(connection, api) {
+function key(x) { return x.version + ':' + x.name; }
+function row(x) {
+  if (!x || typeof x.version !== 'string' || !/^\d{14}$/.test(x.version) ||
+      typeof x.name !== 'string' || !/^[a-zA-Z0-9_]+$/.test(x.name))
+    throw Error('Invalid DEV migration ledger entry');
+  return x;
+}
+
+export function compareMigrationParity(files, ledger, manifest, readFile) {
+  if (!manifest || manifest.schemaVersion !== 1 || !Array.isArray(manifest.entries) ||
+      !Array.isArray(manifest.ledgerOnly) || manifest.entries.length !== manifest.expectedGitCount ||
+      !Number.isSafeInteger(manifest.expectedDevCount) || !/^[0-9a-f]{40}$/.test(manifest.baselineCommit))
+    throw Error('Invalid approved migration mapping');
+  if (typeof readFile !== 'function') throw Error('File reader missing');
+  const current = files.filter(f => f.endsWith('.sql')).sort();
+  const actual = ledger.map(row);
+  if (!current.length || !actual.length || new Set(actual.map(key)).size !== actual.length ||
+      new Set(actual.map(x => x.version)).size !== actual.length)
+    throw Error('Empty or duplicate DEV ledger');
+  if (current.some(f => !FILENAME.test(f)) || new Set(current).size !== current.length)
+    throw Error('Invalid Git migration filenames');
+
+  const expectedFiles = new Set(), expectedLedger = new Map(), changedGit = [];
+  for (const e of manifest.entries) {
+    if (!e || !FILENAME.test(e.file) || !/^[0-9a-f]{40}$/.test(e.gitBlob) ||
+        !Array.isArray(e.dev) || e.dev.length < 1 || expectedFiles.has(e.file))
+      throw Error('Invalid historical mapping or duplicate Git entry');
+    expectedFiles.add(e.file);
+    if (!current.includes(e.file)) changedGit.push(e.file + ':deleted');
+    else if (gitBlobHash(readFile(e.file)) !== e.gitBlob) changedGit.push(e.file + ':modified');
+    for (const x of e.dev) {
+      row(x);
+      if (expectedLedger.has(x.version)) throw Error('Duplicate mapped DEV version');
+      expectedLedger.set(x.version, x.name);
+    }
+  }
+  for (const extra of manifest.ledgerOnly) {
+    row(extra);
+    if (!extra.rationale || !extra.rationale.includes('#555') || expectedLedger.has(extra.version))
+      throw Error('Unreviewed or duplicate DEV-only legacy mapping');
+    expectedLedger.set(extra.version, extra.name);
+  }
+  if (expectedLedger.size !== manifest.expectedDevCount)
+    throw Error('Approved baseline has incorrect entry count');
+  // A new Git migration requires a reviewed manifest amendment. In particular,
+  // no new version may be silently considered equivalent because its name matches.
+  const unapprovedGit = current.filter(f => !expectedFiles.has(f));
+  const liveByVersion = new Map(actual.map(x => [x.version, x.name]));
+  const missing = [...expectedLedger.entries()]
+    .filter(([version, name]) => liveByVersion.get(version) !== name)
+    .map(([version, name]) => ({ version, name }));
+  const unexpected = actual.filter(x => expectedLedger.get(x.version) !== x.name);
+  return {
+    baselineGitCount: manifest.expectedGitCount,
+    gitCount: current.length,
+    baselineDevCount: manifest.expectedDevCount,
+    devCount: actual.length,
+    missing,
+    unexpected,
+    unapprovedGit,
+    changedGit,
+    pass: !missing.length && !unexpected.length && !unapprovedGit.length && !changedGit.length,
+  };
+}
+
+export function validateTarget(connection, api, expectedRef) {
+  if (!connection || !api) throw Error('DEV-only database secret or Supabase URL not configured');
   const db = new URL(connection), url = new URL(api);
   const ref = /^([a-z0-9]+)\.supabase\.co$/.exec(url.hostname)?.[1];
-  if (!ref || url.protocol !== 'https:' || !['postgres:', 'postgresql:'].includes(db.protocol) ||
+  if (!ref || ref !== expectedRef || url.protocol !== 'https:' ||
+      !['postgres:', 'postgresql:'].includes(db.protocol) ||
       db.pathname !== '/postgres' || db.searchParams.get('sslmode') !== 'verify-full' ||
+      !db.username || !db.password || db.searchParams.has('options') ||
       !(db.hostname === 'db.' + ref + '.supabase.co' ||
-        (db.hostname.endsWith('.pooler.supabase.com') && decodeURIComponent(db.username).endsWith('.' + ref)))) throw Error('DEV database target or TLS configuration invalid');
+       (db.hostname.endsWith('.pooler.supabase.com') &&
+         decodeURIComponent(db.username).endsWith('.' + ref))))
+    throw Error('DEV database target, least privilege or TLS binding invalid');
+  return db;
+}
+
+export function checkSemanticContract(c) {
+  if (!c || typeof c !== 'object' ||
+      REQUIRED.some(k => c[k] !== true))
+    return {pass:false, failed:REQUIRED.filter(k => c?.[k] !== true)};
+  return {pass:true, failed:[]};
+}
+
+const PROBE_SQL = `select jsonb_build_object(
+'ledger',coalesce((select jsonb_agg(jsonb_build_object('version',version,'name',name) order by version)
+  from supabase_migrations.schema_migrations),'[]'::jsonb),
+'contract',jsonb_build_object(
+'t1PublicCostsHidden',(select count(*)=0 from jsonb_array_elements(public.btp_sim_catalog_v1()->'rates') r where r->>'measure'='cost'),
+'t1PublicDurationsRetained',(select count(*)>0 from jsonb_array_elements(public.btp_sim_catalog_v1()->'rates') r where r->>'measure'='duration'),
+'t1AnonCanExecute',has_function_privilege('anon','public.btp_sim_catalog_v1()','EXECUTE'),
+'t1AnonCannotReadPriceTables',not has_table_privilege('anon','public.btp_sim_rates','SELECT') and not has_table_privilege('anon','public.btp_price_items','SELECT'),
+'t2TariffType',exists(select 1 from pg_attribute where attrelid='public.btp_price_items'::regclass and attname='tariff_type' and not attisdropped),
+'t2ParentGuard',exists(select 1 from pg_trigger where tgrelid='public.btp_price_items'::regclass and tgname='btp_price_parent_guard' and not tgisinternal and pg_get_triggerdef(oid) like '%status, variant%'),
+'t2ParentUpdateGuard',exists(select 1 from pg_trigger where tgrelid='public.btp_price_items'::regclass and tgname='btp_price_parent_update_guard' and not tgisinternal),
+'t2IdentityCheck',exists(select 1 from pg_constraint where conrelid='public.btp_price_items'::regclass and conname='btp_price_identity_by_type' and convalidated),
+'t2TypeForeignKey',exists(select 1 from pg_constraint where conrelid='public.btp_price_items'::regclass and conname='btp_price_parent_type_fk' and convalidated),
+'t2RevisionTypeForeignKey',exists(select 1 from pg_constraint where conrelid='public.btp_price_item_revisions'::regclass and conname='btp_price_revision_type_fk' and convalidated)
+))::text as verdict`;
+
+export function verifyReadOnlyEvidence(evidence, manifest, migrationFiles, readFile) {
+  if (!evidence || !Array.isArray(evidence.ledger)) throw Error('Missing DB evidence');
+  const ledger = compareMigrationParity(migrationFiles, evidence.ledger, manifest, readFile);
+  const contract = checkSemanticContract(evidence.contract);
+  return {verdict:ledger.pass && contract.pass ? 'PASS_PARITY' : 'FAIL_PARITY',
+    ledger, contract};
+}
+
+function probe(connection, query) {
+  const db = new URL(connection);
+  const env = {
+    ...process.env, PGHOST:db.hostname, PGPORT:db.port || '5432',
+    PGDATABASE:'postgres', PGUSER:decodeURIComponent(db.username),
+    PGPASSWORD:decodeURIComponent(db.password), PGSSLMODE:'verify-full',
+    PGCONNECT_TIMEOUT:'10',
+    PGOPTIONS:'-c default_transaction_read_only=on -c statement_timeout=15000',
+  };
+  // No credentials on argv, no SQL mutating instructions, no DB data in error logs.
+  const processResult = spawnSync('psql',['-X','-A','-t','-v','ON_ERROR_STOP=1','-c',query],
+    {env,encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});
+  if (processResult.error || processResult.status !== 0) throw Error('Read-only DEV SQL probe failed');
+  const data = processResult.stdout.trim();
+  if (!data || data.includes('\n')) throw Error('Invalid single-row DEV SQL proof');
+  return JSON.parse(data);
+}
+
+function main() {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST,'utf8'));
+  const sha=process.env.DAO_PARITY_SHA;
+  if (!/^[0-9a-f]{40}$/.test(sha||'')) throw Error('Missing exact expected Git SHA');
+  const git=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8',timeout:10000});
+  if (git.status !== 0 || git.stdout.trim() !== sha) throw Error('Checked-out commit differs from expected Git SHA');
+  validateTarget(process.env.DAO_DEV_PARITY_DATABASE_URL,process.env.DAO_SUPABASE_URL,manifest.supabaseProjectRef);
+  const evidence=probe(process.env.DAO_DEV_PARITY_DATABASE_URL,PROBE_SQL);
+  const files=fs.readdirSync(MIGRATIONS);
+  const report=verifyReadOnlyEvidence(evidence,manifest,files,
+    file=>fs.readFileSync(MIGRATIONS+'/'+file));
+  console.log(JSON.stringify({sha,verdict:report.verdict,ledger:report.ledger,contract:report.contract}));
+  if (report.verdict !== 'PASS_PARITY') process.exitCode=1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    const connection = process.env.DAO_DEV_PARITY_DATABASE_URL;
-    validateTarget(connection, process.env.DAO_SUPABASE_URL);
-    const result = spawnSync('psql', ['-X','-A','-t','-v','ON_ERROR_STOP=1','-c','BEGIN READ ONLY; SELECT version FROM supabase_migrations.schema_migrations ORDER BY version; COMMIT;'], {
-      encoding:'utf8', timeout:30000, env:{...process.env, PGDATABASE:connection, PGCONNECT_TIMEOUT:'10', PGOPTIONS:'-c statement_timeout=15000'}, stdio:['ignore','pipe','pipe']
-    });
-    if (result.status !== 0 || result.error) throw Error('Read-only DEV migration ledger query failed');
-    const rows = result.stdout.trim().split(/\r?\n/).filter(x => x !== 'BEGIN' && x !== 'COMMIT');
-    const report = compareVersions(fs.readdirSync('dao-backend/supabase/migrations'), rows);
-    const sha = process.env.DAO_PARITY_SHA;
-    if (!/^[a-f0-9]{40}$/.test(sha || '')) throw Error('Missing exact Git SHA');
-    const verdict = report.missing.length || report.unexpected.length ? 'FAIL' : 'PASS';
-    console.log(JSON.stringify({sha, verdict, ...report}));
-    if (verdict !== 'PASS') process.exitCode = 1;
-  } catch { console.error('DEV migration parity UNTESTED: configuration, query or inventory invalid'); process.exitCode = 1; }
+  try { main(); }
+  catch {
+    // Fail closed; do not dump URL, secrets, SQL error body, or environment.
+    console.error('DEV migration parity UNTESTED: read-only credentials, migration manifest, SQL or SHA invalid');
+    process.exitCode=1;
+  }
 }
