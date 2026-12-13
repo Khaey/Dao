@@ -345,6 +345,7 @@ BEGIN
   END LOOP;
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.btp_price_command_v1(text,jsonb,text)',
+    'public.btp_price_typed_command_v1(text,jsonb,text)',
     'public.btp_price_list_v1(uuid)',
     'public.btp_estimate_command_v1(text,jsonb,text)',
     'public.btp_estimate_snapshot_v1(uuid)'
@@ -354,6 +355,10 @@ BEGIN
       RAISE EXCEPTION 'schema contract: price/estimate RPC grant mismatch: %',missing_name;
     END IF;
   END LOOP;
+  IF has_function_privilege('anon','dao_private.btp_price_typed_command_v1(text,jsonb,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','dao_private.btp_price_typed_command_v1(text,jsonb,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'schema contract: typed tariff internal RPC grant mismatch';
+  END IF;
   IF has_table_privilege('authenticated','public.btp_takeoffs','INSERT')
      OR has_table_privilege('authenticated','public.btp_takeoffs','UPDATE')
      OR has_table_privilege('authenticated','public.btp_takeoffs','DELETE')
