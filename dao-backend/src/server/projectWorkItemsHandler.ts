@@ -153,6 +153,37 @@ export function createProjectWorkItemsHandler(db: RpcDb, resolveActor: (authoriz
       if (!await resolveActor(request.headers.get('authorization'))) return fail(401, 'UNAUTHENTICATED', 'Authentification requise.');
       const url = new URL(request.url);
       if (request.method === 'GET') {
+        const view = url.searchParams.get('view');
+        if (view === 'summary' || view === 'page') {
+          // #619 E1 — lectures paginées (F2) : synthèse sans ouvrages ou une page filtrée avec curseur.
+          const allowed = view === 'summary' ? ['project_id', 'view'] : ['project_id', 'view', 'request_id', 'sub_lot_id', 'confirmation', 'origin', 'q', 'limit', 'cursor'];
+          const projectId = url.searchParams.get('project_id') ?? '';
+          if ([...url.searchParams.keys()].some(key => !allowed.includes(key)) || !UUID.test(projectId)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
+          if (view === 'summary') {
+            const { data, error } = await db.rpc('project_work_items_summary_v1', { p_project_id: projectId.toLowerCase() });
+            if (error) return rpcError(error);
+            return data ? Response.json({ data }, { headers }) : fail(503, 'UNAVAILABLE', 'Ouvrages du chantier temporairement indisponibles.');
+          }
+          const query: Record<string, unknown> = {};
+          const get = (name: string) => url.searchParams.get(name) || undefined;
+          const requestId = get('request_id'); const subLot = get('sub_lot_id'); const conf = get('confirmation'); const origin = get('origin'); const text = get('q');
+          if (requestId) { if (!UUID.test(requestId)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); query.requestId = requestId.toLowerCase(); }
+          if (subLot) { if (subLot !== 'none' && !UUID.test(subLot)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); query.subLotId = subLot.toLowerCase(); }
+          if (conf) { if (conf !== 'selected' && conf !== 'to_confirm') return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); query.confirmation = conf; }
+          if (origin) { if (!['assistant', 'manual', 'import'].includes(origin)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); query.origin = origin; }
+          if (text) { if (text.length > 100) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); query.q = text; }
+          const limit = get('limit'); if (limit) { const n = Number(limit); if (!Number.isInteger(n) || n < 1 || n > 500) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); query.limit = n; }
+          const cursor = get('cursor');
+          if (cursor) {
+            try { const c = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')); if (!isObject(c) || Object.keys(c).sort().join() !== 'ic,id,ord,rc,rid') throw new Error(); query.cursor = c; }
+            catch { return fail(400, 'BAD_REQUEST', 'Paramètres invalides.'); }
+          }
+          const { data, error } = await db.rpc('project_work_items_page_v1', { p_project_id: projectId.toLowerCase(), p_query: query });
+          if (error) return rpcError(error);
+          if (!data) return fail(503, 'UNAVAILABLE', 'Ouvrages du chantier temporairement indisponibles.');
+          const next = (data as any).nextCursor;
+          return Response.json({ data: { ...(data as object), nextCursor: next ? Buffer.from(JSON.stringify(next)).toString('base64url') : null } }, { headers });
+        }
         const keys = [...url.searchParams.keys()];
         if (keys.some(key => !['project_id', 'item_id'].includes(key)) || url.searchParams.getAll('project_id').length + url.searchParams.getAll('item_id').length !== 1) {
           return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');

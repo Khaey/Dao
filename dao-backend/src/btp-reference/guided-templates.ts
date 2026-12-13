@@ -1,5 +1,6 @@
 import type { GuidedCatalog, GuidedNature, GuidedUsage } from './guided-selection.js';
 import { suggestGuidedWorks } from './guided-selection.js';
+import { PROJECT_USAGES, PROJECT_SCALES, type ProjectUsage, type ProjectScale } from '../project-profile/contract.js';
 
 /** Navigation contexts, not construction specifications or selected works. */
 export const guidedBuildingTemplates = [
@@ -10,6 +11,29 @@ export const guidedBuildingTemplates = [
 ] as const satisfies readonly { id: string; usage: GuidedUsage; nature: GuidedNature; label: string }[];
 
 export type GuidedBuildingTemplateId = (typeof guidedBuildingTemplates)[number]['id'];
+/** #614 S4 ↔ #619 S2: one compatibility adapter to the canonical project profile.
+ * The old guided usage is UI context, NOT published applicability evidence.
+ * This only returns a proposal; it never writes a project profile.
+ */
+const GUIDED_USAGE_PROPOSALS: Record<GuidedUsage, ProjectUsage> = {
+  house: 'housing_individual', apartment: 'unspecified',
+  commercial: 'retail', office: 'office', other: 'other', free: 'unspecified',
+};
+export function guidedProfileProposal(usage: GuidedUsage) {
+  const suggestedUsageCode = GUIDED_USAGE_PROPOSALS[usage];
+  if (!PROJECT_USAGES.some(item => item.code === suggestedUsageCode)) throw new RangeError('Usage hors contrat profil');
+  const usageCode: ProjectUsage = 'unspecified', scaleCode: ProjectScale = 'unspecified';
+  if (!PROJECT_SCALES.some(item => item.code === scaleCode)) throw new RangeError('Échelle hors contrat profil');
+  return {
+    contract: 'project-profile/v1' as const,
+    authority: 'dao-backend/src/project-profile/contract.ts' as const,
+    usageCode, scaleCode, suggestedUsageCode,
+    evidence: 'template_context_only' as const, confirmation: 'explicit_client_required' as const,
+    // Especially: "Appartement" does not prove a collective building.
+    // The original catalog has no building-usage applicability evidence.
+  };
+}
+
 /** Project boundary supplied by the caller, never inferred from 'apartment'. */
 export type GuidedBuildingScope = 'whole_building' | 'unit_in_existing_building';
 
@@ -35,6 +59,7 @@ export function consultGuidedBuildingTemplate(
     catalogVersion: result.catalogVersion,
     contractVersion: result.contractVersion,
     state: catalog.state,
+    profile: guidedProfileProposal(template.usage),
     qualification: {
       nature: 'covered_only' as const,
       usage: 'not_documented' as const,

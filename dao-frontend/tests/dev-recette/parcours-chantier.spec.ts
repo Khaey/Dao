@@ -21,7 +21,7 @@ test("Admin : dossier publié et attribué sans « Prêt à publier » ni public
   await page.goto("/app/dao/projects?status=published");
   await waitForContent(page);
   await expect(page.getByLabel("État du chantier")).toHaveValue("published");
-  const card = page.getByRole("link").filter({ hasText: "RECETTE 03/11 — Rénovation appartement Sousse" });
+  const card = page.getByRole("grid", { name: "Chantiers" }).getByRole("row").filter({ hasText: "RECETTE 03/11 — Rénovation appartement Sousse" });
   await expect(card.getByText("Tous les lots attribués", { exact: true })).toBeVisible();
   await snap(page, "admin-chantiers-publies");
   await expectNoHorizontalOverflow(page);

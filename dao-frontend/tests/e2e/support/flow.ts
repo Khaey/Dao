@@ -91,6 +91,13 @@ export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, s
 
 /** #619 C1 : ouvre une entrée du chantier (six entrées principales, menu « Plus » pour Équipe, Documents, Historique, Consultation). */
 export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Décisions' | 'Travaux' | 'Planning' | 'Budget' | 'Preuves' | 'Équipe' | 'Documents' | 'Historique' | 'Consultation') {
+  // Grand écran : les entrées sont dans le menu latéral (« Ce chantier ») ; sinon bandeau d'entrées et menu « Plus ».
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const entry = page.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) });
+    await entry.click();
+    await expect(entry).toHaveAttribute('aria-current', 'page');
+    return;
+  }
   const secondary = ['Équipe', 'Documents', 'Historique', 'Consultation'].includes(label);
   if (secondary) {
     await page.getByRole('button', { name: /^Plus/ }).click();

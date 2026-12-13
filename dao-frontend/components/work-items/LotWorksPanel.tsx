@@ -90,7 +90,7 @@ const NATURE_OF: Record<string, GuidedNature> = { construction: 'construction', 
 const MEASURE_LABEL: Record<GuidedSuggestion['measurement']['status'], string> = { no_model: 'pas de modèle de métré', dimensions_required: 'dimensions à saisir ensuite', not_calculable: 'non calculable ici' };
 const PRO_LABEL: Partial<Record<GuidedSuggestion['professional']['status'], string>> = { study_required: 'étude technique requise', confirmation_required: 'confirmation par un professionnel' };
 
-function WorkPicker({ lot, projectType, busy, onAdd, onClose }: { lot: WorkItemLot; projectType?: string | null; busy: boolean; onAdd: (items: Record<string, unknown>[], message: string) => Promise<void>; onClose: () => void }) {
+export function WorkPicker({ lot, projectType, busy, onAdd, onClose }: { lot: WorkItemLot; projectType?: string | null; busy: boolean; onAdd: (items: Record<string, unknown>[], message: string) => Promise<void>; onClose: () => void }) {
   const [catalog, setCatalog] = useState<GuidedCatalog | null>(null);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
