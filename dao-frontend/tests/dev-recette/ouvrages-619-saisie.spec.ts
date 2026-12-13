@@ -38,7 +38,8 @@ test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, s
     const count = await rows.count();
     for (let i = 0; i < count; i++) {
       await rows.nth(i).click();
-      if (await entry.count()) return true;
+      // Le panneau s'ouvre après le clic : attendre brièvement la section (count() ne patiente pas).
+      if (await entry.first().waitFor({ timeout: 1500 }).then(() => true, () => false)) return true;
       await page.keyboard.press("Escape");
     }
     return false;
