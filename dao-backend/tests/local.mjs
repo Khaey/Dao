@@ -521,6 +521,31 @@ await test('#599 villa, bathroom and leak against published V2 seed', async () =
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
 await btpTypedPriceCases(db,test,{as});
+await test('#629 T10 old simulator costs are immutable while duration admin remains functional', async()=>{
+  const cost=(await db.query("select id,current_revision from public.btp_sim_rates where measure='cost' limit 1")).rows[0];
+  const duration=(await db.query("select id,current_revision from public.btp_sim_rates where measure='duration' limit 1")).rows[0];
+  if (!cost || !duration) throw Error('Legacy simulator fixture rates are missing');
+  const sim=(action,input)=>db.query('select public.btp_sim_admin_v1($1,$2::jsonb) as result',[action,JSON.stringify(input)]);
+  const rejected=async(action,input)=>{
+    await db.exec('savepoint old_cost');
+    try { await as('admin',()=>sim(action,input)); throw Error('Legacy cost mutation was accepted'); }
+    catch(error) { if(error.code!=='22023') throw error; }
+    finally { await db.exec('rollback to savepoint old_cost'); await db.exec('release savepoint old_cost'); }
+  };
+  await db.exec('begin');
+  try{
+    await rejected('verify',{rateId:cost.id,expectedRevision:cost.current_revision});
+    await rejected('retire',{rateId:cost.id,expectedRevision:cost.current_revision,note:'historical'});
+    await rejected('record',{rateId:cost.id,expectedRevision:cost.current_revision,min:100,max:200,sourceId:'00000000-0000-0000-0000-000000000000',sourceLocator:'legacy'});
+    await rejected('record',{measure:'cost',min:100,max:200,sourceId:'00000000-0000-0000-0000-000000000000'});
+    const before=(await db.query('select status,current_revision from public.btp_sim_rates where id=$1',[duration.id])).rows[0];
+    const listing=await as('admin',()=>sim('list',{}));
+    if(!Array.isArray(listing.rows[0].result.rates))throw Error('Historical reads blocked');
+    const after=(await db.query('select status,current_revision from public.btp_sim_rates where id=$1',[duration.id])).rows[0];
+    eq(after.status,before.status); eq(after.current_revision,before.current_revision);
+  }finally{await db.exec('rollback');}
+});
+
 await test('#629 T5a public projection remains cost-free without verified licence approval', async () => {
   const before = (await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog;
   eq(before.rates.filter(r=>r.measure==='cost').length,0);
