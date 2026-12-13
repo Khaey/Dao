@@ -54,3 +54,8 @@ test('explicit obsolete deployment is not a failure or a release', () => {
   assert.equal(classifyActionsRun(run('failure'), { jobs: [...j.jobs, { name: 'frontend-build', conclusion: 'failure' }] }).category, 'CI_GATE');
   assert.equal(classifyActionsRun(run('success'), jobs(['deploy-dev', 'skipped'])).category, 'DEPLOY_NOT_RUN');
 });
+
+test('skipped obsolete candidate before deployment is not an attested successor', () => {
+  const j = { jobs: [{ name: 'CI timing summary', conclusion: 'success', steps: [{ name: 'Record superseded candidate before deployment', conclusion: 'success' }] }] };
+  assert.equal(classifyActionsRun(run('success'), j).category, 'SUPERSEDED_NOT_RUN');
+});

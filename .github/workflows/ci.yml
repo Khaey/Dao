@@ -210,6 +210,15 @@ jobs:
       DAO_E2E_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
+      - name: Reserve local Supabase ports before dependency downloads
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Preserve any existing kernel reservations; prevent ephemeral outbound
+          # TCP connections from taking the fixed local Supabase ports.
+          reserved="$(cat /proc/sys/net/ipv4/ip_local_reserved_ports)"
+          merged="${reserved:+$reserved,}54320-54329"
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=$merged"
       - name: Apply centrally determined CI scope
         id: ci_scope
         env:
@@ -575,6 +584,8 @@ jobs:
             "umask 077; cat > '/opt/dao/$package'"
       - name: Deploy verified revision over SSH
         id: deploy_revision
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           umask 077
@@ -618,6 +629,22 @@ jobs:
             if grep -q '^DEPLOY_RELEASE ' "$deploy_log"; then
               echo '::error::Conflicting deployment outcomes'; exit 1
             fi
+            # Main advancing alone does not establish a successful successor.
+            # Under the same DEV lock, attest the selected release and its CI
+            # attempt with successful SHA verification and migration parity.
+            latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+            [[ "$latest" =~ ^[0-9a-f]{40}$ && "$latest" != "$GITHUB_SHA" ]]
+            selected="$(ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'readlink -f -- /opt/dao/current')"
+            if [[ ! "$selected" =~ ^/opt/dao/releases/([0-9a-f]{40})-([0-9]+)-([0-9]+)$ ]] || [[ "${BASH_REMATCH[1]}" != "$latest" ]]; then
+              echo '::error::Superseded SHA refused, but successor release not attested'; exit 1
+            fi
+            successor_run="${BASH_REMATCH[2]}"; successor_attempt="${BASH_REMATCH[3]}"
+            source="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$successor_run/attempts/$successor_attempt")"
+            jq -e --arg sha "$latest" '.head_sha == $sha and .event == "push" and .head_branch == "main" and .name == "DAO CI and DEV deploy" and .conclusion == "success"' <<< "$source" >/dev/null
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$successor_run/attempts/$successor_attempt/jobs?per_page=100" --jq '.jobs' | jq -e 'any(.[]; .name == "deploy-dev" and .conclusion == "success" and any(.steps[]?; .name == "Verify selected DEV release SHA after deployment" and .conclusion == "success") and any(.steps[]?; .name == "Verify DEV migration parity after deployment" and .conclusion == "success"))' >/dev/null
+            test "$(ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'readlink -f -- /opt/dao/current')" = "$selected"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$latest"
+            echo "Verified successor: $latest / $successor_run attempt $successor_attempt" >> "$GITHUB_STEP_SUMMARY"
             echo 'outcome=obsolete' >> "$GITHUB_OUTPUT"
           else
             grep -Fxq "DEPLOY_RELEASE sha=$GITHUB_SHA path=/opt/dao/releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$deploy_log"
@@ -672,9 +699,9 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Record obsolete main before deployment
+      - name: Record superseded candidate before deployment
         if: github.event_name == 'push' && needs.deploy-dev.result == 'skipped' && (needs.e2e-scope.outputs.mode == 'obsolete' || (needs.full-e2e.result == 'success' && needs.full-e2e.outputs.deploy_candidate == 'false'))
-        run: echo 'OBSOLETE_MAIN: no DEV release attempted.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'SUPERSEDED_NOT_RUN: old candidate skipped before deployment; no successor or release attested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Report critical job and workflow durations
         shell: bash
         env:

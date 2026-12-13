@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Lock, Search } from 'lucide-react';
-import { Badge, Button, Card, Input } from '../ui';
+import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../ui';
 import { useTargets } from './useTargets';
 import AdminDelegations from './AdminDelegations';
 import AdminIntegrations from './AdminIntegrations';
@@ -205,9 +205,13 @@ function Exceptions({ overview, ask }: { overview: AdminOverview; ask: (a: 'set'
       value: def?.type.kind === 'enum_set' ? (def.type as any).values.filter((m: string) => form.modes.includes(m)) : form.value === 'true', valid_until: form.until ? new Date(`${form.until}T23:59:59`).toISOString() : null,
     }, `${def?.label} : ${form.value === 'true' ? 'ouvrir' : 'restreindre'} pour ${(form.scope === 'account' ? targets?.accounts : targets?.projects)?.find(t => t.id === form.target)?.name ?? ''}`)}>Préparer l’exception</Button></Card>
     <Card><h2 className="font-bold">Exceptions en vigueur ({list.length})</h2>{!list.length ? <p className="mt-2 text-sm text-black/60">Aucune exception.</p> :
-      <ul className="mt-3 divide-y divide-black/5">{list.map(o => <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div><p className="font-semibold">{label(o)}</p>
-        <p className="text-xs text-black/50">{formatSettingValue(o.key, o.value)} · {o.valid_until ? `jusqu’au ${new Date(o.valid_until).toLocaleDateString('fr-FR')}` : 'sans échéance'}{!o.live ? ' · expirée' : ''}{o.mandate_id ? ' · posée par un Gestionnaire mandaté' : ''} · {o.reason}</p></div>
-        <button type="button" className="min-h-10 rounded-xl px-3 font-semibold text-teal" onClick={() => ask('clear', { key: o.key, scope: o.scope, workspace: o.workspace, user_id: o.user_id, project_id: o.project_id }, `Retirer : ${label(o)}`)}>Retirer</button></li>)}</ul>}</Card></div>;
+      <div className="mt-3"><DataTable label="Exceptions en vigueur" rows={list} rowKey={o => o.id} columns={[
+        { id: 'what', header: 'Exception', sortValue: o => label(o), cell: o => <span className="break-words font-semibold">{label(o)}</span> },
+        { id: 'value', header: 'Valeur', sortValue: o => formatSettingValue(o.key, o.value), cell: o => formatSettingValue(o.key, o.value) },
+        { id: 'until', header: 'Échéance', hideBelow: 'sm', sortValue: o => o.valid_until ?? '', cell: o => <span className="text-black/65">{o.valid_until ? `jusqu’au ${new Date(o.valid_until).toLocaleDateString('fr-FR')}` : 'sans échéance'}{!o.live ? ' · expirée' : ''}</span> },
+        { id: 'reason', header: 'Motif', hideBelow: 'md', cell: o => <span className="text-black/65">{o.mandate_id ? 'Posée par un Gestionnaire mandaté · ' : ''}{o.reason}</span> },
+        { id: 'act', header: <span className="sr-only">Action</span>, align: 'right', cell: o => <button type="button" className="min-h-9 rounded-xl px-3 font-semibold text-teal" onClick={() => ask('clear', { key: o.key, scope: o.scope, workspace: o.workspace, user_id: o.user_id, project_id: o.project_id }, `Retirer : ${label(o)}`)}>Retirer</button> },
+      ] satisfies DataColumn<(typeof list)[number]>[]} /></div>}</Card></div>;
 }
 
 function Preview() {
