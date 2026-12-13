@@ -81,6 +81,28 @@ test('estimate API requires a JWT, a project, allowlisted params and idempotency
   assert.equal(calls[1].args.p_input.action, undefined);
 });
 
+test('#629 T3b canonical price API dispatches typed tariffs only to their guarded RPC', async () => {
+  const calls: Array<{ name: string; args: any }> = [];
+  const db = { rpc: async (name: string, args: any) => {
+    calls.push({ name, args });
+    return { data: { item: { id: 'typed-test', tariffType: 'project_benchmark' } }, error: null };
+  } };
+  const handler = createBtpPriceHandler(new BtpEstimateService(db), async () => actor);
+  const post = (body: any) => handler(new Request('https://dao.test/api/btp/prices', {
+    method: 'POST', headers: auth, body: JSON.stringify(body),
+  }));
+  const ok = await post({ action: 'typed_record', idempotencyKey: 'typed-api-629', tariffType: 'project_benchmark' });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(calls, [{ name: 'btp_price_typed_command_v1', args: {
+    p_action: 'record', p_input: { tariffType: 'project_benchmark' }, p_idempotency_key: 'typed-api-629',
+  } }]);
+  const unknown = await post({ action: 'typed_publish', idempotencyKey: 'typed-bad-629' });
+  assert.equal(unknown.status, 400);
+  assert.equal(calls.length, 1);
+  const noKey = await post({ action: 'typed_verify', itemId: 'typed-test' });
+  assert.equal(noKey.status, 400);
+});
+
 test('price API maps database refusals to HTTP codes without leaking a total', async () => {
   const errors: Record<string, any> = { verify: { code: '42501', message: 'the author of a price cannot verify it' }, record: { code: '22023', message: 'work is not in the published catalogue' }, retire: { code: '40001' }, reject: { code: 'XX000' } };
   const db = { rpc: async (_: string, args: any) => ({ data: null, error: errors[args.p_action] ?? null }) };

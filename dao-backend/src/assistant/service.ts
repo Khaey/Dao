@@ -3,19 +3,32 @@ import { PROJECT_KINDS, validateReferentialSnapshot, type BtpReferentialPort, ty
 import { applyDecision, buildProposal, initialState, interpretCommand, type AssistantState, type LastCommand, type Proposal } from './engine.js';
 import { fold } from './text.js';
 import { RULES_ONLY, type AiStatus, type AiUnderstanding, type AssistantAiPort } from './ai.js';
+import { isProjectScale, isProjectUsage, type ProjectScale, type ProjectUsage } from '../project-profile/contract.js';
 
 type Result<T> = PromiseLike<{ data: T; error: any }>;
 type Query = { select(columns: string): any };
 export type AssistantDb = { from(table: string): Query; rpc(name: string, args: Record<string, unknown>): Result<any> };
 
+export type SimulationOrigin = {
+  sourceReference: string | null;
+  sourceReportSha256: string | null;
+  sourceCatalogVersion: string | null;
+  recomputedCatalogVersion: string | null;
+  recomputedReportSha256: string;
+  addedWorkIds: string[];
+  removedWorkIds: string[];
+  changed: boolean | null;
+};
 export type DraftView = {
   draftId: string; revision: number; status: 'draft' | 'created' | 'abandoned'; projectType: ProjectKind;
   title: string; description: string; governorateId: string | null; createdProjectId: string | null; updatedAt: string;
-  proposal: Proposal;
+  proposal: Proposal; simulationOrigin?: SimulationOrigin | null;
+  /** #619 S2 : usage et échelle, recopiés sur le chantier à sa création (contrat project-profile). */
+  usageCode: ProjectUsage; scaleCode: ProjectScale;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COLUMNS = 'id,revision,status,project_type,title,description,governorate_id,created_project_id,updated_at,proposal';
+const COLUMNS = 'id,revision,status,project_type,title,description,governorate_id,created_project_id,updated_at,proposal,referential,usage_code,scale_code';
 
 export class ProjectAssistantService {
   private governorates: Array<{ id: string; name_fr: string }> | null = null;
@@ -61,7 +74,9 @@ export class ProjectAssistantService {
   private view(row: any): DraftView {
     return { draftId: row.id, revision: row.revision, status: row.status, projectType: row.project_type, title: row.title,
       description: row.description, governorateId: row.governorate_id, createdProjectId: row.created_project_id,
-      updatedAt: row.updated_at, proposal: row.proposal };
+      updatedAt: row.updated_at, proposal: row.proposal,
+      ...(row.referential?.simulationOrigin ? { simulationOrigin: row.referential.simulationOrigin } : {}),
+      usageCode: isProjectUsage(row.usage_code) ? row.usage_code : 'unspecified', scaleCode: isProjectScale(row.scale_code) ? row.scale_code : 'unspecified' };
   }
 
   private async load(actorId: string, draftId: string) {
@@ -73,11 +88,13 @@ export class ProjectAssistantService {
   }
 
   private async save(draftId: string | null, expectedRevision: number | null, kind: 'analyze' | 'edit', command: string | null,
-    state: AssistantState, proposal: Proposal, governorateId: string | null, snapshot: ReferentialSnapshot) {
+    state: AssistantState, proposal: Proposal, governorateId: string | null, snapshot: ReferentialSnapshot,
+    simulationOrigin: SimulationOrigin | null = null) {
     const { data, error } = await this.db.rpc('save_project_assistant_draft_v1', {
       p_draft_id: draftId, p_expected_revision: expectedRevision, p_kind: kind, p_command: command,
       p_draft: { projectType: state.projectType, description: state.description, title: proposal.title, governorateId,
-        proposal, referential: { provider: snapshot.provider, catalogVersion: snapshot.catalogVersion, completeness: snapshot.completeness, contractVersion: snapshot.contractVersion },
+        proposal, referential: { provider: snapshot.provider, catalogVersion: snapshot.catalogVersion, completeness: snapshot.completeness,
+          contractVersion: snapshot.contractVersion, ...(simulationOrigin ? { simulationOrigin } : {}) },
         engineMode: proposal.engine.mode },
     });
     if (error) throw error;
@@ -91,7 +108,7 @@ export class ProjectAssistantService {
     return data ? this.view(data) : null;
   }
 
-  async analyze(_actorId: string, input: { description: string; projectType: ProjectKind | null; governorateId: string | null }) {
+  async analyze(_actorId: string, input: { description: string; projectType: ProjectKind | null; governorateId: string | null; simulationOrigin?: SimulationOrigin }) {
     const snapshot = await this.snapshot();
     let state = initialState(input.description, input.projectType);
     let governorateId: string | null = null;
@@ -103,7 +120,7 @@ export class ProjectAssistantService {
       if (!governorateId) state = { ...state, governorateName: null, governorateStatus: 'missing' };
     }
     const understood = await this.understand(state, snapshot);
-    return this.save(null, null, 'analyze', null, understood.state, buildProposal(snapshot, understood.state, null, understood.ai, understood.status), governorateId, snapshot);
+    return this.save(null, null, 'analyze', null, understood.state, buildProposal(snapshot, understood.state, null, understood.ai, understood.status), governorateId, snapshot, input.simulationOrigin ?? null);
   }
 
   async edit(actorId: string, input: { draftId: string; expectedRevision: number; command: string | null; toggle: { itemId: string; selected: boolean } | null;
@@ -143,7 +160,7 @@ export class ProjectAssistantService {
     // La description change seulement avec une réponse : on relance alors le repérage, sinon on garde le précédent.
     let ai = previous.ai ?? null, aiStatus: AiStatus = previous.engine?.aiStatus ?? 'rules_selected';
     if (input.answer) { const understood = await this.understand(state, snapshot); state = understood.state; ai = understood.ai; aiStatus = understood.status; }
-    return this.save(row.id, input.expectedRevision, 'edit', audit.join(' | ').slice(0, 500), state, buildProposal(snapshot, state, lastCommand, ai, aiStatus), governorateId, snapshot);
+    return this.save(row.id, input.expectedRevision, 'edit', audit.join(' | ').slice(0, 500), state, buildProposal(snapshot, state, lastCommand, ai, aiStatus), governorateId, snapshot, row.referential?.simulationOrigin ?? null);
   }
 
   /** Rejoue les règles courantes sur le brouillon sans effacer ses choix ni son historique. */
@@ -160,7 +177,18 @@ export class ProjectAssistantService {
     };
     const understood = await this.understand(state, snapshot);
     return this.save(row.id, expectedRevision, 'edit', 'actualiser-suggestions', understood.state,
-      buildProposal(snapshot, understood.state, null, understood.ai, understood.status), row.governorate_id, snapshot);
+      buildProposal(snapshot, understood.state, null, understood.ai, understood.status), row.governorate_id, snapshot,
+      row.referential?.simulationOrigin ?? null);
+  }
+
+  /** #619 S2 : usage et échelle du brouillon, sans changer la proposition ni sa révision. */
+  async profile(actorId: string, draftId: string, usageCode: ProjectUsage, scaleCode: ProjectScale) {
+    if (!isProjectUsage(usageCode) || !isProjectScale(scaleCode)) throw new DomainError('Usage ou échelle inconnu.', 'BAD_REQUEST');
+    const row = await this.load(actorId, draftId);
+    if (row.status !== 'draft') throw new DomainError('Ce brouillon est clos.', 'CONFLICT');
+    const { error } = await this.db.rpc('set_project_assistant_draft_profile_v1', { p_draft_id: draftId, p_usage: usageCode, p_scale: scaleCode });
+    if (error) throw error;
+    return this.view(await this.load(actorId, draftId));
   }
 
   async abandon(actorId: string, draftId: string) {

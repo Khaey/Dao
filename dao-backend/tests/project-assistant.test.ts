@@ -164,7 +164,7 @@ function fakeDb(overrides: Record<string, any> = {}) {
         const previous = rows.get(id);
         if (previous && args.p_expected_revision !== previous.revision) return { data: null, error: { code: '40001', message: 'stale revision' } };
         const row = { id, revision: (previous?.revision ?? 0) + 1, status: 'draft', project_type: args.p_draft.projectType, title: args.p_draft.title,
-          description: args.p_draft.description, governorate_id: args.p_draft.governorateId, created_project_id: null, updated_at: 'now', proposal: args.p_draft.proposal };
+          description: args.p_draft.description, governorate_id: args.p_draft.governorateId, created_project_id: null, updated_at: 'now', proposal: args.p_draft.proposal, referential: args.p_draft.referential };
         rows.set(id, row); return { data: row, error: null };
       }
       if (name === 'create_project_from_assistant_draft_v1') return { data: { projectId: 'p1', created: true, lots: 3 }, error: null };
@@ -187,6 +187,31 @@ test('service persists each revision through the guarded RPC and resolves the go
   await assert.rejects(service.edit('u1', { draftId: draft.draftId, expectedRevision: 2, command: null, toggle: { itemId: 'fx:unknown', selected: true }, projectType: null, governorateId: null, answer: null }), /absent du référentiel/);
   const created = await service.create('u1', draft.draftId, 'creation-key-1');
   assert.equal(created.projectId, 'p1');
+});
+
+test('#629 T6: simulation provenance is preserved through guarded assistant edit and refresh', async () => {
+  const db = fakeDb();
+  const service = new ProjectAssistantService(db as any, new FixtureReferentialProvider());
+  const origin = {
+    sourceReference: 'SIM-261213-ABCDE',
+    sourceReportSha256: 'a'.repeat(64),
+    sourceCatalogVersion: 'TN-2025',
+    recomputedCatalogVersion: 'TN-2026',
+    recomputedReportSha256: 'b'.repeat(64),
+    addedWorkIds: ['fx:work'], removedWorkIds: [], changed: true,
+  };
+  const draft = await service.analyze('u1', { description: 'Rénovation de la salle de bain',
+    projectType: 'renovation', governorateId: null, simulationOrigin: origin });
+  assert.deepEqual(draft.simulationOrigin, origin);
+  const work = draft.proposal.items.find(i => i.code === 'work_wall_tiling')!;
+  const edited = await service.edit('u1', { draftId: draft.draftId, expectedRevision: draft.revision,
+    command: null, toggle: { itemId: work.id, selected: true },
+    projectType: null, governorateId: null, answer: null });
+  assert.deepEqual(edited.simulationOrigin, origin);
+  const refreshed = await service.refresh('u1', draft.draftId, edited.revision);
+  assert.deepEqual(refreshed.simulationOrigin, origin);
+  assert.deepEqual(db.calls.filter(x => x.name === 'save_project_assistant_draft_v1')
+    .map(x => x.args.p_draft.referential.simulationOrigin), [origin, origin, origin]);
 });
 
 test('repair clarification is asked once across persisted draft revisions', async () => {

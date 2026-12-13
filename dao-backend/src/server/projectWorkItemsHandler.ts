@@ -8,6 +8,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const ACTIONS = ['add', 'update', 'remove', 'link_takeoff'] as const;
 type Action = typeof ACTIONS[number];
+/** #619 E2 — commandes groupées (jusqu'à 500 occurrences, tout ou rien). */
+export const BULK_ACTIONS = ['add_many', 'move_many', 'remove_many', 'duplicate'] as const;
+export type BulkAction = typeof BULK_ACTIONS[number];
+export const BULK_MAX_ITEMS = 500;
+const MAX_BODY = 256_000;
 
 const LOCK_MESSAGES: Record<string, string> = {
   published: 'Ce lot a déjà été publié : ses ouvrages sont figés dans la version envoyée aux Artisans. Une correction passe par la revue D.A.O.',
@@ -25,6 +30,10 @@ export function workItemErrorMessage(error: any): { status: number; code: string
   if (error?.code === '23505') return { status: 409, code: 'CONFLICT', message: 'Un métré porte déjà ce nom sur cet ouvrage.' };
   if (hint.startsWith('work_items_locked:')) return { status: 409, code: 'LOCKED', message: LOCK_MESSAGES[hint.slice(18)] ?? 'Ce lot n’est plus modifiable.' };
   if (hint === 'work_item_has_takeoffs') return { status: 409, code: 'HAS_TAKEOFFS', message: 'Cet ouvrage a déjà des métrés : il reste dans le lot pour conserver leur historique.' };
+  const line = /^item:(\d+)$/.exec(String(error?.details ?? error?.detail ?? ''));
+  if (hint === 'unknown_unit') return { status: 400, code: 'UNKNOWN_UNIT', message: `Unité inconnue${line ? ` (ligne ${line[1]} de la sélection)` : ''} : rien n’a été enregistré.` };
+  if (line && ['22023', '22P02'].includes(error?.code)) return { status: 400, code: 'BAD_REQUEST', message: `Ligne ${line[1]} refusée : ouvrage, sous-lot ou libellé invalide. Rien n’a été enregistré.` };
+  if (error?.code === '22023' && String(error?.message) === 'nothing to change') return { status: 400, code: 'NOTHING_TO_CHANGE', message: 'Les ouvrages sélectionnés sont déjà à cet endroit.' };
   if (['22023', '22P02', '23503', '23514'].includes(error?.code)) return { status: 400, code: 'BAD_REQUEST', message: 'Demande refusée : ouvrage, sous-lot ou libellé invalide.' };
   return { status: 503, code: 'UNAVAILABLE', message: 'Ouvrages du chantier temporairement indisponibles.' };
 }
@@ -72,6 +81,68 @@ export function normalizeWorkItemCommand(body: unknown): { action: Action; input
   return { action, key: idempotencyKey, input: out };
 }
 
+const ITEM = (value: unknown) => typeof value === 'string' && UUID.test(value);
+
+/** Valide la forme d'une commande groupée ; la base revérifie tout (droits, verrous, référentiel). */
+export function normalizeBulkWorkItemCommand(body: unknown): { action: BulkAction; input: Record<string, unknown>; key: string } | null {
+  if (!isObject(body)) return null;
+  const { action: rawAction, idempotencyKey, ...input } = body;
+  if (!BULK_ACTIONS.includes(rawAction as BulkAction) || typeof idempotencyKey !== 'string' || !KEY.test(idempotencyKey)) return null;
+  const action = rawAction as BulkAction;
+  const items = input.items;
+  if (!Array.isArray(items) || items.length < 1 || items.length > BULK_MAX_ITEMS || !items.every(isObject)) return null;
+  const lower = (value: unknown) => typeof value === 'string' && value ? value.toLowerCase() : null;
+  const allowedTop = action === 'add_many' ? ['requestId', 'items', 'origin', 'source'] : action === 'remove_many' ? ['items'] : ['items', 'requestId', 'subLotId'];
+  if (Object.keys(input).some(key => !allowedTop.includes(key))) return null;
+  const out: Record<string, unknown> = {};
+  if ('requestId' in input) { if (!ITEM(input.requestId)) return null; out.requestId = lower(input.requestId); }
+  if ((action === 'add_many' || action === 'move_many') && !out.requestId) return null;
+  if ('subLotId' in input) { if (!uuidOrNull(input.subLotId) || !out.requestId) return null; out.subLotId = lower(input.subLotId); }
+  if (action === 'move_many' && !('subLotId' in input)) out.subLotId = null;
+  if (action === 'add_many') {
+    const origin = input.origin ?? 'manual';
+    if (origin !== 'manual' && origin !== 'import') return null;
+    out.origin = origin;
+    if (input.source !== undefined) {
+      const source = input.source;
+      if (origin !== 'import' || !isObject(source) || Object.keys(source).some(key => !['kind', 'name'].includes(key))
+        || (source.kind !== 'paste' && source.kind !== 'csv') || (source.name !== undefined && (typeof source.name !== 'string' || source.name.length > 120))) return null;
+      out.source = source.name === undefined ? { kind: source.kind } : { kind: source.kind, name: source.name };
+    }
+    const list: Record<string, unknown>[] = [];
+    for (const item of items as Record<string, unknown>[]) {
+      if (Object.keys(item).some(key => !['subLotId', 'workId', 'label', 'unitCode', 'confirmation', 'line'].includes(key))) return null;
+      if (!uuidOrNull(item.subLotId) || !uuidOrNull(item.workId)) return null;
+      if (item.confirmation != null && item.confirmation !== 'selected' && item.confirmation !== 'to_confirm') return null;
+      if (item.line !== undefined && (!Number.isSafeInteger(item.line) || Number(item.line) < 1)) return null;
+      const entry: Record<string, unknown> = { subLotId: lower(item.subLotId), confirmation: item.confirmation ?? 'selected' };
+      if (item.workId) {
+        if (item.label != null || item.unitCode != null) return null;
+        entry.workId = lower(item.workId);
+      } else {
+        if (typeof item.label !== 'string' || item.label.trim().length < 2 || item.label.trim().length > 200) return null;
+        entry.label = item.label.trim();
+        if (item.unitCode != null) { if (typeof item.unitCode !== 'string' || !/^[a-z0-9_]{1,16}$/.test(item.unitCode)) return null; entry.unitCode = item.unitCode; }
+      }
+      if (item.line !== undefined) entry.line = item.line;
+      list.push(entry);
+    }
+    out.items = list;
+    return { action, key: idempotencyKey, input: out };
+  }
+  const list: Record<string, unknown>[] = []; const seen = new Set<string>();
+  for (const item of items as Record<string, unknown>[]) {
+    const allowed = action === 'duplicate' ? ['itemId'] : ['itemId', 'expectedRevision'];
+    if (Object.keys(item).some(key => !allowed.includes(key)) || !ITEM(item.itemId)) return null;
+    const id = String(item.itemId).toLowerCase(); if (seen.has(id)) return null; seen.add(id);
+    if (action === 'duplicate') { list.push({ itemId: id }); continue; }
+    if (!Number.isSafeInteger(item.expectedRevision) || Number(item.expectedRevision) < 1) return null;
+    list.push({ itemId: id, expectedRevision: item.expectedRevision });
+  }
+  out.items = list;
+  return { action, key: idempotencyKey, input: out };
+}
+
 export function createProjectWorkItemsHandler(db: RpcDb, resolveActor: (authorization: string | null) => Promise<{ id: string } | null>) {
   const fail = (status: number, code: string, error: string, extra: Record<string, string> = {}) =>
     Response.json({ error, code }, { status, headers: { ...headers, ...extra } });
@@ -98,9 +169,18 @@ export function createProjectWorkItemsHandler(db: RpcDb, resolveActor: (authoriz
       }
       if (request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.', { Allow: 'GET, POST' });
       const raw = await request.text();
-      if (raw.length > 32_000) return fail(413, 'PAYLOAD_TOO_LARGE', 'Commande trop volumineuse.');
+      if (raw.length > MAX_BODY) return fail(413, 'PAYLOAD_TOO_LARGE', 'Commande trop volumineuse.');
       let body: unknown;
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
+      if (isObject(body) && BULK_ACTIONS.includes(body.action as BulkAction)) {
+        const bulk = normalizeBulkWorkItemCommand(body);
+        if (!bulk) return fail(400, 'BAD_REQUEST', 'Commande groupée invalide.');
+        const { data, error } = await db.rpc('project_work_item_bulk_v1', { p_action: bulk.action, p_input: bulk.input, p_idempotency_key: bulk.key });
+        if (error) return rpcError(error);
+        if (!data) return fail(503, 'UNAVAILABLE', 'Ouvrages du chantier temporairement indisponibles.');
+        return Response.json({ data }, { headers });
+      }
+      if (raw.length > 32_000) return fail(413, 'PAYLOAD_TOO_LARGE', 'Commande trop volumineuse.');
       const command = normalizeWorkItemCommand(body);
       if (!command) return fail(400, 'BAD_REQUEST', 'Commande d’ouvrage invalide.');
       const { data, error } = await db.rpc('project_work_item_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
