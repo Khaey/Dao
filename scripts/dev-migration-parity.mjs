@@ -202,6 +202,13 @@ async function main() {
   const files=fs.readdirSync(MIGRATIONS);
   const report=verifyReadOnlyEvidence(evidence,manifest,files,
     file=>fs.readFileSync(MIGRATIONS+'/'+file));
+  if (report.verdict !== 'PASS_PARITY') {
+    // Preserve the actual drift category even if HTTP is unavailable.
+    console.log(JSON.stringify({sha,verdict:report.verdict,
+      ledger:report.ledger,contract:report.contract}));
+    process.exitCode=1;
+    return;
+  }
   // Even if ledger and SQL are valid, a stale application version or proxy
   // serving historical costs must never be treated as a successful deployment.
   // HTTP GET needs no token: this is exactly the public consumer contract.
@@ -210,7 +217,6 @@ async function main() {
     manifest.publicCostPolicy);
   console.log(JSON.stringify({sha,verdict:report.verdict,ledger:report.ledger,
     contract:report.contract,publicHttp}));
-  if (report.verdict !== 'PASS_PARITY') process.exitCode=1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(() => {
