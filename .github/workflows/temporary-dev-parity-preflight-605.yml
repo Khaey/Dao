@@ -61,6 +61,49 @@ jobs:
           console.log(JSON.stringify(checks));
           if(Object.values(checks).some(v=>v!==true))process.exitCode=1;
           JS
+      - name: Diagnose PostgreSQL handshake (no secret or server error disclosure)
+        env:
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          import {spawnSync} from 'node:child_process';
+          const db=new URL(process.env.DAO_DEV_PARITY_DATABASE_URL);
+          const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dao-pg-diagnostic-'));
+          const cert=path.join(dir,'ca.pem');
+          try{
+            fs.writeFileSync(cert,process.env.DAO_DEV_PARITY_CA_PEM,{mode:0o600});
+            const env={...process.env,PGHOST:db.hostname,PGPORT:db.port||'5432',
+              PGDATABASE:'postgres',PGUSER:decodeURIComponent(db.username),
+              PGPASSWORD:decodeURIComponent(db.password),PGSSLMODE:'verify-full',
+              PGSSLROOTCERT:cert,PGCONNECT_TIMEOUT:'10',
+              PGOPTIONS:'-c default_transaction_read_only=on -c statement_timeout=15000'};
+            const sql="SELECT current_user, current_setting('transaction_read_only'), (select count(*) from supabase_migrations.schema_migrations)";
+            const proc=spawnSync('psql',['-X','-A','-t','-v','ON_ERROR_STOP=1','-c',sql],
+              {env,encoding:'utf8',timeout:30000,maxBuffer:16384});
+            const err=(proc.stderr||'')+' '+(proc.error?.message||'');
+            const tags=[
+              ['AUTH',/password authentication failed|no password supplied|SASL|authentication failed/i],
+              ['TLS',/certificate|SSL error|sslrootcert|verify-full|server does not support SSL/i],
+              ['DNS',/could not translate host|Name or service not known|nodename nor servname/i],
+              ['NETWORK',/connection refused|timed out|timeout expired|No route to host|network is unreachable/i],
+              ['GRANT',/permission denied|insufficient privilege/i],
+              ['PSQL',/spawn|ENOENT|not found/i],
+            ];
+            const category=proc.status===0?'CONNECT_AND_LEDGER_OK':
+              (tags.find(([_,rx])=>rx.test(err))||['OTHER_PSQL_FAILURE'])[0];
+            console.log('DEV_PARITY_PG_DIAGNOSTIC='+category);
+            if(proc.status===0){
+              const cells=(proc.stdout||'').trim().split('|');
+              console.log(JSON.stringify({roleMatch:cells[0]===decodeURIComponent(db.username).split('.')[0],
+                readOnly:cells[1]==='on',ledgerNonempty:Number(cells[2])>0}));
+            }
+            // Diagnosing does not replace the strict parity step below.
+          }finally{fs.rmSync(dir,{recursive:true,force:true});}
+          JS
       - name: Verify DAO DEV migration parity with TLS verify-full and least privilege
         env:
           DAO_PARITY_SHA: ${{ github.sha }}
