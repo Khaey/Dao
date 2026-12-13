@@ -45,6 +45,7 @@ import { createBtpEstimateHandler, createBtpPriceHandler } from './btpEstimateHa
 import { BtpTakeoffService } from '../services/BtpTakeoffService.js';
 import { createBtpTakeoffHandler } from './btpTakeoffHandler.js';
 import { createProjectWorkItemsHandler } from './projectWorkItemsHandler.js';
+import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
 import { createOceStatusHandler } from './oceStatusHandler.js';
 import { createHash } from 'node:crypto';
@@ -107,6 +108,12 @@ export function createBtpTakeoffApi(request:Request) {
 export function createProjectWorkItemsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createProjectWorkItemsHandler(db as any,resolveActor);
+}
+
+/** #619 S1: optional location axis of a project (tree of locations). JWT-scoped RPCs only. */
+export function createProjectLocationsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createProjectLocationsHandler(db as any,resolveActor);
 }
 
 /** #587: validated scope changes of an awarded lot (no price, no contract effect). JWT-scoped RPCs only. */
