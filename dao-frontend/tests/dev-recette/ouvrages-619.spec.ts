@@ -48,6 +48,6 @@ test("Ouvrages : refus Artisan et API groupée protégée", async ({ as, snap, r
   expect([401, 403]).toContain(anon.status());
   const page = await as("artisanA");
   await page.goto(`/app/projects/${PROJECT}/ouvrages`);
-  await expect(page.getByText(/Accès réservé|réservé/)).toBeVisible();
+  await expect(page.getByText(/Accès réservé|réservé/).first()).toBeVisible();
   await snap(page, "ouvrages-refus-artisan");
 });
