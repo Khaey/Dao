@@ -35,7 +35,7 @@ export default function Home() {
 
       <header className="border-b border-ink/10 bg-sand/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 md:px-6">
-          <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-clay" aria-hidden="true">.</span></Link>
+          <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
           <nav aria-label="Navigation principale" className="hidden items-center gap-7 text-sm font-medium text-ink/75 md:flex">
             <a className={`rounded-md hover:text-ink ${focus}`} href="#maitres-ouvrage">Maîtres d’ouvrage</a>
             <a className={`rounded-md hover:text-ink ${focus}`} href="#professionnels">Artisans et entreprises</a>
@@ -144,7 +144,7 @@ export default function Home() {
       <footer className="border-t border-ink/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-start md:justify-between md:px-6">
           <div>
-            <p className="text-lg font-bold">D.A.O<span className="text-clay" aria-hidden="true">.</span></p>
+            <p className="text-lg font-bold">D.A.O<span className="text-vif" aria-hidden="true">.</span></p>
             <p className="mt-2 max-w-xs text-sm text-ink/65">Transparence, précision, confiance pour les projets de construction et de rénovation.</p>
           </div>
           <nav aria-label="Informations utiles" className="flex flex-col gap-2 text-sm font-medium text-ink/75">
