@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   backend-verify:
+    needs: e2e-scope
+    if: needs.e2e-scope.outputs.mode != 'obsolete'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,6 +55,8 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "PGlite and local tests" npm run test:local
 
   frontend-build:
+    needs: e2e-scope
+    if: needs.e2e-scope.outputs.mode != 'obsolete'
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dev' || 'ci-validation' }}
@@ -168,13 +172,22 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python3 scripts/ci-fast-path.py --base "$DAO_PR_BASE" --head "$DAO_PR_HEAD" --output "$GITHUB_OUTPUT"
           else
-            echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "DAO_CI_SCOPE=full (push main always FULL E2E)"
+            # The workflow-level main concurrency already coalesces pending runs.
+            # Recheck the queued SHA before allocating any expensive runner.
+            latest="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+            [[ "$latest" =~ ^[0-9a-f]{40}$ ]]
+            if [ "$latest" != "$GITHUB_SHA" ]; then
+              echo "mode=obsolete" >> "$GITHUB_OUTPUT"
+              echo "OBSOLETE_MAIN: $GITHUB_SHA superseded by $latest; no validation or deployment." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "mode=full" >> "$GITHUB_OUTPUT"
+              echo "DAO_CI_SCOPE=full (push main always FULL E2E)"
+            fi
           fi
           mode="$(sed -n 's/^mode=//p' "$GITHUB_OUTPUT" | tail -n 1)"
           case "$mode" in
             full) echo 'shards=[{"project":"desktop","shard":1,"canonical":true},{"project":"desktop","shard":2,"canonical":false},{"project":"mobile","shard":1,"canonical":false},{"project":"mobile","shard":2,"canonical":false}]' >> "$GITHUB_OUTPUT" ;;
-            sql_cleanup|docs|cosmetic) echo 'shards=[{"project":"desktop","shard":1,"canonical":true}]' >> "$GITHUB_OUTPUT" ;;
+            sql_cleanup|docs|cosmetic|obsolete) echo 'shards=[{"project":"desktop","shard":1,"canonical":true}]' >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::Unexpected E2E classification"; exit 1 ;;
           esac
           echo "### DAO test scope: $mode" >> "$GITHUB_STEP_SUMMARY"
@@ -448,9 +461,11 @@ jobs:
 
   full-e2e:
     name: Fresh schema, real Supabase integration, and FULL E2E
-    if: always()
+    if: always() && !(needs.e2e-scope.result == 'success' && needs.e2e-scope.outputs.mode == 'obsolete')
     needs: [e2e-scope, e2e-shards]
     runs-on: ubuntu-latest
+    outputs:
+      deploy_candidate: ${{ steps.deploy_candidate.outputs.eligible }}
     steps:
       - name: Require the complete E2E verdict for the selected scope
         env:
@@ -477,8 +492,26 @@ jobs:
             *) exit 1 ;;
           esac
 
+      # Do not acquire the DEV operation lock or load secrets for an obsolete SHA.
+      # The server-side exact-HEAD guard remains the final authority for races.
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Check validated SHA is still the latest main
+        id: deploy_candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          latest="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          [[ "$latest" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "OBSOLETE_MAIN: validated SHA $GITHUB_SHA superseded by $latest; DEV deployment skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy-dev:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.full-e2e.outputs.deploy_candidate == 'true'
     needs: [backend-verify, frontend-build, full-e2e]
     concurrency:
       group: dao-dev-operations
