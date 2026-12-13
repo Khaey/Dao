@@ -47,7 +47,7 @@ export type Relevance = 'usual' | 'verify' | 'conditional' | 'optional';
 export type SimRate = {
   code: string; measure: 'cost' | 'duration'; projectKind: SimKind; scope: string; variant: string;
   basis: 'm2' | 'unit' | 'share_bp' | 'project'; label: string; lotCodes: string[]; workCodes: string[]; position: number;
-  revision: number; min: number; max: number; sourceCode: string; sourceLocator: string; note?: string; verifiedAt: string | null;
+  revision: number; min: number; max: number; sourceCode: string; sourceLocator: string; note?: string; includedWorkCodes?: string[]; verifiedAt: string | null;
 };
 export type SimSource = { code: string; title: string; publisher: string; kind: string; uri: string | null; publishedOn: string | null; accessedOn: string; note?: string };
 export type SimCatalog = {
