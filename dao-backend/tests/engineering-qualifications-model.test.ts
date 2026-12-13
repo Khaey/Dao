@@ -57,4 +57,38 @@ test('engineering qualifications remain private and require an explicit admin re
     assert.equal((await db.query<{review_status:string}>('select review_status from public.engineering_qualifications where id=$1',[id])).rows[0].review_status,'declared');
     assert.deepEqual((await db.query('select action from public.engineering_qualification_events where qualification_id=$1 order by occurred_at,id',[id])).rows.map((r:any)=>r.action),['declared','verified','declared']);
   });
+  const client=randomUUID();
+  await db.query('insert into auth.users(id,email) values($1,$2)',[client,`${client}@example.invalid`]);
+  await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[client]);
+  const project=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
+  const otherProject=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
+  const lot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
+  const otherLot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
+  const propose=(user:string,request:string)=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Études structure',p_request_id=>$3,p_capabilities=>array['view_technical_scope'])",
+    [project,user,request]);
+  await as(outsider,async()=>assert.rejects(propose(owner,lot),{code:'42501'}));
+  const mandate=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
+  await as(owner,async()=>{
+    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[mandate])).rows.length,1);
+    assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0]?.allowed,false);
+    await db.query("select public.engineering_mandate_command('accept',$1)",[mandate]);
+    const allowed=(projectId:string,requestId:string,capability:string)=>db.query<{allowed:boolean}>(
+      'select dao_private.has_engineering_capability($1,$2,$3) as allowed',[projectId,requestId,capability]);
+    assert.equal((await allowed(project,lot,'view_technical_scope')).rows[0].allowed,true);
+    assert.equal((await allowed(project,otherLot,'view_technical_scope')).rows[0].allowed,false);
+    assert.equal((await allowed(otherProject,lot,'view_technical_scope')).rows[0].allowed,false);
+    assert.equal((await allowed(project,lot,'prepare_client_decision')).rows[0].allowed,false);
+    assert.equal((await db.query('select * from public.project_members where user_id=$1',[owner])).rows.length,0);
+    await assert.rejects(db.query("select public.engineering_mandate_command('accept',$1)",[mandate]),{code:'42501'});
+  });
+  await as(outsider,async()=>{
+    assert.equal((await db.query('select * from public.engineering_mandates')).rows.length,0);
+    await assert.rejects(db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]),{code:'42501'});
+  });
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]));
+  await as(owner,async()=>{
+    assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false);
+    assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_mandate_events where mandate_id=$1 order by occurred_at,id',[mandate])).rows.map(r=>r.action),['proposed','accepted','revoked']);
+  });
 });
