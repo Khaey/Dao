@@ -34,6 +34,25 @@ test('unapproved new table for tariff writer fails',()=>{
   assert.deepEqual(scanNewMigrations([file],()=>sql,map),[
     {file,table:'btp_price_parallel_engine',reason:'unreviewed canonical table creation'}]);
 });
+test('public price approval/revocation metadata require exact #629 architecture review',()=>{
+  const file='20261213055000_btp_public_canonical_projection_v1.sql';
+  const sql=`CREATE TABLE dao_private.btp_public_price_approvals(id uuid);
+    CREATE TABLE IF NOT EXISTS dao_private.btp_public_price_revocations(id uuid);`;
+  const blocked=scanNewMigrations([file],()=>sql,map);
+  assert.deepEqual(blocked.map(v=>v.table),
+    ['btp_public_price_approvals','btp_public_price_revocations']);
+  assert.ok(blocked.every(v=>v.reason==='unreviewed canonical table creation'));
+  // An unrelated #631 review cannot exempt both tables or any other migration.
+  const allowed={...map,approvedExceptions:[
+    {file,table:'btp_public_price_approvals',issue:629,reviewed:true},
+  ]};
+  assert.deepEqual(scanNewMigrations([file],()=>sql,allowed).map(v=>v.table),
+    ['btp_public_price_revocations']);
+  assert.deepEqual(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[
+    {file,table:'btp_public_price_approvals',issue:629,reviewed:true},
+    {file,table:'btp_public_price_revocations',issue:629,reviewed:true},
+  ]}),[]);
+});
 test('unapproved second takeoff engine or scope collection fails',()=>{
   const file='20261214020000_new_scope.sql';
   const result=scanNewMigrations([file],()=>`
