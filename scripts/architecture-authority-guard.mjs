@@ -3,6 +3,7 @@
 // Reject unreviewed new tables for existing DAO canonical concepts. New code
 // must reuse existing entity or update this manifest via architectural review.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
@@ -32,6 +33,13 @@ export function checkAuthorityMap(map) {
     throw Error('Canonical and public pricing tables are not guarded');
   return true;
 }
+// A reviewed exception applies only to the exact SQL blob inspected by the
+// architectural owner. Git SHA-1 blob IDs are content fingerprints, not
+// authentication or a substitute for the normal branch protections.
+export function gitSqlBlobSha(sql){
+  const payload=Buffer.from(sql,'utf8');
+  return createHash('sha1').update('blob '+payload.length+'\0').update(payload).digest('hex');
+}
 export function createdTables(sql){
   // Ignore SQL comments so a migration description is not treated as a writer.
   const source=sql.replace(/\/\*[\s\S]*?\*\//g,' ').replace(/--[^\n]*/g,' ');
@@ -48,15 +56,15 @@ export function scanNewMigrations(newFiles,reader,map){
       violations.push({file:filename,reason:'invalid migration name'});continue;
     }
     const sql=reader(filename);
+    const sqlBlob=gitSqlBlobSha(sql);
     for(const table of createdTables(sql))
       // allowedCanonicalNewTables describes the historical baseline ONLY.
-      // Recreating an existing canonical name in a NEW migration (DROP+CREATE
-      // or CREATE IF NOT EXISTS) may replace an authority just as dangerously
-      // as inventing a second name. Always require a reviewed exception.
+      // An exception is for one reviewed file *and its exact content*, not
+      // a reusable filename that can silently become another pricing ledger.
       if(map.protectedNewTablePrefixes.some(prefix=>table.startsWith(prefix)) &&
           !(map.approvedExceptions||[]).some(e=>e.file===filename &&
             e.table===table && Number.isSafeInteger(e.issue) && e.issue>0 &&
-            e.reviewed===true))
+            e.reviewed===true && e.gitBlob===sqlBlob))
         violations.push({file:filename,table,reason:'unreviewed canonical table creation'});
   }
   return violations;
