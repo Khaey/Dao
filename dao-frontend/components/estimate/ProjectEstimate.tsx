@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../lib/money';
 
 // #551 — Budget prévisionnel indicatif d'un chantier (Client propriétaire, Gestionnaire affecté, Admin).
 // Toute sélection de tarif et tout calcul sont faits en base ; l'écran n'additionne rien lui-même.
@@ -41,7 +42,7 @@ const COVERAGE: Record<string, { label: string; tone: 'success' | 'waiting' | 'r
 };
 const ORIGIN: Record<string, string> = { explicit: 'Ajouté ici', validated_takeoff: 'Métré validé', assistant_scope: 'Périmètre de l’assistant', work_item: 'Ouvrage du lot, sans métré validé' };
 
-const tnd = (minor: number | null | undefined) => minor == null ? '—' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(minor / 1000);
+const tnd = (minor: number | null | undefined) => minor == null ? '—' : formatMillimes(minor);
 const range = (min: number | null, max: number | null) => min == null || max == null ? 'Non calculable' : min === max ? tnd(min) : `${tnd(min)} – ${tnd(max)}`;
 const date = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const newKey = () => Math.random().toString(36).slice(2, 10);

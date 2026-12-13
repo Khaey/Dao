@@ -34,7 +34,7 @@ export function StarInput({ label, value, onChange, required = false, size = 28 
           <input type="radio" name={name} value={score} checked={value === score} onChange={() => onChange(score)} required={required && score === 1}
             className="peer sr-only" aria-label={`${score} sur 5${words[score] ? ` — ${words[score]}` : ''}`} />
           <Star aria-hidden="true" size={size} strokeWidth={1.5}
-            className={`transition peer-focus-visible:drop-shadow-[0_0_0_2px_rgba(15,118,110,0.6)] ${value != null && score <= value ? 'fill-amber-500 text-amber-500' : 'fill-transparent text-black/25 group-hover:text-amber-400'}`} />
+            className={`transition peer-focus-visible:drop-shadow-[0_0_0_2px_rgba(184,78,11,0.6)] ${value != null && score <= value ? 'fill-amber-500 text-amber-500' : 'fill-transparent text-black/25 group-hover:text-amber-400'}`} />
           <span aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-full ring-teal/60 peer-focus-visible:ring-2" />
         </label>)}
       </div>

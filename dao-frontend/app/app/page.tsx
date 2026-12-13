@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,7 +17,7 @@ import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/prese
 
 type Row = { id: string; status: string; project_type: string; surface_m2?: number | null; indicative_budget_millimes?: number | null; created_at: string; title?: string; lots?: number; client_id: string | null; initiator_id:string; project_origin:string; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null };
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
-const formatTnd = (value?: number | null) => value == null ? 'Budget à préciser' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value) / 1000);
+const formatTnd = (value?: number | null) => value == null ? 'Budget à préciser' : formatMillimes(Number(value));
 
 export default function Dashboard() {
   const [contractor, setContractor] = useState(false);
@@ -116,7 +117,7 @@ export default function Dashboard() {
     const current = done.indexOf(false);
     return ['Préparé', 'Publié', 'Offres', 'Artisan', 'Travaux'].map((label, index) => ({ label, state: done[index] ? 'done' : index === current ? 'current' : 'todo' }));
   };
-  const pillTone: Record<string, string> = { teal: 'bg-teal/10 text-teal', clay: 'bg-clay/15 text-[#9a4520]', neutral: 'bg-ink/[0.06] text-ink/75' };
+  const pillTone: Record<string, string> = { teal: 'bg-teal/10 text-teal', clay: 'bg-clay/15 text-clay', neutral: 'bg-ink/[0.06] text-ink/75' };
   const newProject = <Link href="/app/projects/new" className={`${secondaryAction} w-full sm:w-auto`}><Plus aria-hidden="true" size={17} />Nouveau chantier</Link>;
 
   if (!rows.length) return <section className="space-y-8">
@@ -145,7 +146,7 @@ export default function Dashboard() {
       {!offersReady ? <div aria-busy="true" className="mt-4 h-20 animate-pulse rounded-xl bg-black/[0.04]"><span className="sr-only">Chargement des actions…</span></div>
         : actionTodos.length === 0 ? <p className="mt-3 rounded-xl bg-sand/70 px-4 py-3 text-sm text-black/65">{waitingTodos.length ? 'Rien à faire de votre côté pour le moment.' : 'Rien à faire pour le moment.'} Vous serez prévenu dès qu’une offre arrive ou qu’une décision est prise.</p>
         : <ul className="mt-4 space-y-3">{(showAll ? actionTodos : actionTodos.slice(0, 5)).map(item => <li key={item.key} className="flex flex-col gap-3 rounded-xl bg-clay/[0.07] p-4 sm:flex-row sm:items-center">
-          <span aria-hidden="true" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#b4532a] sm:flex"><Inbox size={19} /></span>
+          <span aria-hidden="true" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-clay sm:flex"><Inbox size={19} /></span>
           <div className="min-w-0 flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="mt-0.5 break-words text-sm text-black/60">{item.detail}</p></div>
           <Link href={item.href} className={`${primaryAction} w-full shrink-0 sm:w-auto`}>{item.cta}<ArrowRight aria-hidden="true" size={16} /></Link>
         </li>)}</ul>}
@@ -172,7 +173,7 @@ export default function Dashboard() {
           <h3 className="mt-0.5 line-clamp-2 font-bold text-ink group-hover:text-teal">{row.title || 'Projet sans titre'}</h3>
           <div className="mt-1.5">{pill ? <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${pillTone[pill.tone]}`}>{pill.text}</span> : <StatusPill status={displayProjectStatus(row.status)} />}</div>
         </div>
-        <ol aria-label="Avancement du chantier" className="grid grid-cols-5 gap-1.5">{steps(row).map(step => <li key={step.label} className={`flex flex-col gap-1.5 text-[11px] font-semibold ${step.state === 'done' ? 'text-teal' : step.state === 'current' ? 'text-[#9a4520]' : 'text-black/50'}`}><span aria-hidden="true" className={`h-1.5 rounded-full ${step.state === 'done' ? 'bg-teal' : step.state === 'current' ? 'bg-clay' : 'bg-black/[0.08]'}`} />{step.label}<span className="sr-only">{step.state === 'done' ? ' : fait' : step.state === 'current' ? ' : en cours' : ' : à venir'}</span></li>)}</ol>
+        <ol aria-label="Avancement du chantier" className="grid grid-cols-5 gap-1.5">{steps(row).map(step => <li key={step.label} className={`flex flex-col gap-1.5 text-[11px] font-semibold ${step.state === 'done' ? 'text-teal' : step.state === 'current' ? 'text-clay' : 'text-black/50'}`}><span aria-hidden="true" className={`h-1.5 rounded-full ${step.state === 'done' ? 'bg-teal' : step.state === 'current' ? 'bg-clay' : 'bg-black/[0.08]'}`} />{step.label}<span className="sr-only">{step.state === 'done' ? ' : fait' : step.state === 'current' ? ' : en cours' : ' : à venir'}</span></li>)}</ol>
         <div className="flex items-center justify-between gap-3 border-t border-black/5 pt-3 md:border-0 md:pt-0"><span className="text-sm font-bold tabular-nums text-ink">{formatTnd(row.indicative_budget_millimes)}</span><ChevronRight aria-hidden="true" size={18} className="text-black/40 group-hover:text-teal" /></div>
       </Link></li>; })}</ul>
     </section>

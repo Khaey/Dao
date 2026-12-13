@@ -1,2 +1,2 @@
 @tailwind base; @tailwind components; @tailwind utilities;
-*{box-sizing:border-box} html{background:#f7f5ef} body{margin:0;background:#f7f5ef;color:#17202a;font-family:var(--font-inter),system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums} a{text-decoration:none;color:inherit} button,input,textarea,select{font:inherit} ::selection{background:rgba(15,118,110,.18)}
+*{box-sizing:border-box} html{background:#f2ece4} body{margin:0;background:#f2ece4;color:#101b1a;font-family:var(--font-outfit),system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums} a{text-decoration:none;color:inherit} button,input,textarea,select{font:inherit} ::selection{background:rgba(242,107,29,.22)}

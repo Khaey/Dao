@@ -1,4 +1,5 @@
 'use client';
+import { formatTndUnits } from '../../../../../lib/money';
 
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, Pencil } from 'lucide-react';
@@ -88,5 +89,5 @@ export function FormAlert({ children }: { children: React.ReactNode }) {
   return <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{children}</p>;
 }
 
-export const formatTnd = (value: string) => value.trim() === '' || !Number.isFinite(Number(value)) ? '' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value));
+export const formatTnd = (value: string) => value.trim() === '' || !Number.isFinite(Number(value)) ? '' : formatTndUnits(Number(value));
 export const formatDay = (value: string) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(`${value}T00:00:00`)) : '';

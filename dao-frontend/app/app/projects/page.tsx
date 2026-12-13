@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../lib/money';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,7 +18,7 @@ type ProjectRow = { id: string; title: string; project_type: string; surface_m2?
 /** One line per chantier (#356): readable project rows merged with the Artisan's active awards, deduplicated by id. */
 type Line = { id: string; title: string; project?: ProjectRow; award?: AwardedProject; offers?: ClientOffers; myOffers?: MyOfferState };
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
-const formatTnd = (value?: number | null) => value == null ? 'Non renseigné' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value) / 1000);
+const formatTnd = (value?: number | null) => value == null ? 'Non renseigné' : formatMillimes(Number(value));
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const lotsLabel = (count: number) => `${count} lot${count > 1 ? 's' : ''}`;
 const roleLabel = (role?: string) => role ? `Mon rôle : ${role === 'client' ? 'Client' : 'Artisan / Entreprise'}` : '';

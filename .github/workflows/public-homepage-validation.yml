@@ -15,6 +15,7 @@ on:
       - 'dao-backend/src/simulator/**'
       - 'dao-frontend/tests/public/**'
       - 'dao-frontend/components/ui/**'
+      - 'dao-frontend/lib/money.ts'
       - 'dao-frontend/playwright.public.config.ts'
       - '.github/workflows/public-homepage-validation.yml'
   pull_request:
@@ -28,6 +29,7 @@ on:
       - 'dao-backend/src/simulator/**'
       - 'dao-frontend/tests/public/**'
       - 'dao-frontend/components/ui/**'
+      - 'dao-frontend/lib/money.ts'
       - 'dao-frontend/playwright.public.config.ts'
       - '.github/workflows/public-homepage-validation.yml'
   workflow_dispatch:

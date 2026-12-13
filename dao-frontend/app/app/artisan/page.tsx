@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -48,7 +49,7 @@ const offerStatus: Record<string, { label: string; tone: 'neutral' | 'teal' | 'c
 
 function formatTnd(value: number | null) {
   if (value == null) return 'Budget non renseigné';
-  return new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value) / 1000);
+  return formatMillimes(Number(value));
 }
 function deadlineLabel(deadline: string | null) {
   if (!deadline) return { label: 'Ouvert', tone: 'bg-teal/10 text-teal' };

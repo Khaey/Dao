@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -68,7 +69,7 @@ export function useAwardedWork(enabled = true) {
   return state.userId===viewer.userId?state:emptyAwarded(viewer.userId);
 }
 
-const money = (value: number) => new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(value / 1000);
+const money = (value: number) => formatMillimes(value);
 
 /** « Mes chantiers attribués » — the Artisan's active awards grouped by chantier, with the useful next actions. */
 export function AwardedProjects({ projects, compact = false }: { projects: AwardedProject[]; compact?: boolean }) {
