@@ -71,7 +71,7 @@ export default function Login() {
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
         <header className="flex items-center justify-between gap-4">
           <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>
-            D.A.O<span className="text-clay" aria-hidden="true">.</span>
+            D.A.O<span className="text-vif" aria-hidden="true">.</span>
           </Link>
           <Link href="/" className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-ink/70 transition hover:bg-ink/5 hover:text-ink ${focus}`}>
             Retour à l’accueil <span aria-hidden="true">↗</span>
