@@ -58,7 +58,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await projectLink.click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}$`));
 
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter un lot' })).toHaveCount(0);
   await expect(page.getByLabel('Métier')).toHaveValue('');
@@ -80,7 +80,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await emptyDescriptionForm.getByLabel('Description du projet').fill('');
   await emptyDescriptionForm.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   const mainLotScope = page.getByLabel('Périmètre des travaux');
   await expect(mainLotScope).toHaveValue('');
   await expect(page.getByLabel('Métier')).toHaveValue('');
@@ -120,7 +120,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await afterLotForm.getByLabel('Budget indicatif du projet (TND)').fill('190000');
   await afterLotForm.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(mainLotRow).not.toContainText(laterTitle);
   await expect(mainLotRow).toContainText('Installation plomberie complète');
   await expect(mainLotRow.getByRole('cell').first()).toContainText('175');

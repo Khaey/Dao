@@ -63,7 +63,7 @@ export async function createDraftProject(
 }
 
 export async function createMainLot(page: Page, projectTitle: string, scope: string, lotTitle = projectTitle) {
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByLabel('Métier')).toHaveValue('');
   await expect(page.getByLabel('Intitulé du lot')).toHaveValue(projectTitle);
