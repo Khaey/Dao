@@ -37,8 +37,8 @@ test('project work items: paged read is backward compatible with the snapshot an
   assert.ifError(subs.error); const subLotId = subs.data.items[0].id as string;
 
   const command = (input: Record<string, unknown>, idem: string) => rpc('owner', 'project_work_item_command_v1', { p_action: 'add', p_input: input, p_idempotency_key: idem });
-  assert.ifError((await command({ requestId: lotA.data.id, items: works.data.slice(0, 3).map((w: any) => ({ workId: w.id })) }, 'wi619-a')).error);
-  assert.ifError((await command({ requestId: lotB.data.id, items: [{ subLotId, workId: works.data[0].id }, { subLotId, label: 'Ouvrage libre spécial' }] }, 'wi619-b')).error);
+  assert.ifError((await command({ requestId: lotA.data.id, items: works.data.slice(0, 3).map((w: any) => ({ workId: w.id })) }, 'wi619-paged-add-a')).error);
+  assert.ifError((await command({ requestId: lotB.data.id, items: [{ subLotId, workId: works.data[0].id }, { subLotId, label: 'Ouvrage libre spécial' }] }, 'wi619-paged-add-b')).error);
 
   // Référence : l'instantané historique, inchangé.
   const snapshot = await rpc('owner', 'project_work_items_snapshot_v1', { p_project_id: projectId }); assert.ifError(snapshot.error);
