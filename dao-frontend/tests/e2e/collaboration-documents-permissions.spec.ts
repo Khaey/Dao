@@ -1,17 +1,17 @@
 import { test, expect } from './support/fixtures';
-import { login } from './support/flow';
+import { login, openProjectTab } from './support/flow';
 import { acceptWithLogin, actorCommand, adminRows, approveDocument, createCollaborative, signOut } from './support/collaboration';
 
 test('Documents partagés et coordonnées privées : autorisation explicite puis retrait du membre', async ({ page, e2eClient, e2eArtisan }, info) => {
   test.skip(!e2eClient || !e2eArtisan, 'Disposable E2E credentials are not available');
   await login(page, e2eClient!);
   const project = await createCollaborative(page, info, false, e2eArtisan!.email);
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await page.getByLabel('Adresse exacte').fill('Adresse confidentielle E2E collaboration');
   await page.locator('form').filter({ has: page.getByLabel('Adresse exacte') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Coordonnées privées enregistrées.');
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await openProjectTab(page, 'Documents');
   await page.getByLabel('Ajouter un document').setInputFiles({ name: 'owner-only-collab.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%Collaboration private\n') });
   await expect(page.getByTestId('project-document-row').filter({ hasText: 'owner-only-collab.pdf' })).toContainText('Moi uniquement');
   await page.getByLabel('Partage du nouveau document').selectOption('project_members');
@@ -26,14 +26,14 @@ test('Documents partagés et coordonnées privées : autorisation explicite puis
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await expect(page.getByLabel('Adresse exacte')).toHaveCount(0);
   await expect(page.getByText('Vous n’avez pas accès aux coordonnées privées de ce chantier.')).toBeVisible();
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await openProjectTab(page, 'Documents');
   await expect(page.getByTestId('project-document-row')).toHaveCount(0);
   // Shared documents retain quarantine until the existing control approves them.
   expect((await actorCommand(page, e2eArtisan!, '/api/documents/project/download', { document_id: shared!.id })).status()).toBe(403);
   await approveDocument(shared!.id);
   await approveDocument(privateDocument!.id);
   await page.reload();
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await openProjectTab(page, 'Documents');
   await expect(page.getByTestId('project-document-row').filter({ hasText: 'shared-collab.pdf' })).toBeVisible();
   await expect(page.getByText('owner-only-collab.pdf', { exact: true })).toHaveCount(0);
   expect((await actorCommand(page, e2eArtisan!, '/api/documents/project/download', { document_id: shared!.id })).status()).toBe(200);

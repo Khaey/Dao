@@ -261,6 +261,13 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 - **Aucune extension de droits** (PILOT 14 S1) : lecture de l'arbre = Client propriétaire, gestionnaire affecté, Admin ; écriture de l'arbre = Client propriétaire et gestionnaire affecté ; classement des ouvrages = Client propriétaire seul. L'Artisan ne lit jamais l'arbre : il voit les noms figés dans les ouvrages de la version publiée qu'il lit déjà.
 - Lecture : `project_locations_v1` (un niveau, cumul de sous-arbre en une passe), `project_location_history_v1`, commandes `project_location_command_v1` ; `project_work_items_page_v1` accepte la clé facultative `locationId` (rétrocompatible).
 
+## 12 octies. Chantier en six entrées (#619 C1)
+
+- Décision d'Ahmed (10/12/2026) : la fiche chantier s'ouvre sur six entrées, une question chacune : **Aujourd'hui, Décisions, Travaux, Planning, Budget, Preuves**. **Équipe, Documents, Historique et Consultation** (ex-onglet « DAO ») sont dans le menu secondaire « Plus ». Aucun objet technique supprimé.
+- **Budget est accessible avant attribution** (montants indicatifs, sans engagement ni paiement).
+- Les anciens liens `?tab=` restent valides : `overview`→Aujourd'hui, `lots`→Travaux, `tracking`→Planning, `dao`→Consultation, `team`, `documents`, `history` inchangés. Table et tests dans `dao-backend/src/project-journey/navigation.ts`.
+- Le carnet de chantier (déclaré, avec justificatifs) vit dans **Preuves**. La boîte Décisions complète (C3), la vue Aujourd'hui en cartes (C2) et les niveaux de preuve (C4) suivent dans des PR isolées.
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Signature électronique : fournisseur, niveau de signature, preuves, revue juridique tunisienne (#383).

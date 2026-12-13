@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 import { actorCommand, adminRows } from './support/collaboration';
 import { recordE2EValue } from './support/state';
 
@@ -37,7 +37,7 @@ test('Back-office : prise en charge, nouvelle version et sous-lots visibles côt
  await reviewer.getByRole('button',{name:'Modifier le dossier'}).click();
  await expect(reviewer.getByLabel('Titre',{exact:true})).toHaveValue(project.title);
  await reviewer.getByLabel('Titre',{exact:true}).fill(project.title+' staff');await reviewer.getByLabel('Périmètre du lot',{exact:true}).fill('Périmètre staff corrigé');await reviewer.getByRole('button',{name:'Ajouter un sous-lot'}).click();await reviewer.getByLabel('Titre du sous-lot',{exact:true}).fill('Réseaux techniques');await reviewer.getByLabel('Périmètre du sous-lot',{exact:true}).fill('Passage et essais des réseaux');await reviewer.getByLabel('Budget du sous-lot (TND)').fill('100.001');await reviewer.getByRole('button',{name:'Enregistrer une nouvelle version'}).click();await expect(reviewer.getByRole('status')).toContainText('Nouvelle version créée');await reviewer.getByRole('button',{name:'Approuver',exact:true}).click();await expect(reviewer.getByRole('status')).toContainText('Dossier approuvé');
- await page.goto(`/app/projects/${project.projectId}`);await page.getByRole('button',{name:'Historique',exact:true}).click();await expect(page.getByRole('heading',{name:'Modifications et revues DAO'})).toBeVisible();const version=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Version 2'})}).first();await version.locator('summary').click();await expect(version.getByText('Passage et essais des réseaux',{exact:true})).toBeVisible();await expect(version.getByText(/100,001\s*TND/)).toBeVisible();expect((await adminRows('project_versions',`project_id=eq.${project.projectId}&version_no=eq.1&select=title`))[0].title).toBe(project.title);
+ await page.goto(`/app/projects/${project.projectId}`);await openProjectTab(page, 'Historique');await expect(page.getByRole('heading',{name:'Modifications et revues DAO'})).toBeVisible();const version=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Version 2'})}).first();await version.locator('summary').click();await expect(version.getByText('Passage et essais des réseaux',{exact:true})).toBeVisible();await expect(version.getByText(/100,001\s*TND/)).toBeVisible();expect((await adminRows('project_versions',`project_id=eq.${project.projectId}&version_no=eq.1&select=title`))[0].title).toBe(project.title);
  await expect(reviewer.getByRole('button',{name:'Modifier le dossier'})).toHaveCount(0);
  await reviewer.goto(`/app/dao/history?project_id=${project.projectId}`);
  await reviewer.getByText('Filtres du dossier',{exact:true}).click();
@@ -53,7 +53,7 @@ test('Back-office : prise en charge, nouvelle version et sous-lots visibles côt
  await reviewer.getByRole('link').filter({has:reviewer.getByRole('heading',{name:project.title+' staff',exact:true})}).click();
  await reviewer.getByRole('link',{name:'Ouvrir le chantier complet',exact:true}).click();
  await expect(reviewer.getByRole('heading',{name:project.title+' staff',exact:true})).toBeVisible();
- await expect(reviewer.getByRole('button',{name:'Documents',exact:true})).toBeVisible();
+ await reviewer.getByRole('button',{name:/^Plus/}).click();await expect(reviewer.getByRole('menuitem',{name:/^Documents/})).toBeVisible();await reviewer.keyboard.press('Escape');
  await reviewer.goto(`/app/dao/publications/new?project_id=${project.projectId}`);await reviewer.getByRole('button',{name:'Publier le DAO'}).click();await expect(reviewer).toHaveURL(/\/app\/publications\//);recordE2EValue(info,'publications',reviewer.url().split('/').pop()!);await expect(reviewer.getByText('Passage et essais des réseaux',{exact:true})).toBeVisible();
  await expect(reviewer.getByText('Public',{exact:true})).toBeVisible();
  await expect(reviewer.getByText('Publié',{exact:true})).toBeVisible();
