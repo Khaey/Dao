@@ -78,6 +78,24 @@ test('simulator: construction costs come only from verified rates, per poste and
   assert.ok(report.checks.some(c => c.title === 'Autorisation de bâtir'));
 });
 
+test('#629 T5a canonical project benchmark does not silently price unrelated works', () => {
+  const b = R({ code:'canonical.fake.for.unit.test', variant:'standard',
+    min:800_000,max:900_000,includedWorkCodes:['btp_work_masonry'] });
+  const result = simulate({...catalog,rates:[b]},validateAnswers({
+    kind:'construction', model:'r1', stage:'land', sizes:{surface:180}, tier:'standard'
+  }));
+  assert.equal(result.cost.status,'partial');
+  assert.equal(result.cost.lines.length,1);
+  assert.equal(result.cost.lines[0].min,144_000_000);
+  assert.ok(result.cost.unpriced.some(w=>w.code==='btp_work_electrical_network'));
+  assert.ok(!result.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+  const unknown = simulate({...catalog,rates:[{...b,includedWorkCodes:undefined}]},validateAnswers({
+    kind:'construction', model:'r1', stage:'land', sizes:{surface:180}, tier:'standard'
+  }));
+  assert.equal(unknown.cost.status,'partial');
+  assert.ok(unknown.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+});
+
 test('simulator: no verified rate means no invented figure', () => {
   const empty = { ...catalog, rates: [] };
   const report = simulate(empty, validateAnswers({ kind: 'construction', model: 'single_storey', sizes: { surface: 150 } }));
