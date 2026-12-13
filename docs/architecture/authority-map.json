@@ -201,7 +201,22 @@
     "site_work_situations",
     "project_plan_results"
   ],
-  "approvedExceptions": [],
+  "approvedExceptions": [
+    {
+      "file": "20261213055000_btp_public_canonical_projection_v1.sql",
+      "table": "btp_public_price_approvals",
+      "issue": 629,
+      "reviewed": true,
+      "gitBlob": "a3aa336b4542a44bc8ac03fa1a9b4bbc885be826"
+    },
+    {
+      "file": "20261213055000_btp_public_canonical_projection_v1.sql",
+      "table": "btp_public_price_revocations",
+      "issue": 629,
+      "reviewed": true,
+      "gitBlob": "a3aa336b4542a44bc8ac03fa1a9b4bbc885be826"
+    }
+  ],
   "protectedRuntimePrefixes": [
     "dao-backend/src/simulator/",
     "dao-backend/src/btp-estimate/",
@@ -246,5 +261,5 @@
       "reviewed": true
     }
   ],
-  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics. #614 nature-evidence.ts merged with independent PILOT 14 review (PR #640), shared catalog applicability helper; no independent quantity/price writer. #629: btp_public_price* approval/revocation metadata tables also require exact migration/table/issue exception after independent review; they are not an automatic secondary tariff ledger."
+  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics. #614 nature-evidence.ts merged with independent PILOT 14 review (PR #640), shared catalog applicability helper; no independent quantity/price writer. #629: btp_public_price* approval/revocation metadata tables also require exact migration/table/issue exception after independent review; they are not an automatic secondary tariff ledger. #631 BIS 1 targeted T5a review on PR #643 HEAD 3cd7035fd987aaabdbffa57c5d7929a513cda98e: two dao_private metadata tables only (no amount/source ledger), RLS enabled, revoked anon/auth grants, append-only approval/revocation keyed to canonical item/revision, independent approval by distinct recordedBy, fail-closed public projection. Exceptions pinned to exact Git SQL blob a3aa336b4542a44bc8ac03fa1a9b4bbc885be826; any SQL edit requires re-review. #629 owner BIS 4 retains business implementation, T8/T9 reviewer and tests, migration ledger and postdeploy proof."
 }
