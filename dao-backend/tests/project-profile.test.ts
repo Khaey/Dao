@@ -14,7 +14,7 @@ test('project profile contract: closed codes, French labels, same lists as the d
   assert.equal(projectUsageLabel('castle'), 'Non précisé');
   assert.ok(isProjectUsage('health') && !isProjectUsage('house') && !isProjectUsage(null));
   assert.ok(isProjectScale('building') && !isProjectScale('huge'));
-  const migration = readFileSync(new URL('../../supabase/migrations/20261213041500_project_usage_scale_v1.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../../supabase/migrations/20261213161500_project_usage_scale_v1.sql', import.meta.url), 'utf8');
   const sqlList = (pattern: RegExp) => [...migration.match(pattern)![1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
   assert.deepEqual(sqlList(/usage_code in \(([^)]*)\)/), PROJECT_USAGES.map(u => u.code));
   assert.deepEqual(sqlList(/scale_code in \(([^)]*)\)/), PROJECT_SCALES.map(s => s.code));
@@ -22,7 +22,9 @@ test('project profile contract: closed codes, French labels, same lists as the d
 
 test('project profile: simulator answers give a housing profile without inventing anything else', () => {
   assert.deepEqual(simulatorProfile({ kind: 'construction' }), { usageCode: 'housing_individual', scaleCode: 'dwelling' });
-  assert.deepEqual(simulatorProfile({ kind: 'renovation', dwelling: 'apartment', rooms: ['bathroom'] }), { usageCode: 'housing_collective', scaleCode: 'small_works' });
+  assert.deepEqual(simulatorProfile({ kind: 'renovation', dwelling: 'apartment', rooms: ['bathroom'] }), { usageCode: 'unspecified', scaleCode: 'small_works' });
+  // « Appartement » n'atteste pas un immeuble collectif : jamais d'inférence automatique (#614).
+  assert.equal(simulatorProfile({ kind: 'renovation', dwelling: 'apartment', rooms: ['whole'] }).usageCode, 'unspecified');
   assert.deepEqual(simulatorProfile({ kind: 'renovation', dwelling: 'house', rooms: ['whole'] }), { usageCode: 'housing_individual', scaleCode: 'dwelling' });
   assert.deepEqual(simulatorProfile({ kind: 'renovation', dwelling: null, rooms: [] }), { usageCode: 'unspecified', scaleCode: 'unspecified' });
 });

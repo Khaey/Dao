@@ -2,7 +2,7 @@
  * #619 S2 — Contrat unique des usages et échelles d'un chantier (partagé avec les gabarits #614, S4).
  *
  * Codes stables, en ajout seulement (jamais renommés ni supprimés) ; les libellés FR peuvent évoluer.
- * Les mêmes listes sont contrôlées en base (migration 20261213041500_project_usage_scale_v1).
+ * Les mêmes listes sont contrôlées en base (migration 20261213161500_project_usage_scale_v1).
  * L'usage et l'échelle ne présélectionnent aucun ouvrage, n'induisent ni quantité, ni prix, ni durée,
  * ne masquent aucune capacité et ne changent aucun droit. La correspondance avec `GuidedUsage`
  * (#578) appartient à #614 et n'est pas définie ici.
@@ -48,13 +48,15 @@ export function projectScaleLabel(code: unknown) {
 }
 
 /**
- * Profil déduit des réponses du simulateur public, qui ne traite que le logement : construction ou
- * rénovation de maison → logement individuel, appartement → logement collectif ; rénovation de pièces
- * isolées → petite intervention, sinon logement. Modifiable par le Client avant publication.
+ * Profil déduit des réponses du simulateur public. Le simulateur décrit un logement, pas la catégorie
+ * du bâtiment : seule la construction d'une maison ou la rénovation d'une maison individuelle prouvent un
+ * logement individuel. « Appartement » ne prouve PAS un immeuble collectif (logement unique dans un
+ * bâtiment, etc.) : l'usage reste « non précisé » jusqu'à confirmation explicite du Client (accord #614).
+ * Échelle : pièces isolées → petite intervention, logement entier ou construction → logement.
  */
 export function simulatorProfile(answers: { kind: 'construction' | 'renovation'; dwelling?: 'house' | 'apartment' | null; rooms?: readonly string[] }): ProjectProfile {
   if (answers.kind === 'construction') return { usageCode: 'housing_individual', scaleCode: 'dwelling' };
-  const usageCode: ProjectUsage = answers.dwelling === 'apartment' ? 'housing_collective' : answers.dwelling === 'house' ? 'housing_individual' : 'unspecified';
+  const usageCode: ProjectUsage = answers.dwelling === 'house' ? 'housing_individual' : 'unspecified';
   const rooms = answers.rooms ?? [];
   const scaleCode: ProjectScale = rooms.length === 0 ? 'unspecified' : rooms.includes('whole') ? 'dwelling' : 'small_works';
   return { usageCode, scaleCode };

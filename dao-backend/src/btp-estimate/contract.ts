@@ -38,7 +38,12 @@ export type MinorRange = { htMinMinor: number | null; htMaxMinor: number | null;
 export type EstimateLine = {
   workId: string; workCode?: string; workLabel?: string; unitCode?: string;
   lotId?: string; lotCode?: string; lotLabel?: string; subLotId?: string; subLotLabel?: string;
-  scopeKey: string; origin: 'explicit' | 'validated_takeoff' | 'assistant_scope'; status: LineStatus;
+  // #577/#629: this is the chantier occurrence, distinct from catalog workId.
+  workItemId?: string | null; requestId?: string | null; requestTitle?: string | null;
+  projectSubLotId?: string | null; projectSubLotTitle?: string | null;
+  projectSubLotOrdinal?: number | null; lotOrder?: number | null;
+  itemLabel?: string | null; unlinked?: boolean;
+  scopeKey: string; origin: 'explicit' | 'validated_takeoff' | 'assistant_scope' | 'work_item'; status: LineStatus;
   quantity: { value: string; unit: string } | null;
   quantitySource: { kind: 'declared'; reference: string } | { kind: 'takeoff'; takeoffId: string; revision: number | null } | { kind: 'none' };
   candidates: PriceCandidate[]; totals: MinorRange; missing: string[]; warnings: string[]; formula: string;
@@ -49,9 +54,9 @@ export type EstimateResult = {
   governorateId: string | null; governorate: string | null; catalogVersion: { id: string; code: string }; takeoffEngineAvailable: boolean;
   coverage: { status: CoverageStatus; totalLines: number; pricedLines: number; completeLines: number; missingLines: number };
   totals: MinorRange & { scope: 'complete' | 'priced_lines_only' | 'none'; linesWithoutHt: number; linesWithoutTtc: number };
-  byLot: Array<MinorRange & { lotId: string; lotCode: string; lotLabel: string; totalLines: number; pricedLines: number }>;
+  byLot: Array<MinorRange & { lotId: string | null; requestId?: string | null; lotCode: string | null; lotLabel: string; totalLines: number; pricedLines: number }>;
   lines: EstimateLine[];
-  missing: Array<{ workId: string; workLabel?: string; unitCode?: string; scopeKey: string; codes: string[] }>;
+  missing: Array<{ workId: string; workItemId?: string | null; workLabel?: string; unitCode?: string; scopeKey: string; codes: string[] }>;
   warnings: string[];
   rules: { version: string; selection: string[]; rounding: string; tax: string; freshness: string };
 };

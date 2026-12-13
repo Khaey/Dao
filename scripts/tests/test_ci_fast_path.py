@@ -102,6 +102,27 @@ class VisualAndDocsTests(unittest.TestCase):
         self.assertEqual(fast.classify_changes([("M", path)], old, new.replace("color:", "display:")), "full")
         self.assertEqual(fast.classify_changes([("M", path)], old, new.replace("#222222", "url(http://example)")), "full")
 
+    def test_grouped_cosmetic_and_docs(self):
+        a = "dao-frontend/app/app/client/page.tsx"
+        b = "dao-frontend/components/Card.tsx"
+        c = "dao-frontend/app/globals.css"
+        files = {
+            a: ('<div className="bg-white">A</div>', '<div className="bg-sand">A</div>'),
+            b: ('<div className="rounded-sm">B</div>', '<div className="rounded-lg">B</div>'),
+            c: ("p {\n  color: #111;\n}", "p {\n  color: #222;\n}"),
+        }
+        paths = [("M", a), ("M", b), ("M", c), ("A", "docs/visual.md")]
+        self.assertTrue(fast.grouped_cosmetic(paths, files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", "dao-backend/src/auth.ts")], files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", "dao-frontend/tests/e2e/a.ts")], files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", ".github/workflows/ci.yml")], files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", a)], files))
+        self.assertFalse(fast.grouped_cosmetic(paths, {a: files[a], b: files[b]}))
+        self.assertFalse(fast.grouped_cosmetic(paths, {**files, b: (files[b][0], '<div className="hidden">B</div>')}))
+        self.assertFalse(fast.grouped_cosmetic(paths, {**files, a: (files[a][0], '<div className="bg-sand" onClick={submit}>A</div>')}))
+        self.assertFalse(fast.grouped_cosmetic([("A", a)], files))
+        self.assertFalse(fast.grouped_cosmetic([("M", "docs/visual.md")], files))
+
     def test_sql_cleanup_compatibility(self):
         self.assertEqual(fast.classify_changes([("A", PATH), ("M", CONTRACT)], "", "", OLD, NEW, {PATH: SQL}), "sql_cleanup")
 

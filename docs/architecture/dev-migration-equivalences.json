@@ -1,0 +1,1485 @@
+{
+  "schemaVersion": 1,
+  "publicCostPolicy": "t1_duration_only",
+  "baselineCommit": "067556a2d30bbe3a084cb44a349e4a553b95cfa0",
+  "supabaseProjectRef": "nmbpjdltirotoifwuzat",
+  "sourceIssue": 555,
+  "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
+  "expectedGitCount": 129,
+  "expectedDevCount": 141,
+  "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
+  "entries": [
+    {
+      "file": "20260920171021_core.sql",
+      "gitBlob": "99a9763e24b7d1e2d801abd1a1aa1f1329640ece",
+      "dev": [
+        {
+          "version": "20260920171021",
+          "name": "dao_core"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260920171039_rls.sql",
+      "gitBlob": "cd0bdd0eafe9f8fa0b921abe8b2137b3c1104ccb",
+      "dev": [
+        {
+          "version": "20260920171039",
+          "name": "dao_rls"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260920171048_storage.sql",
+      "gitBlob": "8aa76d8d5bc3bd79079086390397879efaf782ce",
+      "dev": [
+        {
+          "version": "20260920171048",
+          "name": "dao_storage"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260920171056_integrity.sql",
+      "gitBlob": "f997cad0b093bfb4e5b0e2ebc25bfc5544db95b7",
+      "dev": [
+        {
+          "version": "20260920171056",
+          "name": "dao_integrity"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260920172706_dao_security_hardening_rls_auto_enable.sql",
+      "gitBlob": "23cd25cfcfc6c60772583500a8f784c207f39daa",
+      "dev": [
+        {
+          "version": "20260920172706",
+          "name": "dao_security_hardening_rls_auto_enable"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921010858_backend_commands.sql",
+      "gitBlob": "df38d22a95cd6e02747ec6e8b74059aada083187",
+      "dev": [
+        {
+          "version": "20260921010858",
+          "name": "dao_backend_commands"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921013047_secure_award_and_bid_documents.sql",
+      "gitBlob": "012584cc7017393208b7e3b62cbb5fd1f8332a7f",
+      "dev": [
+        {
+          "version": "20260921013047",
+          "name": "dao_secure_award_and_bid_documents"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921013710_secure_award_and_bid_documents_v2.sql",
+      "gitBlob": "012584cc7017393208b7e3b62cbb5fd1f8332a7f",
+      "dev": [
+        {
+          "version": "20260921013710",
+          "name": "dao_secure_award_and_bid_documents_v2"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921084730_submit_bid_version.sql",
+      "gitBlob": "54c2901f9fafb85eb27c182ae2a20d0909653759",
+      "dev": [
+        {
+          "version": "20260921084730",
+          "name": "dao_submit_bid_version"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921091400_public_rpc_facades.sql",
+      "gitBlob": "5134b2db8215389e17cad062bae0c8e2f220c1b2",
+      "dev": [
+        {
+          "version": "20260921091400",
+          "name": "dao_public_rpc_facades"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921094726_project_commands.sql",
+      "gitBlob": "ab86126846f7f7aee3cc057d96618f79bc9d82f1",
+      "dev": [
+        {
+          "version": "20260921094726",
+          "name": "dao_project_commands"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921094727_project_command_facades.sql",
+      "gitBlob": "6470645e1d28b2925f61fe80cdd2dc987768973a",
+      "dev": [
+        {
+          "version": "20260921094727",
+          "name": "dao_project_command_facades"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260921094728_submit_bid_actor_resolution.sql",
+      "gitBlob": "245023a01c5b7048072ee3136bb35d05db410dd2",
+      "dev": [
+        {
+          "version": "20260921094728",
+          "name": "dao_submit_bid_actor_resolution"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922133633_request_lifecycle_commands.sql",
+      "gitBlob": "a68a06859baa2627c199eec26c97ccb1c3e87998",
+      "dev": [
+        {
+          "version": "20260922133633",
+          "name": "dao_request_lifecycle_commands"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922142354_publication_workflow.sql",
+      "gitBlob": "9ba98259c3400b48e7d6f9aa308fe7696473e785",
+      "dev": [
+        {
+          "version": "20260922142354",
+          "name": "202609220003_publication_workflow"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922142355_review_status_progression.sql",
+      "gitBlob": "933710505c1b849aad00b9b41642677d9664d84e",
+      "dev": [
+        {
+          "version": "20260922142355",
+          "name": "202609220004_review_status_progression"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922160410_project_draft_metadata.sql",
+      "gitBlob": "5914a4673bf891113345a119169941e64cd74e41",
+      "dev": [
+        {
+          "version": "20260922160410",
+          "name": "project_draft_metadata"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922192016_bid_lifecycle_commands.sql",
+      "gitBlob": "278dc66c2f7f860037315fdf932b59d8444c6742",
+      "dev": [
+        {
+          "version": "20260922192016",
+          "name": "202609220005_bid_lifecycle_commands"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922192148_bid_rpc_hardening.sql",
+      "gitBlob": "b2269a563154fbbfc30eaa97601461b3475022b3",
+      "dev": [
+        {
+          "version": "20260922192148",
+          "name": "202609220006_bid_rpc_hardening"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260922202247_priority1_client_workflow.sql",
+      "gitBlob": "579721f1144c184145d96a31c4662c8dc766bd6c",
+      "dev": [
+        {
+          "version": "20260922202247",
+          "name": "priority1_client_workflow"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260926092748_enforce_draft_withdrawal_and_approved_publication.sql",
+      "gitBlob": "b372a045a8e1395537a293cbd20de6f4ce0de645",
+      "dev": [
+        {
+          "version": "20260926092748",
+          "name": "enforce_draft_withdrawal_and_approved_publication"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260927102942_reconcile_dao_function_definitions.sql",
+      "gitBlob": "ff04c90585b60525ccac2fd89407bfd705bad19e",
+      "dev": [
+        {
+          "version": "20260927102942",
+          "name": "reconcile_dao_function_definitions"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260930084047_registration_account_type.sql",
+      "gitBlob": "d2ca4a8b799d031ba11fbee9fa667cc3175236ff",
+      "dev": [
+        {
+          "version": "20260930084047",
+          "name": "registration_account_type"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260930163650_project_collaboration.sql",
+      "gitBlob": "4fab8aa20ab55c6938e209b1a99e74a9ec14eaa7",
+      "dev": [
+        {
+          "version": "20260930163650",
+          "name": "project_collaboration"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20260930165307_project_collaboration_commands.sql",
+      "gitBlob": "e9a7e41e3e1565dccdcb4f7309e7e8066430dfc5",
+      "dev": [
+        {
+          "version": "20260930165307",
+          "name": "project_collaboration_commands"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261003015740_invitation_guided_registration.sql",
+      "gitBlob": "b1b379594166c99a1df5be315f7cbbb94a670b12",
+      "dev": [
+        {
+          "version": "20261003015740",
+          "name": "invitation_guided_registration"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261003030134_existing_team_primary_lots.sql",
+      "gitBlob": "56e4137be75aec846ef37ccb6f29ca8e952a9249",
+      "dev": [
+        {
+          "version": "20261003030134",
+          "name": "existing_team_primary_lots"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261004120000_offer_award_flow.sql",
+      "gitBlob": "20a9842b63313368a095d067f4b9c41dd6fdd069",
+      "dev": [
+        {
+          "version": "20261004120000",
+          "name": "offer_award_flow"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261006203956_award_closure_reassignment.sql",
+      "gitBlob": "a946d739e047406685cf913c346f34661fe4e8b8",
+      "dev": [
+        {
+          "version": "20261006203956",
+          "name": "award_closure_reassignment"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261007182403_backoffice_v2.sql",
+      "gitBlob": "774a0179dfa20b178b15e8bdbea256470ed2d687",
+      "dev": [
+        {
+          "version": "20261007182403",
+          "name": "backoffice_v2"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261009103053_artisan_workflows_v2.sql",
+      "gitBlob": "7278a4f31e64520beaa17c36b013527e9fe771e4",
+      "dev": [
+        {
+          "version": "20261009103053",
+          "name": "artisan_workflows_v2"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261009180000_professional_profile.sql",
+      "gitBlob": "0557b7cf4957bfd4cb31cfab4f2a48ec2701e68f",
+      "dev": [
+        {
+          "version": "20261009180000",
+          "name": "professional_profile"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261012220000_project_messaging_v1.sql",
+      "gitBlob": "936dec985ac6687bc139eddbc466a0de9821d2d8",
+      "dev": [
+        {
+          "version": "20261012235451",
+          "name": "project_messaging_v1"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261013014522_contract_v1_foundation.sql",
+      "gitBlob": "f6e6dd5a76034d8de816e895f9fcdac877fe0122",
+      "dev": [
+        {
+          "version": "20261013115251",
+          "name": "contract_v1_foundation"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261013211500_contract_v1_acceptance.sql",
+      "gitBlob": "ac3e87179261700dd104837fd2646ff0f45c7152",
+      "dev": [
+        {
+          "version": "20261017175839",
+          "name": "dao_contract_v1_acceptance"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261014183000_professional_phone_normalization.sql",
+      "gitBlob": "cb866718278df7cf7f68f54e5a80f8e6e88f492c",
+      "dev": [
+        {
+          "version": "20261017175859",
+          "name": "dao_professional_phone_normalization"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261014194000_artisan_project_permissions.sql",
+      "gitBlob": "cccebcc0c5499dda388f5e95c71e73796473c21d",
+      "dev": [
+        {
+          "version": "20261017175901",
+          "name": "dao_artisan_project_permissions"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261014230755_contract_v1_non_binding_amendments.sql",
+      "gitBlob": "6ea58b3f912425127d605e90d63c9ba11b085550",
+      "dev": [
+        {
+          "version": "20261017175923",
+          "name": "dao_contract_v1_non_binding_amendments"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261015010000_dao_review_dates_required.sql",
+      "gitBlob": "4c79387f7aa4ecfb2cfc5ab09bad712b53bb9a5e",
+      "dev": [
+        {
+          "version": "20261015010528",
+          "name": "dao_review_dates_required"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261017140000_professional_directory_marketplace.sql",
+      "gitBlob": "523d990d608dbd5dbe357c69784ced39e89f46cc",
+      "dev": [
+        {
+          "version": "20261017175925",
+          "name": "dao_professional_directory_marketplace"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261017190000_contractor_reviews.sql",
+      "gitBlob": "e4e4a3a37b713e4193dfd395c5633696518a558a",
+      "dev": [
+        {
+          "version": "20261017175946",
+          "name": "dao_contractor_reviews_verified"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261018000000_contractor_reviews_followups.sql",
+      "gitBlob": "713ce316d03e8a08dfa2576517ea3d1af4803b53",
+      "dev": [
+        {
+          "version": "20261018000806",
+          "name": "contractor_reviews_followups"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261018020000_professional_owner_preview.sql",
+      "gitBlob": "cedcf7c6c77b4fba27ef1fd7d710e8bc3f5b9be5",
+      "dev": [
+        {
+          "version": "20261018014642",
+          "name": "professional_owner_preview"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261018030000_professional_published_edits.sql",
+      "gitBlob": "9cf17f7035eb97f59c30c67e195eb073358b46ed",
+      "dev": [
+        {
+          "version": "20261018032945",
+          "name": "professional_published_edits"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261018040000_internal_notifications_s1.sql",
+      "gitBlob": "f8ef134c7c835c4b5812b207cb46a3d81f1c205c",
+      "dev": [
+        {
+          "version": "20261018030634",
+          "name": "internal_notifications_s1"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261018050000_review_report_cap.sql",
+      "gitBlob": "875b31e0ade2ffd33701099599976e347c5c3219",
+      "dev": [
+        {
+          "version": "20261105005937",
+          "name": "review_report_cap_20261018050000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261018060000_oce_sync_mapping.sql",
+      "gitBlob": "ff065017ed161c4d694ca3bb78410979d6c5dac5",
+      "dev": [
+        {
+          "version": "20261018060000",
+          "name": "oce_sync_mapping"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261018070000_notification_preferences_s2.sql",
+      "gitBlob": "a59130db0882d59373b56781395c6478f0606f1e",
+      "dev": [
+        {
+          "version": "20261018070000",
+          "name": "notification_preferences_s2"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261018071000_invitation_expiry_reminders_s2.sql",
+      "gitBlob": "aa5b0347bed651bfaae2b320a64c22776f40735f",
+      "dev": [
+        {
+          "version": "20261018071000",
+          "name": "invitation_expiry_reminders_s2"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261018072000_notification_listing_s2.sql",
+      "gitBlob": "0d3a11cf11ba4baa9f809e586873a0eb304d2c57",
+      "dev": [
+        {
+          "version": "20261018072000",
+          "name": "notification_listing_s2"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261018080000_oce_summary_access.sql",
+      "gitBlob": "72510bb52baf54eae764bbf711a8ec4296b56118",
+      "dev": [
+        {
+          "version": "20261018080000",
+          "name": "oce_summary_access"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019012000_support_center_v1.sql",
+      "gitBlob": "72745674dfee3bb8a522bd385cd40b671fbfd3b6",
+      "dev": [
+        {
+          "version": "20261019012000",
+          "name": "support_center_v1"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019020000_site_execution_journal.sql",
+      "gitBlob": "5571c143f4c43388077e074968475b8975f7139d",
+      "dev": [
+        {
+          "version": "20261019020000",
+          "name": "site_execution_journal"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019104500_support_queue_null_assignee.sql",
+      "gitBlob": "f1bf1b44b8f156d202ace1ed12550b24fa64eb83",
+      "dev": [
+        {
+          "version": "20261019104500",
+          "name": "support_queue_null_assignee"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019130000_oce_lot_plan.sql",
+      "gitBlob": "dac0886b6addd74e5d2d4267588783df9dd2e465",
+      "dev": [
+        {
+          "version": "20261019130000",
+          "name": "oce_lot_plan"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019140000_support_staff_notifications.sql",
+      "gitBlob": "368648beb55b8b5c6e048232b53289ea86a378f1",
+      "dev": [
+        {
+          "version": "20261019144228",
+          "name": "20261019140000_support_staff_notifications"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261019160000_oce_lot_plan_replay.sql",
+      "gitBlob": "5e26bdecf07efe6cd3633e186aea08beadfb20f0",
+      "dev": [
+        {
+          "version": "20261019160000",
+          "name": "oce_lot_plan_replay"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019170000_oce_mark_synced.sql",
+      "gitBlob": "26da7f257e9b9102aed630555e73fd42a5c328e2",
+      "dev": [
+        {
+          "version": "20261019170000",
+          "name": "oce_mark_synced"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019180000_oce_lot_plan_sync_revision.sql",
+      "gitBlob": "6aa7ea1d78d8de6314d09d618f3cf0aa255b0188",
+      "dev": [
+        {
+          "version": "20261019180000",
+          "name": "oce_lot_plan_sync_revision"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019190000_bid_quotes_v1.sql",
+      "gitBlob": "64f73c1e75b28a8e90c22b08be91466101c05106",
+      "dev": [
+        {
+          "version": "20261019190000",
+          "name": "bid_quotes_v1"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019200000_oce_synced_revision.sql",
+      "gitBlob": "8b55f59267b630877fd98a585fb3452879f125a5",
+      "dev": [
+        {
+          "version": "20261019200000",
+          "name": "oce_synced_revision"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261019210000_oce_drop_unused_mark_synced.sql",
+      "gitBlob": "273d1d243e366d321f043d6ea669a0957929ce2e",
+      "dev": [
+        {
+          "version": "20261019210000",
+          "name": "oce_drop_unused_mark_synced"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020010000_bid_sub_lots.sql",
+      "gitBlob": "94d66440e476cf8eef091705a57695019d9ba4f1",
+      "dev": [
+        {
+          "version": "20261020010000",
+          "name": "bid_sub_lots"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020020000_project_plan.sql",
+      "gitBlob": "b764520f5e6241e744351b063118c23ee9fbcd6f",
+      "dev": [
+        {
+          "version": "20261020020000",
+          "name": "project_plan"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020030000_plan_context_bind.sql",
+      "gitBlob": "ea3d29dbb5e2cee8258b52a062528f10db1f37d7",
+      "dev": [
+        {
+          "version": "20261020030000",
+          "name": "plan_context_bind"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020050000_plan_confirmed_links_final.sql",
+      "gitBlob": "15d56d49939e50c2f71a5c6aab40fcfb05e1a1ef",
+      "dev": [
+        {
+          "version": "20261020050000",
+          "name": "plan_confirmed_links_final"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020060000_technical_rfi.sql",
+      "gitBlob": "879fe6cc0a4f4d86736c0fa45e135a2eb1fbfa76",
+      "dev": [
+        {
+          "version": "20261020060000",
+          "name": "technical_rfi"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020070000_rfi_pending_document_access.sql",
+      "gitBlob": "92165d195e0525789f4bf2c808bad424c21cc721",
+      "dev": [
+        {
+          "version": "20261020070000",
+          "name": "rfi_pending_document_access"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261020080000_precontract_agreements.sql",
+      "gitBlob": "0d1d2c99f9ae156e103c722dbd7b0f24f1388d74",
+      "dev": [
+        {
+          "version": "20261020080000",
+          "name": "precontract_agreements"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261021010000_precontract_awarded_party.sql",
+      "gitBlob": "5e4ff4dc6925762ac24772dacea2c3f1ad2d515f",
+      "dev": [
+        {
+          "version": "20261021010000",
+          "name": "precontract_awarded_party"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261021020000_site_execution_sub_lots.sql",
+      "gitBlob": "6396eccca04fb6adf2561a0800666d387229d88c",
+      "dev": [
+        {
+          "version": "20261021020000",
+          "name": "site_execution_sub_lots"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261021030000_plan_link_edit.sql",
+      "gitBlob": "c692f74183128736f5374db74df41515f59fbcd5",
+      "dev": [
+        {
+          "version": "20261021030000",
+          "name": "plan_link_edit"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261021040000_precontract_installment_tracking.sql",
+      "gitBlob": "98bafc58d108bb2d5468cd003af09ac2421ef00f",
+      "dev": [
+        {
+          "version": "20261021040000",
+          "name": "precontract_installment_tracking"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261022230233_contract_preparation_after_award.sql",
+      "gitBlob": "61b990dda1ce251b6b29b5a22918f3f8bf4fc324",
+      "dev": [
+        {
+          "version": "20261023004608",
+          "name": "contract_preparation_after_award"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261023010000_precontract_installment_event_order.sql",
+      "gitBlob": "d995b6d1a6f388dad829e64d3b8cee03a2bb3779",
+      "dev": [
+        {
+          "version": "20261023010000",
+          "name": "precontract_installment_event_order"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261024060000_bid_submission_client_notification.sql",
+      "gitBlob": "0fbc42d7c8b0f4b9e1ab0a046278697439980c03",
+      "dev": [
+        {
+          "version": "20261024060000",
+          "name": "bid_submission_client_notification"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261024080000_bid_item_decision_notifications.sql",
+      "gitBlob": "c1c4c50654f67aabefadc7be619eb6bd81765de4",
+      "dev": [
+        {
+          "version": "20261024080000",
+          "name": "bid_item_decision_notifications"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261024090000_bid_counter_proposals.sql",
+      "gitBlob": "1f9382445800be1feafd4edcd8ab78685f7e30b5",
+      "dev": [
+        {
+          "version": "20261024090000",
+          "name": "bid_counter_proposals"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261024100000_native_execution_plan_read_v1.sql",
+      "gitBlob": "5ee3d2f103d65b701ef4f52ff47ad82460deb68d",
+      "dev": [
+        {
+          "version": "20261024205445",
+          "name": "native_execution_plan_read_v1"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261024110000_native_execution_activities_v1.sql",
+      "gitBlob": "6dbdf917d087a9fe9302adec7a2e202db526eab0",
+      "dev": [
+        {
+          "version": "20261024205451",
+          "name": "native_execution_activities_v1"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261024120000_native_activity_events_v1.sql",
+      "gitBlob": "ee5d60da8d3777f44a3d143153c520185bff40c5",
+      "dev": [
+        {
+          "version": "20261024211125",
+          "name": "native_activity_events_v1"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261024130000_native_installment_scope_v1.sql",
+      "gitBlob": "3fab1fdad081953393dc9435c5aa95e321000c58",
+      "dev": [
+        {
+          "version": "20261024211130",
+          "name": "native_installment_scope_v1"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025030744_technical_inspections_and_reserves.sql",
+      "gitBlob": "8a495b1e72a838657542d307d47971a55b27a180",
+      "dev": [
+        {
+          "version": "20261025034756",
+          "name": "technical_inspections_and_reserves_20261025030744"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025043812_p12_native_work_situations.sql",
+      "gitBlob": "f3fa268be51d398e3c23c9961c9037aa0f1874e8",
+      "dev": [
+        {
+          "version": "20261025045119",
+          "name": "p12_native_work_situations"
+        },
+        {
+          "version": "20261025060032",
+          "name": "p12_native_work_situations_20261025043812"
+        }
+      ],
+      "provenance": "split-replay:#555"
+    },
+    {
+      "file": "20261025100000_client_official_sub_lot_api.sql",
+      "gitBlob": "33de4033d0c94f8b4e45d267a2191ef8c4e761cf",
+      "dev": [
+        {
+          "version": "20261025023802",
+          "name": "client_official_sub_lot_api_20261025100000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025120000_native_activity_dependencies.sql",
+      "gitBlob": "a960da81534d211105c2922c935a22500d4a0ef8",
+      "dev": [
+        {
+          "version": "20261025023806",
+          "name": "native_activity_dependencies_20261025120000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025140000_settings_foundation_s1.sql",
+      "gitBlob": "f5450d707302398fa3cdeddad2eb63507ee45b0f",
+      "dev": [
+        {
+          "version": "20261025042142",
+          "name": "settings_foundation_s1_20261025140000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025160000_settings_admin_s2.sql",
+      "gitBlob": "1f3afa8779aec6cd6e104fccbcf3d2d8af914f53",
+      "dev": [
+        {
+          "version": "20261025045245",
+          "name": "settings_admin_s2_20261025160000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025180000_settings_delegation_s4.sql",
+      "gitBlob": "80dc3a562b6427af52d86c7c1e53de76842dde37",
+      "dev": [
+        {
+          "version": "20261025050634",
+          "name": "settings_delegation_s4_20261025180000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025200000_document_dossier_v2.sql",
+      "gitBlob": "04d958839e365aa4961eeb7f676acabb04d26792",
+      "dev": [
+        {
+          "version": "20261025200000",
+          "name": "document_dossier_v2_20261025200000"
+        }
+      ],
+      "provenance": "same-version"
+    },
+    {
+      "file": "20261025210000_restrict_manager_work_situation_commands.sql",
+      "gitBlob": "f302f04af6d7b58c795a34063def9817a41e9a2d",
+      "dev": [
+        {
+          "version": "20261025220310",
+          "name": "restrict_manager_work_situation_commands_20261025210000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025220000_bugs2_project_dwg_upload.sql",
+      "gitBlob": "dd43edaca2aaf4df1f62928215b2acea4be0b1d4",
+      "dev": [
+        {
+          "version": "20261025205942",
+          "name": "bugs2_project_dwg_upload_20261025220000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025230000_bugs2_trades_catalog.sql",
+      "gitBlob": "c2c5de54dbb17caa80fb3d8804b0701cef8bf5a3",
+      "dev": [
+        {
+          "version": "20261025210051",
+          "name": "bugs2_trades_catalog_20261025230000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261025233000_bugs2_portfolio_moderation_setting.sql",
+      "gitBlob": "05a1c1a9c1ce57fb4b221a1fd28e7333b9fa78cc",
+      "dev": [
+        {
+          "version": "20261025210204",
+          "name": "bugs2_portfolio_moderation_setting_20261025233000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261026010000_p13_native_access_dependencies_dates.sql",
+      "gitBlob": "00e0e447587520ba7e2ae9a02712fc1cf2d97a54",
+      "dev": [
+        {
+          "version": "20261026113624",
+          "name": "p13_native_access_dependencies_dates"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261027013511_provider_integrations_overview_v1.sql",
+      "gitBlob": "fafdcaded6bdd2efe7cfd4305043120f879745b1",
+      "dev": [
+        {
+          "version": "20261027153632",
+          "name": "provider_integrations_overview_v1_20261027013511"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261027020000_p11_awarded_contractor_read.sql",
+      "gitBlob": "8406dedee276ffa50fc8f733766f9d43a35c8919",
+      "dev": [
+        {
+          "version": "20261027023541",
+          "name": "p11_awarded_contractor_read_20261027020000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261027031408_provider_integrations_registry_v1.sql",
+      "gitBlob": "6ed732089d950f7801d612a33d9566d24b8f5db6",
+      "dev": [
+        {
+          "version": "20261027153741",
+          "name": "provider_integrations_registry_v1_20261027031408"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261028000000_provider_secret_vault_bridge.sql",
+      "gitBlob": "93fb9d1ca6ef00294894a7fffdcd11d77a10fe5f",
+      "dev": [
+        {
+          "version": "20261028025236",
+          "name": "provider_secret_vault_bridge_20261028000000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261028100000_provider_connection_secret_binding.sql",
+      "gitBlob": "06a03307dbde97b0cc2bbbd0c3b526ed96547757",
+      "dev": [
+        {
+          "version": "20261028034236",
+          "name": "provider_connection_secret_binding_20261028100000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261028120000_dropbox_sign_real_check.sql",
+      "gitBlob": "d1364e1c9fab2658429a8c792a8ff137d83f9436",
+      "dev": [
+        {
+          "version": "20261028041301",
+          "name": "dropbox_sign_real_check_v3"
+        }
+      ],
+      "provenance": "reviewed-legacy:#555"
+    },
+    {
+      "file": "20261103152820_btp_advanced_reference_v1.sql",
+      "gitBlob": "4ce453968a6e22116752788808ba7ef0e9e84362",
+      "dev": [
+        {
+          "version": "20261103193335",
+          "name": "btp_advanced_reference_v1_20261103152820"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261103170000_project_assistant_drafts.sql",
+      "gitBlob": "20fddae0cfec8ced8006cdf87ce85609b3fc96e4",
+      "dev": [
+        {
+          "version": "20261103193430",
+          "name": "project_assistant_drafts_20261103170000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261103203956_btp_deterministic_takeoffs_v1.sql",
+      "gitBlob": "6aade35647c0158cc99eb8ba144b59d98752d160",
+      "dev": [
+        {
+          "version": "20261104010732",
+          "name": "btp_deterministic_takeoffs_v1_20261103203956"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261103210000_btp_reference_admin_v1.sql",
+      "gitBlob": "676a3a15ca66a304fe42ef7ce48b7bd645d7a46a",
+      "dev": [
+        {
+          "version": "20261103210743",
+          "name": "btp_reference_admin_v1_20261103210000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261103230000_btp_price_estimates_v1.sql",
+      "gitBlob": "f1d1fa200f848d02975c09b604143dfb2f81c713",
+      "dev": [
+        {
+          "version": "20261103220755",
+          "name": "btp_price_estimates_v1_20261103230000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261104020000_provider_secret_put_lock_reconciliation.sql",
+      "gitBlob": "eff10c11e1eb0817c0b0cf22b489cc0cd82bdc79",
+      "dev": [
+        {
+          "version": "20261104015830",
+          "name": "provider_secret_put_lock_reconciliation"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261104130000_btp_reference_v2_takeoff_library.sql",
+      "gitBlob": "c195f70ffe20d9f00ea698deb40f07fd07ef80b5",
+      "dev": [
+        {
+          "version": "20261105211006",
+          "name": "btp_reference_v2_takeoff_library_20261104130000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261105000000_btp_takeoff_client_validation_setting.sql",
+      "gitBlob": "d31b5dfd5534cf38ef215729f0b71b6a3dcbe209",
+      "dev": [
+        {
+          "version": "20261105002158",
+          "name": "btp_takeoff_client_validation_setting_20261105000000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261105010000_reconcile_dev_object_grants.sql",
+      "gitBlob": "ff573aa87c57fd0d0641db58448c6131d7953f44",
+      "dev": [
+        {
+          "version": "20261105023039",
+          "name": "reconcile_dev_object_grants_20261105010000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261106000000_project_work_items_v1.sql",
+      "gitBlob": "236d5b10cdb20a40e7d84d993a403156294cd04f",
+      "dev": [
+        {
+          "version": "20261106181307",
+          "name": "project_work_items_v1_part1_20261106000000"
+        },
+        {
+          "version": "20261106181412",
+          "name": "project_work_items_v1_part2_20261106000000"
+        },
+        {
+          "version": "20261106181459",
+          "name": "project_work_items_v1_part3_20261106000000"
+        },
+        {
+          "version": "20261106181625",
+          "name": "project_work_items_v1_part4_20261106000000"
+        },
+        {
+          "version": "20261106181708",
+          "name": "project_work_items_v1_part5_20261106000000"
+        },
+        {
+          "version": "20261106181731",
+          "name": "project_work_items_v1_part6_20261106000000"
+        }
+      ],
+      "provenance": "split-replay:#555"
+    },
+    {
+      "file": "20261107000000_project_work_items_model_version.sql",
+      "gitBlob": "3c67a9592c20fc91a872467ed0a04b4331b6a8e6",
+      "dev": [
+        {
+          "version": "20261107003202",
+          "name": "project_work_items_model_version"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261107010000_btp_takeoffs_frozen_after_award.sql",
+      "gitBlob": "22e77e3d7d2597c38133e00eafb2eec7171636ed",
+      "dev": [
+        {
+          "version": "20261107012135",
+          "name": "btp_takeoffs_frozen_after_award"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261107020000_btp_execution_takeoffs.sql",
+      "gitBlob": "02de8814b76858841efb39887e534b7de71f6b18",
+      "dev": [
+        {
+          "version": "20261107015229",
+          "name": "btp_execution_takeoffs"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261107030000_project_work_items_awarded_flag.sql",
+      "gitBlob": "eb5e0e08913ca81ccc3cedd283dc8d20a9b2d690",
+      "dev": [
+        {
+          "version": "20261107024646",
+          "name": "project_work_items_awarded_flag"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261107040000_lot_scope_changes_v1.sql",
+      "gitBlob": "900baf93c1f53d0a368f8a7c30ff81839c10b208",
+      "dev": [
+        {
+          "version": "20261107034706",
+          "name": "lot_scope_changes_v1_part1_20261107040000"
+        },
+        {
+          "version": "20261107034814",
+          "name": "lot_scope_changes_v1_part2_20261107040000"
+        },
+        {
+          "version": "20261107034816",
+          "name": "lot_scope_changes_v1_part3_20261107040000"
+        }
+      ],
+      "provenance": "split-replay:#555"
+    },
+    {
+      "file": "20261115120000_site_execution_manager_read.sql",
+      "gitBlob": "5e8a09b297f151ed93ee6a78302a8ec0d5ba5171",
+      "dev": [
+        {
+          "version": "20261115114920",
+          "name": "site_execution_manager_read"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261209190000_btp_simulator_v1.sql",
+      "gitBlob": "f0d2075170abcd5c299141db2e0899bca04eec1c",
+      "dev": [
+        {
+          "version": "20261209193556",
+          "name": "btp_simulator_v1_part1_20261209190000"
+        },
+        {
+          "version": "20261209193630",
+          "name": "btp_simulator_v1_part2_20261209190000"
+        }
+      ],
+      "provenance": "split-replay:#555"
+    },
+    {
+      "file": "20261212235000_international_phone_e164.sql",
+      "gitBlob": "effe8bbd75a4c8a79b25d681f5fb0038bc75222f",
+      "dev": [
+        {
+          "version": "20261213004536",
+          "name": "international_phone_e164_20261212235000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261213000000_assistant_ai_model_setting.sql",
+      "gitBlob": "a5c4a3efd46f3b75fc10bcb21c66fa5b016b96b7",
+      "dev": [
+        {
+          "version": "20261213002948",
+          "name": "assistant_ai_model_setting_20261213000000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261213010000_project_work_items_paged_read_v1.sql",
+      "gitBlob": "4fac9bdacbcc0ede05433b6e315c9f7612fa3c45",
+      "dev": [
+        {
+          "version": "20261213013758",
+          "name": "project_work_items_paged_read_v1_20261213010000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261213020000_simulator_unqualified_cost_containment.sql",
+      "gitBlob": "c2ba57cf597c0fe7f48be69d1f3ec0ad68754e48",
+      "dev": [
+        {
+          "version": "20261213025923",
+          "name": "simulator_unqualified_cost_containment_20261213020000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261213030000_btp_price_typed_identity_v1.sql",
+      "gitBlob": "9b0aca30570011075047c0350963884329cfcfdc",
+      "dev": [
+        {
+          "version": "20261213025959",
+          "name": "btp_price_typed_identity_v1_20261213030000"
+        }
+      ],
+      "provenance": "named-replay:#555"
+    },
+    {
+      "file": "20261213040000_btp_price_typed_reads_v1.sql",
+      "gitBlob": "19e3b18d21fef70fe47adb5bce8eddc07c2aafe6",
+      "dev": [
+        {
+          "version": "20261213064546",
+          "name": "btp_price_typed_reads_v1_20261213040000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213050000_btp_price_typed_command_v1.sql",
+      "gitBlob": "dc50b77ee766b58714f27d058519cf7904069f6f",
+      "dev": [
+        {
+          "version": "20261213074538",
+          "name": "btp_price_typed_command_v1_20261213050000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213060000_simulator_claim_provenance_v1.sql",
+      "gitBlob": "09f338c392210a60b98dadefd2473d86a1a1ed15",
+      "dev": [
+        {
+          "version": "20261213081232",
+          "name": "simulator_claim_provenance_v1_20261213060000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213080000_engineering_professional_qualifications.sql",
+      "gitBlob": "d7a54da5cbbcbe80d532b80e5569aaa5cca90c23",
+      "dev": [
+        {
+          "version": "20261213080147",
+          "name": "engineering_professional_qualifications_20261213080000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213110000_legacy_ai_lot_scope_guard_v1.sql",
+      "gitBlob": "d29114e09fdc9ef1007cc3302644e9e9bdf1fc13",
+      "dev": [
+        {
+          "version": "20261213081814",
+          "name": "legacy_ai_lot_scope_guard_v1_20261213110000"
+        }
+      ],
+      "provenance": "named-replay:#635"
+    },
+    {
+      "file": "20261213120000_site_quantity_evidence_links_v1.sql",
+      "gitBlob": "7a3cdfd3e01c633d8f8173079e934963880a8059",
+      "dev": [
+        {
+          "version": "20261213083213",
+          "name": "site_quantity_evidence_links_v1_20261213120000"
+        }
+      ],
+      "provenance": "named-replay:#634"
+    }
+  ],
+  "ledgerOnly": [
+    {
+      "version": "20261028034246",
+      "name": "provider_connection_manifest_v2_backfill",
+      "rationale": "Historical DEV Vault/connector reconciliation entry reviewed in #555. No matching Git file; privileges/objects assessed read-only; do not replay, delete or infer equivalent SQL source."
+    },
+    {
+      "version": "20261028034706",
+      "name": "provider_secret_vault_permissions_hotfix",
+      "rationale": "Historical DEV Vault/connector reconciliation entry reviewed in #555. No matching Git file; privileges/objects assessed read-only; do not replay, delete or infer equivalent SQL source."
+    },
+    {
+      "version": "20261028034724",
+      "name": "provider_secret_put_vault_acl_hotfix",
+      "rationale": "Historical DEV Vault/connector reconciliation entry reviewed in #555. No matching Git file; privileges/objects assessed read-only; do not replay, delete or infer equivalent SQL source."
+    }
+  ]
+}
