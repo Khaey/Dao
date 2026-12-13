@@ -11,7 +11,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   transaction-campaign:
-    if: github.repository == 'Khaey/Dao' && github.ref == 'refs/heads/fix/605-dev-migration-parity' && github.event.head_commit.message == 'test(ci): run two explicit controlled DEV transaction campaigns (#605)'
+    if: >-
+      github.repository == 'Khaey/Dao' &&
+      github.ref == 'refs/heads/fix/605-dev-migration-parity' &&
+      github.event.head_commit.message == 'test(ci): run two explicit controlled DEV transaction campaigns (#605)'
     name: Controlled transactional DEV campaign ${{ matrix.campaign }}
     environment: dev
     runs-on: ubuntu-latest
