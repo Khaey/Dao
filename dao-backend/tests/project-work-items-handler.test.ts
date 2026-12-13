@@ -85,7 +85,6 @@ test('bulk work item commands: strict shape, 500 max, tout ou rien côté base',
     body: JSON.stringify({ action: 'remove_many', idempotencyKey: 'bulk-key-0003', items: [{ itemId: I, expectedRevision: 1 }] }) }));
   assert.equal(res.status, 200); assert.equal(calls[0].n, 'project_work_item_bulk_v1');
 });
-<<<<<<< HEAD
 
 test('work item handler: paged reads go through the F2 RPCs with an opaque cursor', async () => {
   const P = '0f9fd432-1111-4222-8333-444455556666';
@@ -100,5 +99,3 @@ test('work item handler: paged reads go through the F2 RPCs with an opaque curso
   assert.equal(back.status, 200); assert.deepEqual(calls[2].a.p_query.cursor, { rc: 'x', rid: 'y', ord: 1, ic: 'z', id: 'w' });
   for (const bad of ['limit=501', 'cursor=abc', 'foo=1', 'confirmation=maybe']) assert.equal((await api(new Request(`https://dao.test/api/projects/work-items?project_id=${P}&view=page&${bad}`, { headers: h }))).status, 400, bad);
 });
-=======
->>>>>>> origin/main
