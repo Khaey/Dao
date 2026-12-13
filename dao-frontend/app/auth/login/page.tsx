@@ -79,7 +79,7 @@ export default function Login() {
         </header>
 
         <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-14">
-          <section className="relative hidden min-h-[570px] overflow-hidden rounded-[2rem] bg-ink p-10 text-white shadow-[0_24px_70px_rgba(23,32,42,.13)] lg:flex lg:flex-col lg:justify-between">
+          <section className="relative hidden min-h-[570px] overflow-hidden rounded-2xl bg-ink p-10 text-white shadow-[0_24px_70px_rgba(23,32,42,.13)] lg:flex lg:flex-col lg:justify-between">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.13]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.7) 1px, transparent 1px)', backgroundSize: '36px 36px' }} />
             <div className="relative">
               <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold tracking-wide text-white/90">

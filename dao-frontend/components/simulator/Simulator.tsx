@@ -281,7 +281,7 @@ export default function Simulator() {
             <label className="flex items-start gap-3 text-sm text-ink/80"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-teal" checked={consent} onChange={e => setConsent(e.target.checked)} />
               <span>J’accepte que D.A.O. enregistre ces informations et ma simulation pour m’envoyer ce rapport par e-mail. Elles ne sont ni revendues ni utilisées à d’autres fins.</span></label>
             {formError ? <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{formError}</p> : null}
-            <button disabled={sending} className={`w-full rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
+            <button disabled={sending} className={`w-full sm:w-auto rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
           </form>
           <button onClick={() => setScreen('report')} className={`mt-4 text-sm font-semibold text-teal underline ${focus}`}>← Revenir au rapport</button>
         </div>}
