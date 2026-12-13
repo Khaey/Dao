@@ -56,6 +56,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213060000'];
   expected_versions := expected_versions || ARRAY['20261213080000'];
   expected_versions := expected_versions || ARRAY['20261213110000'];
+  expected_versions := expected_versions || ARRAY['20261213120000'];
+  expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
