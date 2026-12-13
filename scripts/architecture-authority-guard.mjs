@@ -84,7 +84,7 @@ export function inspectArchitecture(map,files,baseline,reader){
   // attempted Supabase deployment. The version is the ledger identity.
   const byVersion=new Map();
   for(const file of sqlFiles){
-    const version=/^(\\d{14})_[a-z0-9_]+\\.sql$/.exec(file)?.[1];
+    const version=/^(\d{14})_[a-z0-9_]+\.sql$/.exec(file)?.[1];
     if(!version)continue; // Invalid new names are reported by scanNewMigrations.
     if(byVersion.has(version))
       violations.push({file,other:byVersion.get(version),reason:'duplicate Supabase migration version'});
