@@ -6,7 +6,8 @@ type RpcDb = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ d
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
-const ACTIONS = ['create', 'rename', 'move', 'reorder', 'retire', 'rename_level', 'assign_items'] as const;
+const ACTIONS = ['create', 'rename', 'move', 'reorder', 'retire', 'rename_level', 'assign_items', 'link'] as const;
+const KINDS = ['takeoff', 'site_log_event', 'site_log_evidence', 'technical_reserve', 'native_activity'];
 type Action = typeof ACTIONS[number];
 
 export function locationErrorMessage(error: any): { status: number; code: string; message: string } {
@@ -57,6 +58,12 @@ export function normalizeLocationCommand(body: unknown): { action: Action; input
       || !(input.label === null || input.label === '' || name(input.label, 60))) return null;
     return { action, key: idempotencyKey, input: { projectId: input.projectId.toLowerCase(), depth: input.depth, label: typeof input.label === 'string' ? input.label.trim() : null } };
   }
+  if (action === 'link') {
+    // #619 S3 : rattacher (ou détacher si locationId est nul) des métrés, événements du carnet, justificatifs, réserves, activités.
+    if (!only(['projectId', 'kind', 'subjectIds', 'locationId']) || !uuid(input.projectId) || !KINDS.includes(String(input.kind)) || !uuidOrNull(input.locationId)
+      || !Array.isArray(input.subjectIds) || input.subjectIds.length < 1 || input.subjectIds.length > 500 || !input.subjectIds.every(uuid)) return null;
+    return { action, key: idempotencyKey, input: { projectId: input.projectId.toLowerCase(), kind: input.kind, locationId: lower(input.locationId), subjectIds: (input.subjectIds as string[]).map(id => id.toLowerCase()) } };
+  }
   if (!only(['projectId', 'locationId', 'itemIds']) || !uuid(input.projectId) || !uuidOrNull(input.locationId)
     || !Array.isArray(input.itemIds) || input.itemIds.length < 1 || input.itemIds.length > 500 || !input.itemIds.every(uuid)) return null;
   return { action, key: idempotencyKey, input: { projectId: input.projectId.toLowerCase(), locationId: lower(input.locationId), itemIds: (input.itemIds as string[]).map(id => id.toLowerCase()) } };
@@ -74,6 +81,19 @@ export function createProjectLocationsHandler(db: RpcDb, resolveActor: (authoriz
       if (request.method === 'GET') {
         const keys = [...url.searchParams.keys()];
         const projectId = url.searchParams.get('project_id'); const locationId = url.searchParams.get('location_id');
+        if (url.searchParams.get('links') === 'true') {
+          // #619 S3 : sujets rattachés, filtrables par sous-arbre (`under`) et par type (`kind`), curseur opaque.
+          const kind = url.searchParams.get('kind'); const under = url.searchParams.get('under'); const limit = url.searchParams.get('limit'); const cursor = url.searchParams.get('cursor');
+          if (keys.some(key => !['project_id', 'links', 'kind', 'under', 'limit', 'cursor'].includes(key)) || !projectId || !UUID.test(projectId)
+            || (kind && !KINDS.includes(kind)) || (under && !UUID.test(under)) || (limit && !/^[0-9]{1,3}$/.test(limit))) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
+          let parsed: unknown = null;
+          if (cursor) { try { parsed = JSON.parse(cursor); } catch { return fail(400, 'BAD_REQUEST', 'Curseur invalide.'); } }
+          const query: Record<string, unknown> = {};
+          if (kind) query.kind = kind; if (under) query.locationId = under.toLowerCase(); if (limit) query.limit = Number(limit); if (parsed) query.cursor = parsed;
+          const { data, error } = await db.rpc('project_location_links_v1', { p_project_id: projectId.toLowerCase(), p_query: query });
+          if (error) return rpcError(error);
+          return data ? Response.json({ data }, { headers }) : fail(503, 'UNAVAILABLE', 'Emplacements du chantier temporairement indisponibles.');
+        }
         if (keys.some(key => !['project_id', 'location_id', 'parent_id', 'q', 'include_retired'].includes(key)) || Boolean(projectId) === Boolean(locationId)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
         if (locationId) {
           if (keys.length !== 1 || !UUID.test(locationId)) return fail(400, 'BAD_REQUEST', 'Identifiant invalide.');
@@ -98,7 +118,9 @@ export function createProjectLocationsHandler(db: RpcDb, resolveActor: (authoriz
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
       const command = normalizeLocationCommand(body);
       if (!command) return fail(400, 'BAD_REQUEST', 'Commande d’emplacement invalide.');
-      const { data, error } = await db.rpc('project_location_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
+      const { data, error } = command.action === 'link'
+        ? await db.rpc('project_location_link_command_v1', { p_input: command.input, p_idempotency_key: command.key })
+        : await db.rpc('project_location_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
       if (error) return rpcError(error);
       return data ? Response.json({ data }, { headers }) : fail(503, 'UNAVAILABLE', 'Emplacements du chantier temporairement indisponibles.');
     } catch {

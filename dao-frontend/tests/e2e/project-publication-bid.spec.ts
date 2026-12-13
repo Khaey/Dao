@@ -176,12 +176,12 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await secondArtisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
   await expect(secondArtisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   await secondArtisan.goto('/app/artisan/offers');
-  const offerCard=secondArtisan.getByRole('heading',{name:project.title,exact:true}).locator('xpath=../..');
+  const offerCard=secondArtisan.getByRole('grid',{name:'Mes offres'}).getByRole('row').filter({hasText:project.title});
   await expect(offerCard.getByText('Soumise',{exact:true})).toBeVisible();
   secondArtisan.once('dialog',dialog=>dialog.accept());
   await offerCard.getByRole('button',{name:'Retirer l’offre'}).click();
   await expect(secondArtisan.getByRole('status')).toContainText('Offre retirée');
-  const withdrawnCard=secondArtisan.getByRole('heading',{name:project.title,exact:true}).locator('xpath=../..');
+  const withdrawnCard=secondArtisan.getByRole('grid',{name:'Mes offres'}).getByRole('row').filter({hasText:project.title});
   await expect(withdrawnCard.getByText('Retirée',{exact:true})).toBeVisible();
   await withdrawnCard.getByRole('link',{name:'Voir le DAO'}).click();
   await secondArtisan.getByRole('button',{name:'Préparer une nouvelle version'}).click();

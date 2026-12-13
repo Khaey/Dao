@@ -23,7 +23,7 @@ export default function Dashboard() {
   const [contractor, setContractor] = useState(false);
   const awarded = useAwardedWork(contractor);
   const [name, setName] = useState(''); const [rows, setRows] = useState<Row[]>([]); const [loading, setLoading] = useState(true);
-  const [lots, setLots] = useState<{ id: string; project_id: string }[]>([]); const [showAll, setShowAll] = useState(false);
+  const [lots, setLots] = useState<{ id: string; project_id: string }[]>([]); const [showAll, setShowAll] = useState(false); const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const clientIds = useMemo(() => contractor ? [] : rows.filter(row => ['open', 'published', 'closed'].includes(row.projectStatus)).map(row => row.id), [rows, contractor]);
   const offerSignals = useClientOffers(clientIds, lots, !loading && !contractor);
   const agreements = useClientAgreements(clientIds, !loading && !contractor);
@@ -84,6 +84,7 @@ export default function Dashboard() {
     : ['dao_review', 'approved'].includes(row.status) ? 'dao-review' : 'preparation';
   const pills = ([['preparation', 'En préparation'], ['client-review', 'En attente de validation D.A.O.'], ['dao-review', 'En revue D.A.O.'], ['published', 'Publiés, en attente de choix'], ['awarded', 'Artisan choisi'], ['works', 'Travaux en cours']] as const)
     .map(([key, label]) => ({ key, label, count: rows.filter(row => bucket(row) === key).length }));
+  const visibleRows = statusFilter ? rows.filter(row => bucket(row) === statusFilter) : rows;
   const offersReady = rows.filter(published).every(row => offerSignals.signals[row.id]);
   type Todo = { key: string; title: string; detail: string; href: string; cta: string; waiting?: boolean; rank: number };
   const todos: Todo[] = [];
@@ -166,8 +167,8 @@ export default function Dashboard() {
 
     <section aria-labelledby="sites-title" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2"><h2 id="sites-title" className="text-xl font-bold text-ink">Mes chantiers</h2><Link href="/app/projects" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal">Voir tous les chantiers<ArrowRight aria-hidden="true" size={15} /></Link></div>
-      <ul aria-label="État de mes chantiers" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{pills.map(pill => <li key={pill.key} data-testid={`dashboard-stat-${pill.key}`} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs sm:text-sm ${pill.count ? 'border-teal/25 bg-teal/[0.08] font-semibold text-teal' : 'border-black/[0.08] bg-white text-black/55'}`}>{pill.label} <strong className={pill.count ? '' : 'text-ink'}>{pill.count}</strong></li>)}</ul>
-      <ul className="space-y-2.5">{rows.slice(0, 6).map(row => { const pill = rowPill(row); return <li key={row.id}><Link href={`/app/projects/${row.id}`} className="group grid gap-3 rounded-2xl border border-black/[0.07] bg-white p-4 transition hover:border-teal/35 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,2.4fr)_auto] md:items-center md:gap-6">
+      <ul aria-label="État de mes chantiers" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{pills.map(pill => { const on = statusFilter === pill.key; return <li key={pill.key} data-testid={`dashboard-stat-${pill.key}`} className="shrink-0"><button type="button" aria-pressed={on} disabled={!pill.count && !on} onClick={() => setStatusFilter(on ? null : pill.key)} className={`min-h-11 rounded-full border px-3.5 py-2 text-xs transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:text-sm ${on ? 'border-teal bg-teal font-semibold text-white' : pill.count ? 'border-teal/25 bg-teal/[0.08] font-semibold text-teal hover:border-teal/50' : 'border-black/[0.08] bg-white text-black/55'}`}>{pill.label} <strong className={on ? '' : pill.count ? '' : 'text-ink'}>{pill.count}</strong></button></li>; })}{statusFilter && <li className="shrink-0"><button type="button" onClick={() => setStatusFilter(null)} className="min-h-11 rounded-full px-3 py-2 text-xs font-semibold text-teal underline-offset-2 hover:underline sm:text-sm">Tout afficher</button></li>}</ul>
+      <ul className="space-y-2.5">{visibleRows.slice(0, 6).map(row => { const pill = rowPill(row); return <li key={row.id}><Link href={`/app/projects/${row.id}`} className="group grid gap-3 rounded-2xl border border-black/[0.07] bg-white p-4 transition hover:border-teal/35 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,2.4fr)_auto] md:items-center md:gap-6">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-teal">{typeLabels[row.project_type] ?? 'Projet'} · {row.lots ?? 0} lot{(row.lots ?? 0) > 1 ? 's' : ''}</p>
           <h3 className="mt-0.5 line-clamp-2 font-bold text-ink group-hover:text-teal">{row.title || 'Projet sans titre'}</h3>

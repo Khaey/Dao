@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 132,
-  "expectedDevCount": 144,
+  "expectedGitCount": 145,
+  "expectedDevCount": 159,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -1496,6 +1496,157 @@
         }
       ],
       "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213140000_lot_scope_change_price_v1.sql",
+      "gitBlob": "fa6afac787951710141e58d4b64c467ed5dbc708",
+      "dev": [
+        {
+          "version": "20261213124626",
+          "name": "lot_scope_change_price_v1_20261213140000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213180000_project_decisions_v1.sql",
+      "gitBlob": "2c6a0cefa550c0d25e2f71d6cdb41d67c4bc14b2",
+      "dev": [
+        {
+          "version": "20261213124714",
+          "name": "project_decisions_v1_20261213180000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213055000_btp_public_canonical_projection_v1.sql",
+      "gitBlob": "a3aa336b4542a44bc8ac03fa1a9b4bbc885be826",
+      "dev": [
+        {
+          "version": "20261213135402",
+          "name": "btp_public_canonical_projection_v1_20261213055000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213056000_btp_public_price_review_v1.sql",
+      "gitBlob": "b877c63624305305a2be60685a6d80b9cc289607",
+      "dev": [
+        {
+          "version": "20261213135406",
+          "name": "btp_public_price_review_v1_20261213056000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213201000_project_locations_v1.sql",
+      "gitBlob": "f7114ea56703fb129ef7ca5c1175b05a2813836c",
+      "dev": [
+        {
+          "version": "20261213130536",
+          "name": "project_locations_v1_part1_20261213201000"
+        },
+        {
+          "version": "20261213130602",
+          "name": "project_locations_v1_part2_20261213201000"
+        },
+        {
+          "version": "20261213130612",
+          "name": "project_locations_v1_part3_20261213201000"
+        }
+      ],
+      "provenance": "split-replay:#619"
+    },
+    {
+      "file": "20261213200000_project_budget_v1.sql",
+      "gitBlob": "f2fcaba120bbd808ee6390198c2599a1c675e9a7",
+      "dev": [
+        {
+          "version": "20261213140401",
+          "name": "project_budget_v1_20261213200000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213202000_project_today_v1.sql",
+      "gitBlob": "4f34c6e50c32f98ac8d5b0f092f4e4e2a130aa7d",
+      "dev": [
+        {
+          "version": "20261213141319",
+          "name": "project_today_v1_20261213202000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213211000_project_location_links_v1.sql",
+      "gitBlob": "72cc0591578d4b6010ee67a58d5a2f85205b0fa4",
+      "dev": [
+        {
+          "version": "20261213141228",
+          "name": "project_location_links_v1_20261213211000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213090000_btp_sim_legacy_cost_writer_guard.sql",
+      "gitBlob": "6cd6d25ed97316c26cc12203cafb4f0fa04b860b",
+      "dev": [
+        {
+          "version": "20261213142534",
+          "name": "btp_sim_legacy_cost_writer_guard_20261213090000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213150000_schedule_delay_causes_v1.sql",
+      "gitBlob": "64f850c5cc84f27d77e82c02df44915003a623cb",
+      "dev": [
+        {
+          "version": "20261213142857",
+          "name": "schedule_delay_causes_v1_20261213150000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213081000_engineering_mandates_v1.sql",
+      "gitBlob": "e1c2a1311d76c7894b31b708e6c8ac26dca44268",
+      "dev": [
+        {
+          "version": "20261213153229",
+          "name": "engineering_mandates_v1_20261213081000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213082000_engineering_directory_v1.sql",
+      "gitBlob": "d8d9c37ecac754c77a3c1df984cc947901f4b50d",
+      "dev": [
+        {
+          "version": "20261213153235",
+          "name": "engineering_directory_v1_20261213082000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213083000_engineering_scope_read_v1.sql",
+      "gitBlob": "21ea0641f736f7577a6223b15f51bb499f2f39e7",
+      "dev": [
+        {
+          "version": "20261213153240",
+          "name": "engineering_scope_read_v1_20261213083000"
+        }
+      ],
+      "provenance": "named-replay:#664"
     }
   ],
   "ledgerOnly": [
