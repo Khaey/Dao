@@ -78,6 +78,24 @@ test('simulator: construction costs come only from verified rates, per poste and
   assert.ok(report.checks.some(c => c.title === 'Autorisation de bâtir'));
 });
 
+test('#629 T5a canonical project benchmark does not silently price unrelated works', () => {
+  const b = R({ code:'canonical.fake.for.unit.test', variant:'standard',
+    min:800_000,max:900_000,includedWorkCodes:['btp_work_masonry'] });
+  const result = simulate({...catalog,rates:[b]},validateAnswers({
+    kind:'construction', model:'r1', stage:'land', sizes:{surface:180}, tier:'standard'
+  }));
+  assert.equal(result.cost.status,'partial');
+  assert.equal(result.cost.lines.length,1);
+  assert.equal(result.cost.lines[0].min,144_000_000);
+  assert.ok(result.cost.unpriced.some(w=>w.code==='btp_work_electrical_network'));
+  assert.ok(!result.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+  const unknown = simulate({...catalog,rates:[{...b,includedWorkCodes:undefined}]},validateAnswers({
+    kind:'construction', model:'r1', stage:'land', sizes:{surface:180}, tier:'standard'
+  }));
+  assert.equal(unknown.cost.status,'partial');
+  assert.ok(unknown.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+});
+
 test('simulator: no verified rate means no invented figure', () => {
   const empty = { ...catalog, rates: [] };
   const report = simulate(empty, validateAnswers({ kind: 'construction', model: 'single_storey', sizes: { surface: 150 } }));
@@ -89,6 +107,28 @@ test('simulator: no verified rate means no invented figure', () => {
   const noSurface = simulate(catalog, validateAnswers({ kind: 'construction', model: 'r1' }));
   assert.ok(!noSurface.cost.lines.some(l => l.label === 'Gros œuvre'));
   assert.ok(noSurface.checks.some(c => c.title === 'Surface habitable'));
+});
+
+test('#629 T9: Sousse villa 180m² and bathroom renovation never invent a benchmark', () => {
+  // Source-free public projection: duration information may survive but no money.
+  const unpriced = { ...catalog, rates: catalog.rates.filter(rate => rate.measure === 'duration') };
+  const villa = simulate(unpriced, validateAnswers({
+    kind:'construction',model:'r1',governorate:'Sousse',sizes:{surface:180},
+    stage:'land',tier:'standard',wishes:['garage','garden'],
+  }));
+  assert.equal(villa.cost.status,'unavailable');
+  assert.deepEqual(villa.cost.lines,[]);
+  assert.equal(villa.cost.totalMin,0);assert.equal(villa.cost.totalMax,0);
+  assert.ok(villa.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+  assert.ok(villa.checks.some(c=>c.title==='Postes non chiffrés'));
+  const bathroom = simulate(unpriced, validateAnswers({
+    kind:'renovation',dwelling:'apartment',rooms:['bathroom'],condition:'full',
+  }));
+  assert.equal(bathroom.cost.status,'unavailable');
+  assert.deepEqual(bathroom.cost.lines,[]);
+  assert.equal(bathroom.cost.totalMax,0);
+  assert.deepEqual(bathroom.cost.unpriced.map(w=>w.code),['bathroom']);
+  assert.ok(bathroom.lots.some(l=>l.works.some(w=>w.code==='btp_work_bathroom_equipment'&&w.selected)));
 });
 
 test('simulator: renovation selects works by room and prices rooms by m² or forfait', () => {

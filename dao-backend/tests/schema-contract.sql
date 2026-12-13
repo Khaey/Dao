@@ -53,6 +53,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213030000'];
   expected_versions := expected_versions || ARRAY['20261213040000'];
   expected_versions := expected_versions || ARRAY['20261213050000'];
+  expected_versions := expected_versions || ARRAY['20261213055000'];
+  expected_versions := expected_versions || ARRAY['20261213056000'];
   expected_versions := expected_versions || ARRAY['20261213060000'];
   expected_versions := expected_versions || ARRAY['20261213080000'];
   expected_versions := expected_versions || ARRAY['20261213081000'];
@@ -363,6 +365,7 @@ BEGIN
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.btp_price_command_v1(text,jsonb,text)',
     'public.btp_price_typed_command_v1(text,jsonb,text)',
+    'public.btp_public_price_review_v1(text,jsonb,text)',
     'public.btp_price_list_v1(uuid)',
     'public.btp_estimate_command_v1(text,jsonb,text)',
     'public.btp_estimate_snapshot_v1(uuid)'
@@ -375,6 +378,15 @@ BEGIN
   IF has_function_privilege('anon','dao_private.btp_price_typed_command_v1(text,jsonb,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','dao_private.btp_price_typed_command_v1(text,jsonb,text)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: typed tariff internal RPC grant mismatch';
+  END IF;
+  IF has_function_privilege('anon','public.btp_public_price_review_v1(text,jsonb,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.btp_public_price_review_v1(text,jsonb,text)','EXECUTE')
+  THEN RAISE EXCEPTION 'schema contract: T8 authenticated-only review writer'; END IF;
+  IF has_function_privilege('anon','dao_private.btp_public_qualified_benchmark_v1()','EXECUTE')
+    OR has_function_privilege('authenticated','dao_private.btp_public_qualified_benchmark_v1()','EXECUTE')
+    OR has_table_privilege('anon','dao_private.btp_public_price_approvals','SELECT')
+    OR has_table_privilege('authenticated','dao_private.btp_public_price_approvals','INSERT') THEN
+    RAISE EXCEPTION 'schema contract: private/public price approval projection leaked';
   END IF;
   IF has_table_privilege('authenticated','public.btp_takeoffs','INSERT')
      OR has_table_privilege('authenticated','public.btp_takeoffs','UPDATE')
