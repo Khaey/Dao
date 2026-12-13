@@ -100,6 +100,43 @@ export function validateTarget(connection, api, expectedRef) {
   return db;
 }
 
+// #631 ARCH-07: verify the actual anonymous HTTP consumer, not only the
+// SQL SECURITY DEFINER function executed by the privileged parity login.
+// The policy must be explicitly versioned/reviewed when #629 T5 is merged;
+// a new qualified price must never silently disable the T1 containment guard.
+export function checkPublicSimulatorCatalog(payload, policy) {
+  if (policy !== 't1_duration_only') throw Error('Public price policy not independently approved');
+  const data = payload?.data;
+  if (!data || !Array.isArray(data.lots) || !Array.isArray(data.rates) ||
+      !Array.isArray(data.sources) || !data.rates.length)
+    throw Error('Public simulator response invalid or incomplete');
+  if (data.rates.some(rate => rate?.measure !== 'duration'))
+    throw Error('Public simulator exposed an unqualified cost');
+  const referenced = new Set(data.rates.map(rate => rate?.sourceCode));
+  if (referenced.has(undefined) || referenced.has(null) ||
+      data.sources.some(source => !referenced.has(source?.code)))
+    throw Error('Public simulator source provenance does not match duration-only rates');
+  return { rateCount: data.rates.length, costCount: 0, sourceCount: data.sources.length };
+}
+
+export async function probePublicSimulator(fetchImpl = fetch, url = 'https://dao-dev.logiclab.fr/api/public/simulator',
+  policy = 't1_duration_only') {
+  // Avoid arbitrary redirects or URL override towards a different deployment.
+  if (url !== 'https://dao-dev.logiclab.fr/api/public/simulator')
+    throw Error('Untrusted public simulator endpoint');
+  const response = await fetchImpl(url, {
+    method: 'GET', cache: 'no-store', redirect: 'error',
+    headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json'))
+    throw Error('DEV anonymous simulator HTTP response unavailable');
+  const cacheControl = response.headers.get('cache-control') || '';
+  if (!/(^|[, ]+)no-store\b/i.test(cacheControl))
+    throw Error('Public simulator HTTP response is cacheable');
+  return checkPublicSimulatorCatalog(await response.json(), policy);
+}
+
 export function checkSemanticContract(c) {
   if (!c || typeof c !== 'object' ||
       REQUIRED.some(k => c[k] !== true))
@@ -154,7 +191,7 @@ function probe(connection, query) {
   return JSON.parse(data);
 }
 
-function main() {
+async function main() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST,'utf8'));
   const sha=process.env.DAO_PARITY_SHA;
   if (!/^[0-9a-f]{40}$/.test(sha||'')) throw Error('Missing exact expected Git SHA');
@@ -165,14 +202,20 @@ function main() {
   const files=fs.readdirSync(MIGRATIONS);
   const report=verifyReadOnlyEvidence(evidence,manifest,files,
     file=>fs.readFileSync(MIGRATIONS+'/'+file));
-  console.log(JSON.stringify({sha,verdict:report.verdict,ledger:report.ledger,contract:report.contract}));
+  // Even if ledger and SQL are valid, a stale application version or proxy
+  // serving historical costs must never be treated as a successful deployment.
+  // HTTP GET needs no token: this is exactly the public consumer contract.
+  const publicHttp = await probePublicSimulator(fetch,
+    'https://dao-dev.logiclab.fr/api/public/simulator',
+    manifest.publicCostPolicy);
+  console.log(JSON.stringify({sha,verdict:report.verdict,ledger:report.ledger,
+    contract:report.contract,publicHttp}));
   if (report.verdict !== 'PASS_PARITY') process.exitCode=1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try { main(); }
-  catch {
+  main().catch(() => {
     // Fail closed; do not dump URL, secrets, SQL error body, or environment.
-    console.error('DEV migration parity UNTESTED: read-only credentials, migration manifest, SQL or SHA invalid');
+    console.error('DEV migration parity UNTESTED: read-only credentials, migration manifest, public HTTP contract or SHA invalid');
     process.exitCode=1;
-  }
+  });
 }
