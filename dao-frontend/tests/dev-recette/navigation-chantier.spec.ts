@@ -10,11 +10,12 @@ test("Client A : pastilles d'état de Mes chantiers filtrent la liste", async ({
   await waitForContent(page);
   const cards = page.locator('a[href^="/app/projects/"]:not([href="/app/projects/new"])');
   await expect(cards.first()).toBeVisible();
-  const pills = page.getByRole("list", { name: "État de mes chantiers" }).getByRole("button", { pressed: false });
-  const count = await pills.count();
+  const list = page.getByRole("list", { name: "État de mes chantiers" });
+  const count = await list.getByRole("button").count();
   let tested = false;
   for (let i = 0; i < count; i++) {
-    const pill = pills.nth(i);
+    // Position fixe : le localisateur ne doit pas dépendre de l'état aria-pressed.
+    const pill = list.getByRole("listitem").nth(i).getByRole("button");
     if (await pill.isDisabled()) continue;
     await pill.click();
     await expect(pill).toHaveAttribute("aria-pressed", "true");
@@ -43,7 +44,8 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
     await expect(entry, label).toBeVisible();
     await entry.click();
     if (desktop) await expect(entry).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    // Le seul rôle alert toléré est l'annonceur de route de Next.js.
+    await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
     await snap(page, `chantier-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`);
   }
   if (desktop) {
