@@ -48,10 +48,15 @@ export function scanNewMigrations(newFiles,reader,map){
     }
     const sql=reader(filename);
     for(const table of createdTables(sql))
+      // allowedCanonicalNewTables describes the historical baseline ONLY.
+      // Recreating an existing canonical name in a NEW migration (DROP+CREATE
+      // or CREATE IF NOT EXISTS) may replace an authority just as dangerously
+      // as inventing a second name. Always require a reviewed exception.
       if(map.protectedNewTablePrefixes.some(prefix=>table.startsWith(prefix)) &&
-          !map.allowedCanonicalNewTables.includes(table) &&
-          !(map.approvedExceptions||[]).some(e=>e.file===filename && e.table===table && e.issue && e.reviewed))
-        violations.push({file:filename,table,reason:'unreviewed alternate canonical table'});
+          !(map.approvedExceptions||[]).some(e=>e.file===filename &&
+            e.table===table && Number.isSafeInteger(e.issue) && e.issue>0 &&
+            e.reviewed===true))
+        violations.push({file:filename,table,reason:'unreviewed canonical table creation'});
   }
   return violations;
 }
