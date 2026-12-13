@@ -57,6 +57,9 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213056000'];
   expected_versions := expected_versions || ARRAY['20261213060000'];
   expected_versions := expected_versions || ARRAY['20261213080000'];
+  expected_versions := expected_versions || ARRAY['20261213081000'];
+  expected_versions := expected_versions || ARRAY['20261213082000'];
+  expected_versions := expected_versions || ARRAY['20261213083000'];
   expected_versions := expected_versions || ARRAY['20261213110000'];
   expected_versions := expected_versions || ARRAY['20261213120000'];
   expected_versions := expected_versions || ARRAY['20261213140000'];
@@ -73,6 +76,7 @@ BEGIN
   expected_tables := expected_tables || ARRAY['btp_sim_sources','btp_sim_rates','btp_sim_rate_revisions','btp_sim_rate_events'];
   expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events'];
   expected_tables := expected_tables || ARRAY['engineering_professionals','engineering_qualifications','engineering_qualification_events'];
+  expected_tables := expected_tables || ARRAY['engineering_mandates','engineering_mandate_events'];
   SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
     INTO actual_versions
     FROM supabase_migrations.schema_migrations;

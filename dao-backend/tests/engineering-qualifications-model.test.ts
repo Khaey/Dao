@@ -57,4 +57,62 @@ test('engineering qualifications remain private and require an explicit admin re
     assert.equal((await db.query<{review_status:string}>('select review_status from public.engineering_qualifications where id=$1',[id])).rows[0].review_status,'declared');
     assert.deepEqual((await db.query('select action from public.engineering_qualification_events where qualification_id=$1 order by occurred_at,id',[id])).rows.map((r:any)=>r.action),['declared','verified','declared']);
   });
+  const client=randomUUID();
+  await db.query('insert into auth.users(id,email) values($1,$2)',[client,`${client}@example.invalid`]);
+  await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[client]);
+  const project=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
+  const otherProject=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
+  const lot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
+  const otherLot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
+  const trade=(await db.query<{id:string}>('select id from public.trades limit 1')).rows[0].id;
+  for (const [request,title] of [[lot,'Étude structure'],[otherLot,'Lot privé']] as const)
+    await db.query('insert into public.project_request_versions(request_id,project_id,version_no,trade_id,title,scope,budget_millimes) values($1,$2,1,$3,$4,$5,12345)',[request,project,trade,title,`Périmètre ${title}`]);
+  const propose=(user:string,request:string)=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Études structure',p_request_id=>$3,p_capabilities=>array['view_technical_scope'])",
+    [project,user,request]);
+  await as(outsider,async()=>assert.rejects(propose(owner,lot),{code:'42501'}));
+  const mandate=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
+  await as(owner,async()=>{
+    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[mandate])).rows.length,1);
+    assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0]?.allowed,false);
+    await db.query("select public.engineering_mandate_command('accept',$1)",[mandate]);
+    const allowed=(projectId:string,requestId:string,capability:string)=>db.query<{allowed:boolean}>(
+      'select dao_private.has_engineering_capability($1,$2,$3) as allowed',[projectId,requestId,capability]);
+    assert.equal((await allowed(project,lot,'view_technical_scope')).rows[0].allowed,true);
+    const scope=(await db.query<{engineering_mandate_scope:{lots:{id:string;title:string;scope:string}[]}}>('select public.engineering_mandate_scope($1)',[mandate])).rows[0].engineering_mandate_scope;
+    assert.deepEqual(scope.lots,[{id:lot,title:'Étude structure',scope:'Périmètre Étude structure'}]);
+    assert.equal(JSON.stringify(scope).includes('12345'),false);
+    assert.equal((await allowed(project,otherLot,'view_technical_scope')).rows[0].allowed,false);
+    assert.equal((await allowed(otherProject,lot,'view_technical_scope')).rows[0].allowed,false);
+    assert.equal((await allowed(project,lot,'prepare_client_decision')).rows[0].allowed,false);
+    assert.equal((await db.query('select * from public.project_members where user_id=$1',[owner])).rows.length,0);
+    await assert.rejects(db.query("select public.engineering_mandate_command('accept',$1)",[mandate]),{code:'42501'});
+  });
+  await as(outsider,async()=>{
+    assert.equal((await db.query('select * from public.engineering_mandates')).rows.length,0);
+    await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
+    await assert.rejects(db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]),{code:'42501'});
+  });
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]));
+  await as(owner,async()=>{
+    assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false);
+    await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
+    assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_mandate_events where mandate_id=$1 order by occurred_at,id',[mandate])).rows.map(r=>r.action),['proposed','accepted','revoked']);
+  });
+  const second=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
+  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[second]));
+  await db.query("insert into public.account_states(user_id,status) values($1,'suspended')",[owner]);
+  await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
+  await db.query("update public.account_states set status='active' where user_id=$1",[owner]);
+  await db.query("update public.engineering_mandates set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id=$1",[second]);
+  await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
+  await db.query('insert into public.profiles(user_id,display_name) values($1,$2)',[owner,'Ingénieure test']);
+  await as(owner,()=>db.query('select public.engineering_set_directory_visibility(true)'));
+  assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
+  await as(admin,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contrôle du dossier')",[owner]));
+  const found=(await as(client,()=>db.query<{engineering_professional_directory:{user_id:string;specialties:string[]}[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory;
+  assert.equal(found.length,1);assert.equal(found[0].user_id,owner);assert.deepEqual(found[0].specialties,['architecture']);
+  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_professional_directory()'),{code:'42501'}));
+  await as(owner,()=>db.query('select public.engineering_set_directory_visibility(false)'));
+  assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
 });
