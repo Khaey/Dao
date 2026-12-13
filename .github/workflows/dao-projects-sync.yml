@@ -10,12 +10,13 @@ on:
         required: false
   issues:
     types: [opened, closed, reopened, edited]
-  # A push to an already-open PR does not change its project stage. Keep
-  # lifecycle events immediate and reconcile activity age periodically.
-  pull_request_target:
-    types: [opened, reopened, closed, edited, ready_for_review, converted_to_draft]
+  # Privileged Project synchronization runs only in the trusted main context.
+  # Merge transitions sync on main pushes; PR opens/drafts/closures without
+  # merge are reconciled by the periodic full scan (and manual dispatch).
+  push:
+    branches: [main]
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '17,47 * * * *'
 
 concurrency:
   group: dao-projects-sync

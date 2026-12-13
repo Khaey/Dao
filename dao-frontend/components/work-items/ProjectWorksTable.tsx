@@ -16,6 +16,8 @@ import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentati
 import ProjectTakeoffs from '../takeoffs/ProjectTakeoffs';
 import { WorkPicker } from './LotWorksPanel';
 import WorksImport from './WorksImport';
+import QuantityEntry from './QuantityEntry';
+import SubLotsQuickEdit from './SubLotsQuickEdit';
 import { LOCK_LABELS, WorkItemsError, workItemKey, workItemsApi, type WorkItem, type WorkItemLot } from './workItemsApi';
 
 type SummaryLot = Omit<WorkItemLot, 'items' | 'subLots'> & { itemCount: number; toConfirmCount: number; customCount: number; measuredCount: number; validatedCount: number; withoutSubLotCount: number;
@@ -44,6 +46,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const [open, setOpen] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
+  const [subLotsOf, setSubLotsOf] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const seq = useRef(0);
 
@@ -134,17 +137,23 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
       <FilterBar label="Filtrer les ouvrages"
         search={<label className="block"><span className="sr-only">Rechercher un ouvrage</span><input className={fieldClass} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage ou un code" aria-label="Rechercher un ouvrage" /></label>}
         filters={<>
-          <label className="text-xs font-semibold text-ink/70">Lot<select className={cn(fieldClass, 'mt-1 min-w-[10rem]')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }}><option value="">Tous les lots</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label>
-          {lotFilter && <label className="text-xs font-semibold text-ink/70">Sous-lot<select className={cn(fieldClass, 'mt-1 min-w-[9rem]')} value={subFilter} onChange={e => setSubFilter(e.target.value)}><option value="">Tous</option><option value="none">Sans sous-lot</option>{lotById.get(lotFilter)?.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
-          <label className="text-xs font-semibold text-ink/70">État<select className={cn(fieldClass, 'mt-1 min-w-[8rem]')} value={confFilter} onChange={e => setConfFilter(e.target.value)}><option value="">Tous</option><option value="to_confirm">À confirmer</option><option value="selected">Retenus</option></select></label>
+          <label className="text-xs font-semibold text-ink/70">Lot<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[10rem]')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }}><option value="">Tous les lots</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label>
+          {lotFilter && <label className="text-xs font-semibold text-ink/70">Sous-lot<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[9rem]')} value={subFilter} onChange={e => setSubFilter(e.target.value)}><option value="">Tous</option><option value="none">Sans sous-lot</option>{lotById.get(lotFilter)?.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
+          <label className="text-xs font-semibold text-ink/70">État<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[8rem]')} value={confFilter} onChange={e => setConfFilter(e.target.value)}><option value="">Tous</option><option value="to_confirm">À confirmer</option><option value="selected">Retenus</option></select></label>
         </>}
         actions={summary?.canEdit ? <label className="text-xs font-semibold text-ink/70">Ajouter dans
-          <select className={cn(fieldClass, 'mt-1 min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
+          <select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label> : undefined} />
       {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
-        <label>Importer un tableur dans
-          <select className={cn(fieldClass, 'ml-2 inline-block min-w-[10rem]')} value="" onChange={e => e.target.value && setImporting(e.target.value)} aria-label="Importer des ouvrages dans un lot">
+        <label className="block w-full sm:w-auto">Importer un tableur dans
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setImporting(e.target.value)} aria-label="Importer des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
+        <label className="block w-full sm:w-auto">Sous-lots de
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value={subLotsOf ?? ''} onChange={e => setSubLotsOf(e.target.value || null)} aria-label="Gérer les sous-lots d’un lot">
+            <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {subLotsOf && lotById.get(subLotsOf) && <SubLotsQuickEdit key={subLotsOf} requestId={subLotsOf} lotTitle={lotById.get(subLotsOf)!.title}
+        counts={Object.fromEntries(lotById.get(subLotsOf)!.subLots.map(x => [x.id, x.itemCount]))} onChanged={() => load()} />}
       {importing && lotById.get(importing) && <WorksImport lot={{ requestId: importing, title: lotById.get(importing)!.title, subLots: lotById.get(importing)!.subLots }} busy={busy} onClose={() => setImporting(null)}
         onImport={(items, source) => run({ action: 'add_many', requestId: importing, origin: 'import', source, items }, r => `${r.counts.created} ouvrage(s) importé(s), sans quantité ni prix.`)} />}
       {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
@@ -160,9 +169,9 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <span>{rows.length} affiché(s) sur {total}</span>
         {cursor && <ToolButton onClick={() => void load(true)}>Afficher les {PAGE} suivants</ToolButton>}
       </div>
-      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-3 z-30 flex flex-wrap items-center gap-2 rounded-panel border border-black/10 bg-ink px-4 py-3 text-white shadow-xl">
+      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border border-black/10 bg-ink px-4 py-3 text-white shadow-xl">
         <span className="text-sm font-semibold">{picked.length} sélectionné(s)</span>
-        <select className={cn(fieldClass, 'min-h-10 w-auto text-ink')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
+        <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full text-ink sm:w-auto sm:max-w-xs')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
           <option value="">Déplacer vers…</option>
           {lots.filter(l => !l.lockReason).flatMap(l => [<option key={l.requestId} value={`${l.requestId}|`}>{l.title} — directement dans le lot</option>, ...l.subLots.map(s => <option key={s.id} value={`${l.requestId}|${s.id}`}>{l.title} › {s.title}</option>)])}
         </select>
@@ -184,6 +193,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <dt className="text-ink/60">Métrés</dt><dd>{current.takeoffs ? `${current.takeoffs} (${current.validatedTakeoffs} validé(s))` : 'Aucun'}</dd>
         <dt className="text-ink/60">Dimensions</dt><dd>{{ available: 'Modèle de métré disponible', historical_unavailable: 'Modèle historique indisponible', no_model: 'Pas de modèle de métré', custom: 'Libre : à saisir comme quantité' }[current.modelState ?? 'no_model']}</dd>
       </dl>}
+      {current && !current.custom && current.modelState === 'available' && current.takeoffs === 0 && editableLot(current.requestId) && <QuantityEntry projectId={projectId} item={current} onSaved={load} />}
       {current && <div className="space-y-2">
         <button type="button" className={primaryAction} onClick={() => { setOpen(null); setView('metres'); }}><Ruler size={15} aria-hidden="true" />Métrer cet ouvrage</button>
         <p className="text-xs text-ink/60">L’historique complet (ajout, déplacements, retrait) est conservé et ne s’efface jamais.</p>
