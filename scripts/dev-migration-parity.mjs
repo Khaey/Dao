@@ -42,6 +42,12 @@ export function compareMigrationParity(files, ledger, manifest, readFile) {
     throw Error('Empty or duplicate DEV ledger');
   if (current.some(f => !FILENAME.test(f)) || new Set(current).size !== current.length)
     throw Error('Invalid Git migration filenames');
+  // Supabase's migration ledger is keyed by the 14-digit version, not the
+  // descriptive suffix. Two differently named files with the same version
+  // cannot be applied in a deterministic order (e.g. #629 T5 vs #635 A1).
+  const versions = current.map(f => FILENAME.exec(f)[1]);
+  if (new Set(versions).size !== versions.length)
+    throw Error('Duplicate Git migration version; coordinate with the other owner before merge');
 
   const expectedFiles = new Set(), expectedLedger = new Map(), changedGit = [];
   for (const e of manifest.entries) {
