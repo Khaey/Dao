@@ -159,7 +159,7 @@ export default function RoleNav() {
   const renderLink = (item: typeof links[number], dark = false) => {
     const Icon = item.icon;
     return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={active(item.href) ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition lg:py-2.5', active(item.href) ? (dark ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition lg:py-2.5', active(item.href) ? (dark ? 'bg-white/10 text-white shadow-[inset_3px_0_0_#f26b1d]' : 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Icon size={18} strokeWidth={1.8} className="shrink-0" /><span>{item.label}</span>
       {item.href === '/app/messages' && supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">
         {supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}
@@ -178,7 +178,7 @@ export default function RoleNav() {
   const settingsActive = active('/app/settings') || pathname === '/app/dao/settings' || pathname === '/app/profile';
   const account = (dark = false) => <div className={['shrink-0 border-t pt-3', dark ? 'border-white/10' : 'border-black/5'].join(' ')}>
     <Link href="/app/settings" onClick={() => setOpen(false)} aria-current={settingsActive ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? (dark ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? (dark ? 'bg-white/10 text-white shadow-[inset_3px_0_0_#f26b1d]' : 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
     <div className="flex min-w-0 items-center gap-3 p-3">
@@ -193,13 +193,13 @@ export default function RoleNav() {
     <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
       <div className="grid h-16 grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-3 px-4">
         <button ref={menuButton} type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white" aria-label="Ouvrir le menu" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-workspace-menu" onClick={() => setOpen(true)}><Menu size={21} /></button>
-        <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-clay">.</span></span><span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span></Link>
+        <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></span><span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span></Link>
         <Link href="/app/profile" aria-label="Mon compte" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal"><UserRound size={21} /></Link>
       </div>
     </header>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-black/5 bg-white'].join(' ')}>
       <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
-        <Link href={homeHref} className="shrink-0 px-3 py-3 text-xl font-bold tracking-tight">D.A.O<span className="text-clay">.</span></Link>
+        <Link href={homeHref} className="shrink-0 px-3 py-3 text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
         <div className="shrink-0 px-3 pb-3">
           <p className={['inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
@@ -212,7 +212,7 @@ export default function RoleNav() {
       <button type="button" tabIndex={-1} aria-label="Fermer la navigation" className="absolute inset-0 bg-ink/30" onClick={() => setOpen(false)} />
       <aside id="mobile-workspace-menu" ref={menuPanel} role="dialog" aria-modal="true" aria-label="Menu de navigation" className="relative flex h-dvh max-h-full w-[min(86vw,20rem)] min-w-0 flex-col bg-white shadow-2xl">
         <div className="shrink-0 border-b border-black/5 p-4">
-          <div className="flex items-center justify-between gap-3"><Link href={homeHref} onClick={() => setOpen(false)} className="text-xl font-bold">D.A.O<span className="text-clay">.</span></Link><button ref={closeButton} type="button" aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-sand" onClick={() => setOpen(false)}><X size={21} /></button></div>
+          <div className="flex items-center justify-between gap-3"><Link href={homeHref} onClick={() => setOpen(false)} className="text-xl font-bold">D.A.O<span className="text-vif">.</span></Link><button ref={closeButton} type="button" aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-sand" onClick={() => setOpen(false)}><X size={21} /></button></div>
           <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black/45">{workspaceLabel}</p>
           {workspacePurpose && <p className="mt-0.5 text-xs text-black/45">{workspacePurpose}</p>}
         </div>

@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { compareMigrationParity, validateTarget, checkSemanticContract,
+  verifyReadOnlyEvidence, gitBlobHash,
+  checkPublicSimulatorCatalog, probePublicSimulator,
+  classifyReadOnlyProbeFailure } from '../dev-migration-parity.mjs';
+
+const root='dao-backend/supabase/migrations/';
+const manifest=JSON.parse(fs.readFileSync('docs/architecture/dev-migration-equivalences.json','utf8'));
+const files=manifest.entries.map(e=>e.file);
+const db=[...manifest.entries.flatMap(e=>e.dev),...manifest.ledgerOnly];
+const read=file=>fs.readFileSync(root+file);
+const sampleContract={
+  t1PublicCostsHidden:true,t1PublicDurationsRetained:true,t1AnonCanExecute:true,
+  t1AnonCannotReadPriceTables:true,t2TariffType:true,t2ParentGuard:true,
+  t2ParentUpdateGuard:true,t2IdentityCheck:true,t2TypeForeignKey:true,
+  t2RevisionTypeForeignKey:true,
+  probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
+};
+
+test('123 Git migrations map to audited 135 DEV rows; historical blobs pinned',()=>{
+  const result=compareMigrationParity(files,db,manifest,read);
+  assert.equal(result.pass,true,JSON.stringify(result));
+  assert.equal(result.gitCount,123);
+  assert.equal(result.devCount,135);
+  assert.equal(manifest.ledgerOnly.length,3);
+  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,4);
+  const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
+  const b=manifest.entries.find(e=>e.file.startsWith('20261213030000_'));
+  assert.equal(a.dev[0].version,'20261213025923');
+  assert.equal(b.dev[0].version,'20261213025959');
+});
+test('semantic T1/T2 contracts must be proved, not inferred from ledger',()=>{
+  const yes=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,read);
+  assert.equal(yes.verdict,'PASS_PARITY');
+  const no=verifyReadOnlyEvidence({ledger:db,contract:{...sampleContract,t1PublicCostsHidden:false}},manifest,files,read);
+  assert.equal(no.verdict,'CONTRACT_MISMATCH');
+  assert.deepEqual(no.contract.failed,['t1PublicCostsHidden']);
+  const noTrigger=checkSemanticContract({...sampleContract,t2ParentGuard:false});
+  assert.equal(noTrigger.pass,false);
+  for(const key of ['probeReadOnlyTransaction','probeLeastPrivilegeLogin']){
+    const check=checkSemanticContract({...sampleContract,[key]:false});
+    assert.equal(check.pass,false);
+    assert.deepEqual(check.failed,[key]);
+  }
+});
+test('one truly missing mapped migration fails closed',()=>{
+  const candidate=db.find(d=>d.name.includes('simulator_unqualified_cost_containment'));
+  const result=compareMigrationParity(files,db.filter(d=>d.version!==candidate.version),manifest,read);
+  assert.equal(result.pass,false);
+  assert.equal(result.missing.some(x=>x.version===candidate.version),true);
+});
+test('unexpected row or name changed, even for historical remap, is forbidden',()=>{
+  const extra={version:'20261214010000',name:'unapproved_new_migration'};
+  const x=compareMigrationParity(files,[...db,extra],manifest,read);
+  assert.equal(x.pass,false);
+  assert.deepEqual(x.unexpected,[extra]);
+  const mutated=db.map((d,i)=>i===0?{...d,name:d.name+'_spoofed'}:d);
+  const y=compareMigrationParity(files,mutated,manifest,read);
+  assert.equal(y.pass,false);
+  assert.ok(y.missing.length && y.unexpected.length);
+});
+test('two distinct SQL filenames with the same Supabase version are rejected before deployment',()=>{
+  const collision='20261213070000_other_workstream.sql';
+  const original='20261213070000_existing_workstream.sql';
+  // Use fresh filenames to exercise the parser before either is approved.
+  assert.throws(()=>compareMigrationParity([...files,original,collision],db,manifest,read),
+    /Duplicate Git migration version/);
+  const unique='20261213080000_other_workstream.sql';
+  const verdict=compareMigrationParity([...files,original,unique],db,manifest,read);
+  assert.deepEqual(verdict.unapprovedGit,[original,unique]);
+  assert.equal(verdict.pass,false);
+});
+test('unknown Git file and historical Git SQL mutation fail closed',()=>{
+  const x=compareMigrationParity([...files,'20261214000000_new_writer.sql'],db,manifest,read);
+  assert.deepEqual(x.unapprovedGit,['20261214000000_new_writer.sql']);
+  assert.equal(x.pass,false);
+  const pinned=manifest.entries[0].file;
+  const corrupted=compareMigrationParity(files,db,manifest,f=>
+    f===pinned?Buffer.from('-- altered historical migration'):read(f));
+  assert.deepEqual(corrupted.changedGit,[pinned+':modified']);
+  assert.equal(corrupted.pass,false);
+});
+test('reject invalid, duplicated or unreviewed exceptions',()=>{
+  assert.throws(()=>compareMigrationParity(files,[...db,db[0]],manifest,read),/duplicate/i);
+  assert.throws(()=>compareMigrationParity(files,[...db,{version:'not-a-date',name:'oops'}],manifest,read));
+  assert.throws(()=>compareMigrationParity(files,db,
+    {...manifest,ledgerOnly:[...manifest.ledgerOnly,{version:'20261214000000',name:'extra',rationale:'unreviewed'}]},read));
+  assert.throws(()=>compareMigrationParity(files,db,manifest,undefined));
+});
+test('runtime classifies genuinely missing, unexpected and structurally invalid migration proof',()=>{
+  const candidate=db.find(d=>d.name.includes('simulator_unqualified_cost_containment'));
+  const missing=verifyReadOnlyEvidence({ledger:db.filter(d=>d.version!==candidate.version),contract:sampleContract},manifest,files,read);
+  assert.equal(missing.verdict,'DEPLOY_INCOMPLETE');
+  const unknown=verifyReadOnlyEvidence({ledger:[...db,{version:'20261215000000',name:'unreviewed_writer'}],contract:sampleContract},manifest,files,read);
+  assert.equal(unknown.verdict,'DRIFT_UNMAPPED');
+  const tampered=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,
+    file=>file===files[0]?Buffer.from('-- altered historical migration'):read(file));
+  assert.equal(tampered.verdict,'DRIFT_UNMAPPED');
+});
+test('Postgres failure diagnostic is deterministic and never echoes URL or stderr',()=>{
+  assert.equal(classifyReadOnlyProbeFailure(
+    'could not connect to server: Network is unreachable', 'db.project.supabase.co'),
+    'DIRECT_IPV6_UNREACHABLE');
+  assert.equal(classifyReadOnlyProbeFailure(
+    'could not connect to server: Network is unreachable','aws-0-eu-west-1.pooler.supabase.com'),
+    'NETWORK_UNREACHABLE');
+  assert.equal(classifyReadOnlyProbeFailure(
+    'password authentication failed for user confidential','host.invalid'),
+    'DATABASE_AUTH_FAILED');
+  assert.equal(classifyReadOnlyProbeFailure('root certificate file invalid','host.invalid'),
+    'DATABASE_TLS_VERIFICATION_FAILED');
+  assert.equal(classifyReadOnlyProbeFailure('permission denied for schema supabase_migrations','host.invalid'),
+    'DATABASE_READ_PERMISSION_DENIED');
+  assert.equal(classifyReadOnlyProbeFailure('opaque sensitive diagnostic','host.invalid'),
+    'DATABASE_PROBE_UNTESTED');
+});
+
+test('target selection is restricted to DAO DEV, TLS verify-full, and trusted pooler',()=>{
+  const ref='nmbpjdltirotoifwuzat',api='https://'+ref+'.supabase.co';
+  const direct='postgresql://readonly:example@db.'+ref+'.supabase.co/postgres?sslmode=verify-full';
+  const pool='postgresql://readonly.'+ref+':example@aws-0-eu-central-1.pooler.supabase.com/postgres?sslmode=verify-full';
+  assert.equal(validateTarget(direct,api,ref).hostname,'db.'+ref+'.supabase.co');
+  assert.equal(validateTarget(pool,api,ref).hostname,'aws-0-eu-central-1.pooler.supabase.com');
+  for(const [db,url,expected] of [
+    ['',api,ref],
+    [direct,api,'otherproject'],
+    [direct,api.replace(ref,'otherproject'),ref],
+    [direct.replace('verify-full','require'),api,ref],
+    [direct.replace('db.'+ref,'db.other'),api,ref],
+    [direct.replace('readonly:example','readonly'),api,ref],
+    [direct.replace('verify-full','verify-full&options=-c%20danger'),api,ref],
+    [pool.replace('readonly.'+ref,'readonly.unknown'),api,ref],
+  ]) assert.throws(()=>validateTarget(db,url,expected));
+});
+test('blob hashes use Git blob format, not a raw content SHA-1',()=>{
+  const path=manifest.entries[2].file;
+  assert.equal(gitBlobHash(read(path)),manifest.entries[2].gitBlob);
+});
+
+
+test('actual anonymous public HTTP contract rejects legacy cost data and accepts duration-only', async () => {
+  const valid = { data: {
+    lots: [{ code: 'structure' }],
+    rates: [{ code:'duration.construction.structure', measure:'duration',
+      sourceCode:'approved-duration' }],
+    sources: [{ code:'approved-duration', name:'Duration provenance' }],
+  }};
+  assert.deepEqual(checkPublicSimulatorCatalog(valid,manifest.publicCostPolicy),
+    { rateCount:1,costCount:0,sourceCount:1 });
+  const result = await probePublicSimulator(async (url, opts) => {
+    assert.equal(url,'https://dao-dev.logiclab.fr/api/public/simulator');
+    assert.equal(opts.redirect,'error');
+    return { ok:true, headers:{ get:key => key==='content-type'
+      ?'application/json; charset=utf-8':'private, no-store' },
+      json:async()=>valid };
+  });
+  assert.equal(result.costCount,0);
+  for (const payload of [
+    { ...valid, data:{...valid.data,rates:[...valid.data.rates,
+      { measure:'cost',sourceCode:'historical' }]} },
+    { ...valid, data:{...valid.data,sources:[...valid.data.sources,
+      {code:'unreferenced'}]} },
+    { ...valid, data:{...valid.data,sources:[]} },
+    { ...valid, data:{...valid.data,sources:[...valid.data.sources,
+      {...valid.data.sources[0]}]} },
+    {data:{lots:[],rates:[],sources:[]}},
+    {data:{rates:[]}},
+  ]) assert.throws(()=>checkPublicSimulatorCatalog(payload,'t1_duration_only'));
+  assert.throws(()=>checkPublicSimulatorCatalog(valid,'t5_not_yet_reviewed'));
+  await assert.rejects(probePublicSimulator(async()=>({
+    ok:true, headers:{get:()=> 'application/json'},json:async()=>valid,
+  })),/cacheable/);
+  await assert.rejects(probePublicSimulator(async()=>({
+    ok:false, headers:{get:()=> ''},
+  })),/unavailable/);
+  await assert.rejects(probePublicSimulator(async()=>({ok:true}),
+    'https://other.invalid/api/public/simulator'),/Untrusted/);
+});
+
+test('deployment SHA and anonymous public response are checked before accepting recipe',()=>{
+  const workflow=fs.readFileSync('.github/workflows/ci.yml','utf8');
+  assert.match(workflow,/Verify selected DEV release SHA after deployment/);
+  assert.match(workflow,/readlink -f -- \/opt\/dao\/current/);
+  assert.ok(workflow.indexOf('Verify selected DEV release SHA after deployment')<
+    workflow.indexOf('Verify DEV migration parity after deployment'));
+  const cli=fs.readFileSync('scripts/dev-migration-parity.mjs','utf8');
+  assert.match(cli,/await probePublicSimulator\(fetch/);
+  assert.match(cli,/PGSSLROOTCERT:caPath/);
+  assert.match(cli,/DAO_DEV_PARITY_CA_PEM/);
+  assert.match(cli,/fs\.rmSync\(caDir/);
+  for(const workflowPath of ['.github/workflows/ci.yml','.github/workflows/dev-recette.yml']) {
+    const w=fs.readFileSync(workflowPath,'utf8');
+    const urlCount=(w.match(/secrets\.DAO_DEV_PARITY_DATABASE_URL/g)||[]).length;
+    const caCount=(w.match(/secrets\.DAO_DEV_PARITY_CA_PEM/g)||[]).length;
+    assert.equal(caCount,urlCount,'Every parity step must receive trusted CA: '+workflowPath);
+  }
+  assert.equal(manifest.publicCostPolicy,'t1_duration_only');
+});
