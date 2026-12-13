@@ -222,9 +222,10 @@ jobs:
             echo "::error::Impossible de determiner le nombre de tests Playwright attendus"
             exit 2
           fi
-          if [ "$DAO_RECETTE_AUTO" = "1" ] && [ "$expected_count" -lt 20 ]; then
-            echo "::error::Le smoke automatique doit contenir au moins 20 tests (six roles, desktop/mobile)"
-            exit 2
+          if [ "$DAO_RECETTE_AUTO" = "1" ]; then
+            # Rejeter omissions/duplicates/renommages, meme si le seuil >=20 est respecte.
+            printf '%s\n' "$listing" > "$RUNNER_TEMP/dao-dev-smoke-inventory.txt"
+            node "$GITHUB_WORKSPACE/scripts/dev-recette-inventory.mjs" "$RUNNER_TEMP/dao-dev-smoke-inventory.txt"
           fi
           echo "DAO_RECETTE_EXPECTED_TESTS=$expected_count" >> "$GITHUB_ENV"
           echo "Nombre de scenarios Playwright attendus : $expected_count" >> "$GITHUB_STEP_SUMMARY"
