@@ -3,6 +3,7 @@ import {
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SizeKey, type Tier,
 } from './contract.js';
+import { publishedNatureCovered } from '../btp-reference/nature-evidence.js';
 
 export class SimulatorInputError extends Error {}
 
@@ -110,7 +111,7 @@ function selection(catalog: SimCatalog, a: Answers) {
   const lots: ReportLot[] = [];
   for (const lot of catalog.lots) {
     if (!lot.projectTypes.includes(kind)) continue;
-    const works = lot.subLots.filter(sub => sub.projectTypes.includes(kind)).flatMap(sub => sub.works.filter(w => w.projectTypes.includes(kind)));
+    const works = lot.subLots.filter(sub => sub.projectTypes.includes(kind)).flatMap(sub => sub.works.filter(w => publishedNatureCovered(kind, lot.projectTypes, sub.projectTypes, w.projectTypes)));
     if (!works.length) continue;
     const reportWorks = works.map(work => {
       const automatic = kind === 'construction' && (work.relevance === 'usual' || work.relevance === 'verify');
