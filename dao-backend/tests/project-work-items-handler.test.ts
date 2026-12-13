@@ -54,3 +54,34 @@ test('work item handler: JWT required, allowlisted RPCs, private no-store respon
   assert.equal(res.status, 409); assert.equal((await res.json()).code, 'LOCKED');
   assert.equal((await api(new Request('https://dao.test/api/projects/work-items', { method: 'DELETE', headers: auth }))).status, 405);
 });
+
+test('bulk work item commands: strict shape, 500 max, tout ou rien côté base', async () => {
+  const R = '1a2b3c4d-1111-4222-8333-444455556666', S = '2a2b3c4d-1111-4222-8333-444455556666', W = '3a2b3c4d-1111-4222-8333-444455556666', I = '4a2b3c4d-1111-4222-8333-444455556666';
+  const { normalizeBulkWorkItemCommand } = await import('../src/server/projectWorkItemsHandler.js');
+  const add = normalizeBulkWorkItemCommand({ action: 'add_many', idempotencyKey: 'bulk-key-0001', requestId: R.toUpperCase(), origin: 'import', source: { kind: 'csv', name: 'a.csv' },
+    items: [{ workId: W, subLotId: S, line: 2 }, { label: ' Enduit ', unitCode: 'm2' }] });
+  assert.deepEqual(add?.input, { requestId: R, origin: 'import', source: { kind: 'csv', name: 'a.csv' },
+    items: [{ subLotId: S, confirmation: 'selected', workId: W, line: 2 }, { subLotId: null, confirmation: 'selected', label: 'Enduit', unitCode: 'm2' }] });
+  const mk = (extra: Record<string, unknown>) => ({ idempotencyKey: 'bulk-key-0002', ...extra });
+  for (const bad of [
+    mk({ action: 'add_many', requestId: R, items: [] }),
+    mk({ action: 'add_many', requestId: R, items: Array.from({ length: 501 }, () => ({ label: 'ab' })) }),
+    mk({ action: 'add_many', requestId: R, items: [{ workId: W, label: 'x y' }] }),
+    mk({ action: 'add_many', requestId: R, items: [{ label: 'ab', price: 1 }] }),
+    mk({ action: 'add_many', requestId: R, source: { kind: 'csv' }, items: [{ label: 'ab' }] }),
+    mk({ action: 'move_many', items: [{ itemId: I, expectedRevision: 1 }] }),
+    mk({ action: 'remove_many', items: [{ itemId: I }] }),
+    mk({ action: 'remove_many', items: [{ itemId: I, expectedRevision: 1 }, { itemId: I.toUpperCase(), expectedRevision: 1 }] }),
+    mk({ action: 'duplicate', items: [{ itemId: I, expectedRevision: 1 }] }),
+    { action: 'remove_many', idempotencyKey: 'short', items: [{ itemId: I, expectedRevision: 1 }] },
+  ]) assert.equal(normalizeBulkWorkItemCommand(bad), null, JSON.stringify(bad).slice(0, 120));
+  assert.deepEqual(normalizeBulkWorkItemCommand(mk({ action: 'move_many', requestId: R, items: [{ itemId: I, expectedRevision: 2 }] }))?.input,
+    { requestId: R, subLotId: null, items: [{ itemId: I, expectedRevision: 2 }] });
+  assert.equal(workItemErrorMessage({ code: '22023', hint: 'unknown_unit', details: 'item:3' }).code, 'UNKNOWN_UNIT');
+  assert.match(workItemErrorMessage({ code: '22023', hint: 'unknown_unit', details: 'item:3' }).message, /ligne 3/);
+  const calls: any[] = [];
+  const api = createProjectWorkItemsHandler({ rpc: async (n: string, a: any) => { calls.push({ n, a }); return { data: { counts: {} }, error: null }; } }, async () => ({ id: 'a' }));
+  const res = await api(new Request('https://dao.test/api/projects/work-items', { method: 'POST', headers: { authorization: 'Bearer x' },
+    body: JSON.stringify({ action: 'remove_many', idempotencyKey: 'bulk-key-0003', items: [{ itemId: I, expectedRevision: 1 }] }) }));
+  assert.equal(res.status, 200); assert.equal(calls[0].n, 'project_work_item_bulk_v1');
+});

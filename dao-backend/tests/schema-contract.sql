@@ -51,6 +51,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213010000'];
   expected_versions := expected_versions || ARRAY['20261213020000'];
   expected_versions := expected_versions || ARRAY['20261213030000'];
+  expected_versions := expected_versions || ARRAY['20261213041500'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
@@ -381,6 +382,7 @@ BEGIN
     'public.project_work_item_v1(uuid)',
     'public.project_work_item_history_v1(uuid)',
     'public.project_work_item_command_v1(text,jsonb,text)',
+    'public.project_work_item_bulk_v1(text,jsonb,text)',
     'public.lot_scope_changes_snapshot_v1(uuid)',
     'public.lot_scope_change_command_v1(text,jsonb,text)'
   ]) LOOP
