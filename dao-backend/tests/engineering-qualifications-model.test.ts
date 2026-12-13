@@ -91,4 +91,13 @@ test('engineering qualifications remain private and require an explicit admin re
     assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false);
     assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_mandate_events where mandate_id=$1 order by occurred_at,id',[mandate])).rows.map(r=>r.action),['proposed','accepted','revoked']);
   });
+  await db.query('insert into public.profiles(user_id,display_name) values($1,$2)',[owner,'Ingénieure test']);
+  await as(owner,()=>db.query('select public.engineering_set_directory_visibility(true)'));
+  assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
+  await as(admin,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contrôle du dossier')",[owner]));
+  const found=(await as(client,()=>db.query<{engineering_professional_directory:{user_id:string;specialties:string[]}[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory;
+  assert.equal(found.length,1);assert.equal(found[0].user_id,owner);assert.deepEqual(found[0].specialties,['architecture']);
+  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_professional_directory()'),{code:'42501'}));
+  await as(owner,()=>db.query('select public.engineering_set_directory_visibility(false)'));
+  assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
 });
