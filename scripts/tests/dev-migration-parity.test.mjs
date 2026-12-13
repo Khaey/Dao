@@ -126,6 +126,9 @@ test('actual anonymous public HTTP contract rejects legacy cost data and accepts
       { measure:'cost',sourceCode:'historical' }]} },
     { ...valid, data:{...valid.data,sources:[...valid.data.sources,
       {code:'unreferenced'}]} },
+    { ...valid, data:{...valid.data,sources:[]} },
+    { ...valid, data:{...valid.data,sources:[...valid.data.sources,
+      {...valid.data.sources[0]}]} },
     {data:{lots:[],rates:[],sources:[]}},
     {data:{rates:[]}},
   ]) assert.throws(()=>checkPublicSimulatorCatalog(payload,'t1_duration_only'));
