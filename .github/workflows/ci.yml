@@ -521,6 +521,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify DEV migration parity before release activation
+        env:
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+          DAO_PARITY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DAO_PARITY_SHA"
+          node scripts/dev-migration-parity.mjs --pre-activation | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify DEV SSH identity before loading protected credentials
         env:
           DEV_SSH_KEY: ${{ secrets.DEV_SSH_KEY }}

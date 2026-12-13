@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { compareMigrationParity, validateTarget, checkSemanticContract,
   verifyReadOnlyEvidence, gitBlobHash,
   checkPublicSimulatorCatalog, probePublicSimulator,
-  classifyReadOnlyProbeFailure } from '../dev-migration-parity.mjs';
+  classifyReadOnlyProbeFailure, parityPhase, finalizeParityReport } from '../dev-migration-parity.mjs';
 
 const root='dao-backend/supabase/migrations/';
 const manifest=JSON.parse(fs.readFileSync('docs/architecture/dev-migration-equivalences.json','utf8'));
@@ -228,7 +228,7 @@ test('deployment SHA and anonymous public response are checked before accepting 
   assert.ok(workflow.indexOf('Verify selected DEV release SHA after deployment')<
     workflow.indexOf('Verify DEV migration parity after deployment'));
   const cli=fs.readFileSync('scripts/dev-migration-parity.mjs','utf8');
-  assert.match(cli,/await probePublicSimulator\(fetch/);
+  assert.match(cli,/await httpProbe\(fetch/);
   assert.match(cli,/PGSSLROOTCERT:caPath/);
   assert.match(cli,/DAO_DEV_PARITY_CA_PEM/);
   assert.match(cli,/fs\.rmSync\(caDir/);
@@ -239,4 +239,49 @@ test('deployment SHA and anonymous public response are checked before accepting 
     assert.equal(caCount,urlCount,'Every parity step must receive trusted CA: '+workflowPath);
   }
   assert.equal(manifest.publicCostPolicy,'t1_duration_only');
+});
+
+test('pre-activation is distinct from full release parity; failure never permits activation',async()=>{
+  const sha='a'.repeat(40);
+  const ok=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,read);
+  let httpCalls=0;
+  const http=async()=>{httpCalls++;return {rateCount:2,costCount:0,sourceCount:1};};
+  assert.equal(parityPhase([]),'post-activation');
+  assert.equal(parityPhase(['--pre-activation']),'pre-activation');
+  assert.throws(()=>parityPhase(['--typo']));
+  assert.throws(()=>parityPhase(['--pre-activation','--pre-activation']));
+  const before=await finalizeParityReport(ok,sha,'pre-activation',manifest.publicCostPolicy,http);
+  assert.equal(before.verdict,'PASS_PRE_ACTIVATION');
+  assert.equal(before.publicHttp,'not_checked_before_activation');
+  assert.equal(httpCalls,0);
+  for (const verdict of ['DRIFT_UNMAPPED','DEPLOY_INCOMPLETE','CONTRACT_MISMATCH']) {
+    for (const phase of ['pre-activation','post-activation']) {
+      const bad=await finalizeParityReport({...ok,verdict},sha,phase,manifest.publicCostPolicy,http);
+      assert.equal(bad.verdict,verdict);
+      assert.equal(bad.publicHttp,undefined);
+    }
+  }
+  assert.equal(httpCalls,0);
+  const after=await finalizeParityReport(ok,sha,'post-activation',manifest.publicCostPolicy,http);
+  assert.equal(after.verdict,'PASS_PARITY');
+  assert.equal(httpCalls,1);
+  await assert.rejects(finalizeParityReport(ok,sha,'post-activation',manifest.publicCostPolicy,async()=>{throw Error('HTTP unavailable');}),/HTTP unavailable/);
+});
+
+test('candidate parity is fail-closed before any SSH activation or transfer; post proof remains required',()=>{
+  const workflow=fs.readFileSync('.github/workflows/ci.yml','utf8');
+  const deploy=workflow.split('\n  deploy-dev:\n')[1].split('\n  ci-timing-summary:\n')[0];
+  const pre=deploy.indexOf('Verify DEV migration parity before release activation');
+  const transfer=deploy.indexOf('Transfer verified package to DEV host');
+  const activate=deploy.indexOf('Deploy verified revision over SSH');
+  assert.ok(pre>=0 && pre<transfer && transfer<activate);
+  const guard=deploy.slice(pre,deploy.indexOf('Verify DEV SSH identity',pre));
+  assert.match(guard,/node scripts\/dev-migration-parity\.mjs --pre-activation/);
+  assert.match(guard,/set -euo pipefail/);
+  assert.doesNotMatch(guard,/continue-on-error|if: always\(\)/);
+  assert.ok(deploy.indexOf('Verify DEV migration parity after deployment',activate)>activate);
+  assert.match(deploy,/group: dao-dev-operations\n      cancel-in-progress: false/);
+  const recette=fs.readFileSync('.github/workflows/dev-recette.yml','utf8');
+  assert.match(recette,/Verify selected DEV release SHA after deployment/);
+  assert.match(recette,/Verify DEV migration parity after deployment/);
 });
