@@ -538,8 +538,9 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
   await reject(create, ['project_benchmark','construction','house','standard','m2','habitable',null,null,null], '23505');
   await reject(create, ['project_benchmark','construction','house','standard','m2',null,null,null,null], '23514');
   await reject(create, ['breakdown_share','construction','structure','all','share_bp','habitable','inside_base',work.id,'project_benchmark'], '23514');
-  const share = (await db.query(create, ['breakdown_share','construction','structure','all','share_bp','habitable','inside_base',benchmark,'project_benchmark'])).rows[0].id;
+  const share = (await db.query(create, ['breakdown_share','construction','structure','standard','share_bp','habitable','inside_base',benchmark,'project_benchmark'])).rows[0].id;
   await reject(create, ['breakdown_share','construction','structure','standard','share_bp','habitable','inside_base',benchmark,'project_benchmark'], '23505');
+  await reject(create, ['breakdown_share','construction','structure','all','share_bp','habitable','inside_base',benchmark,'project_benchmark'], '23514');
   await reject('update public.btp_price_items set status=$2 where id=$1', [benchmark,'retired'], '23514');
   await reject('update public.btp_price_items set variant=$2 where id=$1', [share,'premium'], '23514');
   await reject('update public.btp_price_items set project_kind=$2 where id=$1', [share,'renovation'], '23514');
