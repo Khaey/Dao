@@ -61,7 +61,7 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
-function MobileTabBar({ pathname, onMore }: { pathname: string; onMore: () => void }) {
+function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: boolean; onMore: () => void }) {
   const tab = useSearchParams().get('tab');
   const match = CHANTIER_PATH.exec(pathname);
   const id = match?.[1] ?? '';
@@ -81,6 +81,7 @@ function MobileTabBar({ pathname, onMore }: { pathname: string; onMore: () => vo
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
     ];
   const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
+  if (staff && !match) return null;
   const more = match ? !['today', 'decisions', 'works', 'planning'].includes(current) : false;
   return <nav aria-label={match ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
     <div className="mx-auto flex max-w-xl items-stretch">
@@ -280,7 +281,7 @@ export default function RoleNav() {
         <Link href="/app/profile" aria-label="Mon compte" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal"><UserRound size={21} /></Link>
       </div>
     </header>
-    {!staff && <Suspense fallback={null}><MobileTabBar pathname={pathname} onMore={() => setOpen(true)} /></Suspense>}
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-black/5 bg-white'].join(' ')}>
       <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
