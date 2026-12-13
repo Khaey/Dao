@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {checkAuthorityMap, createdTables,scanNewMigrations,inspectArchitecture,scanNewRuntimeModules}
+import {checkAuthorityMap, createdTables,scanNewMigrations,inspectArchitecture,scanNewRuntimeModules,gitSqlBlobSha}
   from '../architecture-authority-guard.mjs';
 
 const map=JSON.parse(fs.readFileSync('docs/architecture/authority-map.json','utf8'));
@@ -43,14 +43,15 @@ test('public price approval/revocation metadata require exact #629 architecture 
     ['btp_public_price_approvals','btp_public_price_revocations']);
   assert.ok(blocked.every(v=>v.reason==='unreviewed canonical table creation'));
   // An unrelated #631 review cannot exempt both tables or any other migration.
+  const gitBlob=gitSqlBlobSha(sql);
   const allowed={...map,approvedExceptions:[
-    {file,table:'btp_public_price_approvals',issue:629,reviewed:true},
+    {file,table:'btp_public_price_approvals',issue:629,reviewed:true,gitBlob},
   ]};
   assert.deepEqual(scanNewMigrations([file],()=>sql,allowed).map(v=>v.table),
     ['btp_public_price_revocations']);
   assert.deepEqual(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[
-    {file,table:'btp_public_price_approvals',issue:629,reviewed:true},
-    {file,table:'btp_public_price_revocations',issue:629,reviewed:true},
+    {file,table:'btp_public_price_approvals',issue:629,reviewed:true,gitBlob},
+    {file,table:'btp_public_price_revocations',issue:629,reviewed:true,gitBlob},
   ]}),[]);
 });
 test('unapproved second takeoff engine or scope collection fails',()=>{
@@ -84,11 +85,26 @@ test('legitimate new columns, indexes and unrelated tables are permitted',()=>{
 });
 test('reviewed exception needs exact file, table, owner issue and reviewed marker',()=>{
   const file='20261214050000_explicit_review.sql';
-  const exception={file,table:'btp_price_secondary_bridge',issue:631,reviewed:true};
+  const exception={file,table:'btp_price_secondary_bridge',issue:631,reviewed:true,
+    gitBlob:gitSqlBlobSha('CREATE TABLE public.btp_price_secondary_bridge (id uuid);')};
   const sql='CREATE TABLE public.btp_price_secondary_bridge (id uuid);';
   assert.equal(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[exception]}).length,0);
   assert.equal(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[{...exception,reviewed:false}]}).length,1);
 });
+test('reviewed SQL exceptions are pinned to the exact Git blob, not only the filename',()=>{
+  const file='20261214050000_explicit_review.sql';
+  const sql='create table dao_private.btp_public_price_approvals (id uuid);';
+  const e={file,table:'btp_public_price_approvals',issue:629,reviewed:true,
+    gitBlob:gitSqlBlobSha(sql)};
+  assert.deepEqual(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[e]}),[]);
+  assert.equal(scanNewMigrations([file],()=>sql+' -- later unreviewed content',
+    {...map,approvedExceptions:[e]}).length,1);
+  assert.equal(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[
+    {...e,gitBlob:'0'.repeat(40)}]}).length,1);
+  assert.equal(scanNewMigrations([file],()=>sql,{...map,approvedExceptions:[
+    {...e,reviewed:false}]}).length,1);
+});
+
 test('table extraction supports case and optional IF NOT EXISTS',()=>{
   assert.deepEqual(createdTables('CREATE TABLE IF NOT EXISTS public.btp_price_rogue (id uuid);'),['btp_price_rogue']);
 });
