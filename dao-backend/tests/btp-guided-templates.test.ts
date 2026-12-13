@@ -36,3 +36,20 @@ test('#614 no publication, historical catalog and invalid template fail closed',
   assert.deepEqual(consultGuidedBuildingTemplate(historical, 'house_construction').groups, []);
   assert.throws(() => consultGuidedBuildingTemplate(historical, 'unknown' as never), RangeError);
 });
+
+test('#614 apartment project boundary is explicit and never filters work without usage evidence', () => {
+  const catalog = buildGuidedCatalog(guidedFixture(), { kind: 'published_active' });
+  const id = 'apartment_construction';
+  const unknown = consultGuidedBuildingTemplate(catalog, id);
+  const building = consultGuidedBuildingTemplate(catalog, id, { scope: 'whole_building' });
+  const dwelling = consultGuidedBuildingTemplate(catalog, id, { scope: 'unit_in_existing_building' });
+  assert.equal(unknown.qualification.scope, 'unspecified');
+  assert.equal(unknown.qualification.scopeSource, 'not_provided');
+  assert.equal(dwelling.qualification.scopeSource, 'caller_reported');
+  assert.deepEqual(building.groups, dwelling.groups);
+  assert.deepEqual(unknown.groups, dwelling.groups);
+  assert.ok(flatten(dwelling.groups).every(work => work.relevance.usage === 'not_documented'));
+  assert.throws(() => consultGuidedBuildingTemplate(catalog, 'house_construction', { scope: 'unit_in_existing_building' }), RangeError);
+  assert.throws(() => consultGuidedBuildingTemplate(catalog, id, { scope: 'unknown' as never }), RangeError);
+  assert.throws(() => consultGuidedBuildingTemplate(catalog, id, { scope: 'whole_building', selected: true } as never), RangeError);
+});
