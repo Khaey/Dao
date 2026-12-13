@@ -1,13 +1,17 @@
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
-import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
+import { syntheticLabel } from "./transaction-fixtures";
 
-// #619 E3 / E7 — Recette DEV sur le chantier de recette « RECETTE 09/12 — Métrés validés par le Gestionnaire »
+// Chantier « créé avec l'assistant » (Client A, en préparation, lots modifiables) : le chantier de recette
+// « Métrés validés par le Gestionnaire » n'a aucun lot modifiable (run 49167629140 : E3/E7 non testables).
+const PROJECT = "0f9fd432-a6c2-4fa4-a54a-3b92af3f4fb6";
+
+// #619 E3 / E7 — Recette DEV sur le chantier de recette créé avec l’assistant
 // (en préparation, Client A). Écrit uniquement des données fictives nommées « RECETTE jj/mm — … (test, ne pas traiter) » ;
 // l'historique est append-only, aucune suppression, aucun prix. Aucun ouvrage éligible = test ignoré, jamais PASS.
 
 test("E7 : un sous-lot se crée depuis l'écran Ouvrages et quantités", async ({ as, snap }, info) => {
   const page = await as("clientA");
-  const projectId = await resolveOwnedFixture(page, FIXTURES.preparation);
+  const projectId = PROJECT;
   await page.goto(`/app/projects/${projectId}/ouvrages`);
   await waitForContent(page);
   const picker = page.getByLabel(/^Gérer les sous-lots/);
@@ -25,7 +29,7 @@ test("E7 : un sous-lot se crée depuis l'écran Ouvrages et quantités", async (
 
 test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, snap }) => {
   const page = await as("clientA");
-  const projectId = await resolveOwnedFixture(page, FIXTURES.preparation);
+  const projectId = PROJECT;
   await page.goto(`/app/projects/${projectId}/ouvrages`);
   await waitForContent(page);
   const rows = page.getByRole("button", { name: /^Ouvrir / });
