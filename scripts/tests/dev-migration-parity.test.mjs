@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { compareMigrationParity, validateTarget, checkSemanticContract,
   verifyReadOnlyEvidence, gitBlobHash,
-  checkPublicSimulatorCatalog, probePublicSimulator } from '../dev-migration-parity.mjs';
+  checkPublicSimulatorCatalog, probePublicSimulator,
+  classifyReadOnlyProbeFailure } from '../dev-migration-parity.mjs';
 
 const root='dao-backend/supabase/migrations/';
 const manifest=JSON.parse(fs.readFileSync('docs/architecture/dev-migration-equivalences.json','utf8'));
@@ -98,6 +99,24 @@ test('runtime classifies genuinely missing, unexpected and structurally invalid 
     file=>file===files[0]?Buffer.from('-- altered historical migration'):read(file));
   assert.equal(tampered.verdict,'DRIFT_UNMAPPED');
 });
+test('Postgres failure diagnostic is deterministic and never echoes URL or stderr',()=>{
+  assert.equal(classifyReadOnlyProbeFailure(
+    'could not connect to server: Network is unreachable', 'db.project.supabase.co'),
+    'DIRECT_IPV6_UNREACHABLE');
+  assert.equal(classifyReadOnlyProbeFailure(
+    'could not connect to server: Network is unreachable','aws-0-eu-west-1.pooler.supabase.com'),
+    'NETWORK_UNREACHABLE');
+  assert.equal(classifyReadOnlyProbeFailure(
+    'password authentication failed for user confidential','host.invalid'),
+    'DATABASE_AUTH_FAILED');
+  assert.equal(classifyReadOnlyProbeFailure('root certificate file invalid','host.invalid'),
+    'DATABASE_TLS_VERIFICATION_FAILED');
+  assert.equal(classifyReadOnlyProbeFailure('permission denied for schema supabase_migrations','host.invalid'),
+    'DATABASE_READ_PERMISSION_DENIED');
+  assert.equal(classifyReadOnlyProbeFailure('opaque sensitive diagnostic','host.invalid'),
+    'DATABASE_PROBE_UNTESTED');
+});
+
 test('target selection is restricted to DAO DEV, TLS verify-full, and trusted pooler',()=>{
   const ref='nmbpjdltirotoifwuzat',api='https://'+ref+'.supabase.co';
   const direct='postgresql://readonly:example@db.'+ref+'.supabase.co/postgres?sslmode=verify-full';
