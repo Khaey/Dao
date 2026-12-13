@@ -2,6 +2,7 @@ import { backofficeCases } from './backoffice-cases.mjs';
 import { professionalCases } from './professional-cases.mjs';
 import { awardLifecycleCases } from './award-lifecycle-cases.mjs';
 import { projectAssistantCases, projectAssistantRealReferentialCases } from './project-assistant-cases.mjs';
+import { legacyAiCases } from './legacy-ai-cases.mjs';
 import { btpAdminCases } from './btp-admin-cases.mjs';
 import { btpEstimateCases } from './btp-estimate-cases.mjs';
 import { btpTypedPriceCases } from './btp-typed-price-cases.mjs';
@@ -573,6 +574,7 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
   await reject(revision, [work.id,null,null,null,null,4500,4500,2], '23503');
  } finally { await db.exec('rollback'); }
 });
+await legacyAiCases(db,test,{U,gov,trade,as});
 await projectWorkItemsCases(db,test,{U,gov,as});
 await lotScopeChangesCases(db,test,{U,as});
 await btpSimulatorCases(db,test,{as});

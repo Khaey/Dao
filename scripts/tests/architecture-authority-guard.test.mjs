@@ -25,7 +25,8 @@ test('ARCH-01 blocks identical Supabase migration versions across different work
   const report=inspectArchitecture(map,[...files,a,b],baseline,()=>'' );
   assert.ok(report.violations.some(v=>v.reason==='duplicate Supabase migration version'
     && v.file===b && v.other===a));
-  const repaired=inspectArchitecture(map,[...files,a,'20261213110000_legacy_ai_guard.sql'],baseline,()=>'' );
+  // Keep the synthetic repaired version disjoint from all real migrations, including #635.
+  const repaired=inspectArchitecture(map,[...files,a,'20990101070001_legacy_ai_guard.sql'],baseline,()=>'' );
   assert.equal(repaired.violations.some(v=>v.reason==='duplicate Supabase migration version'),false);
 });
 test('unapproved new table for tariff writer fails',()=>{
