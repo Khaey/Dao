@@ -399,7 +399,8 @@ BEGIN
     'public.project_work_item_command_v1(text,jsonb,text)',
     'public.project_work_item_bulk_v1(text,jsonb,text)',
     'public.lot_scope_changes_snapshot_v1(uuid)',
-    'public.lot_scope_change_command_v1(text,jsonb,text)'
+    'public.lot_scope_change_command_v1(text,jsonb,text)',
+    'public.project_today_v1(uuid)'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE')
        OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
