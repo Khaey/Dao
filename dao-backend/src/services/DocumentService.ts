@@ -131,6 +131,25 @@ export class DocumentService {
     return { document, path, token: signed.token };
   }
 
+  async signedInspectionEvidenceUpload(input: { findingId: string; originalName: string; mimeType: string;
+    sizeBytes: number; idempotencyKey: string }) {
+    assertFile(input.mimeType, input.sizeBytes);
+    const { data: finding, error: findingError } = await this.db.from('engineering_inspection_findings')
+      .select('project_id,inspection_id').eq('id', input.findingId).single();
+    if (findingError || !finding) throw new DomainError('Finding access denied', 'FORBIDDEN');
+    const path = `project/${finding.project_id}/inspection/${finding.inspection_id}/${randomUUID()}-${safeName(input.originalName)}`;
+    const { data: evidence, error: evidenceError } = await this.db.rpc('engineering_inspection_evidence_create', {
+      p_finding_id: input.findingId, p_object_path: path, p_original_name: input.originalName,
+      p_mime_type: input.mimeType, p_size_bytes: input.sizeBytes,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (evidenceError) throw evidenceError;
+    if (evidence.replayed) throw new DomainError('Evidence upload already prepared', 'CONFLICT');
+    const { data: signed, error: signedError } = await this.storage.from('dao-private').createSignedUploadUrl(path);
+    if (signedError) throw signedError;
+    return { ...evidence, path, token: signed.token };
+  }
+
   async setProjectSharing(documentId: string, shareScope: string) {
     if (!['owner_only','project_members'].includes(shareScope)) throw new DomainError('Partage du document invalide', 'BAD_REQUEST');
     const { data, error } = await this.db.rpc('set_project_document_sharing', { p_document_id: documentId, p_share_scope: shareScope });
