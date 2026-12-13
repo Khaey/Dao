@@ -166,4 +166,16 @@ test('engineering qualifications remain private and require an explicit admin re
   await expertCommand(expert,'recuse',{mission_id:expertMission},'expert-recuse-1');
   assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_expert_events where mission_id=$1 order by occurred_at,id',[expertMission])).rows.map(r=>r.action),
     ['created','started','conflict_declared','recused']);
+  const systemChecklist=(await db.query<{id:string}>("select id from public.engineering_checklist_templates where project_id is null and family='plumbing'")).rows[0].id;
+  const points=[{description:'Vérifier la zone visible',reference_source:'Plan fourni par le Client',
+    observation_method:'Observation et note factuelle',expected_evidence:'Photo autorisée'}];
+  const createChecklist=(actor:string,key:string)=>as(actor,()=>db.query<{engineering_checklist_create:string}>(
+    'select public.engineering_checklist_create($1,$2,$3,$4,$5,$6)',
+    [project,'plumbing','Liste de contrôle du projet',JSON.stringify(points),systemChecklist,key]));
+  await assert.rejects(createChecklist(outsider,'checklist-bad-1'),{code:'42501'});
+  const checklist=(await createChecklist(client,'checklist-create-1')).rows[0].engineering_checklist_create;
+  assert.equal((await createChecklist(client,'checklist-create-1')).rows[0].engineering_checklist_create,checklist);
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_checklist_templates where id=$1',[checklist])).rows.length,0));
+  await assert.rejects(db.query("update public.engineering_checklist_points set description='Écrasé' where template_id=$1",[checklist]),{code:'23514'});
+  assert.equal((await db.query<{version:number}>('select version from public.engineering_checklist_templates where id=$1',[checklist])).rows[0].version,2);
 });
