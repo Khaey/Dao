@@ -1,7 +1,7 @@
 /** #505 I0.5 — domain contracts only. Never a live provider adapter. */
 export type ProviderDomain =
   | 'signature' | 'escrow' | 'payment' | 'maps'
-  | 'individual_identity' | 'business_identity' | 'messaging' | 'documents';
+  | 'individual_identity' | 'business_identity' | 'messaging' | 'documents' | 'ai';
 export type ProviderEnvironment = 'sandbox' | 'live';
 export type ProviderCountry = 'TN'; // New countries require an explicit market review.
 export type ProviderCapability =
@@ -11,7 +11,8 @@ export type ProviderCapability =
   | 'maps.map' | 'maps.geocode' | 'maps.autocomplete' | 'maps.route'
   | 'individual_identity.verify' | 'business_identity.verify'
   | 'messaging.email' | 'messaging.sms' | 'messaging.whatsapp'
-  | 'documents.store' | 'documents.archive' | 'documents.timestamp';
+  | 'documents.store' | 'documents.archive' | 'documents.timestamp'
+  | 'ai.text_analysis';
 
 export const CAPABILITY_DOMAIN: Readonly<Record<ProviderCapability, ProviderDomain>> = Object.freeze({
   'signature.sequential': 'signature', 'signature.simple': 'signature',
@@ -24,6 +25,7 @@ export const CAPABILITY_DOMAIN: Readonly<Record<ProviderCapability, ProviderDoma
   'individual_identity.verify': 'individual_identity', 'business_identity.verify': 'business_identity',
   'messaging.email': 'messaging', 'messaging.sms': 'messaging', 'messaging.whatsapp': 'messaging',
   'documents.store': 'documents', 'documents.archive': 'documents', 'documents.timestamp': 'documents',
+  'ai.text_analysis': 'ai',
 });
 
 /** Provided by the trusted server; never accept directly from the browser. */

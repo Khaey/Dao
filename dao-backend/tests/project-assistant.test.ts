@@ -245,3 +245,76 @@ test('HTTP handler: authentication, strict payloads and typed errors', async () 
   assert.equal((await post({ action: 'analyze', description: 'Villa R+1 à Sousse' })).status, 200);
   assert.deepEqual(calls, ['refresh', 'analyze']);
 });
+
+// #620 — IA facultative : repérage d'ids du référentiel seulement, règles ensuite, repli silencieux.
+import { AnthropicAssistantAi, RULES_ONLY, redactPersonalData, sanitizeUnderstanding, type AiCall } from '../src/assistant/ai.js';
+
+const idOf = (code: string) => S.items.find(i => i.code === code)!.id;
+const reply = (payload: unknown, stop: string = 'end_turn') => ({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-haiku-5-5',
+  stop_reason: stop, stop_sequence: null, content: [{ type: 'text', text: JSON.stringify(payload), citations: null }],
+  usage: { input_tokens: 1, output_tokens: 1 } }) as any;
+
+test('AI #620: personal data is redacted before any call; surfaces and levels are kept', () => {
+  const text = redactPersonalData('Villa R+1 de 180 m² à Sousse, budget 300 000 dt. Appelez-moi au +216 98 123 456 ou 98123456, ahmed.test@example.com, https://exemple.tn/plan');
+  assert.ok(!/98\s?123|example\.com|exemple\.tn/.test(text), text);
+  assert.match(text, /R\+1 de 180 m²/); assert.match(text, /300 000 dt/);
+});
+
+test('AI #620: only published referential ids survive, without duplicates or invented fields', () => {
+  const published = S.items.filter(i => i.status === 'published');
+  const clean = sanitizeUnderstanding({ projectType: 'renovation', mentions: [
+    { id: idOf('work_pool'), polarity: 'include', tentative: true }, { id: idOf('work_pool'), polarity: 'exclude', tentative: false },
+    { id: 'fx:invented', polarity: 'include', tentative: false }, { id: idOf('work_garage'), polarity: 'maybe', tentative: false },
+    { id: idOf('work_garden'), polarity: 'exclude', tentative: false, price: 1000 },
+  ] }, published, 'claude-haiku-5-5');
+  assert.deepEqual(clean, { model: 'claude-haiku-5-5', projectType: 'renovation', mentions: [
+    { id: idOf('work_pool'), negative: false, tentative: true }, { id: idOf('work_garden'), negative: true, tentative: false }] });
+  assert.equal(sanitizeUnderstanding({ projectType: 'villa', mentions: [] }, published, 'claude-haiku-5-5')!.projectType, null);
+  assert.equal(sanitizeUnderstanding('nope', published, 'claude-haiku-5-5'), null);
+});
+
+test('AI #620: the model, its settings and the redacted description are sent; rules build the proposal', async () => {
+  const bodies: any[] = [];
+  const call: AiCall = async (key, body) => { bodies.push({ key, body }); return reply({ projectType: 'construction', mentions: [{ id: idOf('work_pool'), polarity: 'include', tentative: false }] }); };
+  const ai = new AnthropicAssistantAi(async () => ({ model: 'claude-haiku-5-5', apiKey: 'k-test' }), call);
+  const service = new ProjectAssistantService(fakeDb() as any, new FixtureReferentialProvider(), ai);
+  const draft = await service.analyze('u1', { description: 'Je veux un bassin pour nager derrière la maison, tél 98 123 456', projectType: null, governorateId: null });
+  assert.equal(bodies.length, 1); assert.equal(bodies[0].key, 'k-test');
+  const body = bodies[0].body;
+  assert.equal(body.model, 'claude-haiku-5-5'); assert.equal(body.output_config.effort, 'low'); assert.equal(body.output_config.format.type, 'json_schema');
+  assert.ok(!JSON.stringify(body.messages).includes('98 123 456'), 'phone number must never leave the server');
+  assert.ok(!body.tools, 'the AI gets no tool and runs no command');
+  assert.ok(selected(draft.proposal).has('work_pool'), 'AI mention mapped to a referential id');
+  assert.equal(draft.proposal.engine.mode, 'llm_validated'); assert.equal(draft.proposal.engine.model, 'claude-haiku-5-5');
+  assert.equal(draft.projectType, 'construction', 'AI only proposes a type when the rules could not tell');
+  assert.ok(!/TND|millimes|\bjours?\b/.test(JSON.stringify(draft.proposal)));
+  // A toggle keeps the previous AI reading without a new call; an answer (new text) asks again.
+  const work = draft.proposal.items.find(i => i.code === 'work_pool')!;
+  const toggled = await service.edit('u1', { draftId: draft.draftId, expectedRevision: draft.revision, command: null, toggle: { itemId: work.id, selected: false }, projectType: null, governorateId: null, answer: null });
+  assert.equal(bodies.length, 1); assert.equal(toggled.proposal.engine.mode, 'llm_validated'); assert.ok(!selected(toggled.proposal).has('work_pool'), 'client choice wins');
+  await service.edit('u1', { draftId: draft.draftId, expectedRevision: toggled.revision, command: null, toggle: null, projectType: null, governorateId: null, answer: 'Avec une terrasse' });
+  assert.equal(bodies.length, 2);
+});
+
+test('AI #620: rules selected, missing key, refusal, invalid JSON or network error fall back to the rules silently', async () => {
+  const rulesDraft = async (ai: any) => (await new ProjectAssistantService(fakeDb() as any, new FixtureReferentialProvider(), ai)
+    .analyze('u1', { description: VILLA, projectType: null, governorateId: null })).proposal;
+  const baseline = await rulesDraft(RULES_ONLY);
+  let calls = 0;
+  const counting: AiCall = async () => { calls++; return reply({ projectType: 'construction', mentions: [] }); };
+  const cases: Array<[string, AnthropicAssistantAi]> = [
+    ['rules_selected', new AnthropicAssistantAi(async () => ({ model: 'rules', apiKey: 'k' }), counting)],
+    ['not_configured', new AnthropicAssistantAi(async () => ({ model: 'claude-haiku-5-5', apiKey: null }), counting)],
+    ['unavailable', new AnthropicAssistantAi(async () => { throw new Error('no service key'); }, counting)],
+    ['unavailable', new AnthropicAssistantAi(async () => ({ model: 'gpt-x', apiKey: 'k' }), counting)],
+    ['unavailable', new AnthropicAssistantAi(async () => ({ model: 'claude-haiku-5-5', apiKey: 'k' }), async () => reply({}, 'refusal'))],
+    ['unavailable', new AnthropicAssistantAi(async () => ({ model: 'claude-haiku-5-5', apiKey: 'k' }), async () => ({ ...reply({}), content: [{ type: 'text', text: 'not json' }] }))],
+    ['unavailable', new AnthropicAssistantAi(async () => ({ model: 'claude-sonnet-5-5', apiKey: 'k' }), async () => { throw new Error('ECONNRESET'); })],
+  ];
+  for (const [status, ai] of cases) {
+    const p = await rulesDraft(ai);
+    assert.equal(p.engine.mode, 'rules'); assert.equal(p.engine.aiStatus, status);
+    assert.deepEqual([...selected(p)].sort(), [...selected(baseline)].sort(), status);
+  }
+  assert.equal(calls, 0, 'no call without a selected model and a key');
+});
