@@ -69,10 +69,12 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213200000'];
   expected_versions := expected_versions || ARRAY['20261213170000'];
   expected_versions := expected_versions || ARRAY['20261213180000'];
+  expected_versions := expected_versions || ARRAY['20261213220000'];
   expected_versions := expected_versions || ARRAY['20261213202000'];
   expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
   expected_versions := expected_versions || ARRAY['20261213160000'];
   expected_versions := expected_versions || ARRAY['20261213201000'];
+  expected_versions := expected_versions || ARRAY['20261213210000'];
   expected_versions := expected_versions || ARRAY['20261213211000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
@@ -429,6 +431,7 @@ BEGIN
     'public.project_work_item_history_v1(uuid)',
     'public.project_work_item_command_v1(text,jsonb,text)',
     'public.project_work_item_bulk_v1(text,jsonb,text)',
+    'public.btp_takeoff_enter_quantity_v1(jsonb,text)',
     'public.lot_scope_changes_snapshot_v1(uuid)',
     'public.lot_scope_change_command_v1(text,jsonb,text)',
     'public.schedule_delays_v1(uuid)',

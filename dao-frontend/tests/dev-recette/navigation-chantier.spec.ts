@@ -1,0 +1,55 @@
+import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+
+// Recette en lecture seule (CLAUDE 2, #619) : navigation en six entrées,
+// menu latéral, page Aujourd'hui (retards) et filtre des pastilles de « Mes chantiers ».
+const ENTRIES = ["Aujourd’hui", "Décisions", "Travaux", "Planning", "Budget", "Preuves"];
+
+test("Client A : pastilles d'état de Mes chantiers filtrent la liste", async ({ as, snap }) => {
+  const page = await as("clientA");
+  await page.goto("/app");
+  await waitForContent(page);
+  const cards = page.locator('a[href^="/app/projects/"]:not([href="/app/projects/new"])');
+  await expect(cards.first()).toBeVisible();
+  const pills = page.getByRole("list", { name: "État de mes chantiers" }).getByRole("button", { pressed: false });
+  const count = await pills.count();
+  let tested = false;
+  for (let i = 0; i < count; i++) {
+    const pill = pills.nth(i);
+    if (await pill.isDisabled()) continue;
+    await pill.click();
+    await expect(pill).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Tout afficher" })).toBeVisible();
+    tested = true;
+    await snap(page, "client-a-pastille-active");
+    await page.getByRole("button", { name: "Tout afficher" }).click();
+    await expect(page.getByRole("button", { name: "Tout afficher" })).toHaveCount(0);
+    break;
+  }
+  expect(tested, "au moins une pastille non vide").toBe(true);
+});
+
+test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async ({ as, snap }, testInfo) => {
+  const page = await as("clientA");
+  await page.goto("/app");
+  await waitForContent(page);
+  await page.locator('a[href^="/app/projects/"]:not([href="/app/projects/new"])').first().click();
+  await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]{36}/);
+  await waitForContent(page);
+  const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
+  for (const label of ENTRIES) {
+    const entry = desktop
+      ? page.getByRole("complementary").getByRole("link", { name: label, exact: true })
+      : page.getByRole("button", { name: label, exact: true });
+    await expect(entry, label).toBeVisible();
+    await entry.click();
+    if (desktop) await expect(entry).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await snap(page, `chantier-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`);
+  }
+  if (desktop) {
+    await page.getByRole("complementary").getByRole("link", { name: "Aujourd’hui", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Retards" })).toBeVisible();
+  }
+  await expectNoHorizontalOverflow(page);
+  testInfo.annotations.push({ type: "dao.viewport", description: desktop ? "desktop" : "mobile" });
+});

@@ -16,6 +16,20 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   const project = await createDraftProject(page, testInfo, 'create-edit', { validateEndBeforeStart: true });
   await expect(page.getByText('Brouillon', { exact: true })).toHaveCount(1);
 
+  await openProjectTab(page, 'Décisions');
+  await expect(page.getByText('Aucune décision du suivi en attente.', { exact: true })).toBeVisible();
+  await openProjectTab(page, 'Aujourd’hui');
+  const decisionsRoute = '**/rest/v1/rpc/project_decisions_v1';
+  await page.route(decisionsRoute, route => route.abort('failed'));
+  await openProjectTab(page, 'Décisions');
+  await expect(page.getByTestId('tracked-decisions-error')).toBeVisible();
+  await expect(page.getByText('Aucune décision du suivi en attente.', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('decision-navigation-count').filter({ visible: true }).first()).toHaveText('—');
+  await page.unroute(decisionsRoute);
+  await page.getByTestId('tracked-decisions-error').getByRole('button', { name: 'Réessayer' }).click();
+  await expect(page.getByText('Aucune décision du suivi en attente.', { exact: true })).toBeVisible();
+  await openProjectTab(page, 'Aujourd’hui');
+
   const editedTitle = `${project.title} modifié`;
   const editedStartDate = dateOffset(35);
   const editedEndDate = dateOffset(55);

@@ -186,7 +186,7 @@ jobs:
           fi
           mode="$(sed -n 's/^mode=//p' "$GITHUB_OUTPUT" | tail -n 1)"
           case "$mode" in
-            full) echo 'shards=[{"project":"desktop","shard":1,"canonical":true},{"project":"desktop","shard":2,"canonical":false},{"project":"mobile","shard":1,"canonical":false},{"project":"mobile","shard":2,"canonical":false}]' >> "$GITHUB_OUTPUT" ;;
+            full) echo 'shards=[{"project":"desktop","shard":1,"canonical":false},{"project":"desktop","shard":2,"canonical":false},{"project":"mobile","shard":1,"canonical":false},{"project":"mobile","shard":2,"canonical":true}]' >> "$GITHUB_OUTPUT" ;;
             sql_cleanup|docs|cosmetic|obsolete) echo 'shards=[{"project":"desktop","shard":1,"canonical":true}]' >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::Unexpected E2E classification"; exit 1 ;;
           esac
@@ -210,6 +210,15 @@ jobs:
       DAO_E2E_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
+      - name: Reserve local Supabase ports before dependency downloads
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Preserve any existing kernel reservations; prevent ephemeral outbound
+          # TCP connections from taking the fixed local Supabase ports.
+          reserved="$(cat /proc/sys/net/ipv4/ip_local_reserved_ports)"
+          merged="${reserved:+$reserved,}54320-54329"
+          sudo sysctl -w "net.ipv4.ip_local_reserved_ports=$merged"
       - name: Apply centrally determined CI scope
         id: ci_scope
         env:
@@ -269,20 +278,7 @@ jobs:
       - name: Stop any previous local stack and start from a fresh database
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         working-directory: dao-backend
-        run: |
-          # Hosted runners can retain a stray local container binding Inbucket SMTP
-          # (54324), even after a project-scoped stop. Never delete unrelated containers.
-          supabase stop --no-backup || true
-          if docker ps --format '{{.Names}}' | grep -Fxq 'supabase_inbucket_dao-backend'; then
-            echo "Stale DAO local Inbucket container: stopping only the named CI container"
-            docker stop supabase_inbucket_dao-backend
-          fi
-          if docker ps --format '{{.Ports}}' | grep -Eq '(^|[ ,])0\\.0\\.0\\.0:54324->'; then
-            echo "::error::Port 54324 is occupied by a container outside the disposable DAO project; refusing blind cleanup"
-            docker ps --format '{{.Names}} {{.Ports}}'
-            exit 1
-          fi
-          bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "Fresh Supabase start + migrations + seed" supabase start --exclude studio,edge-runtime,logflare,vector,supavisor,realtime,imgproxy,postgres-meta
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "Fresh Supabase start + migrations + seed" bash "$GITHUB_WORKSPACE/.github/scripts/start-disposable-supabase.sh"
       - name: Verify fresh migration ledger and schema contract
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         working-directory: dao-backend
@@ -507,12 +503,15 @@ jobs:
             echo "eligible=true" >> "$GITHUB_OUTPUT"
           else
             echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "OBSOLETE_MAIN: validated SHA $GITHUB_SHA superseded by $latest; DEV deployment skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "SUPERSEDED_NOT_RUN: validated SHA $GITHUB_SHA superseded by $latest; no DEV release attempted." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   deploy-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.full-e2e.outputs.deploy_candidate == 'true'
     needs: [backend-verify, frontend-build, full-e2e]
+    permissions:
+      contents: read
+      actions: read
     concurrency:
       group: dao-dev-operations
       cancel-in-progress: false
@@ -587,9 +586,15 @@ jobs:
           cat "$package" | ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev \
             "umask 077; cat > '/opt/dao/$package'"
       - name: Deploy verified revision over SSH
+        id: deploy_revision
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'bash -se' <<'DAO_REMOTE'
+          umask 077
+          deploy_log="$(mktemp)"
+          trap 'rm -f -- "$deploy_log"' EXIT
+          ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'bash -se' <<'DAO_REMOTE' | tee "$deploy_log"
           set -Eeuo pipefail
           echo "DEPLOY_TIMING stage=ssh_connection_complete epoch_ms=$(date +%s%3N)"
           run_dir="/opt/dao/incoming/${{ github.run_id }}-${{ github.run_attempt }}"
@@ -621,7 +626,39 @@ jobs:
           bash "$payload/ops/deploy-dev.sh" "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" "$payload" "$env_payload" "$git_token_file"
 
           DAO_REMOTE
+          # Only a successful remote exit and the exact trusted server marker
+          # can classify a stale revision. SSH, build and deployment errors stay red.
+          if grep -Fxq "DEPLOY_SKIPPED reason=main_advanced sha=$GITHUB_SHA" "$deploy_log"; then
+            if grep -q '^DEPLOY_RELEASE ' "$deploy_log"; then
+              echo '::error::Conflicting deployment outcomes'; exit 1
+            fi
+            # Main advancing alone does not establish a successful successor.
+            # Under the same DEV lock, attest the selected release and its CI
+            # attempt with successful SHA verification and migration parity.
+            latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+            [[ "$latest" =~ ^[0-9a-f]{40}$ && "$latest" != "$GITHUB_SHA" ]]
+            selected="$(ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'readlink -f -- /opt/dao/current')"
+            if [[ ! "$selected" =~ ^/opt/dao/releases/([0-9a-f]{40})-([0-9]+)-([0-9]+)$ ]] || [[ "${BASH_REMATCH[1]}" != "$latest" ]]; then
+              echo '::error::Superseded SHA refused, but successor release not attested'; exit 1
+            fi
+            successor_run="${BASH_REMATCH[2]}"; successor_attempt="${BASH_REMATCH[3]}"
+            source="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$successor_run/attempts/$successor_attempt")"
+            jq -e --arg sha "$latest" '.head_sha == $sha and .event == "push" and .head_branch == "main" and .name == "DAO CI and DEV deploy" and .conclusion == "success"' <<< "$source" >/dev/null
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$successor_run/attempts/$successor_attempt/jobs?per_page=100" --jq '.jobs' | jq -e 'any(.[]; .name == "deploy-dev" and .conclusion == "success" and any(.steps[]?; .name == "Verify selected DEV release SHA after deployment" and .conclusion == "success") and any(.steps[]?; .name == "Verify DEV migration parity after deployment" and .conclusion == "success"))' >/dev/null
+            test "$(ssh -F "$RUNNER_TEMP/dao-secure-ssh/config" dao-dev 'readlink -f -- /opt/dao/current')" = "$selected"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$latest"
+            echo "Verified successor: $latest / $successor_run attempt $successor_attempt" >> "$GITHUB_STEP_SUMMARY"
+            echo 'outcome=obsolete' >> "$GITHUB_OUTPUT"
+          else
+            grep -Fxq "DEPLOY_RELEASE sha=$GITHUB_SHA path=/opt/dao/releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "$deploy_log"
+            echo 'outcome=deployed' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Record obsolete deployment
+        if: steps.deploy_revision.outputs.outcome == 'obsolete'
+        run: |
+          echo 'OBSOLETE_MAIN: server refused activation; no release or parity attested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify selected DEV release SHA after deployment
+        if: steps.deploy_revision.outputs.outcome == 'deployed'
         run: |
           set -Eeuo pipefail
           expected="/opt/dao/releases/${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -632,6 +669,7 @@ jobs:
           fi
           echo "DEV_SELECTED_RELEASE_SHA=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Verify DEV migration parity after deployment
+        if: steps.deploy_revision.outputs.outcome == 'deployed'
         env:
           DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
           DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
@@ -659,12 +697,16 @@ jobs:
 
   ci-timing-summary:
     if: always()
-    needs: [backend-verify, frontend-build, full-e2e, deploy-dev]
+    needs: [e2e-scope, backend-verify, frontend-build, full-e2e, deploy-dev]
     name: CI timing summary
     runs-on: ubuntu-latest
     permissions:
       actions: read
     steps:
+      - name: Record superseded candidate before deployment
+        if: github.event_name == 'push' && needs.deploy-dev.result == 'skipped' && (needs.e2e-scope.outputs.mode == 'obsolete' || (needs.full-e2e.result == 'success' && needs.full-e2e.outputs.deploy_candidate == 'false'))
+        run: |
+          echo 'SUPERSEDED_NOT_RUN: old candidate skipped before deployment; no successor or release attested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Report critical job and workflow durations
         shell: bash
         env:
@@ -701,7 +743,7 @@ jobs:
             done
 
             for step_name in "Install pinned Supabase CLI" "Build E2E frontend and install Playwright browser in parallel"; do
-              step_times="$(printf '%s' "$jobs_data" | jq -r --arg job "FULL E2E / desktop 1/2" --arg name "$step_name" '.jobs[] | select(.name == $job) | .steps[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
+              step_times="$(printf '%s' "$jobs_data" | jq -r --arg job "FULL E2E / mobile 2/2" --arg name "$step_name" '.jobs[] | select(.name == $job) | .steps[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
               [ -n "$step_times" ] || continue
               IFS=$'\t' read -r step_started_at step_completed_at <<< "$step_times"
               [ -n "$step_started_at" ] && [ -n "$step_completed_at" ] || continue

@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 142,
-  "expectedDevCount": 156,
+  "expectedGitCount": 147,
+  "expectedDevCount": 161,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -1583,6 +1583,17 @@
       "provenance": "named-replay:#619"
     },
     {
+      "file": "20261213210000_btp_takeoff_direct_quantity_v1.sql",
+      "gitBlob": "92f747a8a61468dcde8930e8e1a2c17c1b7126d3",
+      "dev": [
+        {
+          "version": "20261213163901",
+          "name": "btp_takeoff_direct_quantity_v1_20261213210000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
       "file": "20261213211000_project_location_links_v1.sql",
       "gitBlob": "72cc0591578d4b6010ee67a58d5a2f85205b0fa4",
       "dev": [
@@ -1611,6 +1622,50 @@
         {
           "version": "20261213142857",
           "name": "schedule_delay_causes_v1_20261213150000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213081000_engineering_mandates_v1.sql",
+      "gitBlob": "e1c2a1311d76c7894b31b708e6c8ac26dca44268",
+      "dev": [
+        {
+          "version": "20261213153229",
+          "name": "engineering_mandates_v1_20261213081000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213082000_engineering_directory_v1.sql",
+      "gitBlob": "d8d9c37ecac754c77a3c1df984cc947901f4b50d",
+      "dev": [
+        {
+          "version": "20261213153235",
+          "name": "engineering_directory_v1_20261213082000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213083000_engineering_scope_read_v1.sql",
+      "gitBlob": "21ea0641f736f7577a6223b15f51bb499f2f39e7",
+      "dev": [
+        {
+          "version": "20261213153240",
+          "name": "engineering_scope_read_v1_20261213083000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213220000_project_decisions_prices_offers_v1.sql",
+      "gitBlob": "2ee9d80dc5a48b0c59df356325f03ca50037bd1f",
+      "dev": [
+        {
+          "version": "20261213155404",
+          "name": "project_decisions_prices_offers_v1_20261213220000"
         }
       ],
       "provenance": "named-replay:#619"

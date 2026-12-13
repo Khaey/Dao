@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openReview } from './support/flow';
 import { actorCommand, adminRows } from './support/collaboration';
 import { recordE2EValue } from './support/state';
 
@@ -22,6 +22,7 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
   await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();
@@ -51,7 +52,7 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   // #399: an account replacement in the same browser context must invalidate the mounted page immediately.
   // Supabase broadcasts the second tab's login to the already mounted « Mes offres » page.
   await first.goto('/app/artisan/offers');
-  const currentOffer = () => first.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..');
+  const currentOffer = () => first.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title });
   await expect(currentOffer()).toContainText('2 lots');
   await expect(currentOffer()).toContainText(/6\s?000\s*TND/);
   const accountSwitcher = await ac.newPage();
@@ -84,7 +85,7 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   await expect(listed).toContainText('1 lot sur 2 encore ouvert aux offres');
   await first.goto('/app/artisan/offers');
   await first.getByRole('button', { name: /^En cours/ }).click();
-  const firstOffer = first.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..');
+  const firstOffer = first.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title });
   await expect(firstOffer.getByText('Partiellement retenue', { exact: true })).toBeVisible();
   await expect(firstOffer.getByText('1 lot en attente de décision', { exact: true })).toBeVisible();
   // Artisan 2 has nothing awarded yet and never sees Artisan 1's lot.
@@ -108,10 +109,10 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   await expect(first.locator(`a[href="/app/artisan/publications/${publicationId}"]`)).toHaveCount(0);
   await first.goto('/app/artisan/offers');
   await first.getByRole('button', { name: /^Résultats et historique/ }).click();
-  await expect(first.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..').getByText('Partiellement retenue', { exact: true })).toBeVisible();
+  await expect(first.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title }).getByText('Partiellement retenue', { exact: true })).toBeVisible();
   await second.goto('/app/artisan/offers');
   await second.getByRole('button', { name: /^Résultats et historique/ }).click();
-  await expect(second.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..').getByText('Retenue', { exact: true })).toBeVisible();
+  await expect(second.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title }).getByText('Retenue', { exact: true })).toBeVisible();
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&participation_role=eq.contractor&select=id`)).toHaveLength(0);
   expect(await second.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await ac.close(); await sc.close();
