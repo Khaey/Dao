@@ -51,6 +51,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213010000'];
   expected_versions := expected_versions || ARRAY['20261213020000'];
   expected_versions := expected_versions || ARRAY['20261213030000'];
+  expected_versions := expected_versions || ARRAY['20261213041900'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
@@ -389,6 +390,23 @@ BEGIN
       RAISE EXCEPTION 'schema contract: work item RPC grant mismatch: %',missing_name;
     END IF;
   END LOOP;
+  -- C9 (#619) : circuit court des interventions privées, RPC JWT uniquement.
+  FOR missing_name IN SELECT unnest(ARRAY[
+    'public.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)',
+    'public.direct_offers_v1(uuid)'
+  ]) LOOP
+    IF has_function_privilege('anon',missing_name,'EXECUTE')
+       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
+      RAISE EXCEPTION 'schema contract: direct offer RPC grant mismatch: %',missing_name;
+    END IF;
+  END LOOP;
+  IF has_function_privilege('anon','dao_private.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.direct_offer_lot_state(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.direct_offer_award_guard()','EXECUTE')
+     OR has_table_privilege('authenticated','public.bids','INSERT')
+     OR has_table_privilege('anon','public.bids','SELECT') THEN
+    RAISE EXCEPTION 'schema contract: direct offer internals must stay closed';
+  END IF;
   IF has_function_privilege('authenticated','dao_private.import_assistant_work_items_v1(uuid)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.link_legacy_takeoffs_v1(uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: work item backfill functions must stay internal';
