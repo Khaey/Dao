@@ -655,7 +655,8 @@ jobs:
           fi
       - name: Record obsolete deployment
         if: steps.deploy_revision.outputs.outcome == 'obsolete'
-        run: echo 'OBSOLETE_MAIN: server refused activation; no release or parity attested.' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo 'OBSOLETE_MAIN: server refused activation; no release or parity attested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify selected DEV release SHA after deployment
         if: steps.deploy_revision.outputs.outcome == 'deployed'
         run: |
@@ -704,7 +705,8 @@ jobs:
     steps:
       - name: Record superseded candidate before deployment
         if: github.event_name == 'push' && needs.deploy-dev.result == 'skipped' && (needs.e2e-scope.outputs.mode == 'obsolete' || (needs.full-e2e.result == 'success' && needs.full-e2e.outputs.deploy_candidate == 'false'))
-        run: echo 'SUPERSEDED_NOT_RUN: old candidate skipped before deployment; no successor or release attested.' >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo 'SUPERSEDED_NOT_RUN: old candidate skipped before deployment; no successor or release attested.' >> "$GITHUB_STEP_SUMMARY"
       - name: Report critical job and workflow durations
         shell: bash
         env:

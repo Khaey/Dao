@@ -30,6 +30,7 @@ export class BtpTakeoffService {
   }
   async command(input:Record<string,unknown>) {
     const action=input.action;
+    if(action==='enter_quantity') return this.enterQuantity(input);
     if(!['calculate','submit','validate'].includes(String(action))) throw new DomainError('Action de métré invalide','BAD_REQUEST');
     const allowed=action==='calculate'
       ? ['action','kind','project_id','work_id','work_item_id','takeoff_id','expected_revision','scope_key','label','inputs','idempotency_key']
@@ -58,5 +59,25 @@ export class BtpTakeoffService {
     const takeoffId=uuid(input.takeoff_id,'takeoff_id')!; const expected=revision(input.expected_revision)!;
     if(typeof input.note!=='undefined'&&(typeof input.note!=='string'||input.note.trim().length>1000)) throw new DomainError('Note invalide','BAD_REQUEST');
     return this.rpc(rpcName,{p_action:action,p_input:{takeoffId,expectedRevision:expected,note:typeof input.note==='string'?input.note.trim()||null:null},p_idempotency_key:key});
+  }
+  // E3 (#619) : quantité saisie directement, sans métré détaillé ; moteur de métrés existant, aucun prix créé.
+  private async enterQuantity(input:Record<string,unknown>) {
+    const allowed=['action','kind','project_id','work_item_id','takeoff_id','expected_revision','scope_key','label','quantity','reference','idempotency_key'];
+    if(Object.keys(input).some(key=>!allowed.includes(key))) throw new DomainError('Champ de commande non supporté','BAD_REQUEST');
+    if(input.kind!==undefined&&input.kind!=='forecast') throw new DomainError('Une quantité saisie est un métré prévisionnel','BAD_REQUEST');
+    const key=idempotency(input.idempotency_key);
+    const projectId=uuid(input.project_id,'project_id')!; const workItemId=uuid(input.work_item_id,'work_item_id')!;
+    const takeoffId=uuid(input.takeoff_id,'takeoff_id',true); const expected=revision(input.expected_revision,true);
+    if(takeoffId&&!expected) throw new DomainError('expected_revision requis pour une correction','BAD_REQUEST');
+    const scope=input.scope_key===undefined?'saisie':input.scope_key;
+    if(typeof scope!=='string'||!SCOPE.test(scope)) throw new DomainError('Périmètre de métré invalide','BAD_REQUEST');
+    if(typeof input.label!=='string'||!input.label.trim()||input.label.trim().length>160) throw new DomainError('Libellé de métré invalide','BAD_REQUEST');
+    const q=input.quantity as Record<string,unknown>|undefined;
+    if(!q||Array.isArray(q)||typeof q!=='object'||typeof q.unit!=='string'||!q.unit.trim()
+      ||!(typeof q.value==='string'||typeof q.value==='number')) throw new DomainError('Quantité invalide','BAD_REQUEST');
+    if(input.reference!==undefined&&input.reference!==null&&(typeof input.reference!=='string'||input.reference.trim().length>500)) throw new DomainError('Référence invalide','BAD_REQUEST');
+    return this.rpc('btp_takeoff_enter_quantity_v1',{p_input:{projectId,workItemId,...(takeoffId?{takeoffId}:{}),...(expected?{expectedRevision:expected}:{}),
+      scopeKey:scope,label:input.label.trim(),quantity:{value:String(q.value),unit:String(q.unit).trim()},
+      ...(typeof input.reference==='string'&&input.reference.trim()?{reference:input.reference.trim()}:{})},p_idempotency_key:key});
   }
 }
