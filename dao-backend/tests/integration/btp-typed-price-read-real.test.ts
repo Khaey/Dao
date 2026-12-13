@@ -48,8 +48,22 @@ test('#629 T3a JWT read: anon denied; Client/Artisan get verified only; Admin ge
   for(const item of clients[0].items) assert.ok(ids.has(item.id),'Admin sees verified objects');
   assert.ok(admin.items.some((item:any)=>item.tariffType==='work_unit'&&item.current && Array.isArray(item.events)),
     'Staff retains work-unit current revision and append-only history');
+  // Existing btp_price_items_read RLS intentionally exposes verified observed
+  // rows to authenticated roles. Assert RLS filtering, not imaginary no-SELECT ACL.
   for(const name of ['clientA','clientB','artisan']){
-    const direct=await accounts[name].db.from('btp_price_items').select('id').limit(1);
-    assert.ok(direct.error || !direct.data?.length,'Cannot read private tariff table directly');
+    const direct=await accounts[name].db.from('btp_price_items')
+      .select('id,price_kind,status,verified_revision,current_revision');
+    assert.ifError(direct.error);
+    assert.ok(direct.data!.every((item:any)=>item.price_kind==='observed' &&
+      item.verified_revision!==null && item.status!=='retired'),
+      'Authenticated direct SELECT is RLS-scoped to verified, non-retired observed references');
+    assert.deepEqual(direct.data!.map((item:any)=>item.id).sort(),
+      clients[0].items.map((item:any)=>item.id).sort(),
+      'No pending, private or foreign canonical tariff identity may escape RLS');
+    const write=await accounts[name].db.from('btp_price_items')
+      .update({status:'retired'}).eq('id',direct.data![0]?.id ?? randomUUID()).select('id');
+    assert.ok(write.error || !write.data?.length,'Authenticated non-staff cannot retire canonical items directly');
   }
+  const anonymousTable=await anon.from('btp_price_items').select('id').limit(1);
+  assert.ok(anonymousTable.error || !anonymousTable.data?.length,'Anon cannot read canonical tariff items');
 });
