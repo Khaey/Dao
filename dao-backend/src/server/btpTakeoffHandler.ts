@@ -23,6 +23,8 @@ export function createBtpTakeoffHandler(service:BtpTakeoffService,resolveActor:(
     } catch(error:any) {
       if(error?.hint==='execution_takeoff_requires_award') return fail(409,'NOT_AWARDED','Un métré d’exécution se saisit sur un lot attribué, depuis le suivi du chantier.');
       if(error?.hint==='takeoff_frozen_after_award') return fail(409,'FROZEN','Lot attribué : les métrés prévisionnels sont figés. Les quantités mesurées sur le chantier se saisissent dans les métrés d’exécution du suivi du chantier.');
+      if(error?.hint==='quantity_requires_catalogue_work') return fail(409,'CUSTOM_WORK','La quantité directe s’applique aux ouvrages du référentiel ; un ouvrage personnalisé garde sa quantité dans la ligne d’ouvrage.');
+      if(error?.hint==='quantity_unit_mismatch') return fail(400,'UNIT_MISMATCH','L’unité saisie ne correspond pas à l’unité de l’ouvrage.');
       if(error?.hint==='work_item_model_unavailable') return fail(409,'MODEL_UNAVAILABLE','Modèle historique indisponible : cet ouvrage garde la version du référentiel choisie à l’origine et ne peut pas être calculé avec un modèle d’une autre version.');
       if(error instanceof DomainError||['22023','22P02','23503','23514'].includes(error?.code)) return fail(400,'BAD_REQUEST',error?.message??'Commande de métré invalide.');
       if(error?.code==='42501') return fail(403,'FORBIDDEN','Action non autorisée.');

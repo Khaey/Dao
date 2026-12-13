@@ -16,6 +16,7 @@ import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentati
 import ProjectTakeoffs from '../takeoffs/ProjectTakeoffs';
 import { WorkPicker } from './LotWorksPanel';
 import WorksImport from './WorksImport';
+import QuantityEntry from './QuantityEntry';
 import { LOCK_LABELS, WorkItemsError, workItemKey, workItemsApi, type WorkItem, type WorkItemLot } from './workItemsApi';
 
 type SummaryLot = Omit<WorkItemLot, 'items' | 'subLots'> & { itemCount: number; toConfirmCount: number; customCount: number; measuredCount: number; validatedCount: number; withoutSubLotCount: number;
@@ -184,6 +185,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <dt className="text-ink/60">Métrés</dt><dd>{current.takeoffs ? `${current.takeoffs} (${current.validatedTakeoffs} validé(s))` : 'Aucun'}</dd>
         <dt className="text-ink/60">Dimensions</dt><dd>{{ available: 'Modèle de métré disponible', historical_unavailable: 'Modèle historique indisponible', no_model: 'Pas de modèle de métré', custom: 'Libre : à saisir comme quantité' }[current.modelState ?? 'no_model']}</dd>
       </dl>}
+      {current && !current.custom && current.modelState === 'available' && current.takeoffs === 0 && editableLot(current.requestId) && <QuantityEntry projectId={projectId} item={current} onSaved={load} />}
       {current && <div className="space-y-2">
         <button type="button" className={primaryAction} onClick={() => { setOpen(null); setView('metres'); }}><Ruler size={15} aria-hidden="true" />Métrer cet ouvrage</button>
         <p className="text-xs text-ink/60">L’historique complet (ajout, déplacements, retrait) est conservé et ne s’efface jamais.</p>
