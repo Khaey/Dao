@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 
 // #577 — Saisie manuelle Lot → Sous-lot facultatif → Ouvrage, sans dimension, persistée en base ;
 // entrée « Avec l'assistant » masquée par le réglage Settings client.project_assistant.
@@ -51,7 +51,7 @@ test('Ouvrages #577 : lot, sous-lot manuel, ouvrages du référentiel et hors r�
 
   // Rechargement : mêmes ouvrages, même rattachement, lus depuis la base.
   await page.reload();
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   const works = lot().getByTestId('lot-works');
   await expect(works.getByTestId('work-item')).toHaveCount(3);
   await expect(works.getByTestId('work-group-title')).toHaveText(['Directement dans le lot', 'Salle de bain']);

@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, login } from './support/flow';
+import { createDraftProject, login, openProjectTab } from './support/flow';
 import { adminRows, approveDocument } from './support/collaboration';
 
 // Dossier documentaire V2 (#456) : classement, versions V1/V2, ancienne version « Remplacé », historique.
@@ -7,7 +7,7 @@ test('Dossier documentaire : classer un plan, déposer une V2 et conserver la V1
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
   await login(page, e2eClient!);
   const { projectId } = await createDraftProject(page, testInfo, 'document-dossier');
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await openProjectTab(page, 'Documents');
   await page.getByLabel('Ajouter un document').setInputFiles({ name: 'plan-rdc.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%Plan V1\n') });
   const row = page.getByTestId('project-document-row').filter({ hasText: 'plan-rdc.pdf' });
   await expect(row).toContainText('En attente de contrôle');
@@ -37,7 +37,7 @@ test('Dossier documentaire : classer un plan, déposer une V2 et conserver la V1
   const files = await adminRows('documents', `project_id=eq.${projectId}&select=id,original_name`);
   await approveDocument(files.find(file => file.original_name === 'plan-rdc-indice-b.pdf')!.id);
   await page.reload();
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await openProjectTab(page, 'Documents');
   const reloaded = page.getByTestId('document-family').filter({ hasText: 'Plan RDC' });
   await expect(reloaded).not.toContainText('Fichier en contrôle');
   const preview = page.waitForResponse(response => response.url().includes('/api/documents/project/download') && response.request().method() === 'POST');
