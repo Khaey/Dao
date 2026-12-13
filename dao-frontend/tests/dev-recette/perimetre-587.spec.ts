@@ -1,13 +1,11 @@
+import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
 import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
 
 // #587 — Recette DEV de la modification de périmètre validée (décision du propriétaire, 07/11/2026).
 // Chantier de recette « RECETTE 03/11 » du Client A, lots attribués avant les ouvrages par lot.
 // Écrit uniquement un ouvrage fictif « RECETTE jj/mm — … (test, ne pas traiter) » ; aucun prix, aucune suppression.
-const MANUAL_PROJECT = "a5aed924-00b0-4a5c-b976-314bea21a514";
-const day = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Tunis" });
 
-const LABEL_RE = /RECETTE \d{2}\/\d{2} — Ouvrage ajouté après attribution \(test, ne pas traiter\)/;
 
 // La carte s'affiche dès le chargement : attendre la fin de « Chargement… » avant de compter les lots.
 async function loadedScope(page: Page) {
@@ -18,16 +16,17 @@ async function loadedScope(page: Page) {
 }
 
 test("Périmètre : le Client propose, l’Artisan titulaire accepte, l’ouvrage devient mesurable", async ({ as, snap }) => {
-  let label = `RECETTE ${day} — Ouvrage ajouté après attribution (test, ne pas traiter)`;
+  const label = syntheticLabel("Ouvrage ajouté après attribution","Client");
   const client = await as("clientA");
-  await client.goto(`/app/native-execution/${MANUAL_PROJECT}?section=perimetre`);
+  const projectId = await resolveOwnedFixture(client,FIXTURES.awarded);
+  await client.goto(`/app/native-execution/${projectId}?section=perimetre`);
   await waitForContent(client);
   const section = await loadedScope(client);
   await expect(section.getByTestId("scope-no-price")).toContainText("ne change ni le prix attribué, ni le contrat");
   const fresh = section.getByTestId("scope-lot").filter({ has: client.getByRole("button", { name: "Proposer un nouvel ouvrage" }) });
-  let lotName: string | null;
-  if (await fresh.count()) {
-    lotName = await fresh.first().getAttribute("aria-label");
+  await expect(fresh.first(),"Lot de recette doit accepter une nouvelle proposition").toBeVisible();
+  const lotName = await fresh.first().getAttribute("aria-label");
+  {
     // Le bouton disparaît à l'ouverture du formulaire : le lot est ensuite repéré par son nom, pas par le bouton.
     const lot = section.getByRole("region", { name: lotName!, exact: true });
     await lot.getByRole("button", { name: "Proposer un nouvel ouvrage" }).click();
@@ -38,12 +37,6 @@ test("Périmètre : le Client propose, l’Artisan titulaire accepte, l’ouvrag
     await form.getByRole("button", { name: "Ajouter", exact: true }).click();
     await form.getByLabel(/Motif de la modification/).fill("Recette #587 : ajout demandé par le Client (test, ne pas traiter)");
     await form.getByRole("button", { name: /Envoyer la proposition/ }).click();
-  } else {
-    // Reprise d'une recette interrompue : une proposition de recette du Client attend déjà l'Artisan.
-    const resumed = section.getByTestId("scope-lot").filter({ has: client.getByTestId("scope-pending").filter({ hasText: LABEL_RE }) }).first();
-    await expect(resumed, "aucun lot de recette disponible pour une proposition").toBeVisible();
-    lotName = await resumed.getAttribute("aria-label");
-    label = (await resumed.getByTestId("scope-pending").innerText()).match(LABEL_RE)![0];
   }
   const lot = section.getByRole("region", { name: lotName!, exact: true });
   const pending = lot.getByTestId("scope-pending");
@@ -57,7 +50,7 @@ test("Périmètre : le Client propose, l’Artisan titulaire accepte, l’ouvrag
   let accepted = false;
   for (const role of ["artisanA", "artisanB"] as const) {
     const page = await as(role);
-    await page.goto(`/app/native-execution/${MANUAL_PROJECT}?section=perimetre`);
+    await page.goto(`/app/native-execution/${projectId}?section=perimetre`);
     await waitForContent(page);
     await loadedScope(page);
     const region = page.getByRole("region", { name: lotName!, exact: true });
@@ -72,7 +65,7 @@ test("Périmètre : le Client propose, l’Artisan titulaire accepte, l’ouvrag
   }
   expect(accepted, "un Artisan de recette doit être titulaire du lot").toBe(true);
 
-  await client.goto(`/app/native-execution/${MANUAL_PROJECT}?section=metres`);
+  await client.goto(`/app/native-execution/${projectId}?section=metres`);
   await waitForContent(client);
   await expect(client.getByText(label).first()).toBeVisible();
   await expect(client.getByRole("button", { name: /^Nouveau métré/ }).first()).toBeVisible();

@@ -2,11 +2,14 @@ import { backofficeCases } from './backoffice-cases.mjs';
 import { professionalCases } from './professional-cases.mjs';
 import { awardLifecycleCases } from './award-lifecycle-cases.mjs';
 import { projectAssistantCases, projectAssistantRealReferentialCases } from './project-assistant-cases.mjs';
+import { legacyAiCases } from './legacy-ai-cases.mjs';
 import { btpAdminCases } from './btp-admin-cases.mjs';
 import { btpEstimateCases } from './btp-estimate-cases.mjs';
+import { btpTypedPriceCases } from './btp-typed-price-cases.mjs';
 import { projectWorkItemsCases } from './project-work-items-cases.mjs';
 import { lotScopeChangesCases } from './lot-scope-changes-cases.mjs';
 import { scheduleDelayCases } from './schedule-delay-cases.mjs';
+import { siteQuantityEvidenceCases } from './site-quantity-evidence-cases.mjs';
 import { btpSimulatorCases } from './btp-simulator-cases.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
@@ -62,7 +65,7 @@ await test('repository RLS bootstrap matches the DEV event trigger contract',asy
 });
 await test('DAO public tables keep RLS enabled without FORCE RLS',async()=>{
  const state=(await db.query(`select count(*)::int as total,count(*) filter(where not relrowsecurity)::int as rls_disabled,count(*) filter(where relforcerowsecurity)::int as forced from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')`)).rows[0];
- eq(state.total,153);eq(state.rls_disabled,0);eq(state.forced,0);
+ eq(state.total,157);eq(state.rls_disabled,0);eq(state.forced,0);
 });
 await test('canonical trade seed is idempotent by code',async()=>{
  // Replay the canonical seed, preserving newer command definitions.
@@ -520,6 +523,7 @@ await test('#599 villa, bathroom and leak against published V2 seed', async () =
 });
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
+await btpTypedPriceCases(db,test,{as});
 await test('#629 typed tariff identities preserve work FK and reject incompatible parent/values', async () => {
  await db.exec('begin');
  try {
@@ -529,7 +533,7 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
    catch (error) { if (error.code !== code) throw error; }
    finally { await db.exec('rollback to savepoint invalid_tariff'); await db.exec('release savepoint invalid_tariff'); }
   };
-  const work = (await db.query("select id from public.btp_price_items where tariff_type='work_unit' limit 1")).rows[0];
+  const work = (await db.query("select id,work_id from public.btp_price_items where tariff_type='work_unit' limit 1")).rows[0];
   await reject('update public.btp_price_items set work_id=null where id=$1', [work.id], '23514');
   const create = `insert into public.btp_price_items
    (price_kind,source_id,status,current_revision,created_by,tariff_type,project_kind,building_usage,scope_code,variant,basis,surface_definition,inclusion_relation,parent_id,parent_type)
@@ -559,12 +563,24 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
   await reject(revision, [share,4500,4500,'TND','TTC',4500,4500,1], '23514');
   await reject(revision, [share,null,null,null,null,null,4500,1], '23514');
   await db.query(revision, [share,null,null,null,null,4500,4500,1]);
+  const typed = (await db.query('select dao_private.btp_price_item_json($1,true) as value', [share])).rows[0].value;
+  eq(typed.tariffType, 'breakdown_share');
+  eq(typed.workId, null);
+  eq(typed.current.shareMinBp, 4500);
+  eq(typed.current.shareMaxBp, 4500);
+  const workJson = (await db.query('select dao_private.btp_price_item_json($1,true) as value',[work.id])).rows[0].value;
+  eq(workJson.tariffType, 'work_unit');
+  eq(workJson.workId, work.work_id);
+  if (!workJson.workCode || !workJson.unitCode) throw Error('Legacy work-unit identity lost');
+  eq((await db.query('select dao_private.btp_price_item_json($1,true) as value', ['00000000-0000-0000-0000-000000000000'])).rows[0].value, null);
   await reject(revision, [work.id,null,null,null,null,4500,4500,2], '23503');
  } finally { await db.exec('rollback'); }
 });
+await legacyAiCases(db,test,{U,gov,trade,as});
 await projectWorkItemsCases(db,test,{U,gov,as});
 await lotScopeChangesCases(db,test,{U,as});
 await scheduleDelayCases(db,test,{U,as});
+await siteQuantityEvidenceCases(db,test,{U,as});
 await btpSimulatorCases(db,test,{as});
 writeFileSync(new URL('./local-results.json',import.meta.url),JSON.stringify({engine:'PGlite PostgreSQL WASM',auth:'Simulated SQL sub claims; NO real JWT, NO Supabase Auth or HTTP gateway',concurrency:'NOT tested with independent sessions',fixtures:'Synthetic local only, not verified geographic seed',results,passed:results.filter(x=>x.result==='PASS').length,failed:fails},null,2));
 console.log(JSON.stringify({passed:results.length-fails,failed:fails,failures:results.filter(x=>x.result==='FAIL')}));await db.close();process.exitCode=fails?1:0;

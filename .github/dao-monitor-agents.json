@@ -32,7 +32,7 @@
     },
     {
       "issue": 85,
-      "agent": "OPT",
+      "agent": "COP 7",
       "role": "OPT",
       "watchdog": false
     },
