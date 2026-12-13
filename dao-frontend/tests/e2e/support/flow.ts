@@ -88,3 +88,14 @@ export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, s
   await createMainLot(page, project.title, lotScope, lotTitle);
   return { ...project, lotTitle: lotTitle || project.title, lotScope };
 }
+
+/** #619 C1 : ouvre une entrée du chantier (six entrées principales, menu « Plus » pour Équipe, Documents, Historique, Consultation). */
+export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Décisions' | 'Travaux' | 'Planning' | 'Budget' | 'Preuves' | 'Équipe' | 'Documents' | 'Historique' | 'Consultation') {
+  const secondary = ['Équipe', 'Documents', 'Historique', 'Consultation'].includes(label);
+  if (secondary) {
+    await page.getByRole('button', { name: /^Plus/ }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
+  } else {
+    await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  }
+}

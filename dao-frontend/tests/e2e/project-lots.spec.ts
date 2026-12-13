@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, dateOffset, login } from './support/flow';
+import { createProjectWithMainLot, dateOffset, login, openProjectTab } from './support/flow';
 import { actorCommand } from './support/collaboration';
 
 test('Lots : version, duplication, retrait et historique', async ({ page, e2eClient }, testInfo) => {
@@ -60,7 +60,7 @@ test('Lots : version, duplication, retrait et historique', async ({ page, e2eCli
   await duplicateRow.getByTitle('Retirer').click();
   await expect(page.getByText('Lot électricité E2E', { exact: true })).not.toBeVisible();
 
-  await page.getByRole('button', { name: 'Historique' }).click();
+  await openProjectTab(page, 'Historique');
   await page.getByRole('button', { name: /Lot plomberie E2E version 2/ }).click();
   await expect(page.getByText('v2', { exact: true })).toBeVisible();
 });
@@ -69,7 +69,7 @@ test('Client : recherche depuis un lot conserve le chantier, sans déclencher la
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, testInfo, 'directory-lot', 'Lot pour recherche ciblée.');
-  await page.getByRole('button', { name: 'Lots', exact: false }).click();
+  await openProjectTab(page, 'Travaux');
   const row = page.locator('tr').filter({ hasText: project.lotTitle });
   const link = row.getByRole('link', { name: 'Trouver un professionnel' });
   const href = await link.getAttribute('href');
@@ -97,7 +97,7 @@ test('Client : vue d’ensemble distingue statut DAO, travaux et accès privé',
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
   await login(page, e2eClient!);
   await createProjectWithMainLot(page, testInfo, 'stages', 'Travaux à préparer.');
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await expect(page.getByText('Dossier DAO', { exact: true })).toBeVisible();
   await expect(page.getByText('Avancement des travaux', { exact: true })).toBeVisible();
   const privateDetails = page.locator('details').filter({ hasText: 'Coordonnées privées / Accès chantier' });
@@ -112,7 +112,7 @@ test('Client : vue d’ensemble distingue statut DAO, travaux et accès privé',
   await page.getByLabel('Fin souhaitée du projet').fill('');
   await page.locator('form').filter({ has: page.getByLabel('Titre du projet') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await page.getByRole('button', { name: 'DAO', exact: true }).click();
+  await openProjectTab(page, 'Consultation');
   await expect(page.getByText('Dates souhaitées', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Revoir le DAO' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Compléter les dates' }).first()).toBeVisible();
@@ -127,7 +127,7 @@ test('Client : vue d’ensemble distingue statut DAO, travaux et accès privé',
   await page.getByLabel('Fin souhaitée du projet').fill(dateOffset(60));
   await page.locator('form').filter({ has: page.getByLabel('Titre du projet') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await page.getByRole('button', { name: 'DAO', exact: true }).click();
+  await openProjectTab(page, 'Consultation');
   await expect(page.getByRole('link', { name: 'Revoir le DAO' }).first()).toBeVisible();
   await page.getByRole('link', { name: 'Revoir le DAO' }).first().click();
   await expect(page.getByRole('button', { name: 'Soumettre pour revue DAO' })).toBeEnabled();

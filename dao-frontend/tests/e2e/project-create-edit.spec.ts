@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, dateOffset, login } from './support/flow';
+import { createDraftProject, dateOffset, login, openProjectTab } from './support/flow';
 
 test('Projet autonome : création, édition, lot principal et soumission @fast', async ({ page, e2eClient }, testInfo) => {
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
@@ -74,7 +74,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}\\?tab=lots$`));
   expect(mainLotPosts).toBe(0);
 
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByRole('button', { name: 'Modifier le projet' }).click();
   const emptyDescriptionForm = page.locator('form').filter({ has: page.getByLabel('Titre du projet') });
   await emptyDescriptionForm.getByLabel('Description du projet').fill('');
@@ -111,7 +111,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   expect(mainLotPosts).toBe(1);
   await expect(page.getByRole('button', { name: 'Ajouter un lot' })).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByRole('button', { name: 'Modifier le projet' }).click();
   const afterLotForm = page.locator('form').filter({ has: page.getByLabel('Titre du projet') });
   const laterTitle = `${editedTitle} après le lot`;
