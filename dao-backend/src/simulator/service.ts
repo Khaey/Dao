@@ -136,11 +136,27 @@ export async function claimSimulation(deps: {
   answersByReference?: (reference: string) => Promise<unknown>;
 }, actorId: string, input: { answers?: unknown; reference?: string }) {
   let raw = input.answers;
+  let previousReport: Report | null = null;
   if (input.reference !== undefined) {
-    if (typeof input.reference !== 'string' || !/^SIM-\d{6}-[A-Z0-9]{5}$/i.test(input.reference) || !deps.answersByReference) throw new SimulatorInputError('Référence de simulation invalide.');
-    raw = await deps.answersByReference(input.reference.toUpperCase());
+    if (typeof input.reference !== 'string' || !/^SIM-\\d{6}-[A-Z0-9]{5}$/i.test(input.reference) || !deps.answersByReference) throw new SimulatorInputError('Référence de simulation invalide.');
+    const saved = await deps.answersByReference(input.reference.toUpperCase());
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new SimulatorInputError('Simulation enregistrée invalide.');
+    const source = saved as Record<string, unknown>;
+    raw = source.answers && typeof source.answers === 'object' && !Array.isArray(source.answers) ? source.answers : saved;
+    if (source.report && typeof source.report === 'object' && !Array.isArray(source.report)) {
+      previousReport = source.report as Report;
+      if (!Array.isArray(previousReport.lots)) throw new SimulatorInputError('Historique de simulation incomplet.');
+      if (typeof source.catalogVersion !== 'string' || !source.catalogVersion.trim())
+        throw new SimulatorInputError('Version du référentiel enregistrée absente.');
+    }
   }
   const { answers, report } = await deps.report(raw);
+  if (previousReport) {
+    const before = [...new Set(selectedWorkIds(previousReport))].sort();
+    const after = [...new Set(selectedWorkIds(report))].sort();
+    if (before.length !== after.length || before.some((id,i)=>id!==after[i]))
+      throw new SimulatorInputError('Le référentiel ou les suggestions ont évolué. Relancez la simulation pour confirmer les ouvrages.');
+  }
   const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const governorateId = answers.governorate ? (await deps.governorates()).find(g => fold(g.name_fr) === fold(answers.governorate!))?.id ?? null : null;
   let draft = await deps.assistant.analyze(actorId, { description: assistantDescription(answers, report), projectType: answers.kind, governorateId });
