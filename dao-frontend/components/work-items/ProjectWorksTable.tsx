@@ -15,6 +15,7 @@ import { fieldClass, primaryAction } from '../../app/app/projects/_components/Pr
 import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
 import ProjectTakeoffs from '../takeoffs/ProjectTakeoffs';
 import { WorkPicker } from './LotWorksPanel';
+import WorksImport from './WorksImport';
 import { LOCK_LABELS, WorkItemsError, workItemKey, workItemsApi, type WorkItem, type WorkItemLot } from './workItemsApi';
 
 type SummaryLot = Omit<WorkItemLot, 'items' | 'subLots'> & { itemCount: number; toConfirmCount: number; customCount: number; measuredCount: number; validatedCount: number; withoutSubLotCount: number;
@@ -42,6 +43,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
+  const [importing, setImporting] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const seq = useRef(0);
 
@@ -139,6 +141,12 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         actions={summary?.canEdit ? <label className="text-xs font-semibold text-ink/70">Ajouter dans
           <select className={cn(fieldClass, 'mt-1 min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label> : undefined} />
+      {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
+        <label>Importer un tableur dans
+          <select className={cn(fieldClass, 'ml-2 inline-block min-w-[10rem]')} value="" onChange={e => e.target.value && setImporting(e.target.value)} aria-label="Importer des ouvrages dans un lot">
+            <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {importing && lotById.get(importing) && <WorksImport lot={{ requestId: importing, title: lotById.get(importing)!.title, subLots: lotById.get(importing)!.subLots }} busy={busy} onClose={() => setImporting(null)}
+        onImport={(items, source) => run({ action: 'add_many', requestId: importing, origin: 'import', source, items }, r => `${r.counts.created} ouvrage(s) importé(s), sans quantité ni prix.`)} />}
       {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
         onAdd={async (items, message) => { if (await run({ action: 'add_many', requestId: pickerLot.requestId, items }, () => message)) setPicker(null); }} />}
       {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
