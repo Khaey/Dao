@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('146 Git migrations map to audited 160 DEV rows; historical blobs pinned',()=>{
+test('147 Git migrations map to audited 161 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,146);
-  assert.equal(result.devCount,160);
+  assert.equal(result.gitCount,147);
+  assert.equal(result.devCount,161);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -47,6 +47,7 @@ test('146 Git migrations map to audited 160 DEV rows; historical blobs pinned',(
     ['20261213110000_legacy_ai_lot_scope_guard_v1.sql','d29114e09fdc9ef1007cc3302644e9e9bdf1fc13','20261213081814','legacy_ai_lot_scope_guard_v1_20261213110000','named-replay:#635'],
     ['20261213120000_site_quantity_evidence_links_v1.sql','7a3cdfd3e01c633d8f8173079e934963880a8059','20261213083213','site_quantity_evidence_links_v1_20261213120000','named-replay:#634'],
     ['20261213160000_project_work_items_bulk_v1.sql','85e39b9839818f670ecdfd12aca41162b453908f','20261213120331','project_work_items_bulk_v1_20261213160000','named-replay:#619'],
+    ['20261213210000_btp_takeoff_direct_quantity_v1.sql','92f747a8a61468dcde8930e8e1a2c17c1b7126d3','20261213163901','btp_takeoff_direct_quantity_v1_20261213210000','named-replay:#619'],
     ['20261213161500_project_usage_scale_v1.sql','4f665091f82977cdfd0f9c5a004f596b6affa3a5','20261213093007','project_usage_scale_v1_20261213161500','named-replay:#619'],
     ['20261213170000_private_direct_offers_v1.sql','16c3cb93e450407ff4a27f9599c9e5eeb5e6631b','20261213113327','private_direct_offers_v1_20261213170000','named-replay:#619'],
     ['20261213055000_btp_public_canonical_projection_v1.sql','a3aa336b4542a44bc8ac03fa1a9b4bbc885be826','20261213135402','btp_public_canonical_projection_v1_20261213055000','named-replay:#629'],
