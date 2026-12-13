@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CalendarClock, HardHat, Inbox, Layers, UserRound } from 'lucide-react';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { Badge, Card } from '../../../components/ui';
+import { Badge, Card, DataTable, type DataColumn } from '../../../components/ui';
 import { ErrorPanel } from '../projects/_components/ProjectUi';
 
 type Invitation = {
@@ -23,6 +23,15 @@ function expiryHint(expiresAt: string) {
   if (days <= 1) return { text: 'Expire aujourd’hui', urgent: true };
   return { text: `Expire dans ${days} jours`, urgent: days <= 3 };
 }
+
+// #619 U3 — les invitations à traiter restent des cartes d'action ; l'historique est un tableau de gestion.
+const historyColumns: DataColumn<Invitation>[] = [
+  { id: 'project', header: 'Chantier', sortValue: r => r.project_title, cell: r => r.status === 'accepted' ? <Link href={`/app/projects/${r.project_id}`} className="block break-words font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{r.project_title}</Link> : <span className="block break-words font-semibold text-ink">{r.project_title}</span> },
+  { id: 'status', header: 'État', sortValue: r => labels[r.status] ?? r.status, cell: r => <Badge tone={tones[r.status] ?? 'neutral'}>{labels[r.status] ?? r.status}</Badge> },
+  { id: 'role', header: 'Rôle', hideBelow: 'sm', sortValue: r => r.expected_role, cell: r => r.expected_role === 'contractor' ? 'Artisan' : 'Client' },
+  { id: 'lot', header: 'Lot', hideBelow: 'md', sortValue: r => r.lot_title ?? '', cell: r => r.lot_title ?? <span className="text-black/45">—</span> },
+  { id: 'received', header: 'Reçue le', hideBelow: 'sm', sortValue: r => r.created_at, cell: r => <span className="whitespace-nowrap tabular-nums text-black/65">{formatDay(r.created_at)}</span> },
+];
 
 // Structure kept for E2E: heading → text block → row that also holds the status badge and the actions.
 function InvitationCard({ row, busy, onRespond }: { row: Invitation; busy: boolean; onRespond: (row: Invitation, accept: boolean) => void }) {
@@ -105,7 +114,7 @@ export default function Invitations() {
       </div>
       {history.length > 0 && <div className="space-y-3">
         <h2 className="text-lg font-bold text-ink">Historique</h2>
-        {history.map(row => <InvitationCard key={row.id} row={row} busy={false} onRespond={() => undefined} />)}
+        <DataTable label="Historique des invitations" rows={history} rowKey={row => row.id} columns={historyColumns} initialSort={{ columnId: 'received', direction: 'desc' }} />
       </div>}
     </>}
   </section>;
