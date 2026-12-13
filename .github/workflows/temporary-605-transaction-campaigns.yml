@@ -28,8 +28,10 @@ jobs:
       PLAYWRIGHT_BASE_URL: https://dao-dev.logiclab.fr
       DAO_DEV_RECETTE: "1"
       DAO_RECETTE_AUTO: "0"
-      DAO_RECETTE_OUTPUT_DIR: ${{ runner.temp }}/dao-dev-transaction-campaign-${{ matrix.campaign }}
+
     steps:
+      - name: Prepare runner-local output directory
+        run: echo "DAO_RECETTE_OUTPUT_DIR=$RUNNER_TEMP/dao-dev-transaction-campaign-${{ matrix.campaign }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
