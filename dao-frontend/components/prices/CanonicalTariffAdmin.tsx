@@ -42,7 +42,7 @@ function precise(value: string, scale: number) {
   if (!/^[0-9]+(?:\.[0-9]+)?$/.test(clean)) throw Error('Saisir un montant positif, sans notation exponentielle.');
   const [whole, fraction = ''] = clean.split('.');
   if (fraction.length > scale) throw Error(`Précision maximale : ${scale} décimales.`);
-  const result = BigInt(whole) * 10n ** BigInt(scale) + BigInt(fraction.padEnd(scale, '0') || '0');
+  const result = BigInt(whole) * BigInt(10) ** BigInt(scale) + BigInt(fraction.padEnd(scale, '0') || '0');
   if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw Error('Montant trop élevé.');
   return Number(result);
 }
