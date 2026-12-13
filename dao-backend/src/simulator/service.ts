@@ -80,7 +80,6 @@ export class ResendSimulatorMailer implements SimulatorMailer {
 }
 
 export class SimulatorService {
-  private cached: { at: number; value: SimCatalog } | null = null;
   constructor(
     private readonly publicDb: Rpc,
     private readonly serverDb: () => Rpc,
@@ -90,10 +89,8 @@ export class SimulatorService {
   ) {}
 
   async catalog(): Promise<SimCatalog> {
-    if (this.cached && this.now().getTime() - this.cached.at < 60_000) return this.cached.value;
     const { data, error } = await this.publicDb.rpc('btp_sim_catalog_v1');
     if (error || !data || !Array.isArray(data.lots)) throw new DomainError('Le simulateur est momentanément indisponible.', 'UNAVAILABLE');
-    this.cached = { at: this.now().getTime(), value: data as SimCatalog };
     return data as SimCatalog;
   }
 

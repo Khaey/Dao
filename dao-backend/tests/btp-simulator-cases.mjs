@@ -33,12 +33,12 @@ export async function btpSimulatorCases(db, test, { as }) {
     await as('clientA', () => rejects(() => request('client@example.invalid'), '42501'));
   });
 
-  await test('simulator: Admin verification publishes the value; a revision is withdrawn until re-verified', async () => {
+  await test('simulator: unqualified legacy costs remain private after verification; durations remain public', async () => {
     await as('admin', () => rejects(() => admin('verify', { rateId: rate.id, expectedRevision: 2 }), '40001'));
     await as('admin', () => admin('verify', { rateId: rate.id, expectedRevision: 1, note: 'Vérifié sur la source' }));
     let pub = await asAnon(catalog);
-    eq(pub.rates.length, 1); eq(pub.rates[0].code, 'cost.construction.house.confort'); eq(pub.rates[0].min, 1200000);
-    eq(pub.sources.length, 1); eq(pub.sources[0].code, 'protunisie-construction-2026');
+    eq(pub.rates.length, 0);
+    eq(pub.sources.length, 0);
     eq(JSON.stringify(pub).includes('created_by'), false);
     const source = (await as('admin', () => admin('list'))).sources.find(s => s.code === 'protunisie-construction-2026');
     await as('admin', () => admin('record', { rateId: rate.id, expectedRevision: 1, min: 1250000, max: 1550000, sourceId: source.id, sourceLocator: 'Nouvelle lecture du tableau' }));
@@ -46,7 +46,12 @@ export async function btpSimulatorCases(db, test, { as }) {
     eq(pub.rates.length, 0);
     await as('admin', () => admin('verify', { rateId: rate.id, expectedRevision: 2 }));
     pub = await asAnon(catalog);
-    eq(pub.rates[0].min, 1250000); eq(pub.rates[0].revision, 2);
+    eq(pub.rates.length, 0);
+    const duration = (await as('admin', () => admin('list'))).rates.find(r => r.code === 'duration.construction.structure');
+    await as('admin', () => admin('verify', { rateId: duration.id, expectedRevision: 1, note: 'Règle de durée confirmée' }));
+    pub = await asAnon(catalog);
+    eq(pub.rates.length, 1); eq(pub.rates[0].code, duration.code);
+    eq(pub.sources.length, 1); eq(pub.sources[0].code, 'tunisiapromo-construire-2026');
     const listed = (await as('admin', () => admin('list'))).rates.find(r => r.id === rate.id);
     eq(listed.events.map(e => e.type).join(','), 'imported,verified,revised,verified');
   });

@@ -114,6 +114,32 @@ test('simulateur : sans prix vérifié, aucun montant n’est affiché', async (
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('simulateur : onglet ouvert réactualise la façade et retire les anciens montants', async ({ page }) => {
+  let published = true;
+  let reads = 0;
+  await page.route('**/api/public/simulator', route => {
+    reads++;
+    expect(route.request().method()).toBe('GET');
+    return route.fulfill({ json: { data: { ...catalog, rates: published ? catalog.rates : [], sources: published ? catalog.sources : [] } } });
+  });
+  await page.goto('/simulateur');
+  await page.getByRole('button', { name: /Construire ma maison/ }).click();
+  await page.getByRole('button', { name: /Villa avec étage/ }).click();
+  await page.getByRole('button', { name: /J’ai le terrain/ }).click();
+  await page.getByRole('button', { name: '200 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
+  await expect(page.getByRole('tabpanel').getByText('108 000 – 135 000')).toBeVisible({ timeout: 10_000 });
+  published = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('108 000 – 135 000');
+});
+
 test('simulateur : lien du rapport e-mail garde la référence pour la reprise', async ({ page }) => {
   await page.goto('/simulateur/reprendre?ref=SIM-261209-AB12C');
   await expect(page.getByRole('heading', { name: 'Reprendre ma simulation' })).toBeVisible();

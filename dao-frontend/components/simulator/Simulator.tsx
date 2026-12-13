@@ -98,11 +98,29 @@ export default function Simulator() {
       const saved = JSON.parse(sessionStorage.getItem('dao-simulateur-session') ?? 'null');
       if (saved?.answers?.kind) { setAnswers(saved.answers); setScreen(saved.screen === 'sent' || saved.screen === 'analyse' ? 'report' : saved.screen ?? 'kind'); }
     } catch { /* session vide */ }
-    fetch('/api/public/simulator').then(async response => {
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.data) throw new Error(payload.error || 'Simulateur indisponible.');
-      setCatalog(payload.data);
-    }).catch(error => setCatalogError(error.message || 'Simulateur indisponible.'));
+  }, []);
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    const refresh = async () => {
+      if (loading || document.visibilityState === 'hidden') return;
+      loading = true;
+      try {
+        const response = await fetch('/api/public/simulator', { cache: 'no-store' });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.data) throw new Error(payload.error || 'Simulateur indisponible.');
+        if (active) { setCatalog(payload.data); setCatalogError(''); }
+      } catch (error: any) {
+        // A failed refresh must not leave a previously published price on screen.
+        if (active) { setCatalog(null); setCatalogError(error.message || 'Simulateur indisponible.'); }
+      } finally { loading = false; }
+    };
+    void refresh();
+    const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    const timer = window.setInterval(onVisible, 15_000);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
   }, []);
   useEffect(() => {
     try { sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ answers, screen })); } catch { /* stockage indisponible */ }
