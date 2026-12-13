@@ -253,6 +253,7 @@ export default function RoleNav() {
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
   const navigationLinks = (dark = false) => <>
     {visibleLinks.filter(item => !item.group).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
       <div className="space-y-1">{visibleLinks.filter(item => item.group === group).map(item => renderLink(item, dark))}</div>
