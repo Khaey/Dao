@@ -115,4 +115,28 @@ test('engineering qualifications remain private and require an explicit admin re
   await as(outsider,async()=>assert.rejects(db.query('select public.engineering_professional_directory()'),{code:'42501'}));
   await as(owner,()=>db.query('select public.engineering_set_directory_visibility(false)'));
   assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
+  const studyMandate=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Étude structure',p_request_id=>$3,p_capabilities=>array['submit_study'])",
+    [project,owner,lot]))).rows[0].engineering_mandate_command;
+  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[studyMandate]));
+  const input={mandate_id:studyMandate,request_id:lot,study_type:'structure',title:'Étude de structure',
+    description:'Évaluer la structure de ce lot.',expected_deliverables:['Note technique']};
+  const command=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{engineering_study_command:string}>(
+    'select public.engineering_study_command($1,$2,$3)',[action,JSON.stringify(body),key]));
+  await assert.rejects(command(outsider,'create',input,'outsider-1'),{code:'42501'});
+  await assert.rejects(command(client,'create',{...input,request_id:otherLot,mandate_id:studyMandate},'wrong-lot'),{code:'42501'});
+  const study=(await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command;
+  assert.equal((await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command,study);
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_studies')).rows.length,0));
+  await assert.rejects(command(outsider,'start',{study_id:study},'outsider-2'),{code:'42501'});
+  await command(owner,'start',{study_id:study},'study-start-1');
+  await command(owner,'submit',{study_id:study},'study-submit-1');
+  await assert.rejects(command(owner,'receive',{study_id:study},'bad-review-1'),{code:'42501'});
+  await command(client,'request_changes',{study_id:study,note:'Revoir les hypothèses'},'study-change-1');
+  await command(owner,'restart',{study_id:study},'study-restart-1');
+  await command(owner,'submit',{study_id:study},'study-submit-2');
+  await assert.rejects(command(client,'receive',{study_id:study,note:'Reçu techniquement'},'study-receive-1'),{code:'22023'});
+  assert.equal((await db.query<{status:string}>('select status from public.engineering_studies where id=$1',[study])).rows[0].status,'submitted');
+  assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_study_events where study_id=$1 order by occurred_at,id',[study])).rows.map(r=>r.action),
+    ['created','started','submitted','changes_requested','restarted','submitted']);
 });

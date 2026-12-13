@@ -74,6 +74,7 @@ BEGIN
   expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
   expected_versions := expected_versions || ARRAY['20261213160000'];
   expected_versions := expected_versions || ARRAY['20261213201000'];
+  expected_versions := expected_versions || ARRAY['20261213084000'];
   expected_versions := expected_versions || ARRAY['20261213210000'];
   expected_versions := expected_versions || ARRAY['20261213211000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
@@ -85,6 +86,8 @@ BEGIN
   expected_tables := expected_tables || ARRAY['engineering_professionals','engineering_qualifications','engineering_qualification_events'];
   expected_tables := expected_tables || ARRAY['schedule_delay_causes'];
   expected_tables := expected_tables || ARRAY['engineering_mandates','engineering_mandate_events'];
+  expected_tables := expected_tables || ARRAY['engineering_studies','engineering_study_events'];
+  expected_tables := expected_tables || ARRAY['engineering_study_deliverables'];
   SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
     INTO actual_versions
     FROM supabase_migrations.schema_migrations;
