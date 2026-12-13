@@ -167,6 +167,22 @@
         "API"
       ],
       "separation": "Frontend display cannot grant rights."
+    },
+    {
+      "concept": "engineering.qualification",
+      "owner": 664,
+      "canonical": [
+        "public.engineering_professionals",
+        "public.engineering_qualifications",
+        "public.engineering_qualification_events"
+      ],
+      "writer": "public.engineering_qualification_command (professional declaration; Admin verification/rejection)",
+      "readers": [
+        "opt-in engineering directory (verified and unexpired only)",
+        "Admin qualification review",
+        "future separately authorized engineering mandates"
+      ],
+      "separation": "A qualification is not a project membership, a technical mandate, or permission to read commercial data. It never implicitly grants project_members, review_assignments, pricing, bidding, documents or planning access."
     }
   ],
   "protectedNewTablePrefixes": [
