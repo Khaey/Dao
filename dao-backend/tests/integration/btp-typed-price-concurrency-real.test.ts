@@ -26,7 +26,7 @@ test('#629 T3b same actor+nonce concurrently creates exactly one canonical price
   assert.ifError((await root.from('btp_price_sources').insert({
     id:sourceId,code:'synthetic_t3b_'+nonce.slice(0,16),
     name:'SYNTHETIC local-only source',publisher:'CI fixture',
-    source_kind:'official_publication',data_nature:'fictitious_test',
+    source_kind:'test_fixture',data_nature:'fictitious_test',
     uri:'https://example.invalid/t3b-concurrency',
     license_note:'LOCAL FIXTURE ONLY; no market source or commercial licence',
     created_by:userId,
