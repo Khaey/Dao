@@ -24,7 +24,7 @@ jobs:
           cache: npm
           cache-dependency-path: dao-backend/package-lock.json
       - name: Test DEV recipe and Actions diagnostic parsers (offline)
-        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs scripts/tests/dao-ci-alert.test.mjs scripts/tests/recette-automation.test.mjs scripts/tests/dev-recette-inventory.test.mjs
+        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs scripts/tests/dao-ci-alert.test.mjs scripts/tests/recette-automation.test.mjs scripts/tests/dev-recette-inventory.test.mjs scripts/tests/dev-migration-parity.test.mjs
       - name: Initialize backend verification timing summary
         run: |
           {
@@ -505,6 +505,15 @@ jobs:
           bash "$payload/ops/deploy-dev.sh" "${{ github.sha }}" "${{ github.run_id }}" "${{ github.run_attempt }}" "$payload" "$env_payload" "$git_token_file"
 
           DAO_REMOTE
+      - name: Verify DEV migration parity after deployment
+        env:
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+          DAO_PARITY_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DAO_PARITY_SHA"
+          node scripts/dev-migration-parity.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Remove private DEV environment payload from host
         if: always()
         continue-on-error: true
