@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../lib/money';
 import TradeProposalLink from '../../../../components/TradeProposalLink';
 import ReviewHistory from '../../../../components/backoffice/ReviewHistory';
 
@@ -28,7 +29,7 @@ type Trade = { id: string; name_fr: string };
 type RequestView = { contractor_member_id?: string | null; id: string; status: string; created_at?: string; trade_id?: string; trade_name?: string; title?: string; scope?: string; budget_millimes?: number | null; version_no?: number; version_id?: string; sub_lots: OfficialSubLot[]; history: any[] };
 type Tab = 'overview' | 'lots' | 'team' | 'documents' | 'tracking' | 'dao' | 'history';
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
-const formatTnd = (millimes?: number | null) => millimes == null ? 'Non renseigné' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(millimes) / 1000);
+const formatTnd = (millimes?: number | null) => millimes == null ? 'Non renseigné' : formatMillimes(Number(millimes));
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : 'Non renseignée';
 const moneyToMillimes = (value: string) => value === '' ? null : Math.round(Number(value) * 1000);
 const tabs: { id: Tab; label: string; icon: typeof FileText }[] = [{ id: 'overview', label: 'Vue d’ensemble', icon: LayoutDashboard }, { id: 'lots', label: 'Lots', icon: Layers }, { id: 'team', label: 'Équipe', icon: Users }, { id: 'tracking', label: 'Suivi du chantier', icon: Activity }, { id: 'documents', label: 'Documents', icon: FileText }, { id: 'dao', label: 'DAO', icon: ShieldCheck }, { id: 'history', label: 'Historique', icon: History }];

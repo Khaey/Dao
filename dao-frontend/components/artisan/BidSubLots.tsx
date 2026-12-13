@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../lib/money';
 
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2 } from 'lucide-react';
 import { Button, Input } from '../ui';
@@ -8,7 +9,7 @@ const label = 'block text-xs font-semibold text-ink';
 const area = 'mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-black/35 focus:border-teal focus:ring-4 focus:ring-teal/10 disabled:bg-sand/50';
 
 type OfficialOption = { id: string; title: string };
-const tnd = (millimes: number) => new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(millimes / 1000);
+const tnd = (millimes: number) => formatMillimes(millimes);
 
 /** Décomposition technique d'un lot, proposée par l'Artisan dans son offre (brouillon uniquement). */
 export function SubLotsEditor({ lotTitle, items, onChange, editable, officialOptions, priceMillimes }: {

@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../lib/money';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Info, Package, Trophy } from 'lucide-react';
@@ -44,13 +45,7 @@ const field = 'mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 p
 const ghost = 'bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand';
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
-function formatTnd(value: number) {
-  return new Intl.NumberFormat('fr-TN', {
-    style: 'currency',
-    currency: 'TND',
-    maximumFractionDigits: 3,
-  }).format(value / 1000);
-}
+const formatTnd = (value: number) => formatMillimes(value);
 
 export default function PublicationOffersPanel({ projectId, publicationId, lots, canManage=true, assisted=false }: { projectId: string; publicationId: string; lots: Lot[]; canManage?:boolean; assisted?:boolean }) {
   const [offers, setOffers] = useState<Offer[]>([]);
