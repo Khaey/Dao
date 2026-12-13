@@ -65,6 +65,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213150000'];
   expected_versions := expected_versions || ARRAY['20261213140000'];
   expected_versions := expected_versions || ARRAY['20261213161500'];
+  expected_versions := expected_versions || ARRAY['20261213200000'];
   expected_versions := expected_versions || ARRAY['20261213170000'];
   expected_versions := expected_versions || ARRAY['20261213180000'];
   expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
@@ -427,7 +428,8 @@ BEGIN
     'public.lot_scope_change_command_v1(text,jsonb,text)',
     'public.schedule_delays_v1(uuid)',
     'public.schedule_delay_cause_command_v1(jsonb,text)',
-    'public.lot_scope_change_price_command_v1(text,jsonb,text)'
+    'public.lot_scope_change_price_command_v1(text,jsonb,text)',
+    'public.project_budget_v1(uuid)'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE')
        OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN

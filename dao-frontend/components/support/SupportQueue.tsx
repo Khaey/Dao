@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Inbox, LifeBuoy, RefreshCw, UserCheck } from 'lucide-react';
-import { Card } from '../ui';
+import { Card, DataTable, ToolButton, type DataColumn } from '../ui';
 import TicketThread, { StatusBadge } from './TicketThread';
 import {
   assignToMe, formatSupportDate, getTicket, LIMITS, listQueue, markTicketRead, setTicketStatus, staffStatusLabels, supportStatuses, SupportUnavailable,
@@ -40,6 +40,7 @@ function StatusForm({ ticket, onChanged }: { ticket: SupportTicket; onChanged: (
   </form>;
 }
 
+// #619 U1 — la file passe en DataTable commun (tri, clavier) ; le détail d'une demande reste la vue fil + statut.
 /** Staff support queue (dao_reviewer / dao_admin). Shows support requests only — never project conversations. */
 export default function SupportQueue() {
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
@@ -124,16 +125,18 @@ export default function SupportQueue() {
           {Object.entries(assigneeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       {items.length === 0 ? <Card className="flex items-center gap-3 border-dashed text-sm text-black/60"><Inbox aria-hidden="true" size={20} className="text-black/35" />Aucune demande dans cette file.</Card>
-        : <Card className="overflow-hidden p-0"><p className="border-b border-black/5 px-4 py-3 text-sm text-black/55 sm:px-5" aria-live="polite">{items.length} sur {total}</p>
-          <ul className="divide-y divide-black/5">{items.map((ticket) => <li key={ticket.id}>
-            <button type="button" onClick={() => void open(ticket.id)} className="flex w-full min-h-11 items-start gap-3 px-4 py-3.5 text-left transition hover:bg-sand/50 sm:px-5">
-              <span className="min-w-0 flex-1"><span className={`block truncate ${ticket.unread_count ? 'font-bold' : 'font-semibold'} text-ink`}>{ticket.subject}</span>
-                <span className="mt-0.5 block truncate text-xs text-black/50">{ticket.reference} · {ticket.requester_label ?? 'Demandeur'} · {formatSupportDate(ticket.last_message_at)}{ticket.assignee_label ? ` · ${ticket.assignee_label}` : ' · non attribuée'}</span></span>
-              <span className="flex shrink-0 flex-col items-end gap-1.5"><StatusBadge status={ticket.status} staff />
-                {ticket.unread_count > 0 && <span className="rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white" aria-label={`${ticket.unread_count} non lu${ticket.unread_count > 1 ? 's' : ''}`}>{ticket.unread_count}</span>}</span>
-            </button></li>)}</ul>
-          {cursor && <div className="border-t border-black/5 p-3"><button type="button" onClick={() => void more()} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-black/10 bg-white text-sm font-semibold text-ink hover:border-teal">Voir plus</button></div>}
-        </Card>}
+        : <div className="space-y-3"><p className="text-sm text-black/55" aria-live="polite">{items.length} sur {total}</p>
+          <DataTable label="Demandes d’assistance" rows={items} rowKey={ticket => ticket.id} onRowActivate={ticket => void open(ticket.id)} columns={[
+            { id: 'subject', header: 'Demande', sortValue: t => t.subject, cell: t => <button type="button" onClick={event => { event.stopPropagation(); void open(t.id); }} className="block max-w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">
+              <span className={`block break-words ${t.unread_count ? 'font-bold' : 'font-semibold'} text-ink group-hover:text-teal`}>{t.subject}{t.unread_count > 0 && <span className="ml-2 rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white" aria-label={`${t.unread_count} non lu${t.unread_count > 1 ? 's' : ''}`}>{t.unread_count}</span>}</span>
+              <span className="mt-0.5 block truncate text-xs text-black/50">{t.reference}<span className="md:hidden"> · {t.requester_label ?? 'Demandeur'} · {formatSupportDate(t.last_message_at)}</span></span></button> },
+            { id: 'requester', header: 'Demandeur', hideBelow: 'md', sortValue: t => t.requester_label ?? '', cell: t => t.requester_label ?? 'Demandeur' },
+            { id: 'assignee', header: 'Attribution', hideBelow: 'lg', sortValue: t => t.assignee_label ?? '', cell: t => t.assignee_label ?? <span className="text-black/50">Non attribuée</span> },
+            { id: 'last', header: 'Dernier message', hideBelow: 'md', sortValue: t => t.last_message_at, cell: t => <span className="whitespace-nowrap tabular-nums text-black/65">{formatSupportDate(t.last_message_at)}</span> },
+            { id: 'status', header: 'Statut', sortValue: t => staffStatusLabels[t.status], cell: t => <StatusBadge status={t.status} staff /> },
+          ] satisfies DataColumn<SupportTicket>[]} />
+          {cursor && <ToolButton onClick={() => void more()}>Voir plus</ToolButton>}
+        </div>}
     </>)}
   </section>;
 }
