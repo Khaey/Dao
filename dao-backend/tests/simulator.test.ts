@@ -190,6 +190,27 @@ test('simulator handlers: public API is strict; claim requires a JWT; admin pass
   assert.equal((await admin(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'drop' }) }))).status, 400);
 });
 
+test('#629 T6 stored simulation scope cannot silently change during claim', async () => {
+  const answers={kind:'construction' as const, model:'r1' as const, wishes:['kitchen' as const], sizes:{surface:180}};
+  const archived=simulate(catalog,validateAnswers(answers));
+  let created=0;
+  const mocked={
+    report:async(raw:unknown)=>({answers:validateAnswers(raw),report:simulate(catalog,validateAnswers(raw))}),
+    governorates:async()=>[],
+    answersByReference:async()=>({answers,report:archived,catalogVersion:archived.catalogVersion}),
+    assistant:{
+      analyze:async()=>{created++;return{draftId:'scope',revision:1,proposal:{items:[]}};},
+      edit:async()=>{throw Error('No toggle expected');},
+    },
+  };
+  const clean=await claimSimulation(mocked,'user',{reference:'SIM-261213-ABCDE'});
+  assert.equal(clean.draftId,'scope');assert.equal(created,1);
+  const tampered={...archived,lots:archived.lots.map((lot,i)=>i===0?{...lot,works:lot.works.map((work,j)=>j===0?{...work,selected:!work.selected}:work)}:lot)};
+  await assert.rejects(claimSimulation({...mocked,answersByReference:async()=>({answers,report:tampered,catalogVersion:archived.catalogVersion})},
+    'user',{reference:'SIM-261213-ABCDE'}),SimulatorInputError);
+  assert.equal(created,1,'A changed saved scope must not create a draft');
+});
+
 test('simulator claim: simulation becomes an assistant draft with the same works', async () => {
   const edits: any[] = [];
   const result = await claimSimulation({
