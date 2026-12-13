@@ -200,5 +200,44 @@
     "site_work_situations",
     "project_plan_results"
   ],
-  "approvedExceptions": []
+  "approvedExceptions": [],
+  "protectedRuntimePrefixes": [
+    "dao-backend/src/simulator/",
+    "dao-backend/src/btp-estimate/",
+    "dao-backend/src/btp-takeoff/",
+    "dao-backend/src/btp-reference/",
+    "dao-backend/src/native-tracking/",
+    "dao-backend/src/assistant/",
+    "dao-backend/src/btp-price/",
+    "dao-backend/src/pricing/",
+    "dao-backend/src/tariffs/"
+  ],
+  "baselineRuntimeModules": [
+    "dao-backend/src/assistant/ai.ts",
+    "dao-backend/src/assistant/engine.ts",
+    "dao-backend/src/assistant/referential/contract.ts",
+    "dao-backend/src/assistant/referential/daoReferential.ts",
+    "dao-backend/src/assistant/referential/fixture.ts",
+    "dao-backend/src/assistant/service.ts",
+    "dao-backend/src/assistant/text.ts",
+    "dao-backend/src/assistant/understanding.ts",
+    "dao-backend/src/btp-estimate/contract.ts",
+    "dao-backend/src/btp-estimate/engine.ts",
+    "dao-backend/src/btp-reference/contract.ts",
+    "dao-backend/src/btp-reference/guided-selection.ts",
+    "dao-backend/src/btp-reference/guided-templates.ts",
+    "dao-backend/src/btp-reference/guided-validation.ts",
+    "dao-backend/src/btp-takeoff/contract.ts",
+    "dao-backend/src/btp-takeoff/engine.ts",
+    "dao-backend/src/btp-takeoff/v3-models.ts",
+    "dao-backend/src/native-tracking/contract.ts",
+    "dao-backend/src/native-tracking/forecast.ts",
+    "dao-backend/src/native-tracking/planning.ts",
+    "dao-backend/src/simulator/contract.ts",
+    "dao-backend/src/simulator/engine.ts",
+    "dao-backend/src/simulator/pdf.ts",
+    "dao-backend/src/simulator/service.ts"
+  ],
+  "approvedNewRuntimeModules": [],
+  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics."
 }
