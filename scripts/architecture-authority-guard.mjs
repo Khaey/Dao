@@ -27,8 +27,9 @@ export function checkAuthorityMap(map) {
     throw Error('Missing core authority');
   if (new Set(map.allowedCanonicalNewTables).size!==map.allowedCanonicalNewTables.length)
     throw Error('Duplicate allowed tables');
-  if (!map.protectedNewTablePrefixes.includes('btp_price'))
-    throw Error('Pricing is not guarded');
+  if (!map.protectedNewTablePrefixes.includes('btp_price') ||
+      !map.protectedNewTablePrefixes.includes('btp_public_price'))
+    throw Error('Canonical and public pricing tables are not guarded');
   return true;
 }
 export function createdTables(sql){
