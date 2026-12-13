@@ -171,6 +171,7 @@
   ],
   "protectedNewTablePrefixes": [
     "btp_price",
+    "btp_public_price",
     "btp_sim",
     "btp_takeoff",
     "btp_work_price",
@@ -245,5 +246,5 @@
       "reviewed": true
     }
   ],
-  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics. #614 nature-evidence.ts merged with independent PILOT 14 review (PR #640), shared catalog applicability helper; no independent quantity/price writer."
+  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics. #614 nature-evidence.ts merged with independent PILOT 14 review (PR #640), shared catalog applicability helper; no independent quantity/price writer. #629: btp_public_price* approval/revocation metadata tables also require exact migration/table/issue exception after independent review; they are not an automatic secondary tariff ledger."
 }
