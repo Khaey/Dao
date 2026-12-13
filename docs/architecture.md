@@ -28,7 +28,7 @@ VPS DEV (dao-dev.logiclab.fr) ── Caddy + service dao-dev, déployé par GitH
 | --- | --- |
 | `dao-frontend/app/app/` | Pages applicatives : `projects`, `publications`, `artisan`, `awards`, `contracts`, `execution`, `native-execution` (Tableau/Gantt), `reviews`, `dao` (back-office/Admin), `settings`, `messages`, `notifications`, `invitations`, `profile`, `professionals` |
 | `dao-frontend/app/api/` | Route Handlers (`awards`, `bids`, `contracts`, `projects`, `rfi`, `oce`, `documents`, …) |
-| `dao-frontend/components/` | Composants par domaine (`client`, `artisan`, `precontract`, `contracts`, `execution-native`, `backoffice`, `rfi`, …) ; primitives dans `ui.tsx` |
+| `dao-frontend/components/` | Composants par domaine (`client`, `artisan`, `precontract`, `contracts`, `execution-native`, `backoffice`, `rfi`, …) ; primitives et composants de gestion communs dans `ui/` |
 | `dao-frontend/tests/` | Playwright desktop + mobile (configs `playwright*.config.ts`) |
 | `dao-backend/src/services/` | Services métier (`AwardService`, `BidService`, `PrecontractAgreementService`, `Contract*Service`, …) |
 | `dao-backend/src/server/` | Handlers HTTP partagés (suivi natif, sous-lots officiels, dates de lot, RFI, OCE, back-office…) et `runtime.ts` |
@@ -84,6 +84,13 @@ Inventaire exhaustif des tables : [dao-backend/TABLES.md](../dao-backend/TABLES.
   Gestionnaire distincts ; voir [ux/admin-gestionnaire-ia.md](ux/admin-gestionnaire-ia.md).
 - Libellés en français ; vocabulaire : chantier, lot, sous-lot, offre, attribution, conditions,
   échéance, suivi, réserve.
+- **Cartes pour la synthèse, tableaux pour la gestion** (règle d'Ahmed, 10/12/2026), sur tous les écrans,
+  Admin et mobile compris. Une seule implémentation, aux jetons de l'identité du deck (#612), dans
+  `components/ui/` (#619 F1) : `DataTable` (recherche, tri, regroupement, clavier `grid`, virtualisation
+  au-delà de 200 lignes, colonnes secondaires masquées sur mobile, aucun défilement horizontal de page),
+  `FilterBar` et `ToolButton` (contrôles compacts, jamais pleine largeur), `SidePanel`, `StatusBadge`,
+  `StatCard`, `PageHeader`. Aucun composant concurrent : un écran qui liste des objets à gérer utilise
+  `DataTable`. Montants affichés par `lib/money.ts` uniquement (« 3 230 TND »).
 
 **Git / PR**
 - Branche par mission (`feat/…`, `fix/…`, `docs/…`, `chore/…`) ; corps de PR avec
