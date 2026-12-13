@@ -50,7 +50,8 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
   }
   if (desktop) {
     await page.getByRole("complementary").getByRole("link", { name: "Aujourd’hui", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Aujourd’hui", level: 2 })).toBeVisible();
+    // Avec lots attribués : écran Aujourd'hui (titre) ; sinon : résumé du dossier. Le contenu dépend des données DEV.
+    await expect(page.getByRole("heading", { name: "Aujourd’hui", level: 2 }).or(page.getByRole("heading", { name: /Votre dossier en un coup d’œil/ })).first()).toBeVisible();
   }
   await expectNoHorizontalOverflow(page);
   testInfo.annotations.push({ type: "dao.viewport", description: desktop ? "desktop" : "mobile" });
