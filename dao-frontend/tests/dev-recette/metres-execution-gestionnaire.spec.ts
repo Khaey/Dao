@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
 import { hasSession } from "./roles";
 
@@ -11,27 +11,10 @@ import { hasSession } from "./roles";
 // Remaining fixture prerequisite (explicit and fail-closed): the existing
 // RECETTE project fixtures must still belong to Client A and have the expected
 // attribution/manager. No generic historical UUID is suitable for real Clients.
-const AWARDED_FIXTURE = "RECETTE 03/11 — Rénovation appartement Sousse (test, ne pas traiter)";
-const PREPARATION_FIXTURE = "RECETTE 09/12 — Métrés validés par le Gestionnaire (test, ne pas traiter)";
 const WORK = "Carrelage et faïence";
-const day = new Date().toLocaleDateString("fr-FR", {
-  day:"2-digit", month:"2-digit", timeZone:"Africa/Tunis",
-});
 const escape = (value:string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function testName(kind:"Exécution"|"Prévisionnel", device:string){
-  return `RECETTE ${day} — ${kind} sol ${device} ${randomUUID().slice(0,8)} (test, ne pas traiter)`;
-}
-// Find the explicitly named synthetic project as Client A instead of retaining
-// a stale UUID from a past campaign; fail if it disappears or is not accessible.
-async function fixtureProject(client:import("@playwright/test").Page,title:string){
-  await client.goto("/app/projects");
-  await waitForContent(client);
-  const link=client.getByRole("link",{name:title,exact:true}).first();
-  await expect(link).toBeVisible();
-  const href=await link.getAttribute("href");
-  const match=new RegExp("^/app/projects/([0-9a-f-]{36})$").exec(href??"");
-  expect(match, "Identifiant du projet RECETTE explicitement trouvé").not.toBeNull();
-  return match![1];
+  return syntheticLabel(kind+" sol",device);
 }
 async function projectTakeoffs(page:import("@playwright/test").Page,project:string,execution:boolean){
   await page.goto(execution
@@ -64,7 +47,7 @@ async function validateAsManager(page:import("@playwright/test").Page,name:strin
 
 test("Suivi du chantier : le Client crée et soumet un métré d’exécution sur un ouvrage attribué",async ({as,snap},info)=>{
   const client=await as("clientA");
-  const project=await fixtureProject(client,AWARDED_FIXTURE);
+  const project=await resolveOwnedFixture(client,FIXTURES.awarded);
   await projectTakeoffs(client,project,true);
   await expect(client.getByText("Métrés d’exécution, à partir des dimensions relevées sur le chantier.")).toBeVisible();
   await expect(client.getByTestId("takeoff-budget")).toHaveCount(0);
@@ -78,7 +61,7 @@ test("Suivi du chantier : le Gestionnaire affecté valide SON métré d’exécu
   test.skip(!hasSession("gestionnaire"),"Compte Gestionnaire de recette non configuré");
   const name=testName("Exécution",info.project.name);
   const client=await as("clientA");
-  const project=await fixtureProject(client,AWARDED_FIXTURE);
+  const project=await resolveOwnedFixture(client,FIXTURES.awarded);
   await projectTakeoffs(client,project,true);
   await createAndSubmit(client,name);
   const manager=await as("gestionnaire");
@@ -90,7 +73,7 @@ test("Suivi du chantier : le Gestionnaire affecté valide SON métré d’exécu
 
 test("Métrés prévisionnels : le Client soumet sur un chantier en préparation avec Gestionnaire affecté",async ({as,snap},info)=>{
   const client=await as("clientA");
-  const project=await fixtureProject(client,PREPARATION_FIXTURE);
+  const project=await resolveOwnedFixture(client,FIXTURES.preparation);
   await projectTakeoffs(client,project,false);
   await expect(client.getByTestId("validation-policy")).toContainText(/gestionnaire D\.A\.O\. est affecté|le gestionnaire affecté peut aussi les valider/);
   await createAndSubmit(client,testName("Prévisionnel",info.project.name));
@@ -102,7 +85,7 @@ test("Métrés prévisionnels : le Gestionnaire affecté valide SON métré frai
   test.skip(!hasSession("gestionnaire"),"Compte Gestionnaire de recette non configuré");
   const name=testName("Prévisionnel",info.project.name);
   const client=await as("clientA");
-  const project=await fixtureProject(client,PREPARATION_FIXTURE);
+  const project=await resolveOwnedFixture(client,FIXTURES.preparation);
   await projectTakeoffs(client,project,false);
   await createAndSubmit(client,name);
   const manager=await as("gestionnaire");
