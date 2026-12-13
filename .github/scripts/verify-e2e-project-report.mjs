@@ -3,12 +3,13 @@ import { pathToFileURL } from 'node:url';
 
 // The mandatory aggregate check is only green when both independent browser
 // projects actually ran the complete 96-test inventory with no omissions.
-export function verifyProjectReport(report, project) {
+export function verifyProjectReport(report, project, expected = 96) {
+  if (!Number.isInteger(expected) || expected < 1 || expected > 96) throw Error('Invalid expected test count');
   if (!['desktop', 'mobile'].includes(project)) throw Error('Unknown browser project');
   const stats = report?.stats;
-  if (!stats || stats.expected !== 96 || stats.unexpected !== 0 ||
+  if (!stats || stats.expected !== expected || stats.unexpected !== 0 ||
       stats.flaky !== 0 || stats.skipped !== 0) {
-    throw Error('Expected exactly 96 successful tests, zero failures, flaky or skipped tests');
+    throw Error('Unexpected number of successful tests, or failures/flaky/skipped tests');
   }
   const tests = [];
   function visit(suite) {
@@ -18,7 +19,7 @@ export function verifyProjectReport(report, project) {
     for (const child of suite.suites || []) visit(child);
   }
   for (const suite of report.suites || []) visit(suite);
-  if (tests.length !== 96 || tests.some(test =>
+  if (tests.length !== expected || tests.some(test =>
     test.projectName !== project || test.status !== 'expected' ||
     !Array.isArray(test.results) || test.results.length !== 1 ||
     test.results[0].status !== 'passed')) {
@@ -27,7 +28,37 @@ export function verifyProjectReport(report, project) {
   return tests.length;
 }
 
+// Playwright --list emits one line per test with its project, file, line
+// and full title. Preserve those identities, not an assumed 48/48 split.
+export function verifyPartition(full, first, second, project, shard) {
+  if (!['desktop', 'mobile'].includes(project) || ![1, 2].includes(shard)) {
+    throw Error('Invalid project/shard');
+  }
+  function inventory(text) {
+    const lines = text.split(/\r?\n/).map(line => line.trim())
+      .filter(line => line.startsWith('[' + project + '] › '));
+    if (!lines.length || new Set(lines).size !== lines.length) throw Error('Empty or duplicate test inventory');
+    return lines.sort();
+  }
+  const all = inventory(full);
+  const a = inventory(first);
+  const b = inventory(second);
+  const combined = [...a, ...b].sort();
+  if (all.length !== 96 || combined.length !== 96 ||
+      all.some((line, index) => line !== combined[index])) {
+    throw Error('Shard inventories overlap or omit tests from the 96-test project');
+  }
+  return (shard === 1 ? a : b).length;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const count = verifyProjectReport(JSON.parse(readFileSync(process.argv[2], 'utf8')), process.argv[3]);
-  console.log(process.argv[3] + ': ' + count + '/96 PASS');
+  if (process.argv[2] === 'inventory') {
+    const [, , , project, shard, full, first, second] = process.argv;
+    const count = verifyPartition(...[full, first, second].map(file => readFileSync(file, 'utf8')), project, Number(shard));
+    console.log('DAO_E2E_EXPECTED=' + count);
+  } else {
+    const expected = process.argv[4] === undefined ? 96 : Number(process.argv[4]);
+    const count = verifyProjectReport(JSON.parse(readFileSync(process.argv[2], 'utf8')), process.argv[3], expected);
+    console.log(process.argv[3] + ': ' + count + '/' + expected + ' PASS');
+  }
 }

@@ -66,7 +66,7 @@ await test('repository RLS bootstrap matches the DEV event trigger contract',asy
 });
 await test('DAO public tables keep RLS enabled without FORCE RLS',async()=>{
  const state=(await db.query(`select count(*)::int as total,count(*) filter(where not relrowsecurity)::int as rls_disabled,count(*) filter(where relforcerowsecurity)::int as forced from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')`)).rows[0];
- eq(state.total,158);eq(state.rls_disabled,0);eq(state.forced,0);
+ eq(state.total,163);eq(state.rls_disabled,0);eq(state.forced,0);
 });
 await test('canonical trade seed is idempotent by code',async()=>{
  // Replay the canonical seed, preserving newer command definitions.
@@ -525,6 +525,127 @@ await test('#599 villa, bathroom and leak against published V2 seed', async () =
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
 await btpTypedPriceCases(db,test,{as});
+await test('#629 T5a public projection remains cost-free without verified licence approval', async () => {
+  const before = (await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog;
+  eq(before.rates.filter(r=>r.measure==='cost').length,0);
+  const projected = (await db.query("select dao_private.btp_public_qualified_benchmark_v1() as result")).rows[0].result;
+  eq(projected.rates.length,0);
+  eq(projected.sources.length,0);
+  // #629 T5: an approval for an older catalog must NEVER be reused after
+  // the current published catalog changes. Keep this explicit binding in SQL.
+  const projectionSql=(await db.query("select pg_get_functiondef('dao_private.btp_public_qualified_benchmark_v1()'::regprocedure) as sql")).rows[0].sql;
+  if (!projectionSql.includes('a.catalog_version_id = (') || !projectionSql.includes('order by active.effective_from desc limit 1'))
+    throw Error('Canonical benchmark must bind approval to current published catalog');
+  // Both the canonical revisions and the simulator contract use millimes.
+  // The PDF and browser formatters convert to TND once on final display.
+  if (!/['\"]min['\"]\s*,\s*e\.amount_min_minor\s*,/.test(projectionSql) ||
+      !/['\"]max['\"]\s*,\s*e\.amount_max_minor\s*,/.test(projectionSql) ||
+      /e\.amount_(?:min|max)_minor::numeric\s*\/\s*1000/.test(projectionSql))
+    throw Error('Public simulator rates must preserve canonical TND millimes unchanged');
+  await db.exec('set role anon');
+  try {
+    const publicResult=(await db.query('select public.btp_sim_catalog_v1() as catalog')).rows[0].catalog;
+    eq(publicResult.rates.filter(r=>r.measure==='cost').length,0);
+    await denied('select * from dao_private.btp_public_price_approvals','42501');
+    await denied('select dao_private.btp_public_qualified_benchmark_v1()','42501');
+  } finally { await db.exec('reset role'); }
+});
+
+// Disposable PGlite-only fixture: deliberately synthetic data exercising the
+// publication path. Never seed this source, price or attestation in shared DEV.
+await test('#629 T5a qualified benchmark keeps minor units (millimes) and honours revocation', async () => {
+ await db.exec('begin');
+ try {
+  const first=(await db.query("select user_id from public.user_roles where role='dao_admin' limit 1")).rows[0]?.user_id;
+  if (!first) throw Error('Admin fixture missing');
+  const second=randomUUID(), sourceId=randomUUID();
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())",
+    [second,'t5-test-reviewer@example.invalid']);
+  await db.query("insert into public.user_roles(user_id,role) values ($1,'dao_admin')",[second]);
+  await db.query(`insert into public.btp_price_sources(id,code,name,publisher,source_kind,data_nature,uri,license_note,created_by)
+     values ($1,'fixture_t5_629','SYNTHETIC TEST ONLY','Fixture publisher','official_publication','real',
+       'https://example.invalid/test-only','LOCAL PGlite TEST ATTESTATION ONLY, NOT A REAL LICENCE',$2)`,[sourceId,first]);
+  const date=new Date().toISOString().slice(0,10);
+  const act=async (action,input,key) =>
+    (await db.query("select public.btp_price_typed_command_v1($1,$2::jsonb,$3) as value",
+      [action,JSON.stringify(input),key])).rows[0].value;
+  const created=(await as('admin',()=>act('record',{
+    sourceId,countryCode:'TN',projectKind:'construction',buildingUsage:'house',
+    tariffType:'project_benchmark',scopeCode:'house',variant:'standard',
+    basis:'m2',surfaceDefinition:'habitable',observedOn:date,validFrom:date,
+    amountMinMinor:1250000,amountMaxMinor:1500000,currency:'TND',taxBasis:'TTC',
+    sourceLocator:'SYNTHETIC PGLITE-ONLY PRICE, NOT A REAL PUBLICATION',
+  },'fixture-t5a-record'))).item;
+  const asSecond=async fn=>{
+    await db.exec('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[second]);
+    try {return await fn()} finally {await db.exec("reset role;select set_config('request.jwt.claim.sub','',false)");}
+  };
+  await asSecond(()=>act('verify',{itemId:created.id,expectedRevision:1},'fixture-t5a-verify'));
+  const published=(await db.query("select id from public.btp_catalog_versions where status='published' and country_code='TN'")).rows[0]?.id;
+  if (!published) throw Error('Published test catalog missing');
+  const work=(await db.query(`select w.code from public.btp_works w
+    join public.btp_sub_lots s on s.id=w.sub_lot_id and s.catalog_version_id=w.catalog_version_id
+    join public.btp_lots l on l.id=s.lot_id and l.catalog_version_id=w.catalog_version_id
+    where w.catalog_version_id=$1 and w.active and s.active and l.active and 'construction'=any(w.project_types) and 'construction'=any(s.project_types) and 'construction'=any(l.project_types) limit 1`,[published])).rows[0]?.code;
+  if (!work) throw Error('Active published work missing');
+  const review=async(action,input,key)=>
+    (await db.query("select public.btp_public_price_review_v1($1,$2::jsonb,$3) as value",
+      [action,JSON.stringify(input),key])).rows[0].value;
+  const rejected=async(fn,code)=>{
+    await db.exec('savepoint forbidden_public_review');
+    try { await fn();throw Error('Expected review to be refused'); }
+    catch (error) {if(error.code!==code)throw error;}
+    finally {await db.exec('rollback to savepoint forbidden_public_review');await db.exec('release savepoint forbidden_public_review');}
+  };
+  const publishInput={
+    itemId:created.id, expectedRevision:1,catalogVersionId:published,
+    includedWorkCodes:[work],sourceLicenseAttested:true,
+    evidenceReason:'SYNTHETIC PGLITE-ONLY consent and licensed source fixture; no real tariffs published',
+  };
+  await as('clientA',()=>rejected(()=>review('approve',publishInput,'fixture-t8-client-reject'),'42501'));
+  await as('admin',()=>rejected(()=>review('approve',publishInput,'fixture-t8-author-reject'),'42501'));
+  await asSecond(()=>rejected(()=>review('approve',{...publishInput,sourceLicenseAttested:false},'fixture-t8-licence-reject'),'22023'));
+  await asSecond(()=>rejected(()=>review('approve',{...publishInput,includedWorkCodes:['ghost-work-629']},'fixture-t8-unknown-work'),'22023'));
+
+  const renovationOnly=(await db.query(`select w.code from public.btp_works w
+    join public.btp_sub_lots s on s.id=w.sub_lot_id and s.catalog_version_id=w.catalog_version_id
+    join public.btp_lots l on l.id=s.lot_id and l.catalog_version_id=w.catalog_version_id
+    where w.catalog_version_id=$1 and w.active and s.active and l.active
+    and not ('construction'=any(w.project_types) and 'construction'=any(s.project_types)
+      and 'construction'=any(l.project_types)) limit 1`,[published])).rows[0]?.code;
+  if (!renovationOnly) throw Error('Published PGlite fixture missing non-construction work');
+  await asSecond(()=>rejected(()=>review('approve',{...publishInput,includedWorkCodes:[renovationOnly]},'fixture-t8-wrong-nature'),'22023'));
+
+  const publishedRate=await asSecond(()=>review('approve',publishInput,'fixture-t8-publish'));
+  eq(publishedRate.status,'approved');
+  const repeated=await asSecond(()=>review('approve',publishInput,'fixture-t8-publish'));
+  eq(JSON.stringify(repeated),JSON.stringify(publishedRate));
+  await asSecond(()=>rejected(()=>review('approve',{...publishInput,reason:'different payload'},'fixture-t8-publish'),'22023'));
+  await db.exec('set role anon');
+  try {
+    const publicRates=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog.rates.filter(r=>r.measure==='cost');
+    eq(publicRates.length,1);
+    eq(publicRates[0].min,1250000);
+    eq(publicRates[0].max,1500000);
+    eq(publicRates[0].min*180,225000000); // 180 m² × 1,250 TND = 225,000 TND in millimes
+    if(!/^canonical-price-[0-9a-f]{32}$/.test(publicRates[0].sourceCode)) throw Error('Canonical price source must use a separate namespace from legacy duration sources');
+    const all=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog;
+    if(all.sources.filter(s=>s.code===publicRates[0].sourceCode).length!==1) throw Error('Published canonical tariff has no unambiguous source identity');
+    if(new Set(all.sources.map(s=>s.code)).size!==all.sources.length) throw Error('Public source collision across legacy duration and canonical prices');
+    eq(JSON.stringify(publicRates[0].includedWorkCodes),JSON.stringify([work]));
+  } finally {await db.exec('reset role');}
+  const revokeInput={itemId:created.id,expectedRevision:1,reason:'Revocation of the PGlite-only synthetic rate'};
+  const revoked=await asSecond(()=>review('revoke',revokeInput,'fixture-t8-revoke'));
+  eq(revoked.status,'revoked');
+  await asSecond(()=>rejected(()=>review('revoke',{...revokeInput,reason:'Second revocation denied'},'fixture-t8-revoke-2'),'23505'));
+  await db.exec('set role anon');
+  try {
+    const publicRates=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog.rates.filter(r=>r.measure==='cost');
+    eq(publicRates.length,0);
+  } finally {await db.exec('reset role');}
+ } finally {await db.exec('rollback');}
+});
 await test('#629 typed tariff identities preserve work FK and reject incompatible parent/values', async () => {
  await db.exec('begin');
  try {
