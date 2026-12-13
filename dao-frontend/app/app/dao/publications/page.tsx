@@ -2,18 +2,28 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Filter, Megaphone, RefreshCw, Search } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Filter, Megaphone, RefreshCw, Search } from 'lucide-react';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 import { redirectToLoginAfterExpiry } from '../../../../lib/session-return';
 import { publicationStatusLabel, publicationVisibilityLabel } from '../../../../lib/utils';
-import { Badge, Button, Card, Input } from '../../../../components/ui';
+import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../../../../components/ui';
 import { StaffHeader } from '../../../../components/backoffice/PageChrome';
 
 type Publication = { id: string; safe_title: string; status: string; visibility: string; published_at: string; submission_deadline: string | null };
-const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : '—';
+// #619 U1 — registre en DataTable commun : tri, navigation au clavier, colonnes secondaires masquées sur mobile.
+const columns: DataColumn<Publication>[] = [
+  { id: 'title', header: 'Publication', sortValue: p => p.safe_title, cell: p => <><Link href={`/app/publications/${p.id}`} onClick={e => e.stopPropagation()} className="block break-words font-semibold text-ink hover:text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{p.safe_title}</Link><span className="block text-xs text-black/50 md:hidden">{publicationVisibilityLabel[p.visibility] ?? p.visibility} · limite {formatDate(p.submission_deadline)}</span></> },
+  { id: 'visibility', header: 'Visibilité', hideBelow: 'md', sortValue: p => publicationVisibilityLabel[p.visibility] ?? p.visibility, cell: p => <span className="text-black/65">{publicationVisibilityLabel[p.visibility] ?? p.visibility}</span> },
+  { id: 'published', header: 'Publiée le', hideBelow: 'lg', sortValue: p => p.published_at, cell: p => <span className="whitespace-nowrap tabular-nums text-black/65">{formatDate(p.published_at)}</span> },
+  { id: 'deadline', header: 'Limite des offres', hideBelow: 'md', sortValue: p => p.submission_deadline, cell: p => <span className="whitespace-nowrap tabular-nums text-black/65">{formatDate(p.submission_deadline)}</span> },
+  { id: 'status', header: 'Statut', sortValue: p => publicationStatusLabel[p.status] ?? p.status, cell: p => <Badge tone={p.status === 'published' ? 'teal' : 'neutral'}>{publicationStatusLabel[p.status] ?? p.status}</Badge> },
+];
+function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : '—'; }
 
 export default function DaoPublications() {
+  const router = useRouter();
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [rows, setRows] = useState<Publication[] | null>(null);
   const [query, setQuery] = useState('');
@@ -54,22 +64,7 @@ export default function DaoPublications() {
     {error ? <Card className="space-y-3"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></Card>
       : rows === null ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map(key => <div key={key} className="h-16 animate-pulse rounded-2xl bg-black/5" />)}</div>
       : filtered.length === 0 ? <Card className="flex items-start gap-3 border-dashed"><Megaphone aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-black/35" /><div><p className="text-sm font-semibold text-ink">{active ? 'Aucune publication ne correspond à ces critères.' : 'Aucune publication pour le moment.'}</p>{active && <button type="button" onClick={reset} className="mt-1 min-h-11 text-sm font-semibold text-teal hover:underline">Réinitialiser les filtres</button>}</div></Card>
-      : <Card className="overflow-hidden p-0">
-        <table className="hidden w-full text-left text-[13px] md:table">
-          <thead className="bg-sand/60 text-xs font-semibold uppercase tracking-[0.08em] text-black/45"><tr><th scope="col" className="px-3 py-2">Publication</th><th scope="col" className="px-3 py-2">Visibilité</th><th scope="col" className="px-3 py-2">Publiée le</th><th scope="col" className="px-3 py-2">Limite des offres</th><th scope="col" className="px-3 py-2">Statut</th><th scope="col" className="px-3 py-2"><span className="sr-only">Action</span></th></tr></thead>
-          <tbody className="divide-y divide-black/5">{filtered.map(publication => <tr key={publication.id} className="hover:bg-sand/40">
-            <td className="max-w-xs px-3 py-2"><Link href={`/app/publications/${publication.id}`} className="block truncate font-semibold text-ink hover:text-teal hover:underline">{publication.safe_title}</Link></td>
-            <td className="px-3 py-2 text-black/65">{publicationVisibilityLabel[publication.visibility] ?? publication.visibility}</td>
-            <td className="px-3 py-2 tabular-nums text-black/65">{formatDate(publication.published_at)}</td>
-            <td className="px-3 py-2 tabular-nums text-black/65">{formatDate(publication.submission_deadline)}</td>
-            <td className="px-3 py-2"><Badge tone={publication.status === 'published' ? 'teal' : 'neutral'}>{publicationStatusLabel[publication.status] ?? publication.status}</Badge></td>
-            <td className="px-3 py-2 text-right"><Link href={`/app/publications/${publication.id}`} aria-label={`Ouvrir ${publication.safe_title}`} className="inline-flex min-h-8 min-w-8 items-center justify-end text-teal"><ArrowRight aria-hidden="true" size={16} /></Link></td>
-          </tr>)}</tbody>
-        </table>
-        <ul className="divide-y divide-black/5 md:hidden">{filtered.map(publication => <li key={publication.id}><Link href={`/app/publications/${publication.id}`} className="block p-4 hover:bg-sand/40">
-          <span className="flex items-start justify-between gap-3"><span className="min-w-0 break-words font-semibold">{publication.safe_title}</span><Badge tone={publication.status === 'published' ? 'teal' : 'neutral'}>{publicationStatusLabel[publication.status] ?? publication.status}</Badge></span>
-          <span className="mt-2 block text-xs text-black/50">{publicationVisibilityLabel[publication.visibility] ?? publication.visibility} · publiée le {formatDate(publication.published_at)} · limite {formatDate(publication.submission_deadline)}</span>
-        </Link></li>)}</ul>
-      </Card>}
+      : <DataTable label="Publications" rows={filtered} rowKey={publication => publication.id} columns={columns} initialSort={{ columnId: 'published', direction: 'desc' }}
+        onRowActivate={publication => router.push(`/app/publications/${publication.id}`)} rowActionLabel={publication => `Ouvrir ${publication.safe_title}`} />}
   </section>;
 }

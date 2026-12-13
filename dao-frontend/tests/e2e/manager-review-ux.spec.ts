@@ -108,12 +108,12 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await expect(reviewer).toHaveURL(/status=dao_review/);
   await expect(reviewer).toHaveURL(/mine=true/);
   await expect(reviewer).toHaveURL(/q=/);
-  await reviewer.getByRole('link').filter({ has: reviewer.getByRole('heading', { name: project.title, exact: true }) }).click();
+  await reviewer.getByRole('grid', { name: 'Chantiers' }).getByRole('link', { name: project.title, exact: true }).click();
   await reviewer.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Chantiers', exact: true }).click();
   await expect(reviewer.getByLabel('État du chantier')).toHaveValue('dao_review');
   await expect(reviewer.getByLabel('Mes revues')).toBeChecked();
   await expect(reviewer.getByLabel('Rechercher un chantier')).toHaveValue(project.title);
-  await expect(reviewer.getByRole('heading', { name: project.title, exact: true })).toBeVisible();
+  await expect(reviewer.getByRole('grid', { name: 'Chantiers' }).getByRole('link', { name: project.title, exact: true })).toBeVisible();
   await noHorizontalScroll(reviewer);
 
   // Close the loop: confirmed correction request from the detail page.

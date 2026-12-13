@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, FolderSearch, Lock, RefreshCw, Search } from 'lucide-react';
-import { Badge, Card, Input, Button } from '../ui';
+import { useRouter } from 'next/navigation';
+import { FolderSearch, Lock, RefreshCw, Search } from 'lucide-react';
+import { Badge, Card, Input, Button, DataTable, type DataColumn } from '../ui';
 import { displayProjectStatus, effectiveProjectStatus, statusLabel } from '../../lib/utils';
 import { journeyPhase, isPublishedLike, phaseLabel, phaseTone, type JourneyInput } from '../../../dao-backend/src/project-journey/presentation';
 import { useStaffAttribution } from './attribution';
@@ -12,11 +13,10 @@ import { AssignmentBadge, assignmentOf, pendingReview, rememberList } from './as
 import { StaffHeader } from './PageChrome';
 
 type Filters = { q: string; status: string; mine: boolean; ready: boolean };
-const PAGE = 100;
 // « Publié » et « Publication clôturée » existaient comme états affichés sans filtre correspondant (#568).
 const statuses = ['draft', 'client_review', 'dao_review', 'approved', 'rejected', 'published', 'closed', 'archived'];
 const filterLabel: Record<string, string> = { published: 'Publié', closed: 'Publication clôturée' };
-const tone = (status: string) => status === 'rejected' ? 'red' : status === 'approved' ? 'teal' : pendingReview(status) ? 'clay' : 'neutral';
+const tone = (status: string): 'red' | 'teal' | 'clay' | 'neutral' => status === 'rejected' ? 'red' : status === 'approved' ? 'teal' : pendingReview(status) ? 'clay' : 'neutral';
 const selectClass = 'min-h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
 const check = 'flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-ink has-[:checked]:border-teal has-[:checked]:bg-teal/[0.06]';
 
@@ -31,10 +31,10 @@ function toQuery(filters: Filters) {
 }
 
 export default function Projects() {
+  const router = useRouter();
   const [filters, setFilters] = useState<Filters>({ q: '', status: '', mine: false, ready: false });
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<any[] | null>(null);
-  const [offset, setOffset] = useState(0);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [initialized, setInitialized] = useState(false);
@@ -59,7 +59,7 @@ export default function Projects() {
   }, [filters, initialized]);
   useEffect(() => {
     if (!initialized) return;
-    let active = true; setLoading(true); setError(''); setOffset(0);
+    let active = true; setLoading(true); setError('');
     void readAllBackoffice('projects', { q: filters.q, mine: String(filters.mine) })
       .then(all => { if (active) setRows(all.map((p: any) => ({ ...p, version: { ...p.version, status: effectiveProjectStatus(p.status, p.version.status) } }))); })
       .catch(e => { if (active) { setError((e as Error).message || 'Chantiers indisponibles.'); setRows(null); } })
@@ -72,10 +72,20 @@ export default function Projects() {
   const attribution = useStaffAttribution(publishedIds, Boolean(rows));
   const journey = (p: any): JourneyInput => { const known = attribution.ready && !attribution.failed ? attribution.byProject[p.id] : undefined; return { projectStatus: p.status, versionStatus: p.version.status, stage: p.project_stage, lots: known?.lots ?? null, awardedLots: known ? known.awardedLots : null }; };
   const filtered = useMemo(() => (rows ?? []).filter((p: any) => (!filters.status || displayProjectStatus(p.version.status) === filters.status) && (!filters.ready || (p.version.status === 'approved' && Number(p.publishable_lots) > 0))), [rows, filters.status, filters.ready]);
-  const visible = filtered.slice(offset, offset + PAGE);
   const active = Boolean(filters.q || filters.status || filters.mine || filters.ready);
-  const update = (next: Partial<Filters>) => { setFilters(current => ({ ...current, ...next })); setOffset(0); };
-  const reset = () => { setQuery(''); setFilters({ q: '', status: '', mine: false, ready: false }); setOffset(0); };
+  const update = (next: Partial<Filters>) => { setFilters(current => ({ ...current, ...next })); };
+  const stateOf = (p: any) => isPublishedLike(p.status) ? { label: phaseLabel(journey(p)), tone: phaseTone(journeyPhase(journey(p))) } : { label: statusLabel[p.version.status] || p.version.status, tone: tone(p.version.status) };
+  // #619 U1 — gestion en tableau : le titre reste un lien (ouverture au clavier et au clic), l'état et la prise en charge
+  // sont triables ; les colonnes secondaires se masquent sur petit écran, sans défilement horizontal de la page.
+  const columns: DataColumn<any>[] = [
+    { id: 'title', header: 'Chantier', sortValue: p => p.version.title, cell: p => <><Link href={`/app/dao/projects/${p.id}`} onClick={e => e.stopPropagation()} className="block break-words font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{p.version.title}</Link><span className="block truncate text-xs text-black/55 md:hidden">{p.client_name || 'Client non affecté'}</span></> },
+    { id: 'state', header: 'État', sortValue: p => stateOf(p).label, cell: p => { const s = stateOf(p); return <Badge tone={s.tone}>{s.label}</Badge>; } },
+    { id: 'client', header: 'Client', hideBelow: 'md', sortValue: p => p.client_name || '', cell: p => <span className="break-words">{p.client_name || 'Non affecté'}</span> },
+    { id: 'version', header: 'Version', hideBelow: 'lg', align: 'right', width: '6rem', sortValue: p => Number(p.version.version_no), cell: p => p.version.version_no },
+    { id: 'reviewer', header: 'Prise en charge', hideBelow: 'sm', sortValue: p => p.reviewer_name || '', cell: p => p.reviewer_id || pendingReview(p.version.status) ? <AssignmentBadge state={assignmentOf(p.reviewer_id, viewerId)} name={p.reviewer_name} /> : <span className="text-black/45">—</span> },
+    { id: 'access', header: 'Accès', hideBelow: 'lg', sortValue: p => p.can_manage ? 0 : 1, cell: p => p.can_manage ? <span className="text-sm font-semibold text-teal">Gérer</span> : <span className="inline-flex items-center gap-1 text-sm text-black/55"><Lock aria-hidden="true" size={14} />Lecture seule</span> },
+  ];
+  const reset = () => { setQuery(''); setFilters({ q: '', status: '', mine: false, ready: false }); };
 
   return <section className="space-y-5">
     <StaffHeader group="Dossiers" title="Chantiers" description="Tous les chantiers et leur suivi D.A.O. Vous gérez les dossiers qui vous sont attribués ; les autres s’ouvrent en lecture seule." />
@@ -95,20 +105,9 @@ export default function Projects() {
     </div>
 
     {error && <Card className="space-y-3"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => setAttempt(n => n + 1)}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></Card>}
-    {loading && !rows ? <div aria-busy="true" className="grid gap-3 md:grid-cols-2">{[0, 1, 2, 3].map(key => <div key={key} className="h-40 animate-pulse rounded-2xl bg-black/5" />)}</div>
+    {loading && !rows ? <div aria-busy="true" className="h-64 animate-pulse rounded-panel bg-black/5" />
       : !error && filtered.length === 0 ? <Card className="flex items-start gap-3 border-dashed"><FolderSearch aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-black/35" /><div><p className="text-sm font-semibold text-ink">{filters.mine ? 'Aucun chantier ne vous est attribué avec ces filtres.' : active ? 'Aucun chantier ne correspond à ces filtres.' : 'Aucun chantier.'}</p>{active && <button type="button" onClick={reset} className="mt-1 min-h-11 text-sm font-semibold text-teal hover:underline">Réinitialiser les filtres</button>}</div></Card>
-      : <ul className={`grid gap-3 md:grid-cols-2 ${loading ? 'opacity-60' : ''}`}>{visible.map((p: any) => {
-        const state = assignmentOf(p.reviewer_id, viewerId), pending = pendingReview(p.version.status);
-        return <li key={p.id}><Link href={`/app/dao/projects/${p.id}`} className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal/20"><Card className="flex h-full flex-col gap-3 transition group-hover:border-teal/40">
-          <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="min-w-0 flex-1 break-words text-lg font-bold leading-snug text-ink">{p.version.title}</h2>{isPublishedLike(p.status) ? <Badge tone={phaseTone(journeyPhase(journey(p)))}>{phaseLabel(journey(p))}</Badge> : <Badge tone={tone(p.version.status)}>{statusLabel[p.version.status] || p.version.status}</Badge>}</div>
-          <dl className="grid gap-1 text-sm text-black/60"><div className="flex gap-1.5"><dt>Client :</dt><dd className="min-w-0 truncate font-medium text-ink">{p.client_name || 'Non affecté'}</dd></div><div className="flex gap-1.5"><dt>Version</dt><dd className="font-medium text-ink">{p.version.version_no}</dd></div></dl>
-          <p className="text-sm text-black/60">Pris en charge par : {p.reviewer_name || 'À prendre en charge'}</p>
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-3">
-            {p.reviewer_id || pending ? <AssignmentBadge state={state} name={p.reviewer_name} /> : <span />}
-            <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal">{p.can_manage ? 'Ouvrir et gérer le dossier' : <><Lock aria-hidden="true" size={14} />Ouvrir en lecture seule</>}<ArrowRight aria-hidden="true" size={15} className="transition group-hover:translate-x-0.5" /></span>
-          </div>
-        </Card></Link></li>;
-      })}</ul>}
-    {filtered.length > PAGE && <div className="flex items-center justify-between gap-3"><Button type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Précédent</Button><span className="text-sm text-black/50">{offset + 1}–{Math.min(offset + PAGE, filtered.length)} sur {filtered.length}</span><Button type="button" disabled={loading || offset + PAGE >= filtered.length} onClick={() => setOffset(offset + PAGE)}>Suivant</Button></div>}
+      : !error && <DataTable label="Chantiers" rows={filtered} rowKey={(p: any) => p.id} loading={loading} className={loading ? 'opacity-60' : undefined}
+        columns={columns} onRowActivate={(p: any) => router.push(`/app/dao/projects/${p.id}`)} rowActionLabel={(p: any) => `Ouvrir le dossier ${p.version.title}`} />}
   </section>;
 }
