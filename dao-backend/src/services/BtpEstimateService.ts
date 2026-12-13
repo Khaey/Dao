@@ -4,6 +4,7 @@ import type { EstimateResult } from '../btp-estimate/contract.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PRICE_ACTIONS = new Set(['register_source', 'record', 'verify', 'reject', 'retire']);
+export const TYPED_PRICE_ACTIONS = new Set(['record', 'verify', 'reject', 'retire']);
 export const ESTIMATE_ACTIONS = new Set(['preview', 'calculate', 'approve']);
 
 function uuid(value: unknown, label: string) {
@@ -35,6 +36,16 @@ export class BtpEstimateService {
   async priceCommand(action: string, input: Record<string, unknown>, key: string) {
     if (!PRICE_ACTIONS.has(action)) throw new DomainError('Action tarifaire inconnue', 'BAD_REQUEST');
     const { data, error } = await this.db.rpc('btp_price_command_v1', { p_action: action, p_input: input, p_idempotency_key: key });
+    if (error) throw error;
+    return data;
+  }
+
+  /** Non-work tariffs share btp_price_items but cannot use the legacy work-unit writer. */
+  async typedPriceCommand(action: string, input: Record<string, unknown>, key: string) {
+    if (!TYPED_PRICE_ACTIONS.has(action)) throw new DomainError('Action tarifaire typée inconnue', 'BAD_REQUEST');
+    const { data, error } = await this.db.rpc('btp_price_typed_command_v1', {
+      p_action: action, p_input: input, p_idempotency_key: key,
+    });
     if (error) throw error;
     return data;
   }
