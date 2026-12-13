@@ -7,7 +7,7 @@ import { SiteProofsService } from '../../src/services/SiteProofsService.js';
 import { createSiteProofsHandler } from '../../src/server/siteProofsHandler.js';
 
 /** #619 C4/S3 : galerie des preuves, niveaux calculés à la lecture, droits réels (JWT + RLS + RPC), pile jetable. */
-test('#619 real Supabase JWT: attest execution evidence without payments or double count', async t => {
+test('#619 C4 real Supabase JWT: proof gallery levels and visibility', async t => {
   const url=process.env.DAO_SUPABASE_URL!;
   assert.equal(url,'http://127.0.0.1:54321','Never use DEV or PROD in integration suite');
   const pub=process.env.DAO_SUPABASE_PUBLISHABLE_KEY!,secret=process.env.DAO_SUPABASE_SECRET_KEY!;
@@ -72,7 +72,7 @@ test('#619 real Supabase JWT: attest execution evidence without payments or doub
   const seen=await event('Intervention photographiée et reconnue par le Client');
   const contested=await event('Intervention photographiée puis contestée');
   const dPhoto=await doc('photo.jpg',pro.id),dSeen=await doc('reconnue.jpg',pro.id),dContested=await doc('contestee.jpg',pro.id);
-  const dPrivate=await doc('prive.jpg',pro.id,'private');
+  const dPrivate=await doc('prive.jpg',pro.id,'owner_only');
   await attach(photo,dPhoto);await attach(seen,dSeen);await attach(contested,dContested);await attach(photo,dPrivate);
   const observe=(e:any,outcome:string,reason:string|null)=>insert('site_client_observations',{event_id:e.id,
     project_id:project,award_item_id:awarded.id,actor_id:owner.id,outcome,reason,
