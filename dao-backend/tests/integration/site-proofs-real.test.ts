@@ -108,7 +108,8 @@ test('#619 C4 real Supabase JWT: proof gallery levels and visibility', async t =
   const after=(await (await ask(owner,'&level=accepted')).json()).data;
   assert.deepEqual(after.items.map((i:any)=>i.name),['reconnue.jpg']);
   const observed=(await (await ask(owner,'&level=observed')).json()).data;
-  assert.deepEqual(observed.items.map((i:any)=>i.name),['photo.jpg']);
+  assert.deepEqual(observed.items.map((i:any)=>i.name).sort(),['contestee.jpg','photo.jpg'],'un contrôle terminé après l\'entrée la fait passer à constaté');
+  assert.equal(observed.items.find((i:any)=>i.name==='contestee.jpg').contested,true);
 
   // Pagination par curseur, filtre de lot, rôles.
   const page=(await (await ask(owner,'&limit=1')).json()).data;
