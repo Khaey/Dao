@@ -23,7 +23,7 @@ test('unapproved new table for tariff writer fails',()=>{
   const file='20261214010000_another_price_engine.sql';
   const sql='create table public.btp_price_parallel_engine(id uuid);';
   assert.deepEqual(scanNewMigrations([file],()=>sql,map),[
-    {file,table:'btp_price_parallel_engine',reason:'unreviewed alternate canonical table'}]);
+    {file,table:'btp_price_parallel_engine',reason:'unreviewed canonical table creation'}]);
 });
 test('unapproved second takeoff engine or scope collection fails',()=>{
   const file='20261214020000_new_scope.sql';
@@ -33,6 +33,17 @@ test('unapproved second takeoff engine or scope collection fails',()=>{
   `,map);
   assert.deepEqual(result.map(x=>x.table),['btp_takeoff_results','project_work_item_mirror']);
 });
+test('a new migration cannot DROP/CREATE an already canonical price table unnoticed',()=>{
+  const file='20261214033333_bad_recreate.sql';
+  const sql='DROP TABLE public.btp_price_items; CREATE TABLE IF NOT EXISTS public.btp_price_items (id uuid);';
+  assert.deepEqual(scanNewMigrations([file],()=>sql,map),[
+    {file,table:'btp_price_items',reason:'unreviewed canonical table creation'}
+  ]);
+  assert.equal(scanNewMigrations([file],()=>sql,{
+    ...map,approvedExceptions:[{file,table:'btp_price_items',issue:629,reviewed:false}]
+  }).length,1);
+});
+
 test('legitimate new columns, indexes and unrelated tables are permitted',()=>{
   const file='20261214030000_extend_contract.sql';
   assert.deepEqual(scanNewMigrations([file],()=>`
