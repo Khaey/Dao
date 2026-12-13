@@ -68,13 +68,15 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213200000'];
   expected_versions := expected_versions || ARRAY['20261213170000'];
   expected_versions := expected_versions || ARRAY['20261213180000'];
+  expected_versions := expected_versions || ARRAY['20261213202000'];
   expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
   expected_versions := expected_versions || ARRAY['20261213160000'];
   expected_versions := expected_versions || ARRAY['20261213201000'];
+  expected_versions := expected_versions || ARRAY['20261213211000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
-  expected_tables := expected_tables || ARRAY['project_locations','project_location_levels','project_location_events'];
+  expected_tables := expected_tables || ARRAY['project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events'];
   expected_tables := expected_tables || ARRAY['btp_sim_sources','btp_sim_rates','btp_sim_rate_revisions','btp_sim_rate_events'];
   expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events'];
   expected_tables := expected_tables || ARRAY['engineering_professionals','engineering_qualifications','engineering_qualification_events'];
@@ -404,7 +406,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: takeoff writes must stay RPC-only and anonymous reads closed';
   END IF;
   -- #577 : occurrences d'ouvrage du chantier lues et écrites uniquement par RPC JWT.
-  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','project_locations','project_location_levels','project_location_events','schedule_delay_causes']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events','schedule_delay_causes']) LOOP
     IF has_table_privilege('authenticated','public.'||missing_name,'SELECT')
        OR has_table_privilege('authenticated','public.'||missing_name,'INSERT')
        OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
@@ -421,6 +423,8 @@ BEGIN
     'public.project_locations_v1(uuid,jsonb)',
     'public.project_location_history_v1(uuid)',
     'public.project_location_command_v1(text,jsonb,text)',
+    'public.project_location_links_v1(uuid,jsonb)',
+    'public.project_location_link_command_v1(jsonb,text)',
     'public.project_work_item_history_v1(uuid)',
     'public.project_work_item_command_v1(text,jsonb,text)',
     'public.project_work_item_bulk_v1(text,jsonb,text)',
@@ -429,6 +433,7 @@ BEGIN
     'public.schedule_delays_v1(uuid)',
     'public.schedule_delay_cause_command_v1(jsonb,text)',
     'public.lot_scope_change_price_command_v1(text,jsonb,text)',
+    'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE')
