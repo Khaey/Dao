@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {checkAuthorityMap, createdTables,scanNewMigrations,inspectArchitecture}
+import {checkAuthorityMap, createdTables,scanNewMigrations,inspectArchitecture,scanNewRuntimeModules}
   from '../architecture-authority-guard.mjs';
 
 const map=JSON.parse(fs.readFileSync('docs/architecture/authority-map.json','utf8'));
@@ -52,4 +52,21 @@ test('reviewed exception needs exact file, table, owner issue and reviewed marke
 });
 test('table extraction supports case and optional IF NOT EXISTS',()=>{
   assert.deepEqual(createdTables('CREATE TABLE IF NOT EXISTS public.btp_price_rogue (id uuid);'),['btp_price_rogue']);
+});
+
+test('unreviewed new business engine module is rejected even with no new SQL table',()=>{
+  const existing=map.baselineRuntimeModules[0];
+  const newPath='dao-backend/src/simulator/new-independent-cost-engine.ts';
+  assert.deepEqual(scanNewRuntimeModules([existing,newPath,'dao-frontend/components/Foo.tsx'],map),
+    [{file:newPath,reason:'unreviewed new business engine module'}]);
+});
+test('new business module requires a narrowly reviewed architecture exception',()=>{
+  const newPath='dao-backend/src/btp-estimate/legitimate-helper.ts';
+  const base=scanNewRuntimeModules([newPath],map);
+  assert.equal(base.length,1);
+  const allow={...map,approvedNewRuntimeModules:[{path:newPath,issue:629,reviewed:true}]};
+  assert.deepEqual(scanNewRuntimeModules([newPath],allow),[]);
+  assert.equal(scanNewRuntimeModules([newPath],{
+    ...map,approvedNewRuntimeModules:[{path:newPath,issue:629,reviewed:false}]
+  }).length,1);
 });
