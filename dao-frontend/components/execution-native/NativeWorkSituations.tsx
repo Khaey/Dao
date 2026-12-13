@@ -5,6 +5,7 @@ import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tra
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
 import { Card, SectionHeading } from '../ui';
+import QuantityEvidencePanel from './QuantityEvidencePanel';
 import { attachableInterventions, fromMilli, situationActions, situationEvent, situationStatus, sumMilli, toMilli, type JournalIntervention, type SituationAction, type SituationStatus } from './work-situation-model';
 
 // The plan may carry project-level capabilities (P13 #453); absent fields fall back to the server-scoped workspace.
@@ -319,6 +320,13 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
               onChange={e => setPending({ ...pending!, quantities: { ...pending!.quantities, [line.lineId]: e.target.value } })} placeholder={pending!.action === 'manager_suggestion' ? '—' : '0'} /></td>}
           </tr>;
         })}</tbody></table></div>
+      {/* #634: explicit read-only evidence for Client; Manager may attest via
+          the existing secure RPC. Contractor never receives this private UI.
+          Revision-key remount avoids showing stale evidence after a decision. */}
+      {(workspace === 'client' || workspace === 'dao_manager') && (
+        <QuantityEvidencePanel key={`${situation.id}:${situation.revision}`}
+          projectId={plan.projectId} situationId={situation.id} />
+      )}
       {actions.length > 0 && !pending && !editor && <div className="flex flex-wrap gap-2">{actions.map(action => <button key={action} type="button" className={action === 'submit' || action === 'validate_technical' ? primary : button} disabled={busy} onClick={() => prepare(action, situation)}>{labels[action]}</button>)}</div>}
       {editor?.situation?.id === situation.id && editorForm}
       {pending && <form onSubmit={event => submitPending(event, situation)} className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs" aria-label={labels[pending.action]}>

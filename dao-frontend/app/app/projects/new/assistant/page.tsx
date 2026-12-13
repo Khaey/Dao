@@ -6,6 +6,7 @@ import { Check, CircleHelp, Info, Loader2, MapPin, RotateCcw, Sparkles, Wand2 } 
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
 import { fetchMySettings } from '../../../../../lib/settings';
 import { cn } from '../../../../../lib/utils';
+import { ProjectProfileFields } from '../../../../../components/project-profile/ProjectProfile';
 import { primaryAction, secondaryAction } from '../../_components/ProjectUi';
 import { controlClass, CreationHeader, FormAlert, Panel } from '../_components/CreationUi';
 
@@ -24,7 +25,7 @@ type Proposal = {
   referential: { provider: string; catalogVersion: string; completeness: 'fixture' | 'partial' | 'complete' };
   engine: { mode: string; version: string; model?: string }; governorateStatus: string;
 };
-type Draft = { draftId: string; revision: number; status: string; projectType: Kind; title: string; description: string; governorateId: string | null; updatedAt: string; proposal: Proposal };
+type Draft = { draftId: string; revision: number; status: string; projectType: Kind; title: string; description: string; governorateId: string | null; updatedAt: string; proposal: Proposal; usageCode?: string; scaleCode?: string };
 type Territory = { id: string; name_fr: string };
 
 const KINDS: Array<[Kind, string]> = [['construction', 'Construction neuve'], ['renovation', 'Rénovation'], ['extension', 'Extension'], ['other', 'Autre']];
@@ -216,13 +217,13 @@ export default function ProjectAssistantPage() {
 
   return <ProposalView draft={draft} governorates={governorates} busy={busy} error={error} status={status} headingRef={headingRef}
     command={command} setCommand={setCommand} answer={answer} setAnswer={setAnswer}
-    onCommand={applyCommand} onEdit={edit} onRefresh={() => void refresh()} onRestart={() => void restart()} onCreate={() => void create()} />;
+    onCommand={applyCommand} onEdit={edit} onProfile={(usageCode, scaleCode) => draft && run({ action: 'profile', draftId: draft.draftId, usageCode, scaleCode }, 'Usage et échelle enregistrés.')} onRefresh={() => void refresh()} onRestart={() => void restart()} onCreate={() => void create()} />;
 }
 
-function ProposalView({ draft, governorates, busy, error, status, headingRef, command, setCommand, answer, setAnswer, onCommand, onEdit, onRefresh, onRestart, onCreate }: {
+function ProposalView({ draft, governorates, busy, error, status, headingRef, command, setCommand, answer, setAnswer, onCommand, onEdit, onProfile, onRefresh, onRestart, onCreate }: {
   draft: Draft; governorates: Territory[]; busy: boolean; error: string; status: string; headingRef: React.RefObject<HTMLHeadingElement | null>;
   command: string; setCommand: (v: string) => void; answer: string; setAnswer: (v: string) => void;
-  onCommand: (e: FormEvent) => void; onEdit: (patch: Record<string, unknown>, success?: string) => unknown; onRefresh: () => void; onRestart: () => void; onCreate: () => void;
+  onCommand: (e: FormEvent) => void; onEdit: (patch: Record<string, unknown>, success?: string) => unknown; onProfile: (usageCode: string, scaleCode: string) => unknown; onRefresh: () => void; onRestart: () => void; onCreate: () => void;
 }) {
   const { proposal } = draft;
   const children = useMemo(() => { const map = new Map<string | null, Item[]>(); for (const item of proposal.items) map.set(item.parentId, [...(map.get(item.parentId) ?? []), item]); return map; }, [proposal.items]);
@@ -304,6 +305,10 @@ function ProposalView({ draft, governorates, busy, error, status, headingRef, co
           <div className="mt-4 border-t border-black/[0.06] pt-4">
             <label htmlFor="assistant-type" className="block text-xs font-semibold text-ink/65">Type de projet</label>
             <select id="assistant-type" className={cn(controlClass(), 'mt-1')} disabled={busy} value={draft.projectType} onChange={event => onEdit({ projectType: event.target.value }, 'Type de projet mis à jour.')}>{KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          </div>
+          <div className="mt-4 border-t border-black/[0.06] pt-4" data-testid="assistant-profile">
+            <ProjectProfileFields idPrefix="assistant" disabled={busy} usage={draft.usageCode ?? 'unspecified'} scale={draft.scaleCode ?? 'unspecified'}
+              onChange={next => void onProfile(next.usageCode, next.scaleCode)} />
           </div>
         </Panel>
         <Panel title="Ce que l’assistant ne fait pas">

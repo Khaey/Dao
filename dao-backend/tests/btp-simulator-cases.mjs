@@ -79,13 +79,24 @@ export async function btpSimulatorCases(db, test, { as }) {
 
   await test('simulator: only the confirmed owner of the e-mail resumes a simulation on another device', async () => {
     const mail = await one("select email from auth.users where id=(select user_id from public.profiles where display_name='clientB')");
-    const own = await asService(() => request(mail, { answers: { kind: 'renovation', rooms: ['kitchen'] } }));
+    const own = await asService(() => request(mail, { answers: { kind: 'renovation', rooms: ['kitchen'] },
+      report: { title: 'Archived report', lots: [{ works: [{ id: 'btp-work-test', selected: true },
+        { id: 'excluded-work', selected: false }] }] } }));
     const stranger = await asService(() => request('quelquun@example.invalid'));
     await as('clientA', () => rejects(() => one('select public.simulator_report_answers_v1($1)', [own.reference]), 'P0002'));
     await as('clientB', () => rejects(() => one('select public.simulator_report_answers_v1($1)', [stranger.reference]), 'P0002'));
     const answers = await as('clientB', () => one('select public.simulator_report_answers_v1($1)', [own.reference.toLowerCase()]));
     eq(answers.kind, 'renovation');
     eq(await one('select claimed_by is not null from dao_private.simulator_report_requests where reference=$1', [own.reference]), true);
+    const provenance = await as('clientB', () =>
+      one('select public.simulator_report_context_v1($1)', [own.reference]));
+    eq(provenance.reportSha256, 'a'.repeat(64));
+    eq(provenance.catalogVersion, 'TN');
+    eq(JSON.stringify(provenance.selectedWorkIds), JSON.stringify(['btp-work-test']));
+    await as('clientA', () => rejects(() =>
+      one('select public.simulator_report_context_v1($1)', [own.reference]), 'P0002'));
+    await asAnon(() => rejects(() =>
+      one('select public.simulator_report_context_v1($1)', [own.reference]), '42501'));
     await asAnon(() => rejects(() => one('select public.simulator_report_answers_v1($1)', [own.reference]), '42501'));
   });
 }
