@@ -30,6 +30,9 @@ Les migrations versionnées T1/T2 ont été appliquées à Supabase DEV via vers
 
 ## T4 — inventaire de reprise non destructive (DEV lu le 13/12/2026)
 
+**Inventaire audit machine-readable exhaustif :** [`docs/btp-price-legacy-audit-629.json`](btp-price-legacy-audit-629.json) comporte les **22 codes réels observés en DEV**, leur source et révision, le motif d'inéligibilité et `canonicalItemId=null` pour chaque ligne. Aucune valeur monétaire, licence présumée, clé de cible canonique ou donnée synthétique ne figure dans cet inventaire. Le garde statique `dao-backend/tests/btp-legacy-audit.test.ts` exige 22 identités uniques, 15 construction + 7 rénovation, 7 parts et la décision `historical_only` partout. Ce manifeste est une **photographie d'audit**, pas un job d'import ; un changement du stock DEV requiert un nouvel inventaire révisé et une validation indépendante, pas un mapping automatique.
+
+
 **Preuve SQL (lecture seule)** : jointure `btp_sim_rates` → `btp_sim_rate_revisions` (révision courante) → `btp_sim_sources` sur Supabase DEV `nmbpjdltirotoifwuzat`. On observe **22 coûts legacy**, tous `status=verified`, `current_revision=verified_revision=1`, tous issus de sources `source_kind=market_survey` : **15 construction, 7 rénovation**. « Vérifié » dans l'ancien workflow ne signifie **ni licence commerciale**, ni qualification du registre canonique. Aucun n'est migré, publié, réécrit ou détruit par T4.
 
 | Groupe / codes legacy exacts | Nombre | Équivalence conceptuelle potentielle (NON VALIDÉE) | Décision |
