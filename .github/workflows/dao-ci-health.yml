@@ -41,3 +41,39 @@ jobs:
           persist-credentials: false
       - name: Classify failure family and publish evidence
         run: node scripts/classify-actions-run.mjs "$RUNNER_TEMP/dao-ci-source-run.json" "$RUNNER_TEMP/dao-ci-source-jobs.json"
+
+  alert:
+    # Only a trusted, successful diagnostic of a failed source run may
+    # acquire issue-comment permissions. CI failures on PRs are not published.
+    needs: classify
+    if: >-
+      ${{ needs.classify.result == 'success' &&
+          (github.event.workflow_run.name != 'DAO CI and DEV deploy' ||
+           github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    concurrency:
+      group: dao-ci-alert-${{ github.event.workflow_run.name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Read source workflow metadata without DEV secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$SOURCE_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_ID" > "$RUNNER_TEMP/dao-ci-source-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_ID/jobs?per_page=100" > "$RUNNER_TEMP/dao-ci-source-jobs.json"
+      - name: Report actionable failures once per workflow, category and UTC day
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/dao-ci-alert.mjs "$RUNNER_TEMP/dao-ci-source-run.json" "$RUNNER_TEMP/dao-ci-source-jobs.json"
