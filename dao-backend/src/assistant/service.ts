@@ -3,6 +3,7 @@ import { PROJECT_KINDS, validateReferentialSnapshot, type BtpReferentialPort, ty
 import { applyDecision, buildProposal, initialState, interpretCommand, type AssistantState, type LastCommand, type Proposal } from './engine.js';
 import { fold } from './text.js';
 import { RULES_ONLY, type AiStatus, type AiUnderstanding, type AssistantAiPort } from './ai.js';
+import { isProjectScale, isProjectUsage, type ProjectScale, type ProjectUsage } from '../project-profile/contract.js';
 
 type Result<T> = PromiseLike<{ data: T; error: any }>;
 type Query = { select(columns: string): any };
@@ -22,10 +23,12 @@ export type DraftView = {
   draftId: string; revision: number; status: 'draft' | 'created' | 'abandoned'; projectType: ProjectKind;
   title: string; description: string; governorateId: string | null; createdProjectId: string | null; updatedAt: string;
   proposal: Proposal; simulationOrigin?: SimulationOrigin | null;
+  /** #619 S2 : usage et échelle, recopiés sur le chantier à sa création (contrat project-profile). */
+  usageCode: ProjectUsage; scaleCode: ProjectScale;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const COLUMNS = 'id,revision,status,project_type,title,description,governorate_id,created_project_id,updated_at,proposal,referential';
+const COLUMNS = 'id,revision,status,project_type,title,description,governorate_id,created_project_id,updated_at,proposal,referential,usage_code,scale_code';
 
 export class ProjectAssistantService {
   private governorates: Array<{ id: string; name_fr: string }> | null = null;
@@ -72,7 +75,8 @@ export class ProjectAssistantService {
     return { draftId: row.id, revision: row.revision, status: row.status, projectType: row.project_type, title: row.title,
       description: row.description, governorateId: row.governorate_id, createdProjectId: row.created_project_id,
       updatedAt: row.updated_at, proposal: row.proposal,
-      ...(row.referential?.simulationOrigin ? { simulationOrigin: row.referential.simulationOrigin } : {}) };
+      ...(row.referential?.simulationOrigin ? { simulationOrigin: row.referential.simulationOrigin } : {}),
+      usageCode: isProjectUsage(row.usage_code) ? row.usage_code : 'unspecified', scaleCode: isProjectScale(row.scale_code) ? row.scale_code : 'unspecified' };
   }
 
   private async load(actorId: string, draftId: string) {
@@ -175,6 +179,16 @@ export class ProjectAssistantService {
     return this.save(row.id, expectedRevision, 'edit', 'actualiser-suggestions', understood.state,
       buildProposal(snapshot, understood.state, null, understood.ai, understood.status), row.governorate_id, snapshot,
       row.referential?.simulationOrigin ?? null);
+  }
+
+  /** #619 S2 : usage et échelle du brouillon, sans changer la proposition ni sa révision. */
+  async profile(actorId: string, draftId: string, usageCode: ProjectUsage, scaleCode: ProjectScale) {
+    if (!isProjectUsage(usageCode) || !isProjectScale(scaleCode)) throw new DomainError('Usage ou échelle inconnu.', 'BAD_REQUEST');
+    const row = await this.load(actorId, draftId);
+    if (row.status !== 'draft') throw new DomainError('Ce brouillon est clos.', 'CONFLICT');
+    const { error } = await this.db.rpc('set_project_assistant_draft_profile_v1', { p_draft_id: draftId, p_usage: usageCode, p_scale: scaleCode });
+    if (error) throw error;
+    return this.view(await this.load(actorId, draftId));
   }
 
   async abandon(actorId: string, draftId: string) {

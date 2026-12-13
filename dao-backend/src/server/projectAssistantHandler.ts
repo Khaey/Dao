@@ -1,5 +1,6 @@
 import { DomainError } from '../lib/errors.js';
 import { isProjectKind, type ProjectAssistantService } from '../assistant/service.js';
+import { isProjectScale, isProjectUsage } from '../project-profile/contract.js';
 
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,6 +9,7 @@ const KEYS: Record<string, string[]> = {
   analyze: ['action', 'description', 'projectType', 'governorateId'],
   edit: ['action', 'draftId', 'expectedRevision', 'command', 'toggle', 'projectType', 'governorateId', 'answer'],
   refresh: ['action', 'draftId', 'expectedRevision'],
+  profile: ['action', 'draftId', 'usageCode', 'scaleCode'],
   abandon: ['action', 'draftId'],
   create: ['action', 'draftId', 'creationKey'],
 };
@@ -15,7 +17,7 @@ const text = (value: unknown, min: number, max: number) => typeof value === 'str
 
 /** API de l'assistant BTP : GET reprend le brouillon ouvert, POST exécute une action typée. */
 export function createProjectAssistantHandler(
-  service: Pick<ProjectAssistantService, 'resume' | 'analyze' | 'edit' | 'refresh' | 'abandon' | 'create'>,
+  service: Pick<ProjectAssistantService, 'resume' | 'analyze' | 'edit' | 'refresh' | 'profile' | 'abandon' | 'create'>,
   resolveActor: (authorization: string | null) => Promise<{ id: string } | null>,
 ) {
   const fail = (status: number, code: string, error: string, extra: Record<string, string> = {}) =>
@@ -73,6 +75,10 @@ export function createProjectAssistantHandler(
       if (body.action === 'refresh') {
         if (!Number.isInteger(body.expectedRevision) || body.expectedRevision < 1) return fail(400, 'BAD_REQUEST', 'Révision invalide.');
         return Response.json({ data: await service.refresh(actor.id, draftId, body.expectedRevision) }, { headers });
+      }
+      if (body.action === 'profile') {
+        if (!isProjectUsage(body.usageCode) || !isProjectScale(body.scaleCode)) return fail(400, 'BAD_REQUEST', 'Usage ou échelle inconnu.');
+        return Response.json({ data: await service.profile(actor.id, draftId, body.usageCode, body.scaleCode) }, { headers });
       }
       if (body.action === 'abandon') return Response.json({ data: await service.abandon(actor.id, draftId) }, { headers });
       if (typeof body.creationKey !== 'string' || !/^[A-Za-z0-9_-]{8,120}$/.test(body.creationKey)) return fail(400, 'BAD_REQUEST', 'Clé de création invalide.');
