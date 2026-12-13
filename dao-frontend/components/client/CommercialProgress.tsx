@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -167,10 +168,10 @@ export function CommercialPanel({ progress, stage, stageLabel }: { progress: Com
       <ul className="mt-2 space-y-2">{progress.contractorDossiers.map(group => {
         const winner = progress.byLot[group.lotIds[0]];
         const name = winner?.name ?? 'Artisan retenu (identité publique indisponible)';
-        const total = (group.totalMillimes / 1000).toLocaleString('fr-TN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+        const total = formatMillimes(group.totalMillimes);
         return <li key={group.contractorId} className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink">
           <span><strong>{name}</strong> · {group.lotIds.length} lot{group.lotIds.length > 1 ? 's' : ''} attribué{group.lotIds.length > 1 ? 's' : ''}</span>
-          <span className="font-semibold tabular-nums">{total} DT</span>
+          <span className="font-semibold tabular-nums">{total}</span>
         </li>;
       })}</ul>
       <p className="mt-2 text-xs text-ink/55">Regroupement commercial informatif ; aucun contrat ni signature automatique.</p>

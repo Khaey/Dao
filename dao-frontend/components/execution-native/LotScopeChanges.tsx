@@ -158,7 +158,7 @@ function ProposeForm({ lot, busy, onClose, onSubmit }: { lot: ScopeLot; busy: bo
     {catalog && query.trim().length >= 2 && <ul className="mt-2 max-h-64 overflow-y-auto pr-1" aria-label="Ouvrages du référentiel">
       {results.length === 0 && <li className="text-sm text-ink/60">Aucun ouvrage correspondant dans le référentiel {catalog.catalogVersion?.code ?? ''}.</li>}
       {results.map(w => <li key={w.workId}><label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-sand">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#0f766e]" checked={picked.some(p => p.key === w.workId)} onChange={() => toggle(w)} />
+        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-teal" checked={picked.some(p => p.key === w.workId)} onChange={() => toggle(w)} />
         <span className="min-w-0"><span className="text-ink">{w.label}</span> <span className="text-xs text-ink/55">· {sym(w.unitCode)} · {w.path}</span></span></label></li>)}
     </ul>}
     <form className="mt-2 flex flex-col gap-2 sm:flex-row" onSubmit={e => { e.preventDefault(); const label = custom.trim(); if (label.length >= 2) { setPicked(all => [...all, { key: `custom-${all.length}-${label}`, label, unitCode: null }]); setCustom(''); } }}>

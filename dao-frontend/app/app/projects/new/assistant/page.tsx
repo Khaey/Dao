@@ -334,7 +334,7 @@ function Badge({ relevance, tentative }: { relevance: Item['relevance']; tentati
 
 function ItemCheck({ item, busy, onToggle, strong }: { item: Item; busy: boolean; onToggle: (item: Item) => void; strong?: boolean }) {
   return <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
-    <input type="checkbox" checked={item.selected} disabled={busy} onChange={() => onToggle(item)} className="mt-1 h-4 w-4 shrink-0 accent-[#0f766e]" />
+    <input type="checkbox" checked={item.selected} disabled={busy} onChange={() => onToggle(item)} className="mt-1 h-4 w-4 shrink-0 accent-teal" />
     <span className={cn('text-sm', strong ? 'font-semibold text-ink' : 'text-ink/85', !item.selected && 'text-ink/60')}>{item.label}<Badge relevance={item.relevance} tentative={item.tentative} />{item.unit && item.kind === 'work' && <span className="ml-1.5 text-[11px] text-ink/55">unité prévue : {item.unit}</span>}</span>
   </label>;
 }

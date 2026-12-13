@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -20,7 +21,7 @@ type LotSnapshot = {
 };
 
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
-const formatTnd = (value?: number | null) => value == null ? 'Non renseigné' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value) / 1000);
+const formatTnd = (value?: number | null) => value == null ? 'Non renseigné' : formatMillimes(Number(value));
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : 'Non renseignée';
 
 export default function ProjectReview() {

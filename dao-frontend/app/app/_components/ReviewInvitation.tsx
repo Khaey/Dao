@@ -37,7 +37,7 @@ export default function ReviewInvitation() {
   const hidden = count - shown.length;
 
   return <section aria-labelledby="review-invitation-title" data-testid="review-invitation">
-    <Card className="border-teal/20 bg-[linear-gradient(120deg,rgba(15,118,110,0.07),rgba(247,245,239,0.7))] p-5 sm:p-6">
+    <Card className="border-teal/20 bg-[linear-gradient(120deg,rgba(184,78,11,0.07),rgba(242,236,228,0.7))] p-5 sm:p-6">
       {/* Row layout only where the column is wide: the dashboard puts a 320 px aside next to it from 1024 px. */}
       <div className="flex flex-col gap-5 md:max-lg:flex-row md:max-lg:items-center md:max-lg:justify-between xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 gap-4">

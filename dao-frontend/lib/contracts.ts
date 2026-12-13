@@ -1,3 +1,4 @@
+import { formatMillimes } from './money';
 import { projectApi } from './collaboration';
 
 export type ContractParty = { role: 'client' | 'contractor' | 'dao'; legal_name: string };
@@ -35,7 +36,7 @@ export const amendmentStatus: Record<string, string> = {
   awaiting_acceptances: 'Accords en attente', accepted: 'Contrôlée par D.A.O', rejected: 'Refusée', cancelled: 'Annulée',
 };
 export const roleLabel: Record<string, string> = { client: 'Client', contractor: 'Prestataire', dao: 'D.A.O' };
-export const formatTnd = (value: number | null | undefined) => new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value ?? 0) / 1000);
+export const formatTnd = (value: number | null | undefined) => formatMillimes(Number(value ?? 0));
 export const formatDate = (value: string | null | undefined) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : 'Non renseignée';
 export const listContracts = () => projectApi<ContractSummary[]>('/api/contracts');
 export const readContract = (id: string) => projectApi<ContractDetail>(`/api/contracts/${encodeURIComponent(id)}`);

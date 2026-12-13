@@ -129,7 +129,7 @@ function WorkPicker({ lot, projectType, busy, onAdd, onClose }: { lot: WorkItemL
         <select className={cn(fieldClass, 'mt-1')} value={subLotId} onChange={e => setSubLotId(e.target.value)} aria-label="Placer dans"><option value={DIRECT}>Directement dans le lot</option>{lot.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
       <label className="text-xs font-semibold text-ink/70">Type de lieu
         <select className={cn(fieldClass, 'mt-1')} value={usage} onChange={e => setUsage(e.target.value as GuidedUsage)} aria-label="Type de lieu">{USAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-      <label className="flex min-h-11 items-center gap-2 self-end text-sm text-ink/80"><input type="checkbox" className="h-4 w-4 accent-[#0f766e]" checked={toConfirm} onChange={e => setToConfirm(e.target.checked)} />À confirmer plus tard</label>
+      <label className="flex min-h-11 items-center gap-2 self-end text-sm text-ink/80"><input type="checkbox" className="h-4 w-4 accent-teal" checked={toConfirm} onChange={e => setToConfirm(e.target.checked)} />À confirmer plus tard</label>
     </div>
     <label className="relative mt-2 block"><span className="sr-only">Rechercher un ouvrage</span><Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink/45" />
       <input className={cn(fieldClass, 'pl-9')} value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher : carrelage, enduit, porte…" aria-label="Rechercher un ouvrage" /></label>
@@ -144,7 +144,7 @@ function WorkPicker({ lot, projectType, busy, onAdd, onClose }: { lot: WorkItemL
       {shown === 0 && <p className="text-sm text-ink/60">{catalog.state !== 'available' ? 'Aucun référentiel publié disponible.' : text ? 'Aucun ouvrage correspondant dans le référentiel publié.' : 'Recherchez un ouvrage dans le référentiel D.A.O.'}</p>}
       {groups.map(group => <fieldset key={group.title}><legend className="text-xs font-semibold text-ink/60">{group.title}</legend>
         <ul className="mt-1">{group.works.map(w => { const count = existing.get(w.workId) ?? 0; const pro = PRO_LABEL[w.professional.status]; return <li key={w.workId}><label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-sand">
-          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#0f766e]" checked={picked.includes(w.workId)} onChange={() => toggle(w.workId)} />
+          <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-teal" checked={picked.includes(w.workId)} onChange={() => toggle(w.workId)} />
           <span className="min-w-0"><span className="text-ink">{w.label}</span> <span className="text-xs text-ink/55">· {sym(w.unit.code)} · {MEASURE_LABEL[w.measurement.status]}</span>
             <span className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
               <span className={cn('rounded-full px-2', w.relevance.status === 'to_confirm' ? 'bg-sand text-ink/70' : 'bg-amber-50 text-amber-900')}>{w.relevance.status === 'to_confirm' ? 'pertinence à confirmer' : 'sans preuve pour ce type de travaux'}</span>

@@ -32,7 +32,7 @@ export function createSimulatorPublicHandler(service: {
 }, clientHash: (request: Request) => string | null) {
   return async (request: Request) => {
     try {
-      if (request.method === 'GET') return json({ data: await service.catalog() }, 200, { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' });
+      if (request.method === 'GET') return json({ data: await service.catalog() });
       if (request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.');
       const input = await body(request, 16_000);
       if (Object.keys(input).some(key => !['action', 'answers', 'contact', 'consent'].includes(key)) || input.action !== 'report') {

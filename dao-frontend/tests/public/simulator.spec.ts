@@ -114,6 +114,26 @@ test('simulateur : sans prix vérifié, aucun montant n’est affiché', async (
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test('simulateur : onglet ouvert réactualise la façade et retire les anciens montants', async ({ page }) => {
+  let published = true;
+  let reads = 0;
+  await page.route('**/api/public/simulator', route => {
+    reads++;
+    expect(route.request().method()).toBe('GET');
+    return route.fulfill({ json: { data: { ...catalog, rates: published ? catalog.rates : [], sources: published ? catalog.sources : [] } } });
+  });
+  await page.addInitScript(() => sessionStorage.setItem('dao-simulateur-session', JSON.stringify({
+    answers: { kind: 'construction', model: 'r1', stage: 'land', sizes: { surface: 180 }, tier: 'confort' }, screen: 'report',
+  })));
+  await page.goto('/simulateur');
+  await expect(page.getByRole('tabpanel').getByText('97 200 – 121 500')).toBeVisible();
+  published = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('97 200 – 121 500');
+});
+
 test('simulateur : lien du rapport e-mail garde la référence pour la reprise', async ({ page }) => {
   await page.goto('/simulateur/reprendre?ref=SIM-261209-AB12C');
   await expect(page.getByRole('heading', { name: 'Reprendre ma simulation' })).toBeVisible();

@@ -154,6 +154,16 @@ test('simulator service: report is recomputed server-side, consent recorded, PDF
   assert.equal(sent[0][1], 'simulator-report/req-1');
   assert.equal(sent[0][0].attachments[0].filename, 'simulation-dao-SIM-261209-ABCDE.pdf');
   assert.ok(calls.some(c => Array.isArray(c) && c[0] === 'simulator_report_mark_v1' && c[1].p_status === 'sent'));
+  // A hot server process must pick up a withdrawn tariff for both GET and POST.
+  const updated = { ...catalog, rates: [] };
+  let current = catalog;
+  let reads = 0;
+  const fresh = new SimulatorService({ rpc: async () => { reads++; return { data: current, error: null }; } }, () => serverDb, { send: async () => {} }, () => config);
+  assert.ok((await fresh.report({ kind: 'construction', sizes: { surface: 180 } })).report.cost.lines.length > 0);
+  current = updated;
+  assert.equal((await fresh.catalog()).rates.length, 0);
+  assert.equal((await fresh.report({ kind: 'construction', sizes: { surface: 180 } })).report.cost.lines.length, 0);
+  assert.equal(reads, 3);
   // échec d'envoi : statut « failed » enregistré, message neutre
   const failing = new SimulatorService(publicDb, () => serverDb, { send: async () => { throw new Error('provider detail'); } }, () => config);
   await assert.rejects(failing.requestReport({ answers: { kind: 'construction' }, contact: { firstName: 'Sami', lastName: 'B', phone: '98123456', email: 's@example.tn' }, consent: true, clientHash: null }),
@@ -167,7 +177,7 @@ test('simulator handlers: public API is strict; claim requires a JWT; admin pass
   const handler = createSimulatorPublicHandler({ catalog: async () => catalog, requestReport: async () => ({ reference: 'SIM-1', email: 'x' }) }, () => null);
   const get = await handler(new Request('https://x/api/public/simulator'));
   assert.equal(get.status, 200);
-  assert.match(get.headers.get('cache-control')!, /public/);
+  assert.match(get.headers.get('cache-control')!, /no-store/);
   assert.equal((await handler(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'report', extra: 1 }) }))).status, 400);
   assert.equal((await handler(new Request('https://x', { method: 'POST', body: 'x'.repeat(20_000) }))).status, 400);
   assert.equal((await handler(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'report', answers: {}, contact: {}, consent: true }) }))).status, 200);

@@ -74,7 +74,7 @@ export default function ThreadPage() {
     </div>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <Card className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col overflow-hidden p-0">
-      <div aria-live="polite" className="flex-1 space-y-5 overflow-y-auto bg-[linear-gradient(180deg,rgba(247,245,239,0.55),transparent_120px)] p-4 sm:p-6">
+      <div aria-live="polite" className="flex-1 space-y-5 overflow-y-auto bg-[linear-gradient(180deg,rgba(242,236,228,0.55),transparent_120px)] p-4 sm:p-6">
         {loading ? <p role="status" className="text-sm text-black/45">Chargement…</p>
           : messages.length === 0 ? <p className="py-16 text-center text-sm text-black/45">Aucun message. Vous pouvez commencer la discussion.</p>
           : groups.map((group) => <div key={group.day} className="space-y-2">
