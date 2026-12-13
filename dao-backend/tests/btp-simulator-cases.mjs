@@ -35,16 +35,14 @@ export async function btpSimulatorCases(db, test, { as }) {
 
   await test('simulator: unqualified legacy costs remain private after verification; durations remain public', async () => {
     await as('admin', () => rejects(() => admin('verify', { rateId: rate.id, expectedRevision: 2 }), '40001'));
-    await as('admin', () => admin('verify', { rateId: rate.id, expectedRevision: 1, note: 'Vérifié sur la source' }));
+    await as('admin', () => rejects(() => admin('verify', { rateId: rate.id, expectedRevision: 1, note: 'Historique gelé' }), '22023'));
+
     let pub = await asAnon(catalog);
     eq(pub.rates.length, 0);
     eq(pub.sources.length, 0);
     eq(JSON.stringify(pub).includes('created_by'), false);
     const source = (await as('admin', () => admin('list'))).sources.find(s => s.code === 'protunisie-construction-2026');
-    await as('admin', () => admin('record', { rateId: rate.id, expectedRevision: 1, min: 1250000, max: 1550000, sourceId: source.id, sourceLocator: 'Nouvelle lecture du tableau' }));
-    pub = await asAnon(catalog);
-    eq(pub.rates.length, 0);
-    await as('admin', () => admin('verify', { rateId: rate.id, expectedRevision: 2 }));
+    await as('admin', () => rejects(() => admin('record', { rateId: rate.id, expectedRevision: 1, min: 1250000, max: 1550000, sourceId: source.id, sourceLocator: 'Historique gelé' }), '22023'));
     pub = await asAnon(catalog);
     eq(pub.rates.length, 0);
     const duration = (await as('admin', () => admin('list'))).rates.find(r => r.code === 'duration.construction.structure');
@@ -53,13 +51,15 @@ export async function btpSimulatorCases(db, test, { as }) {
     eq(pub.rates.length, 1); eq(pub.rates[0].code, duration.code);
     eq(pub.sources.length, 1); eq(pub.sources[0].code, 'tunisiapromo-construire-2026');
     const listed = (await as('admin', () => admin('list'))).rates.find(r => r.id === rate.id);
-    eq(listed.events.map(e => e.type).join(','), 'imported,verified,revised,verified');
+    eq(listed.events.map(e => e.type).join(','), 'imported');
   });
 
   await test('simulator: reject needs a reason; history and sources are append-only; no delete', async () => {
-    const other = (await as('admin', () => admin('list'))).rates.find(r => r.code === 'cost.renovation.kitchen');
+    const frozen = (await as('admin', () => admin('list'))).rates.find(r => r.code === 'cost.renovation.kitchen');
+    await as('admin', () => rejects(() => admin('reject', { rateId: frozen.id, expectedRevision: 1, note: 'Coût ancien' }), '22023'));
+    const other = (await as('admin', () => admin('list'))).rates.find(r => r.code === 'duration.construction.second_work');
     await as('admin', () => rejects(() => admin('reject', { rateId: other.id, expectedRevision: 1 }), '22023'));
-    await as('admin', () => admin('reject', { rateId: other.id, expectedRevision: 1, note: 'Source jugée insuffisante' }));
+    await as('admin', () => admin('reject', { rateId: other.id, expectedRevision: 1, note: 'Durée jugée insuffisante' }));
     await rejects(() => db.query('update public.btp_sim_rate_revisions set value_min=1'), '23514');
     await rejects(() => db.query('delete from public.btp_sim_sources'), '23514');
     await rejects(() => db.query('delete from public.btp_sim_rates'), '23514');
