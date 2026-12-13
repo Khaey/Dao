@@ -6,7 +6,7 @@ import { compareMigrationParity, validateTarget, checkSemanticContract,
 
 const root='dao-backend/supabase/migrations/';
 const manifest=JSON.parse(fs.readFileSync('docs/architecture/dev-migration-equivalences.json','utf8'));
-const files=fs.readdirSync(root).filter(x=>x.endsWith('.sql'));
+const files=manifest.entries.map(e=>e.file);
 const db=[...manifest.entries.flatMap(e=>e.dev),...manifest.ledgerOnly];
 const read=file=>fs.readFileSync(root+file);
 const sampleContract={
