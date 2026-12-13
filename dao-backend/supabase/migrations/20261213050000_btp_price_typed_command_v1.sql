@@ -155,6 +155,12 @@ begin
   if p_key is null or p_key !~ '^[A-Za-z0-9._:-]{8,100}$' then
     raise exception using errcode='22023',message='invalid idempotency key'; end if;
   v_hash:=dao_private.btp_sha256(jsonb_build_object('action',p_action,'input',p_input));
+  -- Serialize retries with the same (actor, scope, nonce) BEFORE checking
+  -- receipts, including brand-new records that have no item row to lock yet.
+  -- This protects the same canonical writer against concurrent double-clicks;
+  -- no receipt, item or revision is duplicated, and other keys stay independent.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('dao:typed_price:'||actor::text||':'||p_key,0));
   select * into prior from dao_private.btp_price_command_receipts
     where actor_id=actor and scope='typed_price' and idempotency_key=p_key;
   if found then
