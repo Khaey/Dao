@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Badge, Button, Card, Input } from '../ui';
+import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../ui';
 import { useTargets } from './useTargets';
 import { SETTINGS_CATALOG, adminDelegationCommand, fetchAdminDelegations, scopeLabels, settingLabel, type Delegations } from '../../lib/settings';
 
@@ -47,10 +47,14 @@ export default function AdminDelegations({ onStatus }: { onStatus: (m: string) =
           valid_until: new Date(`${grant.until}T23:59:59`).toISOString(), reason: grant.reason }, 'Mandat accordé et historisé.').then(ok => ok && setGrant({ ...grant, keys: [], reason: '' }))}>Accorder le mandat</Button></Card>
 
     <Card><h2 className="font-bold">Mandats actifs ({mandates.length})</h2>{!mandates.length ? <p className="mt-2 text-sm text-black/60">Aucun mandat actif.</p> :
-      <ul className="mt-3 divide-y divide-black/5">{mandates.map(m => <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><div>
-        <p className="font-semibold">{m.staff_label ?? 'Gestionnaire'} · {m.keys.map(settingLabel).join(', ')}</p>
-        <p className="text-xs text-black/50">{m.actions.map(a => actionLabels[a]).join(' + ')} · {m.scopes.map(s => scopeLabels[s]).join(', ')} · jusqu’au {new Date(m.valid_until).toLocaleDateString('fr-FR')} · {m.reason}</p></div>
-        <button type="button" className="min-h-10 rounded-xl px-3 font-semibold text-red-700" onClick={() => { setRevoke({ action: 'revoke_mandate', id: m.id, label: `mandat de ${m.staff_label ?? 'Gestionnaire'}` }); setRevokeReason(''); }}>Révoquer</button></li>)}</ul>}
+      <div className="mt-3"><DataTable label="Mandats actifs" rows={mandates} rowKey={m => m.id} columns={[
+        { id: 'staff', header: 'Gestionnaire', sortValue: m => m.staff_label ?? '', cell: m => <span className="font-semibold">{m.staff_label ?? 'Gestionnaire'}</span> },
+        { id: 'keys', header: 'Fonctions', cell: m => m.keys.map(settingLabel).join(', ') },
+        { id: 'rights', header: 'Droits', hideBelow: 'lg', cell: m => <span className="text-black/65">{m.actions.map(a => actionLabels[a]).join(' + ')} · {m.scopes.map(s => scopeLabels[s]).join(', ')}</span> },
+        { id: 'until', header: 'Fin', hideBelow: 'sm', sortValue: m => m.valid_until, cell: m => <span className="whitespace-nowrap text-black/65">jusqu’au {new Date(m.valid_until).toLocaleDateString('fr-FR')}</span> },
+        { id: 'reason', header: 'Motif', hideBelow: 'md', cell: m => <span className="text-black/65">{m.reason}</span> },
+        { id: 'act', header: <span className="sr-only">Action</span>, align: 'right', cell: m => <button type="button" className="min-h-9 rounded-xl px-3 font-semibold text-red-700" onClick={() => { setRevoke({ action: 'revoke_mandate', id: m.id, label: `mandat de ${m.staff_label ?? 'Gestionnaire'}` }); setRevokeReason(''); }}>Révoquer</button> },
+      ] satisfies DataColumn<(typeof mandates)[number]>[]} /></div>}
       {past.length > 0 && <p className="mt-3 text-xs text-black/45">{past.length} mandat(s) expiré(s) ou révoqué(s) conservé(s) dans l’historique.</p>}</Card>
 
     <Card className="space-y-3"><h2 className="font-bold">Portefeuille de comptes</h2>
@@ -63,9 +67,12 @@ export default function AdminDelegations({ onStatus }: { onStatus: (m: string) =
         <label className="text-sm font-semibold">Motif<Input value={assign.reason} maxLength={500} onChange={e => setAssign({ ...assign, reason: e.target.value })} className="mt-1" /></label></div>
       <Button type="button" disabled={busy || !assign.staff || !assign.account || assign.reason.trim().length < 5}
         onClick={() => void run('assign_account', { staff_user_id: assign.staff, account_user_id: assign.account, reason: assign.reason }, 'Compte ajouté au portefeuille.').then(ok => ok && setAssign({ ...assign, account: '', reason: '' }))}>Ajouter au portefeuille</Button>
-      {data.portfolio.length > 0 && <ul className="divide-y divide-black/5">{data.portfolio.map(p => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-        <span>{p.staff_label ?? 'Gestionnaire'} → <strong>{p.account_label ?? 'Compte'}</strong> <Badge>{new Date(p.created_at).toLocaleDateString('fr-FR')}</Badge></span>
-        <button type="button" className="min-h-10 rounded-xl px-3 font-semibold text-teal" onClick={() => { setRevoke({ action: 'unassign_account', id: p.id, label: `${p.account_label ?? 'compte'} du portefeuille` }); setRevokeReason(''); }}>Retirer</button></li>)}</ul>}</Card>
+      {data.portfolio.length > 0 && <DataTable label="Portefeuille de comptes" rows={data.portfolio} rowKey={p => p.id} columns={[
+        { id: 'staff', header: 'Gestionnaire', sortValue: p => p.staff_label ?? '', cell: p => p.staff_label ?? 'Gestionnaire' },
+        { id: 'account', header: 'Compte', sortValue: p => p.account_label ?? '', cell: p => <strong>{p.account_label ?? 'Compte'}</strong> },
+        { id: 'since', header: 'Depuis', hideBelow: 'sm', sortValue: p => p.created_at, cell: p => <Badge>{new Date(p.created_at).toLocaleDateString('fr-FR')}</Badge> },
+        { id: 'act', header: <span className="sr-only">Action</span>, align: 'right', cell: p => <button type="button" className="min-h-9 rounded-xl px-3 font-semibold text-teal" onClick={() => { setRevoke({ action: 'unassign_account', id: p.id, label: `${p.account_label ?? 'compte'} du portefeuille` }); setRevokeReason(''); }}>Retirer</button> },
+      ] satisfies DataColumn<(typeof data.portfolio)[number]>[]} />}</Card>
 
     {revoke && <Card className="space-y-3 border-red-200"><h2 className="font-bold">Confirmer : retirer {revoke.label}</h2>
       <p className="text-sm text-black/60">Effet immédiat pour les nouvelles actions du Gestionnaire. Les restrictions déjà posées restent visibles dans Exceptions jusqu’à leur échéance.</p>

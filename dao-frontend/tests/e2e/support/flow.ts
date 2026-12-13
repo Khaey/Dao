@@ -106,3 +106,13 @@ export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Déci
     await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
   }
 }
+
+/** Ouvre le dossier d'une revue depuis le tableau « Revues en attente » (panneau latéral). */
+export async function openReview(page: Page, title: string) {
+  const row = page.getByRole('grid', { name: 'Revues en attente' }).getByRole('row').filter({ hasText: title }).first();
+  await expect(row).toBeVisible();
+  const heading = page.getByRole('heading', { name: title, exact: true }).first();
+  // Le panneau reste ouvert quand la ligne suit la personne d'un filtre à l'autre : ne pas le rouvrir.
+  if (!(await heading.isVisible())) await row.click();
+  await expect(heading).toBeVisible();
+}

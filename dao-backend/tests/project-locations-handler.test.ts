@@ -14,7 +14,11 @@ test('location commands: strict shape, lower-cased ids, trimmed names, no rights
     { action: 'move', key: 'loc-key-0002', input: { locationId: L, expectedRevision: 2, parentId: null } });
   assert.deepEqual(normalizeLocationCommand({ action: 'rename_level', idempotencyKey: 'loc-key-0003', projectId: P, depth: 1, label: ' Aile ' })?.input, { projectId: P, depth: 1, label: 'Aile' });
   assert.deepEqual(normalizeLocationCommand({ action: 'assign_items', idempotencyKey: 'loc-key-0004', projectId: P, locationId: null, itemIds: [I] })?.input, { projectId: P, locationId: null, itemIds: [I] });
+  assert.deepEqual(normalizeLocationCommand({ action: 'link', idempotencyKey: 'loc-key-0006', projectId: P, kind: 'technical_reserve', subjectIds: [I], locationId: L.toUpperCase() })?.input,
+    { projectId: P, kind: 'technical_reserve', locationId: L, subjectIds: [I] });
   for (const bad of [
+    { action: 'link', idempotencyKey: 'loc-key-0006', projectId: P, kind: 'invoice', subjectIds: [I], locationId: L },
+    { action: 'link', idempotencyKey: 'loc-key-0006', projectId: P, kind: 'takeoff', subjectIds: [], locationId: L },
     { action: 'create', idempotencyKey: 'loc-key-0001', projectId: P, names: [] },
     { action: 'create', idempotencyKey: 'loc-key-0001', projectId: P, names: ['  '] },
     { action: 'create', idempotencyKey: 'loc-key-0001', projectId: P, names: ['x'], role: 'admin' },
@@ -51,9 +55,14 @@ test('location handler: JWT required, allowlisted RPCs, private no-store respons
   assert.equal((await api(new Request(`https://dao.test/api/projects/locations?location_id=${L}`, { headers: auth }))).status, 200);
   const posted = await api(new Request('https://dao.test/api/projects/locations', { method: 'POST', headers: auth, body: JSON.stringify({ action: 'retire', idempotencyKey: 'loc-key-0005', locationId: L, expectedRevision: 3 }) }));
   assert.equal(posted.status, 200);
+  const links = await api(new Request(`https://dao.test/api/projects/locations?project_id=${P}&links=true&kind=native_activity&under=${L}&limit=50`, { headers: auth }));
+  assert.equal(links.status, 200);
+  assert.equal((await api(new Request(`https://dao.test/api/projects/locations?project_id=${P}&links=true&kind=invoice`, { headers: auth }))).status, 400);
+  const linked = await api(new Request('https://dao.test/api/projects/locations', { method: 'POST', headers: auth, body: JSON.stringify({ action: 'link', idempotencyKey: 'loc-key-0007', projectId: P, kind: 'takeoff', subjectIds: [I], locationId: null }) }));
+  assert.equal(linked.status, 200);
   assert.equal((await api(new Request('https://dao.test/api/projects/locations', { method: 'POST', headers: auth, body: '{"action":"retire"}' }))).status, 400);
   assert.equal((await api(new Request('https://dao.test/api/projects/locations', { method: 'DELETE', headers: auth }))).status, 405);
-  assert.deepEqual(calls.map(c => c.name), ['project_locations_v1', 'project_location_history_v1', 'project_location_command_v1']);
+  assert.deepEqual(calls.map(c => c.name), ['project_locations_v1', 'project_location_history_v1', 'project_location_command_v1', 'project_location_links_v1', 'project_location_link_command_v1']);
   assert.deepEqual(calls[0].args, { p_project_id: P, p_query: { parentId: L, q: 'salle', includeRetired: true } });
   const denied = createProjectLocationsHandler({ rpc: async () => ({ data: null, error: { code: '42501' } }) }, async () => ({ id: 'a' }));
   assert.equal((await denied(new Request(`https://dao.test/api/projects/locations?project_id=${P}`, { headers: auth }))).status, 403);

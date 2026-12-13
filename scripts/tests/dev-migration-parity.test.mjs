@@ -19,13 +19,13 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('132 Git migrations map to audited 144 DEV rows; historical blobs pinned',()=>{
+test('146 Git migrations map to audited 160 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,132);
-  assert.equal(result.devCount,144);
+  assert.equal(result.gitCount,146);
+  assert.equal(result.devCount,160);
   assert.equal(manifest.ledgerOnly.length,3);
-  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,4);
+  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
   const b=manifest.entries.find(e=>e.file.startsWith('20261213030000_'));
   assert.equal(a.dev[0].version,'20261213025923');
@@ -39,6 +39,9 @@ test('132 Git migrations map to audited 144 DEV rows; historical blobs pinned',(
   assert.deepEqual(t3b.dev,[{version:'20261213074538',name:'btp_price_typed_command_v1_20261213050000'}]);
   assert.equal(t3b.provenance,'named-replay:#629');
   const mapped=[
+    ['20261213081000_engineering_mandates_v1.sql','e1c2a1311d76c7894b31b708e6c8ac26dca44268','20261213153229','engineering_mandates_v1_20261213081000','named-replay:#664'],
+    ['20261213082000_engineering_directory_v1.sql','d8d9c37ecac754c77a3c1df984cc947901f4b50d','20261213153235','engineering_directory_v1_20261213082000','named-replay:#664'],
+    ['20261213083000_engineering_scope_read_v1.sql','21ea0641f736f7577a6223b15f51bb499f2f39e7','20261213153240','engineering_scope_read_v1_20261213083000','named-replay:#664'],
     ['20261213060000_simulator_claim_provenance_v1.sql','09f338c392210a60b98dadefd2473d86a1a1ed15','20261213081232','simulator_claim_provenance_v1_20261213060000','named-replay:#629'],
     ['20261213080000_engineering_professional_qualifications.sql','d7a54da5cbbcbe80d532b80e5569aaa5cca90c23','20261213080147','engineering_professional_qualifications_20261213080000','named-replay:#664'],
     ['20261213110000_legacy_ai_lot_scope_guard_v1.sql','d29114e09fdc9ef1007cc3302644e9e9bdf1fc13','20261213081814','legacy_ai_lot_scope_guard_v1_20261213110000','named-replay:#635'],
@@ -46,7 +49,21 @@ test('132 Git migrations map to audited 144 DEV rows; historical blobs pinned',(
     ['20261213160000_project_work_items_bulk_v1.sql','85e39b9839818f670ecdfd12aca41162b453908f','20261213120331','project_work_items_bulk_v1_20261213160000','named-replay:#619'],
     ['20261213161500_project_usage_scale_v1.sql','4f665091f82977cdfd0f9c5a004f596b6affa3a5','20261213093007','project_usage_scale_v1_20261213161500','named-replay:#619'],
     ['20261213170000_private_direct_offers_v1.sql','16c3cb93e450407ff4a27f9599c9e5eeb5e6631b','20261213113327','private_direct_offers_v1_20261213170000','named-replay:#619'],
+    ['20261213055000_btp_public_canonical_projection_v1.sql','a3aa336b4542a44bc8ac03fa1a9b4bbc885be826','20261213135402','btp_public_canonical_projection_v1_20261213055000','named-replay:#629'],
+    ['20261213056000_btp_public_price_review_v1.sql','b877c63624305305a2be60685a6d80b9cc289607','20261213135406','btp_public_price_review_v1_20261213056000','named-replay:#629'],
+    ['20261213090000_btp_sim_legacy_cost_writer_guard.sql','6cd6d25ed97316c26cc12203cafb4f0fa04b860b','20261213142534','btp_sim_legacy_cost_writer_guard_20261213090000','named-replay:#629'],
+    ['20261213150000_schedule_delay_causes_v1.sql','64f850c5cc84f27d77e82c02df44915003a623cb','20261213142857','schedule_delay_causes_v1_20261213150000','named-replay:#619'],
+    ['20261213220000_project_decisions_prices_offers_v1.sql','2ee9d80dc5a48b0c59df356325f03ca50037bd1f','20261213155404','project_decisions_prices_offers_v1_20261213220000','named-replay:#619'],
+    ['20261213200000_project_budget_v1.sql','f2fcaba120bbd808ee6390198c2599a1c675e9a7','20261213140401','project_budget_v1_20261213200000','named-replay:#619'],
+    ['20261213202000_project_today_v1.sql','4f34c6e50c32f98ac8d5b0f092f4e4e2a130aa7d','20261213141319','project_today_v1_20261213202000','named-replay:#619'],
+    ['20261213211000_project_location_links_v1.sql','72cc0591578d4b6010ee67a58d5a2f85205b0fa4','20261213141228','project_location_links_v1_20261213211000','named-replay:#619'],
+    ['20261213140000_lot_scope_change_price_v1.sql','fa6afac787951710141e58d4b64c467ed5dbc708','20261213124626','lot_scope_change_price_v1_20261213140000','named-replay:#619'],
+    ['20261213180000_project_decisions_v1.sql','2c6a0cefa550c0d25e2f71d6cdb41d67c4bc14b2','20261213124714','project_decisions_v1_20261213180000','named-replay:#619'],
   ];
+  const loc=manifest.entries.find(e=>e.file==='20261213201000_project_locations_v1.sql');
+  assert.equal(loc.gitBlob,'f7114ea56703fb129ef7ca5c1175b05a2813836c');
+  assert.deepEqual(loc.dev.map(d=>d.version),['20261213130536','20261213130602','20261213130612']);
+  assert.equal(loc.provenance,'split-replay:#619');
   for (const [file,gitBlob,version,name,provenance] of mapped) {
     const entry=manifest.entries.find(e=>e.file===file);
     assert.ok(entry,file+' unmapped');

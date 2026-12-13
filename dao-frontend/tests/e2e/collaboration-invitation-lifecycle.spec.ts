@@ -49,7 +49,7 @@ test('Invitation révoquée : lien inutilisable, puis nouvelle invitation refus�
   await expect(inboxCard.getByText('À traiter',{exact:true})).toBeVisible();
   await inboxCard.getByRole('button',{name:'Refuser',exact:true}).click();
   await expect(page.getByRole('status')).toContainText('Invitation refusée');
-  await expect(page.getByRole('heading',{name:project.title,exact:true}).locator('xpath=../..').getByText('Refusée',{exact:true})).toBeVisible();
+  await expect(page.getByRole('grid',{name:'Historique des invitations'}).getByRole('row').filter({hasText:project.title}).getByText('Refusée',{exact:true})).toBeVisible();
   await page.goto(newLink);
   await expect(page.getByRole('heading', { name: 'Invitation indisponible' })).toBeVisible();
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&user_id=eq.${e2eArtisan!.id}&select=id`)).toHaveLength(0);

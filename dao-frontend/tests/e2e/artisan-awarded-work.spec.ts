@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openReview } from './support/flow';
 import { adminRows } from './support/collaboration';
 import { recordE2EValue } from './support/state';
 
@@ -20,6 +20,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
   await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();
@@ -46,7 +47,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   // Before the decision the offer is « en cours » and « Soumise ».
   await artisan.goto('/app/artisan/offers');
   await artisan.getByRole('button', { name: /^En cours/ }).click();
-  const pendingCard = artisan.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..');
+  const pendingCard = artisan.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title });
   await expect(pendingCard.getByText('Soumise', { exact: true })).toBeVisible();
 
   await page.goto(`/app/publications/${publicationId}`);
@@ -113,9 +114,9 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   // Offers: the winning version leaves « En cours » and is listed in the results as « Retenue ».
   await artisan.goto('/app/artisan/offers');
   await artisan.getByRole('button', { name: /^En cours/ }).click();
-  await expect(artisan.getByRole('heading', { name: project.title, exact: true })).toHaveCount(0);
+  await expect(artisan.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title })).toHaveCount(0);
   await artisan.getByRole('button', { name: /^Résultats et historique/ }).click();
-  const wonCard = artisan.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..');
+  const wonCard = artisan.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title });
   await expect(wonCard.getByText('Retenue', { exact: true })).toBeVisible();
   await expect(wonCard.getByText('1 lot attribué', { exact: true })).toBeVisible();
   await expect(wonCard.getByText('Soumise', { exact: true })).toHaveCount(0);
@@ -131,7 +132,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await artisan.goto('/app/artisan/offers');
   // The lot is open again: the offer is back « en cours », labelled with the cancelled award.
   await artisan.getByRole('button', { name: /^En cours/ }).click();
-  const cancelledCard = artisan.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../..');
+  const cancelledCard = artisan.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title });
   await expect(cancelledCard.getByText('Attribution annulée', { exact: true })).toBeVisible();
   await expect(cancelledCard.getByText(/lot attribué/)).toHaveCount(0);
   await ac.close();

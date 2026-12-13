@@ -47,6 +47,7 @@ import { createBtpTakeoffHandler } from './btpTakeoffHandler.js';
 import { createProjectWorkItemsHandler } from './projectWorkItemsHandler.js';
 import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
+import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
 import { createOceStatusHandler } from './oceStatusHandler.js';
 import { createHash } from 'node:crypto';
@@ -121,6 +122,12 @@ export function createProjectLocationsApi(request:Request) {
 export function createLotScopeChangesApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createLotScopeChangesHandler(db as any,resolveActor);
+}
+
+/** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */
+export function createScheduleDelaysApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createScheduleDelaysHandler(db as any,resolveActor);
 }
 
 /** #619 C6: read-only consolidated budget (planned, awarded, accepted net changes). JWT-scoped RPC only. */

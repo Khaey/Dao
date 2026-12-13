@@ -11,7 +11,7 @@ type Lot = { request_id: string; title: string; budget_millimes: number | null }
 type View = { viewer_role: 'client' | 'contractor' | 'staff'; eligible_lots: Lot[]; offers: Offer[] };
 const key = () => 'direct-' + crypto.randomUUID();
 
-export function DirectOffersPanel({ projectId }: { projectId: string }) {
+export function DirectOffersPanel({ projectId, onChanged }: { projectId: string; onChanged?: () => void }) {
   const [view, setView] = useState<View | null>(null);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,19 +31,19 @@ export function DirectOffersPanel({ projectId }: { projectId: string }) {
     const result = await supabaseBrowser().rpc('submit_direct_offer_v1', { p_idempotency_key: key(), p_request_id: form.requestId, p_price_millimes: millimes, p_duration_days: Number(form.days), p_inclusions: form.inclusions, p_exclusions: null });
     setBusy(false);
     if (result.error) { setMessage('Offre non envoyée : ' + result.error.message); return; }
-    setMessage('Offre envoyée au Client. Elle reste privée.'); setForm({ requestId: '', tnd: '', days: '30', inclusions: '' }); await load();
+    setMessage('Offre envoyée au Client. Elle reste privée.'); setForm({ requestId: '', tnd: '', days: '30', inclusions: '' }); await load(); onChanged?.();
   }
   async function accept(offer: Offer) {
     setBusy(true); setMessage('');
     const result = await supabaseBrowser().rpc('award_bid_item_atomic', { p_idempotency_key: key(), p_bid_item_id: offer.bid_item_id });
     setBusy(false);
     setMessage(result.error ? 'Acceptation impossible : ' + result.error.message : 'Offre acceptée : le lot est attribué. Aucun contrat ni paiement n\'est créé automatiquement.');
-    await load();
+    await load(); if (!result.error) onChanged?.();
   }
   async function withdraw(offer: Offer) {
     setBusy(true);
     const result = await supabaseBrowser().rpc('withdraw_bid_version', { p_version_id: offer.bid_version_id });
-    setBusy(false); setMessage(result.error ? 'Retrait impossible : ' + result.error.message : 'Offre retirée.'); await load();
+    setBusy(false); setMessage(result.error ? 'Retrait impossible : ' + result.error.message : 'Offre retirée.'); await load(); if (!result.error) onChanged?.();
   }
 
   return (
