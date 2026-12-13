@@ -215,7 +215,18 @@ jobs:
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         working-directory: dao-backend
         run: |
+          # Hosted runners can retain a stray local container binding Inbucket SMTP
+          # (54324), even after a project-scoped stop. Never delete unrelated containers.
           supabase stop --no-backup || true
+          if docker ps --format '{{.Names}}' | grep -Fxq 'supabase_inbucket_dao-backend'; then
+            echo "Stale DAO local Inbucket container: stopping only the named CI container"
+            docker stop supabase_inbucket_dao-backend
+          fi
+          if docker ps --format '{{.Ports}}' | grep -Eq '(^|[ ,])0\\.0\\.0\\.0:54324->'; then
+            echo "::error::Port 54324 is occupied by a container outside the disposable DAO project; refusing blind cleanup"
+            docker ps --format '{{.Names}} {{.Ports}}'
+            exit 1
+          fi
           bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "Fresh Supabase start + migrations + seed" supabase start --exclude studio,edge-runtime,logflare,vector,supavisor,realtime,imgproxy,postgres-meta
       - name: Verify fresh migration ledger and schema contract
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
