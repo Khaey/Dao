@@ -12,6 +12,7 @@ import { primaryAction, secondaryAction, StatusPill } from './projects/_componen
 import { useClientOffers } from '../../components/projects/offer-signals';
 import { readAgreement } from '../../lib/precontract';
 import ReviewInvitation from './_components/ReviewInvitation';
+import DashboardOverview from '../../components/dashboard/DashboardOverview';
 import { AwardedProjects, useAwardedWork } from '../../components/artisan/AwardedWork';
 import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/presentation';
 
@@ -132,16 +133,8 @@ export default function Dashboard() {
     <ReviewInvitation />
   </section>;
 
-  return <section className="space-y-7">
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Tableau de bord · <span className="normal-case tracking-normal">{today}</span></p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {name}</h1>
-        <p className="mt-1.5 text-sm text-black/60"><span data-testid="dashboard-stat-total">{rows.length} chantier{rows.length > 1 ? 's' : ''}</span>{offersReady && <> · {actions ? `${actions} action${actions > 1 ? 's' : ''} vous attend${actions > 1 ? 'ent' : ''}` : 'aucune action en attente'}</>}</p>
-      </div>
-      {newProject}
-    </div>
-
+  const awardedRows = offersReady ? rows.filter(row => awardedLots(row) > 0).map(row => ({ id: row.id, title: row.title || typeLabels[row.project_type] || 'Chantier' })) : [];
+  const todoSection = (
     <section aria-labelledby="todo-title" className="rounded-2xl border border-teal/20 bg-white p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="todo-title" className="text-xl font-bold text-ink">À faire maintenant</h2>{offerSignals.failed && <p role="status" className="text-xs text-red-700">Offres momentanément indisponibles : certaines actions peuvent manquer.</p>}</div>
       {!offersReady ? <div aria-busy="true" className="mt-4 h-20 animate-pulse rounded-xl bg-black/[0.04]"><span className="sr-only">Chargement des actions…</span></div>
@@ -162,6 +155,19 @@ export default function Dashboard() {
         </li>)}</ul>
       </div>}
     </section>
+  );
+
+  return <section className="space-y-7">
+    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="min-w-0">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Tableau de bord · <span className="normal-case tracking-normal">{today}</span></p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {name}</h1>
+        <p className="mt-1.5 text-sm text-black/60"><span data-testid="dashboard-stat-total">{rows.length} chantier{rows.length > 1 ? 's' : ''}</span>{offersReady && <> · {actions ? `${actions} action${actions > 1 ? 's' : ''} vous attend${actions > 1 ? 'ent' : ''}` : 'aucune action en attente'}</>}</p>
+      </div>
+      {newProject}
+    </div>
+
+    {awardedRows.length > 0 ? <DashboardOverview projects={awardedRows} aside={todoSection} /> : todoSection}
 
     <ReviewInvitation />
 
