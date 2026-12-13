@@ -60,6 +60,17 @@ test('unexpected row or name changed, even for historical remap, is forbidden',(
   assert.equal(y.pass,false);
   assert.ok(y.missing.length && y.unexpected.length);
 });
+test('two distinct SQL filenames with the same Supabase version are rejected before deployment',()=>{
+  const collision='20261213070000_other_workstream.sql';
+  const original='20261213070000_existing_workstream.sql';
+  // Use fresh filenames to exercise the parser before either is approved.
+  assert.throws(()=>compareMigrationParity([...files,original,collision],db,manifest,read),
+    /Duplicate Git migration version/);
+  const unique='20261213080000_other_workstream.sql';
+  const verdict=compareMigrationParity([...files,original,unique],db,manifest,read);
+  assert.deepEqual(verdict.unapprovedGit,[original,unique]);
+  assert.equal(verdict.pass,false);
+});
 test('unknown Git file and historical Git SQL mutation fail closed',()=>{
   const x=compareMigrationParity([...files,'20261214000000_new_writer.sql'],db,manifest,read);
   assert.deepEqual(x.unapprovedGit,['20261214000000_new_writer.sql']);
