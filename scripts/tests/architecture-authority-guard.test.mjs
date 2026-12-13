@@ -19,6 +19,15 @@ test('existing migration history is treated as legacy, not rewritten',()=>{
   const report=inspectArchitecture(map,files,baseline,read);
   assert.deepEqual(report.violations,[]);
 });
+test('ARCH-01 blocks identical Supabase migration versions across different workstreams',()=>{
+  const a='20261213070000_t5_public_projection.sql';
+  const b='20261213070000_legacy_ai_guard.sql';
+  const report=inspectArchitecture(map,[...files,a,b],baseline,()=>'' );
+  assert.ok(report.violations.some(v=>v.reason==='duplicate Supabase migration version'
+    && v.file===b && v.other===a));
+  const repaired=inspectArchitecture(map,[...files,a,'20261213110000_legacy_ai_guard.sql'],baseline,()=>'' );
+  assert.equal(repaired.violations.some(v=>v.reason==='duplicate Supabase migration version'),false);
+});
 test('unapproved new table for tariff writer fails',()=>{
   const file='20261214010000_another_price_engine.sql';
   const sql='create table public.btp_price_parallel_engine(id uuid);';
