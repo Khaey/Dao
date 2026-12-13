@@ -519,6 +519,47 @@ await test('#599 villa, bathroom and leak against published V2 seed', async () =
 });
 await btpAdminCases(db,test,{as});
 await btpEstimateCases(db,test,{U,P,Q,gov,as});
+await test('#629 typed tariff identities preserve work FK and reject incompatible parent/values', async () => {
+ await db.exec('begin');
+ try {
+  const reject = async (query, params, code) => {
+   await db.exec('savepoint invalid_tariff');
+   try { await db.query(query, params); throw Error('Expected tariff constraint rejection'); }
+   catch (error) { if (error.code !== code) throw error; }
+   finally { await db.exec('rollback to savepoint invalid_tariff'); await db.exec('release savepoint invalid_tariff'); }
+  };
+  const work = (await db.query("select id from public.btp_price_items where tariff_type='work_unit' limit 1")).rows[0];
+  await reject('update public.btp_price_items set work_id=null where id=$1', [work.id], '23514');
+  const create = `insert into public.btp_price_items
+   (price_kind,source_id,status,current_revision,created_by,tariff_type,project_kind,building_usage,scope_code,variant,basis,surface_definition,inclusion_relation,parent_id,parent_type)
+   select 'observed',s.id,'pending',1,u.id,$1,$2,'house',$3,$4,$5,$6,$7,$8,$9
+   from public.btp_price_sources s cross join auth.users u limit 1 returning id`;
+  const benchmark = (await db.query(create, ['project_benchmark','construction','house','standard','m2','habitable',null,null,null])).rows[0].id;
+  await reject(create, ['project_benchmark','construction','house','standard','m2','habitable',null,null,null], '23505');
+  await reject(create, ['project_benchmark','construction','house','standard','m2',null,null,null,null], '23514');
+  await reject(create, ['breakdown_share','construction','structure','all','share_bp','habitable','inside_base',work.id,'project_benchmark'], '23514');
+  const share = (await db.query(create, ['breakdown_share','construction','structure','all','share_bp','habitable','inside_base',benchmark,'project_benchmark'])).rows[0].id;
+  await reject(create, ['breakdown_share','construction','structure','standard','share_bp','habitable','inside_base',benchmark,'project_benchmark'], '23505');
+  await reject('update public.btp_price_items set status=$2 where id=$1', [benchmark,'retired'], '23514');
+  await reject('update public.btp_price_items set variant=$2 where id=$1', [share,'premium'], '23514');
+  await reject('update public.btp_price_items set project_kind=$2 where id=$1', [share,'renovation'], '23514');
+  await reject('update public.btp_price_items set surface_definition=$2 where id=$1', [share,'constructed'], '23514');
+  await reject('update public.btp_price_items set tariff_type=$2 where id=$1', [benchmark,'allowance'], '23514');
+  await reject('update public.btp_price_items set variant=$2 where id=$1', [benchmark,'premium'], '23514');
+  // A retired child may precede parent retirement, but cannot be reactivated
+  // against the retired parent (no resurrection of an obsolete benchmark).
+  await db.query('update public.btp_price_items set status=$2 where id=$1', [share,'retired']);
+  await db.query('update public.btp_price_items set status=$2 where id=$1', [benchmark,'retired']);
+  await reject('update public.btp_price_items set status=$2 where id=$1', [share,'pending'], '23514');
+  const revision = `insert into public.btp_price_item_revisions
+   (item_id,revision,tariff_type,amount_min_minor,amount_max_minor,currency,tax_basis,observed_on,valid_from,source_locator,recorded_by,share_min_bp,share_max_bp)
+   select $1,$8,'breakdown_share',$2,$3,$4,$5,current_date,current_date,'fixture-local',u.id,$6,$7 from auth.users u limit 1`;
+  await reject(revision, [share,4500,4500,'TND','TTC',4500,4500,1], '23514');
+  await reject(revision, [share,null,null,null,null,null,4500,1], '23514');
+  await db.query(revision, [share,null,null,null,null,4500,4500,1]);
+  await reject(revision, [work.id,null,null,null,null,4500,4500,2], '23503');
+ } finally { await db.exec('rollback'); }
+});
 await projectWorkItemsCases(db,test,{U,gov,as});
 await lotScopeChangesCases(db,test,{U,as});
 await btpSimulatorCases(db,test,{as});
