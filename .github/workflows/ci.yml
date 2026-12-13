@@ -64,7 +64,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: dao-frontend/package-lock.json
+          cache-dependency-path: |
+            dao-backend/package-lock.json
+            dao-frontend/package-lock.json
       - name: Initialize frontend build timing summary
         run: |
           {
@@ -184,7 +186,18 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: dao-frontend/package-lock.json
+          cache-dependency-path: |
+            dao-backend/package-lock.json
+            dao-frontend/package-lock.json
+      - name: Restore disposable Next.js E2E build cache
+        if: steps.ci_scope.outputs.mode == 'full'
+        uses: actions/cache@v4
+        with:
+          path: dao-frontend/.next/cache
+          # Never share this cache with the DEV-configured build.
+          key: dao-next-e2e-v1-${{ runner.os }}-${{ hashFiles('dao-frontend/package-lock.json', 'dao-backend/package-lock.json', 'dao-backend/supabase/config.toml') }}-${{ hashFiles('dao-frontend/**', 'dao-backend/src/**') }}
+          restore-keys: |
+            dao-next-e2e-v1-${{ runner.os }}-${{ hashFiles('dao-frontend/package-lock.json', 'dao-backend/package-lock.json', 'dao-backend/supabase/config.toml') }}-
       - name: Preflight professional fixtures (mocked HTTP, no DEV writes)
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         run: node --test scripts/tests/professional-catalog-preflight.test.mjs
