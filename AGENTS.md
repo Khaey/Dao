@@ -1,5 +1,16 @@
 # D.A.O — instructions for every Work/Codex session
 
+## Règle permanente du propriétaire — livraison rapide, contrôles proportionnés (13/12/2026)
+
+Applicable à **tous les agents actuels et futurs**, y compris les agents de revue et de coordination. Référence : [#631](https://github.com/Khaey/Dao/issues/631#issuecomment-7666901168).
+
+- Un owner par chantier ; terminer et intégrer les PR existantes avant d'ouvrir des chantiers non nécessaires. Avancer sans nouveau GO pour les étapes déjà autorisées.
+- Documentation, libellés, CSS et UX à faible risque : tests ciblés et validation automatisée ; pas d'audit général ni de visa manuel supplémentaire sauf règle obligatoire ou risque démontré.
+- Logique métier : tests de régression pertinents. SQL, migrations, JWT/RLS, droits, sécurité, prix, intégrité des données, moteurs d'autorité et CI/OPS : revue indépendante ciblée et contrôles renforcés sur les changements sensibles.
+- Réutiliser les preuves valides pour le même SHA et les mêmes entrées ; regrouper les revues et recettes DEV compatibles, paralléliser les tâches indépendantes, éviter le polling et les campagnes redondantes. Ne jamais présenter un déploiement ignoré ni un test incomplet comme PASS.
+- Les trois checks obligatoires et les protections du ruleset restent en vigueur. BIS 1 est seul responsable des optimisations de CI ; mesurer les gains et ne modifier aucune garantie sans décision explicite. La parité Git ↔ Supabase et la recette liée au SHA réellement activé restent nécessaires. Le regroupement des recettes ne dispense pas des preuves obligatoires.
+- Un seul checkpoint utile par jalon ; remonter uniquement la livraison, le blocage démontré ou l'arbitrage indispensable. Un commentaire GitHub ne démarre pas une session arrêtée.
+
 ## ENVIRONNEMENTS REELS ET REDACTION DES BILANS (05 novembre 2026)
 
 **Decision du proprietaire — applicable a TOUS les agents, nouveaux comme existants.**
