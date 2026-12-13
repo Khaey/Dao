@@ -52,10 +52,16 @@ test('project location links: takeoff, journal and activity subjects, subtree fi
   assert.ifError(activity.error); const activityId = activity.data.id as string;
   const event = await contractor.db.rpc('record_native_activity_event_v1', { p_award_item_id: awardItem.data!.id, p_native_activity_id: activityId, p_event_kind: 'progress', p_status: 'in_progress', p_percent: 30, p_work_date: null, p_title: null, p_target_date: null, p_note: 'Début', p_quote_line_id: null, p_executed_quantity_milli: null, p_quantity_unit: null, p_document_ids: [], p_idempotency_key: randomUUID() });
   assert.ifError(event.error); const eventId = event.data.id as string;
-  const catalog = await admin.from('btp_catalog_versions').select('id').eq('country_code', 'TN').eq('status', 'published').single(); assert.ifError(catalog.error);
-  const templ = await admin.from('btp_measurement_templates').select('id,work_id').eq('catalog_version_id', catalog.data!.id).eq('active', true).limit(1).single(); assert.ifError(templ.error);
-  const takeoff = await admin.from('btp_takeoffs').insert({ project_id: projectId, catalog_version_id: catalog.data!.id, work_id: templ.data!.work_id, template_id: templ.data!.id, scope_key: 'zone-a', label: 'Métré zone A', created_by: owner.id }).select('id').single(); assert.ifError(takeoff.error);
-  const takeoffId = takeoff.data!.id as string;
+  // Métré privé : créé par le Client sur un second lot, non attribué (le prévisionnel d'un lot attribué est gelé).
+  const catalog = await admin.from('btp_catalog_versions').select('id').eq('country_code', 'TN').eq('status', 'published').order('effective_from', { ascending: false }).limit(1).single(); assert.ifError(catalog.error);
+  const work = await admin.from('btp_works').select('id').eq('catalog_version_id', catalog.data!.id).eq('code', 'btp_work_terrace').single(); assert.ifError(work.error);
+  const draftLot = await admin.from('project_requests').insert({ project_id: projectId }).select('id').single(); assert.ifError(draftLot.error);
+  const workItem = await admin.from('project_work_items').insert({ project_id: projectId, request_id: draftLot.data!.id, catalog_version_id: catalog.data!.id, work_id: work.data!.id, work_code: 'btp_work_terrace', label: 'Terrasse', unit_code: 'm2', origin: 'manual', created_by: owner.id }).select('id').single(); assert.ifError(workItem.error);
+  const source = { kind: 'manual', reference: 'Mesure intégration confirmée' };
+  const takeoff = await owner.db.rpc('btp_takeoff_command_v1', { p_action: 'calculate', p_input: { projectId, workId: work.data!.id, workItemId: workItem.data!.id, scopeKey: 'zone-a', label: 'Métré zone A', canonicalInputs: { length_m: { value: '10', unit: 'm', source, original: { value: '10', unit: 'm' } } } }, p_idempotency_key: 'l619s3-takeoff-1' });
+  assert.ifError(takeoff.error);
+  const takeoffId = takeoff.data.id as string;
+  const takeoffBefore = (await admin.from('btp_takeoffs').select('scope_key,status,current_revision').eq('id', takeoffId).single()).data!;
 
   // Arbre (S1) : Campus › Bâtiment A › RDC, et Bâtiment B à part.
   const create = async (parentId: string | null, names: string[], key: string) => {
@@ -112,5 +118,6 @@ test('project location links: takeoff, journal and activity subjects, subtree fi
   assert.ifError(history.error); assert.equal(history.data!.length, 4);
   assert.equal(history.data![3].location_id, null); assert.equal(history.data![3].previous_location_id, rdc);
   assert.ok((await admin.from('project_location_link_events').delete().eq('subject_id', activityId)).error, 'history is append-only');
-  const kept = await admin.from('btp_takeoffs').select('scope_key,status').eq('id', takeoffId).single(); assert.equal(kept.data!.scope_key, 'zone-a'); assert.equal(kept.data!.status, 'draft');
+  const kept = (await admin.from('btp_takeoffs').select('scope_key,status,current_revision').eq('id', takeoffId).single()).data!;
+  assert.deepEqual(kept, takeoffBefore, 'linking a takeoff never changes its scope_key, status or revision');
 });
