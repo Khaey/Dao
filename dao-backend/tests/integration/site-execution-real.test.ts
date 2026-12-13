@@ -295,6 +295,53 @@ test('site execution: real JWT, awarded-lot isolation, evidence and immutable hi
     p_status: 'planned', p_note: null, p_idempotency_key: randomUUID(),
   }, '23514');
 
+  // #619 C5 — causes de retard : jalon et activité reportés, liste fermée, parties au lot seules, historique append-only.
+  const delayMs = await contractor.db.rpc('create_site_milestone', {
+    p_award_item_id: awardItem.data!.id, p_title: 'Livraison matériaux', p_target_date: '2027-02-01',
+    p_status: 'planned', p_note: null, p_idempotency_key: randomUUID(),
+  });
+  assert.ifError(delayMs.error);
+  assert.ifError((await contractor.db.rpc('update_site_milestone', {
+    p_milestone_key: delayMs.data.milestone_key, p_target_date: '2027-02-15', p_status: 'planned', p_note: 'Report fournisseur', p_idempotency_key: randomUUID(),
+  })).error);
+  const msEvents = await admin.from('site_log_events').select('id,target_date').eq('milestone_key', delayMs.data.milestone_key).order('created_at');
+  assert.ifError(msEvents.error); assert.equal(msEvents.data!.length, 2);
+  const delayEventId = msEvents.data![1].id as string;
+  const delayCmd = (db: any, input: Record<string, unknown>, key: string = randomUUID()) => db.rpc('schedule_delay_cause_command_v1', { p_input: input, p_idempotency_key: key });
+  const delayRead = (db: any) => db.rpc('schedule_delays_v1', { p_project_id: project.data!.id });
+  const firstRead = await delayRead(owner.db); assert.ifError(firstRead.error);
+  const found = firstRead.data.items.find((i: any) => i.subjectId === delayEventId);
+  assert.ok(found); assert.equal(found.daysLate, 14); assert.equal(found.cause, null); assert.equal(found.canRecord, true);
+  for (const actor of [otherClient, competitor, invited, unassignedStaff]) assert.equal((await delayRead(actor.db)).error?.code, '42501');
+  const staffDelays = await delayRead(staff.db); assert.ifError(staffDelays.error);
+  assert.equal(staffDelays.data.items.find((i: any) => i.subjectId === delayEventId).canRecord, false);
+  for (const actor of [otherClient, competitor, staff, unassignedStaff]) assert.equal((await delayCmd(actor.db, { subjectKind: 'milestone_event', subjectId: delayEventId, cause: 'weather' })).error?.code, '42501');
+  for (const bad of [{ cause: 'moon' }, { cause: 'other' }, { cause: 'weather', price: 1 }]) assert.equal((await delayCmd(contractor.db, { subjectKind: 'milestone_event', subjectId: delayEventId, ...bad })).error?.code, '22023');
+  assert.equal((await delayCmd(contractor.db, { subjectKind: 'milestone_event', subjectId: msEvents.data![0].id, cause: 'weather' })).error?.hint, 'schedule_not_a_delay');
+  const cause1 = await delayCmd(contractor.db, { subjectKind: 'milestone_event', subjectId: delayEventId, cause: 'materials_supply', comment: 'Retard du fournisseur' }, 'c5-cause-key-0001');
+  assert.ifError(cause1.error);
+  assert.deepEqual((await delayCmd(contractor.db, { subjectKind: 'milestone_event', subjectId: delayEventId, cause: 'materials_supply', comment: 'Retard du fournisseur' }, 'c5-cause-key-0001')).data.causeId, cause1.data.causeId);
+  assert.ifError((await delayCmd(owner.db, { subjectKind: 'milestone_event', subjectId: delayEventId, cause: 'weather', comment: 'Pluies' })).error);
+  const afterCause = (await delayRead(contractor.db)).data.items.find((i: any) => i.subjectId === delayEventId);
+  assert.equal(afterCause.cause, 'weather'); assert.equal(afterCause.causeRole, 'client'); assert.equal(afterCause.history.length, 2);
+  assert.ok((await admin.from('schedule_delay_causes').update({ cause: 'other' }).eq('award_item_id', awardItem.data!.id)).error);
+  assert.ok((await admin.from('schedule_delay_causes').delete().eq('award_item_id', awardItem.data!.id)).error);
+  assert.ok((await otherClient.db.from('schedule_delay_causes').select('id')).error);
+  // Activité replanifiée : deux révisions successives, la seconde recule la fin planifiée.
+  const baseRev = await admin.from('native_execution_activity_revisions').select('*').eq('activity_id', activityCreated.data.id).order('revision', { ascending: false }).limit(1).single();
+  assert.ifError(baseRev.error);
+  const revRows: string[] = [];
+  for (const [n, end] of [[90, '2027-01-10'], [91, '2027-01-20']] as const) {
+    const { id: _id, created_at: _c, ...rest } = baseRev.data as any;
+    const inserted = await admin.from('native_execution_activity_revisions').insert({ ...rest, revision: n, planned_end: end, planned_start: '2027-01-01', active: true }).select('id').single();
+    assert.ifError(inserted.error); revRows.push(inserted.data!.id);
+  }
+  const actDelay = (await delayRead(owner.db)).data.items.find((i: any) => i.subjectId === revRows[1]);
+  assert.ok(actDelay); assert.equal(actDelay.subjectKind, 'activity_revision'); assert.equal(actDelay.daysLate, 10);
+  assert.ifError((await delayCmd(contractor.db, { subjectKind: 'activity_revision', subjectId: revRows[1], cause: 'previous_trade' })).error);
+  assert.equal((await delayCmd(contractor.db, { subjectKind: 'activity_revision', subjectId: revRows[0], cause: 'weather' })).error?.hint, 'schedule_not_a_delay');
+  const summary = (await delayRead(owner.db)).data.summary; assert.ok(summary.some((r: any) => r.cause === 'previous_trade'));
+
   const observation = await owner.db.rpc('record_site_observation', {
     p_event_id: progress.data.id, p_outcome: 'disputed', p_reason: 'Photo complémentaire demandée', p_idempotency_key: randomUUID(),
   });
