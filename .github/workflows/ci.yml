@@ -173,7 +173,7 @@ jobs:
           fi
           mode="$(sed -n 's/^mode=//p' "$GITHUB_OUTPUT" | tail -n 1)"
           case "$mode" in
-            full) echo 'shards=[{"project":"desktop","shard":1,"canonical":true},{"project":"desktop","shard":2,"canonical":false},{"project":"mobile","shard":1,"canonical":false},{"project":"mobile","shard":2,"canonical":false}]' >> "$GITHUB_OUTPUT" ;;
+            full) echo 'shards=[{"project":"desktop","shard":1,"canonical":false},{"project":"desktop","shard":2,"canonical":false},{"project":"mobile","shard":1,"canonical":false},{"project":"mobile","shard":2,"canonical":true}]' >> "$GITHUB_OUTPUT" ;;
             sql_cleanup|docs|cosmetic) echo 'shards=[{"project":"desktop","shard":1,"canonical":true}]' >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::Unexpected E2E classification"; exit 1 ;;
           esac
@@ -256,20 +256,7 @@ jobs:
       - name: Stop any previous local stack and start from a fresh database
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         working-directory: dao-backend
-        run: |
-          # Hosted runners can retain a stray local container binding Inbucket SMTP
-          # (54324), even after a project-scoped stop. Never delete unrelated containers.
-          supabase stop --no-backup || true
-          if docker ps --format '{{.Names}}' | grep -Fxq 'supabase_inbucket_dao-backend'; then
-            echo "Stale DAO local Inbucket container: stopping only the named CI container"
-            docker stop supabase_inbucket_dao-backend
-          fi
-          if docker ps --format '{{.Ports}}' | grep -Eq '(^|[ ,])0\\.0\\.0\\.0:54324->'; then
-            echo "::error::Port 54324 is occupied by a container outside the disposable DAO project; refusing blind cleanup"
-            docker ps --format '{{.Names}} {{.Ports}}'
-            exit 1
-          fi
-          bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "Fresh Supabase start + migrations + seed" supabase start --exclude studio,edge-runtime,logflare,vector,supavisor,realtime,imgproxy,postgres-meta
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "Fresh Supabase start + migrations + seed" bash "$GITHUB_WORKSPACE/.github/scripts/start-disposable-supabase.sh"
       - name: Verify fresh migration ledger and schema contract
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         working-directory: dao-backend
@@ -668,7 +655,7 @@ jobs:
             done
 
             for step_name in "Install pinned Supabase CLI" "Build E2E frontend and install Playwright browser in parallel"; do
-              step_times="$(printf '%s' "$jobs_data" | jq -r --arg job "FULL E2E / desktop 1/2" --arg name "$step_name" '.jobs[] | select(.name == $job) | .steps[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
+              step_times="$(printf '%s' "$jobs_data" | jq -r --arg job "FULL E2E / mobile 2/2" --arg name "$step_name" '.jobs[] | select(.name == $job) | .steps[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
               [ -n "$step_times" ] || continue
               IFS=$'\t' read -r step_started_at step_completed_at <<< "$step_times"
               [ -n "$step_started_at" ] && [ -n "$step_completed_at" ] || continue
