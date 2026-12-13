@@ -149,6 +149,11 @@ test('collaboration: real Auth/JWT, atomic confirmation and RLS/Storage boundari
     await denied(member.db,'update_project_member',{p_member_id:membership.data!.id,p_revoke:false,p_can_view_private_details:true},'42501');
   });
   const privateDetails=await command(pro.db,'upsert_project_private_details',{p_project_id:project.id,p_exact_address:'Fixture privée',p_access_instructions:null,p_contact_phone:null,p_contact_email:null});
+  await t.test('#617 private project contact accepts international E.164 phones and rejects other formats',async()=> {
+    const international=await command(pro.db,'upsert_project_private_details',{p_project_id:project.id,p_exact_address:'Fixture privée',p_access_instructions:null,p_contact_phone:'+33612345678',p_contact_email:null});
+    assert.equal(international.contact_phone,'+33612345678');
+    await denied(pro.db,'upsert_project_private_details',{p_project_id:project.id,p_exact_address:'Fixture privée',p_access_instructions:null,p_contact_phone:'0612345678',p_contact_email:null},'23514');
+  });
   await t.test('private details require explicit client permission',async()=> {
     const hidden=await member.db.from('project_private_details').select('id').eq('id',privateDetails.id);assert.ifError(hidden.error);assert.equal(hidden.data!.length,0);
     await command(owner.db,'update_project_member',{p_member_id:membership.data!.id,p_revoke:false,p_can_view_private_details:true});

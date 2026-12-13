@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 4;
+export const SETTINGS_CATALOG_VERSION = 5;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -127,6 +127,13 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis' }),
+  // #620: engine of the BTP assistant (#543). Owner decision 12/12/2026: cheapest model by default.
+  // 'rules' = deterministic engine only. A model is used only when an Anthropic key is stored in the
+  // server vault (Intégrations & API); otherwise, and on any error, the assistant silently falls back to rules.
+  value({ key: 'assistant.ai_model', type: { kind: 'enum', values: ['rules', 'claude-haiku-5-5', 'claude-sonnet-5-5'] },
+    default: 'claude-haiku-5-5', workspaces: ['staff'], effect: 'live', sensitivity: 'sensitive', implemented: true,
+    enforcedBy: ['assistant_ai_runtime_v1', 'ProjectAssistantService'], label: 'Moteur de l’assistant BTP',
+    help: 'L’IA repère seulement les éléments du référentiel cités dans la description ; le moteur à règles construit la proposition. Sans clé Anthropic dans Intégrations & API, ou en cas d’erreur, le moteur à règles est utilisé.' }),
   { key: 'catalog.trades.active', family: 'catalog', type: { kind: 'boolean' }, default: true, scopes: ['global'],
     workspaces: ['staff'], delegable: false, effect: 'prospective', sensitivity: 'sensitive', requires: [], conditions: [],
     source: 'public.trades.active', implemented: true, enforcedBy: ['trades'], label: 'Métiers actifs' },

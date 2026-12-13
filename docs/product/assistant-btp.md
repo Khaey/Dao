@@ -83,3 +83,18 @@ par les tests unitaires. Un catalogue absent ou non conforme donne une erreur 50
 `project_assistant_scope_links` relie chaque lot / sous-lot officiel créé aux éléments du référentiel
 (provider, version, id, code, unité, pertinence). Les phases « métrés vérifiables » et « estimation »
 s'appuieront sur ces liens ; aucune valeur chiffrée n'y est stockée.
+
+## IA facultative (#620)
+
+- Réglage Admin **« Moteur de l’assistant BTP »** (`assistant.ai_model`, Paramètres → Règles & délais) :
+  moteur à règles seul, Claude Haiku 5.5 (défaut) ou Claude Sonnet 5.5.
+- Mise en service : Paramètres → Intégrations & API → « Intelligence artificielle » → créer une connexion
+  « Anthropic Claude » (TN, sandbox) puis enregistrer la clé API. Suspendre la connexion ou choisir
+  « Moteur à règles » coupe l’IA immédiatement.
+- L’IA reçoit la description (e-mails, téléphones et liens retirés) et la liste des éléments publiés
+  (id, type, libellé, parent, mots-clés). Elle renvoie seulement `projectType` et des `mentions`
+  (`id`, `include`/`exclude`, `tentative`). Tout id inconnu est ignoré ; le moteur à règles construit la
+  proposition. Aucun prix, quantité, durée, conformité ni commande.
+- Appel à l’analyse, à une réponse du Client et à « Actualiser » ; une case cochée ou une correction
+  courte réutilisent le repérage précédent. Toute erreur ramène aux règles sans message au Client.
+

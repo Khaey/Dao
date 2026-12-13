@@ -1,8 +1,11 @@
 import type { ProjectKind, ReferentialItem, ReferentialSnapshot, Relevance } from './referential/contract.js';
 import { buildKeywordIndex, detectGovernorate, detectProjectKind, extractFacts, findMentions, proposalTitle, usefulQuestion, type Fact } from './understanding.js';
 import { clauses, fold, tokens } from './text.js';
+import type { AiStatus, AiUnderstanding } from './ai.js';
 
 export const ASSISTANT_ENGINE = { mode: 'rules' as const, version: 'assistant-rules-2' };
+/** `llm_validated` : l'IA a repéré des éléments, filtrés par le référentiel puis traités par les règles (#620). */
+export type EngineInfo = { mode: 'rules' | 'llm_validated'; version: string; model?: string; aiStatus?: AiStatus };
 
 export type Decision = { id: string; action: 'add' | 'remove' };
 export type ItemOrigin = 'usual' | 'mentioned' | 'related' | 'client' | 'structure';
@@ -29,7 +32,9 @@ export type Proposal = {
   detectedGovernorate: string | null;
   lastCommand: LastCommand | null; limitations: string[];
   referential: { provider: string; catalogVersion: string; completeness: ReferentialSnapshot['completeness']; contractVersion: string };
-  engine: typeof ASSISTANT_ENGINE;
+  engine: EngineInfo;
+  /** Repérage IA conservé pour les corrections suivantes ; recalculé quand la description change. */
+  ai?: AiUnderstanding | null;
 };
 
 const LIMITATIONS = [
@@ -69,12 +74,18 @@ const BATHROOM_RENOVATION_CODES = new Set([
 const BATHROOM_ROOM_WORDS = new Set(['salle de bain', 'salle d eau', 'sdb']);
 
 /** Calcule la proposition complète à partir de l'état ; déterministe et sans invention. */
-export function buildProposal(snapshot: ReferentialSnapshot, state: AssistantState, lastCommand: LastCommand | null = null): Proposal {
+export function buildProposal(snapshot: ReferentialSnapshot, state: AssistantState, lastCommand: LastCommand | null = null,
+  ai: AiUnderstanding | null = null, aiStatus: AiStatus = 'rules_selected'): Proposal {
   const items = snapshot.items.filter(item => item.status === 'published');
   const { byId, ancestors, descendants } = family(items);
   const kind = state.projectType;
   const index = buildKeywordIndex(items);
   const mentions = findMentions(state.description, index);
+  // Repérage IA : seuls des ids publiés passent ; les mêmes règles s'appliquent (une exclusion l'emporte).
+  for (const mention of ai?.mentions ?? []) {
+    const item = byId.get(mention.id);
+    if (item) mentions.push({ ids: [item.id], negative: mention.negative, tentative: mention.tentative, phrase: item.label });
+  }
   const repairRequest = kind === 'other' && /\b(repar\w*|depann\w*|fuite)\b/.test(fold(state.description));
   const bathroomScope = kind === 'renovation' && mentions.some(mention =>
     !mention.negative && BATHROOM_ROOM_WORDS.has(fold(mention.phrase)));
@@ -188,7 +199,8 @@ export function buildProposal(snapshot: ReferentialSnapshot, state: AssistantSta
       ? [...LIMITATIONS, 'Le référentiel utilisé est provisoire (données de démonstration) en attendant le référentiel BTP officiel.']
       : snapshot.completeness === 'partial' ? [...LIMITATIONS, 'Le référentiel BTP est encore incomplet : certains travaux peuvent manquer, ajoutez-les avec les professionnels.'] : LIMITATIONS,
     referential: { provider: snapshot.provider, catalogVersion: snapshot.catalogVersion, completeness: snapshot.completeness, contractVersion: snapshot.contractVersion },
-    engine: ASSISTANT_ENGINE,
+    engine: ai ? { ...ASSISTANT_ENGINE, mode: 'llm_validated', model: ai.model, aiStatus } : { ...ASSISTANT_ENGINE, aiStatus },
+    ai,
   };
 }
 

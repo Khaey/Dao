@@ -46,10 +46,11 @@ test('Mon espace affiche le profil, permet de se déconnecter et de récupérer 
   await page.goto('/app/profile');
 
   const displayName = `Client E2E ${testInfo.project.name}-${testInfo.workerIndex}`;
-  const phone = testInfo.project.name === 'desktop' ? '+21620000001' : '+21620000002';
+  // #617 : +216 sur desktop, numéro international (diaspora) sur mobile.
+  const phone = testInfo.project.name === 'desktop' ? '+21620000001' : '+33612345678';
   await page.getByRole('button', { name: 'Modifier le profil' }).click({ force: true });
   await page.getByLabel('Nom affiché').fill(displayName);
-  await page.getByLabel('Téléphone tunisien').fill(phone);
+  await page.getByLabel('Téléphone', { exact: true }).fill(phone);
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('status')).toContainText('Profil mis à jour.');
   await page.reload();

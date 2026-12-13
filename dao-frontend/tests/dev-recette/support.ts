@@ -15,6 +15,11 @@ export const test = base.extend<RecetteFixtures>({
     const contexts: Awaited<ReturnType<typeof browser.newContext>>[] = [];
     const u = testInfo.project.use;
     await use(async (role: Role) => {
+      // COPILOT 5 #605: attester les comptes de test réellement utilisés,
+      // sans publier leur adresse ni leurs sessions Playwright.
+      if (!testInfo.annotations.some(note => note.type === "dao.role" && note.description === role)) {
+        testInfo.annotations.push({ type: "dao.role", description: role });
+      }
       if (!hasSession(role)) {
         throw new Error(
           `${ROLES[role].label} indisponible : secret DAO_RECETTE_${ROLES[role].key}_EMAIL manquant ou connexion échouée (voir l'étape de connexion)`,

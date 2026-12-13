@@ -7,7 +7,7 @@ import AdminDelegations from './AdminDelegations';
 import AdminIntegrations from './AdminIntegrations';
 import {
   SETTINGS_CATALOG, adminSettingCommand, fetchAdminHistory, fetchAdminOverview, fetchAdminPreview, formatSettingValue,
-  modeLabels, scopeLabels, settingLabel, sourceLabels, unitLabels, workspaceLabels, type AdminOverview, type EffectiveSettings, type SettingEvent, type SettingOverride,
+  engineLabels, modeLabels, scopeLabels, settingLabel, sourceLabels, unitLabels, workspaceLabels, type AdminOverview, type EffectiveSettings, type SettingEvent, type SettingOverride,
 } from '../../lib/settings';
 
 type Tab = 'features' | 'values' | 'exceptions' | 'delegations' | 'integrations' | 'preview' | 'history' | 'fixed';
@@ -56,7 +56,8 @@ export default function AdminSettings() {
   }
   const definitions = useMemo(() => new Map((data?.definitions ?? []).map(d => [d.key, d])), [data]);
   const matches = (def: Def) => !query.trim() || normalize(def.label).includes(normalize(query.trim()));
-  const capabilities = SETTINGS_CATALOG.filter(d => d.family === 'capability' && matches(d)), values = SETTINGS_CATALOG.filter(d => d.family === 'value' && matches(d));
+  const capabilities = SETTINGS_CATALOG.filter(d => d.family === 'capability' && matches(d)), values = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'int' && matches(d));
+  const choices = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'enum' && matches(d));
   const searchable = tab === 'features' || tab === 'values';
   return <section className="space-y-6" aria-labelledby="dao-settings-title">
     <div><p className="text-xs font-bold uppercase tracking-[.16em] text-teal">Gouvernance</p><h1 id="dao-settings-title" className="mt-2 text-3xl font-bold tracking-tight">Paramètres D.A.O.</h1>
@@ -83,9 +84,15 @@ export default function AdminSettings() {
               return <Card key={area} className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">{area}</h2>
                 <ul className="divide-y divide-black/5">{rows.map(def => <CapabilityRow key={def.key} def={def} overview={data} active={active} ask={ask} />)}</ul></Card>;
             }))}
-          {tab === 'values' && (values.length === 0 ? <Card className="border-dashed text-sm text-black/60">Aucun réglage ne correspond à « {query} ».</Card>
-            : <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">Délais et limites</h2><ul className="divide-y divide-black/5">{values.map(def => <ValueRow key={def.key} def={def} current={definitions.get(def.key)?.global_value ?? (def.default as number)} overridden={!!active(def.key, 'global')}
-              onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} onReset={() => ask('clear', { key: def.key, scope: 'global' }, `${def.label} : revenir à ${def.default}`)} />)}</ul></Card>)}
+          {tab === 'values' && (values.length + choices.length === 0 ? <Card className="border-dashed text-sm text-black/60">Aucun réglage ne correspond à « {query} ».</Card>
+            : <>{values.length > 0 && <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">Délais et limites</h2><ul className="divide-y divide-black/5">{values.map(def => <ValueRow key={def.key} def={def} current={definitions.get(def.key)?.global_value ?? (def.default as number)} overridden={!!active(def.key, 'global')}
+              onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} onReset={() => ask('clear', { key: def.key, scope: 'global' }, `${def.label} : revenir à ${def.default}`)} />)}</ul></Card>}
+              {choices.length > 0 && <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">Assistant BTP</h2><ul className="divide-y divide-black/5">{choices.map(def => {
+                const global = active(def.key, 'global'), current = String(global ? global.value : def.default);
+                return <ChoiceRow key={def.key} def={def} current={current} overridden={!!global}
+                  onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${engineLabels[value] ?? value}`)}
+                  onReset={() => ask('clear', { key: def.key, scope: 'global' }, `${def.label} : revenir à ${engineLabels[String(def.default)] ?? def.default}`)} />;
+              })}</ul></Card>}</>)}
           {tab === 'exceptions' && <Exceptions overview={data} ask={ask} />}
           {tab === 'delegations' && <AdminDelegations onStatus={setStatus} />}
           {tab === 'integrations' && <AdminIntegrations onStatus={setStatus} />}
@@ -137,6 +144,21 @@ function CapabilityRow({ def, overview, active, ask }: { def: Def; overview: Adm
         : <><span className={`text-sm font-semibold ${current === false ? 'text-clay' : 'text-teal'}`}>{current === false ? 'Restreint' : 'Actif'}</span>
           <Switch checked={current !== false} label={`${def.label} sur la plateforme`} onChange={() => ask('set', { key: def.key, scope: 'global', value: current === false, locked: false }, `${def.label} : ${current === false ? 'activer' : 'restreindre'} sur la plateforme`)} /></>}
     </div>
+  </li>;
+}
+
+function ChoiceRow({ def, current, overridden, onSave, onReset }: { def: any; current: string; overridden: boolean; onSave: (v: string) => void; onReset: () => void }) {
+  const [value, setValue] = useState(current); useEffect(() => setValue(current), [current]);
+  return <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+    <div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p>
+      {def.help && <p className="mt-0.5 text-xs text-black/60">{def.help}</p>}
+      <p className="mt-0.5 text-xs text-black/50">Défaut : {engineLabels[def.default] ?? def.default} · {def.effect === 'live' ? 'effet immédiat' : 'nouveaux dossiers uniquement'} · clé dans Intégrations & API</p>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">{overridden && <Badge tone="clay">Modifié pour la plateforme</Badge>}
+        {overridden && <button type="button" className="min-h-8 px-1 text-xs font-semibold text-teal hover:underline" onClick={onReset}>Rétablir le défaut</button>}</div></div>
+    <div className="flex shrink-0 flex-wrap items-center gap-2"><label className="text-sm"><span className="sr-only">{def.label}</span>
+      <select value={value} onChange={e => setValue(e.target.value)} className="min-h-10 rounded-xl border border-black/10 bg-white px-3 py-2 text-sm">
+        {def.type.values.map((v: string) => <option key={v} value={v}>{engineLabels[v] ?? v}</option>)}</select></label>
+      <Button type="button" disabled={value === current} onClick={() => onSave(value)}>Enregistrer</Button></div>
   </li>;
 }
 

@@ -35,6 +35,7 @@ import { createNativeLotDatesHandler } from './nativeLotDatesHandler.js';
 import { createProjectAssistantHandler } from './projectAssistantHandler.js';
 import { ProjectAssistantService } from '../assistant/service.js';
 import { DaoReferentialProvider } from '../assistant/referential/daoReferential.js';
+import { AnthropicAssistantAi, type AiRuntime } from '../assistant/ai.js';
 import { BtpReferenceService } from '../services/BtpReferenceService.js';
 import { createBtpReferenceHandler } from './btpReferenceHandler.js';
 import { BtpEstimateService } from '../services/BtpEstimateService.js';
@@ -252,7 +253,21 @@ export function createClientOfficialSubLotApi(request: Request) {
  */
 export function createProjectAssistantApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
-  return createProjectAssistantHandler(new ProjectAssistantService(db as any, new DaoReferentialProvider(db as any)), resolveActor);
+  return createProjectAssistantHandler(new ProjectAssistantService(db as any, new DaoReferentialProvider(db as any), assistantAi()), resolveActor);
+}
+
+/**
+ * #620 — moteur choisi dans Settings (`assistant.ai_model`) et clé Anthropic du coffre (Intégrations & API).
+ * Lecture serveur uniquement (service_role), à chaque analyse : un changement de réglage s'applique tout de suite.
+ * Sans clé, sans variable serveur ou en cas d'erreur, l'assistant reste au moteur à règles.
+ */
+function assistantAi() {
+  return new AnthropicAssistantAi(async (): Promise<AiRuntime> => {
+    const service = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('DAO_SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await service.rpc('assistant_ai_runtime_v1');
+    if (error || !data || typeof data.model !== 'string') throw new Error('assistant_ai_runtime_unavailable');
+    return { model: data.model, apiKey: typeof data.api_key === 'string' && data.api_key ? data.api_key : null };
+  });
 }
 
 /** Native planning dates use the existing DAO lot-plan table without invoking OCE. */
@@ -309,7 +324,7 @@ export function createSimulatorPublicApi() {
 }
 export function createSimulatorClaimApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
-  const assistant = new ProjectAssistantService(db as any, new DaoReferentialProvider(db as any));
+  const assistant = new ProjectAssistantService(db as any, new DaoReferentialProvider(db as any), assistantAi());
   return createSimulatorClaimHandler((actorId, input) => claimSimulation({
     report: raw => simulator().report(raw),
     governorates: async () => { const { data, error } = await db.from('governorates').select('id,name_fr'); if (error) throw error; return data ?? []; },
