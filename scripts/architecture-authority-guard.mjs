@@ -24,7 +24,8 @@ export function checkAuthorityMap(map) {
     concepts.add(d.concept);
   }
   if (!concepts.has('pricing.reference')||!concepts.has('project.work_item')||
-      !concepts.has('planning.native')||!concepts.has('takeoff.forecast'))
+      !concepts.has('planning.native')||!concepts.has('takeoff.forecast')||
+      !concepts.has('engineering.qualification'))
     throw Error('Missing core authority');
   if (new Set(map.allowedCanonicalNewTables).size!==map.allowedCanonicalNewTables.length)
     throw Error('Duplicate allowed tables');
