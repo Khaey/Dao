@@ -169,9 +169,9 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <span>{rows.length} affiché(s) sur {total}</span>
         {cursor && <ToolButton onClick={() => void load(true)}>Afficher les {PAGE} suivants</ToolButton>}
       </div>
-      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-3 z-30 flex flex-wrap items-center gap-2 rounded-panel border border-black/10 bg-ink px-4 py-3 text-white shadow-xl">
+      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border border-black/10 bg-ink px-4 py-3 text-white shadow-xl">
         <span className="text-sm font-semibold">{picked.length} sélectionné(s)</span>
-        <select className={cn(fieldClass, 'min-h-10 w-auto text-ink')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
+        <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full text-ink sm:w-auto sm:max-w-xs')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
           <option value="">Déplacer vers…</option>
           {lots.filter(l => !l.lockReason).flatMap(l => [<option key={l.requestId} value={`${l.requestId}|`}>{l.title} — directement dans le lot</option>, ...l.subLots.map(s => <option key={s.id} value={`${l.requestId}|${s.id}`}>{l.title} › {s.title}</option>)])}
         </select>
