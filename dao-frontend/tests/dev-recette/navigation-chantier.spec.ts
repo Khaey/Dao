@@ -39,8 +39,8 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
   const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
   for (const label of ENTRIES) {
     const entry = desktop
-      ? page.getByRole("complementary").getByRole("link", { name: label, exact: true })
-      : page.getByRole("button", { name: label, exact: true });
+      ? page.getByRole("complementary").getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) })
+      : page.getByRole("button", { name: new RegExp(`^${label}( \\d+)?$`) });
     await expect(entry, label).toBeVisible();
     await entry.click();
     if (desktop) await expect(entry).toHaveAttribute("aria-current", "page");
