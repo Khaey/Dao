@@ -1,7 +1,7 @@
 'use client';
 import { type DataColumn, Badge, Card, SectionHeading, DataTable } from '../ui';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { DecisionRow, formatDate, formatTnd } from './shared';
@@ -10,23 +10,37 @@ import type { ProjectDetailContext } from './context';
 
 // #619 C3 : lecture agrégée `project_decisions_v1` (lecture seule ; la décision reste prise dans l'écran source).
 type TrackedDecision = { kind: 'scope_change' | 'scope_price' | 'direct_offer' | 'takeoff' | 'situation' | 'reserve'; id: string; title: string; detail: string | null; since: string; mine: boolean; target: string; effect?: 'plus_value' | 'moins_value' | null; amountMillimes?: string | null };
-type TrackedView = { total: number; mineCount: number; byKind: Record<string, { total: number; mine: number }>; truncated: boolean; items: TrackedDecision[] };
+export type TrackedView = { total: number; mineCount: number; byKind: Record<string, { total: number; mine: number }>; truncated: boolean; items: TrackedDecision[] };
 const kindLabels: Record<TrackedDecision['kind'], string> = { scope_change: 'Périmètre', scope_price: 'Prix', direct_offer: 'Offres directes', takeoff: 'Métrés', situation: 'Situations', reserve: 'Réserves' };
 const targetSection: Record<string, string> = { offers: 'offers', scope: 'perimetre', takeoffs: 'metres', situations: 'planning', reserves: 'planning' };
 
-function useTrackedDecisions(projectId: string) {
-  const [view, setView] = useState<TrackedView | null>(null);
+export type TrackedDecisionState = { status: 'loading' | 'ready' | 'error'; view: TrackedView | null; reload: () => void };
+export function useTrackedDecisions(projectId: string, enabled: boolean, decisionsOpen: boolean): TrackedDecisionState {
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision(n => n + 1), []);
+  const [state, setState] = useState<{ projectId: string; status: 'loading' | 'ready' | 'error'; view: TrackedView | null }>({ projectId, status: 'loading', view: null });
   useEffect(() => {
     let live = true;
-    void Promise.resolve(supabaseBrowser().rpc('project_decisions_v1', { p_project_id: projectId })).then(r => { if (live && !r.error) setView(r.data as TrackedView); });
+    setState({ projectId, status: 'loading', view: null });
+    if (!enabled) return;
+    void (async () => {
+      try {
+        const r = await supabaseBrowser().rpc('project_decisions_v1', { p_project_id: projectId });
+        const view = r.data as TrackedView | null;
+        if (r.error || !view || !Number.isInteger(view.mineCount) || view.mineCount < 0 || !Number.isInteger(view.total) || !Array.isArray(view.items) || !view.byKind) throw new Error('Invalid decisions response');
+        if (live) setState({ projectId, status: 'ready', view });
+      } catch {
+        if (live) setState({ projectId, status: 'error', view: null });
+      }
+    })();
     return () => { live = false; };
-  }, [projectId]);
-  return view;
+  }, [projectId, enabled, decisionsOpen, revision]);
+  return !enabled || state.projectId !== projectId ? { status: 'loading', view: null, reload } : { status: state.status, view: state.view, reload };
 }
 
 export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
-  const { canEdit, decisionRows, id, isClient, publishedLike } = ctx;
-  const tracked = useTrackedDecisions(id);
+  const { canEdit, decisionRows, id, isClient, publishedLike, trackedDecisions } = ctx;
+  const tracked = trackedDecisions.view;
   const decisionColumns: DataColumn<DecisionRow>[] = [
     { id: 'kind', header: 'Type', cell: row => <Badge>{row.kind}</Badge>, sortValue: row => row.kind, width: '7rem', hideBelow: 'sm' },
     { id: 'subject', header: 'Décision', cell: row => <span className="block min-w-0"><span className="block font-semibold text-ink">{row.subject}</span><span className="block text-xs text-ink/60">{row.detail}</span></span>, sortValue: row => row.subject },
@@ -46,8 +60,11 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
     {tracked.truncated && <p className="mt-3 text-xs text-ink/60">Liste limitée aux plus anciennes décisions à traiter ; les compteurs restent exacts.</p>}
   </Card>;
   const decisionsPanel = <div className="space-y-4">
+    {trackedDecisions.status === 'loading' && <p role="status" className="text-sm text-ink/65">Chargement des décisions du suivi…</p>}
+    {trackedDecisions.status === 'error' && <Card className="p-5" data-testid="tracked-decisions-error"><p role="alert" className="text-sm text-ink">Les décisions du suivi sont indisponibles. Le nombre de décisions à traiter ne peut pas être confirmé.</p><button type="button" className={secondaryAction} onClick={trackedDecisions.reload}>Réessayer</button></Card>}
+    {trackedDecisions.status === 'ready' && tracked?.total === 0 && <p role="status" className="text-sm text-ink/65">Aucune décision du suivi en attente.</p>}
     {trackedPanel}
-    <div id="direct-offers"><DirectOffersPanel projectId={id} /></div>
+    <div id="direct-offers"><DirectOffersPanel projectId={id} onChanged={trackedDecisions.reload} /></div>
     <Card className="p-5 sm:p-6"><SectionHeading title="Décisions en attente" description="Ce qui attend votre réponse sur ce chantier. Chaque action passe par l’écran habituel ; rien n’est accepté automatiquement." />
       <div className="mt-5"><DataTable label="Décisions en attente" rows={decisionRows} columns={decisionColumns} rowKey={row => row.key} empty={<p className="py-6 text-center text-sm text-ink/60">Aucune décision n’attend votre réponse pour l’instant.</p>} /></div>
     </Card>
