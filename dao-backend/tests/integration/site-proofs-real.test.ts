@@ -119,7 +119,9 @@ test('#619 C4 real Supabase JWT: proof gallery levels and visibility', async t =
   assert.equal(next.items.length,2);assert.equal(next.summary,null);
   assert.equal((await (await ask(owner,'&lot_id='+awarded.id)).json()).data.items.length,3);
   assert.equal((await ask(pro,'')).status,200);
-  assert.equal((await (await ask(reviewer,'')).json()).data.items.length,3);
+  // Le Gestionnaire affecté lit le carnet, mais les justificatifs restent réservés aux membres du chantier (règle existante).
+  const managerView=(await (await ask(reviewer,'')).json()).data;
+  assert.equal(managerView.items.length,0);
   assert.equal((await ask(other,'')).status,403);
   assert.equal((await ask(owner,'&lot_id='+randomUUID())).status,400);
 });
