@@ -142,3 +142,14 @@ test('actual anonymous public HTTP contract rejects legacy cost data and accepts
   await assert.rejects(probePublicSimulator(async()=>({ok:true}),
     'https://other.invalid/api/public/simulator'),/Untrusted/);
 });
+
+test('deployment SHA and anonymous public response are checked before accepting recipe',()=>{
+  const workflow=fs.readFileSync('.github/workflows/ci.yml','utf8');
+  assert.match(workflow,/Verify selected DEV release SHA after deployment/);
+  assert.match(workflow,/readlink -f -- \/opt\/dao\/current/);
+  assert.ok(workflow.indexOf('Verify selected DEV release SHA after deployment')<
+    workflow.indexOf('Verify DEV migration parity after deployment'));
+  const cli=fs.readFileSync('scripts/dev-migration-parity.mjs','utf8');
+  assert.match(cli,/await probePublicSimulator\(fetch/);
+  assert.equal(manifest.publicCostPolicy,'t1_duration_only');
+});
