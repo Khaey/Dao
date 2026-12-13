@@ -35,7 +35,7 @@ export default function Home() {
 
       <header className="border-b border-ink/10 bg-sand/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 md:px-6">
-          <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-clay" aria-hidden="true">.</span></Link>
+          <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
           <nav aria-label="Navigation principale" className="hidden items-center gap-7 text-sm font-medium text-ink/75 md:flex">
             <a className={`rounded-md hover:text-ink ${focus}`} href="#maitres-ouvrage">Maîtres d’ouvrage</a>
             <a className={`rounded-md hover:text-ink ${focus}`} href="#professionnels">Artisans et entreprises</a>
@@ -61,7 +61,7 @@ export default function Home() {
             <p className="mt-4 text-sm text-ink/65">Gratuit et sans compte : coût indicatif, complexité, durée et lots de votre construction ou rénovation en quelques clics. <Link href="/auth/register" className={`rounded-md font-semibold text-teal underline ${focus}`}>Créer un compte directement</Link></p>
           </div>
 
-          <div className="relative overflow-hidden rounded-[2rem] bg-teal p-6 text-white shadow-xl sm:p-8" role="img" aria-label="Illustration : un projet découpé en lots de travaux">
+          <div className="relative overflow-hidden rounded-2xl bg-teal p-6 text-white shadow-xl sm:p-8" role="img" aria-label="Illustration : un projet découpé en lots de travaux">
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.7) 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
             <div className="relative" aria-hidden="true">
               <p className="text-xs font-semibold uppercase tracking-[.2em] text-white/80">Exemple illustratif</p>
@@ -130,7 +130,7 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="titre-final" className="mx-auto max-w-6xl px-5 pb-16 md:px-6 md:pb-24">
-          <div className="rounded-[2rem] bg-teal px-6 py-12 text-center text-white sm:px-10">
+          <div className="rounded-2xl bg-teal px-6 py-12 text-center text-white sm:px-10">
             <h2 id="titre-final" className="text-3xl font-bold md:text-4xl">Prêt à démarrer ?</h2>
             <p className="mx-auto mt-3 max-w-xl text-white/85">Créez votre compte en quelques minutes et choisissez votre parcours.</p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -144,7 +144,7 @@ export default function Home() {
       <footer className="border-t border-ink/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:flex-row md:items-start md:justify-between md:px-6">
           <div>
-            <p className="text-lg font-bold">D.A.O<span className="text-clay" aria-hidden="true">.</span></p>
+            <p className="text-lg font-bold">D.A.O<span className="text-vif" aria-hidden="true">.</span></p>
             <p className="mt-2 max-w-xs text-sm text-ink/65">Transparence, précision, confiance pour les projets de construction et de rénovation.</p>
           </div>
           <nav aria-label="Informations utiles" className="flex flex-col gap-2 text-sm font-medium text-ink/75">

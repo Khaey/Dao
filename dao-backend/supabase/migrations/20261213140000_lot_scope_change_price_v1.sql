@@ -16,6 +16,8 @@ begin;
 
 create table public.lot_scope_change_price_events (
   id uuid primary key default gen_random_uuid(),
+  -- Ordre total de l'historique, indépendant de la résolution de l'horloge.
+  seq bigint generated always as identity,
   created_at timestamptz not null default clock_timestamp(),
   scope_change_id uuid not null references public.lot_scope_changes,
   project_id uuid not null,
@@ -37,7 +39,7 @@ create unique index lot_scope_change_price_decision_uidx on public.lot_scope_cha
   where price_proposal_id is not null;
 create unique index lot_scope_change_price_accepted_uidx on public.lot_scope_change_price_events(scope_change_id)
   where event_type = 'accepted';
-create index lot_scope_change_price_events_change_idx on public.lot_scope_change_price_events(scope_change_id, created_at, id);
+create index lot_scope_change_price_events_change_idx on public.lot_scope_change_price_events(scope_change_id, seq);
 create index lot_scope_change_price_events_project_idx on public.lot_scope_change_price_events(project_id);
 
 create trigger lot_scope_change_price_events_append_only before update or delete on public.lot_scope_change_price_events
@@ -53,7 +55,7 @@ language sql stable security definer set search_path='' as $$
   select p.* from public.lot_scope_change_price_events p
   where p.scope_change_id = p_scope_change_id and p.event_type = 'proposed'
     and not exists (select 1 from public.lot_scope_change_price_events d where d.price_proposal_id = p.id)
-  order by p.created_at desc, p.id limit 1;
+  order by p.seq desc limit 1;
 $$;
 
 -- Lecture de l'incidence prix d'une modification pour la partie (ou l'observateur) courante.
@@ -65,10 +67,10 @@ begin
   v_pending := dao_private.lot_scope_change_pending_price(p_change.id);
   select * into v_accepted from public.lot_scope_change_price_events where scope_change_id = p_change.id and event_type = 'accepted';
   select * into v_last from public.lot_scope_change_price_events
-    where scope_change_id = p_change.id and event_type = 'proposed' order by created_at desc, id desc limit 1;
+    where scope_change_id = p_change.id and event_type = 'proposed' order by seq desc limit 1;
   select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'at', e.created_at, 'event', e.event_type, 'actorRole', e.actor_role,
       'proposalId', coalesce(e.price_proposal_id, e.id), 'effect', e.effect, 'amountMillimes', e.amount_millimes::text, 'reason', e.reason)
-    order by e.created_at, e.id), '[]'::jsonb) into v_history
+    order by e.seq), '[]'::jsonb) into v_history
     from public.lot_scope_change_price_events e where e.scope_change_id = p_change.id;
   v_open := p_change.state in ('pending','accepted') and v_accepted.id is null;
   return jsonb_build_object(

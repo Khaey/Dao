@@ -157,6 +157,29 @@ def purely_cosmetic(changes, old, new):
     return False
 
 
+def grouped_cosmetic(changes, visual_files):
+    """Allow a group only when every non-document file passes the existing
+    single-file cosmetic allowlist independently. Unknown inputs fail closed.
+    """
+    if not changes:
+        return False
+    seen = set()
+    count = 0
+    for status, path in changes:
+        if path in seen:
+            return False
+        seen.add(path)
+        if docs_only([(status, path)]):
+            continue
+        if status != "M" or path not in visual_files:
+            return False
+        old, new = visual_files[path]
+        if not purely_cosmetic([(status, path)], old, new):
+            return False
+        count += 1
+    return count > 0
+
+
 def classify_changes(changes, old_text="", new_text="", old_contract="", new_contract="", migrations=None):
     if docs_only(changes):
         return "docs"
@@ -193,13 +216,29 @@ def classify_repo(base, head):
             return "full"
         if docs_only(changes):
             return "docs"
-        if len(changes) == 1 and changes[0][0] == "M":
-            path = changes[0][1]
-            if VISUAL_PATH.fullmatch(path) or CSS_PATH.fullmatch(path):
-                old = git("show", base + ":" + path).decode("utf-8")
-                new = git("show", head + ":" + path).decode("utf-8")
-                if purely_cosmetic(changes, old, new):
-                    return "cosmetic"
+        # Grouped UI fixes should not trigger the full browser suite merely
+        # because several files were changed. Each file must independently
+        # satisfy the same narrow static-only allowlist; no mixed business diff.
+        visual_changes = [(status, path) for status, path in changes
+                          if not docs_only([(status, path)])]
+        if visual_changes and all(
+            status == "M" and (VISUAL_PATH.fullmatch(path) or CSS_PATH.fullmatch(path))
+            for status, path in visual_changes
+        ):
+            visual_files = {}
+            for _, path in visual_changes:
+                # Reject symlinks, submodules and executable/mode-only changes.
+                old_mode = git("ls-tree", base, "--", path).split(b" ", 1)[0]
+                new_mode = git("ls-tree", head, "--", path).split(b" ", 1)[0]
+                if old_mode != b"100644" or new_mode != b"100644":
+                    return "full"
+                visual_files[path] = (
+                    git("show", base + ":" + path).decode("utf-8"),
+                    git("show", head + ":" + path).decode("utf-8"),
+                )
+            if grouped_cosmetic(changes, visual_files):
+                return "cosmetic"
+            return "full"
         if len(changes) != 2 or ("M", CONTRACT) not in changes:
             return "full"
         old_contract = git("show", base + ":" + CONTRACT).decode("utf-8")
