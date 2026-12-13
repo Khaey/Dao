@@ -558,6 +558,16 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
   await reject(revision, [share,4500,4500,'TND','TTC',4500,4500,1], '23514');
   await reject(revision, [share,null,null,null,null,null,4500,1], '23514');
   await db.query(revision, [share,null,null,null,null,4500,4500,1]);
+  const typed = (await db.query('select dao_private.btp_price_item_json($1,true) as value', [share])).rows[0].value;
+  eq(typed.tariffType, 'breakdown_share');
+  eq(typed.workId, null);
+  eq(typed.current.shareMinBp, 4500);
+  eq(typed.current.shareMaxBp, 4500);
+  const workJson = (await db.query('select dao_private.btp_price_item_json($1,true) as value',[work.id])).rows[0].value;
+  eq(workJson.tariffType, 'work_unit');
+  eq(workJson.workId, work.id);
+  if (!workJson.workCode || !workJson.unitCode) throw Error('Legacy work-unit identity lost');
+  eq((await db.query('select dao_private.btp_price_item_json($1,true) as value', ['00000000-0000-0000-0000-000000000000'])).rows[0].value, null);
   await reject(revision, [work.id,null,null,null,null,4500,4500,2], '23503');
  } finally { await db.exec('rollback'); }
 });
