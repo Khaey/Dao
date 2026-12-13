@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { projectApi } from '../../lib/collaboration';
-import { Badge, Button, Card, Input, SectionHeading } from '../ui';
+import { Badge, Button, Card, DataTable, Input, SectionHeading, type DataColumn } from '../ui';
 
 type Event = { type: string; revision: number; note: string | null; at: string; actor: string | null };
 type Rate = {
@@ -90,26 +90,24 @@ export default function SimulatorRatesAdmin() {
         <Button onClick={() => void verifySource(code)} disabled={busy}>Vérifier les {list.length} valeurs</Button></div>; })}
     </Card> : null}
 
-    {!rates.length ? <Card><p className="text-sm text-black/60">Aucune valeur dans cette vue.</p></Card> : null}
-    <ul className="space-y-3">{rates.map(r => { const s = sources.get(r.sourceCode); const [label, tone] = STATUS[r.status]; return <li key={r.id}><Card className="space-y-3">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-black/50">{KIND[r.projectKind]} · {r.measure === 'cost' ? 'Coût' : 'Durée'} · {r.scope}{r.variant !== 'all' ? ` · ${r.variant}` : ''}</p>
-          <h3 className="mt-1 font-bold">{r.label}</h3><p className="mt-1 text-lg font-semibold text-teal">{valueText(r)}</p></div>
-        <Badge tone={tone as any}>{r.measure === 'cost' ? 'Historique, non publié' : label}</Badge>
-      </div>
-      <blockquote className="rounded-card border-l-4 border-teal/40 bg-sand px-3 py-2 text-sm text-black/75">{r.sourceLocator}</blockquote>
-      <p className="text-xs text-black/55">Source : {s ? <>{s.publisher} — {s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title}{s.publishedOn ? `, publié le ${s.publishedOn}` : ''}</> : r.sourceCode} · révision {r.revision}{r.lotCodes.length ? ` · lots : ${r.lotCodes.join(', ')}` : ''}{r.workCodes.length ? ` · ouvrages : ${r.workCodes.join(', ')}` : ''}</p>
-      {r.events.length ? <details className="text-xs text-black/55"><summary className="cursor-pointer font-semibold">Historique ({r.events.length})</summary><ul className="mt-2 space-y-1">{r.events.map((e, i) => <li key={i}>{new Date(e.at).toLocaleString('fr-FR')} — {e.type} (rév. {e.revision}){e.actor ? ` par ${e.actor}` : ''}{e.note ? ` : ${e.note}` : ''}</li>)}</ul></details> : null}
-      {rejecting === r.id ? <div className="flex flex-wrap items-center gap-2"><Input aria-label="Motif du rejet" placeholder="Motif du rejet (obligatoire)" value={reason} onChange={e => setReason(e.target.value)} className="flex-1" />
-        <Button disabled={busy || reason.trim().length < 3} onClick={async () => { if (await call('reject', { rateId: r.id, expectedRevision: r.revision, note: reason.trim() }, 'Valeur rejetée : elle n’est pas utilisée.')) { setRejecting(null); setReason(''); } }}>Rejeter</Button>
-        <button className="min-h-11 rounded-control px-3 text-sm font-semibold text-black/60" onClick={() => setRejecting(null)}>Annuler</button></div>
-        : <div className="flex flex-wrap gap-2">
-          {r.measure === 'duration' && r.status === 'pending' ? <Button disabled={busy} onClick={() => void call('verify', { rateId: r.id, expectedRevision: r.revision }, 'Durée vérifiée : utilisée par le simulateur public.')}>Vérifier</Button> : null}
-          {r.measure === 'duration' && r.status === 'pending' ? <button disabled={busy} onClick={() => { setRejecting(r.id); setReason(''); }} className="min-h-11 rounded-control px-4 text-sm font-semibold text-red-700 ring-1 ring-red-200">Rejeter</button> : null}
-          {r.measure === 'duration' && r.status !== 'retired' ? <button disabled={busy} onClick={() => setEditing(r)} className="min-h-11 rounded-control px-4 text-sm font-semibold ring-1 ring-black/15">Corriger</button> : null}
-          {r.measure === 'duration' && r.status !== 'retired' ? <button disabled={busy} onClick={() => void call('retire', { rateId: r.id, expectedRevision: r.revision, note: 'Retirée dans l’Admin' }, 'Durée retirée du simulateur.')} className="min-h-11 rounded-control px-4 text-sm font-semibold text-black/60 ring-1 ring-black/10">Retirer</button> : null}
-        </div>}
-    </Card></li>; })}</ul>
+    {rejecting ? <Card className="space-y-2"><p className="text-sm font-semibold">Rejeter : {data.rates.find(x => x.id === rejecting)?.label}</p><div className="flex flex-wrap items-center gap-2"><Input aria-label="Motif du rejet" placeholder="Motif du rejet (obligatoire)" value={reason} onChange={e => setReason(e.target.value)} className="flex-1" />
+      <Button disabled={busy || reason.trim().length < 3} onClick={async () => { const target = data.rates.find(x => x.id === rejecting); if (target && await call('reject', { rateId: target.id, expectedRevision: target.revision, note: reason.trim() }, 'Valeur rejetée : elle n’est pas utilisée.')) { setRejecting(null); setReason(''); } }}>Rejeter</Button>
+      <button className="min-h-11 rounded-control px-3 text-sm font-semibold text-black/60" onClick={() => setRejecting(null)}>Annuler</button></div></Card> : null}
+    {/* #619 U2 — barème en tableau de gestion : mêmes actions (vérifier, rejeter, corriger, retirer), mêmes règles de lecture seule des coûts historiques. */}
+    <DataTable label="Barème du simulateur" rows={rates} rowKey={r => r.id} empty="Aucune valeur dans cette vue." maxHeight={720}
+      columns={[
+        { id: 'label', header: 'Valeur', sortValue: r => r.label, cell: r => <><p className="text-xs font-semibold uppercase tracking-wide text-black/50">{KIND[r.projectKind]} · {r.measure === 'cost' ? 'Coût' : 'Durée'} · {r.scope}{r.variant !== 'all' ? ` · ${r.variant}` : ''}</p><p className="mt-0.5 break-words font-bold">{r.label}</p><p className="mt-0.5 text-xs text-black/55 lg:hidden">{r.sourceLocator}</p>
+          {r.events.length ? <details className="mt-1 text-xs text-black/55"><summary className="cursor-pointer font-semibold">Historique ({r.events.length})</summary><ul className="mt-1 space-y-1">{r.events.map((e, i) => <li key={i}>{new Date(e.at).toLocaleString('fr-FR')} — {e.type} (rév. {e.revision}){e.actor ? ` par ${e.actor}` : ''}{e.note ? ` : ${e.note}` : ''}</li>)}</ul></details> : null}</> },
+        { id: 'value', header: 'Plage', align: 'right', sortValue: r => r.min, cell: r => <span className="whitespace-nowrap font-semibold text-teal">{valueText(r)}</span> },
+        { id: 'source', header: 'Source', hideBelow: 'lg', sortValue: r => r.sourceCode, cell: r => { const s = sources.get(r.sourceCode); return <><blockquote className="border-l-4 border-teal/40 pl-2 text-xs text-black/75">{r.sourceLocator}</blockquote><span className="mt-1 block text-xs text-black/55">{s ? <>{s.publisher} — {s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title}</> : r.sourceCode} · rév. {r.revision}{r.lotCodes.length ? ` · lots : ${r.lotCodes.join(', ')}` : ''}{r.workCodes.length ? ` · ouvrages : ${r.workCodes.join(', ')}` : ''}</span></>; } },
+        { id: 'status', header: 'Statut', sortValue: r => r.status, cell: r => <Badge tone={STATUS[r.status][1] as any}>{r.measure === 'cost' ? 'Historique, non publié' : STATUS[r.status][0]}</Badge> },
+        { id: 'actions', header: 'Actions', cell: r => <div className="flex flex-wrap gap-2">
+          {r.measure === 'duration' && r.status === 'pending' ? <Button className="min-h-9" disabled={busy} onClick={() => void call('verify', { rateId: r.id, expectedRevision: r.revision }, 'Durée vérifiée : utilisée par le simulateur public.')}>Vérifier</Button> : null}
+          {r.measure === 'duration' && r.status === 'pending' ? <button disabled={busy} onClick={() => { setRejecting(r.id); setReason(''); }} className="min-h-9 rounded-control px-3 text-sm font-semibold text-red-700 ring-1 ring-red-200">Rejeter</button> : null}
+          {r.measure === 'duration' && r.status !== 'retired' ? <button disabled={busy} onClick={() => setEditing(r)} className="min-h-9 rounded-control px-3 text-sm font-semibold ring-1 ring-black/15">Corriger</button> : null}
+          {r.measure === 'duration' && r.status !== 'retired' ? <button disabled={busy} onClick={() => void call('retire', { rateId: r.id, expectedRevision: r.revision, note: 'Retirée dans l’Admin' }, 'Durée retirée du simulateur.')} className="min-h-9 rounded-control px-3 text-sm font-semibold text-black/60 ring-1 ring-black/15">Retirer</button> : null}
+        </div> },
+      ] satisfies DataColumn<Rate>[]} />
   </div>;
 }
 

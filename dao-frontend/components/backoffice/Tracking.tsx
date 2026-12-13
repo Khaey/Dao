@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowRight, RefreshCw, Search } from 'lucide-react';
-import { Badge, Button, Card, Input } from '../ui';
+import { useRouter } from 'next/navigation';
+import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../ui';
 import { displayProjectStatus, statusLabel } from '../../lib/utils';
 import { readAllBackoffice } from '../../lib/backoffice';
 import { StaffHeader } from './PageChrome';
@@ -12,6 +13,7 @@ import { StaffHeader } from './PageChrome';
 const tracked = (status: string) => status === 'open' || status === 'closed';
 
 export default function Tracking() {
+  const router = useRouter();
   const [rows, setRows] = useState<any[] | null>(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
@@ -32,6 +34,14 @@ export default function Tracking() {
     return (rows ?? []).filter((p: any) => !q || `${p.version?.title ?? ''} ${p.client_name ?? ''}`.toLowerCase().includes(q));
   }, [rows, query]);
 
+  // #619 U1 — liste de gestion en tableau ; le titre reste un lien vers le suivi natif et ses réserves.
+  const href = (p: any) => `/app/native-execution/${p.id}?from=dao`;
+  const columns: DataColumn<any>[] = [
+    { id: 'title', header: 'Chantier', sortValue: p => p.version?.title, cell: p => <><Link href={href(p)} onClick={e => e.stopPropagation()} className="block break-words font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{p.version?.title}</Link><span className="block truncate text-xs text-black/55 sm:hidden">{p.client_name || 'Client non affecté'}</span></> },
+    { id: 'client', header: 'Client', hideBelow: 'sm', sortValue: p => p.client_name || '', cell: p => p.client_name || 'Non affecté' },
+    { id: 'state', header: 'État', sortValue: p => p.status, cell: p => <Badge tone={p.status === 'open' ? 'teal' : 'neutral'}>{statusLabel[displayProjectStatus(p.status)] || p.status}</Badge> },
+    { id: 'open', header: <span className="sr-only">Action</span>, hideBelow: 'md', align: 'right', cell: () => <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal">Suivi et réserves<ArrowRight aria-hidden="true" size={15} /></span> },
+  ];
   return <section className="space-y-5">
     <StaffHeader group="Dossiers" title="Suivi terrain" description="Avancement, contrôles techniques et réserves des chantiers publiés dont vous suivez le dossier. Les décisions restent au Client et à l’Artisan." />
 
@@ -43,12 +53,9 @@ export default function Tracking() {
     <p className="min-h-6 text-sm text-black/55" aria-live="polite">{loading ? 'Chargement…' : error ? '' : `${visible.length} chantier${visible.length > 1 ? 's' : ''} suivi${visible.length > 1 ? 's' : ''}`}</p>
 
     {error && <Card className="space-y-3"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => setAttempt(n => n + 1)}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></Card>}
-    {loading && !rows ? <div aria-busy="true" className="grid gap-3 md:grid-cols-2">{[0, 1].map(key => <div key={key} className="h-32 animate-pulse rounded-2xl bg-black/5" />)}</div>
+    {loading && !rows ? <div aria-busy="true" className="h-48 animate-pulse rounded-panel bg-black/5" />
       : !error && visible.length === 0 ? <Card className="flex items-start gap-3 border-dashed"><Activity aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-black/35" /><div><p className="text-sm font-semibold text-ink">{query ? 'Aucun chantier suivi ne correspond à cette recherche.' : 'Aucun chantier publié ne vous est attribué.'}</p><p className="mt-1 text-sm text-black/55">Un chantier apparaît ici une fois publié, si vous avez pris en charge sa revue.</p></div></Card>
-      : <ul className="grid gap-3 md:grid-cols-2">{visible.map((p: any) => <li key={p.id}><Link href={`/app/native-execution/${p.id}?from=dao`} className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal/20"><Card className="flex h-full flex-col gap-3 transition group-hover:border-teal/40">
-        <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="min-w-0 flex-1 break-words text-lg font-bold leading-snug text-ink">{p.version?.title}</h2><Badge tone={p.status === 'open' ? 'teal' : 'neutral'}>{statusLabel[displayProjectStatus(p.status)] || p.status}</Badge></div>
-        <p className="text-sm text-black/60">Client : <span className="font-medium text-ink">{p.client_name || 'Non affecté'}</span></p>
-        <span className="mt-auto inline-flex items-center gap-1 border-t border-black/5 pt-3 text-sm font-semibold text-teal">Ouvrir le suivi et les réserves<ArrowRight aria-hidden="true" size={15} className="transition group-hover:translate-x-0.5" /></span>
-      </Card></Link></li>)}</ul>}
+      : !error && <DataTable label="Chantiers suivis" rows={visible} rowKey={(p: any) => p.id} columns={columns} initialSort={{ columnId: 'title', direction: 'asc' }}
+        onRowActivate={(p: any) => router.push(href(p))} rowActionLabel={(p: any) => `Ouvrir le suivi de ${p.version?.title ?? 'ce chantier'}`} />}
   </section>;
 }

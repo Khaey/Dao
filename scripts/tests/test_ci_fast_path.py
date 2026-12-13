@@ -135,5 +135,26 @@ class VisualAndDocsTests(unittest.TestCase):
         self.assertIn("DAO_CI_SCOPE", wf)
 
 
+
+    def test_obsolete_main_never_deploys(self):
+        wf = (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", wf)
+        self.assertIn("mode=obsolete", wf)
+        self.assertEqual(wf.count("if: needs.e2e-scope.outputs.mode != 'obsolete'"), 2)
+        self.assertIn("needs.full-e2e.outputs.deploy_candidate == 'true'", wf)
+        self.assertIn('if [ "$latest" = "$GITHUB_SHA" ]; then', wf)
+        self.assertIn("Verify selected DEV release SHA after deployment", wf)
+        self.assertIn("Verify DEV migration parity after deployment", wf)
+        self.assertIn("group: dao-dev-operations\n      cancel-in-progress: false", wf)
+
+    def test_project_sync_runs_on_trusted_events(self):
+        wf = (Path(__file__).resolve().parents[2] / ".github/workflows/dao-projects-sync.yml").read_text()
+        self.assertNotIn("pull_request_target:", wf)
+        self.assertIn("branches: [main]", wf)
+        self.assertIn("schedule:", wf)
+        self.assertIn("workflow_dispatch:", wf)
+        self.assertIn("ref: main", wf)
+        self.assertIn("persist-credentials: false", wf)
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,10 +7,13 @@ import ReviewOpportunities from '../reviews/ReviewOpportunities';
 import QuantitiesCard from '../takeoffs/QuantitiesCard';
 import { formatDate, labelClass, formatTnd } from './shared';
 import type { ProjectDetailContext } from './context';
+import TodayProgress from './TodayProgress';
 
 export default function TodayTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { canEdit, canEditLots, id, isClient, location, nextStepShown, optionalList, preparationItems, privateForm, project, projectEdit, projectEditRef, projectForm, savePrivateDetails, saveProject, saving, setPrivateForm, setProjectEdit, setProjectForm, team, totalLotBudget } = ctx;
   return (
+    <div className="space-y-5">
+    <TodayProgress projectId={id} />
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <Card className="p-5 sm:p-6"><SectionHeading eyebrow="Résumé" title="Votre dossier en un coup d’œil" description="Suivez séparément l’avancement administratif DAO et celui des travaux." />
@@ -32,6 +35,7 @@ export default function TodayTab({ ctx }: { ctx: ProjectDetailContext }) {
         <QuantitiesCard projectId={id} participant={isClient || canEdit} />
         {projectEdit && <div ref={projectEditRef} className="scroll-mt-24"><Card className="p-5 sm:p-6"><p className="text-sm font-bold text-ink">Informations du projet</p><form onSubmit={saveProject} className="mt-4 space-y-4"><label className={labelClass}>Titre<Input aria-label="Titre du projet" className="mt-2 min-h-11" value={projectForm.title ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, title: event.target.value }))} required /></label><label className={labelClass}>Description<textarea aria-label="Description du projet" className={cn(fieldClass, 'mt-2 min-h-24')} value={projectForm.description ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, description: event.target.value }))} /></label><label className={labelClass}>Budget indicatif (TND)<Input aria-label="Budget indicatif du projet (TND)" className="mt-2 min-h-11" type="number" min="0" step="0.001" value={projectForm.indicative_budget_tnd ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, indicative_budget_tnd: event.target.value }))} /></label><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"><label className={labelClass}>Début souhaité<Input aria-label="Début souhaité du projet" className="mt-2 min-h-11" type="date" value={projectForm.desired_start_date ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, desired_start_date: event.target.value }))} /></label><label className={labelClass}>Fin souhaitée<Input aria-label="Fin souhaitée du projet" className="mt-2 min-h-11" type="date" min={projectForm.desired_start_date || undefined} value={projectForm.desired_end_date ?? ''} onChange={event => setProjectForm((value: any) => ({ ...value, desired_end_date: event.target.value }))} /></label></div><button type="submit" className={cn(primaryAction, 'w-full sm:w-auto')} disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button></form></Card></div>}
       </div>
+    </div>
     </div>
   );
 }
