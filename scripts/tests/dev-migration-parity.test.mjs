@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { compareMigrationParity, validateTarget, checkSemanticContract,
-  verifyReadOnlyEvidence, gitBlobHash } from '../dev-migration-parity.mjs';
+  verifyReadOnlyEvidence, gitBlobHash,
+  checkPublicSimulatorCatalog, probePublicSimulator } from '../dev-migration-parity.mjs';
 
 const root='dao-backend/supabase/migrations/';
 const manifest=JSON.parse(fs.readFileSync('docs/architecture/dev-migration-equivalences.json','utf8'));
@@ -100,4 +101,41 @@ test('target selection is restricted to DAO DEV, TLS verify-full, and trusted po
 test('blob hashes use Git blob format, not a raw content SHA-1',()=>{
   const path=manifest.entries[2].file;
   assert.equal(gitBlobHash(read(path)),manifest.entries[2].gitBlob);
+});
+
+
+test('actual anonymous public HTTP contract rejects legacy cost data and accepts duration-only', async () => {
+  const valid = { data: {
+    lots: [{ code: 'structure' }],
+    rates: [{ code:'duration.construction.structure', measure:'duration',
+      sourceCode:'approved-duration' }],
+    sources: [{ code:'approved-duration', name:'Duration provenance' }],
+  }};
+  assert.deepEqual(checkPublicSimulatorCatalog(valid,manifest.publicCostPolicy),
+    { rateCount:1,costCount:0,sourceCount:1 });
+  const result = await probePublicSimulator(async (url, opts) => {
+    assert.equal(url,'https://dao-dev.logiclab.fr/api/public/simulator');
+    assert.equal(opts.redirect,'error');
+    return { ok:true, headers:{ get:key => key==='content-type'
+      ?'application/json; charset=utf-8':'private, no-store' },
+      json:async()=>valid };
+  });
+  assert.equal(result.costCount,0);
+  for (const payload of [
+    { ...valid, data:{...valid.data,rates:[...valid.data.rates,
+      { measure:'cost',sourceCode:'historical' }]} },
+    { ...valid, data:{...valid.data,sources:[...valid.data.sources,
+      {code:'unreferenced'}]} },
+    {data:{lots:[],rates:[],sources:[]}},
+    {data:{rates:[]}},
+  ]) assert.throws(()=>checkPublicSimulatorCatalog(payload,'t1_duration_only'));
+  assert.throws(()=>checkPublicSimulatorCatalog(valid,'t5_not_yet_reviewed'));
+  await assert.rejects(probePublicSimulator(async()=>({
+    ok:true, headers:{get:()=> 'application/json'},json:async()=>valid,
+  })),/cacheable/);
+  await assert.rejects(probePublicSimulator(async()=>({
+    ok:false, headers:{get:()=> ''},
+  })),/unavailable/);
+  await assert.rejects(probePublicSimulator(async()=>({ok:true}),
+    'https://other.invalid/api/public/simulator'),/Untrusted/);
 });
