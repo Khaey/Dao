@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('129 Git migrations map to audited 141 DEV rows; historical blobs pinned',()=>{
+test('132 Git migrations map to audited 144 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,129);
-  assert.equal(result.devCount,141);
+  assert.equal(result.gitCount,132);
+  assert.equal(result.devCount,144);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,4);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -43,6 +43,9 @@ test('129 Git migrations map to audited 141 DEV rows; historical blobs pinned',(
     ['20261213080000_engineering_professional_qualifications.sql','d7a54da5cbbcbe80d532b80e5569aaa5cca90c23','20261213080147','engineering_professional_qualifications_20261213080000','named-replay:#664'],
     ['20261213110000_legacy_ai_lot_scope_guard_v1.sql','d29114e09fdc9ef1007cc3302644e9e9bdf1fc13','20261213081814','legacy_ai_lot_scope_guard_v1_20261213110000','named-replay:#635'],
     ['20261213120000_site_quantity_evidence_links_v1.sql','7a3cdfd3e01c633d8f8173079e934963880a8059','20261213083213','site_quantity_evidence_links_v1_20261213120000','named-replay:#634'],
+    ['20261213160000_project_work_items_bulk_v1.sql','85e39b9839818f670ecdfd12aca41162b453908f','20261213120331','project_work_items_bulk_v1_20261213160000','named-replay:#619'],
+    ['20261213161500_project_usage_scale_v1.sql','4f665091f82977cdfd0f9c5a004f596b6affa3a5','20261213093007','project_usage_scale_v1_20261213161500','named-replay:#619'],
+    ['20261213170000_private_direct_offers_v1.sql','16c3cb93e450407ff4a27f9599c9e5eeb5e6631b','20261213113327','private_direct_offers_v1_20261213170000','named-replay:#619'],
   ];
   for (const [file,gitBlob,version,name,provenance] of mapped) {
     const entry=manifest.entries.find(e=>e.file===file);
