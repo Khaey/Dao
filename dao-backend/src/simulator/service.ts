@@ -1,3 +1,4 @@
+import { simulatorProfile, type ProjectScale, type ProjectUsage } from '../project-profile/contract.js';
 import { createHash } from 'node:crypto';
 import { DomainError } from '../lib/errors.js';
 import { cleanText, renderEmailHtml } from '../services/emailLayout.js';
@@ -132,6 +133,7 @@ export async function claimSimulation(deps: {
   assistant: {
     analyze(actorId: string, input: { description: string; projectType: 'construction' | 'renovation'; governorateId: string | null }): Promise<any>;
     edit(actorId: string, input: any): Promise<any>;
+    profile?(actorId: string, draftId: string, usageCode: ProjectUsage, scaleCode: ProjectScale): Promise<any>;
   };
   answersByReference?: (reference: string) => Promise<unknown>;
 }, actorId: string, input: { answers?: unknown; reference?: string }) {
@@ -151,5 +153,10 @@ export async function claimSimulation(deps: {
     draft = await deps.assistant.edit(actorId, { draftId: draft.draftId, expectedRevision: draft.revision, command: null, toggle: { itemId: item.id, selected: wanted.has(item.id) },
       projectType: null, governorateId: null, answer: null });
   }
-  return { draftId: draft.draftId as string, revision: draft.revision as number };
+  // #619 S2 : usage et échelle déduits des réponses (logement seulement), modifiables avant publication.
+  const profile = simulatorProfile(answers);
+  if (deps.assistant.profile && (profile.usageCode !== 'unspecified' || profile.scaleCode !== 'unspecified')) {
+    await deps.assistant.profile(actorId, draft.draftId, profile.usageCode, profile.scaleCode);
+  }
+  return { draftId: draft.draftId as string, revision: draft.revision as number, ...profile };
 }

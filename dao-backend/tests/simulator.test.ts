@@ -191,7 +191,7 @@ test('simulator handlers: public API is strict; claim requires a JWT; admin pass
 });
 
 test('simulator claim: simulation becomes an assistant draft with the same works', async () => {
-  const edits: any[] = [];
+  const edits: any[] = []; const profiles: any[] = [];
   const result = await claimSimulation({
     report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
     governorates: async () => [{ id: 'gov-nabeul', name_fr: 'Nabeul' }],
@@ -201,9 +201,12 @@ test('simulator claim: simulation becomes an assistant draft with the same works
           { id: 'id-btp_work_masonry', kind: 'work', selected: true }, { id: 'id-btp_work_pool', kind: 'work', selected: false }, { id: 'id-btp_work_kitchen', kind: 'work', selected: false },
         ] } }; },
       edit: async (_actor, input) => { edits.push(input.toggle); return { draftId: 'draft', revision: input.expectedRevision + 1, proposal: { items: [] } }; },
+      profile: async (_actor, draftId, usageCode, scaleCode) => { profiles.push({ draftId, usageCode, scaleCode }); },
     },
   }, 'user', { answers: { kind: 'construction', model: 'r1', governorate: 'Nabeul', wishes: ['pool'], removed: ['btp_work_masonry'] } });
   assert.deepEqual(edits, [{ itemId: 'id-btp_work_masonry', selected: false }, { itemId: 'id-btp_work_pool', selected: true }]);
-  assert.deepEqual(result, { draftId: 'draft', revision: 3 });
+  // #619 S2 : la reprise recopie l'usage et l'échelle déduits des réponses sur le brouillon de l'assistant.
+  assert.deepEqual(profiles, [{ draftId: 'draft', usageCode: 'housing_individual', scaleCode: 'dwelling' }]);
+  assert.deepEqual(result, { draftId: 'draft', revision: 3, usageCode: 'housing_individual', scaleCode: 'dwelling' });
   await assert.rejects(claimSimulation({ report: async () => { throw new Error('no'); }, governorates: async () => [], assistant: {} as any }, 'user', { reference: 'bad' }), SimulatorInputError);
 });
