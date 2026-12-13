@@ -189,7 +189,7 @@ export default function Simulator() {
 
   const header = (label: string, step = 0, total = 0) => <header className="sticky top-0 z-30 border-b border-ink/10 bg-sand/95 backdrop-blur">
     <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:px-6">
-      <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-clay" aria-hidden="true">.</span></Link>
+      <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
       <span className="text-sm font-semibold text-ink/70">{label}</span>
       {history.length ? <button onClick={back} className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>← Retour</button> : <Link href="/" className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>Quitter</Link>}
     </div>
@@ -299,7 +299,7 @@ export default function Simulator() {
             <label className="flex items-start gap-3 text-sm text-ink/80"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-teal" checked={consent} onChange={e => setConsent(e.target.checked)} />
               <span>J’accepte que D.A.O. enregistre ces informations et ma simulation pour m’envoyer ce rapport par e-mail. Elles ne sont ni revendues ni utilisées à d’autres fins.</span></label>
             {formError ? <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{formError}</p> : null}
-            <button disabled={sending} className={`w-full rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
+            <button disabled={sending} className={`w-full sm:w-auto rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
           </form>
           <button onClick={() => setScreen('report')} className={`mt-4 text-sm font-semibold text-teal underline ${focus}`}>← Revenir au rapport</button>
         </div>}
