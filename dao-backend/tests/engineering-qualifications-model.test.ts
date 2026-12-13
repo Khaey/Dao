@@ -91,6 +91,13 @@ test('engineering qualifications remain private and require an explicit admin re
     assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false);
     assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_mandate_events where mandate_id=$1 order by occurred_at,id',[mandate])).rows.map(r=>r.action),['proposed','accepted','revoked']);
   });
+  const second=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
+  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[second]));
+  await db.query("insert into public.account_states(user_id,status) values($1,'suspended')",[owner]);
+  await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
+  await db.query("update public.account_states set status='active' where user_id=$1",[owner]);
+  await db.query("update public.engineering_mandates set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id=$1",[second]);
+  await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
   await db.query('insert into public.profiles(user_id,display_name) values($1,$2)',[owner,'Ingénieure test']);
   await as(owner,()=>db.query('select public.engineering_set_directory_visibility(true)'));
   assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
