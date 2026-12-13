@@ -24,7 +24,7 @@ jobs:
           cache: npm
           cache-dependency-path: dao-backend/package-lock.json
       - name: Test DEV recipe and Actions diagnostic parsers (offline)
-        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs scripts/tests/dao-ci-alert.test.mjs scripts/tests/recette-automation.test.mjs scripts/tests/dev-recette-inventory.test.mjs scripts/tests/dev-migration-parity.test.mjs scripts/tests/architecture-authority-guard.test.mjs scripts/tests/dev-transaction-isolation.test.mjs
+        run: node --test scripts/tests/recette-verdict.test.mjs scripts/tests/classify-actions-run.test.mjs scripts/tests/dao-ci-alert.test.mjs scripts/tests/recette-automation.test.mjs scripts/tests/dev-recette-inventory.test.mjs scripts/tests/dev-migration-parity.test.mjs scripts/tests/architecture-authority-guard.test.mjs scripts/tests/dev-transaction-isolation.test.mjs scripts/tests/verify-e2e-project-report.test.mjs
       - name: Guard canonical authorities against new competing business tables (#631)
         run: node scripts/architecture-authority-guard.mjs
       - name: Initialize backend verification timing summary
@@ -149,15 +149,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  full-e2e:
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    name: Fresh schema, real Supabase integration, and FULL E2E
+  e2e-scope:
+    name: Classify CI E2E scope
     runs-on: ubuntu-latest
-    env:
-      DAO_PUBLIC_URL: http://127.0.0.1:3000
-      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
-      PLAYWRIGHT_WEB_SERVER_COMMAND: npm run start
-      DAO_E2E_STATE_DIR: /tmp/dao-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+    outputs:
+      mode: ${{ steps.ci_scope.outputs.mode }}
+      projects: ${{ steps.ci_scope.outputs.projects }}
     steps:
       - uses: actions/checkout@v4
       - name: Determine PR fast-path scope (fail closed)
@@ -166,6 +163,7 @@ jobs:
           DAO_PR_BASE: ${{ github.event.pull_request.base.sha }}
           DAO_PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          set -euo pipefail
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             python3 scripts/ci-fast-path.py --base "$DAO_PR_BASE" --head "$DAO_PR_HEAD" --output "$GITHUB_OUTPUT"
           else
@@ -173,14 +171,41 @@ jobs:
             echo "DAO_CI_SCOPE=full (push main always FULL E2E)"
           fi
           mode="$(sed -n 's/^mode=//p' "$GITHUB_OUTPUT" | tail -n 1)"
+          case "$mode" in
+            full) echo 'projects=["desktop","mobile"]' >> "$GITHUB_OUTPUT" ;;
+            sql_cleanup|docs|cosmetic) echo 'projects=["desktop"]' >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Unexpected E2E classification"; exit 1 ;;
+          esac
           echo "### DAO test scope: $mode" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$mode" = full ]; then
-            echo "FULL: fresh migrations, DB integration and all desktop/mobile Playwright tests." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$mode" = sql_cleanup ]; then
-            echo "SQL CLEANUP PR: fresh database, migrations and real integration; browser E2E deferred to mandatory main check." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "FAST PR: FULL E2E NOT EXECUTED on this PR; full E2E mandatory on main before DEV deploy." >> "$GITHUB_STEP_SUMMARY"
-          fi
+
+  e2e-shards:
+    name: FULL E2E / ${{ matrix.project }}
+    needs: e2e-scope
+    if: needs.e2e-scope.outputs.mode == 'full' || needs.e2e-scope.outputs.mode == 'sql_cleanup'
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.e2e-scope.outputs.projects) }}
+    runs-on: ubuntu-latest
+    env:
+      DAO_PUBLIC_URL: http://127.0.0.1:3000
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+      PLAYWRIGHT_WEB_SERVER_COMMAND: npm run start
+      DAO_E2E_STATE_DIR: /tmp/dao-e2e-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}
+      DAO_E2E_PROJECT: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply centrally determined CI scope
+        id: ci_scope
+        env:
+          DAO_CI_MODE: ${{ needs.e2e-scope.outputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$DAO_CI_MODE" in
+            full|sql_cleanup) echo "mode=$DAO_CI_MODE" >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
+          echo "Scope: $DAO_CI_MODE / $DAO_E2E_PROJECT" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         if: steps.ci_scope.outputs.mode == 'full' || steps.ci_scope.outputs.mode == 'sql_cleanup'
         with:
@@ -305,7 +330,7 @@ jobs:
             echo "Schema inventory matches before and after full migration replay." | tee -a "$GITHUB_STEP_SUMMARY"
           '
       - name: Upload fresh-local DAO schema fingerprints
-        if: always()
+        if: always() && matrix.project == 'desktop'
         uses: actions/upload-artifact@v4
         with:
           name: dao-schema-parity-fresh-local-${{ github.run_id }}-${{ github.run_attempt }}
@@ -383,14 +408,19 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "Playwright test discovery" bash -euo pipefail -c '
             npx playwright test --list | tee "$RUNNER_TEMP/playwright-test-discovery.txt"
+            npx playwright test --list --project="$DAO_E2E_PROJECT" | tee "$RUNNER_TEMP/playwright-project-discovery.txt"
           '
           grep -Eq 'Total: 192 tests in [0-9]+ files' "$RUNNER_TEMP/playwright-test-discovery.txt"
-      - name: Run FULL Playwright E2E on desktop and mobile with configurable workers
+          grep -Eq 'Total: 96 tests in [0-9]+ files' "$RUNNER_TEMP/playwright-project-discovery.txt"
+      - name: Run FULL Playwright E2E project with configurable workers
         if: steps.ci_scope.outputs.mode == 'full'
         working-directory: dao-frontend
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/playwright-results.json
-        run: bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "FULL Playwright execution (desktop + mobile, configured workers)" npm run test:e2e -- --reporter=line,json
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/measure-ci-step.sh" "FULL Playwright execution ($DAO_E2E_PROJECT, configured workers)" npm run test:e2e -- --project="$DAO_E2E_PROJECT" --reporter=line,json
+      - name: Require 96 successful tests in this project
+        if: steps.ci_scope.outputs.mode == 'full'
+        run: node .github/scripts/verify-e2e-project-report.mjs "$RUNNER_TEMP/playwright-results.json" "$DAO_E2E_PROJECT"
       - name: Annotate Playwright failures (readable without raw logs)
         if: always() && steps.ci_scope.outputs.mode == 'full'
         run: node "$GITHUB_WORKSPACE/.github/scripts/playwright-failure-annotations.mjs" "$RUNNER_TEMP/playwright-results.json" "FULL Playwright E2E"
@@ -398,7 +428,7 @@ jobs:
         if: always() && steps.ci_scope.outputs.mode == 'full'
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-results-${{ github.run_id }}
+          name: playwright-results-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.project }}
           path: |
             dao-frontend/test-results
             dao-frontend/playwright-report
@@ -408,6 +438,37 @@ jobs:
         if: always() && steps.ci_scope.outputs.mode == 'full'
         working-directory: dao-frontend
         run: node tests/e2e/cleanup-e2e.mjs
+
+  full-e2e:
+    name: Fresh schema, real Supabase integration, and FULL E2E
+    if: always()
+    needs: [e2e-scope, e2e-shards]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the complete E2E verdict for the selected scope
+        env:
+          DAO_SCOPE_RESULT: ${{ needs.e2e-scope.result }}
+          DAO_SHARDS_RESULT: ${{ needs.e2e-shards.result }}
+          DAO_CI_MODE: ${{ needs.e2e-scope.outputs.mode }}
+          DAO_EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          test "$DAO_SCOPE_RESULT" = success
+          if [ "$DAO_EVENT" = push ]; then test "$DAO_CI_MODE" = full; fi
+          case "$DAO_CI_MODE" in
+            full)
+              test "$DAO_SHARDS_RESULT" = success
+              echo "FULL E2E: desktop 96/96 + mobile 96/96; both isolated fresh/reset/integration jobs passed." ;;
+            sql_cleanup)
+              test "$DAO_EVENT" = pull_request
+              test "$DAO_SHARDS_RESULT" = success
+              echo "SQL cleanup: fresh/reset/integration passed; browser tests required on main." ;;
+            docs|cosmetic)
+              test "$DAO_EVENT" = pull_request
+              test "$DAO_SHARDS_RESULT" = skipped
+              echo "FAST PR: full browser E2E not executed; mandatory on main before DEV deployment." ;;
+            *) exit 1 ;;
+          esac
 
   deploy-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -561,13 +622,17 @@ jobs:
     needs: [backend-verify, frontend-build, full-e2e, deploy-dev]
     name: CI timing summary
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
       - name: Report critical job and workflow durations
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           api_base="https://api.github.com/repos/${GITHUB_REPOSITORY}"
-          run_data="$(curl --fail --silent --show-error --max-time 15 -H 'Accept: application/vnd.github+json' "$api_base/actions/runs/${GITHUB_RUN_ID}" || true)"
-          jobs_data="$(curl --fail --silent --show-error --max-time 15 -H 'Accept: application/vnd.github+json' "$api_base/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" || true)"
+          run_data="$(curl --fail --silent --show-error --max-time 15 -H 'Accept: application/vnd.github+json' -H "Authorization: Bearer $GH_TOKEN" "$api_base/actions/runs/${GITHUB_RUN_ID}" || true)"
+          jobs_data="$(curl --fail --silent --show-error --max-time 15 -H 'Accept: application/vnd.github+json' -H "Authorization: Bearer $GH_TOKEN" "$api_base/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" || true)"
           {
             echo "### Workflow timing"
             echo
@@ -585,7 +650,7 @@ jobs:
           fi
 
           if [ -n "$jobs_data" ]; then
-            for job_name in "backend-verify" "frontend-build" "Fresh schema, real Supabase integration, and FULL E2E" "deploy-dev"; do
+            for job_name in "backend-verify" "frontend-build" "FULL E2E / desktop" "FULL E2E / mobile" "Fresh schema, real Supabase integration, and FULL E2E" "deploy-dev"; do
               job_times="$(printf '%s' "$jobs_data" | jq -r --arg name "$job_name" '.jobs[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
               [ -n "$job_times" ] || continue
               IFS=$'\t' read -r job_started_at job_completed_at <<< "$job_times"
@@ -596,7 +661,7 @@ jobs:
             done
 
             for step_name in "Install pinned Supabase CLI" "Build E2E frontend and install Playwright browser in parallel"; do
-              step_times="$(printf '%s' "$jobs_data" | jq -r --arg job "Fresh schema, real Supabase integration, and FULL E2E" --arg name "$step_name" '.jobs[] | select(.name == $job) | .steps[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
+              step_times="$(printf '%s' "$jobs_data" | jq -r --arg job "FULL E2E / desktop" --arg name "$step_name" '.jobs[] | select(.name == $job) | .steps[] | select(.name == $name and .conclusion != "skipped") | [.started_at // "", .completed_at // ""] | @tsv' | head -n 1)"
               [ -n "$step_times" ] || continue
               IFS=$'\t' read -r step_started_at step_completed_at <<< "$step_times"
               [ -n "$step_started_at" ] && [ -n "$step_completed_at" ] || continue
