@@ -65,6 +65,7 @@ export const settingLabel = (key: string) => definitionOf(key)?.label ?? key;
 export const workspaceLabels: Record<string, string> = { client: 'Client', contractor: 'Artisan', staff: 'Équipe D.A.O.' };
 export const scopeLabels: Record<string, string> = { global: 'Plateforme', role: 'Espace', account: 'Compte', project: 'Chantier' };
 export const modeLabels: Record<string, string> = { public: 'Public', targeted: 'Ciblé', invite_only: 'Sur invitation' };
+export const engineLabels: Record<string, string> = { rules: 'Moteur à règles (sans IA)', 'claude-haiku-5-5': 'Claude Haiku 5.5 (le moins cher)', 'claude-sonnet-5-5': 'Claude Sonnet 5.5' };
 export const unitLabels: Record<string, string> = { day: 'jours', hour: 'heures', per_minute: 'par minute', megabyte: 'Mo' };
 export const sourceLabels: Record<string, string> = { default: 'Valeur par défaut', global: 'Plateforme', global_locked: 'Plateforme (verrouillée)', role: 'Espace',
   account: 'Exception compte', project: 'Exception chantier', owner: 'Choix du titulaire', platform: 'Plateforme' };
@@ -74,7 +75,7 @@ export function formatSettingValue(key: string, value: any): string {
   if (value === null || value === undefined) return '—';
   if (def?.type.kind === 'int') return `${value} ${unitLabels[def.type.unit]}`;
   if (def?.type.kind === 'enum_set' && Array.isArray(value)) return value.length ? value.map(v => modeLabels[v] ?? v).join(', ') : 'Aucun';
-  if (def?.type.kind === 'enum') return workspaceLabels[value] ?? String(value);
+  if (def?.type.kind === 'enum') return engineLabels[value] ?? workspaceLabels[value] ?? String(value);
   if (def?.type.kind === 'flags' && typeof value === 'object') return Object.entries(value).filter(([, on]) => on).map(([k]) => k).join(', ') || 'Aucune';
   if (typeof value === 'boolean') return value ? 'Actif' : 'Inactif';
   return String(value);
