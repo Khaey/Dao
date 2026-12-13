@@ -138,7 +138,7 @@ export async function claimSimulation(deps: {
   let raw = input.answers;
   let previousReport: Report | null = null;
   if (input.reference !== undefined) {
-    if (typeof input.reference !== 'string' || !/^SIM-\\d{6}-[A-Z0-9]{5}$/i.test(input.reference) || !deps.answersByReference) throw new SimulatorInputError('Référence de simulation invalide.');
+    if (typeof input.reference !== 'string' || !/^SIM-\d{6}-[A-Z0-9]{5}$/i.test(input.reference) || !deps.answersByReference) throw new SimulatorInputError('Référence de simulation invalide.');
     const saved = await deps.answersByReference(input.reference.toUpperCase());
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new SimulatorInputError('Simulation enregistrée invalide.');
     const source = saved as Record<string, unknown>;
