@@ -11,6 +11,12 @@ export function classifyActionsRun(run, jobs) {
     return { category: 'INFRA_BEFORE_JOB', explanation: 'Exécution arrêtée avant les jobs : aucune défaillance applicative démontrée.' };
   if (run?.conclusion === 'cancelled')
     return { category: 'CANCELLED', explanation: 'Exécution annulée, ne prouve pas une régression.' };
+  // Un workflow vert avec la recette authentifiée SKIPPED n'est PAS
+  // une preuve de recette PASS : le garde SHA peut écarter un run dépassé.
+  if (run?.name === 'DAO DEV recette navigateur' &&
+      run?.conclusion === 'success' &&
+      list.some(job => job.name === 'Recette navigateur DEV' && job.conclusion === 'skipped'))
+    return { category: 'RECETTE_SKIPPED', explanation: 'Workflow terminé mais job navigateur ignoré : aucun verdict métier PASS attesté.' };
   if (run?.conclusion === 'success')
     return { category: 'PASS', explanation: 'Workflow terminé avec succès (ne prouve pas à lui seul une recette DEV).' };
   if (failed.some(j => j.name === 'deploy-dev'))

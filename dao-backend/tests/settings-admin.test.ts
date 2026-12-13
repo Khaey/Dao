@@ -135,10 +135,23 @@ test('settings S2: Admin overrides, resolution order, audit and server enforceme
     await assert.rejects(db.query('update dao_private.setting_events set reason=$1', ['rewrite']), { code: '42501' });
     await assert.rejects(db.query('delete from dao_private.setting_events'), { code: '42501' });
     const overview = await as(U.admin, async () => (await db.query<any>('select public.admin_settings_overview() o')).rows[0].o);
-    assert.equal(overview.definitions.length, 26);
+    assert.equal(overview.definitions.length, 27);
     assert.equal(overview.definitions.find((d: any) => d.key === 'invitations.ttl_days').global_value, 7);
     assert.ok(overview.overrides.some((o: any) => o.key === 'publication.visibility_modes' && o.target_label === 'clientB'));
     assert.ok(overview.trades.length > 0);
+  });
+
+  await test('assistant engine (#620): enum value audited, server-only runtime, no key without a vault connection', async () => {
+    const runtime = async () => (await db.query<any>('select public.assistant_ai_runtime_v1() r')).rows[0].r;
+    assert.deepEqual(await runtime(), { model: 'claude-haiku-5-5', api_key: null, reason: 'not_configured' });
+    await rejects(U.admin, 'set', { key: 'assistant.ai_model', scope: 'global', value: 'gpt-x', reason }, '22023');
+    await rejects(U.admin, 'set', { key: 'assistant.ai_model', scope: 'global', value: 3, reason }, '22023');
+    await rejects(U.admin, 'set', { key: 'assistant.ai_model', scope: 'role', workspace: 'staff', value: 'rules', reason }, '22023');
+    await command(U.admin, 'set', { key: 'assistant.ai_model', scope: 'global', value: 'rules', reason });
+    assert.deepEqual(await runtime(), { model: 'rules', api_key: null, reason: 'rules_selected' });
+    for (const id of [U.admin, U.clientA]) await as(id, () => assert.rejects(db.query('select public.assistant_ai_runtime_v1()'), { code: '42501' }));
+    await command(U.admin, 'clear', { key: 'assistant.ai_model', scope: 'global', reason, expected_override_id: await active('assistant.ai_model', 'global') });
+    assert.equal((await runtime()).model, 'claude-haiku-5-5');
   });
 
   await test('trades referential: audited activation toggle, idempotent', async () => {

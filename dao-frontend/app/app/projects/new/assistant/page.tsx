@@ -22,7 +22,7 @@ type Proposal = {
   title: string; summary: string; facts: Fact[]; question: { key: string; text: string } | null; items: Item[];
   lastCommand: { message: string; applied: unknown[] } | null; limitations: string[];
   referential: { provider: string; catalogVersion: string; completeness: 'fixture' | 'partial' | 'complete' };
-  engine: { mode: string; version: string }; governorateStatus: string;
+  engine: { mode: string; version: string; model?: string }; governorateStatus: string;
 };
 type Draft = { draftId: string; revision: number; status: string; projectType: Kind; title: string; description: string; governorateId: string | null; updatedAt: string; proposal: Proposal };
 type Territory = { id: string; name_fr: string };
@@ -237,7 +237,9 @@ function ProposalView({ draft, governorates, busy, error, status, headingRef, co
     <CreationHeader onBack={onRestart} backLabel="Recommencer" eyebrow="Proposition de l’assistant" title={proposal.title} description={proposal.summary} />
     <h2 ref={headingRef} tabIndex={-1} className="sr-only">Proposition : {proposal.title}</h2>
     <p className="flex flex-wrap items-center gap-2 text-xs text-ink/70">
-      <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1"><Sparkles size={12} aria-hidden="true" />Proposition établie par règles à partir du référentiel (sans IA générative)</span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1"><Sparkles size={12} aria-hidden="true" />{proposal.engine.mode === 'llm_validated'
+        ? 'Description lue avec l’IA, proposition limitée au référentiel et vérifiée par règles'
+        : 'Proposition établie par règles à partir du référentiel (sans IA générative)'}</span>
       <span className={cn('rounded-full px-2.5 py-1', proposal.referential.completeness === 'complete' ? 'bg-teal/10 text-teal' : 'bg-amber-50 text-amber-900')}>
         {proposal.referential.completeness === 'fixture' ? 'Référentiel provisoire (données de démonstration)' : proposal.referential.completeness === 'partial' ? 'Référentiel en cours de constitution' : 'Référentiel D.A.O.'} · version {proposal.referential.catalogVersion}
       </span>

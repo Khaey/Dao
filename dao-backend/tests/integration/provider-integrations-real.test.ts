@@ -45,8 +45,8 @@ test('provider integrations v1: Admin-only real RPC and redacted manifest DTO', 
   assert.equal(dto.legal_entities[0].sandbox_only,true);
   assert.deepEqual(dto.connections,[]);
   assert.deepEqual(dto.policies,[]);
-  assert.equal(dto.categories.length,8);
-  assert.equal(dto.connectors.length,6);
+  assert.equal(dto.categories.length,9);
+  assert.equal(dto.connectors.length,7);
   const dropbox=dto.connectors.find((item:any)=>item.provider_id==='dropbox_sign_test');
   assert.equal(dropbox.status,'installed');
   assert.equal(dropbox.connection_check_supported,true);
@@ -98,4 +98,19 @@ test('provider integrations v1: Admin-only real RPC and redacted manifest DTO', 
   assert.ok((await admin.schema('dao_private').from('provider_manifests').select('*')).error);
   assert.ok((await admin.schema('dao_private').from('provider_connections').select('*')).error);
   assert.ok((await admin.schema('dao_private').rpc('admin_integrations_overview')).error);
+
+  // #620: Anthropic key for the BTP assistant, read server-side only (service_role), never by a browser role.
+  const ai=dto.connectors.find((item:any)=>item.provider_id==='anthropic_claude');
+  assert.equal(ai.category,'ai');assert.deepEqual(ai.capabilities,['ai.text_analysis']);assert.deepEqual(ai.environments,['sandbox']);
+  assert.ok(dto.categories.some((item:any)=>item.key==='ai'));
+  const runtime=async()=>{const r=await service.rpc('assistant_ai_runtime_v1');assert.ifError(r.error);return r.data;};
+  assert.deepEqual(await runtime(),{model:'claude-haiku-5-5',api_key:null,reason:'not_configured'});
+  for(const client of [admin,anon]) assert.ok((await client.rpc('assistant_ai_runtime_v1')).error);
+  // The local CI stack cannot write Supabase Vault (provider_secret_put: permission denied for vault.secrets),
+  // so reading a stored key is verified on DEV, like the Dropbox Sign TEST check (#515).
+  const aiConnection=await command('create_connection',{...createInput,provider_id:'anthropic_claude',alias:'Anthropic DEV',reason:'Clé IA de l’assistant BTP'});
+  assert.ifError(aiConnection.error);
+  const listed=await admin.rpc('admin_integrations_overview');assert.ifError(listed.error);
+  const created_ai=listed.data.connections.find((item:any)=>item.id===aiConnection.data.connection_id);
+  assert.equal(created_ai.category,'ai');assert.deepEqual(created_ai.secrets.map((item:any)=>item.present),[false]);
 });

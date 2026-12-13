@@ -23,7 +23,7 @@ for (const accountType of ['client', 'contractor'] as const) {
     await expect(name).toHaveValue(project.recipientName);
     await expect(email).toHaveValue(invitedEmail);
     await expect(email).toHaveAttribute('readonly', '');
-    await expect(page.getByPlaceholder('Téléphone tunisien (optionnel)')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Téléphone (optionnel) : +216 par défaut ou +indicatif')).toHaveCount(0);
     await expect(page.getByPlaceholder('Nom de l’activité / entreprise')).toHaveCount(0);
     await expect(create).toBeDisabled();
 
