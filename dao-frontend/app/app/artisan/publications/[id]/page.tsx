@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../../lib/money';
 
 import PublishedWorks from '../../../../../components/work-items/PublishedWorks';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,7 +32,7 @@ function deadlineHint(deadline: Date | null) {
 }
 const fieldLabel = 'block text-sm font-semibold text-ink';
 const area = 'mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-black/35 focus:border-teal focus:ring-4 focus:ring-teal/10 disabled:bg-sand/50';
-function formatTnd(value: number | null) { return value == null ? 'Non renseigné' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value) / 1000); }
+function formatTnd(value: number | null) { return value == null ? 'Non renseigné' : formatMillimes(Number(value)); }
 function decimalToMilli(value: string) { const match=value.trim().replace(',','.').match(/^(\d+)(?:\.(\d{0,3}))?$/); if(!match)return null; return Number(BigInt(match[1])*BigInt(1000)+BigInt((match[2]??'').padEnd(3,'0'))); }
 function lineTotal(line: QuoteLine) { const quantity=decimalToMilli(line.quantity),price=decimalToMilli(line.unitPrice); return quantity==null||price==null?0:Number((BigInt(quantity)*BigInt(price)+BigInt(500))/BigInt(1000)); }
 const emptyQuoteLine=():QuoteLine=>({id:crypto.randomUUID(),section:'other',designation:'',unit:'u',quantity:'1',unitPrice:''});
@@ -283,7 +284,7 @@ export default function ArtisanPublicationDetail() {
           <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-sm font-semibold transition has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 ${checked ? 'border-teal/40 bg-white text-teal' : 'border-black/10 bg-white text-ink'}`}><input type="checkbox" className="h-5 w-5 accent-teal" checked={checked} disabled={!editable || !lot.acceptsOffers} onChange={(event) => toggleLot(lot.id, event.target.checked)} /> Répondre à ce lot</label></div>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-black/65">{lot.safe_scope}</p>
         {lot.acceptsOffers&&<Link href={`/app/messages?onglet=rfi&lot=${encodeURIComponent(lot.id)}&nouvelle=1`} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal/25 bg-white px-3.5 text-sm font-semibold text-teal hover:border-teal"><HelpCircle size={16}/>Poser une question technique</Link>}
-        {lot.technical_scope?.map((s:any)=><div key={s.id} className="mt-3 border-l-2 border-teal/25 pl-3"><h4 className="font-semibold text-ink">{s.title}</h4><p className="text-sm text-black/65">{s.scope}</p>{s.budget_millimes!=null&&<p className="text-sm font-medium tabular-nums">{Number(s.budget_millimes)/1000} TND</p>}</div>)}
+        {lot.technical_scope?.map((s:any)=><div key={s.id} className="mt-3 border-l-2 border-teal/25 pl-3"><h4 className="font-semibold text-ink">{s.title}</h4><p className="text-sm text-black/65">{s.scope}</p>{s.budget_millimes!=null&&<p className="text-sm font-medium tabular-nums">{formatMillimes(s.budget_millimes)}</p>}</div>)}
         <PublishedWorks works={lot.works_scope} subLots={lot.technical_scope} />
         {(!lot.acceptsOffers || lot.result) && <div className="mt-3 flex flex-wrap items-center gap-2">{!lot.acceptsOffers && <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-black/60"><Lock aria-hidden="true" size={14} />Lot fermé aux nouvelles offres</p>}{lot.result === 'not_selected' && <Badge>Non retenue</Badge>}{lot.result === 'selected' && <Badge tone="teal">Offre retenue</Badge>}</div>}
       </article>; })}</div></Card>

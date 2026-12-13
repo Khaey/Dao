@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../lib/money';
 
 import PublishedWorks from '../../../../components/work-items/PublishedWorks';
 import { useEffect, useState } from 'react';
@@ -64,7 +65,7 @@ export default function PublicationDetail() {
       <div className="mt-4 grid gap-3 md:grid-cols-2">{lots.map((lot) => <article key={lot.id} className="rounded-2xl border border-black/[0.06] bg-sand/50 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="min-w-0 break-words font-bold text-ink">{lot.safe_title}</h3>{availability[lot.id]&&<Badge tone="red">Retiré de la publication</Badge>}</div>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-black/60">{lot.safe_scope}</p>
-        {lot.technical_scope?.length>0&&<div className="mt-4"><h4 className="text-xs font-bold uppercase tracking-wide text-black/45">Sous-lots techniques</h4>{lot.technical_scope.map((sub:any)=><div key={sub.id} className="mt-2 border-l-2 border-teal/25 pl-3"><p className="font-semibold text-ink">{sub.title}</p><p className="text-sm text-black/65">{sub.scope}</p>{sub.budget_millimes!=null&&<p className="text-sm font-medium tabular-nums">{Number(sub.budget_millimes)/1000} TND</p>}</div>)}</div>}
+        {lot.technical_scope?.length>0&&<div className="mt-4"><h4 className="text-xs font-bold uppercase tracking-wide text-black/45">Sous-lots techniques</h4>{lot.technical_scope.map((sub:any)=><div key={sub.id} className="mt-2 border-l-2 border-teal/25 pl-3"><p className="font-semibold text-ink">{sub.title}</p><p className="text-sm text-black/65">{sub.scope}</p>{sub.budget_millimes!=null&&<p className="text-sm font-medium tabular-nums">{formatMillimes(sub.budget_millimes)}</p>}</div>)}</div>}
         <PublishedWorks works={lot.works_scope} subLots={lot.technical_scope} />
         {staffScope.manage&&!availability[lot.id]&&['published','suspended'].includes(publication.status)&&<WithdrawLot lot={lot} onWithdraw={()=>setRevision(r=>r+1)} />}
       </article>)}</div>

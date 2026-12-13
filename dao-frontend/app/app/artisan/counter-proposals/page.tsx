@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -9,7 +10,7 @@ type Proposal = {
  id:string; project_title:string; lot_title:string; original_amount:number;
  amount_millimes:number; status:'pending'|'accepted'|'declined'; client_note:string|null; created_at:string;
 };
-const money=(mills:number)=>new Intl.NumberFormat('fr-TN',{style:'currency',currency:'TND',maximumFractionDigits:3}).format(mills/1000);
+const money=(mills:number)=>formatMillimes(mills);
 const labels={pending:'En attente de votre réponse',accepted:'Acceptée',declined:'Refusée'};
 export default function CounterProposals() {
  const [rows,setRows]=useState<Proposal[]>([]);

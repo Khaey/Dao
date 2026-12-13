@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +19,7 @@ const viewNames:Record<string,string>={current:'En cours',results:'Résultats et
 type Classified=Offer&{pending:number;activeWon:number;result:{text:string;tone:'neutral'|'teal'|'clay'|'red'}|null;section:'current'|'results'};
 function classify(offer:Offer,activeWon:number,cancelled:number):Classified{const pending=Array.isArray(offer.pending_items)?offer.pending_items.length:Math.max(0,offer.lot_count-offer.selected_count-offer.not_selected_count);const result=activeWon>0?{text:activeWon>=offer.lot_count?'Retenue':'Partiellement retenue',tone:'teal' as const}:offer.selected_count>0||cancelled>0?{text:'Attribution annulée',tone:'clay' as const}:offer.not_selected_count>0&&offer.not_selected_count>=offer.lot_count?{text:'Non retenue',tone:'neutral' as const}:null;const section=offer.status==='draft'||(offer.status==='submitted'&&offer.validity==='current'&&pending>0)?'current':'results';return {...offer,pending,activeWon,result,section}}
 const day=(value:string)=>new Date(value).toLocaleDateString('fr-TN',{day:'numeric',month:'short',year:'numeric'});
-const money=(value:number)=>new Intl.NumberFormat('fr-TN',{style:'currency',currency:'TND',maximumFractionDigits:3}).format(Number(value)/1000);
+const money=(value:number)=>formatMillimes(Number(value));
 
 export default function MyOffers(){
   const viewer=useAuthenticatedUser();

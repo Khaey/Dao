@@ -1,4 +1,5 @@
 'use client';
+import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,7 +17,7 @@ import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/prese
 
 type Row = { id: string; status: string; project_type: string; surface_m2?: number | null; indicative_budget_millimes?: number | null; created_at: string; title?: string; lots?: number; client_id: string | null; initiator_id:string; project_origin:string; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null };
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
-const formatTnd = (value?: number | null) => value == null ? 'Budget à préciser' : new Intl.NumberFormat('fr-TN', { style: 'currency', currency: 'TND', maximumFractionDigits: 3 }).format(Number(value) / 1000);
+const formatTnd = (value?: number | null) => value == null ? 'Budget à préciser' : formatMillimes(Number(value));
 
 export default function Dashboard() {
   const [contractor, setContractor] = useState(false);
