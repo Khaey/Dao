@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const MIGRATIONS = 'dao-backend/supabase/migrations';
 const MANIFEST = 'docs/architecture/dev-migration-equivalences.json';
@@ -192,8 +194,18 @@ export function verifyReadOnlyEvidence(evidence, manifest, migrationFiles, readF
 
 function probe(connection, query) {
   const db = new URL(connection);
+  // Supabase's Postgres CA may not be in the hosted runner trust store.
+  // Never downgrade verify-full; install the public CA in a temporary 0600 file.
+  const ca = process.env.DAO_DEV_PARITY_CA_PEM;
+  if (!ca || !ca.includes('-----BEGIN CERTIFICATE-----') ||
+      !ca.includes('-----END CERTIFICATE-----'))
+    throw Error('Missing trusted DEV PostgreSQL CA certificate');
+  const caDir = fs.mkdtempSync(join(tmpdir(), 'dao-dev-parity-ca-'));
+  const caPath = join(caDir, 'root.pem');
+  fs.writeFileSync(caPath, ca, { mode: 0o600 });
+  try {
   const env = {
-    ...process.env, PGHOST:db.hostname, PGPORT:db.port || '5432',
+    ...process.env, PGSSLROOTCERT:caPath, PGHOST:db.hostname, PGPORT:db.port || '5432',
     PGDATABASE:'postgres', PGUSER:decodeURIComponent(db.username),
     PGPASSWORD:decodeURIComponent(db.password), PGSSLMODE:'verify-full',
     PGCONNECT_TIMEOUT:'10',
@@ -206,6 +218,9 @@ function probe(connection, query) {
   const data = processResult.stdout.trim();
   if (!data || data.includes('\n')) throw Error('Invalid single-row DEV SQL proof');
   return JSON.parse(data);
+  } finally {
+    fs.rmSync(caDir, { recursive: true, force: true });
+  }
 }
 
 async function main() {
