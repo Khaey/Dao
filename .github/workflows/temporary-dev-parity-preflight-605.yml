@@ -34,6 +34,33 @@ jobs:
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends postgresql-client >/dev/null
           fi
           command -v psql >/dev/null
+      - name: Diagnose credential contract safely (presence and format only)
+        env:
+          DAO_PARITY_SHA: ${{ github.sha }}
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import { validateTarget } from './scripts/dev-migration-parity.mjs';
+          const manifest=JSON.parse(fs.readFileSync('docs/architecture/dev-migration-equivalences.json','utf8'));
+          const checks={
+            shaPresent:/^[0-9a-f]{40}$/.test(process.env.DAO_PARITY_SHA||''),
+            dbUrlPresent:!!process.env.DAO_DEV_PARITY_DATABASE_URL,
+            dbCaPresent:!!process.env.DAO_DEV_PARITY_CA_PEM,
+            apiUrlPresent:!!process.env.DAO_SUPABASE_URL,
+            caPemFormat:(process.env.DAO_DEV_PARITY_CA_PEM||'').includes('-----BEGIN CERTIFICATE-----')
+              && (process.env.DAO_DEV_PARITY_CA_PEM||'').includes('-----END CERTIFICATE-----'),
+          };
+          try{
+            validateTarget(process.env.DAO_DEV_PARITY_DATABASE_URL,process.env.DAO_SUPABASE_URL,manifest.supabaseProjectRef);
+            checks.targetContract=true;
+          }catch{ checks.targetContract=false; }
+          // Do not log any secret, username, host, URL, certificate or token.
+          console.log(JSON.stringify(checks));
+          if(Object.values(checks).some(v=>v!==true))process.exitCode=1;
+          JS
       - name: Verify DAO DEV migration parity with TLS verify-full and least privilege
         env:
           DAO_PARITY_SHA: ${{ github.sha }}
