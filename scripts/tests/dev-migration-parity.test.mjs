@@ -168,5 +168,14 @@ test('deployment SHA and anonymous public response are checked before accepting 
     workflow.indexOf('Verify DEV migration parity after deployment'));
   const cli=fs.readFileSync('scripts/dev-migration-parity.mjs','utf8');
   assert.match(cli,/await probePublicSimulator\(fetch/);
+  assert.match(cli,/PGSSLROOTCERT:caPath/);
+  assert.match(cli,/DAO_DEV_PARITY_CA_PEM/);
+  assert.match(cli,/fs\.rmSync\(caDir/);
+  for(const workflowPath of ['.github/workflows/ci.yml','.github/workflows/dev-recette.yml']) {
+    const w=fs.readFileSync(workflowPath,'utf8');
+    const urlCount=(w.match(/secrets\.DAO_DEV_PARITY_DATABASE_URL/g)||[]).length;
+    const caCount=(w.match(/secrets\.DAO_DEV_PARITY_CA_PEM/g)||[]).length;
+    assert.equal(caCount,urlCount,'Every parity step must receive trusted CA: '+workflowPath);
+  }
   assert.equal(manifest.publicCostPolicy,'t1_duration_only');
 });
