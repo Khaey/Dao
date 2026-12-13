@@ -5,6 +5,7 @@ import type { EstimateResult } from '../btp-estimate/contract.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PRICE_ACTIONS = new Set(['register_source', 'record', 'verify', 'reject', 'retire']);
 export const TYPED_PRICE_ACTIONS = new Set(['record', 'verify', 'reject', 'retire']);
+export const PUBLIC_PRICE_REVIEW_ACTIONS = new Set(['approve', 'revoke']);
 export const ESTIMATE_ACTIONS = new Set(['preview', 'calculate', 'approve']);
 
 function uuid(value: unknown, label: string) {
@@ -45,6 +46,16 @@ export class BtpEstimateService {
     if (!TYPED_PRICE_ACTIONS.has(action)) throw new DomainError('Action tarifaire typée inconnue', 'BAD_REQUEST');
     const { data, error } = await this.db.rpc('btp_price_typed_command_v1', {
       p_action: action, p_input: input, p_idempotency_key: key,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  /** T8: meta-only publication approval/revocation, never creates a tariff or changes its amount. */
+  async publicPriceReviewCommand(action: string, input: Record<string, unknown>, key: string) {
+    if (!PUBLIC_PRICE_REVIEW_ACTIONS.has(action)) throw new DomainError('Action de publication tarifaire inconnue', 'BAD_REQUEST');
+    const { data, error } = await this.db.rpc('btp_public_price_review_v1', {
+      p_action: action, p_input: input, p_key: key,
     });
     if (error) throw error;
     return data;

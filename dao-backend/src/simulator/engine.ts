@@ -159,7 +159,10 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
       const shares = rates.filter(r => r.scope === 'house' && r.basis === 'share_bp').sort((x, y) => x.position - y.position);
       if (!shares.length) {
         line(base, baseMin, baseMax, `${surface} m² × prix au m² de la gamme`);
-        for (const work of selectedWorks) covered.add(work);
+        // A benchmark is not proof that every selected work is included.
+        // Only the scope explicitly reviewed in the canonical publication
+        // approval may be treated as covered. Unknown coverage => partial.
+        for (const work of selectedWorks) if (base.includedWorkCodes?.includes(work)) covered.add(work);
       }
       for (const share of shares) {
         if (!applies(share, selectedLots, selectedWorks)) continue;
