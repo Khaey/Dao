@@ -1,5 +1,4 @@
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
-import { hasSession } from "./roles";
 import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
 
 // #619 E3 / E7 — Recette DEV sur le chantier de recette « RECETTE 09/12 — Métrés validés par le Gestionnaire »
@@ -7,7 +6,6 @@ import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fix
 // l'historique est append-only, aucune suppression, aucun prix. Aucun ouvrage éligible = test ignoré, jamais PASS.
 
 test("E7 : un sous-lot se crée depuis l'écran Ouvrages et quantités", async ({ as, snap }, info) => {
-  test.skip(!hasSession("clientA"), "Compte Client A non configuré");
   const page = await as("clientA");
   const projectId = await resolveOwnedFixture(page, FIXTURES.preparation);
   await page.goto(`/app/projects/${projectId}/ouvrages`);
@@ -26,7 +24,6 @@ test("E7 : un sous-lot se crée depuis l'écran Ouvrages et quantités", async (
 });
 
 test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, snap }) => {
-  test.skip(!hasSession("clientA"), "Compte Client A non configuré");
   const page = await as("clientA");
   const projectId = await resolveOwnedFixture(page, FIXTURES.preparation);
   await page.goto(`/app/projects/${projectId}/ouvrages`);
