@@ -36,7 +36,7 @@ export async function btpTypedPriceCases(db, test, { as }) {
       if (share.item.workId !== null || share.item.current.shareMaxBp !== 4500)
         throw Error('Share unexpectedly contains money or lacks basis points');
       await as('admin', () => denied(() => call('record', {...shareInput,variant:'premium'}, 'typed-bad-variant-629'), '23514'));
-      await as('admin', () => denied(() => call('record', {...shareInput,amountMinMinor:100}, 'typed-bad-money-629'), '22023'));
+      await as('admin', () => denied(() => call('record', {itemId:share.item.id,expectedRevision:1,observedOn:'2026-12-01',validFrom:'2026-12-01',sourceLocator:'fixture-local-629',shareMinBp:4500,shareMaxBp:4500,amountMinMinor:100}, 'typed-bad-money-629'), '22023'));
       await as('admin', () => denied(() => call('verify', {itemId:share.item.id,expectedRevision:1}, 'typed-self-verify-629'), '42501'));
       // Legacy v1 may ONLY mutate work-unit prices; otherwise it would bypass
       // the typed provenance and sum-of-shares verification constraints.
