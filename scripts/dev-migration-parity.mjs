@@ -12,7 +12,8 @@ const MANIFEST = 'docs/architecture/dev-migration-equivalences.json';
 const REQUIRED = ['t1PublicCostsHidden', 't1PublicDurationsRetained',
   't1AnonCanExecute', 't1AnonCannotReadPriceTables',
   't2TariffType', 't2ParentGuard', 't2ParentUpdateGuard',
-  't2IdentityCheck', 't2TypeForeignKey', 't2RevisionTypeForeignKey'];
+  't2IdentityCheck', 't2TypeForeignKey', 't2RevisionTypeForeignKey',
+  'probeReadOnlyTransaction', 'probeLeastPrivilegeLogin'];
 const FILENAME = /^(\d{14})_[a-zA-Z0-9_]+\.sql$/;
 
 export function gitBlobHash(bytes) {
@@ -161,7 +162,13 @@ const PROBE_SQL = `select jsonb_build_object(
 't2ParentUpdateGuard',exists(select 1 from pg_trigger where tgrelid='public.btp_price_items'::regclass and tgname='btp_price_parent_update_guard' and not tgisinternal),
 't2IdentityCheck',exists(select 1 from pg_constraint where conrelid='public.btp_price_items'::regclass and conname='btp_price_identity_by_type' and convalidated),
 't2TypeForeignKey',exists(select 1 from pg_constraint where conrelid='public.btp_price_items'::regclass and conname='btp_price_parent_type_fk' and convalidated),
-'t2RevisionTypeForeignKey',exists(select 1 from pg_constraint where conrelid='public.btp_price_item_revisions'::regclass and conname='btp_price_revision_type_fk' and convalidated)
+'t2RevisionTypeForeignKey',exists(select 1 from pg_constraint where conrelid='public.btp_price_item_revisions'::regclass and conname='btp_price_revision_type_fk' and convalidated),
+'probeReadOnlyTransaction',current_setting('transaction_read_only')='on',
+'probeLeastPrivilegeLogin',
+  coalesce((select not (r.rolsuper or r.rolcreatedb or r.rolcreaterole or r.rolreplication or r.rolbypassrls)
+    from pg_roles r where r.rolname=current_user),false)
+  and not has_table_privilege(current_user,'public.btp_price_items','INSERT,UPDATE,DELETE')
+  and not has_table_privilege(current_user,'public.btp_sim_rates','INSERT,UPDATE,DELETE')
 ))::text as verdict`;
 
 export function verifyReadOnlyEvidence(evidence, manifest, migrationFiles, readFile) {
