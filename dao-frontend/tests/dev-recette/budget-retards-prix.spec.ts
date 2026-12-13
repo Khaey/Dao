@@ -13,7 +13,7 @@ test("Budget : synthèse consolidée du Client propriétaire", async ({ as, snap
   await expect(budget).toBeVisible();
   await expect(budget.getByText("Chargement…", { exact: true })).toHaveCount(0, { timeout: 20_000 });
   await expect(budget.getByText("Budget indisponible")).toHaveCount(0);
-  await expect(budget.getByText("Attribué révisé")).toBeVisible();
+  await expect(budget.getByText("Attribué révisé").first()).toBeVisible();
   await expect(budget.getByTestId("budget-situations")).toContainText("quantités seulement, aucun montant");
   await snap(client, "budget-consolide");
   await expectNoHorizontalOverflow(client);
