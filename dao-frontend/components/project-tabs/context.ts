@@ -1,5 +1,6 @@
 import type { RefObject, ReactElement, FormEvent, Dispatch, SetStateAction } from 'react';
 import type { RequestView, DecisionRow, Trade } from './shared';
+import type { TrackedDecisionState } from './DecisionsTab';
 import type { CommercialLoad } from '../client/CommercialProgress';
 import type { Member, Team } from '../../lib/collaboration';
 import type { ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
@@ -20,6 +21,7 @@ export type ProjectDetailContext = {
   commercialReady: boolean;
   contractors: Member[];
   decisionRows: DecisionRow[];
+  trackedDecisions: TrackedDecisionState;
   deletingRequestId: string | null;
   documents: any[];
   duplicateRequest: (request: RequestView) => void;

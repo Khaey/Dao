@@ -3,7 +3,7 @@ import { formatMillimes } from '../../../../lib/money';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Info, Package, Trophy } from 'lucide-react';
-import { Badge, Button, Card } from '../../../../components/ui';
+import { Badge, Button, Card, DataTable, StatusBadge, type DataColumn } from '../../../../components/ui';
 import { commandBackoffice } from '../../../../lib/backoffice';
 import { projectApi } from '../../../../lib/collaboration';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
@@ -272,6 +272,16 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           </div>
           <p className="w-full text-sm text-black/55">{lotOffers.length ? `${plural(lotOffers.length, 'offre')} · à partir de ${formatTnd(lowest)}` : 'En attente d’offres'}</p>
         </div>
+        {compare && <div className="mt-4"><DataTable label={`Comparaison des offres du lot ${lot.safe_title}`} rows={lotOffers} rowKey={offer => offer.itemId}
+          columns={[
+            { id: 'rank', header: 'Offre', width: '5rem', sortValue: offer => lotOffers.indexOf(offer), cell: offer => `Offre ${lotOffers.indexOf(offer) + 1}` },
+            { id: 'price', header: 'Prix', align: 'right', sortValue: offer => offer.priceMillimes, cell: offer => <span className="whitespace-nowrap font-semibold tabular-nums">{formatTnd(offer.priceMillimes)}</span> },
+            { id: 'gap', header: 'Écart', align: 'right', hideBelow: 'sm', sortValue: offer => offer.priceMillimes, cell: offer => offer.priceMillimes === lowest ? <StatusBadge tone="success">Le plus bas</StatusBadge> : <span className="tabular-nums text-black/60">+{Math.round(((offer.priceMillimes - lowest) / lowest) * 100)} %</span> },
+            { id: 'delay', header: 'Délai', align: 'right', sortValue: offer => offer.durationDays, cell: offer => <span className="whitespace-nowrap tabular-nums">{offer.durationDays} j{offer.durationDays === fastest ? ' · le plus court' : ''}</span> },
+            { id: 'excl', header: 'Exclusions', hideBelow: 'md', sortValue: offer => offer.exclusions ? 1 : 0, cell: offer => offer.exclusions ? <StatusBadge tone="waiting">Signalées</StatusBadge> : <span className="text-black/45">Aucune</span> },
+            { id: 'package', header: 'Package', hideBelow: 'md', sortValue: offer => offer.groupId ? 1 : 0, cell: offer => offer.groupId ? <StatusBadge tone="neutral">Indivisible</StatusBadge> : <span className="text-black/45">—</span> },
+          ] satisfies DataColumn<Offer>[]} />
+          <p className="mt-1.5 text-xs text-black/50">Comparaison réservée au Client. Les détails, exclusions et l’attribution se trouvent dans les offres ci-dessous.</p></div>}
         {lotOffers.length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-black/10 px-4 py-6 text-center text-sm text-black/55">Aucune offre soumise pour ce lot.</p> : <div className="mt-4 grid gap-3 lg:grid-cols-2">
           {lotOffers.map((offer, index) => {
             const isWinner = awarded?.bid_item_id === offer.itemId;

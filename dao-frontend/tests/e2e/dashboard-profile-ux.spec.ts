@@ -1,6 +1,6 @@
 import { test, expect } from './support/fixtures';
 import { addLocalRole } from './support/collaboration';
-import { createDraftProject, createMainLot, login } from './support/flow';
+import { createDraftProject, createMainLot, login, openReview } from './support/flow';
 
 test('Tableau client : nom canonique, compteurs et prochaine action distinguent les deux revues', async ({ page, browser, e2eUxClient, e2eReviewer }, testInfo) => {
   test.skip(!e2eUxClient || !e2eReviewer, 'E2E Supabase credentials are not available');
@@ -36,6 +36,7 @@ test('Tableau client : nom canonique, compteurs et prochaine action distinguent 
   const reviewer = await reviewerContext.newPage();
   await login(reviewer, e2eReviewer!);
   await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const reviewCard = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await reviewCard.getByRole('button', { name: 'Passer en revue DAO' }).click();
   await expect(reviewCard.getByText('Revue DAO', { exact: true })).toBeVisible();

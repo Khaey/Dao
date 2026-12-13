@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { projectApi } from '../../lib/collaboration';
-import { Badge, Button, Card, Input, SectionHeading } from '../ui';
+import { Badge, Button, Card, DataTable, Input, SectionHeading, type DataColumn } from '../ui';
 
 type Source = { id: string; code: string; name: string; publisher: string; dataNature: string; sourceKind: string; licenseNote: string; uri: string | null };
 type Revision = { revision: number; amountMinMinor: number | null; amountMaxMinor: number | null;
@@ -208,24 +208,22 @@ export default function CanonicalTariffAdmin() {
       <div className="flex flex-wrap gap-2"><Button onClick={()=>void record()} disabled={saving}>Enregistrer</Button><button className="min-h-11 px-4 text-sm font-semibold" onClick={()=>{setVisible(false);setEditing(null);}}>Annuler</button></div>
     </Card> : null}
     {!filtered.length ? <Card>Aucun tarif typé pour ce filtre.</Card> : null}
-    <div className="space-y-3">{filtered.map(item => <Card key={item.id} className="space-y-3">
-      <div className="flex flex-wrap justify-between gap-2"><div><p className="text-xs font-semibold uppercase text-black/50">{item.tariffType.replace('_',' ')} · {item.projectKind} · {item.buildingUsage}</p>
-        <h3 className="font-bold">{item.scopeCode} — {item.variant}</h3>
-        <p className="text-sm text-black/60">Source : {sourceName(item.sourceId)} · Révision {item.currentRevision}</p></div>
-        <Badge tone={item.status==='verified'?'success':item.status==='rejected'?'red':'waiting'}>{item.status}</Badge></div>
-      {item.current ? <p className="text-lg font-semibold">{item.tariffType==='breakdown_share'?
-        `${fmt(item.current.shareMinBp,100)}–${fmt(item.current.shareMaxBp,100)} %` :
-        `${fmt(item.current.amountMinMinor,1000)}–${fmt(item.current.amountMaxMinor,1000)} TND`} <span className="text-xs font-normal text-black/55">({item.current?.taxBasis || 'part incluse'})</span></p> : null}
-      {item.current?.sourceLocator ? <p className="text-sm">{item.current.sourceLocator}</p> : null}
-      {item.status!=='retired' ? <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={saving || !!visible} onClick={()=>edit(item)}>Corriger</Button>
-        {item.status==='pending'&&data.canVerify ? <Button disabled={saving} onClick={()=>void decide('verify',item)}>Vérifier</Button> : null}
-        <Input aria-label="Motif de rejet ou retrait" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Motif pour rejet ou retrait" className="min-w-40 flex-1"/>
-        {item.status==='pending'&&data.canVerify ? <button className="min-h-11 px-3 text-sm text-red-700" disabled={saving || reason.trim().length<3} onClick={()=>void decide('reject',item)}>Rejeter</button> : null}
-        {data.canVerify ? <button className="min-h-11 px-3 text-sm text-red-700" disabled={saving || reason.trim().length<3} onClick={()=>void decide('retire',item)}>Retirer</button> : null}
-      </div> : null}
-      <p className="text-xs text-black/50">La vérification par l’auteur est refusée en base. Les pièces, zones, unités et inclusions sont contrôlées avant toute projection publique.</p>
-    </Card>)}</div>
+    {/* #619 U2 — grille de gestion des tarifs typés : mêmes actions (Corriger, Vérifier, Rejeter, Retirer) ; le motif est saisi une fois au-dessus et s'applique à l'action choisie. */}
+    {filtered.length ? <label className="block text-sm font-semibold">Motif de rejet ou retrait<Input aria-label="Motif de rejet ou retrait" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Motif pour rejet ou retrait (3 caractères minimum)" className="mt-1 max-w-xl"/></label> : null}
+    {filtered.length ? <DataTable label="Tarifs typés" rows={filtered} rowKey={item=>item.id} maxHeight={720}
+      columns={[
+        {id:'tariff',header:'Tarif',sortValue:i=>`${i.scopeCode??''} ${i.variant??''}`,cell:item=><><p className="text-xs font-semibold uppercase text-black/50">{item.tariffType.replace('_',' ')} · {item.projectKind} · {item.buildingUsage}</p><p className="break-words font-bold">{item.scopeCode} — {item.variant}</p></>},
+        {id:'value',header:'Valeur',align:'right',sortValue:i=>i.current?(i.tariffType==='breakdown_share'?i.current.shareMinBp:i.current.amountMinMinor):null,cell:item=>item.current ? <><span className="whitespace-nowrap font-semibold">{item.tariffType==='breakdown_share'?`${fmt(item.current.shareMinBp,100)}–${fmt(item.current.shareMaxBp,100)} %`:`${fmt(item.current.amountMinMinor,1000)}–${fmt(item.current.amountMaxMinor,1000)} TND`}</span> <span className="text-xs font-normal text-black/55">({item.current?.taxBasis || 'part incluse'})</span></> : <span className="text-black/45">—</span>},
+        {id:'source',header:'Source',hideBelow:'lg',sortValue:i=>sourceName(i.sourceId),cell:item=><><span className="block text-sm">Source : {sourceName(item.sourceId)} · Révision {item.currentRevision}</span>{item.current?.sourceLocator?<span className="block text-sm text-black/65">{item.current.sourceLocator}</span>:null}</>},
+        {id:'status',header:'Statut',sortValue:i=>i.status,cell:item=><Badge tone={item.status==='verified'?'success':item.status==='rejected'?'red':'waiting'}>{item.status}</Badge>},
+        {id:'actions',header:'Actions',cell:item=>item.status!=='retired' ? <div className="flex flex-wrap items-center gap-2">
+          <Button className="min-h-9" disabled={saving || !!visible} onClick={()=>edit(item)}>Corriger</Button>
+          {item.status==='pending'&&data.canVerify ? <Button className="min-h-9" disabled={saving} onClick={()=>void decide('verify',item)}>Vérifier</Button> : null}
+          {item.status==='pending'&&data.canVerify ? <button className="min-h-9 px-3 text-sm text-red-700" disabled={saving || reason.trim().length<3} onClick={()=>void decide('reject',item)}>Rejeter</button> : null}
+          {data.canVerify ? <button className="min-h-9 px-3 text-sm text-red-700" disabled={saving || reason.trim().length<3} onClick={()=>void decide('retire',item)}>Retirer</button> : null}
+        </div> : <span className="text-black/45">Retiré</span>},
+      ] satisfies DataColumn<Tariff>[]} /> : null}
+    <p className="text-xs text-black/50">La vérification par l’auteur est refusée en base. Les pièces, zones, unités et inclusions sont contrôlées avant toute projection publique.</p>
     <p className="text-sm text-black/55">Les prix unitaires d’ouvrages historiques restent distincts des benchmarks et n’ont pas été copiés. Aucun montant de test n’est promu en valeur réelle.</p>
   </section>;
 }

@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { dateOffset, login, openProjectTab } from './support/flow';
+import { dateOffset, login, openProjectTab, openReview } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { acceptWithLogin, adminRows, createCollaborative, signOut } from './support/collaboration';
 
@@ -72,6 +72,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
     const reviewer = await reviewerContext.newPage();
     await login(reviewer, e2eReviewer!);
     await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
     const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
     await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
     await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();
