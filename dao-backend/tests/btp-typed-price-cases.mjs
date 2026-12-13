@@ -38,6 +38,14 @@ export async function btpTypedPriceCases(db, test, { as }) {
       await as('admin', () => denied(() => call('record', {...shareInput,variant:'premium'}, 'typed-bad-variant-629'), '23514'));
       await as('admin', () => denied(() => call('record', {...shareInput,amountMinMinor:100}, 'typed-bad-money-629'), '22023'));
       await as('admin', () => denied(() => call('verify', {itemId:share.item.id,expectedRevision:1}, 'typed-self-verify-629'), '42501'));
+      // Legacy v1 may ONLY mutate work-unit prices; otherwise it would bypass
+      // the typed provenance and sum-of-shares verification constraints.
+      const legacy = async (action, input, key) =>
+        db.query('select public.btp_price_command_v1($1,$2::jsonb,$3)', [action,JSON.stringify(input),key]);
+      await as('admin', () => denied(() => legacy('retire',
+        {itemId:share.item.id,expectedRevision:1,note:'Legacy must refuse typed'}, 'typed-v1-retire-629'), '22023'));
+      await as('admin', () => denied(() => legacy('record',
+        {itemId:share.item.id,expectedRevision:1,amountMinMinor:1,amountMaxMinor:1,taxBasis:'TTC',observedOn:'2026-12-01',validFrom:'2026-12-01',sourceLocator:'legacy-bypass'}, 'typed-v1-edit-629'), '22023'));
       // Work-unit tariffs have a separate existing v1 command; a typed command cannot rewrite them.
       const old = (await db.query("select id,current_revision from public.btp_price_items where tariff_type='work_unit' limit 1")).rows[0];
       await as('admin', () => denied(() => call('retire', {itemId:old.id,expectedRevision:old.current_revision,note:'Do not mutate work unit'},'typed-workunit-629'), '22023'));
