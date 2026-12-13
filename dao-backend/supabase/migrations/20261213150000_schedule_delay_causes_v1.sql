@@ -54,6 +54,11 @@ begin
     raise exception using errcode='42501', message='schedule delay access required';
   end if;
   v_manager := dao_private.manages_project(p_project_id);
+  -- Ni gestionnaire affecté/Admin, ni Client propriétaire, ni Artisan titulaire d'un lot attribué : refus net.
+  if not v_manager and not dao_private.site_client_project(p_project_id) and not exists (
+      select 1 from public.award_items ai where ai.project_id = p_project_id and ai.active and dao_private.site_contractor_award_item(ai.id)) then
+    raise exception using errcode='42501', message='schedule delay access required';
+  end if;
   with allowed as (
     select ai.id award_item_id, r.id request_id,
       dao_private.site_client_project(ai.project_id) as is_client, dao_private.site_contractor_award_item(ai.id) as is_contractor
