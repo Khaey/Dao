@@ -89,7 +89,7 @@ test('Suivi B2 réel : sous-lot attribué, quantité déclarée, confirmation te
   await cc.close();
 
   // Client: sees the sub-lot and quantity, then confirms the step technically (explicitly non-legal).
-  await page.goto(`/app/projects/${project.projectId}?tab=tracking`);
+  await page.goto(`/app/projects/${project.projectId}?tab=preuves`);
   const event = page.locator('li').filter({ hasText: 'Saignées du séjour réalisées.' }).first();
   await expect(event).toContainText(subLot);
   await expect(event).toContainText('12,5 ml');

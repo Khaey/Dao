@@ -9,6 +9,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, History, Plus, Search, Undo2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { formatMillimes } from '../../lib/money';
+import { tndToMillimes } from '../../lib/bid-sub-lots';
 import { Card, SectionHeading } from '../ui';
 import { fieldClass, primaryAction, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
@@ -21,8 +23,17 @@ type ProposedWork = { workId: string | null; workCode: string | null; label: str
 type ScopeChange = {
   id: string; state: 'pending' | 'accepted' | 'rejected' | 'withdrawn'; proposerRole: Role; proposedAt: string; reason: string;
   items: ProposedWork[]; baseVersionNo: number; resultVersionNo: number | null; decidedRole: Role | null; decidedAt: string | null;
-  decisionReason: string | null; canDecide: boolean; canWithdraw: boolean;
+  decisionReason: string | null; canDecide: boolean; canWithdraw: boolean; price?: PriceInfo;
 };
+type Effect = 'plus_value' | 'moins_value';
+type PriceInfo = {
+  state: 'none' | 'pending' | 'accepted'; counted: boolean; canPropose: boolean;
+  acceptedEffect: Effect | null; acceptedMillimes: string | null; signedAcceptedMillimes: string | null; acceptedRole: Role | null;
+  pending: { id: string; proposerRole: Role; effect: Effect; amountMillimes: string; reason: string | null; canDecide: boolean; canWithdraw: boolean } | null;
+  history: Array<{ id: string; at: string; event: 'proposed' | 'accepted' | 'rejected' | 'withdrawn'; actorRole: Role; effect: Effect | null; amountMillimes: string | null; reason: string | null }>;
+};
+const EFFECT: Record<Effect, string> = { plus_value: 'Plus-value', moins_value: 'Moins-value' };
+const PRICE_EVENT: Record<string, string> = { proposed: 'Proposé', accepted: 'Accepté', rejected: 'Refusé', withdrawn: 'Retiré' };
 type ScopeLot = {
   awardItemId: string; requestId: string; title: string; contractorName: string; viewerRole: Role | 'observer';
   currentVersion: { versionNo: number; works: ScopeWork[] };
@@ -63,7 +74,7 @@ export default function LotScopeChanges({ projectId, canSeeTakeoffs }: { project
 
   return <Card className="space-y-4 p-5 sm:p-6" data-testid="scope-changes">
     <SectionHeading title="Modifications de périmètre" description="Après attribution, un nouvel ouvrage s’ajoute seulement par une modification proposée par une partie et acceptée par l’autre. Chaque acceptation crée une nouvelle version du lot ; la version attribuée reste conservée." />
-    <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/70" data-testid="scope-no-price">Aucun montant n’est saisi ici : une modification acceptée ne change ni le prix attribué, ni le contrat, ni aucun paiement.</p>
+    <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/70" data-testid="scope-no-price">Le périmètre n’a aucun montant. Une incidence prix peut être proposée à part, à titre informatif : elle ne change ni le prix attribué, ni le contrat, ni l’échéancier, ni aucun paiement.</p>
     {state === 'loading' && <p role="status" className="text-sm text-ink/60">Chargement…</p>}
     {state === 'forbidden' && <p className="text-sm text-ink/60">Aucun lot attribué dont vous êtes partie sur ce chantier.</p>}
     {state === 'error' && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -101,7 +112,8 @@ function LotCard({ lot, busy, run }: { lot: ScopeLot; busy: boolean; run: (body:
       <ul className="space-y-2 text-sm">{past.map(c => <li key={c.id} className="rounded-lg bg-sand/60 p-3"><p className="font-semibold text-ink">{STATE[c.state]}{c.resultVersionNo ? ` · version ${c.resultVersionNo}` : ''}</p>
         <p className="text-ink/70">Proposée par {PARTY[c.proposerRole]} le {date(c.proposedAt)} : {c.reason}</p>
         <p className="text-ink/70">{c.items.map(i => i.label).join(' · ')}</p>
-        {c.decisionReason && <p className="text-ink/70">Motif {c.state === 'withdrawn' ? 'du retrait' : 'du refus'} : {c.decisionReason}</p>}</li>)}</ul></details>}
+        {c.decisionReason && <p className="text-ink/70">Motif {c.state === 'withdrawn' ? 'du retrait' : 'du refus'} : {c.decisionReason}</p>}
+        <PriceBlock change={c} busy={busy} run={run} /></li>)}</ul></details>}
   </section>;
 }
 
@@ -122,6 +134,50 @@ function PendingChange({ change, lot, busy, run, subLot }: { change: ScopeChange
         <button type="button" className={secondaryAction} onClick={() => setRefusing(false)}>Annuler</button></div></form>}
     {change.canWithdraw && <button type="button" className={cn(secondaryAction, 'mt-3')} disabled={busy} onClick={() => void run({ action: 'withdraw', changeId: change.id }, 'Proposition retirée.')}><Undo2 size={15} aria-hidden="true" />Retirer ma proposition</button>}
     {!change.canDecide && !change.canWithdraw && <p className="mt-2 text-xs text-ink/60">Lecture seule : seules les parties au lot décident.</p>}
+    <PriceBlock change={change} busy={busy} run={run} />
+  </div>;
+}
+
+function PriceBlock({ change, busy, run }: { change: ScopeChange; busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<boolean> }) {
+  const price = change.price;
+  const [form, setForm] = useState<null | 'propose' | 'counter' | 'reject'>(null);
+  const [effect, setEffect] = useState<Effect>('plus_value');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  if (!price || (price.state === 'none' && !price.canPropose && price.history.length === 0)) return null;
+  const millimes = tndToMillimes(amount);
+  const amountOk = millimes !== null && millimes > 0;
+  const reasonOk = reason.trim().length >= 5;
+  const close = () => { setForm(null); setAmount(''); setReason(''); };
+  const send = async (body: Record<string, unknown>, done: string) => { if (await run(body, done)) close(); };
+  const sign = (e: Effect | null, m: string | null) => m ? `${e === 'moins_value' ? '−' : '+'} ${formatMillimes(m)}` : '';
+  return <div className="mt-3 rounded-lg border border-black/[0.08] p-3 text-sm" data-testid="scope-price">
+    <p className="font-semibold text-ink">Incidence prix <span className="font-normal text-ink/60">(informative, sans effet sur le contrat)</span></p>
+    {price.state === 'accepted' && <p className="mt-1 text-ink" data-testid="scope-price-accepted">Prix accepté : <strong>{EFFECT[price.acceptedEffect!]} {sign(price.acceptedEffect, price.acceptedMillimes)}</strong>{!price.counted && <span className="text-ink/60"> · compté seulement si le périmètre est accepté</span>}</p>}
+    {price.state === 'none' && <p className="mt-1 text-ink/60">Aucun prix proposé pour cette modification.</p>}
+    {price.pending && <div className="mt-1" data-testid="scope-price-pending">
+      <p className="text-ink">Proposé par {PARTY[price.pending.proposerRole]} : <strong>{EFFECT[price.pending.effect]} {sign(price.pending.effect, price.pending.amountMillimes)}</strong>{price.pending.reason ? ` · ${price.pending.reason}` : ''}</p>
+      {form === null && <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+        {price.pending.canDecide && <><button type="button" className={primaryAction} disabled={busy} onClick={() => void run({ action: 'price_accept', changeId: change.id, priceId: price.pending!.id }, 'Prix accepté.')}><Check size={15} aria-hidden="true" />Accepter ce prix</button>
+          <button type="button" className={secondaryAction} disabled={busy} onClick={() => setForm('counter')}>Contre-proposer</button>
+          <button type="button" className={secondaryAction} disabled={busy} onClick={() => setForm('reject')}><X size={15} aria-hidden="true" />Refuser</button></>}
+        {price.pending.canWithdraw && <button type="button" className={secondaryAction} disabled={busy} onClick={() => void run({ action: 'price_withdraw', changeId: change.id, priceId: price.pending!.id }, 'Proposition de prix retirée.')}><Undo2 size={15} aria-hidden="true" />Retirer ma proposition</button>}</div>}
+    </div>}
+    {price.canPropose && form === null && <button type="button" className={cn(secondaryAction, 'mt-2')} disabled={busy} onClick={() => setForm('propose')}><Plus size={15} aria-hidden="true" />Proposer une incidence prix</button>}
+    {form !== null && <form className="mt-2 space-y-2" onSubmit={e => { e.preventDefault();
+      if (form === 'reject') { if (reasonOk) void send({ action: 'price_reject', changeId: change.id, priceId: price.pending!.id, reason: reason.trim() }, 'Prix refusé.'); return; }
+      if (!amountOk || (form === 'counter' && !reasonOk)) return;
+      const base = { changeId: change.id, effect, amountMillimes: String(millimes), ...(reasonOk ? { reason: reason.trim() } : {}) };
+      void send(form === 'counter' ? { action: 'price_counter', priceId: price.pending!.id, ...base } : { action: 'price_propose', ...base }, 'Prix proposé à l’autre partie.'); }}>
+      {form !== 'reject' && <div className="flex flex-col gap-2 sm:flex-row">
+        <label className="text-xs font-semibold text-ink/70">Nature<select className={cn(fieldClass, 'mt-1')} value={effect} onChange={e => setEffect(e.target.value as Effect)}><option value="plus_value">Plus-value</option><option value="moins_value">Moins-value</option></select></label>
+        <label className="text-xs font-semibold text-ink/70">Montant (TND)<input className={cn(fieldClass, 'mt-1')} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} aria-invalid={amount !== '' && !amountOk} placeholder="3 230" /></label></div>}
+      {amount !== '' && !amountOk && form !== 'reject' && <p className="text-xs text-red-700">Montant invalide (positif, 3 décimales au maximum).</p>}
+      <label className="block text-xs font-semibold text-ink/70">{form === 'propose' ? 'Justification (facultative)' : 'Motif (obligatoire)'}<textarea className={cn(fieldClass, 'mt-1 min-h-16')} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} /></label>
+      <div className="flex flex-col gap-2 sm:flex-row"><button type="submit" className={primaryAction} disabled={busy || (form === 'reject' ? !reasonOk : !amountOk || (form === 'counter' && !reasonOk) || (reason !== '' && !reasonOk))}>{form === 'reject' ? 'Confirmer le refus' : 'Envoyer'}</button>
+        <button type="button" className={secondaryAction} onClick={close}>Annuler</button></div></form>}
+    {price.history.length > 1 && <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs font-semibold text-ink/70">Historique du prix ({price.history.length})</summary>
+      <ul className="space-y-1 text-xs text-ink/70">{price.history.map(h => <li key={h.id}>{date(h.at)} · {PRICE_EVENT[h.event]} par {PARTY[h.actorRole]}{h.amountMillimes ? ` : ${EFFECT[h.effect!]} ${sign(h.effect, h.amountMillimes)}` : ''}{h.reason ? ` · ${h.reason}` : ''}</li>)}</ul></details>}
   </div>;
 }
 

@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, createMainLot, login } from './support/flow';
+import { createDraftProject, createMainLot, login, openProjectTab } from './support/flow';
 
 // #560 — Parcours métrés complet sur la pile Supabase jetable : chantier → ouvrage du référentiel
 // → dimensions réelles avec provenance → données insuffisantes → calcul justifié → soumission sans
@@ -29,7 +29,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await lot.getByRole('button', { name: /Ajouter 1 ouvrage/ }).click();
   await expect(lot.getByTestId('work-item').filter({ hasText: 'Terrasse extérieure' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(page.locator('tr').filter({ hasText: project.title }).getByTestId('work-item').filter({ hasText: 'Terrasse extérieure' })).toBeVisible();
   await page.locator('tr').filter({ hasText: project.title }).getByRole('link', { name: /Renseigner les dimensions : Terrasse extérieure/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}/metres\\?item=`));
