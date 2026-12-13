@@ -122,16 +122,22 @@ test('simulateur : onglet ouvert réactualise la façade et retire les anciens m
     expect(route.request().method()).toBe('GET');
     return route.fulfill({ json: { data: { ...catalog, rates: published ? catalog.rates : [], sources: published ? catalog.sources : [] } } });
   });
-  await page.addInitScript(() => sessionStorage.setItem('dao-simulateur-session', JSON.stringify({
-    answers: { kind: 'construction', model: 'r1', stage: 'land', sizes: { surface: 180 }, tier: 'confort' }, screen: 'report',
-  })));
   await page.goto('/simulateur');
-  await expect(page.getByRole('tabpanel').getByText('97 200 – 121 500')).toBeVisible();
+  await page.getByRole('button', { name: /Construire ma maison/ }).click();
+  await page.getByRole('button', { name: /Villa avec étage/ }).click();
+  await page.getByRole('button', { name: /J’ai le terrain/ }).click();
+  await page.getByRole('button', { name: '200 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
+  await expect(page.getByRole('tabpanel').getByText('108 000 – 135 000')).toBeVisible({ timeout: 10_000 });
   published = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
-  await expect(page.locator('body')).not.toContainText('97 200 – 121 500');
+  await expect(page.locator('body')).not.toContainText('108 000 – 135 000');
 });
 
 test('simulateur : lien du rapport e-mail garde la référence pour la reprise', async ({ page }) => {
