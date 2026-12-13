@@ -1,6 +1,7 @@
 import type { BtpCatalogSnapshot, BtpLot, BtpProjectType, BtpSubLot, BtpUnit, BtpWork } from './contract.js';
 import { expectedInputUnit } from '../btp-takeoff/engine.js';
 import { GuidedCatalogError, validateGuidedSnapshot } from './guided-validation.js';
+import { publishedNatureCovered } from './nature-evidence.js';
 
 export type GuidedUsage = 'house' | 'apartment' | 'commercial' | 'office' | 'other' | 'free';
 export type GuidedNature = BtpProjectType | 'small_work';
@@ -121,7 +122,7 @@ export function suggestGuidedWorks(catalog: GuidedCatalog, query: GuidedQuery) {
   const groups = catalog.groups.map(g => ({ lot: g.lot, subLots: g.subLots.map(s => ({ subLot: s.subLot, works: s.works.flatMap((work): GuidedSuggestion[] => {
     if (work.lifecycle !== 'active') return [];
     const nature = query.nature;
-    const covered = !!nature && nature !== 'small_work' && [g.lot.projectTypes, s.subLot.projectTypes, work.applicability.projectTypes].every(types => types.includes(nature));
+    const covered = !!nature && nature !== 'small_work' && publishedNatureCovered(nature, g.lot.projectTypes, s.subLot.projectTypes, work.applicability.projectTypes);
     if (!covered && nature && nature !== 'small_work' && !query.includeWithoutEvidence) return [];
     const haystack = normalizeGuidedText([g.lot.label, g.lot.code, s.subLot.label, s.subLot.code, work.label, work.code, ...work.aliases].join(' ')).split(' ');
     // Short terms such as ITE identify complete words. Keep prefix search for longer input.
