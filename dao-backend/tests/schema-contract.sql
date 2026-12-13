@@ -61,6 +61,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213140000'];
   expected_versions := expected_versions || ARRAY['20261213161500'];
   expected_versions := expected_versions || ARRAY['20261213170000'];
+  expected_versions := expected_versions || ARRAY['20261213180000'];
   expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
   expected_versions := expected_versions || ARRAY['20261213160000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
@@ -438,6 +439,13 @@ BEGIN
     IF has_function_privilege('anon',missing_name,'EXECUTE')
        OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'schema contract: direct offer RPC grant mismatch: %',missing_name;
+    END IF;
+  END LOOP;
+  -- C3 (#619) : boîte Décisions, lecture seule, RPC JWT uniquement.
+  FOR missing_name IN SELECT unnest(ARRAY['public.project_decisions_v1(uuid,integer)']) LOOP
+    IF has_function_privilege('anon',missing_name,'EXECUTE')
+       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
+      RAISE EXCEPTION 'schema contract: project decisions RPC grant mismatch: %',missing_name;
     END IF;
   END LOOP;
   IF has_function_privilege('anon','dao_private.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)','EXECUTE')
