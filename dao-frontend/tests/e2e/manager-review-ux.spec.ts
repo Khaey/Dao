@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openReview } from './support/flow';
 
 // #338 — Gestionnaire journey: actionable dashboard, assignment-aware queue, guarded decisions, filter continuity.
 // Real Supabase flow; permissions remain server-side (claim_review / manages_project).
@@ -33,6 +33,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await reviewer.getByRole('link', { name: /^À prendre en charge/ }).click();
   await expect(reviewer).toHaveURL(/\/app\/dao\/review\?vue=todo$/);
   await expect(reviewer.getByRole('radio', { name: 'À prendre en charge' })).toBeChecked();
+  await openReview(reviewer, project.title);
   const heading = reviewer.getByRole('heading', { name: project.title, exact: true });
   const card = heading.locator('xpath=../../..');
   await expect(card.getByText('Nouveau dossier', { exact: true })).toBeVisible();
@@ -57,6 +58,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await reviewer.keyboard.press('ArrowRight');
   await expect(reviewer.getByRole('radio', { name: 'Mes revues' })).toBeChecked();
   await expect(reviewer).toHaveURL(/\?vue=mine$/);
+  await openReview(reviewer, project.title);
   await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();
   await expect(card.getByText('Vous', { exact: true })).toBeVisible();
 
@@ -79,6 +81,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   const oc = await browser.newContext({ viewport }), other = await oc.newPage();
   await login(other, e2eOtherReviewer!);
   await other.goto('/app/dao/review?vue=others');
+  await openReview(other, project.title);
   const otherCard = other.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await expect(otherCard.getByText(/^Lecture seule :/)).toBeVisible();
   await expect(otherCard.getByLabel('Commentaire de revue')).toHaveCount(0);
@@ -95,6 +98,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   const ac = await browser.newContext({ viewport }), admin = await ac.newPage();
   await login(admin, e2eAdmin!);
   await admin.goto('/app/dao/review');
+  await openReview(admin, project.title);
   const adminCard = admin.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await expect(adminCard.getByText(/vous intervenez en tant qu’administrateur/)).toBeVisible();
   await expect(adminCard.getByLabel('Commentaire de revue')).toBeVisible();
@@ -108,12 +112,12 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await expect(reviewer).toHaveURL(/status=dao_review/);
   await expect(reviewer).toHaveURL(/mine=true/);
   await expect(reviewer).toHaveURL(/q=/);
-  await reviewer.getByRole('link').filter({ has: reviewer.getByRole('heading', { name: project.title, exact: true }) }).click();
+  await reviewer.getByRole('grid', { name: 'Chantiers' }).getByRole('link', { name: project.title, exact: true }).click();
   await reviewer.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Chantiers', exact: true }).click();
   await expect(reviewer.getByLabel('État du chantier')).toHaveValue('dao_review');
   await expect(reviewer.getByLabel('Mes revues')).toBeChecked();
   await expect(reviewer.getByLabel('Rechercher un chantier')).toHaveValue(project.title);
-  await expect(reviewer.getByRole('heading', { name: project.title, exact: true })).toBeVisible();
+  await expect(reviewer.getByRole('grid', { name: 'Chantiers' }).getByRole('link', { name: project.title, exact: true })).toBeVisible();
   await noHorizontalScroll(reviewer);
 
   // Close the loop: confirmed correction request from the detail page.

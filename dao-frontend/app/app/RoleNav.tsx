@@ -6,6 +6,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { PRIMARY_PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
@@ -16,6 +17,7 @@ const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard
 function ProjectSideEntries({ pathname }: { pathname: string }) {
   const tab = useSearchParams().get('tab');
   const match = /^\/app\/projects\/([0-9a-f-]{36})$/i.exec(pathname);
+  const decisionCount = useDecisionNavigationCount(match?.[1] ?? '');
   if (!match) return null;
   const id = match[1];
   const current = resolveProjectTab(tab) ?? 'today';
@@ -23,7 +25,7 @@ function ProjectSideEntries({ pathname }: { pathname: string }) {
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
     return <Link key={entry.id} href={`/app/projects/${id}?tab=${projectTabSlug(entry.id)}`} scroll={false} aria-current={on ? 'page' : undefined}
       className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold transition', on ? 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ')}>
-      <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span></Link>;
+      <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
   };
   return <div role="group" aria-label="Ce chantier" className="pt-3">
     <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35">Ce chantier</p>

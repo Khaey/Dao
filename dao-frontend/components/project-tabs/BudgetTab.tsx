@@ -7,6 +7,7 @@ import { BudgetRow, formatTnd } from './shared';
 import type { ProjectDetailContext } from './context';
 
 import { isReady } from '../client/CommercialProgress';
+import ProjectBudget from '../execution-native/ProjectBudget';
 export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { activeRequests, awardedTotal, budgetWarning, canEdit, commercial, id, isClient, lotName, lotStatus, project, requestCountLabel, toneOf, totalLotBudget } = ctx;
   const commercialReady = isReady(commercial);
@@ -29,6 +30,6 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
     </Card>
   </div>;
   return (
-    budgetPanel
+    <div className="space-y-4">{budgetPanel}{(isClient || canEdit) && <ProjectBudget projectId={id} />}</div>
   );
 }

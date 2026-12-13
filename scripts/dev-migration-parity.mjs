@@ -243,7 +243,26 @@ function probe(connection, query) {
   }
 }
 
+// The pre-activation proof checks the candidate's SQL/ledger only. The HTTP
+// endpoint still serves the previous release, so it cannot attest the candidate.
+// Never emit PASS_PARITY until the post-activation public HTTP check has passed.
+export function parityPhase(args) {
+  if (args.length === 0) return 'post-activation';
+  if (args.length === 1 && args[0] === '--pre-activation') return 'pre-activation';
+  throw Error('Invalid parity phase');
+}
+
+export async function finalizeParityReport(report, sha, phase, publicCostPolicy, httpProbe = probePublicSimulator) {
+  if (!['pre-activation', 'post-activation'].includes(phase)) throw Error('Invalid parity phase');
+  const result = {sha,phase,verdict:report.verdict,ledger:report.ledger,contract:report.contract};
+  if (report.verdict !== 'PASS_PARITY') return result;
+  if (phase === 'pre-activation') return {...result,verdict:'PASS_PRE_ACTIVATION',publicHttp:'not_checked_before_activation'};
+  const publicHttp = await httpProbe(fetch,'https://dao-dev.logiclab.fr/api/public/simulator',publicCostPolicy);
+  return {...result,publicHttp};
+}
+
 async function main() {
+  const phase = parityPhase(process.argv.slice(2));
   const manifest = JSON.parse(fs.readFileSync(MANIFEST,'utf8'));
   const sha=process.env.DAO_PARITY_SHA;
   if (!/^[0-9a-f]{40}$/.test(sha||'')) throw Error('Missing exact expected Git SHA');
@@ -254,21 +273,11 @@ async function main() {
   const files=fs.readdirSync(MIGRATIONS);
   const report=verifyReadOnlyEvidence(evidence,manifest,files,
     file=>fs.readFileSync(MIGRATIONS+'/'+file));
-  if (report.verdict !== 'PASS_PARITY') {
-    // Preserve the actual drift category even if HTTP is unavailable.
-    console.log(JSON.stringify({sha,verdict:report.verdict,
-      ledger:report.ledger,contract:report.contract}));
+  // Preserve actual drift categories and do not probe HTTP on SQL failure.
+  const result = await finalizeParityReport(report,sha,phase,manifest.publicCostPolicy);
+  console.log(JSON.stringify(result));
+  if (result.verdict !== (phase === 'pre-activation' ? 'PASS_PRE_ACTIVATION' : 'PASS_PARITY'))
     process.exitCode=1;
-    return;
-  }
-  // Even if ledger and SQL are valid, a stale application version or proxy
-  // serving historical costs must never be treated as a successful deployment.
-  // HTTP GET needs no token: this is exactly the public consumer contract.
-  const publicHttp = await probePublicSimulator(fetch,
-    'https://dao-dev.logiclab.fr/api/public/simulator',
-    manifest.publicCostPolicy);
-  console.log(JSON.stringify({sha,verdict:report.verdict,ledger:report.ledger,
-    contract:report.contract,publicHttp}));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
