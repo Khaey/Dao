@@ -14,12 +14,12 @@ const migrations = resolve('supabase/migrations');
 const catalogMigrations = () => readdirSync(migrations).filter(f => f.endsWith('.sql')).sort()
   .filter(f => CATALOG_BLOCK.test(readFileSync(resolve(migrations, f), 'utf8')));
 
-test('settings catalogue: 26 typed entries, consistent and validated', () => {
+test('settings catalogue: 27 typed entries, consistent and validated', () => {
   assertCatalogConsistent();
-  assert.equal(SETTINGS_CATALOG.length, 26);
+  assert.equal(SETTINGS_CATALOG.length, 27);
   const families = Object.fromEntries(['capability', 'value', 'catalog', 'federated']
     .map(f => [f, SETTINGS_CATALOG.filter(d => d.family === f).length]));
-  assert.deepEqual(families, { capability: 14, value: 6, catalog: 1, federated: 5 });
+  assert.deepEqual(families, { capability: 14, value: 7, catalog: 1, federated: 5 });
   // A1: delegable capabilities are exactly 1,2,3,4,6,7,8,9 of the S0 table.
   assert.deepEqual(SETTINGS_CATALOG.filter(d => d.delegable).map(d => d.key).sort(), [
     'bids.counter_proposals', 'bids.proposed_sub_lots', 'bids.quote_lines', 'bids.quote_pdf', 'bids.rfi',
@@ -28,7 +28,10 @@ test('settings catalogue: 26 typed entries, consistent and validated', () => {
   const defaults = Object.fromEntries(SETTINGS_CATALOG.filter(d => d.family === 'value').map(d => [d.key, d.default]));
   assert.deepEqual(defaults, { 'publication.default_submission_days': 30, 'invitations.ttl_days': 7,
     'invitations.reminder_hours_before': 24, 'messaging.max_per_minute': 20, 'uploads.max_file_mb': 20,
-    'reviews.response_edit_days': 30 });
+    'reviews.response_edit_days': 30, 'assistant.ai_model': 'claude-haiku-5-5' }); // #620: owner decision 12/12/2026
+  const engine = settingDefinition('assistant.ai_model')!;
+  assert.equal(validateSettingValue(engine, 'rules'), 'rules');
+  assert.throws(() => validateSettingValue(engine, 'gpt-x'), /invalid_setting_value/);
   const upload = settingDefinition('uploads.max_file_mb')!;
   assert.throws(() => validateSettingValue(upload, 21), /invalid_setting_value/); // A6: no blind increase
   assert.throws(() => validateSettingValue(upload, 2.5));
@@ -151,7 +154,8 @@ test('settings S1 resolver: one JWT-scoped read, federated choices, refusals (PG
     assert.equal((await read(U.admin, 'staff', project)).workspace, 'staff');
     await insert('review_assignments', { project_id: project, reviewer_id: U.reviewer, assigned_at: new Date().toISOString() });
     const staff = await read(U.reviewer, 'staff', project);
-    assert.deepEqual(Object.keys(staff.settings).sort(), ['messaging.max_per_minute', 'uploads.max_file_mb']);
+    assert.deepEqual(Object.keys(staff.settings).sort(), ['assistant.ai_model', 'messaging.max_per_minute', 'uploads.max_file_mb']);
+    assert.equal(staff.settings['assistant.ai_model'].value, 'claude-haiku-5-5'); // #620: enum value returned as is, never clamped
   });
 
   await test('reviewer without mandate, anon and suspended accounts get nothing more', async () => {

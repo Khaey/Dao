@@ -2,6 +2,7 @@ import { DomainError } from '../lib/errors.js';
 import { PROJECT_KINDS, validateReferentialSnapshot, type BtpReferentialPort, type ProjectKind, type ReferentialSnapshot } from './referential/contract.js';
 import { applyDecision, buildProposal, initialState, interpretCommand, type AssistantState, type LastCommand, type Proposal } from './engine.js';
 import { fold } from './text.js';
+import { RULES_ONLY, type AiStatus, type AiUnderstanding, type AssistantAiPort } from './ai.js';
 
 type Result<T> = PromiseLike<{ data: T; error: any }>;
 type Query = { select(columns: string): any };
@@ -18,7 +19,17 @@ const COLUMNS = 'id,revision,status,project_type,title,description,governorate_i
 
 export class ProjectAssistantService {
   private governorates: Array<{ id: string; name_fr: string }> | null = null;
-  constructor(private readonly db: AssistantDb, private readonly referential: BtpReferentialPort) {}
+  constructor(private readonly db: AssistantDb, private readonly referential: BtpReferentialPort, private readonly ai: AssistantAiPort = RULES_ONLY) {}
+
+  /** Repérage IA facultatif (#620) ; le type de projet ne remplace jamais un choix du Client. */
+  private async understand(state: AssistantState, snapshot: ReferentialSnapshot): Promise<{ state: AssistantState; ai: AiUnderstanding | null; status: AiStatus }> {
+    const outcome = await this.ai.understand(state.description, snapshot);
+    const ai = outcome.understanding;
+    if (ai?.projectType && ai.projectType !== 'other' && state.projectTypeStatus === 'unknown') {
+      state = { ...state, projectType: ai.projectType, projectTypeStatus: 'proposed' };
+    }
+    return { state, ai, status: outcome.status };
+  }
 
   private async snapshot(): Promise<ReferentialSnapshot> {
     let snapshot: ReferentialSnapshot;
@@ -91,7 +102,8 @@ export class ProjectAssistantService {
       governorateId = await this.governorateIdByName(state.governorateName);
       if (!governorateId) state = { ...state, governorateName: null, governorateStatus: 'missing' };
     }
-    return this.save(null, null, 'analyze', null, state, buildProposal(snapshot, state), governorateId, snapshot);
+    const understood = await this.understand(state, snapshot);
+    return this.save(null, null, 'analyze', null, understood.state, buildProposal(snapshot, understood.state, null, understood.ai, understood.status), governorateId, snapshot);
   }
 
   async edit(actorId: string, input: { draftId: string; expectedRevision: number; command: string | null; toggle: { itemId: string; selected: boolean } | null;
@@ -128,7 +140,10 @@ export class ProjectAssistantService {
       audit.push(input.command);
     }
     if (!audit.length) throw new DomainError('Aucune modification demandée.', 'BAD_REQUEST');
-    return this.save(row.id, input.expectedRevision, 'edit', audit.join(' | ').slice(0, 500), state, buildProposal(snapshot, state, lastCommand), governorateId, snapshot);
+    // La description change seulement avec une réponse : on relance alors le repérage, sinon on garde le précédent.
+    let ai = previous.ai ?? null, aiStatus: AiStatus = previous.engine?.aiStatus ?? 'rules_selected';
+    if (input.answer) { const understood = await this.understand(state, snapshot); state = understood.state; ai = understood.ai; aiStatus = understood.status; }
+    return this.save(row.id, input.expectedRevision, 'edit', audit.join(' | ').slice(0, 500), state, buildProposal(snapshot, state, lastCommand, ai, aiStatus), governorateId, snapshot);
   }
 
   /** Rejoue les règles courantes sur le brouillon sans effacer ses choix ni son historique. */
@@ -143,8 +158,9 @@ export class ProjectAssistantService {
       governorateStatus: row.governorate_id ? previous.governorateStatus : 'missing', decisions: previous.decisions ?? [],
       questionAnswered: previous.questionAnswered ?? false,
     };
-    return this.save(row.id, expectedRevision, 'edit', 'actualiser-suggestions', state,
-      buildProposal(snapshot, state), row.governorate_id, snapshot);
+    const understood = await this.understand(state, snapshot);
+    return this.save(row.id, expectedRevision, 'edit', 'actualiser-suggestions', understood.state,
+      buildProposal(snapshot, understood.state, null, understood.ai, understood.status), row.governorate_id, snapshot);
   }
 
   async abandon(actorId: string, draftId: string) {
