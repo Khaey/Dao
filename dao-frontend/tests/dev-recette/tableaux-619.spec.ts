@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+import { expect, expectNoHorizontalOverflow, test } from "./support";
 import type { Role } from "./roles";
 
 // #619 U1/U3/U2 : recette en lecture seule des listes passées en tableaux (DataTable).
@@ -24,7 +24,9 @@ for (const s of SCREENS) {
   test(`Tableaux #619 : ${s.name}`, async ({ as, snap }, info) => {
     const page = await as(s.role);
     await page.goto(s.path);
-    await waitForContent(page);
+    // Certains écrans (barème, simulateur, contrats) titrent en h2 : attendre un titre de page, quel qu'il soit.
+    await expect(page.locator("main h1, main h2").first()).toBeVisible();
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
     await expect(page.getByText("Accès réservé")).toHaveCount(0);
     await expect(page.getByText("Administration réservée")).toHaveCount(0);
     const grids = await page.getByRole("grid").count();
