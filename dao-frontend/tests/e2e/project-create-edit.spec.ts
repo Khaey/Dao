@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, dateOffset, login } from './support/flow';
+import { createDraftProject, dateOffset, login, openProjectTab } from './support/flow';
 
 test('Projet autonome : création, édition, lot principal et soumission @fast', async ({ page, e2eClient }, testInfo) => {
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
@@ -58,7 +58,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await projectLink.click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}$`));
 
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter un lot' })).toHaveCount(0);
   await expect(page.getByLabel('Métier')).toHaveValue('');
@@ -74,13 +74,13 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}\\?tab=lots$`));
   expect(mainLotPosts).toBe(0);
 
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByRole('button', { name: 'Modifier le projet' }).click();
   const emptyDescriptionForm = page.locator('form').filter({ has: page.getByLabel('Titre du projet') });
   await emptyDescriptionForm.getByLabel('Description du projet').fill('');
   await emptyDescriptionForm.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   const mainLotScope = page.getByLabel('Périmètre des travaux');
   await expect(mainLotScope).toHaveValue('');
   await expect(page.getByLabel('Métier')).toHaveValue('');
@@ -111,7 +111,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   expect(mainLotPosts).toBe(1);
   await expect(page.getByRole('button', { name: 'Ajouter un lot' })).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByRole('button', { name: 'Modifier le projet' }).click();
   const afterLotForm = page.locator('form').filter({ has: page.getByLabel('Titre du projet') });
   const laterTitle = `${editedTitle} après le lot`;
@@ -120,7 +120,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await afterLotForm.getByLabel('Budget indicatif du projet (TND)').fill('190000');
   await afterLotForm.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(mainLotRow).not.toContainText(laterTitle);
   await expect(mainLotRow).toContainText('Installation plomberie complète');
   await expect(mainLotRow.getByRole('cell').first()).toContainText('175');

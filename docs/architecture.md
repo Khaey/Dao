@@ -91,6 +91,11 @@ Inventaire exhaustif des tables : [dao-backend/TABLES.md](../dao-backend/TABLES.
   `FilterBar` et `ToolButton` (contrôles compacts, jamais pleine largeur), `SidePanel`, `StatusBadge`,
   `StatCard`, `PageHeader`. Aucun composant concurrent : un écran qui liste des objets à gérer utilise
   `DataTable`. Montants affichés par `lib/money.ts` uniquement (« 3 230 TND »).
+- **Entrées du chantier** (#619 C1) : chaque entrée de `projects/[id]` est son propre composant dans
+  `components/project-tabs/` (`TodayTab`, `DecisionsTab`, `WorksTab`, `PlanningTab`, `BudgetTab`, `ProofsTab`).
+  Elles reçoivent `ctx` (type `ProjectDetailContext`, `context.ts`) et n'en lisent que ce dont elles ont
+  besoin ; une entrée qui a besoin d'une nouvelle valeur l'ajoute à `ctx` dans `page.tsx`, seul point de contact.
+  Les constantes et types partagés sont dans `shared.ts`.
 
 **Git / PR**
 - Branche par mission (`feat/…`, `fix/…`, `docs/…`, `chore/…`) ; corps de PR avec
