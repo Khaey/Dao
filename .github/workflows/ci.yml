@@ -503,12 +503,15 @@ jobs:
             echo "eligible=true" >> "$GITHUB_OUTPUT"
           else
             echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "OBSOLETE_MAIN: validated SHA $GITHUB_SHA superseded by $latest; DEV deployment skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "SUPERSEDED_NOT_RUN: validated SHA $GITHUB_SHA superseded by $latest; no DEV release attempted." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   deploy-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.full-e2e.outputs.deploy_candidate == 'true'
     needs: [backend-verify, frontend-build, full-e2e]
+    permissions:
+      contents: read
+      actions: read
     concurrency:
       group: dao-dev-operations
       cancel-in-progress: false
