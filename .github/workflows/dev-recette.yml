@@ -168,6 +168,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: dao-frontend/package-lock.json
+      - name: Verify DEV migration parity before recipe
+        env:
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+          DAO_PARITY_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DAO_PARITY_SHA"
+          node scripts/dev-migration-parity.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "DAO_RECETTE_PARITY_BEFORE=1" >> "$GITHUB_ENV"
       - name: Installer les dépendances frontend
         working-directory: dao-frontend
         run: npm ci --no-audit --no-fund
@@ -244,6 +255,18 @@ jobs:
           fi
           echo "POST_RECETTE_SHA_VERIFIED=$EXPECTED_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "DAO_RECETTE_SHA_VERIFIED=1" >> "$GITHUB_ENV"
+      - name: Verify DEV migration parity after recipe
+        if: always() && needs.branch-main-check.outputs.should_run == 'true'
+        env:
+          DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+          DAO_PARITY_SHA: ${{ needs.branch-main-check.outputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$DAO_PARITY_SHA"
+          node scripts/dev-migration-parity.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "DAO_RECETTE_PARITY_AFTER=1" >> "$GITHUB_ENV"
       - name: Résumé PASS / FAIL / FLAKY / UNTESTED avec preuve du SHA
         if: always()
         run: node scripts/dev-recette-summary.mjs "$DAO_RECETTE_OUTPUT_DIR/rapport/resultats.json" | tee -a "$GITHUB_STEP_SUMMARY"

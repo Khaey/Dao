@@ -9,10 +9,12 @@ const expectedCountRaw = process.env.DAO_RECETTE_EXPECTED_TESTS || '';
 const expectedTestCount = /^[1-9][0-9]*$/.test(expectedCountRaw)
   ? Number(expectedCountRaw) : null;
 const shaVerified = process.env.DAO_RECETTE_SHA_VERIFIED === '1';
+const parityVerified = process.env.DAO_RECETTE_PARITY_BEFORE === '1' && process.env.DAO_RECETTE_PARITY_AFTER === '1';
 const outputPath = reportPath ? path.join(path.dirname(reportPath), 'recette-verdict.json') : null;
 const metadata = {
   source_sha: process.env.DAO_RECETTE_EXPECTED_SHA || null,
   sha_verified: shaVerified,
+  migration_parity_verified: parityVerified,
   expected_test_count: expectedTestCount,
   source_ci_run_id: process.env.DAO_RECETTE_SOURCE_RUN_ID || null,
   recipe_run_id: process.env.GITHUB_RUN_ID || null,
@@ -86,6 +88,7 @@ if (!reportPath || !fs.existsSync(reportPath)) {
 if (process.env.DAO_RECETTE_EXPECTED_SHA && !shaVerified) {
   globalFailures.push('Revision non attestee apres la recette : SHA modifie ou controle non execute.');
 }
+if (!parityVerified) globalFailures.push('Parite migrations DEV non attestee avant et apres la recette.');
 if (process.env.DAO_RECETTE_AUTO === '1' && expectedTestCount === null) {
   globalFailures.push('Inventaire Playwright attendu absent pour la recette automatique.');
 }
