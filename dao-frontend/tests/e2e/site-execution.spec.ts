@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 import { actorCommand, adminInsert, adminPatch, adminRows, approveDocument, signOut } from './support/collaboration';
 
 test('Carnet d’exécution : lot attribué, intervention justifiée et observation Client', async ({ page, browser, e2eClient, e2eArtisan, e2eSecondArtisan }, testInfo) => {
@@ -8,8 +8,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, testInfo, 'site-execution', 'Pose et essais du réseau.', 'Lot plomberie carnet E2E');
 
-  await page.getByRole('button', { name: 'Suivi du chantier', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Suivi du chantier' })).toBeVisible();
+  await openProjectTab(page, 'Preuves');
   await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
   await expect(page.getByText('Aucun lot attribué accessible')).toBeVisible();
 
@@ -29,14 +28,14 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await signOut(page);
   await login(page, e2eArtisan!);
   await page.goto(`/app/projects/${project.projectId}`);
-  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await openProjectTab(page, 'Documents');
   await page.getByLabel('Partage du nouveau document').selectOption('project_members');
   await page.getByLabel('Ajouter un document').setInputFiles({ name: 'preuve-intervention.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('image-e2e') });
   await expect(page.getByText('preuve-intervention.jpg', { exact: true }).last()).toBeVisible();
   const document = (await adminRows('documents', `project_id=eq.${project.projectId}&original_name=eq.preuve-intervention.jpg&select=id`))[0];
   await approveDocument(document.id);
   await page.reload();
-  await page.getByRole('button', { name: 'Suivi du chantier', exact: true }).click();
+  await openProjectTab(page, 'Preuves');
   await expect(page.getByText('Votre lot', { exact: true })).toBeVisible();
   const intervention = page.locator('details').filter({ hasText: 'Consigner une intervention' });
   await intervention.locator('summary').click();
@@ -54,7 +53,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const clientContext = await browser.newContext({ viewport: testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
   const client = await clientContext.newPage();
   await login(client, e2eClient!);
-  await client.goto(`/app/projects/${project.projectId}?tab=tracking`);
+  await client.goto(`/app/projects/${project.projectId}?tab=preuves`);
   await expect(client.getByText('Pose du réseau principal et contrôle visuel.', { exact: true })).toBeVisible();
   const event = client.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
   await event.locator('summary').filter({ hasText: 'Ajouter une observation Client' }).click();
@@ -67,7 +66,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await clientContext.close();
 
   await page.reload();
-  await page.getByRole('button', { name: 'Suivi du chantier', exact: true }).click();
+  await openProjectTab(page, 'Preuves');
   const artisanEvent = page.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
   await expect(artisanEvent.getByText('Observation Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);

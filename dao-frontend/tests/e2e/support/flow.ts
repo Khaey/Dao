@@ -63,7 +63,7 @@ export async function createDraftProject(
 }
 
 export async function createMainLot(page: Page, projectTitle: string, scope: string, lotTitle = projectTitle) {
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByLabel('Métier')).toHaveValue('');
   await expect(page.getByLabel('Intitulé du lot')).toHaveValue(projectTitle);
@@ -87,4 +87,15 @@ export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, s
   const lotScope = scope || `Travaux autonomes E2E ${scenario}`;
   await createMainLot(page, project.title, lotScope, lotTitle);
   return { ...project, lotTitle: lotTitle || project.title, lotScope };
+}
+
+/** #619 C1 : ouvre une entrée du chantier (six entrées principales, menu « Plus » pour Équipe, Documents, Historique, Consultation). */
+export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Décisions' | 'Travaux' | 'Planning' | 'Budget' | 'Preuves' | 'Équipe' | 'Documents' | 'Historique' | 'Consultation') {
+  const secondary = ['Équipe', 'Documents', 'Historique', 'Consultation'].includes(label);
+  if (secondary) {
+    await page.getByRole('button', { name: /^Plus/ }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
+  } else {
+    await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  }
 }

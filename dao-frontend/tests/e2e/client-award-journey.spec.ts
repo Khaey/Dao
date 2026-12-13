@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { groupAwardedLotsByContractor } from '../../lib/contractor-lot-dossiers';
 
@@ -113,7 +113,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await expect(steps.getByRole('listitem').filter({ hasText: 'Travaux' })).toContainText('Pas commencés');
   await expect(steps.getByRole('listitem').filter({ hasText: 'Clôture' })).toContainText('Non clôturé');
   // Lots tab: the commercially awarded Artisan (from the active award) is shown, distinct from the optional team member.
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   const lotRow = page.getByRole('row').filter({ hasText: lotTitle });
   await expect(lotRow.getByText('Artisan retenu', { exact: true })).toBeVisible();
   await expect(lotRow.getByText('Attribué', { exact: true })).toBeVisible();

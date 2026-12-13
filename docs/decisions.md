@@ -253,6 +253,13 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Données personnelles** : rien n'est écrit en base pendant la simulation (calcul dans le navigateur, revérifié côté serveur). Seule la demande de PDF, avec **consentement explicite** versionné, enregistre nom, prénom, e-mail, téléphone, réponses et empreinte du rapport (`dao_private.simulator_report_requests`, service_role seulement, limites 3/h par e-mail et 10/h par client). PDF envoyé par e-mail (Resend) ; WhatsApp hors périmètre (payant). | Livré | #601 |
 | **Reprise en compte** : après inscription ou connexion, la simulation (navigateur, ou référence du lien e-mail si l'e-mail confirmé du compte est celui de la demande) devient un **brouillon de l'assistant BTP** avec les mêmes ouvrages ; le Client relit puis crée son chantier. | Livré | #601, #543 |
 
+## 12 octies. Chantier en six entrées (#619 C1)
+
+- Décision d'Ahmed (10/12/2026) : la fiche chantier s'ouvre sur six entrées, une question chacune : **Aujourd'hui, Décisions, Travaux, Planning, Budget, Preuves**. **Équipe, Documents, Historique et Consultation** (ex-onglet « DAO ») sont dans le menu secondaire « Plus ». Aucun objet technique supprimé.
+- **Budget est accessible avant attribution** (montants indicatifs, sans engagement ni paiement).
+- Les anciens liens `?tab=` restent valides : `overview`→Aujourd'hui, `lots`→Travaux, `tracking`→Planning, `dao`→Consultation, `team`, `documents`, `history` inchangés. Table et tests dans `dao-backend/src/project-journey/navigation.ts`.
+- Le carnet de chantier (déclaré, avec justificatifs) vit dans **Preuves**. La boîte Décisions complète (C3), la vue Aujourd'hui en cartes (C2) et les niveaux de preuve (C4) suivent dans des PR isolées.
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Signature électronique : fournisseur, niveau de signature, preuves, revue juridique tunisienne (#383).
