@@ -329,6 +329,7 @@ export function createSimulatorClaimApi(request: Request) {
     report: raw => simulator().report(raw),
     governorates: async () => { const { data, error } = await db.from('governorates').select('id,name_fr'); if (error) throw error; return data ?? []; },
     answersByReference: async reference => { const { data, error } = await db.rpc('simulator_report_answers_v1', { p_reference: reference }); if (error) throw error; return data; },
+    contextByReference: async reference => { const { data, error } = await db.rpc('simulator_report_context_v1', { p_reference: reference }); if (error) throw error; return data; },
     assistant,
   }, actorId, input), resolveActor);
 }
