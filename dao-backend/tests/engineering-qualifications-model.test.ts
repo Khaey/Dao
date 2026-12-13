@@ -139,4 +139,31 @@ test('engineering qualifications remain private and require an explicit admin re
   assert.equal((await db.query<{status:string}>('select status from public.engineering_studies where id=$1',[study])).rows[0].status,'submitted');
   assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_study_events where study_id=$1 order by occurred_at,id',[study])).rows.map(r=>r.action),
     ['created','started','submitted','changes_requested','restarted','submitted']);
+  const selfInspect=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Contrôle du lot',p_request_id=>$3,p_capabilities=>array['inspect'])",
+    [project,owner,lot]))).rows[0].engineering_mandate_command;
+  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[selfInspect]));
+  const missionInput=(mandateId:string)=>({mandate_id:mandateId,request_id:lot,mission_type:'lot_inspection',
+    title:'Contrôle du lot structure',scope:'Vérifier le lot ciblé',points_to_examine:['État des ouvrages'],
+    evidence_required:['Photographies autorisées'],expected_result:'Rapport de visite'});
+  const expertCommand=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{
+    engineering_expert_command:string}>('select public.engineering_expert_command($1,$2,$3)',[action,JSON.stringify(body),key]));
+  await assert.rejects(expertCommand(client,'create',missionInput(selfInspect),'expert-self-1'),{code:'42501'});
+  const expert=randomUUID();
+  await db.query('insert into auth.users(id,email) values($1,$2)',[expert,`${expert}@example.invalid`]);
+  await as(expert,()=>declare(expert,'Expert indépendant déclaré'));
+  await as(admin,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contrôle du dossier')",[expert]));
+  const expertMandate=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Inspection du lot',p_request_id=>$3,p_capabilities=>array['inspect'])",
+    [project,expert,lot]))).rows[0].engineering_mandate_command;
+  await as(expert,()=>db.query("select public.engineering_mandate_command('accept',$1)",[expertMandate]));
+  const expertMission=(await expertCommand(client,'create',missionInput(expertMandate),'expert-create-1')).rows[0].engineering_expert_command;
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[expertMission])).rows.length,0));
+  await assert.rejects(expertCommand(outsider,'start',{mission_id:expertMission},'expert-start-bad'),{code:'42501'});
+  await expertCommand(expert,'start',{mission_id:expertMission},'expert-start-1');
+  await expertCommand(expert,'declare_conflict',{mission_id:expertMission,note:'Relation personnelle déclarée'},'expert-conflict-1');
+  await assert.rejects(expertCommand(expert,'submit',{mission_id:expertMission},'expert-submit-bad'),{code:'22023'});
+  await expertCommand(expert,'recuse',{mission_id:expertMission},'expert-recuse-1');
+  assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_expert_events where mission_id=$1 order by occurred_at,id',[expertMission])).rows.map(r=>r.action),
+    ['created','started','conflict_declared','recused']);
 });
