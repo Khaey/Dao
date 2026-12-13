@@ -64,6 +64,9 @@ test('engineering qualifications remain private and require an explicit admin re
   const otherProject=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
   const lot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
   const otherLot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
+  const trade=(await db.query<{id:string}>('select id from public.trades limit 1')).rows[0].id;
+  for (const [request,title] of [[lot,'Étude structure'],[otherLot,'Lot privé']] as const)
+    await db.query('insert into public.project_request_versions(request_id,project_id,version_no,trade_id,title,scope,budget_millimes) values($1,$2,1,$3,$4,$5,12345)',[request,project,trade,title,`Périmètre ${title}`]);
   const propose=(user:string,request:string)=>db.query<{engineering_mandate_command:string}>(
     "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Études structure',p_request_id=>$3,p_capabilities=>array['view_technical_scope'])",
     [project,user,request]);
@@ -76,6 +79,9 @@ test('engineering qualifications remain private and require an explicit admin re
     const allowed=(projectId:string,requestId:string,capability:string)=>db.query<{allowed:boolean}>(
       'select dao_private.has_engineering_capability($1,$2,$3) as allowed',[projectId,requestId,capability]);
     assert.equal((await allowed(project,lot,'view_technical_scope')).rows[0].allowed,true);
+    const scope=(await db.query<{engineering_mandate_scope:{lots:{id:string;title:string;scope:string}[]}}>('select public.engineering_mandate_scope($1)',[mandate])).rows[0].engineering_mandate_scope;
+    assert.deepEqual(scope.lots,[{id:lot,title:'Étude structure',scope:'Périmètre Étude structure'}]);
+    assert.equal(JSON.stringify(scope).includes('12345'),false);
     assert.equal((await allowed(project,otherLot,'view_technical_scope')).rows[0].allowed,false);
     assert.equal((await allowed(otherProject,lot,'view_technical_scope')).rows[0].allowed,false);
     assert.equal((await allowed(project,lot,'prepare_client_decision')).rows[0].allowed,false);
@@ -84,11 +90,13 @@ test('engineering qualifications remain private and require an explicit admin re
   });
   await as(outsider,async()=>{
     assert.equal((await db.query('select * from public.engineering_mandates')).rows.length,0);
+    await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
     await assert.rejects(db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]),{code:'42501'});
   });
   await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]));
   await as(owner,async()=>{
     assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false);
+    await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
     assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_mandate_events where mandate_id=$1 order by occurred_at,id',[mandate])).rows.map(r=>r.action),['proposed','accepted','revoked']);
   });
   const second=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
