@@ -4,6 +4,7 @@ import fs from 'node:fs';
 const specs=[
   'dao-frontend/tests/dev-recette/metres-execution-gestionnaire.spec.ts',
   'dao-frontend/tests/dev-recette/perimetre-587.spec.ts',
+  'dao-frontend/tests/dev-recette/btp-takeoffs.spec.ts',
 ];
 test('transactional DEV recipes neither pass values across tests nor hardcode historic UUIDs',()=>{
   for(const path of specs){
