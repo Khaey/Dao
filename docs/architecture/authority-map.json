@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "policy": "DAO #631 authority registry — normative, not a feature-settings store",
+  "architectureIssue": 631,
+  "decisions": [
+    {
+      "concept": "catalog.work",
+      "owner": 614,
+      "canonical": [
+        "public.btp_catalog_versions",
+        "public.btp_works",
+        "public.btp_measurement_templates"
+      ],
+      "writer": "versioned BTP catalog RPC",
+      "readers": [
+        "assistant",
+        "guided reference",
+        "simulator"
+      ],
+      "separation": "Catalog work IDs differ from work-item instance IDs."
+    },
+    {
+      "concept": "project.work_item",
+      "owner": 577,
+      "canonical": [
+        "public.project_work_items"
+      ],
+      "writer": "project_work_items RPC and events",
+      "readers": [
+        "project scope",
+        "estimations",
+        "takeoffs",
+        "execution"
+      ],
+      "separation": "Never write a second work-item collection."
+    },
+    {
+      "concept": "pricing.reference",
+      "owner": 629,
+      "canonical": [
+        "public.btp_price_items",
+        "public.btp_price_item_revisions",
+        "public.btp_price_sources"
+      ],
+      "writer": "btp_price_command_v1 + reviewed typed successor",
+      "readers": [
+        "btp_estimate_compute",
+        "qualified public projection"
+      ],
+      "separation": "work_unit, project_benchmark, allowance, breakdown_share are types, not separate ledgers; historical btp_sim_rates remains legacy."
+    },
+    {
+      "concept": "takeoff.forecast",
+      "owner": 577,
+      "canonical": [
+        "public.btp_takeoffs"
+      ],
+      "writer": "btp_takeoff_command_v1",
+      "readers": [
+        "btp_estimate_compute"
+      ],
+      "separation": "Only forecast validated revisions enter estimates."
+    },
+    {
+      "concept": "takeoff.execution",
+      "owner": 634,
+      "canonical": [
+        "public.btp_takeoffs"
+      ],
+      "writer": "execution takeoff RPC",
+      "readers": [
+        "site execution",
+        "situation reconciliation"
+      ],
+      "separation": "Execution measurement is not a forecast nor a payment."
+    },
+    {
+      "concept": "execution.events",
+      "owner": 634,
+      "canonical": [
+        "public.site_log_events"
+      ],
+      "writer": "site execution RPC",
+      "readers": [
+        "situation",
+        "native tracking"
+      ],
+      "separation": "Legacy and native activity paths append to the same event log."
+    },
+    {
+      "concept": "execution.situation",
+      "owner": 634,
+      "canonical": [
+        "public.site_work_situations"
+      ],
+      "writer": "native work situation RPC",
+      "readers": [
+        "management / reports"
+      ],
+      "separation": "A situation is a verified declaration, never an escrow transfer."
+    },
+    {
+      "concept": "planning.native",
+      "owner": 631,
+      "canonical": [
+        "dao-backend/src/native-tracking/planning.ts"
+      ],
+      "writer": "DAO native activity dependency and date commands",
+      "readers": [
+        "native Gantt",
+        "native execution"
+      ],
+      "separation": "OCE disabled; no active second planner."
+    },
+    {
+      "concept": "settings.business",
+      "owner": 631,
+      "canonical": [
+        "dao-backend/src/settings/catalog.ts",
+        "dao_private.setting_overrides"
+      ],
+      "writer": "settings administration RPC",
+      "readers": [
+        "server authorization guards",
+        "UI projections"
+      ],
+      "separation": "Runtime kill-switches remain separate from configurable business rules."
+    },
+    {
+      "concept": "assistant.draft",
+      "owner": 635,
+      "canonical": [
+        "public.project_assistant_drafts"
+      ],
+      "writer": "ProjectAssistantService",
+      "readers": [
+        "assistant UI"
+      ],
+      "separation": "A draft never owns the published work-item scope."
+    },
+    {
+      "concept": "bid.contract",
+      "owner": 631,
+      "canonical": [
+        "public.bid_versions",
+        "public.bid_items",
+        "public.awards"
+      ],
+      "writer": "bid / award RPC",
+      "readers": [
+        "quote PDF",
+        "contract preparation"
+      ],
+      "separation": "Professional offers are not benchmark or provisional estimate."
+    },
+    {
+      "concept": "privacy.authorization",
+      "owner": 631,
+      "canonical": [
+        "public.user_roles",
+        "public.project_members",
+        "public.review_assignments"
+      ],
+      "writer": "server-side authorization RPC",
+      "readers": [
+        "RLS policies",
+        "API"
+      ],
+      "separation": "Frontend display cannot grant rights."
+    }
+  ],
+  "protectedNewTablePrefixes": [
+    "btp_price",
+    "btp_public_price",
+    "btp_sim",
+    "btp_takeoff",
+    "btp_work_price",
+    "project_work_item",
+    "site_work_situation",
+    "site_log_event",
+    "project_plan"
+  ],
+  "allowedCanonicalNewTables": [
+    "btp_price_items",
+    "btp_price_item_revisions",
+    "btp_price_sources",
+    "btp_price_events",
+    "btp_estimates",
+    "btp_estimate_revisions",
+    "btp_estimate_events",
+    "btp_sim_rates",
+    "btp_sim_rate_revisions",
+    "btp_sim_sources",
+    "btp_work_prices",
+    "btp_price_books",
+    "btp_takeoffs",
+    "btp_takeoff_revisions",
+    "project_work_items",
+    "project_work_item_events",
+    "site_log_events",
+    "site_work_situations",
+    "project_plan_results"
+  ],
+  "approvedExceptions": [],
+  "protectedRuntimePrefixes": [
+    "dao-backend/src/simulator/",
+    "dao-backend/src/btp-estimate/",
+    "dao-backend/src/btp-takeoff/",
+    "dao-backend/src/btp-reference/",
+    "dao-backend/src/native-tracking/",
+    "dao-backend/src/assistant/",
+    "dao-backend/src/btp-price/",
+    "dao-backend/src/pricing/",
+    "dao-backend/src/tariffs/"
+  ],
+  "baselineRuntimeModules": [
+    "dao-backend/src/assistant/ai.ts",
+    "dao-backend/src/assistant/engine.ts",
+    "dao-backend/src/assistant/referential/contract.ts",
+    "dao-backend/src/assistant/referential/daoReferential.ts",
+    "dao-backend/src/assistant/referential/fixture.ts",
+    "dao-backend/src/assistant/service.ts",
+    "dao-backend/src/assistant/text.ts",
+    "dao-backend/src/assistant/understanding.ts",
+    "dao-backend/src/btp-estimate/contract.ts",
+    "dao-backend/src/btp-estimate/engine.ts",
+    "dao-backend/src/btp-reference/contract.ts",
+    "dao-backend/src/btp-reference/guided-selection.ts",
+    "dao-backend/src/btp-reference/guided-templates.ts",
+    "dao-backend/src/btp-reference/guided-validation.ts",
+    "dao-backend/src/btp-takeoff/contract.ts",
+    "dao-backend/src/btp-takeoff/engine.ts",
+    "dao-backend/src/btp-takeoff/v3-models.ts",
+    "dao-backend/src/native-tracking/contract.ts",
+    "dao-backend/src/native-tracking/forecast.ts",
+    "dao-backend/src/native-tracking/planning.ts",
+    "dao-backend/src/simulator/contract.ts",
+    "dao-backend/src/simulator/engine.ts",
+    "dao-backend/src/simulator/pdf.ts",
+    "dao-backend/src/simulator/service.ts"
+  ],
+  "approvedNewRuntimeModules": [
+    {
+      "path": "dao-backend/src/btp-reference/nature-evidence.ts",
+      "issue": 614,
+      "reviewed": true
+    }
+  ],
+  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics. #614 nature-evidence.ts merged with independent PILOT 14 review (PR #640), shared catalog applicability helper; no independent quantity/price writer. #629: btp_public_price* approval/revocation metadata tables also require exact migration/table/issue exception after independent review; they are not an automatic secondary tariff ledger."
+}
