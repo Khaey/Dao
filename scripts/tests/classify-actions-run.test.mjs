@@ -31,6 +31,16 @@ test('cancelled is not classified as an app regression', () => {
   assert.equal(classifyActionsRun(run('cancelled'), jobs()).category, 'CANCELLED');
 });
 
+test('a green workflow with skipped browser recipe is not a PASS of authenticated tests', () => {
+  const x = classifyActionsRun(
+    run('success', 'DAO DEV recette navigateur'),
+    jobs(['Vérifier la provenance et le SHA (sans secrets)', 'success'],
+      ['Recette navigateur DEV', 'skipped']),
+  );
+  assert.equal(x.category, 'RECETTE_SKIPPED');
+  assert.match(x.explanation, /ignoré/);
+});
+
 test('success does not claim DEV browser testing', () => {
   const x = classifyActionsRun(run('success'), jobs(['backend-verify', 'success']));
   assert.equal(x.category, 'PASS');
