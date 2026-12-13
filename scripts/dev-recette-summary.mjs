@@ -31,6 +31,7 @@ const clean = value => String(value ?? '')
 const cell = value => clean(value).replace(/\|/g, '\\|');
 const results = [];
 let globalFailures = [];
+let testWallDurationMs = null;
 
 if (!reportPath || !fs.existsSync(reportPath)) {
   globalFailures.push('Rapport JSON absent : tests non executés ou echec avant la recette.');
@@ -38,11 +39,23 @@ if (!reportPath || !fs.existsSync(reportPath)) {
   try {
     const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
     if (!Array.isArray(report.suites)) throw new Error('Tableau suites manquant');
+    // La durée de Playwright n'inclut ni l'installation ni le déploiement.
+    if (Number.isFinite(report.stats?.duration) && report.stats.duration >= 0)
+      testWallDurationMs = report.stats.duration;
     const walk = (suite, titles) => {
       const current = suite.title && !suite.title.endsWith('.ts') ? [...titles, suite.title] : titles;
       for (const spec of suite.specs || []) {
         for (const test of spec.tests || []) {
-          const last = (test.results || []).at(-1) || {};
+          const attempts = test.results || [];
+          const last = attempts.at(-1) || {};
+          // Compte de recette réellement ouvert par la fixture as(role).
+          // Aucun identifiant personnel, mail ou secret n'est extrait.
+          const roles = [...new Set((test.annotations || [])
+            .filter(annotation => annotation.type === 'dao.role')
+            .map(annotation => clean(annotation.description).slice(0, 40))
+            .filter(Boolean))].sort();
+          const durationMs = attempts.reduce((sum, attempt) => sum +
+            (Number.isFinite(attempt.duration) && attempt.duration >= 0 ? attempt.duration : 0), 0);
           const verdict = test.status === 'expected' || test.status === 'passed' ? 'PASS'
             : test.status === 'flaky' ? 'FLAKY'
             : test.status === 'skipped' ? 'UNTESTED' : 'FAIL';
@@ -50,6 +63,8 @@ if (!reportPath || !fs.existsSync(reportPath)) {
             file: spec.file ?? suite.file ?? 'unknown',
             title: [...current, spec.title].join(' › '),
             project: test.projectName ?? 'unknown',
+            roles,
+            duration_ms: durationMs,
             verdict,
             error: verdict === 'FAIL' || verdict === 'FLAKY'
               ? clean(last.error?.message || last.status || test.status).slice(0, 180) : '',
@@ -88,7 +103,12 @@ const verdict = globalFailures.length || counts.FAIL ? 'FAIL'
   : counts.UNTESTED ? 'INCOMPLETE'
   : counts.FLAKY ? 'FLAKY'
   : 'PASS';
-const summary = { ...metadata, verdict, observed_test_count: results.length, counts, global_failures: globalFailures, scenarios: results };
+const summary = {
+  ...metadata, verdict, observed_test_count: results.length,
+  test_wall_duration_ms: testWallDurationMs,
+  observed_attempt_duration_ms: results.reduce((sum, scenario) => sum + scenario.duration_ms, 0),
+  counts, global_failures: globalFailures, scenarios: results,
+};
 if (outputPath) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, JSON.stringify(summary, null, 2) + '\n', { mode: 0o600 });
@@ -104,9 +124,13 @@ const lines = [
     ' · SHA vérifié : ' + (shaVerified ? 'oui' : 'non') +
     ' · Scénarios attendus : ' + (expectedTestCount ?? 'non attesté'),
   '',
-  '| Résultat | Appareil | Scénario | Fichier | Détail |',
-  '|---|---|---|---|---|',
+  'Durée Playwright : ' + (testWallDurationMs === null ? 'non attestée' : testWallDurationMs + ' ms') +
+    ' · Somme des tentatives : ' + summary.observed_attempt_duration_ms + ' ms',
+  '',
+  '| Résultat | Appareil | Comptes de recette | Durée (ms) | Scénario | Fichier | Détail |',
+  '|---|---|---|---:|---|---|---|',
   ...results.map(x => '| ' + x.verdict + ' | ' + cell(x.project) + ' | ' +
+    cell(x.roles.length ? x.roles.join(', ') : 'non renseigné') + ' | ' + x.duration_ms + ' | ' +
     cell(x.title) + ' | ' + cell(x.file) + ' | ' + cell(x.error) + ' |'),
   '',
   'Rapport HTML et captures d’échecs : artefact du run. Verdict JSON : recette-verdict.json.',
