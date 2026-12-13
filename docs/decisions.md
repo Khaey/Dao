@@ -249,6 +249,14 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Données personnelles** : rien n'est écrit en base pendant la simulation (calcul dans le navigateur, revérifié côté serveur). Seule la demande de PDF, avec **consentement explicite** versionné, enregistre nom, prénom, e-mail, téléphone, réponses et empreinte du rapport (`dao_private.simulator_report_requests`, service_role seulement, limites 3/h par e-mail et 10/h par client). PDF envoyé par e-mail (Resend) ; WhatsApp hors périmètre (payant). | Livré | #601 |
 | **Reprise en compte** : après inscription ou connexion, la simulation (navigateur, ou référence du lien e-mail si l'e-mail confirmé du compte est celui de la demande) devient un **brouillon de l'assistant BTP** avec les mêmes ouvrages ; le Client relit puis crée son chantier. | Livré | #601, #543 |
 
+## 12 octies. Emplacements du chantier — axe « Où » (#619 S1)
+
+- Décision d'Ahmed (10/12/2026) : axe **facultatif**, hiérarchie générique **sans limite de niveaux** (garde technique à 100), invisible pour une petite intervention. Il ne remplace pas les sous-lots : l'emplacement dit *où*, le lot et le sous-lot disent *qui*.
+- `project_locations` (chemin matérialisé en tableau d'uuid, index GIN : un sous-arbre = `path @> array[id]`), `project_location_levels` (nom des niveaux renommable par chantier), `project_location_events` (historique **append-only**). Retrait tracé, jamais d'effacement ; un déplacement réécrit le sous-arbre en une transaction.
+- `project_work_items.location_id` facultatif, modifiable tant que le lot n'est ni publié ni attribué (même verrou que les ouvrages). À la publication, seuls les **noms** du chemin sont figés dans `works_scope` (clé `location`, absente pour un ouvrage non classé).
+- **Aucune extension de droits** (PILOT 14 S1) : lecture de l'arbre = Client propriétaire, gestionnaire affecté, Admin ; écriture de l'arbre = Client propriétaire et gestionnaire affecté ; classement des ouvrages = Client propriétaire seul. L'Artisan ne lit jamais l'arbre : il voit les noms figés dans les ouvrages de la version publiée qu'il lit déjà.
+- Lecture : `project_locations_v1` (un niveau, cumul de sous-arbre en une passe), `project_location_history_v1`, commandes `project_location_command_v1` ; `project_work_items_page_v1` accepte la clé facultative `locationId` (rétrocompatible).
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Signature électronique : fournisseur, niveau de signature, preuves, revue juridique tunisienne (#383).
