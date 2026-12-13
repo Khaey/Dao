@@ -137,20 +137,20 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
       <FilterBar label="Filtrer les ouvrages"
         search={<label className="block"><span className="sr-only">Rechercher un ouvrage</span><input className={fieldClass} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage ou un code" aria-label="Rechercher un ouvrage" /></label>}
         filters={<>
-          <label className="text-xs font-semibold text-ink/70">Lot<select className={cn(fieldClass, 'mt-1 min-w-[10rem]')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }}><option value="">Tous les lots</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label>
-          {lotFilter && <label className="text-xs font-semibold text-ink/70">Sous-lot<select className={cn(fieldClass, 'mt-1 min-w-[9rem]')} value={subFilter} onChange={e => setSubFilter(e.target.value)}><option value="">Tous</option><option value="none">Sans sous-lot</option>{lotById.get(lotFilter)?.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
-          <label className="text-xs font-semibold text-ink/70">État<select className={cn(fieldClass, 'mt-1 min-w-[8rem]')} value={confFilter} onChange={e => setConfFilter(e.target.value)}><option value="">Tous</option><option value="to_confirm">À confirmer</option><option value="selected">Retenus</option></select></label>
+          <label className="text-xs font-semibold text-ink/70">Lot<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[10rem]')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }}><option value="">Tous les lots</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label>
+          {lotFilter && <label className="text-xs font-semibold text-ink/70">Sous-lot<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[9rem]')} value={subFilter} onChange={e => setSubFilter(e.target.value)}><option value="">Tous</option><option value="none">Sans sous-lot</option>{lotById.get(lotFilter)?.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
+          <label className="text-xs font-semibold text-ink/70">État<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[8rem]')} value={confFilter} onChange={e => setConfFilter(e.target.value)}><option value="">Tous</option><option value="to_confirm">À confirmer</option><option value="selected">Retenus</option></select></label>
         </>}
         actions={summary?.canEdit ? <label className="text-xs font-semibold text-ink/70">Ajouter dans
-          <select className={cn(fieldClass, 'mt-1 min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
+          <select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label> : undefined} />
       {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
-        <label>Importer un tableur dans
-          <select className={cn(fieldClass, 'ml-2 inline-block min-w-[10rem]')} value="" onChange={e => e.target.value && setImporting(e.target.value)} aria-label="Importer des ouvrages dans un lot">
+        <label className="block w-full sm:w-auto">Importer un tableur dans
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setImporting(e.target.value)} aria-label="Importer des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
       {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
-        <label>Sous-lots de
-          <select className={cn(fieldClass, 'ml-2 inline-block min-w-[10rem]')} value={subLotsOf ?? ''} onChange={e => setSubLotsOf(e.target.value || null)} aria-label="Gérer les sous-lots d’un lot">
+        <label className="block w-full sm:w-auto">Sous-lots de
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value={subLotsOf ?? ''} onChange={e => setSubLotsOf(e.target.value || null)} aria-label="Gérer les sous-lots d’un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
       {subLotsOf && lotById.get(subLotsOf) && <SubLotsQuickEdit key={subLotsOf} requestId={subLotsOf} lotTitle={lotById.get(subLotsOf)!.title}
         counts={Object.fromEntries(lotById.get(subLotsOf)!.subLots.map(x => [x.id, x.itemCount]))} onChanged={() => load()} />}
