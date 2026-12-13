@@ -20,6 +20,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 
 | Décision | État | Source |
 | --- | --- | --- |
+| **Livraison rapide et contrôles proportionnés au risque, pour tous les agents actuels et futurs** : tests ciblés, preuves réutilisées, revues sensibles groupées, priorité aux PR existantes ; les trois gates et garanties de sécurité, parité et recette SHA restent obligatoires. | Permanent (13/12/2026) | [#631 décision PILOT 14](https://github.com/Khaey/Dao/issues/631#issuecomment-7666901168), AGENTS.md, CLAUDE.md |
 | GitHub `Khaey/Dao` est la source durable du contexte ; les passations sont des instantanés. | Livré | D-001, [#436](https://github.com/Khaey/Dao/issues/436) |
 | **Un seul parcours progressif, pas de mode Simple/Avancé.** Sous-lots, dates, dépendances, jalons, métrés et échéancier sont des options indépendantes révélées par « Ajouter… » ; leur absence n'impose ni étape ni écran vide. Un grand chantier peut rester simple, un petit être détaillé. | Livré (UX P10) | [#408 arbitrage 24/10](https://github.com/Khaey/Dao/issues/408#issuecomment-6387947204), [#410](ux/410-tableau-natif.md) — supersède la notion « Simple/Avancé » de [#387](https://github.com/Khaey/Dao/issues/387) |
 | **Option de saisie ≠ paramètre métier** : le choix contrat ON/OFF et les autorisations globales restent des réglages explicites et sécurisés. | Livré | #408, [#387](https://github.com/Khaey/Dao/issues/387) |
