@@ -77,8 +77,20 @@ export function scanNewRuntimeModules(paths,map){
 export function inspectArchitecture(map,files,baseline,reader){
   checkAuthorityMap(map);
   const already=new Set(baseline.entries.map(e=>e.file));
-  const newFiles=files.filter(f=>f.endsWith('.sql')&&!already.has(f));
-  return {newMigrations:newFiles,violations:scanNewMigrations(newFiles,reader,map)};
+  const sqlFiles=files.filter(f=>f.endsWith('.sql'));
+  const newFiles=sqlFiles.filter(f=>!already.has(f));
+  const violations=scanNewMigrations(newFiles,reader,map);
+  // Detect cross-team migration collisions at PR/CI time, not after an
+  // attempted Supabase deployment. The version is the ledger identity.
+  const byVersion=new Map();
+  for(const file of sqlFiles){
+    const version=/^(\\d{14})_[a-z0-9_]+\\.sql$/.exec(file)?.[1];
+    if(!version)continue; // Invalid new names are reported by scanNewMigrations.
+    if(byVersion.has(version))
+      violations.push({file,other:byVersion.get(version),reason:'duplicate Supabase migration version'});
+    else byVersion.set(version,file);
+  }
+  return {newMigrations:newFiles,violations};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
