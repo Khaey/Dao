@@ -4,12 +4,15 @@
 // must reuse existing entity or update this manifest via architectural review.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { compareMigrationParity } from './dev-migration-parity.mjs';
+import { spawnSync } from 'node:child_process';
 
 export function checkAuthorityMap(map) {
   if (map?.schemaVersion!==1 || !Array.isArray(map.decisions) ||
       map.decisions.length<10 || !Array.isArray(map.protectedNewTablePrefixes) ||
-      !Array.isArray(map.allowedCanonicalNewTables))
+      !Array.isArray(map.allowedCanonicalNewTables) ||
+      !Array.isArray(map.protectedRuntimePrefixes) ||
+      !Array.isArray(map.baselineRuntimeModules) ||
+      !Array.isArray(map.approvedNewRuntimeModules))
     throw Error('Missing authority contract');
   const concepts=new Set();
   for(const d of map.decisions){
@@ -52,6 +55,20 @@ export function scanNewMigrations(newFiles,reader,map){
   }
   return violations;
 }
+export function scanNewRuntimeModules(paths,map){
+  checkAuthorityMap(map);
+  const known=new Set(map.baselineRuntimeModules);
+  const violations=[];
+  for(const path of paths){
+    if (!map.protectedRuntimePrefixes.some(prefix=>path.startsWith(prefix)) ||
+        !/\.(?:[cm]?js|tsx?)$/.test(path) || known.has(path)) continue;
+    if ((map.approvedNewRuntimeModules||[]).some(e=>
+      e.path===path && Number.isInteger(e.issue) && e.issue>0 && e.reviewed===true))
+      continue;
+    violations.push({file:path,reason:'unreviewed new business engine module'});
+  }
+  return violations;
+}
 export function inspectArchitecture(map,files,baseline,reader){
   checkAuthorityMap(map);
   const already=new Set(baseline.entries.map(e=>e.file));
@@ -65,9 +82,14 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
     const root='dao-backend/supabase/migrations/';
     const outcome=inspectArchitecture(map,fs.readdirSync(root),baseline,
       f=>fs.readFileSync(root+f,'utf8'));
-    if(outcome.violations.length)throw Error('New alternative table(s) require architectural review: '+
-      JSON.stringify(outcome.violations));
+    const listing=spawnSync('git',['ls-files','--',...map.protectedRuntimePrefixes],
+      {encoding:'utf8',timeout:10000});
+    if(listing.status!==0) throw Error('Cannot inspect tracked runtime modules');
+    const moduleViolations=scanNewRuntimeModules(listing.stdout.trim().split(/\r?\n/),map);
+    const violations=[...outcome.violations,...moduleViolations];
+    if(violations.length)throw Error('Unreviewed competing business source requires architectural review: '+
+      JSON.stringify(violations));
     console.log('ARCH-01 PASS: '+map.decisions.length+' authorities; '+
-      outcome.newMigrations.length+' new migrations scanned; no new competing canonical table.');
+      outcome.newMigrations.length+' new migrations scanned; no new competing canonical table or engine module.');
   }catch(error){console.error('ARCH-01 FAIL: '+String(error.message||error));process.exitCode=1;}
 }
