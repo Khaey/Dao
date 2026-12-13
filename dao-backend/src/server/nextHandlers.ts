@@ -19,6 +19,13 @@ export function createDaoApi(
   }
 
   return {
+    async engineeringInspectionReport(request: Request, inspectionId:string) {
+      try {await actor(request);const report=await services.documents.engineeringInspectionReport(inspectionId);
+        return new Response(report.bytes as BodyInit,{headers:{'Content-Type':'application/pdf',
+          'Content-Disposition':`attachment; filename="${report.filename}"`,'Cache-Control':'private, no-store'}});}
+      catch(error:any){return Response.json({error:error?.message??'Report unavailable',code:error?.code},
+        {status:error?.code==='UNAUTHENTICATED'?401:403,headers:{'Cache-Control':'private, no-store'}});}
+    },
     async exportBidQuote(request: Request) {
       try { await actor(request); const versionId=new URL(request.url).searchParams.get('version_id')??''; const pdf=await services.quotePdf.export(versionId); return new Response(pdf.bytes as BodyInit,{headers:{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${pdf.filename}"`,'Cache-Control':'private, no-store'}}); }
       catch(error:any){return Response.json({error:error?.message??'Request failed',code:error?.code},{status:error?.code==='UNAUTHENTICATED'?401:error?.code==='NOT_FOUND'?404:403});}

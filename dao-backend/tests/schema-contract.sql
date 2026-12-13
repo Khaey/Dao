@@ -73,6 +73,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213090000'];
   expected_versions := expected_versions || ARRAY['20261213091000'];
   expected_versions := expected_versions || ARRAY['20261213213000'];
+  expected_versions := expected_versions || ARRAY['20261213214000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
@@ -86,6 +87,7 @@ BEGIN
   expected_tables := expected_tables || ARRAY['engineering_expert_missions','engineering_expert_events'];
   expected_tables := expected_tables || ARRAY['engineering_checklist_templates','engineering_checklist_points'];
   expected_tables := expected_tables || ARRAY['engineering_inspections','engineering_inspection_findings','engineering_inspection_events','engineering_inspection_evidence'];
+  expected_tables := expected_tables || ARRAY['engineering_inspection_reserve_links'];
   SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
     INTO actual_versions
     FROM supabase_migrations.schema_migrations;
