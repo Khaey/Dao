@@ -32,7 +32,7 @@ test('semantic T1/T2 contracts must be proved, not inferred from ledger',()=>{
   const yes=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,read);
   assert.equal(yes.verdict,'PASS_PARITY');
   const no=verifyReadOnlyEvidence({ledger:db,contract:{...sampleContract,t1PublicCostsHidden:false}},manifest,files,read);
-  assert.equal(no.verdict,'FAIL_PARITY');
+  assert.equal(no.verdict,'CONTRACT_MISMATCH');
   assert.deepEqual(no.contract.failed,['t1PublicCostsHidden']);
   const noTrigger=checkSemanticContract({...sampleContract,t2ParentGuard:false});
   assert.equal(noTrigger.pass,false);
@@ -69,6 +69,16 @@ test('reject invalid, duplicated or unreviewed exceptions',()=>{
   assert.throws(()=>compareMigrationParity(files,db,
     {...manifest,ledgerOnly:[...manifest.ledgerOnly,{version:'20261214000000',name:'extra',rationale:'unreviewed'}]},read));
   assert.throws(()=>compareMigrationParity(files,db,manifest,undefined));
+});
+test('runtime classifies genuinely missing, unexpected and structurally invalid migration proof',()=>{
+  const candidate=db.find(d=>d.name.includes('simulator_unqualified_cost_containment'));
+  const missing=verifyReadOnlyEvidence({ledger:db.filter(d=>d.version!==candidate.version),contract:sampleContract},manifest,files,read);
+  assert.equal(missing.verdict,'DEPLOY_INCOMPLETE');
+  const unknown=verifyReadOnlyEvidence({ledger:[...db,{version:'20261215000000',name:'unreviewed_writer'}],contract:sampleContract},manifest,files,read);
+  assert.equal(unknown.verdict,'DRIFT_UNMAPPED');
+  const tampered=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,
+    file=>file===files[0]?Buffer.from('-- altered historical migration'):read(file));
+  assert.equal(tampered.verdict,'DRIFT_UNMAPPED');
 });
 test('target selection is restricted to DAO DEV, TLS verify-full, and trusted pooler',()=>{
   const ref='nmbpjdltirotoifwuzat',api='https://'+ref+'.supabase.co';
