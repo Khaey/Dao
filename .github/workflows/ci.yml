@@ -520,6 +520,7 @@ jobs:
       - name: Verify DEV migration parity after deployment
         env:
           DAO_DEV_PARITY_DATABASE_URL: ${{ secrets.DAO_DEV_PARITY_DATABASE_URL }}
+          DAO_DEV_PARITY_CA_PEM: ${{ secrets.DAO_DEV_PARITY_CA_PEM }}
           DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
           DAO_PARITY_SHA: ${{ github.sha }}
         run: |
