@@ -1,13 +1,37 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { PRIMARY_PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
+
+const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
+
+/** #619 C1 : sur la fiche d'un chantier, les six entrées vivent dans le menu latéral (grand écran), comme la maquette. */
+function ProjectSideEntries({ pathname }: { pathname: string }) {
+  const tab = useSearchParams().get('tab');
+  const match = /^\/app\/projects\/([0-9a-f-]{36})$/i.exec(pathname);
+  if (!match) return null;
+  const id = match[1];
+  const current = resolveProjectTab(tab) ?? 'today';
+  const link = (entry: { id: ProjectTab; label: string }) => {
+    const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
+    return <Link key={entry.id} href={`/app/projects/${id}?tab=${projectTabSlug(entry.id)}`} scroll={false} aria-current={on ? 'page' : undefined}
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold transition', on ? 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ')}>
+      <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span></Link>;
+  };
+  return <div role="group" aria-label="Ce chantier" className="pt-3">
+    <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35">Ce chantier</p>
+    <div className="space-y-1">{PRIMARY_PROJECT_TABS.map(link)}</div>
+    <p aria-hidden="true" className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35">Dossier</p>
+    <div className="space-y-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
+  </div>;
+}
 
 export default function RoleNav() {
   const router = useRouter();
@@ -204,7 +228,7 @@ export default function RoleNav() {
           <p className={['inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}</nav>
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}<Suspense fallback={null}><ProjectSideEntries pathname={pathname} /></Suspense></nav>
         {account(admin)}
       </div>
     </aside>

@@ -13,8 +13,25 @@ test('core authority concepts have unique owner and canonical entities',()=>{
   assert.equal(checkAuthorityMap(map),true);
   assert.throws(()=>checkAuthorityMap({...map,decisions:[...map.decisions,map.decisions[0]]}));
   assert.throws(()=>checkAuthorityMap({...map,decisions:map.decisions.filter(d=>d.concept!=='pricing.reference')}));
+  assert.throws(()=>checkAuthorityMap({...map,decisions:map.decisions.filter(d=>d.concept!=='engineering.qualification')}));
   assert.throws(()=>checkAuthorityMap({...map,protectedNewTablePrefixes:['btp_sim']}));
 });
+test('engineer qualifications remain separate from project membership and commercial rights',()=>{
+  const qualification=map.decisions.find(d=>d.concept==='engineering.qualification');
+  const authorization=map.decisions.find(d=>d.concept==='privacy.authorization');
+  assert.equal(qualification.owner,664);
+  assert.deepEqual(qualification.canonical,[
+    'public.engineering_professionals',
+    'public.engineering_qualifications',
+    'public.engineering_qualification_events'
+  ]);
+  assert.equal(qualification.writer.includes('engineering_qualification_command'),true);
+  assert.equal(qualification.canonical.some(n=>authorization.canonical.includes(n)),false);
+  assert.match(qualification.separation,/not a project membership/i);
+  assert.match(qualification.separation,/technical mandate/i);
+  assert.match(qualification.separation,/commercial data/i);
+});
+
 test('existing migration history is treated as legacy, not rewritten',()=>{
   const report=inspectArchitecture(map,files,baseline,read);
   assert.deepEqual(report.violations,[]);
@@ -25,7 +42,8 @@ test('ARCH-01 blocks identical Supabase migration versions across different work
   const report=inspectArchitecture(map,[...files,a,b],baseline,()=>'' );
   assert.ok(report.violations.some(v=>v.reason==='duplicate Supabase migration version'
     && v.file===b && v.other===a));
-  const repaired=inspectArchitecture(map,[...files,a,'20261213110000_legacy_ai_guard.sql'],baseline,()=>'' );
+  // Keep the synthetic repaired version disjoint from all real migrations, including #635.
+  const repaired=inspectArchitecture(map,[...files,a,'20990101070001_legacy_ai_guard.sql'],baseline,()=>'' );
   assert.equal(repaired.violations.some(v=>v.reason==='duplicate Supabase migration version'),false);
 });
 test('unapproved new table for tariff writer fails',()=>{

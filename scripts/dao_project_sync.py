@@ -24,7 +24,7 @@ OPTIONS = {
               "DAO Pilot 6", "DAO Pilot 7", "DAO CoPilot 1", "DAO COP", "DAO DOW",
               "DAO TOW", "DAO Chat 21", "DAO Pilot 10", "DAO CH2", "DAO CoPilot 4",
               "DAO Coordinateur Bugs 2", "DAO DEV 5", "DAO Mission 1", "DAO Mission 5", "DAO Coordinateur UX",
-              "OPT", "Non attribué"],
+              "OPT", "COP 7", "Non attribué"],
     "Priorité": ["P0", "P1", "P2", "P3", "Non définie"],
     "Domaine": ["Client", "Artisan", "Gestionnaire", "Contrats", "OPS/Infra",
                  "Monitoring", "Produit/UX", "Pilotage", "Autre"],

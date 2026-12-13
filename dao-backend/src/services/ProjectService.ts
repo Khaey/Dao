@@ -1,5 +1,6 @@
 import { DomainError } from '../lib/errors.js';
 import { InvitationAuthorization, invitationRole } from './InvitationAuthorization.js';
+import { isProjectScale, isProjectUsage } from '../project-profile/contract.js';
 
 function optionalNumber(value: unknown) {
   return value === null || value === undefined || value === '' ? null : Number(value);
@@ -94,6 +95,23 @@ export class ProjectService {
       p_delegation_id: delegationId ?? null,
       p_locality_id: localityId ?? null,
     });
+    if (error) throw error;
+    if (input.usage_code !== undefined || input.scale_code !== undefined) await this.setProfile(projectId, input.usage_code, input.scale_code);
+    return data;
+  }
+
+  /** #619 S2 : usage et échelle du chantier en brouillon ; une valeur absente garde la valeur courante. */
+  async setProfile(projectId: string, usageCode: unknown, scaleCode: unknown) {
+    if ((usageCode !== undefined && !isProjectUsage(usageCode)) || (scaleCode !== undefined && !isProjectScale(scaleCode))) {
+      throw new DomainError('Usage ou échelle du chantier inconnu.', 'BAD_REQUEST');
+    }
+    let usage = usageCode, scale = scaleCode;
+    if (usage === undefined || scale === undefined) {
+      const { data: current, error: currentError } = await this.db.from('projects').select('usage_code,scale_code').eq('id', projectId).maybeSingle();
+      if (currentError) throw currentError;
+      usage ??= current?.usage_code ?? 'unspecified'; scale ??= current?.scale_code ?? 'unspecified';
+    }
+    const { data, error } = await this.db.rpc('set_project_profile_v1', { p_project_id: projectId, p_usage: usage, p_scale: scale });
     if (error) throw error;
     return data;
   }

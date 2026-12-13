@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { dateOffset, login } from './support/flow';
+import { dateOffset, login, openProjectTab } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { acceptWithLogin, adminRows, createCollaborative, signOut } from './support/collaboration';
 
@@ -25,7 +25,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   await page.goto('/app/projects');
   await expect(page.locator(`[data-testid="project-row-${project.projectId}"]:visible`)).toContainText('Mon rôle : Client');
   await page.goto(`/app/projects/${project.projectId}`);
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   const members = await adminRows('project_members', `project_id=eq.${project.projectId}&user_id=eq.${e2eArtisan!.id}&select=id`);
   expect(members).toHaveLength(1);
   const principalRows = await adminRows('project_requests', `project_id=eq.${project.projectId}&contractor_member_id=eq.${members[0].id}&select=id`);

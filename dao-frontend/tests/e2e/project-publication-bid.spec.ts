@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { adminRows } from './support/collaboration';
 
@@ -15,7 +15,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await page.getByLabel('Intitulé du lot').fill(project.lotTitle);
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
   await expect(page.getByText('v2', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await page.getByLabel('Adresse exacte').fill('12 rue de Sahloul, Sousse');
   await page.getByLabel('Instructions d’accès').fill('Appeler avant l’arrivée.');
@@ -264,7 +264,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
 
   // #325 B : planning global. Le lien proposé n'est effectif qu'après attribution du lot ET confirmation du Client.
   await page.goto(`/app/projects/${project.projectId}`);
-  await page.getByRole('button', { name: 'Suivi du chantier', exact: true }).click();
+  await openProjectTab(page, 'Planning');
   // #387 phase 2: the global/OCE planning is optional and folded under one summary in « Suivi du chantier ».
   await page.locator('summary').filter({ hasText: 'Planning global' }).click();
   const globalPlan = page.getByTestId('project-global-plan');

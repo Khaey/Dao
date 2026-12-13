@@ -191,7 +191,7 @@ test('simulator handlers: public API is strict; claim requires a JWT; admin pass
 });
 
 test('simulator claim: simulation becomes an assistant draft with the same works', async () => {
-  const edits: any[] = [];
+  const edits: any[] = []; const profiles: any[] = [];
   const result = await claimSimulation({
     report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
     governorates: async () => [{ id: 'gov-nabeul', name_fr: 'Nabeul' }],
@@ -201,9 +201,78 @@ test('simulator claim: simulation becomes an assistant draft with the same works
           { id: 'id-btp_work_masonry', kind: 'work', selected: true }, { id: 'id-btp_work_pool', kind: 'work', selected: false }, { id: 'id-btp_work_kitchen', kind: 'work', selected: false },
         ] } }; },
       edit: async (_actor, input) => { edits.push(input.toggle); return { draftId: 'draft', revision: input.expectedRevision + 1, proposal: { items: [] } }; },
+      profile: async (_actor, draftId, usageCode, scaleCode) => { profiles.push({ draftId, usageCode, scaleCode }); },
     },
   }, 'user', { answers: { kind: 'construction', model: 'r1', governorate: 'Nabeul', wishes: ['pool'], removed: ['btp_work_masonry'] } });
   assert.deepEqual(edits, [{ itemId: 'id-btp_work_masonry', selected: false }, { itemId: 'id-btp_work_pool', selected: true }]);
-  assert.deepEqual(result, { draftId: 'draft', revision: 3 });
+  // #619 S2 : la reprise recopie l'usage et l'échelle déduits des réponses sur le brouillon de l'assistant.
+  assert.deepEqual(profiles, [{ draftId: 'draft', usageCode: 'housing_individual', scaleCode: 'dwelling' }]);
+  assert.equal(result.draftId, 'draft');
+  assert.equal(result.revision, 3);
+  assert.equal(result.simulationOrigin.sourceReference, null);
+  assert.equal(result.simulationOrigin.changed, null);
+  assert.match(result.simulationOrigin.recomputedReportSha256, /^[0-9a-f]{64}$/);
   await assert.rejects(claimSimulation({ report: async () => { throw new Error('no'); }, governorates: async () => [], assistant: {} as any }, 'user', { reference: 'bad' }), SimulatorInputError);
+});
+
+test('#619 S2 / #614: simulator claim never infers a collective building from « appartement »', async () => {
+  const profiles: any[] = [];
+  const result = await claimSimulation({
+    report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
+    governorates: async () => [],
+    assistant: {
+      analyze: async () => ({ draftId: 'draft', revision: 1, proposal: { items: [] } }),
+      edit: async () => ({ draftId: 'draft', revision: 2, proposal: { items: [] } }),
+      profile: async (_actor, draftId, usageCode, scaleCode) => { profiles.push({ draftId, usageCode, scaleCode }); },
+    },
+  }, 'user', { answers: { kind: 'renovation', dwelling: 'apartment', rooms: ['bathroom'], condition: 'refresh' } });
+  assert.deepEqual(profiles, [{ draftId: 'draft', usageCode: 'unspecified', scaleCode: 'small_works' }]);
+  assert.equal(result.usageCode, 'unspecified');
+});
+
+test('#629 T6: original work scope is fail-closed, while unchanged scope retains provenance', async () => {
+  const answers = { kind: 'construction', model: 'r1', wishes: ['pool'] };
+  const report = simulate(catalog, validateAnswers(answers));
+  let created = 0;
+  let saved: any = null;
+  const deps = {
+    report: async (raw: unknown) => { const validated = validateAnswers(raw); return { answers: validated, report: simulate(catalog, validated) }; },
+    answersByReference: async () => answers,
+    contextByReference: async (reference: string) => ({
+      reference, catalogVersion: 'TN-2025-archive', reportSha256: 'a'.repeat(64),
+      selectedWorkIds: selectedWorkIds(report),
+    }),
+    governorates: async () => [],
+    assistant: {
+      analyze: async (_actor: string, input: any) => {
+        created++;
+        saved = input.simulationOrigin;
+        return { draftId: 'draft-claim', revision: 1, proposal: { items: [] } };
+      },
+      edit: async () => { throw new Error('unexpected edit'); },
+    },
+  };
+  const result = await claimSimulation(deps, 'client', { reference: 'SIM-261213-ABCDE' });
+  assert.equal(result.draftId, 'draft-claim');
+  assert.equal(saved.sourceReference, 'SIM-261213-ABCDE');
+  assert.equal(saved.sourceCatalogVersion, 'TN-2025-archive');
+  assert.equal(saved.sourceReportSha256, 'a'.repeat(64));
+  assert.equal(saved.changed, true);
+  assert.deepEqual(saved.addedWorkIds, []);
+  assert.deepEqual(saved.removedWorkIds, []);
+  assert.equal(Object.keys(saved).some(key => /amount|price|cost/i.test(key)), false);
+  await assert.rejects(
+    claimSimulation({ ...deps, contextByReference: async (reference: string) => ({
+      reference, catalogVersion: 'TN-2025-archive', reportSha256: 'a'.repeat(64),
+      selectedWorkIds: ['retired-work'],
+    }) }, 'client', { reference: 'SIM-261213-ABCDE' }),
+    (error: unknown) => error instanceof SimulatorInputError && /ont évolué/.test(error.message),
+  );
+  assert.equal(created, 1, 'A stale scope must not create an assistant draft');
+  await assert.rejects(claimSimulation({
+    report: deps.report,
+    answersByReference: async () => ({ kind: 'construction' }),
+    governorates: async () => [],
+    assistant: {} as any,
+  }, 'client', { reference: 'SIM-261213-ABCDE' }), SimulatorInputError);
 });

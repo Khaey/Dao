@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 124,
-  "expectedDevCount": 136,
+  "expectedGitCount": 132,
+  "expectedDevCount": 144,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -1408,6 +1408,94 @@
         }
       ],
       "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213050000_btp_price_typed_command_v1.sql",
+      "gitBlob": "dc50b77ee766b58714f27d058519cf7904069f6f",
+      "dev": [
+        {
+          "version": "20261213074538",
+          "name": "btp_price_typed_command_v1_20261213050000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213060000_simulator_claim_provenance_v1.sql",
+      "gitBlob": "09f338c392210a60b98dadefd2473d86a1a1ed15",
+      "dev": [
+        {
+          "version": "20261213081232",
+          "name": "simulator_claim_provenance_v1_20261213060000"
+        }
+      ],
+      "provenance": "named-replay:#629"
+    },
+    {
+      "file": "20261213080000_engineering_professional_qualifications.sql",
+      "gitBlob": "d7a54da5cbbcbe80d532b80e5569aaa5cca90c23",
+      "dev": [
+        {
+          "version": "20261213080147",
+          "name": "engineering_professional_qualifications_20261213080000"
+        }
+      ],
+      "provenance": "named-replay:#664"
+    },
+    {
+      "file": "20261213110000_legacy_ai_lot_scope_guard_v1.sql",
+      "gitBlob": "d29114e09fdc9ef1007cc3302644e9e9bdf1fc13",
+      "dev": [
+        {
+          "version": "20261213081814",
+          "name": "legacy_ai_lot_scope_guard_v1_20261213110000"
+        }
+      ],
+      "provenance": "named-replay:#635"
+    },
+    {
+      "file": "20261213120000_site_quantity_evidence_links_v1.sql",
+      "gitBlob": "7a3cdfd3e01c633d8f8173079e934963880a8059",
+      "dev": [
+        {
+          "version": "20261213083213",
+          "name": "site_quantity_evidence_links_v1_20261213120000"
+        }
+      ],
+      "provenance": "named-replay:#634"
+    },
+    {
+      "file": "20261213160000_project_work_items_bulk_v1.sql",
+      "gitBlob": "85e39b9839818f670ecdfd12aca41162b453908f",
+      "dev": [
+        {
+          "version": "20261213120331",
+          "name": "project_work_items_bulk_v1_20261213160000"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213161500_project_usage_scale_v1.sql",
+      "gitBlob": "4f665091f82977cdfd0f9c5a004f596b6affa3a5",
+      "dev": [
+        {
+          "version": "20261213093007",
+          "name": "project_usage_scale_v1_20261213161500"
+        }
+      ],
+      "provenance": "named-replay:#619"
+    },
+    {
+      "file": "20261213170000_private_direct_offers_v1.sql",
+      "gitBlob": "16c3cb93e450407ff4a27f9599c9e5eeb5e6631b",
+      "dev": [
+        {
+          "version": "20261213113327",
+          "name": "private_direct_offers_v1_20261213170000"
+        }
+      ],
+      "provenance": "named-replay:#619"
     }
   ],
   "ledgerOnly": [

@@ -1,21 +1,16 @@
 name: DAO mobile navigation
 
-# Supplemental UI proof only. The complete DAO CI remains the merge/deploy gate.
-# A separate fresh runner prevents unrelated integration fixtures from blocking
-# navigation verification; existing security tests are still required in ci.yml.
+# The exact workspace-navigation.spec.ts tests run on desktop and mobile
+# in ci.yml FULL E2E. Keep an independent fresh-stack diagnostic on demand
+# instead of automatically rebuilding a second Supabase stack per PR.
 on:
-  pull_request:
-    paths:
-      - 'dao-frontend/app/app/RoleNav.tsx'
-      - 'dao-frontend/app/app/layout.tsx'
-      - 'dao-frontend/tests/e2e/workspace-navigation.spec.ts'
-      - '.github/workflows/dao-mobile-navigation.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: dao-mobile-navigation-${{ github.event.pull_request.number }}
+  group: dao-mobile-navigation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

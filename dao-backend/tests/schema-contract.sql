@@ -53,15 +53,26 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213030000'];
   expected_versions := expected_versions || ARRAY['20261213040000'];
   expected_versions := expected_versions || ARRAY['20261213050000'];
+  expected_versions := expected_versions || ARRAY['20261213060000'];
   expected_versions := expected_versions || ARRAY['20261213080000'];
   expected_versions := expected_versions || ARRAY['20261213081000'];
   expected_versions := expected_versions || ARRAY['20261213082000'];
   expected_versions := expected_versions || ARRAY['20261213083000'];
+  expected_versions := expected_versions || ARRAY['20261213110000'];
+  expected_versions := expected_versions || ARRAY['20261213120000'];
+  expected_versions := expected_versions || ARRAY['20261213140000'];
+  expected_versions := expected_versions || ARRAY['20261213161500'];
+  expected_versions := expected_versions || ARRAY['20261213170000'];
+  expected_versions := expected_versions || ARRAY['20261213180000'];
+  expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
+  expected_versions := expected_versions || ARRAY['20261213160000'];
+  expected_versions := expected_versions || ARRAY['20261213201000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
   expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
   expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
+  expected_tables := expected_tables || ARRAY['project_locations','project_location_levels','project_location_events'];
   expected_tables := expected_tables || ARRAY['btp_sim_sources','btp_sim_rates','btp_sim_rate_revisions','btp_sim_rate_events'];
-  expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events'];
+  expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events'];
   expected_tables := expected_tables || ARRAY['engineering_professionals','engineering_qualifications','engineering_qualification_events'];
   expected_tables := expected_tables || ARRAY['engineering_mandates','engineering_mandate_events'];
   SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
@@ -378,7 +389,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: takeoff writes must stay RPC-only and anonymous reads closed';
   END IF;
   -- #577 : occurrences d'ouvrage du chantier lues et écrites uniquement par RPC JWT.
-  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','project_locations','project_location_levels','project_location_events']) LOOP
     IF has_table_privilege('authenticated','public.'||missing_name,'SELECT')
        OR has_table_privilege('authenticated','public.'||missing_name,'INSERT')
        OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
@@ -392,16 +403,63 @@ BEGIN
     'public.project_work_items_summary_v1(uuid)',
     'public.project_work_items_page_v1(uuid,jsonb)',
     'public.project_work_item_v1(uuid)',
+    'public.project_locations_v1(uuid,jsonb)',
+    'public.project_location_history_v1(uuid)',
+    'public.project_location_command_v1(text,jsonb,text)',
     'public.project_work_item_history_v1(uuid)',
     'public.project_work_item_command_v1(text,jsonb,text)',
+    'public.project_work_item_bulk_v1(text,jsonb,text)',
     'public.lot_scope_changes_snapshot_v1(uuid)',
-    'public.lot_scope_change_command_v1(text,jsonb,text)'
+    'public.lot_scope_change_command_v1(text,jsonb,text)',
+    'public.lot_scope_change_price_command_v1(text,jsonb,text)'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE')
        OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'schema contract: work item RPC grant mismatch: %',missing_name;
     END IF;
   END LOOP;
+  -- #619 S2 : usage et échelle du chantier modifiables uniquement par RPC JWT ; recopie interne.
+  FOR missing_name IN SELECT unnest(ARRAY[
+    'public.set_project_profile_v1(uuid,text,text)',
+    'public.set_project_assistant_draft_profile_v1(uuid,text,text)'
+  ]) LOOP
+    IF has_function_privilege('anon',missing_name,'EXECUTE')
+       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
+      RAISE EXCEPTION 'schema contract: project profile RPC grant mismatch: %',missing_name;
+    END IF;
+  END LOOP;
+  IF has_function_privilege('authenticated','dao_private.assistant_draft_profile_to_project()','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.publication_profile_from_version()','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.project_version_profile_default()','EXECUTE')
+     OR has_table_privilege('authenticated','public.projects','UPDATE')
+     OR has_table_privilege('authenticated','public.project_versions','UPDATE')
+     OR has_table_privilege('authenticated','public.publications','UPDATE') THEN
+    RAISE EXCEPTION 'schema contract: project profile copies must stay internal';
+  END IF;
+  -- C9 (#619) : circuit court des interventions privées, RPC JWT uniquement.
+  FOR missing_name IN SELECT unnest(ARRAY[
+    'public.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)',
+    'public.direct_offers_v1(uuid)'
+  ]) LOOP
+    IF has_function_privilege('anon',missing_name,'EXECUTE')
+       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
+      RAISE EXCEPTION 'schema contract: direct offer RPC grant mismatch: %',missing_name;
+    END IF;
+  END LOOP;
+  -- C3 (#619) : boîte Décisions, lecture seule, RPC JWT uniquement.
+  FOR missing_name IN SELECT unnest(ARRAY['public.project_decisions_v1(uuid,integer)']) LOOP
+    IF has_function_privilege('anon',missing_name,'EXECUTE')
+       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
+      RAISE EXCEPTION 'schema contract: project decisions RPC grant mismatch: %',missing_name;
+    END IF;
+  END LOOP;
+  IF has_function_privilege('anon','dao_private.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.direct_offer_lot_state(uuid,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.direct_offer_award_guard()','EXECUTE')
+     OR has_table_privilege('authenticated','public.bids','INSERT')
+     OR has_table_privilege('anon','public.bids','SELECT') THEN
+    RAISE EXCEPTION 'schema contract: direct offer internals must stay closed';
+  END IF;
   IF has_function_privilege('authenticated','dao_private.import_assistant_work_items_v1(uuid)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.link_legacy_takeoffs_v1(uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: work item backfill functions must stay internal';
