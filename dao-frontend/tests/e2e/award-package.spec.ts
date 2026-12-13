@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openReview } from './support/flow';
 import { actorCommand, adminRows } from './support/collaboration';
 import { recordE2EValue } from './support/state';
 
@@ -14,6 +14,7 @@ test('Package indivisible : proposition, attribution compl√®te, annulation et r√
   await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const heading = reviewer.getByRole('heading', { name: project.title, exact: true });
   const card = heading.locator('xpath=../../..');
   await card.getByRole('button', { name: 'Passer en revue DAO' }).click();

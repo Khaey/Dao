@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab, openReview } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { groupAwardedLotsByContractor } from '../../lib/contractor-lot-dossiers';
 
@@ -44,6 +44,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
   await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();

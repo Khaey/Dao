@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openReview } from './support/flow';
 import { actorCommand, adminRows } from './support/collaboration';
 import { recordE2EValue } from './support/state';
 
@@ -21,6 +21,7 @@ test('Suivi B2 réel : sous-lot attribué, quantité déclarée, confirmation te
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
   await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();

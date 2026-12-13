@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login } from './support/flow';
+import { createProjectWithMainLot, login, openReview } from './support/flow';
 
 test('Revue DAO : soumission, rejet, correction, resoumission et approbation', async ({ page, browser, e2eClient, e2eReviewer }, testInfo) => {
   test.skip(!e2eClient || !e2eReviewer, 'E2E Supabase credentials are not available');
@@ -29,6 +29,7 @@ test('Revue DAO : soumission, rejet, correction, resoumission et approbation', a
   await expect(reviewer.getByRole('link', { name: 'Revues', exact: true })).toBeVisible();
   await expect(reviewer.getByRole('link', { name: 'Publications', exact: true })).toBeVisible();
   await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const reviewHeading = reviewer.getByRole('heading', { name: project.title, exact: true });
   await expect(reviewHeading).toHaveCount(1);
   const reviewCard = reviewHeading.locator('xpath=../../..');
@@ -61,6 +62,7 @@ test('Revue DAO : soumission, rejet, correction, resoumission et approbation', a
   await expect(page.getByText('En attente de validation D.A.O.', { exact: true })).toBeVisible();
 
   await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const finalHeading = reviewer.getByRole('heading', { name: project.title, exact: true });
   await expect(finalHeading).toHaveCount(1);
   const finalReviewCard = finalHeading.locator('xpath=../../..');

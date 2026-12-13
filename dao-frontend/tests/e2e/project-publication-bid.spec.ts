@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
+import { createProjectWithMainLot, login, openProjectTab, openReview } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { adminRows } from './support/collaboration';
 
@@ -31,6 +31,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   const reviewer = await reviewerContext.newPage();
   await login(reviewer, e2eReviewer!);
   await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
   const reviewHeading = reviewer.getByRole('heading', { name: project.title, exact: true });
   await expect(reviewHeading).toHaveCount(1);
   const reviewCard = reviewHeading.locator('xpath=../../..');
