@@ -423,6 +423,7 @@ BEGIN
      OR has_table_privilege('authenticated','public.project_versions','UPDATE')
      OR has_table_privilege('authenticated','public.publications','UPDATE') THEN
     RAISE EXCEPTION 'schema contract: project profile copies must stay internal';
+  END IF;
   -- C9 (#619) : circuit court des interventions privées, RPC JWT uniquement.
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)',
