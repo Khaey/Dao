@@ -36,7 +36,7 @@ test('verdict is tied to actual test discovery and post-test SHA check', () => {
   assert.match(yaml, /npx playwright test.*--list/);
   assert.match(yaml, /DAO_RECETTE_EXPECTED_TESTS=\$expected_count/);
   assert.match(yaml, /DAO_RECETTE_SHA_VERIFIED=1/);
-  assert.match(yaml, /dev-recette-inventory\\.mjs/);
+  assert.match(yaml, /dev-recette-inventory\.mjs/);
   assert.match(file('scripts/dev-recette-inventory.mjs'), /requiredNames = required/);
 });
 
