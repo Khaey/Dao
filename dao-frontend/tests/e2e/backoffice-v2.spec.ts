@@ -41,7 +41,7 @@ test('Back-office : prise en charge, nouvelle version et sous-lots visibles côt
  await expect(reviewer.getByRole('button',{name:'Modifier le dossier'})).toHaveCount(0);
  await reviewer.goto(`/app/dao/history?project_id=${project.projectId}`);
  await reviewer.getByText('Filtres du dossier',{exact:true}).click();
- await expect(reviewer.getByLabel('Chantier',{exact:true})).toHaveValue(project.projectId);await expect(reviewer.locator('main h2').first()).toBeVisible();await expect(reviewer.locator('main h2').filter({hasText:/^[a-z]+(_[a-z]+)+$/})).toHaveCount(0);
+ await expect(reviewer.getByLabel('Chantier',{exact:true})).toHaveValue(project.projectId);const historyGrid=reviewer.getByRole('grid',{name:'Historique'});await expect(historyGrid.getByRole('row').nth(1)).toBeVisible();await expect(historyGrid.locator('td').filter({hasText:/^[a-z]+(_[a-z]+)+$/})).toHaveCount(0);
  await expect(reviewer.getByLabel('Chantier',{exact:true}).locator('option:checked')).toHaveText(project.title+' staff');
  await reviewer.getByLabel('Action',{exact:true}).selectOption('sub_lot_versioned');
  await expect(reviewer.getByText('Réseaux techniques',{exact:true})).toBeVisible();
@@ -50,7 +50,7 @@ test('Back-office : prise en charge, nouvelle version et sous-lots visibles côt
  await expect(reviewer.getByLabel('État du chantier')).toHaveValue('approved');
  await expect(reviewer.getByLabel('Prêts à publier uniquement')).toBeChecked();
  await reviewer.getByLabel('Rechercher un chantier').fill(project.title+' staff');
- await reviewer.getByRole('link').filter({has:reviewer.getByRole('heading',{name:project.title+' staff',exact:true})}).click();
+ await reviewer.getByRole('grid',{name:'Chantiers'}).getByRole('link',{name:project.title+' staff',exact:true}).click();
  await reviewer.getByRole('link',{name:'Ouvrir le chantier complet',exact:true}).click();
  await expect(reviewer.getByRole('heading',{name:project.title+' staff',exact:true})).toBeVisible();
  await openProjectTab(reviewer,'Documents');
@@ -118,7 +118,7 @@ test('Back-office : attribution assistée et retrait motivé conservent offre et
  // #568 : chantier publié et attribué → ni « Prêt à publier » ni « Préparer une publication » côté staff. Vérifié dans un
  // second onglet pour conserver l'état de la page de publication (motif d'intervention déjà saisi).
  const check=await rc.newPage();await check.goto(`/app/dao/projects/${project.projectId}`);await expect(check.getByTestId('journey-next-step')).toContainText('Tous les lots sont attribués');await expect(check.getByText('Artisan choisi',{exact:true}).first()).toBeVisible();await expect(check.getByRole('link',{name:'Préparer une publication',exact:true})).toHaveCount(0);
- await check.goto(`/app/dao/projects?q=${encodeURIComponent(project.title)}`);await expect(check.getByRole('link').filter({has:check.getByRole('heading',{name:project.title,exact:true})}).getByText('Artisan choisi',{exact:true})).toBeVisible();await check.close();
+ await check.goto(`/app/dao/projects?q=${encodeURIComponent(project.title)}`);await expect(check.getByRole('grid',{name:'Chantiers'}).getByRole('row').filter({has:check.getByRole('link',{name:project.title,exact:true})}).getByText('Artisan choisi',{exact:true})).toBeVisible();await check.close();
  await staff.getByRole('button',{name:'Retirer de la publication'}).click();let withdrawal=staff.getByRole('dialog',{name:'Retirer un lot'});await withdrawal.getByLabel('Motif',{exact:true}).selectOption('correction');await withdrawal.getByRole('button',{name:'Confirmer le retrait'}).click();await expect(withdrawal.getByRole('alert')).toContainText('Annuler d’abord');await withdrawal.getByRole('button',{name:'Annuler',exact:true}).click();await staff.getByRole('button',{name:'Annuler l’attribution',exact:true}).click();const cancellation=staff.getByRole('group',{name:'Annulation de l’attribution'});await cancellation.getByLabel('Motif d’annulation').selectOption('award_error');await cancellation.getByRole('button',{name:'Confirmer l’annulation'}).click();await expect(staff.getByRole('button',{name:'Attribuer cette offre'})).toBeVisible();
  await staff.getByRole('button',{name:'Retirer de la publication'}).click();withdrawal=staff.getByRole('dialog',{name:'Retirer un lot'});await withdrawal.getByLabel('Motif',{exact:true}).selectOption('other');await expect(withdrawal.getByRole('button',{name:'Confirmer le retrait'})).toBeDisabled();await withdrawal.getByLabel('Commentaire obligatoire').fill('Corriger le périmètre');await withdrawal.getByRole('button',{name:'Confirmer le retrait'}).click();await expect(staff.getByText('Retiré de la publication',{exact:true})).toBeVisible();
  await staff.goto(`/app/dao/projects/${project.projectId}`);
