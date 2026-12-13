@@ -96,6 +96,18 @@ jobs:
             const category=proc.status===0?'CONNECT_AND_LEDGER_OK':
               (tags.find(([_,rx])=>rx.test(err))||['OTHER_PSQL_FAILURE'])[0];
             console.log('DEV_PARITY_PG_DIAGNOSTIC='+category);
+            if(category==='NETWORK'){
+              const subtype=/network is unreachable|no route to host/i.test(err)?'UNREACHABLE':
+                /connection refused/i.test(err)?'REFUSED':
+                /timed out|timeout expired/i.test(err)?'TIMEOUT':'OTHER_NETWORK';
+              const dns=await import('node:dns/promises');
+              const addresses=await dns.lookup(db.hostname,{all:true}).catch(()=>[]);
+              console.log(JSON.stringify({networkSubtype:subtype,
+                hostMode:db.hostname.startsWith('db.')?'DIRECT':'POOLER',
+                hasIPv4:addresses.some(x=>x.family===4),
+                hasIPv6:addresses.some(x=>x.family===6),
+                portMode:db.port||'5432'}));
+            }
             if(proc.status===0){
               const cells=(proc.stdout||'').trim().split('|');
               console.log(JSON.stringify({roleMatch:cells[0]===decodeURIComponent(db.username).split('.')[0],
