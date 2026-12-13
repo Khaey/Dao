@@ -22,14 +22,18 @@ const sampleContract={
 test('123 Git migrations map to audited 135 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,123);
-  assert.equal(result.devCount,135);
+  assert.equal(result.gitCount,124);
+  assert.equal(result.devCount,136);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,4);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
   const b=manifest.entries.find(e=>e.file.startsWith('20261213030000_'));
   assert.equal(a.dev[0].version,'20261213025923');
   assert.equal(b.dev[0].version,'20261213025959');
+  const t3a=manifest.entries.find(e=>e.file==='20261213040000_btp_price_typed_reads_v1.sql');
+  assert.equal(t3a.gitBlob,'19e3b18d21fef70fe47adb5bce8eddc07c2aafe6');
+  assert.deepEqual(t3a.dev,[{version:'20261213064546',name:'btp_price_typed_reads_v1_20261213040000'}]);
+  assert.equal(t3a.provenance,'named-replay:#629');
 });
 test('semantic T1/T2 contracts must be proved, not inferred from ledger',()=>{
   const yes=verifyReadOnlyEvidence({ledger:db,contract:sampleContract},manifest,files,read);
