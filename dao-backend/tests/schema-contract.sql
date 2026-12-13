@@ -59,7 +59,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213120000'];
   expected_versions := expected_versions || ARRAY['20261213140000'];
   expected_versions := expected_versions || ARRAY['20261213161500'];
-  expected_versions := expected_versions || ARRAY['20261213180000'];
+  expected_versions := expected_versions || ARRAY['20261213200000'];
   expected_versions := expected_versions || ARRAY['20261213170000'];
   expected_versions := expected_versions || ARRAY['20261213180000'];
   expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
