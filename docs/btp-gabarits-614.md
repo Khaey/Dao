@@ -37,3 +37,13 @@ Ce module est une API pure de préparation pour les consommateurs existants ;
 il n'écrit pas en base, ne change pas la version publiée et n'affiche aucun
 nouvel écran. Sa non-régression teste l'identité versionnée, les statuts de
 pertinence et le refus des catalogues historiques ou absents.
+
+## S4 — convergence avec le profil de chantier #619 S2 (13/12/2026)
+
+Le fichier `dao-backend/src/project-profile/contract.ts` (**owner CLAUDE 2, #619 S2**) est la **seule source des codes `usage_code` / `scale_code`**. Aucun deuxième dictionnaire d'usages, aucune table de gabarits et aucun moteur de classement n'ont été ajoutés dans #614.
+
+`guidedProfileProposal` dans le module de consultation des gabarits constitue l'**unique adaptateur** de l'ancien `GuidedUsage` vers les codes `ProjectUsage` : Maison propose *logement individuel*, Commerce propose *commerce*, Bureau propose *bureaux*, Autre propose *autre*. Appartement reste **non précisé** : le seul mot « appartement » ne prouve pas l'usage collectif d'un bâtiment. `free` reste également non précisé. Pour les quatre gabarits, le profil effectivement proposé à la **saisie** vaut `usageCode=scaleCode=unspecified`, avec une suggestion *consultative* distincte et `explicit_client_required`. L'utilisateur doit confirmer son usage et son échelle avant que S2 les conserve.
+
+La **nature** du chantier (construction/rénovation/etc.) et les ouvrages candidats proviennent exclusivement du snapshot publié et de `publishedNatureCovered` déjà fusionnée dans #640. Les quatre gabarits héritent du même identifiant de version de catalogue : **ils ne choisissent ni ne filtrent un ouvrage en fonction de l'usage bâti non documenté**, et ne donnent aucun prix, montant, durée ou quantité.
+
+Dépendance de livraison : S4 (BIS 4) **après fusion de #658 S2 (CLAUDE 2)**, puis trois gates exact SHA et contre-revue PILOT 14 ; recette DEV des quatre gabarits, historiques et exclusions. Il ne faut pas fusionner cet adaptateur avant la source de types S2 ni dupliquer le modèle d'échelle.
