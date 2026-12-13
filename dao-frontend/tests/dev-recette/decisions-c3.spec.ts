@@ -16,7 +16,8 @@ test("Décisions : le Client voit sa boîte, les cartes par type et un tableau c
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
   await openDecisions(client, projectId);
-  await expect(client.getByRole("alert")).toHaveCount(0);
+  // Le simple annonceur de navigation de Next porte aussi role="alert" : ne compter que les vraies alertes.
+  await expect(client.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
   const panel = client.getByTestId("tracked-decisions");
   if (await panel.count()) {
     // Six types de décision, un compteur « pour vous » et un tableau triable avec un lien par ligne.
@@ -36,11 +37,11 @@ test("Décisions : l'Artisan A n'accède qu'à ce qui le concerne, sans erreur",
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
   const artisan = await as("artisanA");
   const response = await artisan.goto(`/app/projects/${projectId}?tab=decisions`);
-  await waitForContent(artisan);
+  await artisan.waitForLoadState("networkidle");
   expect(response?.status() ?? 200).toBeLessThan(500);
-  // L'Artisan ne voit jamais les métrés du Client : si la boîte est affichée, la carte Métrés reste à 0 / 0.
-  const panel = artisan.getByTestId("tracked-decisions");
-  if (await panel.count()) await expect(panel.getByTestId("tracked-card-takeoff")).toContainText(/0\s*\/\s*0/);
+  // Artisan A n'est pas partie à ce chantier : l'application le renvoie hors de la fiche et n'affiche jamais la boîte
+  // (ni les métrés du Client). Si l'accès lui était un jour ouvert, la carte Métrés devrait rester à 0 / 0.
+  await expect(artisan.getByTestId("tracked-decisions").or(artisan.getByTestId("tracked-card-takeoff"))).toHaveCount(0);
   await expectNoHorizontalOverflow(artisan);
   await snap(artisan, "decisions-artisan");
 });
