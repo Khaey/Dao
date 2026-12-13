@@ -367,3 +367,11 @@ After such a PR is merged to `main`, the `D.A.O Architecture Pages` workflow
 must validate the Structurizr model, regenerate the static interactive site and
 publish it automatically to GitHub Pages. A green Pages workflow is the expected
 publication evidence for architecture changes.
+
+### Fenêtre de livraison des migrations DEV (PILOT 14 — P0)
+
+- Un seul owner d'intégration SQL à la fois, identifié dans l'issue métier : réserver la fenêtre avant la fusion de la migration, garder les autres fusions en pause jusqu'à l'attestation cumulative. Les développements indépendants continuent hors main.
+- Fusionner uniquement le SQL validé par les trois gates. Appliquer sur DEV une seule fois depuis le blob Git fusionné, relever immédiatement le tuple réel (version, nom, empreinte Git) et vérifier les objets/droits pertinents. Ne jamais inventer une équivalence, rejouer un SQL appliqué ou antidater le ledger.
+- Dans la même fenêtre, compléter le manifeste cumulatif existant et ses tests, y compris toutes les migrations déjà appliquées ; une seule PR d'attestation. Comparer les fichiers Git et le ledger réel avant de libérer la fenêtre. La migration fusionnée sans son attestation est un état transitoire, jamais une livraison.
+- Le job deploy-dev contrôle maintenant la parité SQL/ledger du candidat avant transfert et activation, sous le verrou DEV. PASS_PRE_ACTIVATION ne vaut ni release ni PASS_PARITY. Le contrôle post-activation (SHA sélectionné, SQL/ledger, HTTP public) et la recette liée au SHA restent obligatoires. Aucun nouveau secret ni droit d'écriture du runner.
+- Ne pas déclencher de rerun d'un SHA au manifeste incomplet. Attendre la fusion protégée de l'attestation, puis valider le SHA complet et mutualiser les recettes compatibles. Ne libérer les autres fusions qu'après preuve de livraison de la fenêtre.
