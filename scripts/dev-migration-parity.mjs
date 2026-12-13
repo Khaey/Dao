@@ -192,6 +192,24 @@ export function verifyReadOnlyEvidence(evidence, manifest, migrationFiles, readF
   return {verdict,ledger,contract};
 }
 
+/** Diagnostic categories only: never emit psql stderr, URL, host, user or certificate. */
+export function classifyReadOnlyProbeFailure(stderr, host = '') {
+  const value = typeof stderr === 'string' ? stderr : '';
+  if (/network is unreachable|no route to host/i.test(value))
+    return host.startsWith('db.') ? 'DIRECT_IPV6_UNREACHABLE' : 'NETWORK_UNREACHABLE';
+  if (/could not translate host name|name or service not known|nodename nor servname/i.test(value))
+    return 'DATABASE_DNS_UNAVAILABLE';
+  if (/connection refused|timeout expired|connection timed out|could not connect to server/i.test(value))
+    return 'DATABASE_NETWORK_UNAVAILABLE';
+  if (/certificate verify failed|root certificate file|does not match host name|SSL error/i.test(value))
+    return 'DATABASE_TLS_VERIFICATION_FAILED';
+  if (/password authentication failed|no password supplied|SASL|authentication failed/i.test(value))
+    return 'DATABASE_AUTH_FAILED';
+  if (/permission denied|insufficient privilege/i.test(value))
+    return 'DATABASE_READ_PERMISSION_DENIED';
+  return 'DATABASE_PROBE_UNTESTED';
+}
+
 function probe(connection, query) {
   const db = new URL(connection);
   // Supabase's Postgres CA may not be in the hosted runner trust store.
@@ -214,7 +232,9 @@ function probe(connection, query) {
   // No credentials on argv, no SQL mutating instructions, no DB data in error logs.
   const processResult = spawnSync('psql',['-X','-A','-t','-v','ON_ERROR_STOP=1','-c',query],
     {env,encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});
-  if (processResult.error || processResult.status !== 0) throw Error('Read-only DEV SQL probe failed');
+  if (processResult.error || processResult.status !== 0)
+    throw Error(classifyReadOnlyProbeFailure(
+      (processResult.stderr || '')+' '+(processResult.error?.message || ''), db.hostname));
   const data = processResult.stdout.trim();
   if (!data || data.includes('\n')) throw Error('Invalid single-row DEV SQL proof');
   return JSON.parse(data);
@@ -251,9 +271,16 @@ async function main() {
     contract:report.contract,publicHttp}));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(() => {
-    // Fail closed; do not dump URL, secrets, SQL error body, or environment.
-    console.error('DEV migration parity UNTESTED: read-only credentials, migration manifest, public HTTP contract or SHA invalid');
+  main().catch(error => {
+    // Only print an enumerated diagnostic; never the raw database stderr.
+    const safeCodes = new Set([
+      'DIRECT_IPV6_UNREACHABLE','NETWORK_UNREACHABLE',
+      'DATABASE_DNS_UNAVAILABLE','DATABASE_NETWORK_UNAVAILABLE',
+      'DATABASE_TLS_VERIFICATION_FAILED','DATABASE_AUTH_FAILED',
+      'DATABASE_READ_PERMISSION_DENIED','DATABASE_PROBE_UNTESTED',
+    ]);
+    const code = safeCodes.has(error?.message) ? error.message : 'UNKNOWN';
+    console.error('DEV migration parity UNTESTED: '+code);
     process.exitCode=1;
   });
 }
