@@ -17,7 +17,7 @@ export default function ResumeSimulation() {
   }, []);
   return <main className="flex min-h-screen items-center justify-center bg-sand px-5 text-ink">
     <div className="w-full max-w-lg rounded-panel border border-ink/10 bg-white p-8">
-      <Link href="/" className={`rounded-md text-xl font-bold ${focus}`}>D.A.O<span className="text-clay" aria-hidden="true">.</span></Link>
+      <Link href="/" className={`rounded-md text-xl font-bold ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
       {reference === null ? <p role="status" className="mt-6 text-ink/60">Préparation…</p> : reference ? <>
         <h1 className="mt-6 text-2xl font-bold">Reprendre ma simulation</h1>
         <p className="mt-3 text-ink/70">Simulation <b>{reference}</b>. Créez votre espace client ou connectez-vous <b>avec l’adresse e-mail qui a reçu le rapport</b> : votre projet est repris en brouillon de chantier, sans ressaisie.</p>

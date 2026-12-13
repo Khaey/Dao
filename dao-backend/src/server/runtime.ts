@@ -26,6 +26,8 @@ import { createNativeExecutionPlanHandler } from './nativeExecutionPlanHandler.j
 import { createNativeExecutionScopeHandler } from './nativeExecutionScopeHandler.js';
 import { createNativeWorkSituationHandler, createNativeWorkSituationEventsHandler } from './nativeWorkSituationHandler.js';
 import { SiteWorkSituationService } from '../services/SiteWorkSituationService.js';
+import { SiteQuantityEvidenceService } from '../services/SiteQuantityEvidenceService.js';
+import { createSiteQuantityEvidenceHandler } from './siteQuantityEvidenceHandler.js';
 import { createDocumentDossierHandler } from './documentDossierHandler.js';
 import { DocumentDossierService } from '../services/DocumentDossierService.js';
 import { createNativeExecutionActivityHandler } from './nativeExecutionActivityHandler.js';
@@ -293,6 +295,12 @@ export function createNativeWorkSituationEventsApi(request: Request) {
   return createNativeWorkSituationEventsHandler(new SiteWorkSituationService(db), resolveActor);
 }
 
+/** #634: read/attest provenance between execution quantities and technical situations. */
+export function createSiteQuantityEvidenceApi(request: Request) {
+  const { db, resolveActor } = requestScope(request);
+  return createSiteQuantityEvidenceHandler(new SiteQuantityEvidenceService(db), resolveActor);
+}
+
 /** Document dossier V2 (#456): families, revisions, lot sharing and non-legal technical reviews. */
 export function createDocumentDossierApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
@@ -329,6 +337,7 @@ export function createSimulatorClaimApi(request: Request) {
     report: raw => simulator().report(raw),
     governorates: async () => { const { data, error } = await db.from('governorates').select('id,name_fr'); if (error) throw error; return data ?? []; },
     answersByReference: async reference => { const { data, error } = await db.rpc('simulator_report_answers_v1', { p_reference: reference }); if (error) throw error; return data; },
+    contextByReference: async reference => { const { data, error } = await db.rpc('simulator_report_context_v1', { p_reference: reference }); if (error) throw error; return data; },
     assistant,
   }, actorId, input), resolveActor);
 }

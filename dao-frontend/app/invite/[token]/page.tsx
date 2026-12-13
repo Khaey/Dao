@@ -42,7 +42,7 @@ export default function ProjectInvitation() {
     <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-black/45">{label}</dt><dd className="mt-1 break-words font-semibold text-ink">{value}</dd></div>
   </div>;
   return <main className="min-h-screen bg-gradient-to-b from-sand/60 to-transparent px-4 py-8 sm:py-14"><div className="mx-auto max-w-2xl space-y-6">
-    <Link href="/" className="inline-block text-xl font-bold">D.A.O<span className="text-clay">.</span></Link>
+    <Link href="/" className="inline-block text-xl font-bold">D.A.O<span className="text-vif">.</span></Link>
     <Card className="p-6 sm:p-9">
       <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Invitation au chantier</p>
       {loading ? <div className="mt-5 space-y-3" role="status" aria-label="Chargement de l’invitation"><div className="h-8 w-2/3 animate-pulse rounded-xl bg-black/5" /><div className="h-24 animate-pulse rounded-2xl bg-black/5" /><span className="sr-only">Chargement de l’invitation…</span></div>

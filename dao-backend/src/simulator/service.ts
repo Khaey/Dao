@@ -1,8 +1,10 @@
+import { simulatorProfile, type ProjectScale, type ProjectUsage } from '../project-profile/contract.js';
 import { createHash } from 'node:crypto';
 import { DomainError } from '../lib/errors.js';
 import { cleanText, renderEmailHtml } from '../services/emailLayout.js';
 import type { EmailConfiguration } from '../services/ResendEmailTransport.js';
 import { SIMULATOR_CONSENT_VERSION, type Answers, type Report, type SimCatalog } from './contract.js';
+import type { SimulationOrigin } from '../assistant/service.js';
 import { SimulatorInputError, assistantDescription, selectedWorkIds, simulate, validateAnswers } from './engine.js';
 import { range, renderSimulationPdf } from './pdf.js';
 
@@ -130,20 +132,50 @@ export async function claimSimulation(deps: {
   report: (answers: unknown) => Promise<{ answers: Answers; report: Report }>;
   governorates: () => Promise<Array<{ id: string; name_fr: string }>>;
   assistant: {
-    analyze(actorId: string, input: { description: string; projectType: 'construction' | 'renovation'; governorateId: string | null }): Promise<any>;
+    analyze(actorId: string, input: { description: string; projectType: 'construction' | 'renovation'; governorateId: string | null; simulationOrigin?: SimulationOrigin }): Promise<any>;
     edit(actorId: string, input: any): Promise<any>;
+    profile?(actorId: string, draftId: string, usageCode: ProjectUsage, scaleCode: ProjectScale): Promise<any>;
   };
   answersByReference?: (reference: string) => Promise<unknown>;
+  contextByReference?: (reference: string) => Promise<{
+    reference: string; catalogVersion: string | null; reportSha256: string;
+    selectedWorkIds: string[];
+  }>;
 }, actorId: string, input: { answers?: unknown; reference?: string }) {
   let raw = input.answers;
+  let original: Awaited<ReturnType<NonNullable<typeof deps.contextByReference>>> | null = null;
+  let reference: string | null = null;
   if (input.reference !== undefined) {
     if (typeof input.reference !== 'string' || !/^SIM-\d{6}-[A-Z0-9]{5}$/i.test(input.reference) || !deps.answersByReference) throw new SimulatorInputError('Référence de simulation invalide.');
-    raw = await deps.answersByReference(input.reference.toUpperCase());
+    reference = input.reference.toUpperCase();
+    raw = await deps.answersByReference(reference);
+    if (!deps.contextByReference) throw new SimulatorInputError('Provenance du rapport indisponible : aucune reprise silencieuse.');
+    original = await deps.contextByReference(reference);
   }
   const { answers, report } = await deps.report(raw);
+  const recomputed = [...new Set(selectedWorkIds(report))].sort();
+  const previous = original ? [...new Set(original.selectedWorkIds)].sort() : [];
+  const addedWorkIds = original ? recomputed.filter(id => !previous.includes(id)) : [];
+  const removedWorkIds = original ? previous.filter(id => !recomputed.includes(id)) : [];
+  const recomputedReportSha256 = sha256(JSON.stringify(report));
+  const simulationOrigin: SimulationOrigin = {
+    sourceReference: reference,
+    sourceReportSha256: original?.reportSha256 ?? null,
+    sourceCatalogVersion: original?.catalogVersion ?? null,
+    recomputedCatalogVersion: report.catalogVersion ?? null,
+    recomputedReportSha256,
+    addedWorkIds, removedWorkIds,
+    changed: original ? (original.catalogVersion !== report.catalogVersion ||
+      original.reportSha256 !== recomputedReportSha256 ||
+      addedWorkIds.length > 0 || removedWorkIds.length > 0) : null,
+  };
+  // A historical claim must not create even a draft with a different set of
+  // selected works. Catalog/hash-only drift still goes to explicit review.
+  if (original && (addedWorkIds.length || removedWorkIds.length))
+    throw new SimulatorInputError('Les ouvrages de la simulation enregistrée ont évolué. Relancez la simulation pour confirmer son périmètre.');
   const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const governorateId = answers.governorate ? (await deps.governorates()).find(g => fold(g.name_fr) === fold(answers.governorate!))?.id ?? null : null;
-  let draft = await deps.assistant.analyze(actorId, { description: assistantDescription(answers, report), projectType: answers.kind, governorateId });
+  let draft = await deps.assistant.analyze(actorId, { description: assistantDescription(answers, report), projectType: answers.kind, governorateId, simulationOrigin });
   const wanted = new Set(selectedWorkIds(report));
   const known = new Set(report.lots.flatMap(l => l.works.map(w => w.id)));
   for (const item of draft.proposal.items as Array<{ id: string; kind: string; selected: boolean }>) {
@@ -151,5 +183,10 @@ export async function claimSimulation(deps: {
     draft = await deps.assistant.edit(actorId, { draftId: draft.draftId, expectedRevision: draft.revision, command: null, toggle: { itemId: item.id, selected: wanted.has(item.id) },
       projectType: null, governorateId: null, answer: null });
   }
-  return { draftId: draft.draftId as string, revision: draft.revision as number };
+  // #619 S2 : usage et échelle déduits des réponses (logement seulement), modifiables avant publication.
+  const profile = simulatorProfile(answers);
+  if (deps.assistant.profile && (profile.usageCode !== 'unspecified' || profile.scaleCode !== 'unspecified')) {
+    await deps.assistant.profile(actorId, draft.draftId, profile.usageCode, profile.scaleCode);
+  }
+  return { draftId: draft.draftId as string, revision: draft.revision as number, simulationOrigin, ...profile };
 }

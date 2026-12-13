@@ -27,7 +27,7 @@ function run(status, error = '', missing = false, overrides = {}) {
     env: { ...process.env, DAO_RECETTE_AUTO: '1',
       DAO_RECETTE_EXPECTED_SHA: '0123456789abcdef0123456789abcdef01234567',
       DAO_RECETTE_SOURCE_RUN_ID: '12345',
-      DAO_RECETTE_SHA_VERIFIED: '1',
+      DAO_RECETTE_SHA_VERIFIED: '1', DAO_RECETTE_PARITY_BEFORE: '1', DAO_RECETTE_PARITY_AFTER: '1',
       DAO_RECETTE_EXPECTED_TESTS: '1',
       ...overrides },
   });
@@ -64,7 +64,7 @@ test('role and duration metadata come from test fixture annotations, without ema
     encoding: 'utf8',
     env: { ...process.env, DAO_RECETTE_AUTO: '1',
       DAO_RECETTE_EXPECTED_SHA: '0123456789abcdef0123456789abcdef01234567',
-      DAO_RECETTE_SHA_VERIFIED: '1', DAO_RECETTE_EXPECTED_TESTS: '1' },
+      DAO_RECETTE_SHA_VERIFIED: '1', DAO_RECETTE_PARITY_BEFORE: '1', DAO_RECETTE_PARITY_AFTER: '1', DAO_RECETTE_EXPECTED_TESTS: '1' },
   });
   const result = JSON.parse(readFileSync(path.join(dir, 'recette-verdict.json'), 'utf8'));
   rmSync(dir, { recursive: true, force: true });
@@ -137,3 +137,5 @@ test('error summaries mask PII and bearer tokens', () => {
   assert.equal(JSON.stringify(result).includes('user@domain.tn'), false);
   assert.equal(JSON.stringify(result).includes('abcsecret987'), false);
 });
+
+test('missing either parity attestation prevents PASS',()=>{for(const key of ['DAO_RECETTE_PARITY_BEFORE','DAO_RECETTE_PARITY_AFTER']){const {proc,result}=run('expected','',false,{[key]:''});assert.equal(proc.status,1);assert.equal(result.verdict,'FAIL');assert.equal(result.migration_parity_verified,false);}});
