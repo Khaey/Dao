@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGuidedCatalog, suggestGuidedWorks } from '../src/btp-reference/guided-selection.js';
-import { consultGuidedBuildingTemplate, guidedBuildingTemplates } from '../src/btp-reference/guided-templates.js';
+import { consultGuidedBuildingTemplate, guidedBuildingTemplates, guidedProfileProposal } from '../src/btp-reference/guided-templates.js';
+import { PROJECT_USAGES, PROJECT_SCALES } from '../src/project-profile/contract.js';
 import { guidedFixture } from './fixtures/btp-guided-fixture.js';
 
 const flatten = (groups: ReturnType<typeof consultGuidedBuildingTemplate>['groups']) => groups.flatMap(l => l.subLots.flatMap(s => s.works));
@@ -52,4 +53,28 @@ test('#614 apartment project boundary is explicit and never filters work without
   assert.throws(() => consultGuidedBuildingTemplate(catalog, 'house_construction', { scope: 'unit_in_existing_building' }), RangeError);
   assert.throws(() => consultGuidedBuildingTemplate(catalog, id, { scope: 'unknown' as never }), RangeError);
   assert.throws(() => consultGuidedBuildingTemplate(catalog, id, { scope: 'whole_building', selected: true } as never), RangeError);
+});
+
+test('#614 S4 single authoritative project usage dictionary and consultative four templates', () => {
+  const catalog=buildGuidedCatalog(guidedFixture(),{kind:'published_active'});
+  const codes=new Set(PROJECT_USAGES.map(u=>u.code));
+  assert.ok(codes.has('housing_individual') && codes.has('housing_collective'));
+  assert.ok(PROJECT_SCALES.some(s=>s.code==='unspecified'));
+  assert.deepEqual(guidedBuildingTemplates.map(t=>t.id),[
+    'house_construction','house_renovation','apartment_construction','apartment_renovation',
+  ]);
+  for(const t of guidedBuildingTemplates){
+    const result=consultGuidedBuildingTemplate(catalog,t.id);
+    assert.deepEqual(result.profile,guidedProfileProposal(t.usage));
+    assert.equal(result.profile.usageCode,'unspecified','Template alone cannot confirm building usage');
+    assert.equal(result.profile.scaleCode,'unspecified','Template alone cannot infer scope');
+    assert.equal(result.profile.confirmation,'explicit_client_required');
+    assert.ok(codes.has(result.profile.suggestedUsageCode));
+    assert.equal(result.catalogVersion?.id,catalog.catalogVersion?.id);
+    assert.equal(result.qualification.usage,'not_documented');
+    assert.ok(!JSON.stringify(result.profile).match(/selected|quantity|price|duration/));
+  }
+  assert.equal(consultGuidedBuildingTemplate(catalog,'house_construction').profile.suggestedUsageCode,'housing_individual');
+  assert.equal(consultGuidedBuildingTemplate(catalog,'apartment_construction').profile.suggestedUsageCode,'unspecified',
+    'Apartment alone does not establish housing_collective');
 });
