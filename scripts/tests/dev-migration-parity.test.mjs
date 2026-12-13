@@ -88,7 +88,8 @@ test('two distinct SQL filenames with the same Supabase version are rejected bef
   // Use fresh filenames to exercise the parser before either is approved.
   assert.throws(()=>compareMigrationParity([...files,original,collision],db,manifest,read),
     /Duplicate Git migration version/);
-  const unique='20261213080000_other_workstream.sql';
+  // This synthetic 'unique' version must stay disjoint from real migration 080000 (#665).
+  const unique='20990101080000_other_workstream.sql';
   const verdict=compareMigrationParity([...files,original,unique],db,manifest,read);
   assert.deepEqual(verdict.unapprovedGit,[original,unique]);
   assert.equal(verdict.pass,false);
