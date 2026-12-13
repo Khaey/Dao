@@ -528,7 +528,7 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
    catch (error) { if (error.code !== code) throw error; }
    finally { await db.exec('rollback to savepoint invalid_tariff'); await db.exec('release savepoint invalid_tariff'); }
   };
-  const work = (await db.query("select id from public.btp_price_items where tariff_type='work_unit' limit 1")).rows[0];
+  const work = (await db.query("select id,work_id from public.btp_price_items where tariff_type='work_unit' limit 1")).rows[0];
   await reject('update public.btp_price_items set work_id=null where id=$1', [work.id], '23514');
   const create = `insert into public.btp_price_items
    (price_kind,source_id,status,current_revision,created_by,tariff_type,project_kind,building_usage,scope_code,variant,basis,surface_definition,inclusion_relation,parent_id,parent_type)
@@ -558,6 +558,16 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
   await reject(revision, [share,4500,4500,'TND','TTC',4500,4500,1], '23514');
   await reject(revision, [share,null,null,null,null,null,4500,1], '23514');
   await db.query(revision, [share,null,null,null,null,4500,4500,1]);
+  const typed = (await db.query('select dao_private.btp_price_item_json($1,true) as value', [share])).rows[0].value;
+  eq(typed.tariffType, 'breakdown_share');
+  eq(typed.workId, null);
+  eq(typed.current.shareMinBp, 4500);
+  eq(typed.current.shareMaxBp, 4500);
+  const workJson = (await db.query('select dao_private.btp_price_item_json($1,true) as value',[work.id])).rows[0].value;
+  eq(workJson.tariffType, 'work_unit');
+  eq(workJson.workId, work.work_id);
+  if (!workJson.workCode || !workJson.unitCode) throw Error('Legacy work-unit identity lost');
+  eq((await db.query('select dao_private.btp_price_item_json($1,true) as value', ['00000000-0000-0000-0000-000000000000'])).rows[0].value, null);
   await reject(revision, [work.id,null,null,null,null,4500,4500,2], '23503');
  } finally { await db.exec('rollback'); }
 });
