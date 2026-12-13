@@ -238,6 +238,12 @@
     "dao-backend/src/simulator/pdf.ts",
     "dao-backend/src/simulator/service.ts"
   ],
-  "approvedNewRuntimeModules": [],
-  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics."
+  "approvedNewRuntimeModules": [
+    {
+      "path": "dao-backend/src/btp-reference/nature-evidence.ts",
+      "issue": 614,
+      "reviewed": true
+    }
+  ],
+  "notes": "ARCH-01 also detects new business engine modules under guarded roots; accepted new modules require explicit reviewed exemption/authority mapping. This is a conservative structural control, not a proof of all existing engine semantics. #614 nature-evidence.ts merged with independent PILOT 14 review (PR #640), shared catalog applicability helper; no independent quantity/price writer."
 }
