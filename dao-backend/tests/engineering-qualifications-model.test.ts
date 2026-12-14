@@ -139,6 +139,31 @@ test('engineering qualifications remain private and require an explicit admin re
   assert.equal((await db.query<{status:string}>('select status from public.engineering_studies where id=$1',[study])).rows[0].status,'submitted');
   assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_study_events where study_id=$1 order by occurred_at,id',[study])).rows.map(r=>r.action),
     ['created','started','submitted','changes_requested','restarted','submitted']);
+  await command(client,'request_changes',{study_id:study,note:'Versionner le plan'},'study-change-2');
+  await command(owner,'restart',{study_id:study},'study-restart-2');
+  const documentCommand=(actor:string,family:string|null,expected:string|null,key:string)=>as(actor,()=>db.query<{
+    engineering_study_document_create:{documentId:string;familyId:string;revisionId:string;replayed:boolean}}>(
+    'select public.engineering_study_document_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+    [study,family,expected,`project/${project}/engineering/${study}/${key}.pdf`,
+      'plan.pdf','application/pdf',1024,'Plan structure',null,key]));
+  await assert.rejects(documentCommand(outsider,null,null,'outsider-file-1'),{code:'42501'});
+  const first=(await documentCommand(owner,null,null,'study-file-1')).rows[0].engineering_study_document_create;
+  assert.equal(first.replayed,false);
+  assert.equal((await documentCommand(owner,null,null,'study-file-1')).rows[0].engineering_study_document_create.replayed,true);
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.document_families where id=$1',[first.familyId])).rows.length,0));
+  await as(client,async()=>{
+    assert.equal((await db.query('select * from public.document_families where id=$1',[first.familyId])).rows.length,1);
+    assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,0);
+  });
+  await db.query("update public.documents set status='approved' where id=$1",[first.documentId]);
+  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,1));
+  await assert.rejects(documentCommand(owner,first.familyId,randomUUID(),'study-file-2'),{code:'40001'});
+  const secondDocument=(await documentCommand(owner,first.familyId,first.revisionId,'study-file-2')).rows[0].engineering_study_document_create;
+  assert.equal(secondDocument.familyId,first.familyId);
+  assert.equal((await db.query<{revision_no:number}>('select revision_no from public.document_revisions where id=$1',[secondDocument.revisionId])).rows[0].revision_no,2);
+  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,1));
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[studyMandate]));
+  await assert.rejects(documentCommand(owner,first.familyId,secondDocument.revisionId,'study-file-3'),{code:'42501'});
   const selfInspect=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
     "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Contrôle du lot',p_request_id=>$3,p_capabilities=>array['inspect'])",
     [project,owner,lot]))).rows[0].engineering_mandate_command;

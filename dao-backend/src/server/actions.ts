@@ -159,6 +159,16 @@ export async function signedProjectUpload(s: BackendServices, actor: Authenticat
     shareScope: input.share_scope == null ? 'owner_only' : String(input.share_scope),
   });
 }
+export async function signedEngineeringStudyUpload(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown>) {
+  requireActor(actor);
+  return s.documents.signedEngineeringStudyUpload({
+    studyId: String(input.study_id), familyId: input.family_id == null ? undefined : String(input.family_id),
+    expectedRevisionId: input.expected_revision_id == null ? undefined : String(input.expected_revision_id),
+    title: input.title == null ? undefined : String(input.title), note: input.note == null ? undefined : String(input.note),
+    originalName: String(input.original_name), mimeType: String(input.mime_type),
+    sizeBytes: Number(input.size_bytes), idempotencyKey: String(input.idempotency_key),
+  });
+}
 export async function signedProjectDownload(s: BackendServices, actor: AuthenticatedActor, documentId: string, expiresIn?: number) {
   requireActor(actor);
   return s.documents.signedProjectDownload(documentId, expiresIn);

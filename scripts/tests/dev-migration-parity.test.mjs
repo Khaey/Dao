@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('147 Git migrations map to audited 161 DEV rows; historical blobs pinned',()=>{
+test('149 Git migrations map to audited 163 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,147);
-  assert.equal(result.devCount,161);
+  assert.equal(result.gitCount,149);
+  assert.equal(result.devCount,163);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -42,6 +42,8 @@ test('147 Git migrations map to audited 161 DEV rows; historical blobs pinned',(
     ['20261213081000_engineering_mandates_v1.sql','e1c2a1311d76c7894b31b708e6c8ac26dca44268','20261213153229','engineering_mandates_v1_20261213081000','named-replay:#664'],
     ['20261213082000_engineering_directory_v1.sql','d8d9c37ecac754c77a3c1df984cc947901f4b50d','20261213153235','engineering_directory_v1_20261213082000','named-replay:#664'],
     ['20261213083000_engineering_scope_read_v1.sql','21ea0641f736f7577a6223b15f51bb499f2f39e7','20261213153240','engineering_scope_read_v1_20261213083000','named-replay:#664'],
+    ['20261213084000_engineering_studies_v1.sql','ba2f294322ec564da5e9bbf75adfea6de8f3e2a2','20261213193824','engineering_studies_v1_20261213084000','named-replay:#664'],
+    ['20261213084500_engineering_study_documents_v1.sql','85cc86bba2559f8b54cb96a9ffeea9ff5c012864','20261214055559','engineering_study_documents_v1_20261213084500','named-replay:#664'],
     ['20261213060000_simulator_claim_provenance_v1.sql','09f338c392210a60b98dadefd2473d86a1a1ed15','20261213081232','simulator_claim_provenance_v1_20261213060000','named-replay:#629'],
     ['20261213080000_engineering_professional_qualifications.sql','d7a54da5cbbcbe80d532b80e5569aaa5cca90c23','20261213080147','engineering_professional_qualifications_20261213080000','named-replay:#664'],
     ['20261213110000_legacy_ai_lot_scope_guard_v1.sql','d29114e09fdc9ef1007cc3302644e9e9bdf1fc13','20261213081814','legacy_ai_lot_scope_guard_v1_20261213110000','named-replay:#635'],

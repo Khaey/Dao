@@ -75,6 +75,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213160000'];
   expected_versions := expected_versions || ARRAY['20261213201000'];
   expected_versions := expected_versions || ARRAY['20261213084000'];
+  expected_versions := expected_versions || ARRAY['20261213084500'];
   expected_versions := expected_versions || ARRAY['20261213090500'];
   expected_versions := expected_versions || ARRAY['20261213210000'];
   expected_versions := expected_versions || ARRAY['20261213211000'];
