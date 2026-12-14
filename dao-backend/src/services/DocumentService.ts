@@ -158,6 +158,25 @@ export class DocumentService {
     return { ...revision, path, token: signed.token };
   }
 
+  async signedEngineeringObservationUpload(input: { mandateId: string; awardItemId: string;
+    originalName: string; mimeType: string; sizeBytes: number; uploadKey: string }) {
+    assertFile(input.mimeType, input.sizeBytes, ['image/jpeg','image/png','image/webp']);
+    if (input.sizeBytes > 10 * 1024 * 1024) throw new DomainError('File too large', 'INVALID_SIZE');
+    const { data: mandate, error: mandateError } = await this.db.from('engineering_mandates')
+      .select('project_id').eq('id', input.mandateId).single();
+    if (mandateError || !mandate) throw new DomainError('Mandate access denied', 'FORBIDDEN');
+    const path = `project/${mandate.project_id}/engineering/observations/${input.mandateId}/${input.uploadKey}/${randomUUID()}-${safeName(input.originalName)}`;
+    const { data: documentId, error: createError } = await this.db.rpc('engineering_observation_document_create', {
+      p_mandate_id: input.mandateId,p_award_item_id: input.awardItemId,
+      p_object_path: path,p_original_name: input.originalName,p_mime_type: input.mimeType,
+      p_size_bytes: input.sizeBytes,p_upload_key: input.uploadKey,
+    });
+    if (createError) throw createError;
+    const { data: signed, error: signedError } = await this.storage.from('dao-private').createSignedUploadUrl(path);
+    if (signedError) throw signedError;
+    return { documentId, path, token: signed.token };
+  }
+
   async setProjectSharing(documentId: string, shareScope: string) {
     if (!['owner_only','project_members'].includes(shareScope)) throw new DomainError('Partage du document invalide', 'BAD_REQUEST');
     const { data, error } = await this.db.rpc('set_project_document_sharing', { p_document_id: documentId, p_share_scope: shareScope });

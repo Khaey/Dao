@@ -260,6 +260,9 @@ export function createDaoApi(
     async signedEngineeringStudyUpload(request: Request) {
       return privateRun(() => actor(request).then(a => json(request).then(i => actions.signedEngineeringStudyUpload(services, a, i))));
     },
+    async signedEngineeringObservationUpload(request: Request) {
+      return privateRun(() => actor(request).then(a => json(request).then(i => actions.signedEngineeringObservationUpload(services, a, i))));
+    },
     async signedProjectDownload(request: Request) {
       return run(() => actor(request).then(a => json(request).then(i => actions.signedProjectDownload(services, a, String(i.document_id ?? i.documentId), Number(i.expires_in ?? i.expiresIn) || 300))));
     },

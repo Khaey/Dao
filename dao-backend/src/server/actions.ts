@@ -169,6 +169,14 @@ export async function signedEngineeringStudyUpload(s: BackendServices, actor: Au
     sizeBytes: Number(input.size_bytes), idempotencyKey: String(input.idempotency_key),
   });
 }
+export async function signedEngineeringObservationUpload(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown>) {
+  requireActor(actor);
+  return s.documents.signedEngineeringObservationUpload({
+    mandateId: String(input.mandate_id),awardItemId: String(input.award_item_id),
+    originalName: String(input.original_name),mimeType: String(input.mime_type),
+    sizeBytes: Number(input.size_bytes),uploadKey: String(input.upload_key),
+  });
+}
 export async function signedProjectDownload(s: BackendServices, actor: AuthenticatedActor, documentId: string, expiresIn?: number) {
   requireActor(actor);
   return s.documents.signedProjectDownload(documentId, expiresIn);

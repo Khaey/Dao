@@ -62,11 +62,88 @@ test('engineering qualifications remain private and require an explicit admin re
   await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[client]);
   const project=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
   const otherProject=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
+  await db.query('update auth.users set email_confirmed_at=now() where id=$1',[outsider]);
+  const repEmail=`${outsider}@example.invalid`;
+  const inviteRep=(actor:string,projectId:string,capabilities:string[])=>as(actor,()=>db.query<{engineering_invite_local_representative:string}>(
+    'select public.engineering_invite_local_representative($1,$2,null,$3,null)',[projectId,repEmail,capabilities]));
+  await assert.rejects(inviteRep(owner,project,['view_technical_scope']),{code:'42501'});
+  await assert.rejects(inviteRep(client,project,['submit_study']),{code:'42501'});
+  const representative=(await inviteRep(client,project,['view_technical_scope','submit_observation'])).rows[0].engineering_invite_local_representative;
+  await as(outsider,async()=>{
+    const row=(await db.query<{mandate_kind:string;status:string}>('select mandate_kind,status from public.engineering_mandates where id=$1',[representative])).rows[0];
+    assert.deepEqual(row,{mandate_kind:'local_representative',status:'proposed'});
+    await db.query("select public.engineering_mandate_command('accept',$1)",[representative]);
+    const cap=(projectId:string,capability:string)=>db.query<{allowed:boolean}>(
+      'select dao_private.has_engineering_capability($1,null,$2) as allowed',[projectId,capability]);
+    assert.equal((await cap(project,'submit_observation')).rows[0].allowed,true);
+    assert.equal((await cap(otherProject,'submit_observation')).rows[0].allowed,false);
+    assert.equal((await cap(project,'submit_study')).rows[0].allowed,false);
+  });
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[representative]));
+  await as(outsider,async()=>assert.equal((await db.query<{allowed:boolean}>(
+    "select dao_private.has_engineering_capability($1,null,'submit_observation') as allowed",[project])).rows[0].allowed,false));
   const lot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
   const otherLot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
+  const visit=(await inviteRep(client,project,['submit_observation'])).rows[0].engineering_invite_local_representative;
+  await as(outsider,async()=>{
+    await db.query("select public.engineering_mandate_command('accept',$1)",[visit]);
+    const empty=(await db.query<{engineering_observation_scope:{lots:unknown[];observations:unknown[]}}>(
+      'select public.engineering_observation_scope($1)',[visit])).rows[0].engineering_observation_scope;
+    assert.deepEqual(empty,{lots:[],observations:[],photos:[]});
+    await assert.rejects(db.query('select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
+      [visit,randomUUID(),'Visite','Constat local','visit-wrong-lot-1']),{code:'42501'});
+  });
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[visit]));
+  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_observation_scope($1)',[visit]),{code:'42501'}));
+  const coordinator=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose_coordinator',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Coordination',p_request_id=>$3,p_capabilities=>array['propose_schedule'])",
+    [project,owner,lot]))).rows[0].engineering_mandate_command;
+  await as(owner,async()=>{
+    await db.query("select public.engineering_mandate_command('accept',$1)",[coordinator]);
+    const projection=(await db.query<{engineering_schedule_scope:{activities:unknown[]}}> (
+      'select public.engineering_schedule_scope($1)',[coordinator])).rows[0].engineering_schedule_scope;
+    assert.deepEqual(projection.activities,[]);
+  });
+  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_schedule_scope($1)',[coordinator]),{code:'42501'}));
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[coordinator]));
+  await as(owner,async()=>assert.rejects(db.query('select public.engineering_schedule_scope($1)',[coordinator]),{code:'42501'}));
   const trade=(await db.query<{id:string}>('select id from public.trades limit 1')).rows[0].id;
   for (const [request,title] of [[lot,'Étude structure'],[otherLot,'Lot privé']] as const)
     await db.query('insert into public.project_request_versions(request_id,project_id,version_no,trade_id,title,scope,budget_millimes) values($1,$2,1,$3,$4,$5,12345)',[request,project,trade,title,`Périmètre ${title}`]);
+  const contractor=randomUUID();
+  await db.query('insert into auth.users(id,email) values($1,$2)',[contractor,`${contractor}@example.invalid`]);
+  await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')",[contractor]);
+  const profile=(await db.query<{id:string}>(
+    "insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,'Entreprise test','verified') returning id",[contractor])).rows[0].id;
+  const bid=(await db.query<{id:string}>('insert into public.bids(project_id,contractor_id) values($1,$2) returning id',[project,profile])).rows[0].id;
+  const version=(await db.query<{id:string}>("insert into public.bid_versions(bid_id,project_id,contractor_id,version_no,expires_at) values($1,$2,$3,1,'2099-01-01') returning id",[bid,project,profile])).rows[0].id;
+  const requestVersion=(await db.query<{id:string}>('select id from public.project_request_versions where request_id=$1',[lot])).rows[0].id;
+  const bidItem=(await db.query<{id:string}>(
+    "insert into public.bid_items(bid_version_id,project_id,request_version_id,request_id,contractor_id,price_millimes,duration_days,inclusions) values($1,$2,$3,$4,$5,1000,3,'Travaux') returning id",
+    [version,project,requestVersion,lot,profile])).rows[0].id;
+  await db.query("update public.bid_versions set status='submitted',submitted_at=now() where id=$1",[version]);
+  const award=(await db.query<{id:string}>('insert into public.awards(project_id,contractor_id) values($1,$2) returning id',[project,profile])).rows[0].id;
+  const awardItem=(await db.query<{id:string}>(
+    'insert into public.award_items(award_id,project_id,request_id,bid_item_id,agreed_millimes,contractor_id) values($1,$2,$3,$4,1000,$5) returning id',
+    [award,project,lot,bidItem,profile])).rows[0].id;
+  const visitLot=(await as(client,()=>db.query<{engineering_invite_local_representative:string}>(
+    'select public.engineering_invite_local_representative($1,$2,$3,$4,null)',
+    [project,repEmail,lot,['submit_observation']]))).rows[0].engineering_invite_local_representative;
+  await as(outsider,async()=>{
+    await db.query("select public.engineering_mandate_command('accept',$1)",[visitLot]);
+    const write=()=>db.query<{engineering_site_observation:string}>(
+      'select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
+      [visitLot,awardItem,'Visite lot','Présence observée sans validation','visit-lot-1']);
+    const event=(await write()).rows[0].engineering_site_observation;
+    assert.equal((await write()).rows[0].engineering_site_observation,event);
+    assert.equal((await db.query<{engineering_observation_scope:{observations:{id:string}[]}}>(
+      'select public.engineering_observation_scope($1)',[visitLot])).rows[0].engineering_observation_scope.observations[0].id,event);
+    await assert.rejects(db.query('select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
+      [visitLot,awardItem,'Visite lot','Contenu différent','visit-lot-1']),{code:'22023'});
+  });
+  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[visitLot]));
+  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
+    [visitLot,awardItem,'Visite 2','Après révocation','visit-lot-2']),{code:'42501'}));
   const propose=(user:string,request:string)=>db.query<{engineering_mandate_command:string}>(
     "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Études structure',p_request_id=>$3,p_capabilities=>array['view_technical_scope'])",
     [project,user,request]);
@@ -89,7 +166,7 @@ test('engineering qualifications remain private and require an explicit admin re
     await assert.rejects(db.query("select public.engineering_mandate_command('accept',$1)",[mandate]),{code:'42501'});
   });
   await as(outsider,async()=>{
-    assert.equal((await db.query('select * from public.engineering_mandates')).rows.length,0);
+    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[mandate])).rows.length,0);
     await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
     await assert.rejects(db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]),{code:'42501'});
   });
