@@ -3,3 +3,6 @@
 
 /* #619 A4 : l'en-tête mobile est fixe (4 rem) ; un défilement automatique ne place plus un titre sous la barre du haut. */
 @media (max-width: 1023px) { html { scroll-padding-top: 5rem; } }
+
+/* #619 mobile : pas de cloche flottante quand la barre du bas est affichée ; les notifications sont dans « Plus ». */
+@media (max-width:1023px){html[data-chrome="tabbar"] [data-notification-shortcut]{display:none}}

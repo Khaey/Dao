@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { PRIMARY_PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useProjectTitle } from '../../lib/use-project-title';
@@ -11,6 +11,7 @@ import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb'
 import { useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
+import { useUnreadTotal } from './NotificationShortcut';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
 
 const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
@@ -48,6 +49,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
   const match = CHANTIER_PATH.exec(pathname);
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
+  const unread = useUnreadTotal();
   const current = resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
   const items: Item[] = match
@@ -58,7 +60,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
       { key: 'planning', label: 'Planning', href: `/app/projects/${id}?tab=${projectTabSlug('planning')}`, icon: CalendarDays, on: current === 'planning' },
     ]
     : [
-      { key: 'home', label: 'Tableau de bord', href: '/app', icon: LayoutDashboard, on: pathname === '/app' },
+      { key: 'home', label: 'Accueil', href: '/app', icon: LayoutDashboard, on: pathname === '/app' },
       { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
     ];
@@ -70,7 +72,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
       {items.map(item => { const Icon = item.icon; return <Link key={item.key} href={item.href} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
         <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
         <span className="max-w-full truncate">{item.label}</span></Link>; })}
-      <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><Menu size={21} strokeWidth={1.8} aria-hidden="true" /><span>Plus</span></button>
+      <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
     </div>
   </nav>;
 }
@@ -79,7 +81,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
 function MobileScreenName({ pathname, fallback, staff }: { pathname: string; fallback: string; staff: boolean }) {
   const tab = useSearchParams().get('tab');
   const name = staff ? '' : screenName(pathname, tab);
-  return <span className="block truncate text-[10px] font-semibold text-black/55">{name || fallback}</span>;
+  return <span className={staff ? 'block truncate text-[10px] font-semibold text-black/55' : 'min-w-0 truncate text-sm font-medium text-black/55'}>{name || fallback}</span>;
 }
 
 export default function RoleNav() {
@@ -193,6 +195,13 @@ export default function RoleNav() {
   const has = (role: AppRole) => roles.includes(role);
   const staff = isDaoStaff(roles);
   const homeHref = staff ? '/app/dao' : '/app';
+  const unread = useUnreadTotal();
+  // Sans personnel D.A.O. : en-tête sobre + barre du bas ; la cloche flottante est alors masquée sur mobile (CSS) et reprise dans « Plus ».
+  useEffect(() => {
+    if (!ready) return;
+    if (staff) delete document.documentElement.dataset.chrome; else document.documentElement.dataset.chrome = 'tabbar';
+    return () => { delete document.documentElement.dataset.chrome; };
+  }, [ready, staff]);
   const active = (href: string) => href==='/app/projects' && CHANTIER_PATH.test(pathname) ? false : href==='/app/artisan'
     ? pathname===href||pathname.startsWith('/app/artisan/publications/')
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
@@ -264,13 +273,19 @@ export default function RoleNav() {
 
   if (!ready) return <div className="h-10 w-10 animate-pulse rounded-xl bg-sand" aria-label="Chargement de la navigation" />;
   return <>
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
+    {staff ? <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
       <div className="grid h-16 grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-3 px-4">
         <button ref={menuButton} type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white" aria-label="Ouvrir le menu" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-workspace-menu" onClick={() => setOpen(true)}><Menu size={21} /></button>
         <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></span><Suspense fallback={<span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={staff} /></Suspense></Link>
         <Link href="/app/profile" aria-label="Mon compte" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal"><UserRound size={21} /></Link>
       </div>
-    </header>
+    </header> : <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
+      {/* Maquette validée : « D.A.O. » et le nom de l'écran, rien d'autre ; menu, notifications et compte sont dans « Plus ». */}
+      <div className="flex h-14 items-center justify-between gap-3 px-4">
+        <Link href={homeHref} className="text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
+        <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
+      </div>
+    </header>}
     <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-black/5 bg-white'].join(' ')}>
       <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
@@ -291,7 +306,10 @@ export default function RoleNav() {
           <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black/45">{workspaceLabel}</p>
           {workspacePurpose && <p className="mt-0.5 text-xs text-black/45">{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">{workspaceSwitch}{navigationLinks()}</nav>
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">{workspaceSwitch}{!staff && <div className="space-y-1 border-b border-black/5 pb-3">
+          <Link href="/app/notifications" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink"><Bell size={18} className="shrink-0" aria-hidden="true" /><span>Mes notifications</span>{unread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{unread > 99 ? '99+' : unread}<span className="sr-only"> non lue{unread > 1 ? 's' : ''}</span></span>}</Link>
+          <Link href="/app/profile" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink"><UserRound size={18} className="shrink-0" aria-hidden="true" /><span>Mon compte</span></Link>
+        </div>}{navigationLinks()}</nav>
         <div className="shrink-0 px-3 pb-3">{account()}</div>
       </aside>
     </div>}

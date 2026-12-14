@@ -141,7 +141,7 @@ test('Double rôle : l’encart suit l’espace actif, jamais dans l’espace Ar
   const mobile = (page.viewportSize()?.width ?? 1440) < 1024;
   const chooseWorkspace = async (name: 'Artisan' | 'Client') => {
     await page.goto('/app/projects');
-    if (mobile) await page.getByRole('button', { name: 'Ouvrir le menu', exact: true }).click();
+    if (mobile) await page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ }).click();
     await page.getByRole('button', { name, exact: true }).click();
     // Wait for the successful set_my_workspace write and the /app navigation before reloading.
     await expect(page).toHaveURL(/\/app$/);

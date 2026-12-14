@@ -81,7 +81,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
           <ul className="divide-y divide-black/[0.06]">{overview.rows.map(row => <li key={row.projectId}>
             <div className={rowGrid}>
               <div className="flex min-w-0 items-center gap-3">
-                <span aria-hidden="true" className="h-[34px] w-11 shrink-0 rounded-md bg-cover bg-center" style={{ backgroundImage: `url(${defaultProjectPhoto(row.projectType)})` }} />
+                <img src={defaultProjectPhoto(row.projectType)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-[34px] w-11 shrink-0 rounded-md object-cover" />
                 <div className="min-w-0">
                   <Link href={`/app/projects/${row.projectId}`} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</Link>
                   <p className="truncate text-xs text-black/60">{typeLabels[row.projectType ?? ''] ?? 'Chantier'} · <button type="button" aria-expanded={isOpen(row.projectId)} onClick={() => toggle(row.projectId)} className="font-semibold text-teal hover:underline">{row.lots.length} lot{row.lots.length > 1 ? 's' : ''} {isOpen(row.projectId) ? '▴' : '▾'}</button></p>
