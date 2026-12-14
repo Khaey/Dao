@@ -347,7 +347,7 @@ export default function ProjectDetail() {
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
   return <section className="space-y-6" aria-labelledby="project-title">
     <DecisionNavigationPublisher projectId={id} count={decisionCount} />
-    {!(activeTab === 'today' && awarded) && <div className="lg:hidden">{backLink}</div>}
+    {!(activeTab === 'today' && awarded) && activeTab !== 'decisions' && <div className="lg:hidden">{backLink}</div>}
     {activeTab === 'today'
       ? awarded && synth.data
         ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
