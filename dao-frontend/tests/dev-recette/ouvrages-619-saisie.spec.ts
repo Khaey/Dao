@@ -58,6 +58,14 @@ test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, s
       found = await search();
     }
   }
+  if (!found) {
+    // Diagnostic : état du dernier panneau ouvert et nombre de lignes, joints au rapport.
+    const rowsNow = await page.getByRole("button", { name: /^Ouvrir / }).count();
+    const dialog = page.getByRole("dialog");
+    const text = (await dialog.count()) ? (await dialog.first().innerText()).replace(/\s+/g, " ").slice(0, 600) : "(aucun panneau ouvert)";
+    console.log(`E3-DIAG lignes=${rowsNow} panneau=${text}`);
+    await snap(page, "e3-diagnostic");
+  }
   test.skip(!found, "Aucun ouvrage du référentiel sans métré sur ce chantier : E3 non testable (UNTESTED)");
   await page.getByLabel("Quantité", { exact: true }).fill("2,5");
   await page.getByLabel(/^Référence/).fill("Plan fictif de recette");
