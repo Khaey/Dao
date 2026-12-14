@@ -7,13 +7,11 @@ import ReviewOpportunities from '../reviews/ReviewOpportunities';
 import QuantitiesCard from '../takeoffs/QuantitiesCard';
 import { formatDate, labelClass, formatTnd } from './shared';
 import type { ProjectDetailContext } from './context';
-import TodayProgress from './TodayProgress';
 
 export default function TodayTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { canEdit, canEditLots, id, isClient, location, nextStepShown, optionalList, preparationItems, privateForm, project, projectEdit, projectEditRef, projectForm, savePrivateDetails, saveProject, saving, setPrivateForm, setProjectEdit, setProjectForm, team, lotBudgetText } = ctx;
   return (
     <div className="space-y-5">
-    <TodayProgress projectId={id} />
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <Card className="p-5 sm:p-6"><SectionHeading eyebrow="Résumé" title="Votre dossier en un coup d’œil" description="Suivez séparément l’avancement administratif DAO et celui des travaux." />
