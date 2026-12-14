@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('151 Git migrations map to audited 165 DEV rows; historical blobs pinned',()=>{
+test('152 Git migrations map to audited 166 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,151);
-  assert.equal(result.devCount,165);
+  assert.equal(result.gitCount,152);
+  assert.equal(result.devCount,166);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -64,6 +64,7 @@ test('151 Git migrations map to audited 165 DEV rows; historical blobs pinned',(
     ['20261213211000_project_location_links_v1.sql','72cc0591578d4b6010ee67a58d5a2f85205b0fa4','20261213141228','project_location_links_v1_20261213211000','named-replay:#619'],
     ['20261213140000_lot_scope_change_price_v1.sql','fa6afac787951710141e58d4b64c467ed5dbc708','20261213124626','lot_scope_change_price_v1_20261213140000','named-replay:#619'],
     ['20261213180000_project_decisions_v1.sql','2c6a0cefa550c0d25e2f71d6cdb41d67c4bc14b2','20261213124714','project_decisions_v1_20261213180000','named-replay:#619'],
+    ['20261213090500_engineering_expert_missions_v1.sql','8287c6ee1c9504398cb0396f155d05f58076460f','20261214130847','engineering_expert_missions_v1_20261213090500','named-replay:#664'],
   ];
   const loc=manifest.entries.find(e=>e.file==='20261213201000_project_locations_v1.sql');
   assert.equal(loc.gitBlob,'f7114ea56703fb129ef7ca5c1175b05a2813836c');
