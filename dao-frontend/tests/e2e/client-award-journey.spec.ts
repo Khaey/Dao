@@ -134,6 +134,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
     await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"unavailable"}' });
   });
   await page.reload();
+  await openProjectTab(page, 'Aujourd’hui');
   await openDossier(page);
   await expect.poll(() => mockedAwardReads, { message: 'Le GET award_items doit être intercepté après rechargement' }).toBeGreaterThan(0);
   await expect(commercial.getByRole('alert')).toContainText('n’ont pas pu être chargées', { timeout: 20_000 });
