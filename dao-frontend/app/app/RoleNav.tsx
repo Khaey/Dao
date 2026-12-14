@@ -24,7 +24,7 @@ function useProjectTitle(id: string) {
     const known = projectTitles.get(id);
     if (known) { setTitle(known); return; }
     let active = true;
-    void supabaseBrowser().from('projects').select('title').eq('id', id).maybeSingle().then(({ data }) => {
+    void supabaseBrowser().from('project_versions').select('title').eq('project_id', id).order('version_no', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
       const value = (data as { title?: string | null } | null)?.title?.trim();
       if (value) projectTitles.set(id, value);
       if (active) setTitle(value || '');
