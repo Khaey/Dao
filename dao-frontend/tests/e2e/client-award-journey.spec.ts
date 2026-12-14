@@ -88,9 +88,15 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   const action = todo.getByRole('listitem').filter({ hasText: project.title });
   await expect(action.getByRole('heading', { name: '1 offre reçue à comparer' })).toBeVisible();
   await expect(action.getByRole('link', { name: /Comparer les offres/ })).toHaveAttribute('href', `/app/publications/${publicationId}#offres`);
-  await expect(page.getByTestId('dashboard-stat-published')).toContainText(/[1-9]/);
+  // Pastilles d'état : écran historique seulement ; l'écran « Tableau de bord » (lots attribués) n'a plus la liste Mes chantiers.
+  const publishedPill = page.getByTestId('dashboard-stat-published');
+  if (await publishedPill.count()) await expect(publishedPill).toContainText(/[1-9]/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await page.locator(`a[href="/app/projects/${project.projectId}"]`).first().click();
+  // Un chantier non attribué n'est plus listé sur le tableau de bord de la maquette : on l'ouvre depuis Mes chantiers.
+  const projectLink = page.locator(`a[href="/app/projects/${project.projectId}"]`).first();
+  if (!(await projectLink.count())) await page.goto('/app/projects');
+  await expect(projectLink).toBeVisible();
+  await projectLink.click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}$`));
   await expect(page.getByText('Offres à comparer', { exact: true })).toBeVisible();
   await openDossier(page);
