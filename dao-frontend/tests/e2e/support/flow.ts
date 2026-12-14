@@ -119,3 +119,11 @@ export async function openReview(page: Page, title: string) {
   if (!(await heading.isVisible())) await row.click();
   await expect(heading).toBeVisible();
 }
+
+/** #619 : le « Dossier » (préparation, publication, offres et attribution) est une section repliée en bas de la Synthèse. */
+export async function openDossier(page: Page) {
+  const dossier = page.getByTestId('project-dossier');
+  await expect(dossier).toBeVisible({ timeout: 20_000 });
+  if ((await dossier.getAttribute('open')) === null) await dossier.locator('summary').click();
+  await expect(dossier).toHaveAttribute('open', '');
+}

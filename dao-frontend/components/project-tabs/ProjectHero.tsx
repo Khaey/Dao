@@ -1,0 +1,16 @@
+import type { ReactNode } from 'react';
+
+/** Bandeau compact de la maquette validée : photo par défaut du type de chantier, titre suivi d'un point orange, une phrase. */
+export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode }) {
+  return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className="relative overflow-hidden rounded-panel bg-ink text-white">
+    <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${photo})` }} />
+    <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/70 to-ink/35" />
+    <div className="relative flex flex-col gap-4 px-5 py-8 sm:px-8 sm:py-11 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0 max-w-3xl">
+        <Heading id={titleId ?? 'project-hero-title'} className="break-words text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
+        {children && <div className="mt-2 text-sm leading-relaxed text-white/85 sm:text-base">{children}</div>}
+      </div>
+      {aside && <div className="shrink-0">{aside}</div>}
+    </div>
+  </section>;
+}
