@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('150 Git migrations map to audited 164 DEV rows; historical blobs pinned',()=>{
+test('151 Git migrations map to audited 165 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,150);
-  assert.equal(result.devCount,164);
+  assert.equal(result.gitCount,151);
+  assert.equal(result.devCount,165);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -45,6 +45,7 @@ test('150 Git migrations map to audited 164 DEV rows; historical blobs pinned',(
     ['20261213084000_engineering_studies_v1.sql','ba2f294322ec564da5e9bbf75adfea6de8f3e2a2','20261213193824','engineering_studies_v1_20261213084000','named-replay:#664'],
     ['20261213084500_engineering_study_documents_v1.sql','85cc86bba2559f8b54cb96a9ffeea9ff5c012864','20261214055559','engineering_study_documents_v1_20261213084500','named-replay:#664'],
     ['20261213085000_engineering_study_review_v1.sql','8eeca33d092e454399ecb59647c20c0847eea621','20261214061516','engineering_study_review_v1_20261213085000','named-replay:#664'],
+    ['20261213231000_engineering_coordination_mandates_v1.sql','7c2d8c040977ebc47c4d2218de6fd437e02688ce','20261214111810','engineering_coordination_mandates_v1_20261213231000','named-replay:#664'],
     ['20261213060000_simulator_claim_provenance_v1.sql','09f338c392210a60b98dadefd2473d86a1a1ed15','20261213081232','simulator_claim_provenance_v1_20261213060000','named-replay:#629'],
     ['20261213080000_engineering_professional_qualifications.sql','d7a54da5cbbcbe80d532b80e5569aaa5cca90c23','20261213080147','engineering_professional_qualifications_20261213080000','named-replay:#664'],
     ['20261213110000_legacy_ai_lot_scope_guard_v1.sql','d29114e09fdc9ef1007cc3302644e9e9bdf1fc13','20261213081814','legacy_ai_lot_scope_guard_v1_20261213110000','named-replay:#635'],
