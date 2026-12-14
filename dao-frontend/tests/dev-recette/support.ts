@@ -52,6 +52,8 @@ export const test = base.extend<RecetteFixtures>({
       const file = path.join(dir, `${testInfo.project.name}-${safe}.png`);
       // Pas de capture d'un écran encore en chargement (squelettes aria-busy).
       await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+      // Les images (photo du bandeau, miniatures) doivent être chargées : une capture sans elles ne prouve rien.
+      await page.waitForFunction(() => Array.from(document.images).every(img => img.complete), undefined, { timeout: 15_000 }).catch(() => undefined);
       await page.screenshot({ path: file, fullPage: true });
       await testInfo.attach(name, { path: file, contentType: "image/png" });
     });

@@ -66,7 +66,7 @@ test('Compte double rôle : Mes chantiers suit l’espace actif et précise le r
   await page.goto('/app/projects');
   const mobile = (page.viewportSize()?.width ?? 1440) < 1024;
   const chooseWorkspace = async (name: 'Artisan' | 'Client') => {
-    if (mobile) await page.getByRole('button', { name: 'Ouvrir le menu', exact: true }).click();
+    if (mobile) await page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ }).click();
     await page.getByRole('button', { name, exact: true }).click();
     // Await the successful set_my_workspace RPC and consequent /app navigation before reloading.
     // A premature goto can abort the pending write on slower mobile browsers.

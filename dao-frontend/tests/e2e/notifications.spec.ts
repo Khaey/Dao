@@ -7,7 +7,10 @@ import { recordE2EValue } from './support/state';
 
 test('Notifications : invitation réelle, acceptation, lecture et nouveau message privé',async({page},info)=>{
   const client=await notificationActor(info),pro=await notificationActor(info,'contractor');
-  await login(page,client.user);await page.getByRole('link',{name:'Ouvrir mes notifications',exact:true}).click();
+  await login(page,client.user);
+  // Mobile : la cloche est reprise dans « Plus » (maquette validée) ; grand écran : cloche de la barre du haut.
+  if(info.project.name==='mobile'){await page.getByRole('button',{name:/^Plus$/}).click();await page.getByRole('link',{name:/^Mes notifications/}).click();}
+  else await page.getByRole('link',{name:'Ouvrir mes notifications',exact:true}).click();
   await expect(page).toHaveURL(/\/app\/notifications$/);
   await expect(page.getByRole('heading',{name:'Aucune notification pour le moment'})).toBeVisible();
   await expect(page.getByLabel('0 notifications non lues',{exact:true})).toBeVisible();
@@ -163,7 +166,7 @@ test('Notifications : double rôle, changement réel de workspace sans conserver
     p_recipient_name:null,p_principal_request_id:null,p_can_view_private_details:false});expect(invitation.error).toBeNull();
   await login(page,client.user);await page.goto('/app/notifications');await expect(page.getByRole('heading',{name:'Invitation reçue',exact:true})).toBeVisible();
   async function switchWorkspace(name:'Client'|'Artisan'){
-    if(info.project.name==='mobile')await page.getByRole('button',{name:'Ouvrir le menu',exact:true}).click();
+    if(info.project.name==='mobile')await page.getByRole('button',{name:/^(Ouvrir le menu|Plus)$/}).click();
     await page.getByRole('button',{name,exact:true}).click();await expect(page).toHaveURL(/\/app$/);
     await page.goto('/app/notifications');
   }

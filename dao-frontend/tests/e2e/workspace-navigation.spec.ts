@@ -18,7 +18,7 @@ test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran c
   await expect(page.getByRole('heading', { name: 'Pilotage D.A.O' })).toBeVisible();
   await expect(page.getByText(project.title, { exact: true })).toBeVisible();
 
-  const menu = page.getByRole('button', { name: 'Ouvrir le menu', exact: true });
+  const menu = page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ });
   const dialog = page.getByRole('dialog', { name: 'Menu de navigation' });
   const menuPanel = page.locator('#mobile-workspace-menu');
   const assertNoHorizontalOverflow = async () => {
@@ -91,7 +91,7 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
 
   await login(page, e2eAdmin!);
   await page.goto('/app/dao');
-  const menu = page.getByRole('button', { name: 'Ouvrir le menu', exact: true });
+  const menu = page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ });
   const reviewsLink = page.getByRole('link', { name: 'Avis', exact: true });
   // Wait for the layout to settle (mobile menu button OR desktop link) before branching: isVisible() does not wait.
   await expect(menu.or(reviewsLink.filter({ visible: true })).first()).toBeVisible();
