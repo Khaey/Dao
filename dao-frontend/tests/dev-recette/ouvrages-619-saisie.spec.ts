@@ -34,7 +34,7 @@ test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, s
   await waitForContent(page);
   const entry = page.getByText("Saisir une quantité");
   const search = async () => {
-    const rows = page.getByRole("button", { name: /^Ouvrir / });
+    const rows = page.getByRole("row", { name: /^Ouvrir / });
     const count = await rows.count();
     for (let i = 0; i < count; i++) {
       await rows.nth(i).click();
@@ -60,7 +60,7 @@ test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, s
   }
   if (!found) {
     // Diagnostic : état du dernier panneau ouvert et nombre de lignes, joints au rapport.
-    const rowsNow = await page.getByRole("button", { name: /^Ouvrir / }).count();
+    const rowsNow = await page.getByRole("row", { name: /^Ouvrir / }).count();
     const dialog = page.getByRole("dialog");
     const text = (await dialog.count()) ? (await dialog.first().innerText()).replace(/\s+/g, " ").slice(0, 600) : "(aucun panneau ouvert)";
     console.log(`E3-DIAG lignes=${rowsNow} panneau=${text}`);
