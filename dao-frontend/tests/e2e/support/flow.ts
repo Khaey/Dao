@@ -102,7 +102,10 @@ export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Déci
   const bar = page.getByTestId('mobile-tab-bar');
   const barLabel = label === 'Aujourd’hui' ? 'Synthèse' : label;
   if (['Aujourd’hui', 'Décisions', 'Travaux', 'Planning'].includes(label)) {
-    await bar.getByRole('link', { name: new RegExp(barLabel) }).click();
+    const entry = bar.getByRole('link', { name: new RegExp(barLabel) });
+    await entry.click();
+    // Comme sur grand écran : attendre que la navigation soit effective avant l'étape suivante (sinon course avec les routes simulées).
+    await expect(entry).toHaveAttribute('aria-current', 'page');
     return;
   }
   await bar.getByRole('button', { name: /^Plus/ }).click();
