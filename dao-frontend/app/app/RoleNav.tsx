@@ -13,26 +13,84 @@ import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } f
 
 const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
-/** #619 C1 : sur la fiche d'un chantier, les six entrées vivent dans le menu latéral (grand écran), comme la maquette. */
-function ProjectSideEntries({ pathname }: { pathname: string }) {
+const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+const projectTitles = new Map<string, string>();
+
+/** Titre du chantier ouvert : le menu le nomme (son nom = la synthèse). */
+function useProjectTitle(id: string) {
+  const [title, setTitle] = useState<string>(projectTitles.get(id) ?? '');
+  useEffect(() => {
+    if (!id) return;
+    const known = projectTitles.get(id);
+    if (known) { setTitle(known); return; }
+    let active = true;
+    void supabaseBrowser().from('project_versions').select('title').eq('project_id', id).order('version_no', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
+      const value = (data as { title?: string | null } | null)?.title?.trim();
+      if (value) projectTitles.set(id, value);
+      if (active) setTitle(value || '');
+    });
+    return () => { active = false; };
+  }, [id]);
+  return title;
+}
+
+/** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
+function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   const tab = useSearchParams().get('tab');
-  const match = /^\/app\/projects\/([0-9a-f-]{36})$/i.exec(pathname);
-  const decisionCount = useDecisionNavigationCount(match?.[1] ?? '');
+  const match = CHANTIER_PATH.exec(pathname);
+  const id = match?.[1] ?? '';
+  const decisionCount = useDecisionNavigationCount(id);
+  const title = useProjectTitle(id);
   if (!match) return null;
-  const id = match[1];
   const current = resolveProjectTab(tab) ?? 'today';
+  const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
+  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-sm font-semibold transition', nested ? 'pl-3' : 'px-3', on ? 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ');
   const link = (entry: { id: ProjectTab; label: string }) => {
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
-    return <Link key={entry.id} href={`/app/projects/${id}?tab=${projectTabSlug(entry.id)}`} scroll={false} aria-current={on ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold transition', on ? 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ')}>
-      <Icon size={18} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
+    return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={onNavigate} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
+      <Icon size={17} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
   };
-  return <div role="group" aria-label="Ce chantier" className="pt-3">
-    <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35">Ce chantier</p>
-    <div className="space-y-1">{PRIMARY_PROJECT_TABS.map(link)}</div>
-    <p aria-hidden="true" className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35">Dossier</p>
-    <div className="space-y-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
+  const primary = PRIMARY_PROJECT_TABS.filter(entry => entry.id !== 'today');
+  const synthesis = current === 'today';
+  return <div role="group" aria-label="Ce chantier" className="ml-3 border-l border-black/10 pl-2">
+    <Link href={href('today')} scroll={false} onClick={onNavigate} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
+      <span className="min-w-0 flex-1 truncate">{title || 'Ce chantier'}</span></Link>
+    <div className="space-y-1 pl-2">{primary.map(link)}</div>
+    <div className="mt-1 space-y-1 border-t border-black/5 pl-2 pt-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
   </div>;
+}
+
+/** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
+function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: boolean; onMore: () => void }) {
+  const tab = useSearchParams().get('tab');
+  const match = CHANTIER_PATH.exec(pathname);
+  const id = match?.[1] ?? '';
+  const decisionCount = useDecisionNavigationCount(id);
+  const current = resolveProjectTab(tab) ?? 'today';
+  type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
+  const items: Item[] = match
+    ? [
+      { key: 'today', label: 'Synthèse', href: `/app/projects/${id}?tab=${projectTabSlug('today')}`, icon: LayoutDashboard, on: current === 'today' },
+      { key: 'decisions', label: 'Décisions', href: `/app/projects/${id}?tab=${projectTabSlug('decisions')}`, icon: Inbox, on: current === 'decisions', badge: decisionCount === null ? null : decisionCount },
+      { key: 'works', label: 'Travaux', href: `/app/projects/${id}?tab=${projectTabSlug('works')}`, icon: Hammer, on: current === 'works' },
+      { key: 'planning', label: 'Planning', href: `/app/projects/${id}?tab=${projectTabSlug('planning')}`, icon: CalendarDays, on: current === 'planning' },
+    ]
+    : [
+      { key: 'home', label: 'Tableau de bord', href: '/app', icon: LayoutDashboard, on: pathname === '/app' },
+      { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
+      { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
+    ];
+  const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
+  if (staff && !match) return null;
+  const more = match ? !['today', 'decisions', 'works', 'planning'].includes(current) : false;
+  return <nav aria-label={match ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <div className="mx-auto flex max-w-xl items-stretch">
+      {items.map(item => { const Icon = item.icon; return <Link key={item.key} href={item.href} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
+        <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
+        <span className="max-w-full truncate">{item.label}</span></Link>; })}
+      <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><Menu size={21} strokeWidth={1.8} aria-hidden="true" /><span>Plus</span></button>
+    </div>
+  </nav>;
 }
 
 export default function RoleNav() {
@@ -146,7 +204,7 @@ export default function RoleNav() {
   const has = (role: AppRole) => roles.includes(role);
   const staff = isDaoStaff(roles);
   const homeHref = staff ? '/app/dao' : '/app';
-  const active = (href: string) => href==='/app/artisan'
+  const active = (href: string) => href==='/app/projects' && CHANTIER_PATH.test(pathname) ? false : href==='/app/artisan'
     ? pathname===href||pathname.startsWith('/app/artisan/publications/')
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
   // Staff links are grouped by intent: Admin governs the platform, Gestionnaire moves dossiers forward.
@@ -194,7 +252,8 @@ export default function RoleNav() {
   const visibleLinks = links.filter(item => item.show);
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
   const navigationLinks = (dark = false) => <>
-    {visibleLinks.filter(item => !item.group).map(item => renderLink(item, dark))}
+    {visibleLinks.filter(item => !item.group).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
       <div className="space-y-1">{visibleLinks.filter(item => item.group === group).map(item => renderLink(item, dark))}</div>
@@ -223,6 +282,7 @@ export default function RoleNav() {
         <Link href="/app/profile" aria-label="Mon compte" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal"><UserRound size={21} /></Link>
       </div>
     </header>
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-black/5 bg-white'].join(' ')}>
       <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
@@ -230,7 +290,7 @@ export default function RoleNav() {
           <p className={['inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}<Suspense fallback={null}><ProjectSideEntries pathname={pathname} /></Suspense></nav>
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}</nav>
         {account(admin)}
       </div>
     </aside>

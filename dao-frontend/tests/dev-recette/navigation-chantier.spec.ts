@@ -37,10 +37,21 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
   await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]{36}/);
   await waitForContent(page);
   const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
+  const group = page.getByRole("complementary").getByRole("group", { name: "Ce chantier" });
   for (const label of ENTRIES) {
-    const entry = desktop
-      ? page.getByRole("complementary").getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) })
-      : page.getByRole("button", { name: new RegExp(`^${label}( \\d+)?$`) });
+    let entry;
+    if (desktop) {
+      entry = label === "Aujourd’hui" ? group.getByTestId("project-synthesis-link") : group.getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) });
+    } else {
+      const bar = page.getByTestId("mobile-tab-bar");
+      if (["Aujourd’hui", "Décisions", "Travaux", "Planning"].includes(label)) {
+        // La pastille de décisions précède le libellé dans le nom accessible.
+        entry = bar.getByRole("link", { name: new RegExp(label === "Aujourd’hui" ? "Synthèse" : label) });
+      } else {
+        await bar.getByRole("button", { name: /^Plus/ }).click();
+        entry = page.getByRole("dialog", { name: "Menu de navigation" }).getByRole("group", { name: "Ce chantier" }).getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) });
+      }
+    }
     await expect(entry, label).toBeVisible();
     await entry.click();
     if (desktop) await expect(entry).toHaveAttribute("aria-current", "page");
@@ -48,9 +59,11 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
     await snap(page, `chantier-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`);
   }
+  if (!desktop) await expect(page.getByTestId("mobile-tab-bar").getByRole("button", { name: /^Plus/ })).toBeVisible();
   if (desktop) {
-    await page.getByRole("complementary").getByRole("link", { name: "Aujourd’hui", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Retards" })).toBeVisible();
+    await group.getByTestId("project-synthesis-link").click();
+    // Avec lots attribués : écran Aujourd'hui (titre) ; sinon : résumé du dossier. Le contenu dépend des données DEV.
+    await expect(page.getByRole("heading", { name: "Aujourd’hui", level: 2 }).or(page.getByRole("heading", { name: /Votre dossier en un coup d’œil/ })).first()).toBeVisible();
   }
   await expectNoHorizontalOverflow(page);
   testInfo.annotations.push({ type: "dao.viewport", description: desktop ? "desktop" : "mobile" });
