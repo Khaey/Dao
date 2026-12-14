@@ -45,7 +45,8 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
     } else {
       const bar = page.getByTestId("mobile-tab-bar");
       if (["Aujourd’hui", "Décisions", "Travaux", "Planning"].includes(label)) {
-        entry = bar.getByRole("link", { name: new RegExp(`^${label === "Aujourd’hui" ? "Synthèse" : label}( \\d+)?$`) });
+        // La pastille de décisions précède le libellé dans le nom accessible.
+        entry = bar.getByRole("link", { name: new RegExp(`^(\\d+|—)?${label === "Aujourd’hui" ? "Synthèse" : label}$`) });
       } else {
         await bar.getByRole("button", { name: /^Plus/ }).click();
         entry = page.getByRole("dialog", { name: "Menu de navigation" }).getByRole("group", { name: "Ce chantier" }).getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) });
