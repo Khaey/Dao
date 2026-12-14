@@ -20,8 +20,6 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   ];
   const budgetPanel = <div className="space-y-4">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard label="Budget du projet" value={formatTnd(project.indicative_budget_millimes)} hint="Indicatif, saisi par le Client" />
-      <StatCard label="Total des lots" value={formatTnd(totalLotBudget)} hint={requestCountLabel} tone={budgetWarning ? 'waiting' : 'neutral'} />
       {isClient && commercialReady && commercial.publications.length > 0 && <StatCard label="Montant retenu" value={formatTnd(awardedTotal)} hint={`${commercial.awarded}/${commercial.lots} lot${commercial.lots > 1 ? 's' : ''} attribué${commercial.awarded > 1 ? 's' : ''} · non signé`} tone="action" progress={commercial.lots ? commercial.awarded / commercial.lots * 100 : 0} />}
     </div>
     {budgetWarning && <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" /><span>Le total des budgets de lots ({formatTnd(totalLotBudget)}) s’écarte du budget projet ({formatTnd(project.indicative_budget_millimes)}).</span></p>}

@@ -76,6 +76,8 @@ export type ProjectDetailContext = {
   title: string;
   toneOf: { readonly teal: "action"; readonly clay: "waiting"; readonly neutral: "neutral"; };
   totalLotBudget: number;
+  /** Synthèse lisible des budgets de lots (aucun, partiel, complet, zéro saisi). */
+  lotBudgetText: string;
   trade: string;
   trades: Trade[];
   userId: string;
