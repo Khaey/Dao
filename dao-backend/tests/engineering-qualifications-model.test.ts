@@ -298,4 +298,31 @@ test('engineering qualifications remain private and require an explicit admin re
   await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_checklist_templates where id=$1',[checklist])).rows.length,0));
   await assert.rejects(db.query("update public.engineering_checklist_points set description='Écrasé' where template_id=$1",[checklist]),{code:'23514'});
   assert.equal((await db.query<{version:number}>('select version from public.engineering_checklist_templates where id=$1',[checklist])).rows[0].version,2);
+  const secondMission=(await expertCommand(client,'create',missionInput(expertMandate),'expert-create-2')).rows[0].engineering_expert_command;
+  await expertCommand(expert,'start',{mission_id:secondMission},'expert-start-2');
+  const inspectionCommand=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{
+    engineering_inspection_command:string}>('select public.engineering_inspection_command($1,$2,$3)',[action,JSON.stringify(body),key]));
+  await assert.rejects(inspectionCommand(outsider,'create',{mission_id:secondMission,template_id:checklist},'visit-bad-1'),{code:'42501'});
+  const inspection=(await inspectionCommand(expert,'create',{mission_id:secondMission,template_id:checklist},'visit-create-1')).rows[0].engineering_inspection_command;
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_inspections where id=$1',[inspection])).rows.length,0));
+  await assert.rejects(inspectionCommand(expert,'submit',{inspection_id:inspection},'visit-submit-bad'),{code:'22023'});
+  await inspectionCommand(expert,'record_point',{inspection_id:inspection,position:1,result:'adverse_observation',
+    observation:'Écart visible à vérifier'},'visit-point-1');
+  const finding=(await db.query<{id:string}>('select id from public.engineering_inspection_findings where inspection_id=$1',[inspection])).rows[0].id;
+  const evidenceCommand=(actor:string,key:string)=>as(actor,()=>db.query<{
+    engineering_inspection_evidence_create:{documentId:string;replayed:boolean}}>(
+    'select public.engineering_inspection_evidence_create($1,$2,$3,$4,$5,$6)',
+    [finding,`project/${project}/inspection/${inspection}/${key}.jpg`,'constat.jpg','image/jpeg',1024,key]));
+  await assert.rejects(evidenceCommand(outsider,'evidence-bad-1'),{code:'42501'});
+  const evidenceDocument=(await evidenceCommand(expert,'evidence-file-1')).rows[0].engineering_inspection_evidence_create.documentId;
+  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[evidenceDocument])).rows.length,0));
+  await db.query("update public.documents set status='approved' where id=$1",[evidenceDocument]);
+  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[evidenceDocument])).rows.length,1));
+  await inspectionCommand(expert,'submit',{inspection_id:inspection,limits:'Inspection visuelle uniquement'},'visit-submit-1');
+  await assert.rejects(evidenceCommand(expert,'evidence-file-2'),{code:'42501'});
+  await expertCommand(expert,'submit',{mission_id:secondMission},'expert-submit-2');
+  await expertCommand(client,'complete',{mission_id:secondMission},'expert-complete-1');
+  await assert.rejects(db.query("update public.engineering_inspection_findings set observation='Effacé' where inspection_id=$1",[inspection]),{code:'23514'});
+  assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_inspection_events where inspection_id=$1 order by occurred_at,id',[inspection])).rows.map(r=>r.action),
+    ['created','point_recorded','submitted']);
 });
