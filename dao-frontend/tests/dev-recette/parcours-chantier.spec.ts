@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+import { expect, expectNoHorizontalOverflow, test, waitForContent, openDossier } from "./support";
 
 // #568 — Parcours chantier cohérent multi-rôles, en LECTURE SEULE sur des fixtures DEV existantes :
 // - « RECETTE 03/11 — Rénovation appartement Sousse » : publié, 2 lots sur 2 attribués, Client A
@@ -40,12 +40,14 @@ test("Client : fiche et « Mes chantiers » donnent le même état réel par lot
   const page = await as("clientA");
   await page.goto(`/app/projects/${AWARDED.project}`);
   await waitForContent(page);
+  await openDossier(page);
   await expect(page.getByTestId("journey-next-step")).toContainText("Convenez des conditions avec les Artisans retenus");
   await expect(page.getByText("Tous les lots attribués", { exact: true }).first()).toBeVisible();
   await snap(page, "client-fiche-attribuee");
 
   await page.goto(`/app/projects/${PARTIAL.project}`);
   await waitForContent(page);
+  await openDossier(page);
   await expect(page.getByTestId("journey-next-step")).toContainText(/lots? restants?|lot sans Artisan/);
   await expect(page.getByText("1 lot sur 3 attribué", { exact: true }).first()).toBeVisible();
   await snap(page, "client-fiche-partielle");

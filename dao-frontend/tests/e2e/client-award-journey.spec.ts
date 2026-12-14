@@ -112,8 +112,8 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
 
   // Back on the chantier: the commercial result comes first, the publication status is secondary.
   await page.goto(`/app/projects/${project.projectId}`);
-  await expect(page.getByText('Artisan choisi', { exact: true })).toBeVisible();
   await openDossier(page);
+  await expect(page.getByText('Artisan choisi', { exact: true })).toBeVisible();
   await expect(page.getByText('Publication en ligne', { exact: true })).toBeVisible();
   await expect(commercial).toContainText('1 lot sur 1 attribué');
   await expect(commercial.getByRole('list', { name: 'Étapes après publication' })).toContainText('Offre choisie');

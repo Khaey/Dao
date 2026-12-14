@@ -24,13 +24,16 @@ import { CommercialPanel, commercialLabel, isReady, useCommercialProgress } from
 import { nextStep } from '../../../../../dao-backend/src/project-journey/presentation';
 import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-backend/src/project-journey/budget';
 import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
-import ProjectHero from '../../../../components/project-tabs/ProjectHero';
+import ProjectHero, { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
 import { adjacentPrimaryTab, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
 import LotWorksPanel from '../../../../components/work-items/LotWorksPanel';
 import { Trade, RequestView, typeLabels, formatTnd, formatDate, moneyToMillimes, labelClass, lotLabels, iconButton, dangerIconButton, DecisionRow, BudgetRow } from '../../../../components/project-tabs/shared';
 import type { ProjectDetailContext } from '../../../../components/project-tabs/context';
 import TodayTab from '../../../../components/project-tabs/TodayTab';
+import TodaySynthesis from '../../../../components/project-tabs/TodaySynthesis';
+import { useProjectToday } from '../../../../components/project-tabs/use-project-today';
+import { synthesisHeadline } from '../../../../../dao-backend/src/project-journey/today';
 import DecisionsTab, { useTrackedDecisions } from '../../../../components/project-tabs/DecisionsTab';
 import { DecisionNavigationPublisher } from '../../../../components/project-tabs/decision-navigation';
 import WorksTab from '../../../../components/project-tabs/WorksTab';
@@ -44,6 +47,8 @@ const tabIcons: Record<Tab, typeof FileText> = { today: LayoutDashboard, decisio
 
 export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
+  const synth = useProjectToday(id);
+  const dossierRef = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
   const formRef = useRef<HTMLDivElement>(null); const loadGeneration = useRef(0);
   const [team, setTeam] = useState<Team>(emptyTeam); const [userId, setUserId] = useState('');
@@ -94,6 +99,7 @@ export default function ProjectDetail() {
   // Keep the active section visible in the horizontally scrollable tab bar (mobile).
   useEffect(() => { const nav = tabNav.current; const active = nav?.querySelector<HTMLElement>('[aria-current="true"]'); if (nav && active) nav.scrollLeft = Math.max(0, active.offsetLeft - 16); }, [activeTab, loading]);
   // When the project form opens (button or ?edit=project), bring it into view on small screens.
+  useEffect(() => { if (projectEdit && dossierRef.current) dossierRef.current.open = true; }, [projectEdit, loading]);
   useEffect(() => { if (projectEdit && !loading) projectEditRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [projectEdit, loading]);
   // Touch screens: a horizontal swipe on the section content moves to the next / previous tab.
   // Ignored for screen-edge gestures (browser back), form fields, horizontally scrollable areas,
@@ -337,32 +343,36 @@ export default function ProjectDetail() {
   const ctx: ProjectDetailContext = { trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
 
 
+  const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
+  const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
   return <section className="space-y-6" aria-labelledby="project-title">
     <DecisionNavigationPublisher projectId={id} count={decisionCount} />
-    <div className="lg:hidden">{backLink}</div>
+    {!(activeTab === 'today' && awarded) && <div className="lg:hidden">{backLink}</div>}
     {activeTab === 'today'
-      ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
-          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
+      ? awarded && synth.data
+        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline(synth.data, maxDelay)}</ProjectHero>
+        : <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
+          {synth.ready && <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
             <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-white/60" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
             <li className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" className="shrink-0 text-white/60" />{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}</li>
             <li className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" className="shrink-0 text-white/60" />{datesLabel}</li>
-          </ul>
+          </ul>}
         </ProjectHero>
       : <><h1 id="project-title" className="sr-only">{projectTitle}</h1><ProjectHero photo={defaultProjectPhoto(project.project_type)} title={PROJECT_HERO[activeTab].title ?? projectTitle}>{PROJECT_HERO[activeTab].subtitle}</ProjectHero></>}
-    {activeTab === 'today' && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    {activeTab === 'today' && !awarded && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
       <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
     </div>}
-    {activeTab !== 'today' && !project.client_id && <div className="flex flex-wrap items-center gap-2"><Pill tone="clay">Client à confirmer</Pill></div>}
+    {(activeTab !== 'today' || awarded) && !project.client_id && <div className="flex flex-wrap items-center gap-2"><Pill tone="clay">Client à confirmer</Pill></div>}
     {error && <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
     {rejectedReason && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-red-700">Corrections demandées</p><p className="mt-1.5 text-sm text-red-800">{rejectedReason}</p></div></div>}
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {(activeTab !== 'today' || (synth.ready && !awarded)) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Budget projet</dt><dd className="mt-1.5 break-words text-lg font-bold tabular-nums tracking-tight text-ink">{formatTnd(project.indicative_budget_millimes)}</dd></div>
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Lots</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-ink">{requestCountLabel}</dd><dd className="mt-0.5 break-words text-xs text-ink/65">Total : {lotBudgetText}</dd></div>
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Avancement des travaux</dt><dd className="mt-1.5 text-base font-bold leading-snug text-ink">{stageLabels[project.project_stage] ?? 'À préciser'}</dd></div>
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Complétude du dossier</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-teal">{completion}%</dd><dd className="mt-2"><ProgressBar value={completion} label="Complétude du dossier" /></dd></div>
-    </dl>
+    </dl>}
     <div className="hidden">
       {/* #619 C1 : six entrées principales qui défilent sur mobile, menu secondaire « Plus » toujours visible à droite. */}
       <div className="flex items-stretch border-b border-black/10">
@@ -376,16 +386,23 @@ export default function ProjectDetail() {
       <div aria-hidden="true" className="mt-2.5 flex items-center justify-center gap-1.5 md:hidden">{PRIMARY_PROJECT_TABS.map(tab => <span key={tab.id} className={`h-1.5 rounded-full transition-all ${activeTab === tab.id ? 'w-5 bg-teal' : 'w-1.5 bg-ink/20'}`} />)}</div>
     </div>
     <div ref={tabPanel} className="space-y-6" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd} onTouchCancel={() => { swipeStart.current = null; }}>
-    {activeTab === 'today' && <TodayTab ctx={ctx} />}
-    {activeTab === 'today' && <details data-testid="project-dossier" className="group rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
+    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis data={synth.data} delays={synth.delays} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} />}
+    {activeTab === 'today' && !awarded && <TodayTab ctx={ctx} />}
+    {activeTab === 'today' && <details ref={dossierRef} data-testid="project-dossier" className="group rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink [&::-webkit-details-marker]:hidden"><span>Dossier<span className="ml-2 text-sm font-medium text-ink/60">Description, préparation et publication, offres et attribution</span></span><ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink/50 transition group-open:rotate-180" /></summary>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink/70">{description}</p>
+      {awarded && <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
+      <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
+    </div>}
+      {awarded && <div className="mt-5 border-t border-black/[0.06] pt-5"><TodayTab ctx={ctx} /></div>}
       <div className="mt-5 border-t border-black/[0.06] pt-5">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Préparation et publication</p>
         <div className="mt-3"><DossierSteps status={effectiveStatus} /></div>
         {isClient && commercial && <CommercialPanel progress={commercial} stage={project.project_stage} stageLabel={stageLabels[project.project_stage] ?? 'Travaux non commencés'} />}
       </div>
-    </details>}
+          {awarded && isClient && project.status !== 'archived' && <div className="flex flex-col gap-3 mt-5 border-t border-black/[0.08] pt-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-ink/65">Abandonner archive le projet ; il reste consultable dans votre historique.</p><button type="button" onClick={() => void archive()} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-white px-4 text-sm font-semibold text-red-700 ring-1 ring-inset ring-red-200 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:self-auto"><Archive size={16} aria-hidden="true" />Abandonner le projet</button></div>}
+</details>}
     {activeTab === 'works' && <WorksTab ctx={ctx} />}
     {activeTab === 'decisions' && <DecisionsTab ctx={ctx} />}
     {activeTab === 'budget' && <BudgetTab ctx={ctx} />}
@@ -397,6 +414,6 @@ export default function ProjectDetail() {
     {activeTab === 'consultation' && <Card className="p-5 sm:p-6">{!isClient && <p className="mb-5 rounded-xl bg-sand p-3.5 text-sm text-ink/70">Le client décide de la recherche de professionnels et de la soumission du DAO. Rejoindre le chantier ne donne pas accès aux offres concurrentes.</p>}<SectionHeading eyebrow="Préparation du DAO" title="Votre dossier est-il prêt ?" description="Vérifiez les éléments essentiels avant de demander la revue DAO." /><ul className="mt-6 grid gap-3 sm:grid-cols-2">{[['Projet renseigné', Boolean(projectForm.title)], ['Localisation', Boolean(location)], ['Dates souhaitées', datesReady], [`${activeRequests.length} lot${activeRequests.length > 1 ? 's' : ''}`, activeRequests.length > 0]].map(([label, done]) => <li key={String(label)} className="flex items-center gap-3 rounded-xl bg-sand p-3.5 text-sm"><span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? 'bg-teal text-white' : 'border border-dashed border-ink/30 bg-white'}`}>{done && <Check size={13} />}</span><span className={done ? 'text-ink/80' : 'font-semibold text-ink'}>{label}</span><span className="sr-only">{done ? ' — prêt' : ' — à compléter'}</span></li>)}</ul>{optionalList}{rejectedReason && <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4"><p className="font-bold text-red-700">Corrections demandées</p><p className="mt-2 text-sm text-red-800">{rejectedReason}</p>{isClient && effectiveStatus === 'rejected' && <button type="button" className={cn(primaryAction, 'mt-3')} onClick={() => void correctProject()}>Corriger le DAO</button>}</div>}{isClient && effectiveStatus === 'draft' && activeRequests.length > 0 && (datesReady ? <Link href={`/app/projects/${id}/review`} className={cn(primaryAction, 'mt-6')}>Revoir le DAO</Link> : <div className="mt-5 space-y-3"><p className="text-sm text-amber-800" role="status">Indiquez les dates de début et de fin souhaitées avant de demander la revue DAO.</p><button type="button" className={primaryAction} onClick={() => { setActiveTab('today'); setProjectEdit(true); }}>Compléter les dates</button></div>)}{effectiveStatus !== 'draft' && <p className="mt-6 text-sm text-ink/70">Statut actuel : <strong>{statusLabel[effectiveStatus] ?? effectiveStatus}</strong></p>}</Card>}
     {activeTab === 'history' && <Card className="p-5 sm:p-6"><ReviewHistory projectId={id} /><SectionHeading title="Historique du projet" description="Les versions et retours réellement enregistrés restent consultables." action={<Badge>{projectVersions.length} version{projectVersions.length > 1 ? 's' : ''}</Badge>} /><ul className="mt-5 space-y-2">{team.events.map(event => <li key={event.id} className="flex flex-wrap gap-x-2 rounded-xl bg-sand px-3.5 py-3 text-sm"><span className="tabular-nums text-ink/65">{formatDate(event.created_at)}</span><span className="text-ink">{({ project_created: 'Chantier créé', client_confirmed: 'Chantier confirmé par le client', member_joined: 'Participant ajouté', member_revoked: 'Participant retiré', invitation_created: 'Invitation créée', invitation_declined: 'Invitation refusée', invitation_revoked: 'Invitation révoquée', tracking_updated: 'Suivi mis à jour', lot_participant_updated: 'Professionnel du lot mis à jour', private_permission_updated: 'Permission privée mise à jour' } as Record<string, string>)[event.action] || 'Équipe ou suivi mis à jour'}</span></li>)}</ul><div className="relative mt-6 space-y-5 border-l border-black/10 pl-6">{projectVersions.map(version => <div key={version.id} className="relative"><span className="absolute -left-[31px] top-1.5 h-2.5 w-2.5 rounded-full bg-teal ring-4 ring-white" /><p className="text-xs text-ink/65">{formatDate(version.created_at)}</p><p className="mt-1 font-bold text-ink">Version {version.version_no} · {statusLabel[version.status] ?? version.status}</p>{version.title && <p className="mt-1 text-sm text-ink/70">{version.title}</p>}{reviews.filter(review => review.project_version_id === version.id).map(review => <div key={review.id} className="mt-2 rounded-xl bg-sand p-3 text-sm"><p className="font-semibold">{review.decision === 'rejected' ? 'Corrections demandées' : 'Revue DAO'}</p>{review.reason && <p className="mt-1 text-ink/70">{review.reason}</p>}</div>)}</div>)}</div><div className="mt-8 space-y-3">{requests.map(request => <div key={request.id} className="rounded-xl bg-sand p-1"><button type="button" aria-expanded={historyRequestId === request.id} onClick={() => setHistoryRequestId(historyRequestId === request.id ? null : request.id)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 text-left text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><span className="min-w-0 break-words">{request.title || 'Lot sans titre'}</span><span className="shrink-0 text-teal">{request.history.length} version{request.history.length > 1 ? 's' : ''}</span></button>{historyRequestId === request.id && <div className="mx-2.5 mb-2.5 mt-1 space-y-2 border-t border-black/5 pt-3">{request.history.map(version => <p key={version.id} className="text-xs text-ink/70"><strong>v{version.version_no}</strong> · {version.title} · {formatDate(version.created_at)}</p>)}</div>}</div>)}</div></Card>}
     </div>
-    {isClient && project.status !== 'archived' && <div className="flex flex-col gap-3 border-t border-black/[0.08] pt-6 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-ink/65">Abandonner archive le projet ; il reste consultable dans votre historique.</p><button type="button" onClick={() => void archive()} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-white px-4 text-sm font-semibold text-red-700 ring-1 ring-inset ring-red-200 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:self-auto"><Archive size={16} aria-hidden="true" />Abandonner le projet</button></div>}
+    {!(activeTab === 'today' && awarded) && isClient && project.status !== 'archived' && <div className="flex flex-col gap-3 border-t border-black/[0.08] pt-6 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-ink/65">Abandonner archive le projet ; il reste consultable dans votre historique.</p><button type="button" onClick={() => void archive()} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-white px-4 text-sm font-semibold text-red-700 ring-1 ring-inset ring-red-200 transition hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:self-auto"><Archive size={16} aria-hidden="true" />Abandonner le projet</button></div>}
   </section>;
 }

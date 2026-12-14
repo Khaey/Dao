@@ -28,6 +28,16 @@ export function todayHeadline(t: Pick<ProjectToday, 'global_percent' | 'lots_tot
   return t.decisions_pending > 0 ? `${base} ${plural(t.decisions_pending, 'décision vous attend', 'décisions vous attendent')}.` : base;
 }
 
+/** Phrase du bandeau de la Synthèse : comme todayHeadline, avec le retard maximal lu (jamais inventé : null ou 0 = rien à dire). */
+export function synthesisHeadline(t: Pick<ProjectToday, 'global_percent' | 'lots_total' | 'lots_running' | 'lots_done' | 'decisions_pending'>, maxDelayDays: number | null): string {
+  if (t.lots_total === 0) return todayHeadline(t);
+  const parts = [`Avancement global à ${t.global_percent} %`];
+  parts.push(t.lots_done === t.lots_total ? 'tous les lots sont terminés' : `${plural(t.lots_running, 'lot en cours', 'lots en cours')} sur ${t.lots_total}`);
+  if (maxDelayDays && maxDelayDays > 0) parts.push(`avec ${plural(maxDelayDays, 'jour', 'jours')} de retard`);
+  const base = parts.join(', ') + '.';
+  return t.decisions_pending > 0 ? `${base} ${plural(t.decisions_pending, 'décision vous attend', 'décisions vous attendent')}.` : base;
+}
+
 export const todayStatusLabel: Record<TodayLotStatus, string> = { not_started: 'Non démarré', in_progress: 'En cours', completed: 'Terminé' };
 
 /** Niveau de preuve provisoire, avant C4 : justificatif joint ou simple déclaration. */

@@ -6,33 +6,12 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Card } from '../ui';
-import ProjectHero from '../project-tabs/ProjectHero';
+import ProofThumb from './ProofThumb';
+import ProjectHero, { ProgressRing } from '../project-tabs/ProjectHero';
 import { DELAY_CAUSE_LABELS, type DelaysSnapshot } from '../execution-native/ScheduleDelays';
 import { aggregateDashboard, type DashboardInput } from '../../../dao-backend/src/project-journey/dashboard';
 import { todayProofLabel, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
 import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
-
-// Miniature d'une preuve image : URL signée obtenue par la route existante /api/documents/download (mêmes droits d'accès que le téléchargement).
-function ProofThumb({ documentId, mime, name }: { documentId: string; mime: string; name: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const isImage = mime.startsWith('image/');
-  useEffect(() => {
-    if (!isImage) return;
-    let live = true;
-    (async () => {
-      try {
-        const { data } = await supabaseBrowser().auth.getSession();
-        if (!data.session) return;
-        const response = await fetch('/api/documents/download', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ document_id: documentId }) });
-        const body = await response.json().catch(() => null);
-        if (live && response.ok && typeof body?.data === 'string') setUrl(body.data);
-      } catch { /* miniature facultative : le nom et le niveau restent affichés */ }
-    })();
-    return () => { live = false; };
-  }, [documentId, isImage]);
-  // eslint-disable-next-line @next/next/no-img-element
-  return url ? <img src={url} alt={name} loading="lazy" decoding="async" className="block h-[100px] w-full object-cover sm:h-[130px]" /> : <div className="flex h-[100px] w-full items-center justify-center bg-sand text-xs font-semibold text-black/50 sm:h-[130px]" aria-hidden="true">{isImage ? '…' : 'Document'}</div>;
-}
 
 export type DashboardProject = { id: string; title: string; projectType?: string };
 type Loaded = { id: string; title: string; projectType?: string; today: ProjectToday | null; delays: DelaysSnapshot | null };
@@ -87,7 +66,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
   const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
   const rowGrid = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] md:gap-x-4';
   return <div className="space-y-3 lg:space-y-[14px]">
-    <ProjectHero photo={defaultProjectPhoto('construction')} title="Tableau de bord" titleId="dashboard-title" as="h1" row large aside={<div className="flex h-[62px] w-[62px] items-center justify-center rounded-full text-base font-extrabold tabular-nums min-[701px]:h-[72px] min-[701px]:w-[72px] min-[701px]:text-lg lg:h-32 lg:w-32 lg:text-[30px]" style={{ background: `conic-gradient(#f26b1d ${overview.percent}%, rgba(255,255,255,.2) 0)` }} role="img" aria-label={`Avancement global ${overview.percent} %`}><span className="flex h-[calc(100%-10px)] w-[calc(100%-10px)] items-center justify-center rounded-full bg-[#1a2523] lg:h-[calc(100%-20px)] lg:w-[calc(100%-20px)]">{overview.percent} %</span></div>}>
+    <ProjectHero photo={defaultProjectPhoto('construction')} title="Tableau de bord" titleId="dashboard-title" as="h1" row large aside={<ProgressRing percent={overview.percent} />}>
       <p className="line-clamp-2 sm:line-clamp-3">{overview.headline}</p>
     </ProjectHero>
     {failed > 0 && <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{failed} chantier{failed > 1 ? 's' : ''} sans synthèse pour le moment : {failed > 1 ? 'ils sont exclus' : 'il est exclu'} des totaux.</p>}
@@ -99,7 +78,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
     <div className="grid gap-3 lg:gap-[14px] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
           <h2 id="progress-title" className="text-xl font-bold text-ink">Avancement par chantier</h2>
-          <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-xs font-semibold uppercase tracking-[0.1em] text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
+          <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
           <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-[10px] bg-white px-3">
             <div className={rowGrid}>
               <div className="flex min-w-0 items-center gap-3">

@@ -75,3 +75,11 @@ export async function expectNoHorizontalOverflow(page: Page) {
   );
   expect(overflow, "débordement horizontal en px").toBeLessThanOrEqual(1);
 }
+
+/** #619 : le « Dossier » est une section repliée de la Synthèse ; l'ouvrir avant de lire son contenu. */
+export async function openDossier(page: Page) {
+  const dossier = page.getByTestId("project-dossier");
+  await expect(dossier).toBeVisible({ timeout: 20_000 });
+  if ((await dossier.getAttribute("open")) === null) await dossier.locator("summary").first().click();
+  await expect(dossier).toHaveAttribute("open", "");
+}
