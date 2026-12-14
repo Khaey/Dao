@@ -134,7 +134,7 @@ export default function Dashboard() {
   </section>;
 
   const awardedRows = offersReady ? rows.filter(row => awardedLots(row) > 0).map(row => ({ id: row.id, title: row.title || typeLabels[row.project_type] || 'Chantier', projectType: row.project_type })) : [];
-  const cardClass = 'rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 sm:p-6';
+  const cardClass = 'rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
   const rowLink = 'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
   const shownTodos = showAll ? actionTodos : actionTodos.slice(0, 3);
   // Maquette validée : liens discrets (« Action → »), jamais de gros boutons ; trois actions puis « Afficher tout ».
