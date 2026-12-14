@@ -183,5 +183,92 @@ begin
 end;
 $$;
 
+-- A representative's site note is an append-only journal event. It is not a
+-- progress declaration, Client acknowledgement, technical acceptance or payment proof.
+alter table public.site_log_events
+  drop constraint site_log_events_event_kind_check,
+  drop constraint site_log_events_check,
+  add constraint site_log_events_event_kind_check
+    check(event_kind in ('progress','intervention','milestone','representative_observation')),
+  add constraint site_log_events_check check (
+    (event_kind='progress' and milestone_key is null and declared_status in ('not_started','in_progress','completed')
+      and progress_percent is not null and work_date is null and title is null and target_date is null
+      and length(btrim(coalesce(note,''))) between 3 and 1000)
+    or (event_kind='intervention' and milestone_key is null and declared_status is null and work_date is not null
+      and title is null and target_date is null and length(btrim(coalesce(note,''))) between 3 and 2000)
+    or (event_kind='milestone' and milestone_key is not null and declared_status in ('planned','in_progress','completed','cancelled')
+      and progress_percent is null and work_date is null and length(btrim(coalesce(title,''))) between 1 and 160
+      and (note is null or length(btrim(note)) between 1 and 1000))
+    or (event_kind='representative_observation' and milestone_key is null and declared_status is null
+      and progress_percent is null and work_date is not null and target_date is null
+      and length(btrim(coalesce(title,''))) between 1 and 160
+      and length(btrim(coalesce(note,''))) between 3 and 2000)
+  );
+
+create function public.engineering_site_observation(
+  p_mandate_id uuid,p_award_item_id uuid,p_title text,p_note text,
+  p_document_ids uuid[],p_idempotency_key text
+) returns uuid language plpgsql security definer set search_path='' as $$
+declare m public.engineering_mandates; item public.award_items;
+  v public.site_log_events; payload jsonb;
+begin
+  select * into m from public.engineering_mandates where id=p_mandate_id for share;
+  select * into item from public.award_items where id=p_award_item_id;
+  if auth.uid() is null or m.id is null or item.id is null or m.professional_id<>auth.uid()
+     or m.mandate_kind<>'local_representative' or m.status<>'active'
+     or m.starts_at>now() or (m.ends_at is not null and m.ends_at<=now())
+     or not dao_private.account_active(auth.uid()) or not ('submit_observation'=any(m.capabilities))
+     or m.project_id<>item.project_id or (m.request_id is not null and m.request_id<>item.request_id)
+     or not item.active or not exists(select 1 from public.projects p where p.id=item.project_id and p.status<>'archived') then
+    raise exception using errcode='42501',message='Constat non autorisé';
+  end if;
+  if length(btrim(coalesce(p_title,''))) not between 1 and 160
+     or length(btrim(coalesce(p_note,''))) not between 3 and 2000
+     or coalesce(cardinality(p_document_ids),0)>10 then
+    raise exception using errcode='22023',message='Constat invalide';
+  end if;
+  payload:=jsonb_build_object('mandate_id',m.id,'award_item_id',item.id,'title',btrim(p_title),
+    'note',btrim(p_note),'document_ids',to_jsonb(coalesce(p_document_ids,array[]::uuid[])));
+  v:=dao_private.site_existing_event(p_idempotency_key,'representative_observation',payload);
+  if v.id is not null then return v.id; end if;
+  insert into public.site_log_events(project_id,award_item_id,request_id,actor_id,event_kind,
+    work_date,title,note,idempotency_key,command_payload)
+  values(item.project_id,item.id,item.request_id,auth.uid(),'representative_observation',
+    current_date,btrim(p_title),btrim(p_note),p_idempotency_key,payload) returning * into v;
+  perform dao_private.site_attach_evidence(v,coalesce(p_document_ids,array[]::uuid[]));
+  return v.id;
+end;
+$$;
+revoke all on function public.engineering_site_observation(uuid,uuid,text,text,uuid[],text) from public,anon;
+grant execute on function public.engineering_site_observation(uuid,uuid,text,text,uuid[],text) to authenticated,service_role;
+
+create function public.engineering_observation_scope(p_mandate_id uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare m public.engineering_mandates; v_items jsonb; v_notes jsonb;
+begin
+  select * into m from public.engineering_mandates where id=p_mandate_id;
+  if m.id is null or m.professional_id<>auth.uid() or m.mandate_kind<>'local_representative'
+     or m.status<>'active' or m.starts_at>now() or (m.ends_at is not null and m.ends_at<=now())
+     or not dao_private.account_active(auth.uid()) or not ('submit_observation'=any(m.capabilities)) then
+    raise exception using errcode='42501',message='Constats non autorisés';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id',ai.id,'requestId',ai.request_id,
+    'title',coalesce(rv.title,'Lot du chantier')) order by ai.request_id,ai.id),'[]'::jsonb) into v_items
+  from public.award_items ai left join lateral (
+    select title from public.project_request_versions v where v.request_id=ai.request_id
+    order by v.version_no desc limit 1) rv on true
+  where ai.project_id=m.project_id and ai.active and (m.request_id is null or ai.request_id=m.request_id);
+  select coalesce(jsonb_agg(jsonb_build_object('id',e.id,'awardItemId',e.award_item_id,
+    'title',e.title,'note',e.note,'at',e.created_at) order by e.created_at desc,e.id desc),'[]'::jsonb)
+    into v_notes from (select * from public.site_log_events
+      where project_id=m.project_id and actor_id=auth.uid() and event_kind='representative_observation'
+        and (m.request_id is null or request_id=m.request_id)
+      order by created_at desc,id desc limit 100) e;
+  return jsonb_build_object('lots',v_items,'observations',v_notes);
+end;
+$$;
+revoke all on function public.engineering_observation_scope(uuid) from public,anon;
+grant execute on function public.engineering_observation_scope(uuid) to authenticated,service_role;
+
 notify pgrst,'reload schema';
 commit;
