@@ -75,6 +75,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261213160000'];
   expected_versions := expected_versions || ARRAY['20261213201000'];
   expected_versions := expected_versions || ARRAY['20261213084000'];
+  expected_versions := expected_versions || ARRAY['20261213084500'];
   expected_versions := expected_versions || ARRAY['20261213210000'];
   expected_versions := expected_versions || ARRAY['20261213211000'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
