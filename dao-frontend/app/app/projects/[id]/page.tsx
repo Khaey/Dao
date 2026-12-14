@@ -23,6 +23,8 @@ import OfficialSubLotsPanel, { type OfficialSubLot } from '../../../../component
 import { CommercialPanel, commercialLabel, isReady, useCommercialProgress } from '../../../../components/client/CommercialProgress';
 import { nextStep } from '../../../../../dao-backend/src/project-journey/presentation';
 import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-backend/src/project-journey/budget';
+import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
+import ProjectHero from '../../../../components/project-tabs/ProjectHero';
 import { adjacentPrimaryTab, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
 import LotWorksPanel from '../../../../components/work-items/LotWorksPanel';
@@ -337,27 +339,20 @@ export default function ProjectDetail() {
 
   return <section className="space-y-6" aria-labelledby="project-title">
     <DecisionNavigationPublisher projectId={id} count={decisionCount} />
-    {backLink}
-    <header className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_1px_2px_rgba(23,32,42,0.04)] sm:p-7">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
-          <h1 id="project-title" className="mt-3 break-words text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-3xl">{projectTitle}</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ink/70">{description}</p>
-          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink/70" aria-label="Informations du chantier">
-            <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-ink/45" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
-            <li className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" className="shrink-0 text-ink/45" />{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}</li>
-            <li className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" className="shrink-0 text-ink/45" />{datesLabel}</li>
+    <div className="lg:hidden">{backLink}</div>
+    {activeTab === 'today'
+      ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
+            <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-white/60" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
+            <li className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" className="shrink-0 text-white/60" />{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}</li>
+            <li className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" className="shrink-0 text-white/60" />{datesLabel}</li>
           </ul>
-        </div>
-        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
-      </div>
-      <div className="mt-6 border-t border-black/[0.06] pt-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Préparation et publication</p>
-        <div className="mt-3"><DossierSteps status={effectiveStatus} /></div>
-        {isClient && commercial && <CommercialPanel progress={commercial} stage={project.project_stage} stageLabel={stageLabels[project.project_stage] ?? 'Travaux non commencés'} />}
-      </div>
-    </header>
+        </ProjectHero>
+      : <><h1 id="project-title" className="sr-only">{projectTitle}</h1><ProjectHero photo={defaultProjectPhoto(project.project_type)} title={PROJECT_HERO[activeTab].title ?? projectTitle}>{PROJECT_HERO[activeTab].subtitle}</ProjectHero></>}
+    {activeTab === 'today' && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
+      <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
+    </div>}
     {error && <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
     {rejectedReason && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-red-700">Corrections demandées</p><p className="mt-1.5 text-sm text-red-800">{rejectedReason}</p></div></div>}
@@ -381,6 +376,15 @@ export default function ProjectDetail() {
     </div>
     <div ref={tabPanel} className="space-y-6" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd} onTouchCancel={() => { swipeStart.current = null; }}>
     {activeTab === 'today' && <TodayTab ctx={ctx} />}
+    {activeTab === 'today' && <details data-testid="project-dossier" className="group rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink [&::-webkit-details-marker]:hidden"><span>Dossier<span className="ml-2 text-sm font-medium text-ink/60">Description, préparation et publication, offres et attribution</span></span><ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink/50 transition group-open:rotate-180" /></summary>
+      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink/70">{description}</p>
+      <div className="mt-5 border-t border-black/[0.06] pt-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Préparation et publication</p>
+        <div className="mt-3"><DossierSteps status={effectiveStatus} /></div>
+        {isClient && commercial && <CommercialPanel progress={commercial} stage={project.project_stage} stageLabel={stageLabels[project.project_stage] ?? 'Travaux non commencés'} />}
+      </div>
+    </details>}
     {activeTab === 'works' && <WorksTab ctx={ctx} />}
     {activeTab === 'decisions' && <DecisionsTab ctx={ctx} />}
     {activeTab === 'budget' && <BudgetTab ctx={ctx} />}

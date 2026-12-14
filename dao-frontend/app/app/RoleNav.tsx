@@ -6,6 +6,8 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { PRIMARY_PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { useProjectTitle } from '../../lib/use-project-title';
+import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
@@ -14,26 +16,6 @@ import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } f
 const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
-const projectTitles = new Map<string, string>();
-
-/** Titre du chantier ouvert : le menu le nomme (son nom = la synthèse). */
-function useProjectTitle(id: string) {
-  const [title, setTitle] = useState<string>(projectTitles.get(id) ?? '');
-  useEffect(() => {
-    if (!id) return;
-    const known = projectTitles.get(id);
-    if (known) { setTitle(known); return; }
-    let active = true;
-    void supabaseBrowser().from('project_versions').select('title').eq('project_id', id).order('version_no', { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
-      const value = (data as { title?: string | null } | null)?.title?.trim();
-      if (value) projectTitles.set(id, value);
-      if (active) setTitle(value || '');
-    });
-    return () => { active = false; };
-  }, [id]);
-  return title;
-}
-
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   const tab = useSearchParams().get('tab');
@@ -44,7 +26,7 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
-  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-sm font-semibold transition', nested ? 'pl-3' : 'px-3', on ? 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ');
+  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-sm font-semibold transition', nested ? 'pl-3' : 'px-3', on ? 'bg-vif text-white' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ');
   const link = (entry: { id: ProjectTab; label: string }) => {
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
     return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={onNavigate} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
@@ -54,7 +36,7 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
   const synthesis = current === 'today';
   return <div role="group" aria-label="Ce chantier" className="ml-3 border-l border-black/10 pl-2">
     <Link href={href('today')} scroll={false} onClick={onNavigate} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
-      <span className="min-w-0 flex-1 truncate">{title || 'Ce chantier'}</span></Link>
+      <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
     <div className="space-y-1 pl-2">{primary.map(link)}</div>
     <div className="mt-1 space-y-1 border-t border-black/5 pl-2 pt-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
   </div>;
@@ -91,6 +73,13 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
       <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><Menu size={21} strokeWidth={1.8} aria-hidden="true" /><span>Plus</span></button>
     </div>
   </nav>;
+}
+
+/** En-tête mobile : nom de l'écran courant à côté du logo (maquette validée). */
+function MobileScreenName({ pathname, fallback, staff }: { pathname: string; fallback: string; staff: boolean }) {
+  const tab = useSearchParams().get('tab');
+  const name = staff ? '' : screenName(pathname, tab);
+  return <span className="block truncate text-[10px] font-semibold text-black/55">{name || fallback}</span>;
 }
 
 export default function RoleNav() {
@@ -216,7 +205,7 @@ export default function RoleNav() {
     { href: '/app/artisan', label: 'DAO disponibles', icon: HardHat, show: has('contractor') },
     { href: '/app/artisan/offers', label: 'Mes offres', icon: ReceiptText, show: has('contractor') },
     { href: '/app/artisan/profile', label: 'Mon dossier professionnel', icon: HardHat, show: has('contractor') },
-    { href: '/app/professionals', label: 'Trouver un professionnel', icon: HardHat, show: has('client') },
+    { href: '/app/professionals', label: 'Professionnels', icon: HardHat, show: has('client') },
     { href: '/app/invitations', label: 'Mes invitations', icon: Mail, show: !staff && (has('client') || has('contractor')) },
     { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor')) },
     { href: '/app/dao/review', label: 'Revues', icon: ClipboardCheck, show: staff, group: 'Dossiers' },
@@ -243,7 +232,7 @@ export default function RoleNav() {
   const renderLink = (item: typeof links[number], dark = false) => {
     const Icon = item.icon;
     return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={active(item.href) ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition lg:py-2.5', active(item.href) ? (dark ? 'bg-white/10 text-white shadow-[inset_3px_0_0_#f26b1d]' : 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition lg:py-2.5', active(item.href) ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Icon size={18} strokeWidth={1.8} className="shrink-0" /><span>{item.label}</span>
       {item.href === '/app/messages' && supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">
         {supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}
@@ -263,7 +252,7 @@ export default function RoleNav() {
   const settingsActive = active('/app/settings') || pathname === '/app/dao/settings' || pathname === '/app/profile';
   const account = (dark = false) => <div className={['shrink-0 border-t pt-3', dark ? 'border-white/10' : 'border-black/5'].join(' ')}>
     <Link href="/app/settings" onClick={() => setOpen(false)} aria-current={settingsActive ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? (dark ? 'bg-white/10 text-white shadow-[inset_3px_0_0_#f26b1d]' : 'bg-teal/10 text-teal shadow-[inset_3px_0_0_#f26b1d]') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
     <div className="flex min-w-0 items-center gap-3 p-3">
@@ -278,7 +267,7 @@ export default function RoleNav() {
     <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
       <div className="grid h-16 grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-3 px-4">
         <button ref={menuButton} type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white" aria-label="Ouvrir le menu" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-workspace-menu" onClick={() => setOpen(true)}><Menu size={21} /></button>
-        <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></span><span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span></Link>
+        <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></span><Suspense fallback={<span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={staff} /></Suspense></Link>
         <Link href="/app/profile" aria-label="Mon compte" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal"><UserRound size={21} /></Link>
       </div>
     </header>

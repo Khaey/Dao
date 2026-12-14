@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, login, openProjectTab, openReview } from './support/flow';
+import { createProjectWithMainLot, login, openDossier, openProjectTab, openReview } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { groupAwardedLotsByContractor } from '../../lib/contractor-lot-dossiers';
 
@@ -59,6 +59,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
 
   // Published, no offer yet: honest waiting state, no misleading action.
   await page.goto(`/app/projects/${project.projectId}`);
+  await openDossier(page);
   const commercial = page.getByRole('region', { name: 'Offres et attribution' });
   await expect(commercial).toContainText('En attente d’offres');
   await expect(commercial.getByRole('link', { name: /Comparer et choisir/ })).toHaveCount(0);
@@ -90,6 +91,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await page.locator(`a[href="/app/projects/${project.projectId}"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}$`));
   await expect(page.getByText('Offres à comparer', { exact: true })).toBeVisible();
+  await openDossier(page);
   await expect(commercial).toContainText('1 lot avec des offres reçues');
   await commercial.getByRole('link', { name: /Comparer et choisir une offre/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/publications/${publicationId}#offres$`));
@@ -103,6 +105,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   // Back on the chantier: the commercial result comes first, the publication status is secondary.
   await page.goto(`/app/projects/${project.projectId}`);
   await expect(page.getByText('Artisan choisi', { exact: true })).toBeVisible();
+  await openDossier(page);
   await expect(page.getByText('Publication en ligne', { exact: true })).toBeVisible();
   await expect(commercial).toContainText('1 lot sur 1 attribué');
   await expect(commercial.getByRole('list', { name: 'Étapes après publication' })).toContainText('Offre choisie');
@@ -131,6 +134,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
     await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"unavailable"}' });
   });
   await page.reload();
+  await openDossier(page);
   await expect.poll(() => mockedAwardReads, { message: 'Le GET award_items doit être intercepté après rechargement' }).toBeGreaterThan(0);
   await expect(commercial.getByRole('alert')).toContainText('n’ont pas pu être chargées', { timeout: 20_000 });
   await expect(commercial).not.toContainText('En attente d’offres');

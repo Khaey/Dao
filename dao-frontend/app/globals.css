@@ -1,2 +1,5 @@
 @tailwind base; @tailwind components; @tailwind utilities;
 *{box-sizing:border-box} html{background:#f2ece4} body{margin:0;background:#f2ece4;color:#101b1a;font-family:var(--font-outfit),system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums} a{text-decoration:none;color:inherit} button,input,textarea,select{font:inherit} ::selection{background:rgba(242,107,29,.22)}
+
+/* #619 A4 : l'en-tête mobile est fixe (4 rem) ; un défilement automatique ne place plus un titre sous la barre du haut. */
+@media (max-width: 1023px) { html { scroll-padding-top: 5rem; } }
