@@ -14,7 +14,7 @@ const badge = (text: string) => <span className={`inline-block whitespace-nowrap
 const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
 const cols = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)]';
 
-export default function TodaySynthesis({ data, delays, onOpenDecisions, onOpenProofs, children }: { data: ProjectToday; delays: DelaysSnapshot | null; onOpenDecisions: () => void; onOpenProofs: () => void; children?: ReactNode }) {
+export default function TodaySynthesis({ data, delays, decisions, onOpenDecisions, onOpenProofs, children }: { data: ProjectToday; delays: DelaysSnapshot | null; decisions: number | null; onOpenDecisions: () => void; onOpenProofs: () => void; children?: ReactNode }) {
   const lotNames = new Map(data.lots.map(l => [l.award_item_id, l.title]));
   const contractorOf = new Map(data.lots.map(l => [l.award_item_id, l.contractor_name]));
   const delayItems = [...(delays?.items ?? [])].sort((a, b) => b.daysLate - a.daysLate);
@@ -25,7 +25,7 @@ export default function TodaySynthesis({ data, delays, onOpenDecisions, onOpenPr
     [data.lots_running, data.lots_running > 1 ? 'lots en cours' : 'lot en cours', 'text-vif'],
     [data.lots_done, data.lots_done > 1 ? 'lots terminés' : 'lot terminé', 'text-vif'],
     [delays ? (maxDelay > 0 ? `+${maxDelay} j` : '—') : '—', 'retard maximal', 'text-vif'],
-    [data.decisions_pending, data.decisions_pending > 1 ? 'décisions en attente' : 'décision en attente', 'text-vif'],
+    [decisions ?? '—', decisions !== null && decisions > 1 ? 'décisions en attente' : 'décision en attente', 'text-vif'],
   ];
   return <div className="space-y-3 lg:space-y-[14px]" data-testid="today-synthesis">
     <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="today-counters">
@@ -53,8 +53,10 @@ export default function TodaySynthesis({ data, delays, onOpenDecisions, onOpenPr
       <div className="flex flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:gap-[14px]">
         <section aria-labelledby="todo-title" className={card}>
           <h2 id="todo-title" className="text-xl font-bold text-ink">À faire maintenant</h2>
-          {data.decisions_pending > 0
-            ? <ul className="mt-2 text-sm"><li className="flex items-center justify-between gap-3 py-2.5"><div><p className="font-bold text-ink">{data.decisions_pending > 1 ? `${data.decisions_pending} décisions à traiter` : '1 décision à traiter'}</p></div><button type="button" onClick={onOpenDecisions} className="shrink-0 text-sm font-semibold text-teal hover:underline">Ouvrir les décisions →</button></li></ul>
+          {decisions === null
+            ? <p className="mt-2 text-sm text-black/60">Décisions indisponibles pour le moment.</p>
+            : decisions > 0
+            ? <ul className="mt-2 text-sm"><li className="flex items-center justify-between gap-3 py-2.5"><div><p className="font-bold text-ink">{decisions > 1 ? `${decisions} décisions à traiter` : '1 décision à traiter'}</p></div><button type="button" onClick={onOpenDecisions} className="shrink-0 text-sm font-semibold text-teal hover:underline">Ouvrir les décisions →</button></li></ul>
             : <p className="mt-2 text-sm text-black/60">Rien à faire pour le moment.</p>}
         </section>
         <section aria-labelledby="delays-title" className={card} data-testid="today-delays">

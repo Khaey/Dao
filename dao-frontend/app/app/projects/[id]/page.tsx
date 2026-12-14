@@ -350,7 +350,7 @@ export default function ProjectDetail() {
     {!(activeTab === 'today' && awarded) && <div className="lg:hidden">{backLink}</div>}
     {activeTab === 'today'
       ? awarded && synth.data
-        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline(synth.data, maxDelay)}</ProjectHero>
+        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
         : <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
           {synth.ready && <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
             <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-white/60" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
@@ -367,7 +367,7 @@ export default function ProjectDetail() {
     {error && <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
     {rejectedReason && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-red-700">Corrections demandées</p><p className="mt-1.5 text-sm text-red-800">{rejectedReason}</p></div></div>}
-    {(activeTab !== 'today' || (synth.ready && !awarded)) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {activeTab !== 'decisions' && (activeTab !== 'today' || (synth.ready && !awarded)) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Budget projet</dt><dd className="mt-1.5 break-words text-lg font-bold tabular-nums tracking-tight text-ink">{formatTnd(project.indicative_budget_millimes)}</dd></div>
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Lots</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-ink">{requestCountLabel}</dd><dd className="mt-0.5 break-words text-xs text-ink/65">Total : {lotBudgetText}</dd></div>
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Avancement des travaux</dt><dd className="mt-1.5 text-base font-bold leading-snug text-ink">{stageLabels[project.project_stage] ?? 'À préciser'}</dd></div>
@@ -386,7 +386,7 @@ export default function ProjectDetail() {
       <div aria-hidden="true" className="mt-2.5 flex items-center justify-center gap-1.5 md:hidden">{PRIMARY_PROJECT_TABS.map(tab => <span key={tab.id} className={`h-1.5 rounded-full transition-all ${activeTab === tab.id ? 'w-5 bg-teal' : 'w-1.5 bg-ink/20'}`} />)}</div>
     </div>
     <div ref={tabPanel} className="space-y-6" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd} onTouchCancel={() => { swipeStart.current = null; }}>
-    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis data={synth.data} delays={synth.delays} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} />}
+    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis data={synth.data} delays={synth.delays} decisions={decisionCount} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} />}
     {activeTab === 'today' && !awarded && <TodayTab ctx={ctx} />}
     {activeTab === 'today' && <details ref={dossierRef} data-testid="project-dossier" className="group rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink [&::-webkit-details-marker]:hidden"><span>Dossier<span className="ml-2 text-sm font-medium text-ink/60">Description, préparation et publication, offres et attribution</span></span><ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink/50 transition group-open:rotate-180" /></summary>
