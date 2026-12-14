@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../lib/supabase-browser';
 import { Card, SectionHeading } from './ui';
 import EngineeringStudies from './EngineeringStudies';
+import EngineeringExpertMissions from './EngineeringExpertMissions';
 
 type Candidate={user_id:string;name:string;specialties:string[]};
 type Mandate={id:string;professional_id:string;responsibility:string;request_id:string|null;
@@ -72,5 +73,5 @@ export default function EngineeringTeam({projectId,canManage,lots}:{projectId:st
       <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-semibold">Capacités accordées</legend><div className="grid gap-2 sm:grid-cols-2">{Object.entries(options).filter(([key])=>kind!=='local_representative'||localCapabilities.has(key)).map(([key,title])=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={capabilities.includes(key)} onChange={event=>setCapabilities(current=>event.target.checked?[...current,key]:current.filter(value=>value!==key))} />{title}</label>)}</div></fieldset>
       <button disabled={busy||!(kind==='local_representative'?recipientEmail.trim():candidate)||!capabilities.length} className="min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50 sm:col-span-2">Envoyer la proposition</button>
     </form>}
-  </Card><EngineeringStudies projectId={projectId} canManage={canManage} mandates={mandates} lots={lots} /></>;
+  </Card><EngineeringStudies projectId={projectId} canManage={canManage} mandates={mandates} lots={lots} /><EngineeringExpertMissions projectId={projectId} canManage={canManage} mandates={mandates} lots={lots} /></>;
 }
