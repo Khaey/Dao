@@ -177,6 +177,14 @@ export async function signedEngineeringObservationUpload(s: BackendServices, act
     sizeBytes: Number(input.size_bytes),uploadKey: String(input.upload_key),
   });
 }
+export async function signedInspectionEvidenceUpload(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown>) {
+  requireActor(actor);
+  return s.documents.signedInspectionEvidenceUpload({
+    findingId: String(input.finding_id), originalName: String(input.original_name),
+    mimeType: String(input.mime_type), sizeBytes: Number(input.size_bytes),
+    idempotencyKey: String(input.idempotency_key),
+  });
+}
 export async function signedProjectDownload(s: BackendServices, actor: AuthenticatedActor, documentId: string, expiresIn?: number) {
   requireActor(actor);
   return s.documents.signedProjectDownload(documentId, expiresIn);
