@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aggregateDashboard, weightedPercent } from '../src/project-journey/dashboard.js';
+import { aggregateDashboard, projectProofLabel, weightedPercent } from '../src/project-journey/dashboard.js';
 import type { ProjectToday, TodayLot } from '../src/project-journey/today.js';
 
 const lot = (id: string, agreed: number, percent: number): TodayLot => ({ award_item_id: id, request_id: id, title: `Lot ${id}`, contractor_name: 'X', agreed_millimes: agreed, percent, status: percent >= 100 ? 'completed' : percent > 0 ? 'in_progress' : 'not_started', progress_at: null, evidence_count: 0 });
@@ -38,4 +38,13 @@ test('#619 tableau de bord : dernières preuves, les plus récentes d\'abord, li
   const b = today('b', [lot('2', 1000, 10)], 0, [p('2026-12-02T00:00:00Z', 'y'), p('2026-11-01T00:00:00Z', 'w')]);
   const out = aggregateDashboard([{ projectId: 'a', title: 'A', today: a, maxDelayDays: 0 }, { projectId: 'b', title: 'B', today: b, maxDelayDays: 0 }], 3);
   assert.deepEqual(out.proofs.map(x => x.document_id), ['z', 'y', 'x']);
+});
+
+test('#619 tableau de bord : niveau de preuve du chantier = le plus fort de ses lots, null tant que rien n’a démarré', () => {
+  const l = (percent: number, evidence_count: number) => ({ ...lot('x', 1000, percent), evidence_count });
+  assert.equal(projectProofLabel([l(0, 0), l(0, 0)]), null);
+  assert.equal(projectProofLabel([l(0, 0), l(30, 0)]), 'Déclaré');
+  assert.equal(projectProofLabel([l(30, 0), l(10, 2)]), 'Justificatif joint');
+  const out = aggregateDashboard([{ projectId: 'a', title: 'A', projectType: 'renovation', today: today('a', [l(30, 0)]), maxDelayDays: 0 }]);
+  assert.equal(out.rows[0].proof, 'Déclaré'); assert.equal(out.rows[0].projectType, 'renovation');
 });

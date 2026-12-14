@@ -81,7 +81,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await expect(page.getByText('Votre espace est prêt')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Nouveau chantier' })).toHaveCount(1);
   const todo = page.getByRole('region', { name: 'À faire maintenant' });
-  const more = todo.getByRole('button', { name: /^Afficher les \d+ autres$/ });
+  const more = todo.getByRole('button', { name: /^Afficher tout \(\d+\)$/ });
   if (await more.count()) await more.click();
   const action = todo.getByRole('listitem').filter({ hasText: project.title });
   await expect(action.getByRole('heading', { name: '1 offre reçue à comparer' })).toBeVisible();

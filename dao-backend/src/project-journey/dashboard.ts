@@ -1,13 +1,19 @@
 // #619 Tableau de bord global : agrégation de synthèses de chantier déjà lues (project_today_v1, schedule_delays_v1).
 // Module pur, sans réseau. Lecture seule : aucun calcul contractuel ou financier, aucune valeur inventée.
-import type { ProjectToday, TodayLot, TodayProof } from './today.js';
+import { todayProofLabel, type ProjectToday, type TodayLot, type TodayProof } from './today.js';
 
 export type DashboardInput = {
-  projectId: string; title: string; today: ProjectToday;
+  projectId: string; title: string; today: ProjectToday; projectType?: string;
   /** Retard maximal du chantier en jours ; null quand la lecture des retards a échoué (inconnu, pas zéro). */
   maxDelayDays: number | null;
 };
-export type DashboardRow = { projectId: string; title: string; percent: number; lots: TodayLot[]; delayDays: number | null; decisions: number };
+export type DashboardRow = { projectId: string; title: string; projectType: string | null; percent: number; lots: TodayLot[]; delayDays: number | null; decisions: number; proof: string | null };
+
+/** Niveau de preuve d'un chantier : le plus fort de ses lots (justificatif joint > déclaré) ; null tant que rien n'a démarré. */
+export function projectProofLabel(lots: Pick<TodayLot, 'evidence_count' | 'status' | 'percent'>[]): string | null {
+  const labels = lots.map(todayProofLabel);
+  return labels.includes('Justificatif joint') ? 'Justificatif joint' : labels.includes('Déclaré') ? 'Déclaré' : null;
+}
 export type DashboardProof = TodayProof & { projectId: string; projectTitle: string; lotTitle: string | null; level: 'Justificatif joint' };
 export type DashboardOverview = {
   projects: number; percent: number; lotsRunning: number; lotsDone: number; lotsTotal: number; decisions: number;
@@ -26,8 +32,8 @@ export function weightedPercent(lots: Pick<TodayLot, 'agreed_millimes' | 'percen
 export function aggregateDashboard(inputs: DashboardInput[], proofLimit = 3): DashboardOverview {
   const live = inputs.filter(item => item.today.lots_total > 0);
   const rows: DashboardRow[] = live.map(item => ({
-    projectId: item.projectId, title: item.title, percent: item.today.global_percent, lots: item.today.lots,
-    delayDays: item.maxDelayDays, decisions: item.today.decisions_pending,
+    projectId: item.projectId, title: item.title, projectType: item.projectType ?? null, percent: item.today.global_percent, lots: item.today.lots,
+    delayDays: item.maxDelayDays, decisions: item.today.decisions_pending, proof: projectProofLabel(item.today.lots),
   }));
   const allLots = live.flatMap(item => item.today.lots);
   const known = live.filter(item => item.maxDelayDays !== null);
