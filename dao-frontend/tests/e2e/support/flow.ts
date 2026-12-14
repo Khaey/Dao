@@ -91,20 +91,23 @@ export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, s
 
 /** #619 C1 : ouvre une entrée du chantier (six entrées principales, menu « Plus » pour Équipe, Documents, Historique, Consultation). */
 export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Décisions' | 'Travaux' | 'Planning' | 'Budget' | 'Preuves' | 'Équipe' | 'Documents' | 'Historique' | 'Consultation') {
-  // Grand écran : les entrées sont dans le menu latéral (« Ce chantier ») ; sinon bandeau d'entrées et menu « Plus ».
+  // #619 A2 : menu en arborescence (grand écran) ; barre du bas + menu « Plus » (mobile). Le nom du chantier est sa synthèse.
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
-    const entry = page.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) });
+    const group = page.getByRole('group', { name: 'Ce chantier' });
+    const entry = label === 'Aujourd’hui' ? group.getByTestId('project-synthesis-link') : group.getByRole('link', { name: new RegExp(`^${label}`) });
     await entry.click();
     await expect(entry).toHaveAttribute('aria-current', 'page');
     return;
   }
-  const secondary = ['Équipe', 'Documents', 'Historique', 'Consultation'].includes(label);
-  if (secondary) {
-    await page.getByRole('button', { name: /^Plus/ }).click();
-    await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
-  } else {
-    await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+  const bar = page.getByTestId('mobile-tab-bar');
+  const barLabel = label === 'Aujourd’hui' ? 'Synthèse' : label;
+  if (['Aujourd’hui', 'Décisions', 'Travaux', 'Planning'].includes(label)) {
+    await bar.getByRole('link', { name: new RegExp(`^${barLabel}`) }).click();
+    return;
   }
+  await bar.getByRole('button', { name: /^Plus/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
+  await menu.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
 }
 
 /** Ouvre le dossier d'une revue depuis le tableau « Revues en attente » (panneau latéral). */
