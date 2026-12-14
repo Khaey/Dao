@@ -15,6 +15,10 @@ test("Budget : synthèse consolidée du Client propriétaire", async ({ as, snap
   await expect(budget.getByText("Budget indisponible")).toHaveCount(0);
   await expect(budget.getByText("Attribué révisé").first()).toBeVisible();
   await expect(budget.getByTestId("budget-situations")).toContainText("quantités seulement, aucun montant");
+  // Lot Budget : les cartes « Budget du projet » et « Total des lots » ne sont plus répétées ; l'en-tête les porte une fois.
+  await expect(client.getByText("Total des lots", { exact: true })).toHaveCount(0);
+  await expect(client.getByText("Budget du projet", { exact: true })).toHaveCount(0);
+  await expect(client.getByText("Budget projet", { exact: true })).toHaveCount(1);
   await snap(client, "budget-consolide");
   await expectNoHorizontalOverflow(client);
 });
