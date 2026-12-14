@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 /** Bandeau compact de la maquette validée : photo par défaut du type de chantier, titre suivi d'un point orange, une phrase. */
 export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean }) {
-  return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className="relative overflow-hidden rounded-panel bg-ink text-white">
+  return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className={`relative overflow-hidden rounded-panel bg-ink text-white ${large ? '' : '-mb-3 min-[701px]:-mb-2.5'}`}>
     <img src={photo} alt="" aria-hidden="true" loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/70 to-ink/35" />
     <div className={`relative flex gap-4 ${large ? 'px-[18px] py-[18px] min-[701px]:px-[22px] min-[701px]:py-[22px] lg:min-h-[230px] lg:px-[52px] lg:py-12 lg:gap-6' : 'px-[18px] py-[18px] min-[701px]:px-[22px] min-[701px]:py-[22px] lg:min-h-[190px] lg:px-11 lg:py-9 lg:gap-6'} ${row ? 'items-center justify-between' : 'flex-col md:flex-row md:items-end md:justify-between'}`}>
