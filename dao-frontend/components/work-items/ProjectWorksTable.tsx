@@ -18,6 +18,8 @@ import { WorkPicker } from './LotWorksPanel';
 import WorksImport from './WorksImport';
 import QuantityEntry from './QuantityEntry';
 import SubLotsQuickEdit from './SubLotsQuickEdit';
+import NeedSearch from './NeedSearch';
+import type { NeedGroup } from '../../../dao-backend/src/work-import/need-placement';
 import { LOCK_LABELS, WorkItemsError, workItemKey, workItemsApi, type WorkItem, type WorkItemLot } from './workItemsApi';
 
 type SummaryLot = Omit<WorkItemLot, 'items' | 'subLots'> & { itemCount: number; toConfirmCount: number; customCount: number; measuredCount: number; validatedCount: number; withoutSubLotCount: number;
@@ -45,6 +47,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
+  const [need, setNeed] = useState(false);
   const [importing, setImporting] = useState<string | null>(null);
   const [subLotsOf, setSubLotsOf] = useState<string | null>(null);
   const [target, setTarget] = useState('');
@@ -90,6 +93,24 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
     setBusy(true); setError(''); setNotice('');
     try { const result = await bulk(body); setNotice(message(result)); await load(); return true; }
     catch (e: any) { setError(e?.message ?? 'Opération refusée.'); if (e instanceof WorkItemsError && e.status === 409) await load(); return false; }
+    finally { setBusy(false); }
+  }
+  // E6 : crée les lots manquants (un par métier ; un seul pour une réparation) puis ajoute les ouvrages, lot par lot.
+  async function addByNeed(groups: NeedGroup[]) {
+    setBusy(true); setError(''); setNotice('');
+    let createdLots = 0, added = 0;
+    try {
+      for (const g of groups) {
+        let requestId = g.target.kind === 'existing' ? g.target.requestId : '';
+        if (g.target.kind === 'new') {
+          const lot = await workItemsApi<{ id: string }>('/api/projects/requests', { project_id: projectId, trade_id: g.target.tradeId, title: g.target.title, scope: `Lot créé depuis le référentiel D.A.O. : ${g.target.title}.` });
+          requestId = lot.id; createdLots++;
+        }
+        const r = await bulk({ action: 'add_many', requestId, items: g.workIds.map(workId => ({ workId, confirmation: 'selected' })) });
+        added += r.counts.created;
+      }
+      setNotice(`${added} ouvrage(s) ajouté(s), sans dimension${createdLots ? ` ; ${createdLots} lot(s) créé(s)` : ''}.`); await load(); return true;
+    } catch (e: any) { setError(`${e?.message ?? 'Opération refusée.'}${createdLots ? ` ${createdLots} lot(s) déjà créé(s) restent dans le chantier.` : ''}`); await load(); return false; }
     finally { setBusy(false); }
   }
   const toggle = (id: string) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -156,6 +177,10 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         counts={Object.fromEntries(lotById.get(subLotsOf)!.subLots.map(x => [x.id, x.itemCount]))} onChanged={() => load()} />}
       {importing && lotById.get(importing) && <WorksImport lot={{ requestId: importing, title: lotById.get(importing)!.title, subLots: lotById.get(importing)!.subLots }} busy={busy} onClose={() => setImporting(null)}
         onImport={(items, source) => run({ action: 'add_many', requestId: importing, origin: 'import', source, items }, r => `${r.counts.created} ouvrage(s) importé(s), sans quantité ni prix.`)} />}
+      {summary?.canEdit && (need
+        ? <NeedSearch lots={lots.map(l => ({ requestId: l.requestId, title: l.title, tradeId: l.tradeId, locked: Boolean(l.lockReason) }))} projectType={projectType} busy={busy}
+            canCreateLot={!lots.some(l => l.lockReason === 'project_not_draft' || l.lockReason === 'project_in_review')} onSubmit={addByNeed} onClose={() => setNeed(false)} />
+        : <div><ToolButton onClick={() => setNeed(true)}><Plus size={15} aria-hidden="true" />Ajouter par le besoin</ToolButton></div>)}
       {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
         onAdd={async (items, message) => { if (await run({ action: 'add_many', requestId: pickerLot.requestId, items }, () => message)) setPicker(null); }} />}
       {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
