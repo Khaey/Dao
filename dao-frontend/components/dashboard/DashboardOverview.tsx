@@ -64,21 +64,21 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
   const proofBadge = (label: string | null) => { const text = label ?? 'Non démarré'; return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${proofTone[text]}`}>{text}</span>; };
   const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
   const rowGrid = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3rem_minmax(0,1.1fr)] md:gap-x-4';
-  return <div className="space-y-5">
-    <ProjectHero photo={defaultProjectPhoto('construction')} title="Tableau de bord" titleId="dashboard-title" as="h1" row large aside={<div className="flex h-16 w-16 items-center justify-center rounded-full text-base font-bold tabular-nums sm:h-24 sm:w-24 sm:text-2xl" style={{ background: `conic-gradient(#f26b1d ${overview.percent}%, rgba(255,255,255,.2) 0)` }} role="img" aria-label={`Avancement global ${overview.percent} %`}><span className="flex h-[calc(100%-10px)] w-[calc(100%-10px)] items-center justify-center rounded-full bg-[#1a2523] sm:h-[calc(100%-16px)] sm:w-[calc(100%-16px)]">{overview.percent} %</span></div>}>
+  return <div className="space-y-3 sm:space-y-5">
+    <ProjectHero photo={defaultProjectPhoto('construction')} title="Tableau de bord" titleId="dashboard-title" as="h1" row large aside={<div className="flex h-[62px] w-[62px] items-center justify-center rounded-full text-base font-bold tabular-nums sm:h-24 sm:w-24 sm:text-2xl" style={{ background: `conic-gradient(#f26b1d ${overview.percent}%, rgba(255,255,255,.2) 0)` }} role="img" aria-label={`Avancement global ${overview.percent} %`}><span className="flex h-[calc(100%-10px)] w-[calc(100%-10px)] items-center justify-center rounded-full bg-[#1a2523] sm:h-[calc(100%-16px)] sm:w-[calc(100%-16px)]">{overview.percent} %</span></div>}>
       <p className="line-clamp-2 sm:line-clamp-3">{overview.headline}</p>
     </ProjectHero>
     {failed > 0 && <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{failed} chantier{failed > 1 ? 's' : ''} sans synthèse pour le moment : {failed > 1 ? 'ils sont exclus' : 'il est exclu'} des totaux.</p>}
     <div className="grid grid-cols-4 gap-2 sm:gap-3" data-testid="dashboard-counters">
-      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-black/[0.06] bg-white px-1.5 py-3 text-center sm:p-4 sm:text-left">
-        <p className={`text-2xl font-bold tabular-nums sm:text-4xl ${tone}`}>{value}</p><p className="mt-0.5 text-[11px] leading-tight text-black/65 sm:text-sm">{label}</p>
+      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-[#e7ded2] bg-[#fbf8f4] px-2 py-[9px] text-center sm:p-4 sm:text-left">
+        <p className={`text-2xl font-bold leading-[1.1] tabular-nums sm:text-4xl ${tone}`}>{value}</p><p className="mt-0.5 text-[11.5px] leading-[1.2] text-black/65 sm:text-sm">{label}</p>
       </div>)}
     </div>
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-        <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
+    <div className="grid gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 sm:p-6">
           <h2 id="progress-title" className="text-xl font-bold text-ink">Avancement par chantier</h2>
           <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-xs font-semibold uppercase tracking-[0.1em] text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
-          <ul className="divide-y divide-black/[0.06]">{overview.rows.map(row => <li key={row.projectId}>
+          <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-[10px] bg-white px-3">
             <div className={rowGrid}>
               <div className="flex min-w-0 items-center gap-3">
                 <img src={defaultProjectPhoto(row.projectType)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-[34px] w-11 shrink-0 rounded-md object-cover" />
@@ -101,9 +101,9 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
           <p className="mt-3 border-l-2 border-black/10 pl-3 text-xs text-black/60">L’avancement global est pondéré par les montants des ouvrages : un lot cher pèse davantage qu’un petit lot.</p>
         </section>
         {/* Mobile : avancement, à faire, retards, puis dernières preuves (ordre de la maquette) ; PC : preuves sous l'avancement. */}
-        <div className="space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="space-y-3 sm:space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {aside}
-        <section aria-labelledby="delays-title" className="rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6" data-testid="dashboard-delays">
+        <section aria-labelledby="delays-title" className="rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 sm:p-6" data-testid="dashboard-delays">
           <h2 id="delays-title" className="text-xl font-bold text-ink">Retards et prochaines actions</h2>
           {delayItems.length === 0 ? <p className="mt-2 text-sm text-black/60">{overview.delayKnown ? 'Aucun report de date.' : 'Retards indisponibles pour le moment.'}</p> : <ul className="mt-2 divide-y divide-black/[0.06] text-sm">{delayItems.map(item => <li key={item.subjectKind + item.subjectId} className="py-2.5">
             <p className="font-bold text-ink">{item.project}{item.title ? ` — ${item.title}` : ''} <span className="text-xs font-semibold text-red-700">+{item.daysLate} j</span></p>
@@ -112,7 +112,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
           <p className="mt-3 text-xs text-black/55">Reports de date et leur cause ; informatif, sans effet contractuel ni financier.</p>
         </section>
         </div>
-        <section aria-labelledby="proofs-title" className="lg:col-start-1 lg:row-start-2 rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
+        <section aria-labelledby="proofs-title" className="lg:col-start-1 lg:row-start-2 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 sm:p-6">
           <h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2>
           {overview.proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-2 divide-y divide-black/[0.06]">{overview.proofs.map(proof => <li key={proof.document_id} className="flex items-center justify-between gap-3 py-2.5">
             <div className="min-w-0"><p className="truncate text-sm font-semibold text-ink">{proof.name}</p><p className="truncate text-xs text-black/60">{proof.projectTitle}{proof.lotTitle ? ` · ${proof.lotTitle}` : ''} · {day(proof.created_at)}</p></div>

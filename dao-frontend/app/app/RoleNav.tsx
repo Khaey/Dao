@@ -264,11 +264,11 @@ export default function RoleNav() {
       className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
-    <div className="flex min-w-0 items-center gap-3 p-3">
+    <div className="hidden min-w-0 items-center gap-3 p-3 lg:flex">
       <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span>
       <span className="min-w-0 flex-1"><span className="sr-only">Connecté en tant que </span><span className={['block truncate text-xs', dark ? 'text-white/55' : 'text-black/45'].join(' ')}>{email}</span></span>
     </div>
-    <button type="button" onClick={() => void signOut()} className={['flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold', dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/55 hover:bg-red-50 hover:text-red-700'].join(' ')}><LogOut size={18} className="shrink-0" />Déconnexion</button>
+    <button type="button" onClick={() => void signOut()} className={['flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold', dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink'].join(' ')}><LogOut size={18} className="shrink-0" />Déconnexion</button>
   </div>;
 
   if (!ready) return <div className="h-10 w-10 animate-pulse rounded-xl bg-sand" aria-label="Chargement de la navigation" />;
@@ -281,7 +281,7 @@ export default function RoleNav() {
       </div>
     </header> : <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
       {/* Maquette validée : « D.A.O. » et le nom de l'écran, rien d'autre ; menu, notifications et compte sont dans « Plus ». */}
-      <div className="flex h-14 items-center justify-between gap-3 px-4">
+      <div className="flex h-[50px] items-center justify-between gap-3 px-4">
         <Link href={homeHref} className="text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
         <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
       </div>
