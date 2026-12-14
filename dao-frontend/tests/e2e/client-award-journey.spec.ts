@@ -79,8 +79,10 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await page.goto('/app');
   // #477: a published chantier is never shown as an empty space; one « Nouveau chantier »; the real next action.
   await expect(page.getByText('Votre espace est prêt')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Nouveau chantier' })).toHaveCount(1);
   const todo = page.getByRole('region', { name: 'À faire maintenant' });
+  await expect(todo).toBeVisible();
+  // Un seul « Nouveau chantier » sur l'écran historique ; aucun sur l'écran « Aujourd’hui » (il est dans Mes chantiers).
+  expect(await page.getByRole('link', { name: 'Nouveau chantier' }).count()).toBeLessThanOrEqual(1);
   const more = todo.getByRole('button', { name: /^Afficher tout \(\d+\)$/ });
   if (await more.count()) await more.click();
   const action = todo.getByRole('listitem').filter({ hasText: project.title });

@@ -143,8 +143,8 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="todo-title" className="text-xl font-bold text-ink">À faire maintenant</h2>{offerSignals.failed && <p role="status" className="text-xs text-red-700">Offres momentanément indisponibles : certaines actions peuvent manquer.</p>}</div>
       {!offersReady ? <div aria-busy="true" className="mt-4 h-20 animate-pulse rounded-xl bg-black/[0.04]"><span className="sr-only">Chargement des actions…</span></div>
         : actionTodos.length === 0 ? <p className="mt-3 text-sm text-black/60">{waitingTodos.length ? 'Rien à faire de votre côté pour le moment.' : 'Rien à faire pour le moment.'} Vous serez prévenu dès qu’une offre arrive ou qu’une décision est prise.</p>
-        : <ul className="mt-2 divide-y divide-black/[0.06]">{shownTodos.map(item => <li key={item.key} className="flex items-center justify-between gap-3 py-2.5">
-          <div className="min-w-0 flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="break-words text-sm text-black/60">{item.detail}</p></div>
+        : <ul className="mt-2 divide-y divide-black/[0.06]">{shownTodos.map(item => <li key={item.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5">
+          <div className="min-w-[11rem] flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="break-words text-sm text-black/60">{item.detail}</p></div>
           <Link href={item.href} className={rowLink}>{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
         </li>)}</ul>}
       {offersReady && actionTodos.length > 3 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline">{showAll ? 'Réduire' : `Afficher tout (${actionTodos.length})`}</button>}
@@ -153,7 +153,7 @@ export default function Dashboard() {
   // Les états d'attente sont de l'information, pas des actions : repliés à part, jamais comptés dans « actions vous attendent ».
   const waitingSection = offersReady && waitingTodos.length > 0 ? (
     <section aria-label="En attente d’un autre acteur" className={cardClass}>
-      <details>
+      <details open={actionTodos.length === 0}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-bold text-ink [&::-webkit-details-marker]:hidden"><span>En attente d’un autre acteur <span className="text-black/50">· {waitingTodos.length}</span></span><ChevronRight aria-hidden="true" size={18} className="text-black/40" /></summary>
         <ul className="mt-2 divide-y divide-black/[0.06]">{waitingTodos.map(item => <li key={item.key} className="flex items-center justify-between gap-3 py-2.5">
           <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{item.title}</h3><p className="break-words text-xs text-black/60">{item.detail}</p></div>

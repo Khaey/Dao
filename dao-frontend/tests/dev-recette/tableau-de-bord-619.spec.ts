@@ -13,7 +13,7 @@ test("Client A : tableau de bord, synthèse agrégée ou écran historique, sans
   // L'écran historique reste présent dans les deux cas (colonne latérale ou pleine largeur).
   await expect(page.getByRole("heading", { name: "À faire maintenant" })).toBeVisible({ timeout: 20_000 });
   if (await counters.count()) {
-    await expect(page.getByRole("heading", { name: /^Aujourd’hui/, level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Tableau de bord/, level: 1 })).toBeVisible();
     await expect(page.getByTestId("project-hero")).toBeVisible();
     // Plus de gros boutons : les actions sont des liens discrets, la liste « Mes chantiers » et « Nouveau chantier » ne sont plus ici.
     await expect(page.getByRole("link", { name: "Nouveau chantier" })).toHaveCount(0);
