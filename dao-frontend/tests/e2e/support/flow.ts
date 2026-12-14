@@ -102,7 +102,7 @@ export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Déci
   const bar = page.getByTestId('mobile-tab-bar');
   const barLabel = label === 'Aujourd’hui' ? 'Synthèse' : label;
   if (['Aujourd’hui', 'Décisions', 'Travaux', 'Planning'].includes(label)) {
-    await bar.getByRole('link', { name: new RegExp(`^${barLabel}`) }).click();
+    await bar.getByRole('link', { name: new RegExp(`^(\\d+|—)?${barLabel}`) }).click();
     return;
   }
   await bar.getByRole('button', { name: /^Plus/ }).click();
