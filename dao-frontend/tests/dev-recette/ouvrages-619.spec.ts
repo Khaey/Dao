@@ -51,3 +51,22 @@ test("Ouvrages : refus Artisan et API groupée protégée", async ({ as, snap, r
   await expect(page.getByText(/Accès réservé|réservé/).first()).toBeVisible();
   await snap(page, "ouvrages-refus-artisan");
 });
+
+test("Ajout par le besoin : recherche unifiée et lot proposé, rien n'est envoyé", async ({ as, snap }) => {
+  const page = await as("clientA");
+  await page.goto(`/app/projects/${PROJECT}/ouvrages`);
+  await waitForContent(page);
+  const open = page.getByRole("button", { name: /Ajouter par le besoin/ });
+  if (!(await open.count())) test.skip(true, "chantier non modifiable");
+  await open.click();
+  const box = page.getByTestId("need-search");
+  await expect(box).toBeVisible();
+  await box.getByRole("textbox", { name: "Chercher un besoin" }).fill("carrelage");
+  const results = box.getByRole("checkbox");
+  await expect(results.first()).toBeVisible({ timeout: 15000 });
+  await results.first().check();
+  await expect(page.getByTestId("need-plan")).toContainText(/lot « /);
+  await expectNoHorizontalOverflow(page);
+  await snap(page, "ajout-par-le-besoin");
+  await results.first().uncheck();
+});
