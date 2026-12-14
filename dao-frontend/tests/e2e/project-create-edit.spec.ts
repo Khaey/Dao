@@ -6,7 +6,7 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
 
   await login(page, e2eClient!);
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: /Bonjour/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Bonjour/ }).or(page.getByRole('heading', { name: 'Tableau de bord', level: 1 }))).toBeVisible();
   let mainLotPosts = 0;
   page.on('request', request => {
     const requestUrl = new URL(request.url());

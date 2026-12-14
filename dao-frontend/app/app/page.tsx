@@ -133,29 +133,42 @@ export default function Dashboard() {
     <ReviewInvitation />
   </section>;
 
-  const awardedRows = offersReady ? rows.filter(row => awardedLots(row) > 0).map(row => ({ id: row.id, title: row.title || typeLabels[row.project_type] || 'Chantier' })) : [];
+  const awardedRows = offersReady ? rows.filter(row => awardedLots(row) > 0).map(row => ({ id: row.id, title: row.title || typeLabels[row.project_type] || 'Chantier', projectType: row.project_type })) : [];
+  const cardClass = 'rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6';
+  const rowLink = 'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
+  const shownTodos = showAll ? actionTodos : actionTodos.slice(0, 3);
+  // Maquette validée : liens discrets (« Action → »), jamais de gros boutons ; trois actions puis « Afficher tout ».
   const todoSection = (
-    <section aria-labelledby="todo-title" className="rounded-2xl border border-teal/20 bg-white p-4 sm:p-6">
+    <section aria-labelledby="todo-title" className={cardClass}>
       <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="todo-title" className="text-xl font-bold text-ink">À faire maintenant</h2>{offerSignals.failed && <p role="status" className="text-xs text-red-700">Offres momentanément indisponibles : certaines actions peuvent manquer.</p>}</div>
       {!offersReady ? <div aria-busy="true" className="mt-4 h-20 animate-pulse rounded-xl bg-black/[0.04]"><span className="sr-only">Chargement des actions…</span></div>
-        : actionTodos.length === 0 ? <p className="mt-3 rounded-xl bg-sand/70 px-4 py-3 text-sm text-black/65">{waitingTodos.length ? 'Rien à faire de votre côté pour le moment.' : 'Rien à faire pour le moment.'} Vous serez prévenu dès qu’une offre arrive ou qu’une décision est prise.</p>
-        : <ul className="mt-4 space-y-3">{(showAll ? actionTodos : actionTodos.slice(0, 5)).map(item => <li key={item.key} className="flex flex-col gap-3 rounded-xl bg-clay/[0.07] p-4 sm:flex-row sm:items-center">
-          <span aria-hidden="true" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-clay sm:flex"><Inbox size={19} /></span>
-          <div className="min-w-0 flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="mt-0.5 break-words text-sm text-black/60">{item.detail}</p></div>
-          <Link href={item.href} className={`${primaryAction} w-full shrink-0 sm:w-auto`}>{item.cta}<ArrowRight aria-hidden="true" size={16} /></Link>
+        : actionTodos.length === 0 ? <p className="mt-3 text-sm text-black/60">{waitingTodos.length ? 'Rien à faire de votre côté pour le moment.' : 'Rien à faire pour le moment.'} Vous serez prévenu dès qu’une offre arrive ou qu’une décision est prise.</p>
+        : <ul className="mt-2 divide-y divide-black/[0.06]">{shownTodos.map(item => <li key={item.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5">
+          <div className="min-w-[11rem] flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="break-words text-sm text-black/60">{item.detail}</p></div>
+          <Link href={item.href} className={rowLink}>{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
         </li>)}</ul>}
-      {offersReady && actionTodos.length > 5 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="mt-3 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline">{showAll ? 'Afficher moins' : `Afficher les ${actionTodos.length - 5} autres`}</button>}
-      {/* Waiting states are information, not actions: listed apart, never counted in « actions vous attendent ». */}
-      {offersReady && waitingTodos.length > 0 && <div className="mt-5 border-t border-black/[0.06] pt-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/60">En attente d’un autre acteur · {waitingTodos.length}</p>
-        <ul className="mt-2 divide-y divide-black/5">{waitingTodos.map(item => <li key={item.key} className="flex items-center gap-3 py-2.5">
-          <Hourglass aria-hidden="true" size={16} className="shrink-0 text-ink/45" />
-          <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{item.title}</h3><p className="break-words text-xs text-black/55">{item.detail}</p></div>
-          <Link href={item.href} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-teal hover:underline">{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
-        </li>)}</ul>
-      </div>}
+      {offersReady && actionTodos.length > 3 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline">{showAll ? 'Réduire' : `Afficher tout (${actionTodos.length})`}</button>}
     </section>
   );
+  // Les états d'attente sont de l'information, pas des actions : repliés à part, jamais comptés dans « actions vous attendent ».
+  const waitingSection = offersReady && waitingTodos.length > 0 ? (
+    <section aria-label="En attente d’un autre acteur" className={cardClass}>
+      <details open={actionTodos.length === 0}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-bold text-ink [&::-webkit-details-marker]:hidden"><span>En attente d’un autre acteur <span className="text-black/50">· {waitingTodos.length}</span></span><ChevronRight aria-hidden="true" size={18} className="text-black/40" /></summary>
+        <ul className="mt-2 divide-y divide-black/[0.06]">{waitingTodos.map(item => <li key={item.key} className="flex items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{item.title}</h3><p className="break-words text-xs text-black/60">{item.detail}</p></div>
+          <Link href={item.href} className={rowLink}>{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
+        </li>)}</ul>
+      </details>
+    </section>
+  ) : null;
+  const todoBlocks = <>{todoSection}{waitingSection}</>;
+
+  // Maquette validée : le tableau de bord d'un Client qui suit des lots attribués est l'écran « Aujourd'hui » seul
+  // (bandeau, 4 compteurs, avancement par chantier, à faire, retards). La liste « Mes chantiers » est dans le menu
+  // (recherche, filtre par statut et « Nouveau chantier » y sont conservés) ; « Professionnels » et « Messages » aussi.
+  if (!offersReady) return <div className="space-y-5" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-40 animate-pulse rounded-panel bg-black/[0.06]" /><div className="grid grid-cols-4 gap-2"><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /></div></div>;
+  if (awardedRows.length > 0) return <section className="space-y-7"><DashboardOverview projects={awardedRows} aside={todoBlocks} /><ReviewInvitation /></section>;
 
   return <section className="space-y-7">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -167,7 +180,7 @@ export default function Dashboard() {
       {newProject}
     </div>
 
-    {awardedRows.length > 0 ? <DashboardOverview projects={awardedRows} aside={todoSection} /> : todoSection}
+    {todoBlocks}
 
     <ReviewInvitation />
 

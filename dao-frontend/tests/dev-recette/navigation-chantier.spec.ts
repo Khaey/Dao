@@ -8,9 +8,21 @@ test("Client A : pastilles d'état de Mes chantiers filtrent la liste", async ({
   const page = await as("clientA");
   await page.goto("/app");
   await waitForContent(page);
+  // Maquette validée : avec des lots attribués, le tableau de bord n'a plus de liste « Mes chantiers » ; recherche,
+  // filtre par statut et « Nouveau chantier » vivent sur la page Mes chantiers (menu).
+  const list = page.getByRole("list", { name: "État de mes chantiers" });
+  await expect(list.or(page.getByTestId("dashboard-counters"))).toBeVisible({ timeout: 20_000 });
+  if ((await list.count()) === 0) {
+    await page.goto("/app/projects");
+    await waitForContent(page);
+    await expect(page.getByLabel("Rechercher un projet")).toBeVisible();
+    await expect(page.getByLabel("Filtrer par statut")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Nouveau chantier" }).first()).toBeVisible();
+    await snap(page, "mes-chantiers-filtres");
+    return;
+  }
   const cards = page.locator('a[href^="/app/projects/"]:not([href="/app/projects/new"])');
   await expect(cards.first()).toBeVisible();
-  const list = page.getByRole("list", { name: "État de mes chantiers" });
   const count = await list.getByRole("button").count();
   let tested = false;
   for (let i = 0; i < count; i++) {

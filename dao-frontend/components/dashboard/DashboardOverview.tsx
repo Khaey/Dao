@@ -5,17 +5,22 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
-import { Card, SectionHeading, StatusBadge } from '../ui';
+import { Card } from '../ui';
+import ProjectHero from '../project-tabs/ProjectHero';
 import { DELAY_CAUSE_LABELS, type DelaysSnapshot } from '../execution-native/ScheduleDelays';
 import { aggregateDashboard, type DashboardInput } from '../../../dao-backend/src/project-journey/dashboard';
-import type { ProjectToday } from '../../../dao-backend/src/project-journey/today';
+import { todayProofLabel, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
+import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
 
-export type DashboardProject = { id: string; title: string };
-type Loaded = { id: string; title: string; today: ProjectToday | null; delays: DelaysSnapshot | null };
+export type DashboardProject = { id: string; title: string; projectType?: string };
+type Loaded = { id: string; title: string; projectType?: string; today: ProjectToday | null; delays: DelaysSnapshot | null };
+const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
+const proofTone: Record<string, string> = { 'Justificatif joint': 'bg-emerald-700 text-white', 'Déclaré': 'bg-sand text-ink/75', 'Non démarré': 'bg-sand text-ink/75' };
 const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 
 export default function DashboardOverview({ projects, aside }: { projects: DashboardProject[]; aside: ReactNode }) {
   const [loaded, setLoaded] = useState<Loaded[] | null>(null);
+  const [openIds, setOpenIds] = useState<Set<string> | null>(null);
   const key = projects.map(p => p.id).join(',');
   useEffect(() => {
     let live = true;
@@ -26,7 +31,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
         supabase.rpc('project_today_v1', { p_project_id: project.id }),
         supabase.rpc('schedule_delays_v1', { p_project_id: project.id }),
       ]);
-      return { id: project.id, title: project.title, today: today.error ? null : today.data as ProjectToday, delays: delays.error ? null : delays.data as DelaysSnapshot } satisfies Loaded;
+      return { id: project.id, title: project.title, projectType: project.projectType, today: today.error ? null : today.data as ProjectToday, delays: delays.error ? null : delays.data as DelaysSnapshot } satisfies Loaded;
     })).then(result => { if (live) setLoaded(result); });
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,7 +39,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
   const overview = useMemo(() => {
     if (!loaded) return null;
     const inputs: DashboardInput[] = loaded.filter(item => item.today).map(item => ({
-      projectId: item.id, title: item.title, today: item.today as ProjectToday,
+      projectId: item.id, title: item.title, projectType: item.projectType, today: item.today as ProjectToday,
       maxDelayDays: item.delays ? Math.max(0, ...item.delays.items.map(d => d.daysLate)) : null,
     }));
     return aggregateDashboard(inputs);
@@ -45,64 +50,75 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
   if (!overview) return <div className="space-y-5" aria-busy="true"><p role="status" className="sr-only">Chargement de la synthèse des chantiers…</p><div className="h-40 animate-pulse rounded-panel bg-black/[0.06]" /><div className="grid grid-cols-4 gap-2"><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /></div>{aside}</div>;
   if (overview.projects === 0) return <div className="space-y-5">{failed > 0 && <Card role="alert" className="text-sm text-red-700">La synthèse des chantiers est indisponible pour le moment.</Card>}{aside}</div>;
 
-  const delayLabel = overview.maxDelayDays === null ? '—' : overview.maxDelayDays > 0 ? `+${overview.maxDelayDays} j` : '0 j';
+  // Retard maximal : « — » tant qu'aucun report de date n'est enregistré ou lu (jamais « 0 j »), « +N j » sinon.
+  const delayLabel = overview.maxDelayDays && overview.maxDelayDays > 0 ? `+${overview.maxDelayDays} j` : '—';
   const tiles: [string | number, string, string][] = [
     [overview.lotsRunning, overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours', 'text-vif'],
     [overview.lotsDone, overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé', 'text-vif'],
     [delayLabel, 'retard maximal', overview.maxDelayDays ? 'text-red-700' : 'text-vif'],
     [overview.decisions, overview.decisions > 1 ? 'décisions en attente' : 'décision en attente', 'text-vif'],
   ];
+  const firstId = overview.rows[0]?.projectId;
+  const isOpen = (id: string) => openIds ? openIds.has(id) : id === firstId && typeof window !== 'undefined' && window.innerWidth > 700;
+  const toggle = (id: string) => setOpenIds(() => { const next = new Set(openIds ?? (firstId && window.innerWidth > 700 ? [firstId] : [])); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const proofBadge = (label: string | null) => { const text = label ?? 'Non démarré'; return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${proofTone[text]}`}>{text}</span>; };
+  const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
+  const rowGrid = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3rem_minmax(0,1.1fr)] md:gap-x-4';
   return <div className="space-y-5">
-    <section aria-label="Synthèse des chantiers" className="flex items-center justify-between gap-4 rounded-panel bg-ink p-5 text-white sm:gap-5 sm:p-8">
-      <div className="min-w-0">
-        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Tableau de bord<span className="text-vif">.</span></h2>
-        <p className="mt-2 line-clamp-3 max-w-xl text-sm text-white/80 sm:text-base">{overview.headline}</p>
-      </div>
-      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-4 border-vif text-base font-bold tabular-nums sm:h-24 sm:w-24 sm:text-2xl" role="img" aria-label={`Avancement global ${overview.percent} %`}>{overview.percent} %</div>
-    </section>
+    <ProjectHero photo={defaultProjectPhoto('construction')} title="Tableau de bord" titleId="dashboard-title" as="h1" row large aside={<div className="flex h-16 w-16 items-center justify-center rounded-full text-base font-bold tabular-nums sm:h-24 sm:w-24 sm:text-2xl" style={{ background: `conic-gradient(#f26b1d ${overview.percent}%, rgba(255,255,255,.2) 0)` }} role="img" aria-label={`Avancement global ${overview.percent} %`}><span className="flex h-[calc(100%-10px)] w-[calc(100%-10px)] items-center justify-center rounded-full bg-[#1a2523] sm:h-[calc(100%-16px)] sm:w-[calc(100%-16px)]">{overview.percent} %</span></div>}>
+      <p className="line-clamp-2 sm:line-clamp-3">{overview.headline}</p>
+    </ProjectHero>
     {failed > 0 && <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{failed} chantier{failed > 1 ? 's' : ''} sans synthèse pour le moment : {failed > 1 ? 'ils sont exclus' : 'il est exclu'} des totaux.</p>}
     <div className="grid grid-cols-4 gap-2 sm:gap-3" data-testid="dashboard-counters">
-      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-2xl border border-black/[0.06] bg-white px-1.5 py-3 text-center sm:p-4 sm:text-left">
-        <p className={`text-xl font-bold tabular-nums sm:text-3xl ${tone}`}>{value}</p><p className="mt-0.5 text-[11px] leading-tight text-black/65 sm:text-sm">{label}</p>
+      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-black/[0.06] bg-white px-1.5 py-3 text-center sm:p-4 sm:text-left">
+        <p className={`text-2xl font-bold tabular-nums sm:text-4xl ${tone}`}>{value}</p><p className="mt-0.5 text-[11px] leading-tight text-black/65 sm:text-sm">{label}</p>
       </div>)}
     </div>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-      <div className="space-y-5">
-        <Card className="space-y-4">
-          <SectionHeading title="Avancement par chantier" />
-          <ul className="divide-y divide-black/[0.06]">{overview.rows.map(row => <li key={row.projectId} className="py-3">
-            <Link href={`/app/projects/${row.projectId}`} className="group block">
-              <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 truncate font-semibold text-ink group-hover:text-teal">{row.title}</p>
-                <p className="shrink-0 text-sm font-bold tabular-nums text-ink">{row.percent} %</p>
+        <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
+          <h2 id="progress-title" className="text-xl font-bold text-ink">Avancement par chantier</h2>
+          <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-xs font-semibold uppercase tracking-[0.1em] text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
+          <ul className="divide-y divide-black/[0.06]">{overview.rows.map(row => <li key={row.projectId}>
+            <div className={rowGrid}>
+              <div className="flex min-w-0 items-center gap-3">
+                <span aria-hidden="true" className="h-[34px] w-11 shrink-0 rounded-md bg-cover bg-center" style={{ backgroundImage: `url(${defaultProjectPhoto(row.projectType)})` }} />
+                <div className="min-w-0">
+                  <Link href={`/app/projects/${row.projectId}`} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</Link>
+                  <p className="truncate text-xs text-black/60">{typeLabels[row.projectType ?? ''] ?? 'Chantier'} · <button type="button" aria-expanded={isOpen(row.projectId)} onClick={() => toggle(row.projectId)} className="font-semibold text-teal hover:underline">{row.lots.length} lot{row.lots.length > 1 ? 's' : ''} {isOpen(row.projectId) ? '▴' : '▾'}</button></p>
+                </div>
               </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/[0.07]" role="progressbar" aria-label={`Avancement ${row.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${row.percent}%` }} /></div>
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-black/60">
-                <span>{row.lots.length} lot{row.lots.length > 1 ? 's' : ''}</span>
-                {row.delayDays ? <span className="font-semibold text-red-700">+{row.delayDays} j</span> : null}
-                {row.decisions > 0 && <span>{row.decisions} décision{row.decisions > 1 ? 's' : ''}</span>}
-              </p>
-            </Link>
+              <p className="text-right text-sm font-bold tabular-nums text-ink md:order-3">{row.percent} %</p>
+              <div className="col-span-2 md:order-2 md:col-span-1"><Bar value={row.percent} label={`Avancement ${row.title}`} /></div>
+              <div className="col-span-2 flex flex-wrap items-center gap-2 md:order-4 md:col-span-1">{proofBadge(row.proof)}{row.delayDays ? <span className="text-xs font-semibold text-red-700">+{row.delayDays} j</span> : null}</div>
+            </div>
+            {isOpen(row.projectId) && <ul className="mb-3 ml-3 space-y-0 border-l-2 border-black/[0.06] pl-3 md:ml-14">{row.lots.map(lot => <li key={lot.award_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 text-sm md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3rem_minmax(0,1.1fr)] md:gap-x-4">
+              <div className="min-w-0"><p className="truncate font-semibold text-ink">{lot.title}</p><p className="truncate text-xs text-black/60">{lot.contractor_name}</p></div>
+              <p className="text-right font-bold tabular-nums text-ink md:order-3">{lot.percent} %</p>
+              <div className="col-span-2 md:order-2 md:col-span-1"><Bar value={lot.percent} label={`Avancement ${lot.title}`} /></div>
+              <div className="col-span-2 md:order-4 md:col-span-1">{proofBadge(todayProofLabel(lot))}</div>
+            </li>)}</ul>}
           </li>)}</ul>
-        </Card>
-        <Card className="space-y-3">
-          <SectionHeading title="Dernières preuves" />
-          {overview.proofs.length === 0 ? <p className="text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="divide-y divide-black/[0.06]">{overview.proofs.map(proof => <li key={proof.document_id} className="flex items-center justify-between gap-3 py-2.5">
-            <div className="min-w-0"><p className="truncate text-sm font-semibold text-ink">{proof.name}</p><p className="truncate text-xs text-black/60">{proof.projectTitle}{proof.lotTitle ? ` · ${proof.lotTitle}` : ''} · {day(proof.created_at)}</p></div>
-            <StatusBadge tone="success">{proof.level}</StatusBadge>
-          </li>)}</ul>}
-        </Card>
-      </div>
-      <div className="space-y-5">
+          <p className="mt-3 border-l-2 border-black/10 pl-3 text-xs text-black/60">L’avancement global est pondéré par les montants des ouvrages : un lot cher pèse davantage qu’un petit lot.</p>
+        </section>
+        {/* Mobile : avancement, à faire, retards, puis dernières preuves (ordre de la maquette) ; PC : preuves sous l'avancement. */}
+        <div className="space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {aside}
-        <Card className="space-y-3" data-testid="dashboard-delays">
-          <SectionHeading title="Retards" description="Reports de date et leur cause ; informatif, sans effet contractuel ni financier." />
-          {delayItems.length === 0 ? <p className="text-sm text-black/60">{overview.delayKnown ? 'Aucun report de date.' : 'Retards indisponibles pour le moment.'}</p> : <ul className="divide-y divide-black/[0.06] text-sm">{delayItems.map(item => <li key={item.subjectKind + item.subjectId} className="py-2.5">
-            <p className="font-semibold text-ink">{item.project}{item.title ? ` — ${item.title}` : ''} <span className="text-red-700">+{item.daysLate} j</span></p>
+        <section aria-labelledby="delays-title" className="rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6" data-testid="dashboard-delays">
+          <h2 id="delays-title" className="text-xl font-bold text-ink">Retards et prochaines actions</h2>
+          {delayItems.length === 0 ? <p className="mt-2 text-sm text-black/60">{overview.delayKnown ? 'Aucun report de date.' : 'Retards indisponibles pour le moment.'}</p> : <ul className="mt-2 divide-y divide-black/[0.06] text-sm">{delayItems.map(item => <li key={item.subjectKind + item.subjectId} className="py-2.5">
+            <p className="font-bold text-ink">{item.project}{item.title ? ` — ${item.title}` : ''} <span className="text-xs font-semibold text-red-700">+{item.daysLate} j</span></p>
             <p className="text-black/60">Cause : {item.cause ? <strong className="text-ink">{DELAY_CAUSE_LABELS[item.cause] ?? item.cause}</strong> : 'à renseigner'}</p>
           </li>)}</ul>}
-        </Card>
-      </div>
+          <p className="mt-3 text-xs text-black/55">Reports de date et leur cause ; informatif, sans effet contractuel ni financier.</p>
+        </section>
+        </div>
+        <section aria-labelledby="proofs-title" className="lg:col-start-1 lg:row-start-2 rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
+          <h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2>
+          {overview.proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-2 divide-y divide-black/[0.06]">{overview.proofs.map(proof => <li key={proof.document_id} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0"><p className="truncate text-sm font-semibold text-ink">{proof.name}</p><p className="truncate text-xs text-black/60">{proof.projectTitle}{proof.lotTitle ? ` · ${proof.lotTitle}` : ''} · {day(proof.created_at)}</p></div>
+            {proofBadge(proof.level)}
+          </li>)}</ul>}
+        </section>
     </div>
   </div>;
 }

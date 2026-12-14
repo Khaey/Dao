@@ -31,8 +31,11 @@ test('Artisan initiateur : client à confirmer, confirmation distincte du DAO et
   expect(members).toEqual(expect.arrayContaining([{ user_id: e2eClient!.id, participation_role: 'client' }, { user_id: e2eArtisan!.id, participation_role: 'contractor' }]));
   expect(members).toHaveLength(2);
   await page.goto('/app');
-  await expect(page.getByRole('link').filter({ hasText: project.title })).toBeVisible();
+  // Tableau de bord de la maquette : seuls les chantiers avec lots attribués y figurent ; les autres se trouvent dans Mes chantiers.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'Le tableau de bord client doit tenir dans la largeur de l’écran').toBe(0);
+  await page.goto('/app/projects');
+  await expect(page.getByRole('link').filter({ hasText: project.title }).first()).toBeVisible();
   await page.goto(`/app/projects/${project.projectId}`);
   await expect(page.getByRole('heading', { name: project.title, exact: true })).toBeVisible();
   await openProjectTab(page, 'Planning');
