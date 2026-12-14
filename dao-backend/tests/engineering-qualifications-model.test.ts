@@ -162,6 +162,24 @@ test('engineering qualifications remain private and require an explicit admin re
   assert.equal(secondDocument.familyId,first.familyId);
   assert.equal((await db.query<{revision_no:number}>('select revision_no from public.document_revisions where id=$1',[secondDocument.revisionId])).rows[0].revision_no,2);
   await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,1));
+  await db.query("update public.documents set status='approved' where id=$1",[secondDocument.documentId]);
+  await command(owner,'submit',{study_id:study},'study-submit-3');
+  await assert.rejects(command(client,'receive',{study_id:study},'study-receive-2'),{code:'22023'});
+  await as(client,()=>db.query(`select public.document_dossier_command_v1(
+    'reviewed',null,null,null,$1,null,null,null,null,null,null,null,'study-review-1')`,[secondDocument.revisionId]));
+  await command(client,'receive',{study_id:study},'study-receive-2');
+  assert.equal((await db.query<{status:string}>('select status from public.engineering_studies where id=$1',[study])).rows[0].status,'technically_received');
+  const member=(await db.query<{id:string}>("insert into public.project_members(project_id,user_id,participation_role) values($1,$2,'contractor') returning id",[project,outsider])).rows[0].id;
+  await db.query('update public.project_requests set contractor_member_id=$1 where id=$2',[member,lot]);
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[secondDocument.documentId])).rows.length,0));
+  await assert.rejects(as(outsider,()=>db.query('select public.engineering_study_transmit($1,$2,$3,$4)',
+    [study,secondDocument.revisionId,outsider,'study-transmit-1'])),{code:'42501'});
+  await as(client,()=>db.query('select public.engineering_study_transmit($1,$2,$3,$4)',
+    [study,secondDocument.revisionId,outsider,'study-transmit-1']));
+  await as(outsider,async()=>{
+    assert.equal((await db.query('select * from public.documents where id=$1',[secondDocument.documentId])).rows.length,1);
+    assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,0);
+  });
   await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[studyMandate]));
   await assert.rejects(documentCommand(owner,first.familyId,secondDocument.revisionId,'study-file-3'),{code:'42501'});
 });
