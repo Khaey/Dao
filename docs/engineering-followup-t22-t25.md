@@ -1,6 +1,6 @@
 # D.A.O. engineering follow-up — T22 to T25
 
-Status: implementation in progress on the DEV 7 branch. This document describes the branch contract; it is not evidence of a DEV deployment.
+Status: implementation merged in #783; DEV migration parity recorded in #788. Final DEV verification and T21 evidence are tracked in #664.
 
 ## T22 — notifications
 
@@ -40,3 +40,9 @@ The engineering qualification model test exercises notification creation and liv
 ## T25 — delivery conditions
 
 The implementation is deliverable only after the branch has passed the repository’s three required checks, its migrations are present in the DEV parity ledger, `deploy-dev` and authenticated smoke checks succeed on the exact merge SHA, and the relevant DEV recipes pass. No manual DEV schema mutation is part of this mission. The final issue update must record the exact SHA, CI run/check names, parity result, recipe evidence, and any T21 dependency still owned by CORD.
+
+## T21 — integration into the existing project surfaces
+
+The Client reads `engineering_followup_v1` from the existing project page. Aujourd’hui shows active mandates and pending studies; Travaux shows scoped studies and missions; Planning uses only recorded deadlines and visits; Décisions links existing C8 reserves to submitted findings; Preuves distinguishes approved documents from expert observations. Budget keeps the existing financial authority and explicitly separates technical observations from payment authorization.
+
+The public projection adds names for the project owner and links only approved documents readable by that owner. It does not create a new report, decision queue, price authority or storage. Source links open the existing Équipe or execution sections. The Client retains all commercial, legal and payment decisions. The projection is bounded; the UI signals truncation. DEV acceptance for the diaspora scenario is tracked in #664.
