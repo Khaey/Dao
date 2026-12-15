@@ -55,3 +55,23 @@ test("Périmètre : incidence prix informative, sans effet contractuel", async (
   await snap(client, "perimetre-incidence-prix");
   await expectNoHorizontalOverflow(client);
 });
+
+test("Rapport de situation hebdomadaire : budget et reports de la semaine", async ({ as, snap }) => {
+  const client = await as("clientA");
+  const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
+  await client.goto(`/app/projects/${projectId}/rapport`);
+  await waitForContent(client);
+  const report = client.getByTestId("weekly-report");
+  await expect(report).toBeVisible();
+  await expect(report.getByTestId("report-budget")).toBeVisible({ timeout: 20_000 });
+  await expect(report.getByTestId("report-delays")).toBeVisible();
+  await expect(report.getByRole("button", { name: /PDF/ })).toBeVisible();
+  await snap(client, "rapport-situation");
+  await expectNoHorizontalOverflow(client);
+});
+
+test("Lien de rapport invalide : message neutre, sans compte", async ({ page }) => {
+  await page.goto(`/rapport/${"0".repeat(64)}`);
+  await expect(page.getByTestId("shared-report-missing")).toContainText("invalide, expiré ou révoqué");
+  await expect(page.locator("main")).not.toContainText(/TND/);
+});

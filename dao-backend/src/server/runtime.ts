@@ -49,6 +49,7 @@ import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
+import { createProjectReportPublicHandler, createProjectReportShareHandler } from './projectReportShareHandler.js';
 import { createOceStatusHandler } from './oceStatusHandler.js';
 import { createHash } from 'node:crypto';
 import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
@@ -134,6 +135,16 @@ export function createScheduleDelaysApi(request:Request) {
 export function createProjectBudgetApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createProjectBudgetHandler(db as any,resolveActor);
+}
+
+/** #619 C8: shareable weekly report link management (JWT) and public read by token (anon RPC only). */
+export function createProjectReportShareApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createProjectReportShareHandler(db as any,resolveActor);
+}
+export function createProjectReportPublicApi() {
+  const publicDb = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+  return createProjectReportPublicHandler(publicDb as any);
 }
 
 export function createRfiApi(request: Request) {
