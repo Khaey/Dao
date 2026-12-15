@@ -9,7 +9,7 @@ import type { DelaysSnapshot } from '../execution-native/ScheduleDelays';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 const proofTone: Record<string, string> = { 'Justificatif joint': 'bg-emerald-700 text-white', 'Déclaré': 'bg-sand text-ink/75', 'Non démarré': 'bg-sand text-ink/75' };
-const card = 'rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
+const card = 'rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
 const badge = (text: string) => <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${proofTone[text] ?? proofTone['Déclaré']}`}>{text}</span>;
 const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
 const cols = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)]';
@@ -29,7 +29,7 @@ export default function TodaySynthesis({ data, delays, decisions, onOpenDecision
   ];
   return <div className="space-y-3 lg:space-y-[14px]" data-testid="today-synthesis">
     <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="today-counters">
-      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-[#e7ded2] bg-[#fbf8f4] px-2 py-[10px] text-center min-[701px]:px-[18px] min-[701px]:py-4 min-[701px]:text-left">
+      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-deck-line bg-deck-card px-2 py-[10px] text-center min-[701px]:px-[18px] min-[701px]:py-4 min-[701px]:text-left">
         <p className={`text-2xl font-bold leading-[1.1] tabular-nums lg:text-[42px] ${tone}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-black/65 min-[701px]:text-base min-[701px]:leading-normal">{label}</p>
       </div>)}
     </div>
@@ -70,7 +70,7 @@ export default function TodaySynthesis({ data, delays, decisions, onOpenDecision
       </div>
       <section aria-labelledby="proofs-title" className={`${card} lg:col-start-1 lg:row-start-2`}>
         <div className="flex items-baseline justify-between gap-3"><h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2><button type="button" onClick={onOpenProofs} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</button></div>
-        {data.latest_proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{data.latest_proofs.slice(0, 3).map((p, index) => <li key={p.document_id} className={`overflow-hidden rounded-[10px] border border-[#e7ded2] bg-white ${index === 2 ? 'hidden sm:block' : ''}`}>
+        {data.latest_proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{data.latest_proofs.slice(0, 3).map((p, index) => <li key={p.document_id} className={`overflow-hidden rounded-field border border-deck-line bg-white ${index === 2 ? 'hidden sm:block' : ''}`}>
           <ProofThumb documentId={p.document_id} mime={p.mime_type} name={p.name} />
           <div className="p-2.5 text-sm"><p className="truncate font-bold text-ink" title={p.name}>{p.name}</p><p className="truncate text-xs text-black/60">{lotNames.get(p.award_item_id) ?? 'Lot attribué'}{contractorOf.get(p.award_item_id) ? ` · ${contractorOf.get(p.award_item_id)}` : ''} · {day(p.created_at)}</p><span className="mt-1.5 inline-block">{badge('Justificatif joint')}</span></div>
         </li>)}</ul>}

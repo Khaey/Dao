@@ -28,7 +28,7 @@ export function HeroStages() {
         <img src={stage.image} alt={stage.alt} className="absolute inset-0 h-full w-full object-cover" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0f262714] via-transparent via-35% to-[#0a1a1b40]" />
         <p className="absolute left-4 top-4 z-10 flex items-center gap-2 rounded-lg bg-[#fffdf9ea] px-3 py-2 text-xs font-semibold"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />{stage.caption}</p>
-        <div key={current} aria-live="polite" className="absolute bottom-4 left-4 z-10 w-[min(340px,calc(100%-2rem))] rounded-xl bg-[#fbf8f4] p-4 text-ink shadow-[0_14px_40px_rgba(21,43,41,.25)]">
+        <div key={current} aria-live="polite" className="absolute bottom-4 left-4 z-10 w-[min(340px,calc(100%-2rem))] rounded-xl bg-deck-card p-4 text-ink shadow-[0_14px_40px_rgba(21,43,41,.25)]">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-ink/60"><span>D.A.O. · {stage.label}</span><span className="rounded-full bg-[#f1e7d9] px-2.5 py-1 text-[10px] normal-case tracking-normal">Démonstration</span></div>
           <p className="mt-2.5 text-lg font-semibold">{stage.title}</p>
           <p className="mb-2 text-xs text-ink/60">{stage.desc}</p>

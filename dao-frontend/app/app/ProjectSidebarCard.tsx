@@ -27,7 +27,7 @@ export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
     return () => { active = false; };
   }, [id]);
   if (!id) return null;
-  return <div data-testid="sidebar-project-card" className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-[#e7ded2] bg-white">
+  return <div data-testid="sidebar-project-card" className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-deck-line bg-white">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src={defaultProjectPhoto(type)} alt="" className="h-[110px] w-full object-cover" />
     <div className="space-y-2 p-3">

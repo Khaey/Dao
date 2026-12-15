@@ -71,15 +71,15 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
     </ProjectHero>
     {failed > 0 && <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{failed} chantier{failed > 1 ? 's' : ''} sans synthèse pour le moment : {failed > 1 ? 'ils sont exclus' : 'il est exclu'} des totaux.</p>}
     <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="dashboard-counters">
-      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-[#e7ded2] bg-[#fbf8f4] px-2 py-[10px] text-center min-[701px]:px-[18px] min-[701px]:py-4 min-[701px]:text-left">
+      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-deck-line bg-deck-card px-2 py-[10px] text-center min-[701px]:px-[18px] min-[701px]:py-4 min-[701px]:text-left">
         <p className={`text-2xl font-bold leading-[1.1] tabular-nums lg:text-[42px] ${tone}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-black/65 min-[701px]:text-base min-[701px]:leading-normal">{label}</p>
       </div>)}
     </div>
     <div className="grid gap-3 lg:gap-[14px] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
-        <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
+        <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
           <h2 id="progress-title" className="text-xl font-bold text-ink">Avancement par chantier</h2>
           <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
-          <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-[10px] bg-white px-3">
+          <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-field bg-white px-3">
             <div className={rowGrid}>
               <div className="flex min-w-0 items-center gap-3">
                 <img src={defaultProjectPhoto(row.projectType)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-[34px] w-11 shrink-0 rounded-md object-cover" />
@@ -104,7 +104,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
         {/* Mobile : avancement, à faire, retards, puis dernières preuves (ordre de la maquette) ; PC : preuves sous l'avancement. */}
         <div className="space-y-3 lg:space-y-[14px] lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {aside}
-        <section aria-labelledby="delays-title" className="rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]" data-testid="dashboard-delays">
+        <section aria-labelledby="delays-title" className="rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]" data-testid="dashboard-delays">
           <h2 id="delays-title" className="text-xl font-bold text-ink">Retards et prochaines actions</h2>
           {delayItems.length === 0 ? <p className="mt-2 text-sm text-black/60">{overview.delayKnown ? 'Aucun report de date.' : 'Retards indisponibles pour le moment.'}</p> : <ul className="mt-2 divide-y divide-black/[0.06] text-sm">{delayItems.map(item => <li key={item.subjectKind + item.subjectId} className="py-2.5">
             <p className="font-bold text-ink">{item.project}{item.title ? ` — ${item.title}` : ''} <span className="text-xs font-semibold text-red-700">+{item.daysLate} j</span></p>
@@ -113,9 +113,9 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
           <p className="mt-3 text-xs text-black/55">Reports de date et leur cause ; informatif, sans effet contractuel ni financier.</p>
         </section>
         </div>
-        <section aria-labelledby="proofs-title" className="lg:col-start-1 lg:row-start-2 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
+        <section aria-labelledby="proofs-title" className="lg:col-start-1 lg:row-start-2 rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
           <div className="flex items-baseline justify-between gap-3"><h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2>{overview.proofs.length > 0 && <Link href={`/app/projects/${overview.proofs[0].projectId}?tab=proofs`} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</Link>}</div>
-          {overview.proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{overview.proofs.slice(0, 3).map((proof, index) => <li key={proof.document_id} className={`overflow-hidden rounded-[10px] border border-[#e7ded2] bg-white ${index === 2 ? 'hidden sm:block' : ''}`}>
+          {overview.proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{overview.proofs.slice(0, 3).map((proof, index) => <li key={proof.document_id} className={`overflow-hidden rounded-field border border-deck-line bg-white ${index === 2 ? 'hidden sm:block' : ''}`}>
             <ProofThumb documentId={proof.document_id} mime={proof.mime_type} name={proof.name} />
             <div className="p-2.5 text-sm"><p className="truncate font-bold text-ink">{proof.name}</p><p className="truncate text-xs text-black/60">{proof.projectTitle}{proof.lotTitle ? ` · ${proof.lotTitle}` : ''} · {day(proof.created_at)}</p><span className="mt-1.5 inline-block">{proofBadge(proof.level)}</span></div>
           </li>)}</ul>}

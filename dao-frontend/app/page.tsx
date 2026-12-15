@@ -73,7 +73,7 @@ export default function Home() {
           </ol>
         </section>
 
-        <section id="distance" aria-labelledby="titre-distance" className="grid scroll-mt-24 items-center gap-6 rounded-[14px] bg-ink p-5 text-[#fffdf9] sm:p-8 md:grid-cols-2 md:gap-12 md:p-10">
+        <section id="distance" aria-labelledby="titre-distance" className="grid scroll-mt-24 items-center gap-6 rounded-tile bg-ink p-5 text-[#fffdf9] sm:p-8 md:grid-cols-2 md:gap-12 md:p-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/simulateur/terrasse.webp" alt="Villa avec terrasse et piscine, illustration" loading="lazy" className="h-56 w-full rounded-xl object-cover md:order-2 md:h-[365px]" />
           <div>

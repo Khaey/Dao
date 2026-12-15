@@ -12,7 +12,7 @@ import type { ProjectDetailContext } from './context';
 import PlanningGantt, { dayMonth } from './PlanningGantt';
 import SummaryTile from './SummaryTile';
 
-const card = 'rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
+const card = 'rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
 const link = 'whitespace-nowrap text-sm font-bold text-teal hover:underline';
 
 function Fold({ id, title, hint, open, onToggle, children }: { id: string; title: string; hint: string; open: boolean; onToggle: (open: boolean) => void; children: ReactNode }) {
@@ -72,7 +72,7 @@ export default function PlanningTab({ ctx }: { ctx: ProjectDetailContext }) {
     <PlanningOverview id={id} publishedLike={publishedLike} rows={rows} planError={planError} maxDelay={delays ? Math.max(0, ...delays.items.map(item => item.daysLate)) : null} today={today} />
     <section aria-labelledby="planning-journal-title" className={card}>
       <h2 id="planning-journal-title" className="text-[19px] font-bold text-ink">Carnet de chantier</h2>
-      <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#e7ded2] pt-2.5"><p className="text-sm text-[#6b6f6e]">Interventions, avancement déclaré et observations sont rangés dans Preuves.</p><button type="button" className={`${link} inline-flex items-center gap-1.5`} onClick={() => selectTab('proofs')}><Camera size={15} aria-hidden="true" />Ouvrir →</button></div>
+      <div className="mt-2 flex items-center justify-between gap-3 border-t border-deck-line pt-2.5"><p className="text-sm text-[#6b6f6e]">Interventions, avancement déclaré et observations sont rangés dans Preuves.</p><button type="button" className={`${link} inline-flex items-center gap-1.5`} onClick={() => selectTab('proofs')}><Camera size={15} aria-hidden="true" />Ouvrir →</button></div>
     </section>
 
     {publishedLike && <Fold id="planning-delays" title="Retards et leurs causes" hint="Cause de chaque report de date, sans effet contractuel" open={delaysOpen} onToggle={setDelaysOpen}><ScheduleDelays projectId={id} /></Fold>}
