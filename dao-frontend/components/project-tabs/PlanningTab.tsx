@@ -16,7 +16,7 @@ const card = 'rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701p
 const link = 'whitespace-nowrap text-sm font-bold text-teal hover:underline';
 
 function Fold({ id, title, hint, open, onToggle, children }: { id: string; title: string; hint: string; open: boolean; onToggle: (open: boolean) => void; children: ReactNode }) {
-  return <details id={id} open={open} onToggle={event => onToggle((event.currentTarget as HTMLDetailsElement).open)} className={`group ${card} py-0 min-[701px]:py-0`}>
+  return <details id={id} open={open} onToggle={event => onToggle((event.currentTarget as HTMLDetailsElement).open)} className="group border-b border-deck-line px-1">
     <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold text-ink [&::-webkit-details-marker]:hidden"><span>{title}<span className="ml-2 hidden text-sm font-medium text-[#6b6f6e] sm:inline">{hint}</span></span><ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink/50 transition group-open:rotate-180" /></summary>
     <div className="space-y-3 pb-4">{children}</div>
   </details>;
