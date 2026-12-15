@@ -31,9 +31,9 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
   return <>
     <div className="grid grid-cols-2 gap-2 min-[701px]:gap-[14px] min-[1001px]:grid-cols-4" data-testid="planning-tiles">
       <SummaryTile icon={<CalendarDays size={20} />} value={loading ? '…' : String(dated.length)} label={dated.length === 1 ? 'lot planifié' : 'lots planifiés'} />
-      <SummaryTile icon={<AlertTriangle size={20} />} value={maxDelay === null ? '—' : maxDelay > 0 ? `+${maxDelay} j` : '0 j'} label="retard maximal" />
-      <SummaryTile icon={<Clock size={20} />} value={next ? dayMonth(next.bar!.start) : '—'} label="prochain démarrage" hint={next?.title} />
-      <SummaryTile icon={<CheckSquare size={20} />} value={loading ? '…' : String(done)} label={done === 1 ? 'lot terminé' : 'lots terminés'} />
+      <SummaryTile icon={<AlertTriangle size={20} />} value={maxDelay === null ? '—' : maxDelay > 0 ? `+${maxDelay} j` : '0 j'} label="retard maximal" band="ink" />
+      <SummaryTile icon={<Clock size={20} />} value={next ? dayMonth(next.bar!.start) : '—'} label="prochain démarrage" hint={next?.title} band="amber" />
+      <SummaryTile icon={<CheckSquare size={20} />} value={loading ? '…' : String(done)} label={done === 1 ? 'lot terminé' : 'lots terminés'} band="green" />
     </div>
     <section aria-labelledby="planning-lots-title" className={card}>
       <h2 id="planning-lots-title" className="mb-3.5 text-[19px] font-bold leading-normal text-ink">Planning des lots attribués</h2>

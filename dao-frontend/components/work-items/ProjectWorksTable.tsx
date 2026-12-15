@@ -20,6 +20,7 @@ import WorksImport from './WorksImport';
 import QuantityEntry from './QuantityEntry';
 import SubLotsQuickEdit from './SubLotsQuickEdit';
 import NeedSearch from './NeedSearch';
+import RoomModel from './RoomModel';
 import type { NeedGroup } from '../../../dao-backend/src/work-import/need-placement';
 import { LOCK_LABELS, WorkItemsError, workItemKey, workItemsApi, type WorkItem, type WorkItemLot } from './workItemsApi';
 
@@ -65,6 +66,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const [open, setOpen] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [need, setNeed] = useState(false);
+  const [roomModel, setRoomModel] = useState<string | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
   const [subLotsOf, setSubLotsOf] = useState<string | null>(null);
   const [target, setTarget] = useState('');
@@ -217,6 +219,12 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <label className="block w-full sm:w-auto">Sous-lots de
           <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value={subLotsOf ?? ''} onChange={e => setSubLotsOf(e.target.value || null)} aria-label="Gérer les sous-lots d’un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {summary?.canEdit && lots.some(l => !l.lockReason && l.subLots.length > 0) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
+        <label className="block w-full sm:w-auto">Modèle de local dans
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value={roomModel ?? ''} onChange={e => setRoomModel(e.target.value || null)} aria-label="Appliquer un modèle de local dans un lot">
+            <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason && l.subLots.length > 0).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {roomModel && lotById.get(roomModel) && <RoomModel key={roomModel} projectId={projectId} lot={{ requestId: roomModel, title: lotById.get(roomModel)!.title, subLots: lotById.get(roomModel)!.subLots }}
+        onApplied={async message => { if (message) { setNotice(message); setError(''); } await load(); }} onClose={() => setRoomModel(null)} />}
       {subLotsOf && lotById.get(subLotsOf) && <SubLotsQuickEdit key={subLotsOf} requestId={subLotsOf} lotTitle={lotById.get(subLotsOf)!.title}
         counts={Object.fromEntries(lotById.get(subLotsOf)!.subLots.map(x => [x.id, x.itemCount]))} onChanged={() => load()} />}
       {importing && lotById.get(importing) && <WorksImport lot={{ requestId: importing, title: lotById.get(importing)!.title, subLots: lotById.get(importing)!.subLots }} busy={busy} onClose={() => setImporting(null)}
