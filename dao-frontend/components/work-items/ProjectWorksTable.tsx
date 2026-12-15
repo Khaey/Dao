@@ -7,7 +7,7 @@
 // Aucune règle n'est dupliquée ici : droits, verrous (lot publié/attribué) et immuabilité sont appliqués en base.
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { ChevronDown, Download, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
@@ -233,13 +233,13 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
               <button key={id} type="button" disabled={off} aria-disabled={off} aria-pressed={chip === id} title={off ? 'Pas encore disponible pour ce chantier' : undefined} onClick={() => setChip(id as typeof chip)}
                 className={cn('flex-none whitespace-nowrap rounded-full border px-[11px] py-1.5 text-[13.5px] min-[701px]:px-[13px] min-[701px]:py-[7px] min-[701px]:text-sm', chip === id ? 'border-vif bg-vif font-semibold text-white' : 'border-[#e7ded2] bg-white text-ink', off && 'cursor-default text-ink/45')}>{label} <span className={chip === id ? 'text-white' : 'text-ink/55'}>{count ?? '—'}</span></button>)}
           </div>
-          <div className="flex flex-wrap gap-2 min-[701px]:grid min-[701px]:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] min-[701px]:gap-2.5">
-            <input className={cn(fieldClass, 'min-h-10 min-w-0 basis-full text-sm min-[701px]:min-h-11 min-[701px]:basis-auto min-[701px]:text-base')} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage, un lot, un emplacement" aria-label="Rechercher un ouvrage" />
-            <div className="contents">
-              <select className={cn(fieldClass, 'min-h-10 w-auto min-w-0 max-w-full text-sm min-[701px]:min-h-11 min-[701px]:w-full')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }} aria-label="Lot"><option value="">Lot : tous</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select>
-              <select className={cn(fieldClass, 'min-h-10 w-auto min-w-0 max-w-full text-sm min-[701px]:min-h-11 min-[701px]:w-full')} disabled aria-label="Emplacement" title="Pas encore disponible pour ce chantier"><option>Emplacement : tous</option></select>
-              <select className={cn(fieldClass, 'min-h-10 w-auto min-w-0 max-w-full text-sm min-[701px]:min-h-11 min-[701px]:w-full')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Statut"><option value="">Statut : tous</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
-              <button type="button" className="min-h-10 rounded-control border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:bg-sand min-[701px]:min-h-11" onClick={exportCsv}>Exporter</button>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 min-[701px]:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] min-[701px]:gap-2.5">
+            <input className={cn(fieldClass, 'min-h-10 min-w-0 text-sm min-[701px]:min-h-11 min-[701px]:text-base')} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage, un lot, un emplacement" aria-label="Rechercher un ouvrage" />
+            <button type="button" aria-label="Exporter" title="Exporter" className="inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-control border border-black/10 bg-white px-3 text-sm font-semibold text-ink hover:bg-sand min-[701px]:order-last min-[701px]:min-h-11 min-[701px]:px-4" onClick={exportCsv}><Download size={16} aria-hidden="true" className="min-[701px]:hidden" /><span className="hidden min-[701px]:inline">Exporter</span></button>
+            <div className="col-span-2 grid grid-cols-3 gap-2 min-[701px]:contents">
+              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }} aria-label="Lot"><option value="">Lot</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select>
+              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} disabled aria-label="Emplacement" title="Pas encore disponible pour ce chantier"><option>Emplacement</option></select>
+              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Statut"><option value="">Statut</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
             </div>
           </div>
           {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
