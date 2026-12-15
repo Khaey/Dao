@@ -70,3 +70,18 @@ test("Ajout par le besoin : recherche unifiée et lot proposé, rien n'est envoy
   await snap(page, "ajout-par-le-besoin");
   await results.first().uncheck();
 });
+
+test("Modèle de local : aperçu pièces × ouvrages, rien n'est envoyé", async ({ as, snap }) => {
+  const page = await as("clientA");
+  await page.goto(`/app/projects/${PROJECT}/ouvrages`);
+  await waitForContent(page);
+  const select = page.getByLabel("Appliquer un modèle de local dans un lot");
+  if (!(await select.count())) test.skip(true, "aucun lot modifiable avec sous-lots");
+  await select.selectOption({ index: 1 });
+  const box = page.getByTestId("room-model");
+  await expect(box).toBeVisible();
+  await box.getByRole("textbox", { name: "Nouvelles pièces" }).fill("Pièce RECETTE A\nPièce RECETTE B");
+  await expect(page.getByTestId("room-model-preview")).toContainText(/2 pièce\(s\)|Aucun sous-lot/);
+  await expectNoHorizontalOverflow(page);
+  await snap(page, "modele-de-local");
+});

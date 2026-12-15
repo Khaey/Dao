@@ -11,16 +11,16 @@ import { cn } from '../../lib/utils';
 import { fieldClass, primaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { ToolButton } from '../ui/layout';
 
-type Item = { id: string; title: string; scope: string; budgetMillimes: string | null; itemCount?: number };
-type Snapshot = { requestVersionId: string; canEdit: boolean; items: Item[] };
+export type SubLotItem = { id: string; title: string; scope: string; budgetMillimes: string | null; itemCount?: number };
+export type SubLotsSnapshot = { requestVersionId: string; canEdit: boolean; items: SubLotItem[] };
 
-async function api(method: 'GET' | 'PUT', requestId: string, body?: unknown): Promise<Snapshot> {
+export async function subLotsApi(method: 'GET' | 'PUT', requestId: string, body?: unknown): Promise<SubLotsSnapshot> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
   const response = await fetch(method === 'GET' ? `/api/projects/requests/sub-lots?request_id=${requestId}` : '/api/projects/requests/sub-lots', {
     method, cache: 'no-store', headers: { Authorization: 'Bearer ' + data.session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const payload = await response.json().catch(() => ({})) as { data?: Snapshot; error?: string };
+  const payload = await response.json().catch(() => ({})) as { data?: SubLotsSnapshot; error?: string };
   if (response.status === 409) throw Object.assign(new Error('Le lot a changé entre-temps : les sous-lots ont été rechargés, recommencez.'), { conflict: true });
   if (!response.ok || !payload.data) throw new Error(payload.error || 'Sous-lots temporairement indisponibles.');
   return payload.data;
@@ -29,17 +29,17 @@ async function api(method: 'GET' | 'PUT', requestId: string, body?: unknown): Pr
 export default function SubLotsQuickEdit({ requestId, lotTitle, counts, onChanged }: {
   requestId: string; lotTitle: string; counts: Record<string, number>; onChanged: () => Promise<void> | void;
 }) {
-  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [snap, setSnap] = useState<SubLotsSnapshot | null>(null);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [names, setNames] = useState<Record<string, string>>({}); const [fresh, setFresh] = useState('');
-  const load = useCallback(async () => { try { const s = await api('GET', requestId); setSnap(s); setNames(Object.fromEntries(s.items.map(i => [i.id, i.title]))); setError(''); } catch (e: any) { setError(e.message); } }, [requestId]);
+  const load = useCallback(async () => { try { const s = await subLotsApi('GET', requestId); setSnap(s); setNames(Object.fromEntries(s.items.map(i => [i.id, i.title]))); setError(''); } catch (e: any) { setError(e.message); } }, [requestId]);
   useEffect(() => { void load(); }, [load]);
 
-  async function save(items: Array<Partial<Item> & { title: string }>) {
+  async function save(items: Array<Partial<SubLotItem> & { title: string }>) {
     if (!snap?.canEdit || busy) return;
     setBusy(true); setError('');
     try {
-      const next = await api('PUT', requestId, { requestId, expectedRequestVersionId: snap.requestVersionId,
+      const next = await subLotsApi('PUT', requestId, { requestId, expectedRequestVersionId: snap.requestVersionId,
         items: items.map(i => ({ id: i.id ?? null, title: i.title.trim(), scope: (i.scope ?? i.title).trim(), budgetMillimes: i.budgetMillimes ?? null })) });
       setSnap(next); setNames(Object.fromEntries(next.items.map(i => [i.id, i.title]))); setFresh('');
       await onChanged();
@@ -47,7 +47,7 @@ export default function SubLotsQuickEdit({ requestId, lotTitle, counts, onChange
   }
   const items = snap?.items ?? [];
   const move = (index: number, delta: number) => { const next = items.slice(); const t = index + delta; if (t < 0 || t >= next.length) return; [next[index], next[t]] = [next[t], next[index]]; return save(next); };
-  const rename = (item: Item) => { const title = (names[item.id] ?? '').trim(); if (title.length < 2 || title === item.title) { setNames(n => ({ ...n, [item.id]: item.title })); return; } return save(items.map(i => i.id === item.id ? { ...i, title } : i)); };
+  const rename = (item: SubLotItem) => { const title = (names[item.id] ?? '').trim(); if (title.length < 2 || title === item.title) { setNames(n => ({ ...n, [item.id]: item.title })); return; } return save(items.map(i => i.id === item.id ? { ...i, title } : i)); };
 
   return <section aria-label={`Sous-lots du lot ${lotTitle}`} className="rounded-panel border border-black/10 bg-white p-4" data-testid="sublots-quick-edit">
     <p className="text-sm font-semibold text-ink">Sous-lots de « {lotTitle} » <span className="font-normal text-ink/60">(facultatifs)</span></p>
