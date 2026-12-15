@@ -20,7 +20,7 @@ test('T21 : suivi diaspora des six surfaces et accès limité au Client', async 
   }
   await login(page, client.user);
   const project = await createDraftProject(page, info, 'T21 diaspora');
-  for (const [actor, specialty] of [[architect,'architecture'],[coordinator,'other'],[expert,'structure']] as const) {
+  for (const [actor, specialty] of [[architect,'architecture'],[coordinator,'coordination'],[expert,'structure']] as const) {
     await rpc(actor, 'engineering_qualification_command', {
       p_action:'declare',p_user_id:actor.user.id,p_specialty:specialty,p_label:'Profil synthétique T21',
     });
