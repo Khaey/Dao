@@ -7,6 +7,7 @@ import ProofThumb from '../dashboard/ProofThumb';
 import { Card } from '../ui';
 import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import type { ProjectDetailContext } from './context';
+import SummaryTile, { type TileBand } from './SummaryTile';
 
 // #619 maquette Preuves : quatre compteurs, filtres, grille de justificatifs, puis « Contrôles, réserves et situations ».
 // Le carnet, l'historique d'exécution et les documents (fonctions historiques) restent accessibles, en bas de page.
@@ -49,22 +50,22 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
   const situations = ready ? trackedDecisions.view!.byKind.situation?.total ?? 0 : null;
   const follow = (trackedDecisions.view?.items ?? []).filter(item => item.kind === 'reserve' || item.kind === 'situation');
   const pills: [Filter, string, number][] = [['all', 'Tous', cards.length], ['attached', 'Justificatif joint', attached], ['declared', 'Déclaré', declared]];
-  const tile = (icon: ReactNode, value: string, label: string) => <div className="flex items-center gap-2.5 rounded-panel border border-deck-line bg-deck-card px-3 py-3 min-[701px]:gap-4 min-[701px]:px-[18px] min-[701px]:py-[18px]"><span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vif/15 text-vif min-[701px]:h-11 min-[701px]:w-11">{icon}</span><div><p className="text-[24px] font-bold leading-none tabular-nums text-ink min-[701px]:text-[32px]" data-testid="proof-tile-value">{value}</p><p className="mt-1 text-xs text-black/60 min-[701px]:text-sm">{label}</p></div></div>;
+  const tile = (icon: ReactNode, value: string, label: string, band: TileBand, testId = 'proof-tile-value') => <SummaryTile icon={icon} value={value} label={label} band={band} testId={testId} />;
   return (
     <div className="space-y-3 lg:space-y-[14px]">
       <div className="grid grid-cols-2 gap-2.5 min-[701px]:grid-cols-4 lg:gap-[14px]" data-testid="proof-tiles">
-        {tile(<Camera size={20} />, String(attached), plural(attached, 'justificatif joint', 'justificatifs joints'))}
-        {tile(<AlertTriangle size={20} />, String(declared), plural(declared, 'déclaré sans justificatif', 'déclarés sans justificatif'))}
-        {tile(<ClipboardCheck size={20} />, reserves === null ? '—' : String(reserves), plural(reserves ?? 0, 'réserve ouverte', 'réserves ouvertes'))}
-        {tile(<Layers size={20} />, situations === null ? '—' : String(situations), plural(situations ?? 0, 'situation de travaux', 'situations de travaux'))}
+        {tile(<Camera size={20} />, String(attached), plural(attached, 'justificatif joint', 'justificatifs joints'), 'orange')}
+        {tile(<AlertTriangle size={20} />, String(declared), plural(declared, 'déclaré sans justificatif', 'déclarés sans justificatif'), 'amber')}
+        {tile(<ClipboardCheck size={20} />, reserves === null ? '—' : String(reserves), plural(reserves ?? 0, 'réserve ouverte', 'réserves ouvertes'), 'ink')}
+        {tile(<Layers size={20} />, situations === null ? '—' : String(situations), plural(situations ?? 0, 'situation de travaux', 'situations de travaux'), 'green')}
       </div>
       <section aria-label="Justificatifs" data-testid="proof-gallery" className="rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
-        <div className="flex flex-wrap gap-2">{pills.map(([key, label, count]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-full border px-3.5 py-1.5 text-sm ${filter === key ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-white font-medium text-ink'}`}>{label} <span className={filter === key ? 'text-white/90' : 'text-ink/60'}>{count}</span></button>)}</div>
+        <div className="flex flex-wrap gap-2">{pills.map(([key, label, count]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-chip border px-3 py-1.5 text-[12.5px] ${filter === key ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent font-medium text-ink'}`}>{label} <span className={filter === key ? 'text-white/90' : 'text-ink/60'}>{count}</span></button>)}</div>
         {shown.length === 0
           ? <p className="py-6 text-center text-sm text-ink/60">{snapshot === null ? 'Chargement des preuves…' : cards.length === 0 ? 'Aucune preuve pour le moment.' : 'Aucune preuve pour ce filtre.'}</p>
-          : <ul className="mt-3 grid grid-cols-2 gap-2.5 min-[701px]:grid-cols-3 lg:grid-cols-4 lg:gap-3">{shown.map(card => <li key={card.key} data-testid="proof-card" className="overflow-hidden rounded-field border border-deck-line bg-white">
+          : <ul className="mt-3 grid grid-cols-2 gap-2.5 min-[701px]:grid-cols-3 lg:grid-cols-4 lg:gap-3">{shown.map(card => <li key={card.key} data-testid="proof-card" className="overflow-hidden rounded-field border border-deck-line bg-transparent">
             {card.documentId ? <ProofThumb documentId={card.documentId} mime={card.mime ?? ''} name={card.title} /> : <div aria-hidden="true" className="flex h-[100px] w-full items-center justify-center bg-sand text-xs font-semibold text-black/50 sm:h-[130px]">Déclaration</div>}
-            <div className="p-2.5 text-sm"><p className="line-clamp-2 font-bold text-ink">{card.title}</p><p className="mt-0.5 truncate text-xs text-black/60">{card.meta}</p><span className={`mt-1.5 inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${card.level === 'attached' ? 'bg-emerald-700 text-white' : 'bg-sand text-ink/75'}`}>{card.level === 'attached' ? 'Justificatif joint' : 'Déclaré'}</span></div>
+            <div className="p-2.5 text-sm"><p className="line-clamp-2 font-bold text-ink">{card.title}</p><p className="mt-0.5 truncate text-xs text-black/60">{card.meta}</p><span className={`mt-1.5 inline-block whitespace-nowrap rounded-pill px-[9px] py-[2px] text-xs font-bold ${card.level === 'attached' ? 'bg-emerald-700 text-white' : 'bg-sand text-ink/75'}`}>{card.level === 'attached' ? 'Justificatif joint' : 'Déclaré'}</span></div>
           </li>)}</ul>}
       </section>
       <section aria-labelledby="proof-follow-title" className="rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
