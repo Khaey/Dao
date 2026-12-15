@@ -1,351 +1,1 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
-
-test('engineering qualifications remain private and require an explicit admin review', async () => {
-  const db = new PGlite();
-  test.after(() => db.close());
-  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
-    create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
-    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-    grant usage on schema public,auth to anon,authenticated,service_role;
-    grant execute on function auth.uid() to anon,authenticated,service_role;
-    create schema storage;create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);
-    alter table storage.objects enable row level security;grant usage on schema storage to anon,authenticated;
-    grant select,insert,update,delete on storage.objects to anon,authenticated;
-    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
-  const directory = resolve('supabase/migrations');
-  for (const file of readdirSync(directory).filter(x => x.endsWith('.sql')
-    && !x.startsWith('20261028000000_provider_secret_vault_bridge')
-    && !x.startsWith('20261028100000_provider_connection_secret_binding')).sort()) {
-    await db.exec(readFileSync(resolve(directory,file),'utf8'));
-  }
-  const owner=randomUUID(), outsider=randomUUID(), admin=randomUUID();
-  for (const id of [owner,outsider,admin]) {
-    await db.query('insert into auth.users(id,email) values($1,$2)',[id,`${id}@example.invalid`]);
-  }
-  await db.query("insert into public.user_roles(user_id,role) values($1,'dao_admin')",[admin]);
-  async function as<T>(id:string,fn:()=>Promise<T>) {
-    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
-    await db.exec('set role authenticated');
-    try { return await fn(); }
-    finally { await db.exec("reset role;select set_config('request.jwt.claim.sub','',false)"); }
-  }
-  const declare = (user:string,label:string) => db.query<{engineering_qualification_command:string}>(
-    "select public.engineering_qualification_command('declare',$1,'architecture',$2)",[user,label]);
-  const id=(await as(owner,()=>declare(owner,'Architecte d√©clar√©'))).rows[0].engineering_qualification_command;
-  await as(outsider,async()=>{
-    assert.equal((await db.query('select * from public.engineering_qualifications')).rows.length,0);
-    await assert.rejects(declare(owner,'Intrusion'),{code:'42501'});
-    await assert.rejects(db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'fake')",[owner]),{code:'42501'});
-  });
-  await as(owner,async()=>{
-    assert.equal((await db.query<{review_status:string}>('select review_status from public.engineering_qualifications where id=$1',[id])).rows[0].review_status,'declared');
-    await assert.rejects(db.query("update public.engineering_qualifications set review_status='verified' where id=$1",[id]),{code:'42501'});
-    await assert.rejects(db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'fake')",[owner]),{code:'42501'});
-  });
-  await as(admin,async()=>{
-    await assert.rejects(db.query("select public.engineering_qualification_command('verify',$1,'architecture')",[owner]),{code:'22023'});
-    await db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Dossier contr√¥l√©')",[owner]);
-  });
-  await as(owner,async()=>{
-    assert.equal((await db.query<{review_status:string}>('select review_status from public.engineering_qualifications where id=$1',[id])).rows[0].review_status,'verified');
-    await declare(owner,'Nouvelle d√©claration');
-    assert.equal((await db.query<{review_status:string}>('select review_status from public.engineering_qualifications where id=$1',[id])).rows[0].review_status,'declared');
-    assert.deepEqual((await db.query('select action from public.engineering_qualification_events where qualification_id=$1 order by occurred_at,id',[id])).rows.map((r:any)=>r.action),['declared','verified','declared']);
-  });
-  const client=randomUUID();
-  await db.query('insert into auth.users(id,email) values($1,$2)',[client,`${client}@example.invalid`]);
-  await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[client]);
-  const project=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
-  const otherProject=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
-  await db.query('update auth.users set email_confirmed_at=now() where id=$1',[outsider]);
-  const repEmail=`${outsider}@example.invalid`;
-  const inviteRep=(actor:string,projectId:string,capabilities:string[])=>as(actor,()=>db.query<{engineering_invite_local_representative:string}>(
-    'select public.engineering_invite_local_representative($1,$2,null,$3,null)',[projectId,repEmail,capabilities]));
-  await assert.rejects(inviteRep(owner,project,['view_technical_scope']),{code:'42501'});
-  await assert.rejects(inviteRep(client,project,['submit_study']),{code:'42501'});
-  const representative=(await inviteRep(client,project,['view_technical_scope','submit_observation'])).rows[0].engineering_invite_local_representative;
-  await as(outsider,async()=>{
-    const row=(await db.query<{mandate_kind:string;status:string}>('select mandate_kind,status from public.engineering_mandates where id=$1',[representative])).rows[0];
-    assert.deepEqual(row,{mandate_kind:'local_representative',status:'proposed'});
-    await db.query("select public.engineering_mandate_command('accept',$1)",[representative]);
-    const cap=(projectId:string,capability:string)=>db.query<{allowed:boolean}>(
-      'select dao_private.has_engineering_capability($1,null,$2) as allowed',[projectId,capability]);
-    assert.equal((await cap(project,'submit_observation')).rows[0].allowed,true);
-    assert.equal((await cap(otherProject,'submit_observation')).rows[0].allowed,false);
-    assert.equal((await cap(project,'submit_study')).rows[0].allowed,false);
-  });
-  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[representative]));
-  await as(outsider,async()=>assert.equal((await db.query<{allowed:boolean}>(
-    "select dao_private.has_engineering_capability($1,null,'submit_observation') as allowed",[project])).rows[0].allowed,false));
-  const lot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
-  const otherLot=(await db.query<{id:string}>('insert into public.project_requests(project_id) values($1) returning id',[project])).rows[0].id;
-  const visit=(await inviteRep(client,project,['submit_observation'])).rows[0].engineering_invite_local_representative;
-  await as(outsider,async()=>{
-    await db.query("select public.engineering_mandate_command('accept',$1)",[visit]);
-    const empty=(await db.query<{engineering_observation_scope:{lots:unknown[];observations:unknown[]}}>(
-      'select public.engineering_observation_scope($1)',[visit])).rows[0].engineering_observation_scope;
-    assert.deepEqual(empty,{lots:[],observations:[],photos:[]});
-    await assert.rejects(db.query('select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
-      [visit,randomUUID(),'Visite','Constat local','visit-wrong-lot-1']),{code:'42501'});
-  });
-  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[visit]));
-  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_observation_scope($1)',[visit]),{code:'42501'}));
-  const coordinator=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose_coordinator',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Coordination',p_request_id=>$3,p_capabilities=>array['propose_schedule'])",
-    [project,owner,lot]))).rows[0].engineering_mandate_command;
-  await as(owner,async()=>{
-    await db.query("select public.engineering_mandate_command('accept',$1)",[coordinator]);
-    const projection=(await db.query<{engineering_schedule_scope:{activities:unknown[]}}> (
-      'select public.engineering_schedule_scope($1)',[coordinator])).rows[0].engineering_schedule_scope;
-    assert.deepEqual(projection.activities,[]);
-  });
-  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_schedule_scope($1)',[coordinator]),{code:'42501'}));
-  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[coordinator]));
-  await as(owner,async()=>assert.rejects(db.query('select public.engineering_schedule_scope($1)',[coordinator]),{code:'42501'}));
-  const trade=(await db.query<{id:string}>('select id from public.trades limit 1')).rows[0].id;
-  for (const [request,title] of [[lot,'√âtude structure'],[otherLot,'Lot priv√©']] as const)
-    await db.query('insert into public.project_request_versions(request_id,project_id,version_no,trade_id,title,scope,budget_millimes) values($1,$2,1,$3,$4,$5,12345)',[request,project,trade,title,`P√©rim√®tre ${title}`]);
-  const contractor=randomUUID();
-  await db.query('insert into auth.users(id,email) values($1,$2)',[contractor,`${contractor}@example.invalid`]);
-  await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')",[contractor]);
-  const profile=(await db.query<{id:string}>(
-    "insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,'Entreprise test','verified') returning id",[contractor])).rows[0].id;
-  const bid=(await db.query<{id:string}>('insert into public.bids(project_id,contractor_id) values($1,$2) returning id',[project,profile])).rows[0].id;
-  const version=(await db.query<{id:string}>("insert into public.bid_versions(bid_id,project_id,contractor_id,version_no,expires_at) values($1,$2,$3,1,'2099-01-01') returning id",[bid,project,profile])).rows[0].id;
-  const requestVersion=(await db.query<{id:string}>('select id from public.project_request_versions where request_id=$1',[lot])).rows[0].id;
-  const bidItem=(await db.query<{id:string}>(
-    "insert into public.bid_items(bid_version_id,project_id,request_version_id,request_id,contractor_id,price_millimes,duration_days,inclusions) values($1,$2,$3,$4,$5,1000,3,'Travaux') returning id",
-    [version,project,requestVersion,lot,profile])).rows[0].id;
-  await db.query("update public.bid_versions set status='submitted',submitted_at=now() where id=$1",[version]);
-  const award=(await db.query<{id:string}>('insert into public.awards(project_id,contractor_id) values($1,$2) returning id',[project,profile])).rows[0].id;
-  const awardItem=(await db.query<{id:string}>(
-    'insert into public.award_items(award_id,project_id,request_id,bid_item_id,agreed_millimes,contractor_id) values($1,$2,$3,$4,1000,$5) returning id',
-    [award,project,lot,bidItem,profile])).rows[0].id;
-  const visitLot=(await as(client,()=>db.query<{engineering_invite_local_representative:string}>(
-    'select public.engineering_invite_local_representative($1,$2,$3,$4,null)',
-    [project,repEmail,lot,['submit_observation']]))).rows[0].engineering_invite_local_representative;
-  await as(outsider,async()=>{
-    await db.query("select public.engineering_mandate_command('accept',$1)",[visitLot]);
-    const write=()=>db.query<{engineering_site_observation:string}>(
-      'select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
-      [visitLot,awardItem,'Visite lot','Pr√©sence observ√©e sans validation','visit-lot-1']);
-    const event=(await write()).rows[0].engineering_site_observation;
-    assert.equal((await write()).rows[0].engineering_site_observation,event);
-    assert.equal((await db.query<{engineering_observation_scope:{observations:{id:string}[]}}>(
-      'select public.engineering_observation_scope($1)',[visitLot])).rows[0].engineering_observation_scope.observations[0].id,event);
-    await assert.rejects(db.query('select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
-      [visitLot,awardItem,'Visite lot','Contenu diff√©rent','visit-lot-1']),{code:'22023'});
-  });
-  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[visitLot]));
-  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_site_observation($1,$2,$3,$4,array[]::uuid[],$5)',
-    [visitLot,awardItem,'Visite 2','Apr√®s r√©vocation','visit-lot-2']),{code:'42501'}));
-  const propose=(user:string,request:string)=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'√âtudes structure',p_request_id=>$3,p_capabilities=>array['view_technical_scope'])",
-    [project,user,request]);
-  await as(outsider,async()=>assert.rejects(propose(owner,lot),{code:'42501'}));
-  const mandate=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
-  await as(owner,async()=>{
-    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[mandate])).rows.length,1);
-    assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0]?.allowed,false);
-    await db.query("select public.engineering_mandate_command('accept',$1)",[mandate]);
-    const allowed=(projectId:string,requestId:string,capability:string)=>db.query<{allowed:boolean}>(
-      'select dao_private.has_engineering_capability($1,$2,$3) as allowed',[projectId,requestId,capability]);
-    assert.equal((await allowed(project,lot,'view_technical_scope')).rows[0].allowed,true);
-    const scope=(await db.query<{engineering_mandate_scope:{lots:{id:string;title:string;scope:string}[]}}>('select public.engineering_mandate_scope($1)',[mandate])).rows[0].engineering_mandate_scope;
-    assert.deepEqual(scope.lots,[{id:lot,title:'√âtude structure',scope:'P√©rim√®tre √âtude structure'}]);
-    assert.equal(JSON.stringify(scope).includes('12345'),false);
-    assert.equal((await allowed(project,otherLot,'view_technical_scope')).rows[0].allowed,false);
-    assert.equal((await allowed(otherProject,lot,'view_technical_scope')).rows[0].allowed,false);
-    assert.equal((await allowed(project,lot,'prepare_client_decision')).rows[0].allowed,false);
-    assert.equal((await db.query('select * from public.project_members where user_id=$1',[owner])).rows.length,0);
-    await assert.rejects(db.query("select public.engineering_mandate_command('accept',$1)",[mandate]),{code:'42501'});
-  });
-  await as(outsider,async()=>{
-    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[mandate])).rows.length,0);
-    await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
-    await assert.rejects(db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]),{code:'42501'});
-  });
-  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]));
-  await as(owner,async()=>{
-    assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false);
-    await assert.rejects(db.query('select public.engineering_mandate_scope($1)',[mandate]),{code:'42501'});
-    assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_mandate_events where mandate_id=$1 order by occurred_at,id',[mandate])).rows.map(r=>r.action),['proposed','accepted','revoked']);
-  });
-  const second=(await as(client,()=>propose(owner,lot))).rows[0].engineering_mandate_command;
-  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[second]));
-  await db.query("insert into public.account_states(user_id,status) values($1,'suspended')",[owner]);
-  await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
-  await db.query("update public.account_states set status='active' where user_id=$1",[owner]);
-  await db.query("update public.engineering_mandates set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id=$1",[second]);
-  await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
-  await db.query('insert into public.profiles(user_id,display_name) values($1,$2)',[owner,'Ing√©nieure test']);
-  await as(owner,()=>db.query('select public.engineering_set_directory_visibility(true)'));
-  assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
-  await as(admin,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contr√¥le du dossier')",[owner]));
-  const found=(await as(client,()=>db.query<{engineering_professional_directory:{user_id:string;specialties:string[]}[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory;
-  assert.equal(found.length,1);assert.equal(found[0].user_id,owner);assert.deepEqual(found[0].specialties,['architecture']);
-  await as(outsider,async()=>assert.rejects(db.query('select public.engineering_professional_directory()'),{code:'42501'}));
-  await as(owner,()=>db.query('select public.engineering_set_directory_visibility(false)'));
-  assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
-  const studyMandate=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'√âtude structure',p_request_id=>$3,p_capabilities=>array['submit_study'])",
-    [project,owner,lot]))).rows[0].engineering_mandate_command;
-  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[studyMandate]));
-  const input={mandate_id:studyMandate,request_id:lot,study_type:'structure',title:'√âtude de structure',
-    description:'√âvaluer la structure de ce lot.',expected_deliverables:['Note technique']};
-  const command=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{engineering_study_command:string}>(
-    'select public.engineering_study_command($1,$2,$3)',[action,JSON.stringify(body),key]));
-  await assert.rejects(command(outsider,'create',input,'outsider-1'),{code:'42501'});
-  await assert.rejects(command(client,'create',{...input,request_id:otherLot,mandate_id:studyMandate},'wrong-lot'),{code:'42501'});
-  const study=(await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command;
-  assert.equal((await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command,study);
-  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_studies')).rows.length,0));
-  await assert.rejects(command(outsider,'start',{study_id:study},'outsider-2'),{code:'42501'});
-  await command(owner,'start',{study_id:study},'study-start-1');
-  await command(owner,'submit',{study_id:study},'study-submit-1');
-  await assert.rejects(command(owner,'receive',{study_id:study},'bad-review-1'),{code:'42501'});
-  await command(client,'request_changes',{study_id:study,note:'Revoir les hypoth√®ses'},'study-change-1');
-  await command(owner,'restart',{study_id:study},'study-restart-1');
-  await command(owner,'submit',{study_id:study},'study-submit-2');
-  await assert.rejects(command(client,'receive',{study_id:study,note:'Re√ßu techniquement'},'study-receive-1'),{code:'22023'});
-  assert.equal((await db.query<{status:string}>('select status from public.engineering_studies where id=$1',[study])).rows[0].status,'submitted');
-  assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_study_events where study_id=$1 order by occurred_at,id',[study])).rows.map(r=>r.action),
-    ['created','started','submitted','changes_requested','restarted','submitted']);
-  await command(client,'request_changes',{study_id:study,note:'Versionner le plan'},'study-change-2');
-  await command(owner,'restart',{study_id:study},'study-restart-2');
-  const documentCommand=(actor:string,family:string|null,expected:string|null,key:string)=>as(actor,()=>db.query<{
-    engineering_study_document_create:{documentId:string;familyId:string;revisionId:string;replayed:boolean}}>(
-    'select public.engineering_study_document_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-    [study,family,expected,`project/${project}/engineering/${study}/${key}.pdf`,
-      'plan.pdf','application/pdf',1024,'Plan structure',null,key]));
-  await assert.rejects(documentCommand(outsider,null,null,'outsider-file-1'),{code:'42501'});
-  const first=(await documentCommand(owner,null,null,'study-file-1')).rows[0].engineering_study_document_create;
-  assert.equal(first.replayed,false);
-  assert.equal((await documentCommand(owner,null,null,'study-file-1')).rows[0].engineering_study_document_create.replayed,true);
-  await as(outsider,async()=>assert.equal((await db.query('select * from public.document_families where id=$1',[first.familyId])).rows.length,0));
-  await as(client,async()=>{
-    assert.equal((await db.query('select * from public.document_families where id=$1',[first.familyId])).rows.length,1);
-    assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,0);
-  });
-  await db.query("update public.documents set status='approved' where id=$1",[first.documentId]);
-  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,1));
-  await assert.rejects(documentCommand(owner,first.familyId,randomUUID(),'study-file-2'),{code:'40001'});
-  const secondDocument=(await documentCommand(owner,first.familyId,first.revisionId,'study-file-2')).rows[0].engineering_study_document_create;
-  assert.equal(secondDocument.familyId,first.familyId);
-  assert.equal((await db.query<{revision_no:number}>('select revision_no from public.document_revisions where id=$1',[secondDocument.revisionId])).rows[0].revision_no,2);
-  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,1));
-  await db.query("update public.documents set status='approved' where id=$1",[secondDocument.documentId]);
-  await command(owner,'submit',{study_id:study},'study-submit-3');
-  await assert.rejects(command(client,'receive',{study_id:study},'study-receive-2'),{code:'22023'});
-  await as(client,()=>db.query(`select public.document_dossier_command_v1(
-    'reviewed',null,null,null,$1,null,null,null,null,null,null,null,'study-review-1')`,[secondDocument.revisionId]));
-  await command(client,'receive',{study_id:study},'study-receive-2');
-  assert.equal((await db.query<{status:string}>('select status from public.engineering_studies where id=$1',[study])).rows[0].status,'technically_received');
-  const member=(await db.query<{id:string}>("insert into public.project_members(project_id,user_id,participation_role) values($1,$2,'contractor') returning id",[project,outsider])).rows[0].id;
-  await db.query('update public.project_requests set contractor_member_id=$1 where id=$2',[member,lot]);
-  await as(outsider,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[secondDocument.documentId])).rows.length,0));
-  await assert.rejects(as(outsider,()=>db.query('select public.engineering_study_transmit($1,$2,$3,$4)',
-    [study,secondDocument.revisionId,outsider,'study-transmit-1'])),{code:'42501'});
-  await as(client,()=>db.query('select public.engineering_study_transmit($1,$2,$3,$4)',
-    [study,secondDocument.revisionId,outsider,'study-transmit-1']));
-  await as(outsider,async()=>{
-    assert.equal((await db.query('select * from public.documents where id=$1',[secondDocument.documentId])).rows.length,1);
-    assert.equal((await db.query('select * from public.documents where id=$1',[first.documentId])).rows.length,0);
-  });
-  await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[studyMandate]));
-  await assert.rejects(documentCommand(owner,first.familyId,secondDocument.revisionId,'study-file-3'),{code:'42501'});
-  const selfInspect=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Contr√¥le du lot',p_request_id=>$3,p_capabilities=>array['inspect'])",
-    [project,owner,lot]))).rows[0].engineering_mandate_command;
-  await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[selfInspect]));
-  const missionInput=(mandateId:string)=>({mandate_id:mandateId,request_id:lot,mission_type:'lot_inspection',
-    title:'Contr√¥le du lot structure',scope:'V√©rifier le lot cibl√©',points_to_examine:['√âtat des ouvrages'],
-    evidence_required:['Photographies autoris√©es'],expected_result:'Rapport de visite'});
-  const expertCommand=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{
-    engineering_expert_command:string}>('select public.engineering_expert_command($1,$2,$3)',[action,JSON.stringify(body),key]));
-  await assert.rejects(expertCommand(client,'create',missionInput(selfInspect),'expert-self-1'),{code:'42501'});
-  const expert=randomUUID();
-  await db.query('insert into auth.users(id,email) values($1,$2)',[expert,`${expert}@example.invalid`]);
-  await as(expert,()=>declare(expert,'Expert ind√©pendant d√©clar√©'));
-  await as(admin,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contr√¥le du dossier')",[expert]));
-  const expertMandate=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Inspection du lot',p_request_id=>$3,p_capabilities=>array['inspect'])",
-    [project,expert,lot]))).rows[0].engineering_mandate_command;
-  await as(expert,()=>db.query("select public.engineering_mandate_command('accept',$1)",[expertMandate]));
-  const expertMission=(await expertCommand(client,'create',missionInput(expertMandate),'expert-create-1')).rows[0].engineering_expert_command;
-  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[expertMission])).rows.length,0));
-  await assert.rejects(expertCommand(outsider,'start',{mission_id:expertMission},'expert-start-bad'),{code:'42501'});
-  await expertCommand(expert,'start',{mission_id:expertMission},'expert-start-1');
-  await expertCommand(expert,'declare_conflict',{mission_id:expertMission,note:'Relation personnelle d√©clar√©e'},'expert-conflict-1');
-  await assert.rejects(expertCommand(expert,'submit',{mission_id:expertMission},'expert-submit-bad'),{code:'22023'});
-  await expertCommand(expert,'recuse',{mission_id:expertMission},'expert-recuse-1');
-  assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_expert_events where mission_id=$1 order by occurred_at,id',[expertMission])).rows.map(r=>r.action),
-    ['created','started','conflict_declared','recused']);
-  const systemChecklist=(await db.query<{id:string}>("select id from public.engineering_checklist_templates where project_id is null and family='plumbing'")).rows[0].id;
-  const points=[{description:'V√©rifier la zone visible',reference_source:'Plan fourni par le Client',
-    observation_method:'Observation et note factuelle',expected_evidence:'Photo autoris√©e'}];
-  const createChecklist=(actor:string,key:string)=>as(actor,()=>db.query<{engineering_checklist_create:string}>(
-    'select public.engineering_checklist_create($1,$2,$3,$4,$5,$6)',
-    [project,'plumbing','Liste de contr√¥le du projet',JSON.stringify(points),systemChecklist,key]));
-  await assert.rejects(createChecklist(outsider,'checklist-bad-1'),{code:'42501'});
-  const checklist=(await createChecklist(client,'checklist-create-1')).rows[0].engineering_checklist_create;
-  assert.equal((await createChecklist(client,'checklist-create-1')).rows[0].engineering_checklist_create,checklist);
-  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_checklist_templates where id=$1',[checklist])).rows.length,0));
-  await assert.rejects(db.query("update public.engineering_checklist_points set description='√âcras√©' where template_id=$1",[checklist]),{code:'23514'});
-  assert.equal((await db.query<{version:number}>('select version from public.engineering_checklist_templates where id=$1',[checklist])).rows[0].version,2);
-  const secondMission=(await expertCommand(client,'create',missionInput(expertMandate),'expert-create-2')).rows[0].engineering_expert_command;
-  await expertCommand(expert,'start',{mission_id:secondMission},'expert-start-2');
-  const inspectionCommand=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{
-    engineering_inspection_command:string}>('select public.engineering_inspection_command($1,$2,$3)',[action,JSON.stringify(body),key]));
-  await assert.rejects(inspectionCommand(outsider,'create',{mission_id:secondMission,template_id:checklist},'visit-bad-1'),{code:'42501'});
-  const inspection=(await inspectionCommand(expert,'create',{mission_id:secondMission,template_id:checklist},'visit-create-1')).rows[0].engineering_inspection_command;
-  await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_inspections where id=$1',[inspection])).rows.length,0));
-  await assert.rejects(inspectionCommand(expert,'submit',{inspection_id:inspection},'visit-submit-bad'),{code:'22023'});
-  await inspectionCommand(expert,'record_point',{inspection_id:inspection,position:1,result:'adverse_observation',
-    observation:'√âcart visible √† v√©rifier'},'visit-point-1');
-  const finding=(await db.query<{id:string}>('select id from public.engineering_inspection_findings where inspection_id=$1',[inspection])).rows[0].id;
-  const evidenceCommand=(actor:string,key:string)=>as(actor,()=>db.query<{
-    engineering_inspection_evidence_create:{documentId:string;replayed:boolean}}>(
-    'select public.engineering_inspection_evidence_create($1,$2,$3,$4,$5,$6)',
-    [finding,`project/${project}/inspection/${inspection}/${key}.jpg`,'constat.jpg','image/jpeg',1024,key]));
-  await assert.rejects(evidenceCommand(outsider,'evidence-bad-1'),{code:'42501'});
-  const evidenceDocument=(await evidenceCommand(expert,'evidence-file-1')).rows[0].engineering_inspection_evidence_create.documentId;
-  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[evidenceDocument])).rows.length,0));
-  await db.query("update public.documents set status='approved' where id=$1",[evidenceDocument]);
-  await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[evidenceDocument])).rows.length,1));
-  await inspectionCommand(expert,'submit',{inspection_id:inspection,limits:'Inspection visuelle uniquement'},'visit-submit-1');
-  await assert.rejects(evidenceCommand(expert,'evidence-file-2'),{code:'42501'});
-  await expertCommand(expert,'submit',{mission_id:secondMission},'expert-submit-2');
-  await expertCommand(client,'complete',{mission_id:secondMission},'expert-complete-1');
-  await assert.rejects(db.query("update public.engineering_inspection_findings set observation='Effac√©' where inspection_id=$1",[inspection]),{code:'23514'});
-  assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_inspection_events where inspection_id=$1 order by occurred_at,id',[inspection])).rows.map(r=>r.action),
-    ['created','point_recorded','submitted']);
-  // T24 E: the same expert may serve two clients, but each owner sees only its own mission dossier.
-  const secondClient=randomUUID();
-  await db.query('insert into auth.users(id,email) values($1,$2)',[secondClient,`${secondClient}@example.invalid`]);
-  await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[secondClient]);
-  const secondClientProject=(await db.query<{id:string}>(
-    'insert into public.projects(client_id) values($1) returning id',[secondClient])).rows[0].id;
-  const secondClientMandate=(await as(secondClient,()=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Expertise ind√©pendante',p_capabilities=>array['inspect'])",
-    [secondClientProject,expert]))).rows[0].engineering_mandate_command;
-  await as(expert,()=>db.query("select public.engineering_mandate_command('accept',$1)",[secondClientMandate]));
-  const secondClientMissionInput={mandate_id:secondClientMandate,request_id:null,mission_type:'technical_opinion',
-    title:'Avis technique du second chantier',scope:'P√©rim√®tre du second Client',points_to_examine:['Question cibl√©e'],
-    evidence_required:[],expected_result:'Avis document√©'};
-  const secondClientMission=(await expertCommand(secondClient,'create',secondClientMissionInput,'expert-create-second-client')).rows[0].engineering_expert_command;
-  await as(client,async()=>{
-    assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[secondClientMission])).rows.length,0);
-    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[secondClientMandate])).rows.length,0);
-  });
-  await as(expert,async()=>{
-    assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[secondClientMission])).rows.length,1);
-    assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[expertMission])).rows.length,1);
-  });
-
-});
+Y™Áäx-ÆÈ‹j◊ù¢Îi∫⁄+äßj[hëÈ‹¢ÈÌ◊n<›:-jZ.∂õ≠ñ)ﬁ≥Vñ◊˜'BFW7Bg&ˆ“vÊˆFSßFW7Bs∞¶ñ◊˜'B76W'Bg&ˆ“vÊˆFS¶76W'B˜7G&ñ7Bs∞¶ñ◊˜'B≤&ÊFˆ’UTîB“g&ˆ“vÊˆFS¶7'óFÚs∞¶ñ◊˜'B≤&VDfñ∆U7ñÊ2¬&VFFó%7ñÊ2“g&ˆ“vÊˆFS¶g2s∞¶ñ◊˜'B≤&W6ˆ«fR“g&ˆ“vÊˆFSßFÇs∞¶ñ◊˜'B≤v∆óFR“g&ˆ“tV∆V7G&ñ2◊7¬˜v∆óFRs∞†ßFW7BÇvVÊvñÊVW&ñÊrV∆ñfñ6FñˆÁ2&V÷ñ‚&ófFRÊB&WVó&R‚Wá∆ñ6óBF÷ñ‚&WfñWrr¬7ñÊ2Çí”‚∞¢6ˆÁ7BF"“ÊWrv∆óFRÇì∞¢FW7BÊgFW"ÇÇí”‚F"Ê6∆˜6RÇíì∞¢vóBF"ÊWÜV2Ü7&VFR&ˆ∆RÊˆ„∂7&VFR&ˆ∆RWFÜVÁFñ6FVC∂7&VFR&ˆ∆R6W'fñ6U˜&ˆ∆R'ó77&«3∞¢7&VFR66ÜV÷WFÉ∂7&VFRF&∆RWFÇÁW6W'2ÜñBWVñB&ñ÷'í∂Wí∆V÷ñ¬FWáB∆V÷ñ≈ˆ6ˆÊfó&÷VEˆBFñ÷W7F◊G¢ì∞¢7&VFRgVÊ7Fñˆ‚WFÇÁVñBÇí&WGW&Á2WVñB∆ÊwVvR7¬7F&∆R2BG6V∆V7BÁV∆∆ñbÜ7W'&VÁE˜6WGFñÊrÇw&WVW7BÊßwBÊ6∆ñ“Á7V"r«G'VRí¬rrì£ßWVñBBC∞¢w&ÁBW6vRˆ‚66ÜV÷V&∆ñ2∆WFÇFÚÊˆ‚∆WFÜVÁFñ6FVB«6W'fñ6U˜&ˆ∆S∞¢w&ÁBWÜV7WFRˆ‚gVÊ7Fñˆ‚WFÇÁVñBÇíFÚÊˆ‚∆WFÜVÁFñ6FVB«6W'fñ6U˜&ˆ∆S∞¢7&VFR66ÜV÷7F˜&vS∂7&VFRF&∆R7F˜&vRÊˆ&¶V7G2ÜñBWVñBFVfV«BvVÂ˜&ÊFˆ’˜WVñBÇí∆'V6∂WEˆñBFWáB∆Ê÷RFWáBì∞¢«FW"F&∆R7F˜&vRÊˆ&¶V7G2VÊ&∆R&˜r∆WfV¬6V7W&óGì∂w&ÁBW6vRˆ‚66ÜV÷7F˜&vRFÚÊˆ‚∆WFÜVÁFñ6FVC∞¢w&ÁB6V∆V7B∆ñÁ6W'B«WFFR∆FV∆WFRˆ‚7F˜&vRÊˆ&¶V7G2FÚÊˆ‚∆WFÜVÁFñ6FVC∞¢7&VFRF&∆R7F˜&vRÊ'V6∂WG2ÜñBFWáB&ñ÷'í∂Wí∆Ê÷RFWáB«V&∆ñ2&ˆˆ∆V‚∆fñ∆U˜6ó¶Uˆ∆ñ÷óB&ñvñÁB∆∆∆˜vVEˆ÷ñ÷U˜GóW2FWáEµ“ì∂ì∞¢6ˆÁ7BFó&V7F˜'í“&W6ˆ«fRÇw7W&6Rˆ÷ñw&FñˆÁ2rì∞¢f˜"Ü6ˆÁ7Bfñ∆Rˆb&VFFó%7ñÊ2ÜFó&V7F˜'ííÊfñ«FW"áÇ”‚ÇÊVÊG5vóFÇÇrÁ7¬rê¢bbÇÁ7F'G5vóFÇÇs##c#É˜&˜fñFW%˜6V7&WE˜fV«Eˆ'&ñFvRrê¢bbÇÁ7F'G5vóFÇÇs##c#É˜&˜fñFW%ˆ6ˆÊÊV7FñˆÂ˜6V7&WEˆ&ñÊFñÊrrííÁ6˜'BÇíí∞¢vóBF"ÊWÜV2á&VDfñ∆U7ñÊ2á&W6ˆ«fRÜFó&V7F˜'í∆fñ∆Rí¬wWFcÇríì∞¢–¢6ˆÁ7B˜vÊW#◊&ÊFˆ’UTîBÇí¬˜WG6ñFW#◊&ÊFˆ’UTîBÇí¬F÷ñ„◊&ÊFˆ’UTîBÇì∞¢f˜"Ü6ˆÁ7BñBˆb∂˜vÊW"∆˜WG6ñFW"∆F÷ñÂ“í∞¢vóBF"ÁVW'íÇvñÁ6W'BñÁFÚWFÇÁW6W'2ÜñB∆V÷ñ¬íf«VW2ÇC¬C"ír≈∂ñB∆G∂ñG‘WÜ◊∆RÊñÁf∆ñF“ì∞¢–¢vóBF"ÁVW'íÇ&ñÁ6W'BñÁFÚV&∆ñ2ÁW6W%˜&ˆ∆W2áW6W%ˆñB«&ˆ∆Ríf«VW2ÇC¬vFıˆF÷ñ‚rí"≈∂F÷ñÂ“ì∞¢7ñÊ2gVÊ7Fñˆ‚3≈C‚ÜñCß7G&ñÊr∆f„¢Çì”Â&ˆ÷ó6S≈C‚í∞¢vóBF"ÁVW'íÇ'6V∆V7B6WEˆ6ˆÊfñrÇw&WVW7BÊßwBÊ6∆ñ“Á7V"r¬C∆f«6Rí"≈∂ñE“ì∞¢vóBF"ÊWÜV2Çw6WB&ˆ∆RWFÜVÁFñ6FVBrì∞¢G'í≤&WGW&‚vóBf‚Çì≤–¢fñÊ∆«í≤vóBF"ÊWÜV2Ç'&W6WB&ˆ∆S∑6V∆V7B6WEˆ6ˆÊfñrÇw&WVW7BÊßwBÊ6∆ñ“Á7V"r¬rr∆f«6Rí"ì≤–¢–¢6ˆÁ7BFV6∆&R“áW6W#ß7G&ñÊr∆∆&V√ß7G&ñÊrí”‚F"ÁVW'ì«∂VÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊCß7G&ñÊw”‚Ä¢'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊBÇvFV6∆&Rr¬C¬v&6ÜóFV7GW&Rr¬C"í"≈∑W6W"∆∆&V≈“ì∞¢6ˆÁ7BñC“ÜvóB2Ü˜vÊW"¬Çì”ÊFV6∆&RÜ˜vÊW"¬t&6ÜóFV7FRL:ñ6∆,:íríííÁ&˜w5≥“ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊC∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Á∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'íÇw6V∆V7B¢g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÁ2rííÁ&˜w2Ê∆VÊwFÇ√ì∞¢vóB76W'BÁ&V¶V7G2ÜFV6∆&RÜ˜vÊW"¬tñÁG'W6ñˆ‚rí«∂6ˆFS¢sC#Sw“ì∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊBÇwfW&ñgír¬C¬v&6ÜóFV7GW&Rr«˜&WfñWuˆÊ˜FS”‚vf∂Rrí"≈∂˜vÊW%“í«∂6ˆFS¢sC#Sw“ì∞¢“ì∞¢vóB2Ü˜vÊW"∆7ñÊ2Çì”Á∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'ì«∑&WfñWu˜7FGW3ß7G&ñÊw”‚Çw6V∆V7B&WfñWu˜7FGW2g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÁ2vÜW&RñC“Cr≈∂ñE“ííÁ&˜w5≥“Á&WfñWu˜7FGW2¬vFV6∆&VBrì∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇ'WFFRV&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÁ26WB&WfñWu˜7FGW3“wfW&ñfñVBrvÜW&RñC“C"≈∂ñE“í«∂6ˆFS¢sC#Sw“ì∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊBÇwfW&ñgír¬C¬v&6ÜóFV7GW&Rr«˜&WfñWuˆÊ˜FS”‚vf∂Rrí"≈∂˜vÊW%“í«∂6ˆFS¢sC#Sw“ì∞¢“ì∞¢vóB2ÜF÷ñ‚∆7ñÊ2Çì”Á∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊBÇwfW&ñgír¬C¬v&6ÜóFV7GW&Rrí"≈∂˜vÊW%“í«∂6ˆFS¢s###2w“ì∞¢vóBF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆ6ˆ÷÷ÊBÇwfW&ñgír¬C¬v&6ÜóFV7GW&Rr«˜&WfñWuˆÊ˜FS”‚tF˜76ñW"6ˆÁG,;FÃ:írí"≈∂˜vÊW%“ì∞¢“ì∞¢vóB2Ü˜vÊW"∆7ñÊ2Çì”Á∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'ì«∑&WfñWu˜7FGW3ß7G&ñÊw”‚Çw6V∆V7B&WfñWu˜7FGW2g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÁ2vÜW&RñC“Cr≈∂ñE“ííÁ&˜w5≥“Á&WfñWu˜7FGW2¬wfW&ñfñVBrì∞¢vóBFV6∆&RÜ˜vÊW"¬tÊ˜WfV∆∆RL:ñ6∆&Fñˆ‚rì∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'ì«∑&WfñWu˜7FGW3ß7G&ñÊw”‚Çw6V∆V7B&WfñWu˜7FGW2g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÁ2vÜW&RñC“Cr≈∂ñE“ííÁ&˜w5≥“Á&WfñWu˜7FGW2¬vFV6∆&VBrì∞¢76W'BÊFVWWV¬ÇÜvóBF"ÁVW'íÇw6V∆V7B7Fñˆ‚g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊu˜V∆ñfñ6FñˆÂˆWfVÁG2vÜW&RV∆ñfñ6FñˆÂˆñC“C˜&FW"'íˆ67W'&VEˆB∆ñBr≈∂ñE“ííÁ&˜w2Ê÷Çá#¶Áíì”Á"Ê7Fñˆ‚í≈≤vFV6∆&VBr¬wfW&ñfñVBr¬vFV6∆&VBu“ì∞¢“ì∞¢6ˆÁ7B6∆ñVÁC◊&ÊFˆ’UTîBÇì∞¢vóBF"ÁVW'íÇvñÁ6W'BñÁFÚWFÇÁW6W'2ÜñB∆V÷ñ¬íf«VW2ÇC¬C"ír≈∂6∆ñVÁB∆G∂6∆ñVÁG‘WÜ◊∆RÊñÁf∆ñF“ì∞¢vóBF"ÁVW'íÇ&ñÁ6W'BñÁFÚV&∆ñ2ÁW6W%˜&ˆ∆W2áW6W%ˆñB«&ˆ∆Ríf«VW2ÇC¬v6∆ñVÁBrí"≈∂6∆ñVÁE“ì∞¢6ˆÁ7B&ˆ¶V7C“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚ÇvñÁ6W'BñÁFÚV&∆ñ2Á&ˆ¶V7G2Ü6∆ñVÁEˆñBíf«VW2ÇCí&WGW&ÊñÊrñBr≈∂6∆ñVÁE“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7B˜FÜW%&ˆ¶V7C“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚ÇvñÁ6W'BñÁFÚV&∆ñ2Á&ˆ¶V7G2Ü6∆ñVÁEˆñBíf«VW2ÇCí&WGW&ÊñÊrñBr≈∂6∆ñVÁE“ííÁ&˜w5≥“ÊñC∞¢vóBF"ÁVW'íÇwWFFRWFÇÁW6W'26WBV÷ñ≈ˆ6ˆÊfó&÷VEˆC÷Ê˜rÇívÜW&RñC“Cr≈∂˜WG6ñFW%“ì∞¢6ˆÁ7B&WV÷ñ√÷G∂˜WG6ñFW'‘WÜ◊∆RÊñÁf∆ñF∞¢6ˆÁ7BñÁfóFU&W“Ü7F˜#ß7G&ñÊr«&ˆ¶V7DñCß7G&ñÊr∆6&ñ∆óFñW3ß7G&ñÊuµ“ì”Ê2Ü7F˜"¬Çì”ÊF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófSß7G&ñÊw”‚Ä¢w6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófRÇC¬C"∆ÁV∆¬¬C2∆ÁV∆¬ír≈∑&ˆ¶V7DñB«&WV÷ñ¬∆6&ñ∆óFñW5“íì∞¢vóB76W'BÁ&V¶V7G2ÜñÁfóFU&WÜ˜vÊW"«&ˆ¶V7B≈≤wfñWu˜FV6ÜÊñ6≈˜66˜Ru“í«∂6ˆFS¢sC#Sw“ì∞¢vóB76W'BÁ&V¶V7G2ÜñÁfóFU&WÜ6∆ñVÁB«&ˆ¶V7B≈≤w7V&÷óE˜7GVGíu“í«∂6ˆFS¢sC#Sw“ì∞¢6ˆÁ7B&W&W6VÁFFófS“ÜvóBñÁfóFU&WÜ6∆ñVÁB«&ˆ¶V7B≈≤wfñWu˜FV6ÜÊñ6≈˜66˜Rr¬w7V&÷óEˆˆ'6W'fFñˆ‚u“ííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófS∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Á∞¢6ˆÁ7B&˜s“ÜvóBF"ÁVW'ì«∂÷ÊFFUˆ∂ñÊCß7G&ñÊs∑7FGW3ß7G&ñÊw”‚Çw6V∆V7B÷ÊFFUˆ∂ñÊB«7FGW2g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFW2vÜW&RñC“Cr≈∑&W&W6VÁFFófU“ííÁ&˜w5≥”∞¢76W'BÊFVWWV¬á&˜r«∂÷ÊFFUˆ∂ñÊC¢v∆ˆ6≈˜&W&W6VÁFFófRr«7FGW3¢w&˜˜6VBw“ì∞¢vóBF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇv66WBr¬Cí"≈∑&W&W6VÁFFófU“ì∞¢6ˆÁ7B6“á&ˆ¶V7DñCß7G&ñÊr∆6&ñ∆óGìß7G&ñÊrì”ÊF"ÁVW'ì«∂∆∆˜vVC¶&ˆˆ∆VÁ”‚Ä¢w6V∆V7BFı˜&ófFRÊÜ5ˆVÊvñÊVW&ñÊuˆ6&ñ∆óGíÇC∆ÁV∆¬¬C"í2∆∆˜vVBr≈∑&ˆ¶V7DñB∆6&ñ∆óGï“ì∞¢76W'BÊWV¬ÇÜvóB6á&ˆ¶V7B¬w7V&÷óEˆˆ'6W'fFñˆ‚rííÁ&˜w5≥“Ê∆∆˜vVB«G'VRì∞¢76W'BÊWV¬ÇÜvóB6Ü˜FÜW%&ˆ¶V7B¬w7V&÷óEˆˆ'6W'fFñˆ‚rííÁ&˜w5≥“Ê∆∆˜vVB∆f«6Rì∞¢76W'BÊWV¬ÇÜvóB6á&ˆ¶V7B¬w7V&÷óE˜7GVGírííÁ&˜w5≥“Ê∆∆˜vVB∆f«6Rì∞¢“ì∞¢vóB2Ü6∆ñVÁB¬Çì”ÊF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇw&Wfˆ∂Rr¬Cí"≈∑&W&W6VÁFFófU“íì∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Ê76W'BÊWV¬ÇÜvóBF"ÁVW'ì«∂∆∆˜vVC¶&ˆˆ∆VÁ”‚Ä¢'6V∆V7BFı˜&ófFRÊÜ5ˆVÊvñÊVW&ñÊuˆ6&ñ∆óGíÇC∆ÁV∆¬¬w7V&÷óEˆˆ'6W'fFñˆ‚rí2∆∆˜vVB"≈∑&ˆ¶V7E“ííÁ&˜w5≥“Ê∆∆˜vVB∆f«6Ríì∞¢6ˆÁ7B∆˜C“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚ÇvñÁ6W'BñÁFÚV&∆ñ2Á&ˆ¶V7E˜&WVW7G2á&ˆ¶V7EˆñBíf«VW2ÇCí&WGW&ÊñÊrñBr≈∑&ˆ¶V7E“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7B˜FÜW$∆˜C“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚ÇvñÁ6W'BñÁFÚV&∆ñ2Á&ˆ¶V7E˜&WVW7G2á&ˆ¶V7EˆñBíf«VW2ÇCí&WGW&ÊñÊrñBr≈∑&ˆ¶V7E“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7Bfó6óC“ÜvóBñÁfóFU&WÜ6∆ñVÁB«&ˆ¶V7B≈≤w7V&÷óEˆˆ'6W'fFñˆ‚u“ííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófS∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Á∞¢vóBF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇv66WBr¬Cí"≈∑fó6óE“ì∞¢6ˆÁ7BV◊Gì“ÜvóBF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜Sß∂∆˜G3ßVÊ∂Ê˜vÂµ”∂ˆ'6W'fFñˆÁ3ßVÊ∂Ê˜vÂµ◊◊”‚Ä¢w6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜RÇCír≈∑fó6óE“ííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜S∞¢76W'BÊFVWWV¬ÜV◊Gí«∂∆˜G3•µ“∆ˆ'6W'fFñˆÁ3•µ“«Ü˜F˜3•µ◊“ì∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ‚ÇC¬C"¬C2¬CB∆'&ïµ”£ßWVñEµ“¬CRír¿¢∑fó6óB«&ÊFˆ’UTîBÇí¬ufó6óFRr¬t6ˆÁ7FB∆ˆ6¬r¬wfó6óB◊w&ˆÊr÷∆˜B”u“í«∂6ˆFS¢sC#Sw“ì∞¢“ì∞¢vóB2Ü6∆ñVÁB¬Çì”ÊF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇw&Wfˆ∂Rr¬Cí"≈∑fó6óE“íì∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Ê76W'BÁ&V¶V7G2ÜF"ÁVW'íÇw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜RÇCír≈∑fó6óE“í«∂6ˆFS¢sC#Sw“íì∞¢6ˆÁ7B6ˆ˜&FñÊF˜#“ÜvóB2Ü6∆ñVÁB¬Çì”ÊF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊCß7G&ñÊw”‚Ä¢'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇw&˜˜6Uˆ6ˆ˜&FñÊF˜"r«˜&ˆ¶V7EˆñC”‚C«˜&ˆfW76ñˆÊ≈ˆñC”‚C"«˜&W7ˆÁ6ñ&ñ∆óGì”‚t6ˆ˜&FñÊFñˆ‚r«˜&WVW7EˆñC”‚C2«ˆ6&ñ∆óFñW3”Ê'&ï≤w&˜˜6U˜66ÜVGV∆Ru“í"¿¢∑&ˆ¶V7B∆˜vÊW"∆∆˜E“íííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊC∞¢vóB2Ü˜vÊW"∆7ñÊ2Çì”Á∞¢vóBF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇv66WBr¬Cí"≈∂6ˆ˜&FñÊF˜%“ì∞¢6ˆÁ7B&ˆ¶V7Fñˆ„“ÜvóBF"ÁVW'ì«∂VÊvñÊVW&ñÊu˜66ÜVGV∆U˜66˜Sß∂7FófóFñW3ßVÊ∂Ê˜vÂµ◊◊”‚Ä¢w6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜66ÜVGV∆U˜66˜RÇCír≈∂6ˆ˜&FñÊF˜%“ííÁ&˜w5≥“ÊVÊvñÊVW&ñÊu˜66ÜVGV∆U˜66˜S∞¢76W'BÊFVWWV¬á&ˆ¶V7Fñˆ‚Ê7FófóFñW2≈µ“ì∞¢“ì∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Ê76W'BÁ&V¶V7G2ÜF"ÁVW'íÇw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜66ÜVGV∆U˜66˜RÇCír≈∂6ˆ˜&FñÊF˜%“í«∂6ˆFS¢sC#Sw“íì∞¢vóB2Ü6∆ñVÁB¬Çì”ÊF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇw&Wfˆ∂Rr¬Cí"≈∂6ˆ˜&FñÊF˜%“íì∞¢vóB2Ü˜vÊW"∆7ñÊ2Çì”Ê76W'BÁ&V¶V7G2ÜF"ÁVW'íÇw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜66ÜVGV∆U˜66˜RÇCír≈∂6ˆ˜&FñÊF˜%“í«∂6ˆFS¢sC#Sw“íì∞¢6ˆÁ7BG&FS“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚Çw6V∆V7BñBg&ˆ“V&∆ñ2ÁG&FW2∆ñ÷óBrííÁ&˜w5≥“ÊñC∞¢f˜"Ü6ˆÁ7B∑&WVW7B«FóF∆U“ˆbµ∂∆˜B¬|8óGVFR7G'V7GW&Ru“≈∂˜FÜW$∆˜B¬t∆˜B&ól:íu’“26ˆÁ7Bê¢vóBF"ÁVW'íÇvñÁ6W'BñÁFÚV&∆ñ2Á&ˆ¶V7E˜&WVW7E˜fW'6ñˆÁ2á&WVW7EˆñB«&ˆ¶V7EˆñB«fW'6ñˆÂˆÊÚ«G&FUˆñB«FóF∆R«66˜R∆'VFvWEˆ÷ñ∆∆ñ÷W2íf«VW2ÇC¬C"√¬C2¬CB¬CR√#3CRír≈∑&WVW7B«&ˆ¶V7B«G&FR«FóF∆R∆:ó&ñ‹:áG&RG∑FóF∆W÷“ì∞¢6ˆÁ7B6ˆÁG&7F˜#◊&ÊFˆ’UTîBÇì∞¢vóBF"ÁVW'íÇvñÁ6W'BñÁFÚWFÇÁW6W'2ÜñB∆V÷ñ¬íf«VW2ÇC¬C"ír≈∂6ˆÁG&7F˜"∆G∂6ˆÁG&7F˜'‘WÜ◊∆RÊñÁf∆ñF“ì∞¢vóBF"ÁVW'íÇ&ñÁ6W'BñÁFÚV&∆ñ2ÁW6W%˜&ˆ∆W2áW6W%ˆñB«&ˆ∆Ríf«VW2ÇC¬v6ˆÁG&7F˜"rí"≈∂6ˆÁG&7F˜%“ì∞¢6ˆÁ7B&ˆfñ∆S“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚Ä¢&ñÁ6W'BñÁFÚV&∆ñ2Ê6ˆÁG&7F˜%˜&ˆfñ∆W2áW6W%ˆñB∆'W6ñÊW75ˆÊ÷R«fW&ñfñ6FñˆÂ˜7FGW2íf«VW2ÇC¬tVÁG&W&ó6RFW7Br¬wfW&ñfñVBrí&WGW&ÊñÊrñB"≈∂6ˆÁG&7F˜%“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7B&ñC“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚ÇvñÁ6W'BñÁFÚV&∆ñ2Ê&ñG2á&ˆ¶V7EˆñB∆6ˆÁG&7F˜%ˆñBíf«VW2ÇC¬C"í&WGW&ÊñÊrñBr≈∑&ˆ¶V7B«&ˆfñ∆U“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7BfW'6ñˆ„“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚Ç&ñÁ6W'BñÁFÚV&∆ñ2Ê&ñE˜fW'6ñˆÁ2Ü&ñEˆñB«&ˆ¶V7EˆñB∆6ˆÁG&7F˜%ˆñB«fW'6ñˆÂˆÊÚ∆Wáó&W5ˆBíf«VW2ÇC¬C"¬C2√¬s#ìí””rí&WGW&ÊñÊrñB"≈∂&ñB«&ˆ¶V7B«&ˆfñ∆U“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7B&WVW7EfW'6ñˆ„“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚Çw6V∆V7BñBg&ˆ“V&∆ñ2Á&ˆ¶V7E˜&WVW7E˜fW'6ñˆÁ2vÜW&R&WVW7EˆñC“Cr≈∂∆˜E“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7B&ñDóFV”“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚Ä¢&ñÁ6W'BñÁFÚV&∆ñ2Ê&ñEˆóFV◊2Ü&ñE˜fW'6ñˆÂˆñB«&ˆ¶V7EˆñB«&WVW7E˜fW'6ñˆÂˆñB«&WVW7EˆñB∆6ˆÁG&7F˜%ˆñB«&ñ6Uˆ÷ñ∆∆ñ÷W2∆GW&FñˆÂˆFó2∆ñÊ6«W6ñˆÁ2íf«VW2ÇC¬C"¬C2¬CB¬CR√√2¬uG&fWÇrí&WGW&ÊñÊrñB"¿¢∑fW'6ñˆ‚«&ˆ¶V7B«&WVW7EfW'6ñˆ‚∆∆˜B«&ˆfñ∆U“ííÁ&˜w5≥“ÊñC∞¢vóBF"ÁVW'íÇ'WFFRV&∆ñ2Ê&ñE˜fW'6ñˆÁ26WB7FGW3“w7V&÷óGFVBr«7V&÷óGFVEˆC÷Ê˜rÇívÜW&RñC“C"≈∑fW'6ñˆÂ“ì∞¢6ˆÁ7Bv&C“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚ÇvñÁ6W'BñÁFÚV&∆ñ2Êv&G2á&ˆ¶V7EˆñB∆6ˆÁG&7F˜%ˆñBíf«VW2ÇC¬C"í&WGW&ÊñÊrñBr≈∑&ˆ¶V7B«&ˆfñ∆U“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7Bv&DóFV”“ÜvóBF"ÁVW'ì«∂ñCß7G&ñÊw”‚Ä¢vñÁ6W'BñÁFÚV&∆ñ2Êv&EˆóFV◊2Üv&EˆñB«&ˆ¶V7EˆñB«&WVW7EˆñB∆&ñEˆóFV’ˆñB∆w&VVEˆ÷ñ∆∆ñ÷W2∆6ˆÁG&7F˜%ˆñBíf«VW2ÇC¬C"¬C2¬CB√¬CRí&WGW&ÊñÊrñBr¿¢∂v&B«&ˆ¶V7B∆∆˜B∆&ñDóFV“«&ˆfñ∆U“ííÁ&˜w5≥“ÊñC∞¢6ˆÁ7Bfó6óD∆˜C“ÜvóB2Ü6∆ñVÁB¬Çì”ÊF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófSß7G&ñÊw”‚Ä¢w6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófRÇC¬C"¬C2¬CB∆ÁV∆¬ír¿¢∑&ˆ¶V7B«&WV÷ñ¬∆∆˜B≈≤w7V&÷óEˆˆ'6W'fFñˆ‚u’“íííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆñÁfóFUˆ∆ˆ6≈˜&W&W6VÁFFófS∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Á∞¢vóBF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇv66WBr¬Cí"≈∑fó6óD∆˜E“ì∞¢6ˆÁ7Bw&óFS“Çì”ÊF"ÁVW'ì«∂VÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ„ß7G&ñÊw”‚Ä¢w6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ‚ÇC¬C"¬C2¬CB∆'&ïµ”£ßWVñEµ“¬CRír¿¢∑fó6óD∆˜B∆v&DóFV“¬ufó6óFR∆˜Br¬u,:ó6VÊ6Rˆ'6W'l:ñR6Á2f∆ñFFñˆ‚r¬wfó6óB÷∆˜B”u“ì∞¢6ˆÁ7BWfVÁC“ÜvóBw&óFRÇííÁ&˜w5≥“ÊVÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ„∞¢76W'BÊWV¬ÇÜvóBw&óFRÇííÁ&˜w5≥“ÊVÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ‚∆WfVÁBì∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜Sß∂ˆ'6W'fFñˆÁ3ß∂ñCß7G&ñÊw’µ◊◊”‚Ä¢w6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜RÇCír≈∑fó6óD∆˜E“ííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆˆ'6W'fFñˆÂ˜66˜RÊˆ'6W'fFñˆÁ5≥“ÊñB∆WfVÁBì∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ‚ÇC¬C"¬C2¬CB∆'&ïµ”£ßWVñEµ“¬CRír¿¢∑fó6óD∆˜B∆v&DóFV“¬ufó6óFR∆˜Br¬t6ˆÁFVÁRFñfl:ó&VÁBr¬wfó6óB÷∆˜B”u“í«∂6ˆFS¢s###2w“ì∞¢“ì∞¢vóB2Ü6∆ñVÁB¬Çì”ÊF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇw&Wfˆ∂Rr¬Cí"≈∑fó6óD∆˜E“íì∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Ê76W'BÁ&V¶V7G2ÜF"ÁVW'íÇw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊu˜6óFUˆˆ'6W'fFñˆ‚ÇC¬C"¬C2¬CB∆'&ïµ”£ßWVñEµ“¬CRír¿¢∑fó6óD∆˜B∆v&DóFV“¬ufó6óFR"r¬t,:á2,:ófˆ6Fñˆ‚r¬wfó6óB÷∆˜B”"u“í«∂6ˆFS¢sC#Sw“íì∞¢6ˆÁ7B&˜˜6S“áW6W#ß7G&ñÊr«&WVW7Cß7G&ñÊrì”ÊF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊCß7G&ñÊw”‚Ä¢'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇw&˜˜6Rr«˜&ˆ¶V7EˆñC”‚C«˜&ˆfW76ñˆÊ≈ˆñC”‚C"«˜&W7ˆÁ6ñ&ñ∆óGì”‚|8óGVFW27G'V7GW&Rr«˜&WVW7EˆñC”‚C2«ˆ6&ñ∆óFñW3”Ê'&ï≤wfñWu˜FV6ÜÊñ6≈˜66˜Ru“í"¿¢∑&ˆ¶V7B«W6W"«&WVW7E“ì∞¢vóB2Ü˜WG6ñFW"∆7ñÊ2Çì”Ê76W'BÁ&V¶V7G2á&˜˜6RÜ˜vÊW"∆∆˜Bí«∂6ˆFS¢sC#Sw“íì∞¢6ˆÁ7B÷ÊFFS“ÜvóB2Ü6∆ñVÁB¬Çì”Á&˜˜6RÜ˜vÊW"∆∆˜BíííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊC∞¢vóB2Ü˜vÊW"∆7ñÊ2Çì”Á∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'íÇw6V∆V7B¢g&ˆ“V&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFW2vÜW&RñC“Cr≈∂÷ÊFFU“ííÁ&˜w2Ê∆VÊwFÇ√ì∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'ì«∂∆∆˜vVC¶&ˆˆ∆VÁ”‚Çw6V∆V7BFı˜&ófFRÊÜ5ˆVÊvñÊVW&ñÊuˆ6&ñ∆óGíÇC¬C"¬C2í2∆∆˜vVBr≈∑&ˆ¶V7B∆∆˜B¬wfñWu˜FV6ÜÊñ6≈˜66˜Ru“ííÁ&˜w5≥”ÚÊ∆∆˜vVB∆f«6Rì∞¢vóBF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFUˆ6ˆ÷÷ÊBÇv66WBr¬Cí"≈∂÷ÊFFU“ì∞¢6ˆÁ7B∆∆˜vVC“á&ˆ¶V7DñCß7G&ñÊr«&WVW7DñCß7G&ñÊr∆6&ñ∆óGìß7G&ñÊrì”ÊF"ÁVW'ì«∂∆∆˜vVC¶&ˆˆ∆VÁ”‚Ä¢w6V∆V7BFı˜&ófFRÊÜ5ˆVÊvñÊVW&ñÊuˆ6&ñ∆óGíÇC¬C"¬C2í2∆∆˜vVBr≈∑&ˆ¶V7DñB«&WVW7DñB∆6&ñ∆óGï“ì∞¢76W'BÊWV¬ÇÜvóB∆∆˜vVBá&ˆ¶V7B∆∆˜B¬wfñWu˜FV6ÜÊñ6≈˜66˜RrííÁ&˜w5≥“Ê∆∆˜vVB«G'VRì∞¢6ˆÁ7B66˜S“ÜvóBF"ÁVW'ì«∂VÊvñÊVW&ñÊuˆ÷ÊFFU˜66˜Sß∂∆˜G3ß∂ñCß7G&ñÊs∑FóF∆Sß7G&ñÊs∑66˜Sß7G&ñÊw’µ◊◊”‚Çw6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ÷ÊFFU˜66˜RÇCír≈∂÷ÊFFU“ííÁ&˜w5≥“ÊVÊvñÊVW&ñÊuˆ÷ÊFFU˜66˜S∞¢76W'BÊFVWWV¬á66˜RÊ∆˜G2≈∑∂ñC¶∆˜B«FóF∆S¢|8óGVFR7G'V7GW&Rr«66˜S¢u:ó&ñ‹:áG&R8óGVFR7G'V7GW&Rw’“ì∞¢76W'BÊWV¬Ñ•4Ù‚Á7G&ñÊvñgíá66˜RíÊñÊ6«VFW2Çs#3CRrí∆f«6Rì∞¢76W'BÊWV¬ÇÜvóB∆∆˜vVBá&ˆ¶V7B∆˜FÜW$∆˜B¬wfñWu˜FV6ÜÊñ6≈˜66˜RrííÁ&˜w5≥“Ê∆∆˜vVB∆f«6Rì∞¢76W'BÊWV¬ÇÜvóB∆∆˜vVBÜ˜FÜW%&ˆ¶V7B∆∆˜B¬wfñWu˜FV6ÜÊñ6≈˜66˜RrííÁ&˜w5≥“Ê∆∆˜vVB∆f«6Rì∞¢76W'BÊWV¬ÇÜvóB∆∆˜vVBá&ˆ¶V7B∆∆˜B¬w&W&Uˆ6∆ñVÁEˆFV6ó6ñˆ‚rííÁ&˜w5≥“Ê∆∆˜vVB∆f«6Rì∞¢76W'BÊWV¬ÇÜvóBF"ÁVW'íÇw6V∆V7B¢g&ˆ“V&∆ñ2Á&ˆ¶V7Eˆ÷V÷&W'2vÜW&RW6W%ˆñC“Cr≈∂˜vÊW%“ííÁ&˜w2Ê∆VÊwFÇ√ì∞¢vóB76W'BÁ&V¶V7G2ÜF"ÁVW'íÇ'6V∆V7BV&∆ñ2ÊVÊvñÊVW&ñÊuˆ›∏Û{hëÈÏ∂ªßq´^u…ïÕ—Ö…–¥ƒú§Ï(ÄÅÖ›Ö•–ÅçΩµµÖπê°Ω›πï»∞ùÕ’âµ•–ú±ÌÕ—’ëÂ}•êÈÕ—’ëÂÙ∞ùÕ—’ë‰µÕ’âµ•–¥»ú§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°çΩµµÖπê°ç±•ïπ–∞ù…ïçï•Ÿîú±ÌÕ—’ëÂ}•êÈÕ—’ë‰±πΩ—îËùIóù‘Å—ïç°π•≈’ïµïπ–ùÙ∞ùÕ—’ë‰µ…ïçï•Ÿî¥ƒú§±ÌçΩëîËú»»¿»ÃùÙ§Ï(ÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌÕ—Ö—’ÃÈÕ—…•πùÙ¯†ùÕï±ïç–ÅÕ—Ö—’ÃÅô…Ω¥Å¡’â±•åπïπù•πïï…•πù}Õ—’ë•ïÃÅ›°ï…îÅ•êÙêƒú±mÕ—’ëÂt§§π…Ω›Õl¡tπÕ—Ö—’Ã∞ùÕ’âµ•——ïêú§Ï(ÄÅÖÕÕï…–πëïï¡≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌÖç—•Ω∏ÈÕ—…•πùÙ¯†ùÕï±ïç–ÅÖç—•Ω∏Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}Õ—’ëÂ}ïŸïπ—ÃÅ›°ï…îÅÕ—’ëÂ}•êÙêƒÅΩ…ëï»Åâ‰ÅΩçç’……ïë}Ö–±•êú±mÕ—’ëÂt§§π…Ω›ÃπµÖ¿°»Ù˘»πÖç—•Ω∏§∞(ÄÄÄÅlùç…ïÖ—ïêú∞ùÕ—Ö…—ïêú∞ùÕ’âµ•——ïêú∞ùç°ÖπùïÕ}…ï≈’ïÕ—ïêú∞ù…ïÕ—Ö…—ïêú∞ùÕ’âµ•——ïêùt§Ï(ÄÅÖ›Ö•–ÅçΩµµÖπê°ç±•ïπ–∞ù…ï≈’ïÕ—}ç°ÖπùïÃú±ÌÕ—’ëÂ}•êÈÕ—’ë‰±πΩ—îËùYï…Õ•Ωππï»Å±îÅ¡±Ö∏ùÙ∞ùÕ—’ë‰µç°Öπùî¥»ú§Ï(ÄÅÖ›Ö•–ÅçΩµµÖπê°Ω›πï»∞ù…ïÕ—Ö…–ú±ÌÕ—’ëÂ}•êÈÕ—’ëÂÙ∞ùÕ—’ë‰µ…ïÕ—Ö…–¥»ú§Ï(ÄÅçΩπÕ–ÅëΩç’µïπ—ΩµµÖπêÙ°Öç—Ω»ÈÕ—…•πú±ôÖµ•±‰ÈÕ—…•πùÒπ’±∞±ï·¡ïç—ïêÈÕ—…•πùÒπ’±∞±≠ï‰ÈÕ—…•πú§Ù˘ÖÃ°Öç—Ω»∞†§Ù˘ëàπ≈’ï…‰ÒÏ(ÄÄÄÅïπù•πïï…•πù}Õ—’ëÂ}ëΩç’µïπ—}ç…ïÖ—îÈÌëΩç’µïπ—%êÈÕ—…•πúÌôÖµ•±Â%êÈÕ—…•πúÌ…ïŸ•Õ•Ωπ%êÈÕ—…•πúÌ…ï¡±ÖÂïêÈâΩΩ±ïÖπıÙ¯†(ÄÄÄÄùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}Õ—’ëÂ}ëΩç’µïπ—}ç…ïÖ—î†êƒ∞ê»∞êÃ∞ê–∞ê‘∞êÿ∞ê‹∞ê‡∞ê‰∞êƒ¿§ú∞(ÄÄÄÅmÕ—’ë‰±ôÖµ•±‰±ï·¡ïç—ïê±Å¡…Ω©ïç–ºëÌ¡…Ω©ïç—ÙΩïπù•πïï…•πúºëÌÕ—’ëÂÙºëÌ≠ïÂÙπ¡ëôÄ∞(ÄÄÄÄÄÄù¡±Ö∏π¡ëòú∞ùÖ¡¡±•çÖ—•Ω∏Ω¡ëòú∞ƒ¿»–∞ùA±Ö∏ÅÕ—…’ç—’…îú±π’±∞±≠ïÂt§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ëΩç’µïπ—ΩµµÖπê°Ω’—Õ•ëï»±π’±∞±π’±∞∞ùΩ’—Õ•ëï»µô•±î¥ƒú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅçΩπÕ–Åô•…Õ–Ù°Ö›Ö•–ÅëΩç’µïπ—ΩµµÖπê°Ω›πï»±π’±∞±π’±∞∞ùÕ—’ë‰µô•±î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}Õ—’ëÂ}ëΩç’µïπ—}ç…ïÖ—îÏ(ÄÅÖÕÕï…–πï≈’Ö∞°ô•…Õ–π…ï¡±ÖÂïê±ôÖ±Õî§Ï(ÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–ÅëΩç’µïπ—ΩµµÖπê°Ω›πï»±π’±∞±π’±∞∞ùÕ—’ë‰µô•±î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}Õ—’ëÂ}ëΩç’µïπ—}ç…ïÖ—îπ…ï¡±ÖÂïê±—…’î§Ï(ÄÅÖ›Ö•–ÅÖÃ°Ω’—Õ•ëï»±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—}ôÖµ•±•ïÃÅ›°ï…îÅ•êÙêƒú±mô•…Õ–πôÖµ•±Â%ët§§π…Ω›Ãπ±ïπù—†∞¿§§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—}ôÖµ•±•ïÃÅ›°ï…îÅ•êÙêƒú±mô•…Õ–πôÖµ•±Â%ët§§π…Ω›Ãπ±ïπù—†∞ƒ§Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mô•…Õ–πëΩç’µïπ—%ët§§π…Ω›Ãπ±ïπù—†∞¿§Ï(ÄÅÙ§Ï(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†â’¡ëÖ—îÅ¡’â±•åπëΩç’µïπ—ÃÅÕï–ÅÕ—Ö—’ÃÙùÖ¡¡…ΩŸïêúÅ›°ï…îÅ•êÙêƒà±mô•…Õ–πëΩç’µïπ—%ët§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mô•…Õ–πëΩç’µïπ—%ët§§π…Ω›Ãπ±ïπù—†∞ƒ§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ëΩç’µïπ—ΩµµÖπê°Ω›πï»±ô•…Õ–πôÖµ•±Â%ê±…ÖπëΩµUU%†§∞ùÕ—’ë‰µô•±î¥»ú§±ÌçΩëîËú–¿¿¿ƒùÙ§Ï(ÄÅçΩπÕ–ÅÕïçΩπëΩç’µïπ–Ù°Ö›Ö•–ÅëΩç’µïπ—ΩµµÖπê°Ω›πï»±ô•…Õ–πôÖµ•±Â%ê±ô•…Õ–π…ïŸ•Õ•Ωπ%ê∞ùÕ—’ë‰µô•±î¥»ú§§π…Ω›Õl¡tπïπù•πïï…•πù}Õ—’ëÂ}ëΩç’µïπ—}ç…ïÖ—îÏ(ÄÅÖÕÕï…–πï≈’Ö∞°ÕïçΩπëΩç’µïπ–πôÖµ•±Â%ê±ô•…Õ–πôÖµ•±Â%ê§Ï(ÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌ…ïŸ•Õ•Ωπ}πºÈπ’µâï…Ù¯†ùÕï±ïç–Å…ïŸ•Õ•Ωπ}πºÅô…Ω¥Å¡’â±•åπëΩç’µïπ—}…ïŸ•Õ•ΩπÃÅ›°ï…îÅ•êÙêƒú±mÕïçΩπëΩç’µïπ–π…ïŸ•Õ•Ωπ%ët§§π…Ω›Õl¡tπ…ïŸ•Õ•Ωπ}πº∞»§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mô•…Õ–πëΩç’µïπ—%ët§§π…Ω›Ãπ±ïπù—†∞ƒ§§Ï(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†â’¡ëÖ—îÅ¡’â±•åπëΩç’µïπ—ÃÅÕï–ÅÕ—Ö—’ÃÙùÖ¡¡…ΩŸïêúÅ›°ï…îÅ•êÙêƒà±mÕïçΩπëΩç’µïπ–πëΩç’µïπ—%ët§Ï(ÄÅÖ›Ö•–ÅçΩµµÖπê°Ω›πï»∞ùÕ’âµ•–ú±ÌÕ—’ëÂ}•êÈÕ—’ëÂÙ∞ùÕ—’ë‰µÕ’âµ•–¥Ãú§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°çΩµµÖπê°ç±•ïπ–∞ù…ïçï•Ÿîú±ÌÕ—’ëÂ}•êÈÕ—’ëÂÙ∞ùÕ—’ë‰µ…ïçï•Ÿî¥»ú§±ÌçΩëîËú»»¿»ÃùÙ§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–∞†§Ù˘ëàπ≈’ï…‰°ÅÕï±ïç–Å¡’â±•åπëΩç’µïπ—}ëΩÕÕ•ï…}çΩµµÖπë}ÿƒ†(ÄÄÄÄù…ïŸ•ï›ïêú±π’±∞±π’±∞±π’±∞∞êƒ±π’±∞±π’±∞±π’±∞±π’±∞±π’±∞±π’±∞±π’±∞∞ùÕ—’ë‰µ…ïŸ•ï‹¥ƒú•Ä±mÕïçΩπëΩç’µïπ–π…ïŸ•Õ•Ωπ%ët§§Ï(ÄÅÖ›Ö•–ÅçΩµµÖπê°ç±•ïπ–∞ù…ïçï•Ÿîú±ÌÕ—’ëÂ}•êÈÕ—’ëÂÙ∞ùÕ—’ë‰µ…ïçï•Ÿî¥»ú§Ï(ÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌÕ—Ö—’ÃÈÕ—…•πùÙ¯†ùÕï±ïç–ÅÕ—Ö—’ÃÅô…Ω¥Å¡’â±•åπïπù•πïï…•πù}Õ—’ë•ïÃÅ›°ï…îÅ•êÙêƒú±mÕ—’ëÂt§§π…Ω›Õl¡tπÕ—Ö—’Ã∞ù—ïç°π•çÖ±±Â}…ïçï•Ÿïêú§Ï(ÄÅçΩπÕ–Åµïµâï»Ù°Ö›Ö•–Åëàπ≈’ï…‰ÒÌ•êÈÕ—…•πùÙ¯†â•πÕï…–Å•π—ºÅ¡’â±•åπ¡…Ω©ïç—}µïµâï…Ã°¡…Ω©ïç—}•ê±’Õï…}•ê±¡Ö…—•ç•¡Ö—•Ωπ}…Ω±î§ÅŸÖ±’ïÃ†êƒ∞ê»∞ùçΩπ—…Öç—Ω»ú§Å…ï—’…π•πúÅ•êà±m¡…Ω©ïç–±Ω’—Õ•ëï…t§§π…Ω›Õl¡tπ•êÏ(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†ù’¡ëÖ—îÅ¡’â±•åπ¡…Ω©ïç—}…ï≈’ïÕ—ÃÅÕï–ÅçΩπ—…Öç—Ω…}µïµâï…}•êÙêƒÅ›°ï…îÅ•êÙê»ú±mµïµâï»±±Ω—t§Ï(ÄÅÖ›Ö•–ÅÖÃ°Ω’—Õ•ëï»±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mÕïçΩπëΩç’µïπ–πëΩç’µïπ—%ët§§π…Ω›Ãπ±ïπù—†∞¿§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ÖÃ°Ω’—Õ•ëï»∞†§Ù˘ëàπ≈’ï…‰†ùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}Õ—’ëÂ}—…ÖπÕµ•–†êƒ∞ê»∞êÃ∞ê–§ú∞(ÄÄÄÅmÕ—’ë‰±ÕïçΩπëΩç’µïπ–π…ïŸ•Õ•Ωπ%ê±Ω’—Õ•ëï»∞ùÕ—’ë‰µ—…ÖπÕµ•–¥ƒùt§§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–∞†§Ù˘ëàπ≈’ï…‰†ùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}Õ—’ëÂ}—…ÖπÕµ•–†êƒ∞ê»∞êÃ∞ê–§ú∞(ÄÄÄÅmÕ—’ë‰±ÕïçΩπëΩç’µïπ–π…ïŸ•Õ•Ωπ%ê±Ω’—Õ•ëï»∞ùÕ—’ë‰µ—…ÖπÕµ•–¥ƒùt§§Ï(ÄÅÖ›Ö•–ÅÖÃ°Ω’—Õ•ëï»±ÖÕÂπå†§Ù˘Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mÕïçΩπëΩç’µïπ–πëΩç’µïπ—%ët§§π…Ω›Ãπ±ïπù—†∞ƒ§Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mô•…Õ–πëΩç’µïπ—%ët§§π…Ω›Ãπ±ïπù—†∞¿§Ï(ÄÅÙ§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–∞†§Ù˘ëàπ≈’ï…‰†âÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ù…ïŸΩ≠îú∞êƒ§à±mÕ—’ëÂ5ÖπëÖ—ït§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ëΩç’µïπ—ΩµµÖπê°Ω›πï»±ô•…Õ–πôÖµ•±Â%ê±ÕïçΩπëΩç’µïπ–π…ïŸ•Õ•Ωπ%ê∞ùÕ—’ë‰µô•±î¥Ãú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï((ÄÅçΩπÕ–ÅÕï±ô%πÕ¡ïç–Ù°Ö›Ö•–ÅÖÃ°ç±•ïπ–∞†§Ù˘ëàπ≈’ï…‰ÒÌïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπêÈÕ—…•πùÙ¯†(ÄÄÄÄâÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ù¡…Ω¡ΩÕîú±¡}¡…Ω©ïç—}•êÙ¯êƒ±¡}¡…ΩôïÕÕ•ΩπÖ±}•êÙ¯ê»±¡}…ïÕ¡ΩπÕ•â•±•—‰Ù¯ùΩπ—À—±îÅë‘Å±Ω–ú±¡}…ï≈’ïÕ—}•êÙ¯êÃ±¡}çÖ¡Öâ•±•—•ïÃÙ˘Ö……ÖÂlù•πÕ¡ïç–ùt§à∞(ÄÄÄÅm¡…Ω©ïç–±Ω›πï»±±Ω—t§§§π…Ω›Õl¡tπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπêÏ(ÄÅÖ›Ö•–ÅÖÃ°Ω›πï»∞†§Ù˘ëàπ≈’ï…‰†âÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ùÖççï¡–ú∞êƒ§à±mÕï±ô%πÕ¡ïç—t§§Ï(ÄÅçΩπÕ–Åµ•ÕÕ•Ωπ%π¡’–Ù°µÖπëÖ—ï%êÈÕ—…•πú§Ù¯°ÌµÖπëÖ—ï}•êÈµÖπëÖ—ï%ê±…ï≈’ïÕ—}•êÈ±Ω–±µ•ÕÕ•Ωπ}—Â¡îËù±Ω—}•πÕ¡ïç—•Ω∏ú∞(ÄÄÄÅ—•—±îËùΩπ—À—±îÅë‘Å±Ω–ÅÕ—…’ç—’…îú±ÕçΩ¡îËù[•…•ô•ï»Å±îÅ±Ω–Åç•â≥§ú±¡Ω•π—Õ}—Ω}ï·Öµ•πîÈlü%—Ö–ÅëïÃÅΩ’Ÿ…ÖùïÃùt∞(ÄÄÄÅïŸ•ëïπçï}…ï≈’•…ïêÈlùA°Ω—Ωù…Ö¡°•ïÃÅÖ’—Ω…•œ•ïÃùt±ï·¡ïç—ïë}…ïÕ’±–ËùIÖ¡¡Ω…–ÅëîÅŸ•Õ•—îùÙ§Ï(ÄÅçΩπÕ–Åï·¡ï…—ΩµµÖπêÙ°Öç—Ω»ÈÕ—…•πú±Öç—•Ω∏ÈÕ—…•πú±âΩë‰ÈΩâ©ïç–±≠ï‰ÈÕ—…•πú§Ù˘ÖÃ°Öç—Ω»∞†§Ù˘ëàπ≈’ï…‰ÒÏ(ÄÄÄÅïπù•πïï…•πù}ï·¡ï…—}çΩµµÖπêÈÕ—…•πùÙ¯†ùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}ï·¡ï…—}çΩµµÖπê†êƒ∞ê»∞êÃ§ú±mÖç—•Ω∏±)M=8πÕ—…•πù•ô‰°âΩë‰§±≠ïÂt§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ï·¡ï…—ΩµµÖπê°ç±•ïπ–∞ùç…ïÖ—îú±µ•ÕÕ•Ωπ%π¡’–°Õï±ô%πÕ¡ïç–§∞ùï·¡ï…–µÕï±ò¥ƒú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅçΩπÕ–Åï·¡ï…–ı…ÖπëΩµUU%†§Ï(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†ù•πÕï…–Å•π—ºÅÖ’—†π’Õï…Ã°•ê±ïµÖ•∞§ÅŸÖ±’ïÃ†êƒ∞ê»§ú±mï·¡ï…–±ÄëÌï·¡ï…—ıï·Öµ¡±îπ•πŸÖ±•ëÅt§Ï(ÄÅÖ›Ö•–ÅÖÃ°ï·¡ï…–∞†§Ù˘ëïç±Ö…î°ï·¡ï…–∞ù·¡ï…–Å•πì•¡ïπëÖπ–Åì•ç±ÖÀ§ú§§Ï(ÄÅÖ›Ö•–ÅÖÃ°Öëµ•∏∞†§Ù˘ëàπ≈’ï…‰†âÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}≈’Ö±•ô•çÖ—•Ωπ}çΩµµÖπê†ùŸï…•ô‰ú∞êƒ∞ùÖ…ç°•—ïç—’…îú±¡}…ïŸ•ï›}πΩ—îÙ¯ùΩπ—À—±îÅë‘ÅëΩÕÕ•ï»ú§à±mï·¡ï…—t§§Ï(ÄÅçΩπÕ–Åï·¡ï…—5ÖπëÖ—îÙ°Ö›Ö•–ÅÖÃ°ç±•ïπ–∞†§Ù˘ëàπ≈’ï…‰ÒÌïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπêÈÕ—…•πùÙ¯†(ÄÄÄÄâÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ù¡…Ω¡ΩÕîú±¡}¡…Ω©ïç—}•êÙ¯êƒ±¡}¡…ΩôïÕÕ•ΩπÖ±}•êÙ¯ê»±¡}…ïÕ¡ΩπÕ•â•±•—‰Ù¯ù%πÕ¡ïç—•Ω∏Åë‘Å±Ω–ú±¡}…ï≈’ïÕ—}•êÙ¯êÃ±¡}çÖ¡Öâ•±•—•ïÃÙ˘Ö……ÖÂlù•πÕ¡ïç–ùt§à∞(ÄÄÄÅm¡…Ω©ïç–±ï·¡ï…–±±Ω—t§§§π…Ω›Õl¡tπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπêÏ(ÄÅÖ›Ö•–ÅÖÃ°ï·¡ï…–∞†§Ù˘ëàπ≈’ï…‰†âÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ùÖççï¡–ú∞êƒ§à±mï·¡ï…—5ÖπëÖ—ït§§Ï(ÄÅçΩπÕ–Åï·¡ï…—5•ÕÕ•Ω∏Ù°Ö›Ö•–Åï·¡ï…—ΩµµÖπê°ç±•ïπ–∞ùç…ïÖ—îú±µ•ÕÕ•Ωπ%π¡’–°ï·¡ï…—5ÖπëÖ—î§∞ùï·¡ï…–µç…ïÖ—î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}ï·¡ï…—}çΩµµÖπêÏ(ÄÅÖ›Ö•–ÅÖÃ°Ω’—Õ•ëï»±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ï·¡ï…—}µ•ÕÕ•ΩπÃÅ›°ï…îÅ•êÙêƒú±mï·¡ï…—5•ÕÕ•Ωπt§§π…Ω›Ãπ±ïπù—†∞¿§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ï·¡ï…—ΩµµÖπê°Ω’—Õ•ëï»∞ùÕ—Ö…–ú±Ìµ•ÕÕ•Ωπ}•êÈï·¡ï…—5•ÕÕ•ΩπÙ∞ùï·¡ï…–µÕ—Ö…–µâÖêú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅÖ›Ö•–Åï·¡ï…—ΩµµÖπê°ï·¡ï…–∞ùÕ—Ö…–ú±Ìµ•ÕÕ•Ωπ}•êÈï·¡ï…—5•ÕÕ•ΩπÙ∞ùï·¡ï…–µÕ—Ö…–¥ƒú§Ï(ÄÅÖ›Ö•–Åï·¡ï…—ΩµµÖπê°ï·¡ï…–∞ùëïç±Ö…ï}çΩπô±•ç–ú±Ìµ•ÕÕ•Ωπ}•êÈï·¡ï…—5•ÕÕ•Ω∏±πΩ—îËùIï±Ö—•Ω∏Å¡ï…ÕΩππï±±îÅì•ç±ÖÀ•îùÙ∞ùï·¡ï…–µçΩπô±•ç–¥ƒú§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ï·¡ï…—ΩµµÖπê°ï·¡ï…–∞ùÕ’âµ•–ú±Ìµ•ÕÕ•Ωπ}•êÈï·¡ï…—5•ÕÕ•ΩπÙ∞ùï·¡ï…–µÕ’âµ•–µâÖêú§±ÌçΩëîËú»»¿»ÃùÙ§Ï(ÄÅÖ›Ö•–Åï·¡ï…—ΩµµÖπê°ï·¡ï…–∞ù…ïç’Õîú±Ìµ•ÕÕ•Ωπ}•êÈï·¡ï…—5•ÕÕ•ΩπÙ∞ùï·¡ï…–µ…ïç’Õî¥ƒú§Ï(ÄÅÖÕÕï…–πëïï¡≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌÖç—•Ω∏ÈÕ—…•πùÙ¯†ùÕï±ïç–ÅÖç—•Ω∏Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ï·¡ï…—}ïŸïπ—ÃÅ›°ï…îÅµ•ÕÕ•Ωπ}•êÙêƒÅΩ…ëï»Åâ‰ÅΩçç’……ïë}Ö–±•êú±mï·¡ï…—5•ÕÕ•Ωπt§§π…Ω›ÃπµÖ¿°»Ù˘»πÖç—•Ω∏§∞(ÄÄÄÅlùç…ïÖ—ïêú∞ùÕ—Ö…—ïêú∞ùçΩπô±•ç—}ëïç±Ö…ïêú∞ù…ïç’Õïêùt§Ï(ÄÅçΩπÕ–ÅÕÂÕ—ïµ°ïç≠±•Õ–Ù°Ö›Ö•–Åëàπ≈’ï…‰ÒÌ•êÈÕ—…•πùÙ¯†âÕï±ïç–Å•êÅô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ç°ïç≠±•Õ—}—ïµ¡±Ö—ïÃÅ›°ï…îÅ¡…Ω©ïç—}•êÅ•ÃÅπ’±∞ÅÖπêÅôÖµ•±‰Ùù¡±’µâ•πúúà§§π…Ω›Õl¡tπ•êÏ(ÄÅçΩπÕ–Å¡Ω•π—ÃımÌëïÕç…•¡—•Ω∏Ëù[•…•ô•ï»Å±ÑÅÈΩπîÅŸ•Õ•â±îú±…ïôï…ïπçï}ÕΩ’…çîËùA±Ö∏ÅôΩ’…π§Å¡Ö»Å±îÅ±•ïπ–ú∞(ÄÄÄÅΩâÕï…ŸÖ—•Ωπ}µï—°ΩêËù=âÕï…ŸÖ—•Ω∏Åï–ÅπΩ—îÅôÖç—’ï±±îú±ï·¡ïç—ïë}ïŸ•ëïπçîËùA°Ω—ºÅÖ’—Ω…•œ•îùıtÏ(ÄÅçΩπÕ–Åç…ïÖ—ï°ïç≠±•Õ–Ù°Öç—Ω»ÈÕ—…•πú±≠ï‰ÈÕ—…•πú§Ù˘ÖÃ°Öç—Ω»∞†§Ù˘ëàπ≈’ï…‰ÒÌïπù•πïï…•πù}ç°ïç≠±•Õ—}ç…ïÖ—îÈÕ—…•πùÙ¯†(ÄÄÄÄùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}ç°ïç≠±•Õ—}ç…ïÖ—î†êƒ∞ê»∞êÃ∞ê–∞ê‘∞êÿ§ú∞(ÄÄÄÅm¡…Ω©ïç–∞ù¡±’µâ•πúú∞ù1•Õ—îÅëîÅçΩπ—À—±îÅë‘Å¡…Ω©ï–ú±)M=8πÕ—…•πù•ô‰°¡Ω•π—Ã§±ÕÂÕ—ïµ°ïç≠±•Õ–±≠ïÂt§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ç…ïÖ—ï°ïç≠±•Õ–°Ω’—Õ•ëï»∞ùç°ïç≠±•Õ–µâÖê¥ƒú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅçΩπÕ–Åç°ïç≠±•Õ–Ù°Ö›Ö•–Åç…ïÖ—ï°ïç≠±•Õ–°ç±•ïπ–∞ùç°ïç≠±•Õ–µç…ïÖ—î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}ç°ïç≠±•Õ—}ç…ïÖ—îÏ(ÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åç…ïÖ—ï°ïç≠±•Õ–°ç±•ïπ–∞ùç°ïç≠±•Õ–µç…ïÖ—î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}ç°ïç≠±•Õ—}ç…ïÖ—î±ç°ïç≠±•Õ–§Ï(ÄÅÖ›Ö•–ÅÖÃ°Ω’—Õ•ëï»±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ç°ïç≠±•Õ—}—ïµ¡±Ö—ïÃÅ›°ï…îÅ•êÙêƒú±mç°ïç≠±•Õ—t§§π…Ω›Ãπ±ïπù—†∞¿§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ëàπ≈’ï…‰†â’¡ëÖ—îÅ¡’â±•åπïπù•πïï…•πù}ç°ïç≠±•Õ—}¡Ω•π—ÃÅÕï–ÅëïÕç…•¡—•Ω∏Ùü%ç…Öœ§úÅ›°ï…îÅ—ïµ¡±Ö—ï}•êÙêƒà±mç°ïç≠±•Õ—t§±ÌçΩëîËú»Ã‘ƒ–ùÙ§Ï(ÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌŸï…Õ•Ω∏Èπ’µâï…Ù¯†ùÕï±ïç–ÅŸï…Õ•Ω∏Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ç°ïç≠±•Õ—}—ïµ¡±Ö—ïÃÅ›°ï…îÅ•êÙêƒú±mç°ïç≠±•Õ—t§§π…Ω›Õl¡tπŸï…Õ•Ω∏∞»§Ï(ÄÅçΩπÕ–ÅÕïçΩπë5•ÕÕ•Ω∏Ù°Ö›Ö•–Åï·¡ï…—ΩµµÖπê°ç±•ïπ–∞ùç…ïÖ—îú±µ•ÕÕ•Ωπ%π¡’–°ï·¡ï…—5ÖπëÖ—î§∞ùï·¡ï…–µç…ïÖ—î¥»ú§§π…Ω›Õl¡tπïπù•πïï…•πù}ï·¡ï…—}çΩµµÖπêÏ(ÄÅÖ›Ö•–Åï·¡ï…—ΩµµÖπê°ï·¡ï…–∞ùÕ—Ö…–ú±Ìµ•ÕÕ•Ωπ}•êÈÕïçΩπë5•ÕÕ•ΩπÙ∞ùï·¡ï…–µÕ—Ö…–¥»ú§Ï(ÄÅçΩπÕ–Å•πÕ¡ïç—•ΩπΩµµÖπêÙ°Öç—Ω»ÈÕ—…•πú±Öç—•Ω∏ÈÕ—…•πú±âΩë‰ÈΩâ©ïç–±≠ï‰ÈÕ—…•πú§Ù˘ÖÃ°Öç—Ω»∞†§Ù˘ëàπ≈’ï…‰ÒÏ(ÄÄÄÅïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}çΩµµÖπêÈÕ—…•πùÙ¯†ùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}çΩµµÖπê†êƒ∞ê»∞êÃ§ú±mÖç—•Ω∏±)M=8πÕ—…•πù•ô‰°âΩë‰§±≠ïÂt§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°•πÕ¡ïç—•ΩπΩµµÖπê°Ω’—Õ•ëï»∞ùç…ïÖ—îú±Ìµ•ÕÕ•Ωπ}•êÈÕïçΩπë5•ÕÕ•Ω∏±—ïµ¡±Ö—ï}•êÈç°ïç≠±•Õ—Ù∞ùŸ•Õ•–µâÖê¥ƒú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅçΩπÕ–Å•πÕ¡ïç—•Ω∏Ù°Ö›Ö•–Å•πÕ¡ïç—•ΩπΩµµÖπê°ï·¡ï…–∞ùç…ïÖ—îú±Ìµ•ÕÕ•Ωπ}•êÈÕïçΩπë5•ÕÕ•Ω∏±—ïµ¡±Ö—ï}•êÈç°ïç≠±•Õ—Ù∞ùŸ•Õ•–µç…ïÖ—î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}çΩµµÖπêÏ(ÄÅÖ›Ö•–ÅÖÃ°Ω’—Õ•ëï»±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}•πÕ¡ïç—•ΩπÃÅ›°ï…îÅ•êÙêƒú±m•πÕ¡ïç—•Ωπt§§π…Ω›Ãπ±ïπù—†∞¿§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°•πÕ¡ïç—•ΩπΩµµÖπê°ï·¡ï…–∞ùÕ’âµ•–ú±Ì•πÕ¡ïç—•Ωπ}•êÈ•πÕ¡ïç—•ΩπÙ∞ùŸ•Õ•–µÕ’âµ•–µâÖêú§±ÌçΩëîËú»»¿»ÃùÙ§Ï(ÄÅÖ›Ö•–Å•πÕ¡ïç—•ΩπΩµµÖπê°ï·¡ï…–∞ù…ïçΩ…ë}¡Ω•π–ú±Ì•πÕ¡ïç—•Ωπ}•êÈ•πÕ¡ïç—•Ω∏±¡ΩÕ•—•Ω∏Ëƒ±…ïÕ’±–ËùÖëŸï…Õï}ΩâÕï…ŸÖ—•Ω∏ú∞(ÄÄÄÅΩâÕï…ŸÖ—•Ω∏Ëü%çÖ…–ÅŸ•Õ•â±îÉÄÅ€•…•ô•ï»ùÙ∞ùŸ•Õ•–µ¡Ω•π–¥ƒú§Ï(ÄÅçΩπÕ–Åô•πë•πúÙ°Ö›Ö•–Åëàπ≈’ï…‰ÒÌ•êÈÕ—…•πùÙ¯†ùÕï±ïç–Å•êÅô…Ω¥Å¡’â±•åπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}ô•πë•πùÃÅ›°ï…îÅ•πÕ¡ïç—•Ωπ}•êÙêƒú±m•πÕ¡ïç—•Ωπt§§π…Ω›Õl¡tπ•êÏ(ÄÅçΩπÕ–ÅïŸ•ëïπçïΩµµÖπêÙ°Öç—Ω»ÈÕ—…•πú±≠ï‰ÈÕ—…•πú§Ù˘ÖÃ°Öç—Ω»∞†§Ù˘ëàπ≈’ï…‰ÒÏ(ÄÄÄÅïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}ïŸ•ëïπçï}ç…ïÖ—îÈÌëΩç’µïπ—%êÈÕ—…•πúÌ…ï¡±ÖÂïêÈâΩΩ±ïÖπıÙ¯†(ÄÄÄÄùÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}ïŸ•ëïπçï}ç…ïÖ—î†êƒ∞ê»∞êÃ∞ê–∞ê‘∞êÿ§ú∞(ÄÄÄÅmô•πë•πú±Å¡…Ω©ïç–ºëÌ¡…Ω©ïç—ÙΩ•πÕ¡ïç—•Ω∏ºëÌ•πÕ¡ïç—•ΩπÙºëÌ≠ïÂÙπ©¡ùÄ∞ùçΩπÕ—Ö–π©¡úú∞ù•µÖùîΩ©¡ïúú∞ƒ¿»–±≠ïÂt§§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ïŸ•ëïπçïΩµµÖπê°Ω’—Õ•ëï»∞ùïŸ•ëïπçîµâÖê¥ƒú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅçΩπÕ–ÅïŸ•ëïπçïΩç’µïπ–Ù°Ö›Ö•–ÅïŸ•ëïπçïΩµµÖπê°ï·¡ï…–∞ùïŸ•ëïπçîµô•±î¥ƒú§§π…Ω›Õl¡tπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}ïŸ•ëïπçï}ç…ïÖ—îπëΩç’µïπ—%êÏ(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mïŸ•ëïπçïΩç’µïπ—t§§π…Ω›Ãπ±ïπù—†∞¿§§Ï(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†â’¡ëÖ—îÅ¡’â±•åπëΩç’µïπ—ÃÅÕï–ÅÕ—Ö—’ÃÙùÖ¡¡…ΩŸïêúÅ›°ï…îÅ•êÙêƒà±mïŸ•ëïπçïΩç’µïπ—t§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±mïŸ•ëïπçïΩç’µïπ—t§§π…Ω›Ãπ±ïπù—†∞ƒ§§Ï(ÄÅÖ›Ö•–Å•πÕ¡ïç—•ΩπΩµµÖπê°ï·¡ï…–∞ùÕ’âµ•–ú±Ì•πÕ¡ïç—•Ωπ}•êÈ•πÕ¡ïç—•Ω∏±±•µ•—ÃËù%πÕ¡ïç—•Ω∏ÅŸ•Õ’ï±±îÅ’π•≈’ïµïπ–ùÙ∞ùŸ•Õ•–µÕ’âµ•–¥ƒú§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ïŸ•ëïπçïΩµµÖπê°ï·¡ï…–∞ùïŸ•ëïπçîµô•±î¥»ú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅÖ›Ö•–Åï·¡ï…—ΩµµÖπê°ï·¡ï…–∞ùÕ’âµ•–ú±Ìµ•ÕÕ•Ωπ}•êÈÕïçΩπë5•ÕÕ•ΩπÙ∞ùï·¡ï…–µÕ’âµ•–¥»ú§Ï(ÄÅÖ›Ö•–Åï·¡ï…—ΩµµÖπê°ç±•ïπ–∞ùçΩµ¡±ï—îú±Ìµ•ÕÕ•Ωπ}•êÈÕïçΩπë5•ÕÕ•ΩπÙ∞ùï·¡ï…–µçΩµ¡±ï—î¥ƒú§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°ëàπ≈’ï…‰†â’¡ëÖ—îÅ¡’â±•åπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}ô•πë•πùÃÅÕï–ÅΩâÕï…ŸÖ—•Ω∏ÙùôôÖè§úÅ›°ï…îÅ•πÕ¡ïç—•Ωπ}•êÙêƒà±m•πÕ¡ïç—•Ωπt§±ÌçΩëîËú»Ã‘ƒ–ùÙ§Ï(ÄÅÖÕÕï…–πëïï¡≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰ÒÌÖç—•Ω∏ÈÕ—…•πùÙ¯†ùÕï±ïç–ÅÖç—•Ω∏Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}•πÕ¡ïç—•Ωπ}ïŸïπ—ÃÅ›°ï…îÅ•πÕ¡ïç—•Ωπ}•êÙêƒÅΩ…ëï»Åâ‰ÅΩçç’……ïë}Ö–±•êú±m•πÕ¡ïç—•Ωπt§§π…Ω›ÃπµÖ¿°»Ù˘»πÖç—•Ω∏§∞(ÄÄÄÅlùç…ïÖ—ïêú∞ù¡Ω•π—}…ïçΩ…ëïêú∞ùÕ’âµ•——ïêùt§Ï(ÄÄººÅP»–ÅËÅ—°îÅÕÖµîÅï·¡ï…–ÅµÖ‰ÅÕï…ŸîÅ—›ºÅç±•ïπ—Ã∞Åâ’–ÅïÖç†ÅΩ›πï»ÅÕïïÃÅΩπ±‰Å•—ÃÅΩ›∏Åµ•ÕÕ•Ω∏ÅëΩÕÕ•ï»∏(ÄÅçΩπÕ–ÅÕïçΩπë±•ïπ–ı…ÖπëΩµUU%†§Ï(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†ù•πÕï…–Å•π—ºÅÖ’—†π’Õï…Ã°•ê±ïµÖ•∞§ÅŸÖ±’ïÃ†êƒ∞ê»§ú±mÕïçΩπë±•ïπ–±ÄëÌÕïçΩπë±•ïπ—ıï·Öµ¡±îπ•πŸÖ±•ëÅt§Ï(ÄÅÖ›Ö•–Åëàπ≈’ï…‰†â•πÕï…–Å•π—ºÅ¡’â±•åπ’Õï…}…Ω±ïÃ°’Õï…}•ê±…Ω±î§ÅŸÖ±’ïÃ†êƒ∞ùç±•ïπ–ú§à±mÕïçΩπë±•ïπ—t§Ï(ÄÅçΩπÕ–ÅÕïçΩπë±•ïπ—A…Ω©ïç–Ù°Ö›Ö•–Åëàπ≈’ï…‰ÒÌ•êÈÕ—…•πùÙ¯†(ÄÄÄÄù•πÕï…–Å•π—ºÅ¡’â±•åπ¡…Ω©ïç—Ã°ç±•ïπ—}•ê§ÅŸÖ±’ïÃ†êƒ§Å…ï—’…π•πúÅ•êú±mÕïçΩπë±•ïπ—t§§π…Ω›Õl¡tπ•êÏ(ÄÅçΩπÕ–ÅÕïçΩπë±•ïπ—5ÖπëÖ—îÙ°Ö›Ö•–ÅÖÃ°ÕïçΩπë±•ïπ–∞†§Ù˘ëàπ≈’ï…‰ÒÌïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπêÈÕ—…•πùÙ¯†(ÄÄÄÄâÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ù¡…Ω¡ΩÕîú±¡}¡…Ω©ïç—}•êÙ¯êƒ±¡}¡…ΩôïÕÕ•ΩπÖ±}•êÙ¯ê»±¡}…ïÕ¡ΩπÕ•â•±•—‰Ù¯ù·¡ï…—•ÕîÅ•πì•¡ïπëÖπ—îú±¡}çÖ¡Öâ•±•—•ïÃÙ˘Ö……ÖÂlù•πÕ¡ïç–ùt§à∞(ÄÄÄÅmÕïçΩπë±•ïπ—A…Ω©ïç–±ï·¡ï…—t§§§π…Ω›Õl¡tπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπêÏ(ÄÅÖ›Ö•–ÅÖÃ°ï·¡ï…–∞†§Ù˘ëàπ≈’ï…‰†âÕï±ïç–Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ï}çΩµµÖπê†ùÖççï¡–ú∞êƒ§à±mÕïçΩπë±•ïπ—5ÖπëÖ—ït§§Ï(ÄÅçΩπÕ–ÅÕïçΩπë±•ïπ—5•ÕÕ•Ωπ%π¡’–ıÌµÖπëÖ—ï}•êÈÕïçΩπë±•ïπ—5ÖπëÖ—î±…ï≈’ïÕ—}•êÈπ’±∞±µ•ÕÕ•Ωπ}—Â¡îËù—ïç°π•çÖ±}Ω¡•π•Ω∏ú∞(ÄÄÄÅ—•—±îËùŸ•ÃÅ—ïç°π•≈’îÅë‘ÅÕïçΩπêÅç°Öπ—•ï»ú±ÕçΩ¡îËùC•…•∑°—…îÅë‘ÅÕïçΩπêÅ±•ïπ–ú±¡Ω•π—Õ}—Ω}ï·Öµ•πîÈlùE’ïÕ—•Ω∏Åç•â≥•îùt∞(ÄÄÄÅïŸ•ëïπçï}…ï≈’•…ïêÈmt±ï·¡ïç—ïë}…ïÕ’±–ËùŸ•ÃÅëΩç’µïπ”§ùÙÏ(ÄÅçΩπÕ–ÅÕïçΩπë±•ïπ—5•ÕÕ•Ω∏Ù°Ö›Ö•–Åï·¡ï…—ΩµµÖπê°ÕïçΩπë±•ïπ–∞ùç…ïÖ—îú±ÕïçΩπë±•ïπ—5•ÕÕ•Ωπ%π¡’–∞ùï·¡ï…–µç…ïÖ—îµÕïçΩπêµç±•ïπ–ú§§π…Ω›Õl¡tπïπù•πïï…•πù}ï·¡ï…—}çΩµµÖπêÏ(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ï·¡ï…—}µ•ÕÕ•ΩπÃÅ›°ï…îÅ•êÙêƒú±mÕïçΩπë±•ïπ—5•ÕÕ•Ωπt§§π…Ω›Ãπ±ïπù—†∞¿§Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}µÖπëÖ—ïÃÅ›°ï…îÅ•êÙêƒú±mÕïçΩπë±•ïπ—5ÖπëÖ—ït§§π…Ω›Ãπ±ïπù—†∞¿§Ï(ÄÅÙ§Ï(ÄÅÖ›Ö•–ÅÖÃ°ï·¡ï…–±ÖÕÂπå†§Ù˘Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ï·¡ï…—}µ•ÕÕ•ΩπÃÅ›°ï…îÅ•êÙêƒú±mÕïçΩπë±•ïπ—5•ÕÕ•Ωπt§§π…Ω›Ãπ±ïπù—†∞ƒ§Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπïπù•πïï…•πù}ï·¡ï…—}µ•ÕÕ•ΩπÃÅ›°ï…îÅ•êÙêƒú±mï·¡ï…—5•ÕÕ•Ωπt§§π…Ω›Ãπ±ïπù—†∞ƒ§Ï(ÄÅÙ§Ï(ÄÅÖ›Ö•–ÅÖÃ°Ω›πï»±ÖÕÂπå†§Ù˘Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπ—ïç°π•çÖ±}≈’ïÕ—•ΩπÃÅ›°ï…îÅ•êÙêƒú±m≈’ïÕ—•Ωπt§§π…Ω›Ãπ±ïπù—†∞¿§Ï(ÄÄÄÅÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπ—ïç°π•çÖ±}…ô•}ëΩç’µïπ—ÃÅ›°ï…îÅ•êÙêƒú±m…ô•Ωç’µïπ—t§§π…Ω›Ãπ±ïπù—†∞¿§Ï(ÄÅÙ§Ï(ÄÅÖ›Ö•–ÅÖÕÕï…–π…ï©ïç—Ã°≈’ïÕ—•ΩπΩµµÖπê°Ω›πï»∞ùÖÕ¨ú±π’±∞∞ù5ÖπëÖ–ÅÀ•ŸΩ≈◊§ú∞ùÕ—’ë‰µ…ô§µ…ïŸΩ≠ïêú§±ÌçΩëîËú–»‘¿ƒùÙ§Ï(ÄÅÖ›Ö•–ÅÖÃ°ç±•ïπ–±ÖÕÂπå†§Ù˘ÖÕÕï…–πï≈’Ö∞†°Ö›Ö•–Åëàπ≈’ï…‰†ùÕï±ïç–Ä®Åô…Ω¥Å¡’â±•åπ—ïç°π•çÖ±}≈’ïÕ—•ΩπÃÅ›°ï…îÅ•êÙêƒú±m≈’ïÕ—•Ωπt§§π…Ω›Ãπ±ïπù—†∞ƒ§§Ï()Ù§Ï(
