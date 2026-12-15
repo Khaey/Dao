@@ -69,3 +69,9 @@ test("Rapport de situation hebdomadaire : budget et reports de la semaine", asyn
   await snap(client, "rapport-situation");
   await expectNoHorizontalOverflow(client);
 });
+
+test("Lien de rapport invalide : message neutre, sans compte", async ({ page }) => {
+  await page.goto(`/rapport/${"0".repeat(64)}`);
+  await expect(page.getByTestId("shared-report-missing")).toContainText("invalide, expiré ou révoqué");
+  await expect(page.locator("main")).not.toContainText(/TND/);
+});

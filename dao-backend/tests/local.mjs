@@ -10,6 +10,7 @@ import { projectWorkItemsCases } from './project-work-items-cases.mjs';
 import { lotScopeChangesCases } from './lot-scope-changes-cases.mjs';
 import { scheduleDelayCases } from './schedule-delay-cases.mjs';
 import { projectBudgetCases } from './project-budget-cases.mjs';
+import { projectReportShareCases } from './project-report-share-cases.mjs';
 import { lotScopePriceCases } from './lot-scope-price-cases.mjs';
 import { siteQuantityEvidenceCases } from './site-quantity-evidence-cases.mjs';
 import { btpSimulatorCases } from './btp-simulator-cases.mjs';
@@ -67,7 +68,7 @@ await test('repository RLS bootstrap matches the DEV event trigger contract',asy
 });
 await test('DAO public tables keep RLS enabled without FORCE RLS',async()=>{
  const state=(await db.query(`select count(*)::int as total,count(*) filter(where not relrowsecurity)::int as rls_disabled,count(*) filter(where relforcerowsecurity)::int as forced from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')`)).rows[0];
- eq(state.total,177);eq(state.rls_disabled,0);eq(state.forced,0);
+ eq(state.total,178);eq(state.rls_disabled,0);eq(state.forced,0);
 });
 await test('canonical trade seed is idempotent by code',async()=>{
  // Replay the canonical seed, preserving newer command definitions.
@@ -705,6 +706,7 @@ await lotScopeChangesCases(db,test,{U,as});
 await scheduleDelayCases(db,test,{U,as});
 await lotScopePriceCases(db,test,{U,as});
 await projectBudgetCases(db,test,{U,as});
+await projectReportShareCases(db,test,{U,as});
 await siteQuantityEvidenceCases(db,test,{U,as});
 await btpSimulatorCases(db,test,{as});
 writeFileSync(new URL('./local-results.json',import.meta.url),JSON.stringify({engine:'PGlite PostgreSQL WASM',auth:'Simulated SQL sub claims; NO real JWT, NO Supabase Auth or HTTP gateway',concurrency:'NOT tested with independent sessions',fixtures:'Synthetic local only, not verified geographic seed',results,passed:results.filter(x=>x.result==='PASS').length,failed:fails},null,2));
