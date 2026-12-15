@@ -30,7 +30,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   expect(members).toHaveLength(1);
   const principalRows = await adminRows('project_requests', `project_id=eq.${project.projectId}&contractor_member_id=eq.${members[0].id}&select=id`);
   expect(principalRows).toHaveLength(1);
-  const principalLotRow = page.getByRole('row').filter({ hasText: 'Lot principal E2E' });
+  const principalLotRow = page.getByRole('region', { name: 'Tableau des lots' }).getByRole('row').filter({ hasText: 'Lot principal E2E' });
   await expect(principalLotRow).toHaveCount(1);
   await expect(principalLotRow.getByRole('link', { name: 'Trouver un professionnel' })).toHaveCount(0);
   await expect(page.getByLabel('Professionnel de Lot principal E2E')).toHaveValue(members[0].id);
@@ -39,7 +39,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   await page.getByLabel('Intitulé du lot').fill('Plomberie à rechercher');
   await page.getByLabel('Périmètre des travaux').fill('Un professionnel reste à trouver pour la plomberie.');
   await page.getByRole('button', { name: 'Ajouter la demande' }).click();
-  const missingRow = page.getByRole('row').filter({ hasText: 'Plomberie à rechercher' });
+  const missingRow = page.getByRole('region', { name: 'Tableau des lots' }).getByRole('row').filter({ hasText: 'Plomberie à rechercher' });
   await expect(missingRow).toHaveCount(1);
   await expect(missingRow.getByRole('link', { name: 'Trouver un professionnel' })).toBeVisible();
   await expect(page.getByLabel('Professionnel de Lot principal E2E')).toHaveValue(members[0].id);
