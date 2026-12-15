@@ -7,8 +7,9 @@
 // Aucune règle n'est dupliquée ici : droits, verrous (lot publié/attribué) et immuabilité sont appliqués en base.
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, FolderInput, Lock, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { Coins, Copy, FolderInput, Layers, Lock, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
 import { FilterBar, PageHeader, SidePanel, StatCard, StatusBadge, ToolButton } from '../ui/layout';
 import { fieldClass, primaryAction } from '../../app/app/projects/_components/ProjectUi';
@@ -33,7 +34,7 @@ const sym = (unit?: string | null) => unit ? UNIT_SYMBOLS[unit] ?? unit : '—';
 const PAGE = 200;
 const bulk = (body: Record<string, unknown>) => workItemsApi<BulkResult>('/api/projects/work-items', { idempotencyKey: workItemKey(String(body.action)), ...body });
 
-export default function ProjectWorksTable({ projectId, projectType, initialView = 'ouvrages' }: { projectId: string; projectType?: string | null; initialView?: 'ouvrages' | 'metres' }) {
+export default function ProjectWorksTable({ projectId, projectType, initialView = 'ouvrages', embedded = false, lotBudgetMillimes = 0, awardedMillimes = 0, globalPercent = null }: { lotBudgetMillimes?: number; awardedMillimes?: number; globalPercent?: number | null; projectId: string; projectType?: string | null; initialView?: 'ouvrages' | 'metres'; embedded?: boolean }) {
   const [view, setView] = useState(initialView);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [rows, setRows] = useState<WorkItem[]>([]);
@@ -142,19 +143,27 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
 
   if (state === 'forbidden') return <p role="alert" className="rounded-panel border border-black/10 bg-white p-5 text-sm text-ink/80">Les ouvrages et quantités sont réservés au Client propriétaire, au gestionnaire affecté et à l’administration.</p>;
   return <div className="space-y-5" data-testid="works-table">
-    <PageHeader eyebrow="Chantier · Travaux" title="Ouvrages et quantités" description="Lots, sous-lots, ouvrages et métrés au même endroit. Les dimensions, métrés et prix restent privés : seuls les ouvrages retenus figurent dans la version publiée du lot." />
+    {!embedded && <PageHeader eyebrow="Chantier · Travaux" title="Ouvrages et quantités" description="Lots, sous-lots, ouvrages et métrés au même endroit. Les dimensions, métrés et prix restent privés : seuls les ouvrages retenus figurent dans la version publiée du lot." />}
+    {embedded && view !== 'metres' && <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-[14px]" data-testid="works-tiles">
+        {[
+          [<Layers key="i" size={20} />, String(summary?.totals.items ?? '—'), 'Ouvrages'],
+          [<Network key="i" size={20} />, String(lots.length), 'Lots'],
+          [<Coins key="i" size={20} />, lotBudgetMillimes > 0 ? formatTnd(lotBudgetMillimes) : '—', awardedMillimes > 0 ? `${formatTnd(awardedMillimes)} attribués` : 'Montant des lots'],
+          [<PieChart key="i" size={20} />, globalPercent === null ? '—' : `${globalPercent} %`, 'Avancement global, pondéré par les montants'],
+        ].map(([icon, value, label], i) => <div key={i} className="flex items-center gap-2.5 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] px-3 py-3 min-[701px]:gap-4 min-[701px]:px-[18px] min-[701px]:py-[18px]"><span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vif/15 text-vif min-[701px]:h-11 min-[701px]:w-11">{icon}</span><div className="min-w-0"><p className="whitespace-nowrap text-[20px] font-bold leading-tight tabular-nums text-ink min-[701px]:text-[26px]">{/\sTND$/.test(String(value)) ? <>{String(value).replace(/\sTND$/, '')} <small className="text-xs font-semibold text-black/60 min-[701px]:text-sm">TND</small></> : value}</p><p className="mt-1 text-xs text-black/60 min-[701px]:text-sm">{label}</p></div></div>)}
+      </div>}
     <div role="tablist" aria-label="Vue" className="flex gap-2">
       {([['ouvrages', 'Ouvrages'], ['metres', 'Métrés et budget']] as const).map(([id, label]) =>
         <button key={id} role="tab" type="button" aria-selected={view === id} onClick={() => setView(id)}
           className={cn('min-h-10 rounded-control px-4 text-sm font-semibold', view === id ? 'bg-ink text-white' : 'border border-black/10 bg-white text-ink hover:bg-sand')}>{label}</button>)}
     </div>
     {view === 'metres' ? <ProjectTakeoffs projectId={projectId} /> : <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {!embedded && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Ouvrages" value={summary?.totals.items ?? '—'} hint={`${lots.length} lot(s)`} />
         <StatCard label="À confirmer" value={summary?.totals.toConfirm ?? '—'} tone="waiting" />
         <StatCard label="Avec métré" value={summary?.totals.measured ?? '—'} tone="action" hint={summary ? `${summary.totals.validated} validé(s)` : undefined} />
         <StatCard label="Hors référentiel" value={summary?.totals.custom ?? '—'} hint="jamais chiffrés" />
-      </div>
+      </div>}
       <FilterBar label="Filtrer les ouvrages"
         search={<label className="block"><span className="sr-only">Rechercher un ouvrage</span><input className={fieldClass} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage ou un code" aria-label="Rechercher un ouvrage" /></label>}
         filters={<>
