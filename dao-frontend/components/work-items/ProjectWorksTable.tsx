@@ -108,6 +108,8 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   }
   const editableLot = (id: string) => Boolean(summary?.canEdit) && !lotById.get(id)?.lockReason;
   const picked = rows.filter(r => selected.has(r.id));
+  const [wide, setWide] = useState(false);
+  useEffect(() => { const m = window.matchMedia('(min-width: 701px)'); const f = () => setWide(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const allEditable = picked.length > 0 && picked.every(r => editableLot(r.requestId));
   const subTitle = (item: WorkItem) => lotById.get(item.requestId)?.subLots.find(s => s.id === item.subLotId)?.title ?? (item.subLotId ? 'Sous-lot remplacé' : '—');
 
@@ -237,9 +239,9 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
             <input className={cn(fieldClass, 'min-h-10 min-w-0 text-sm min-[701px]:min-h-11 min-[701px]:text-base')} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage, un lot, un emplacement" aria-label="Rechercher un ouvrage" />
             <button type="button" aria-label="Exporter" title="Exporter" className="inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-control border border-black/10 bg-white px-3 text-sm font-semibold text-ink hover:bg-sand min-[701px]:order-last min-[701px]:min-h-11 min-[701px]:px-4" onClick={exportCsv}><Download size={16} aria-hidden="true" className="min-[701px]:hidden" /><span className="hidden min-[701px]:inline">Exporter</span></button>
             <div className="col-span-2 grid grid-cols-3 gap-2 min-[701px]:contents">
-              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }} aria-label="Lot"><option value="">Lot</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select>
-              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} disabled aria-label="Emplacement" title="Pas encore disponible pour ce chantier"><option>Emplacement</option></select>
-              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Statut"><option value="">Statut</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
+              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }} aria-label="Lot"><option value="">{wide ? 'Lot : tous' : 'Lot'}</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select>
+              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} disabled aria-label="Emplacement" title="Pas encore disponible pour ce chantier"><option>{wide ? 'Emplacement : tous' : 'Emplacement'}</option></select>
+              <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate px-2 text-[12.5px] min-[701px]:min-h-11 min-[701px]:px-3 min-[701px]:text-sm')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Statut"><option value="">{wide ? 'Statut : tous' : 'Statut'}</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
             </div>
           </div>
           {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
