@@ -42,6 +42,23 @@ export default function EngineeringTeam({projectId,canManage,lots}:{projectId:st
     else {setCandidates((directory.data??[]) as Candidate[]);setMandates((assigned.data??[]) as Mandate[]);setError('');}
   }
   useEffect(()=>{void load();},[projectId,canManage]);
+  useEffect(()=>{
+    let observer: MutationObserver | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reveal=()=>{
+      observer?.disconnect(); if(timer) clearTimeout(timer);
+      const target=window.location.hash.slice(1);
+      if(!/^engineering-(mandate|study|mission)-[0-9a-f-]{36}$/i.test(target)) return;
+      const scroll=()=>{const el=document.getElementById(target); if(!el)return false;
+        el.scrollIntoView({block:'start'}); observer?.disconnect(); if(timer)clearTimeout(timer); return true;};
+      if(scroll())return;
+      observer=new MutationObserver(()=>{scroll();});
+      observer.observe(document.body,{childList:true,subtree:true});
+      timer=setTimeout(()=>observer?.disconnect(),15000);
+    };
+    reveal(); window.addEventListener('hashchange',reveal);
+    return ()=>{observer?.disconnect(); if(timer)clearTimeout(timer); window.removeEventListener('hashchange',reveal);};
+  },[projectId]);
   async function propose(event:FormEvent) {
     event.preventDefault();if(!canManage || !(kind==='local_representative'?recipientEmail.trim():candidate) || !capabilities.length)return;
     setBusy(true);setError('');
