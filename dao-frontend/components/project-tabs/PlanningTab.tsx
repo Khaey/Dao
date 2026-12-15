@@ -12,7 +12,7 @@ import type { ProjectDetailContext } from './context';
 import PlanningGantt, { dayMonth } from './PlanningGantt';
 import SummaryTile from './SummaryTile';
 
-const card = 'rounded-panel border border-[#e7ded2] bg-[#fbf8f4] px-4 py-4 min-[701px]:px-5 min-[701px]:py-[18px]';
+const card = 'rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
 const link = 'whitespace-nowrap text-sm font-bold text-teal hover:underline';
 
 function Fold({ id, title, hint, open, onToggle, children }: { id: string; title: string; hint: string; open: boolean; onToggle: (open: boolean) => void; children: ReactNode }) {
@@ -29,22 +29,20 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
   const done = (rows ?? []).filter(row => (row.progress?.percent ?? 0) >= 100).length;
   const loading = publishedLike && rows === null;
   return <>
-    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-[14px]" data-testid="planning-tiles">
+    <div className="grid grid-cols-2 gap-2 min-[701px]:gap-[14px] min-[1001px]:grid-cols-4" data-testid="planning-tiles">
       <SummaryTile icon={<CalendarDays size={20} />} value={loading ? '…' : String(dated.length)} label={dated.length === 1 ? 'lot planifié' : 'lots planifiés'} />
       <SummaryTile icon={<AlertTriangle size={20} />} value={maxDelay === null ? '—' : maxDelay > 0 ? `+${maxDelay} j` : '0 j'} label="retard maximal" />
       <SummaryTile icon={<Clock size={20} />} value={next ? dayMonth(next.bar!.start) : '—'} label="prochain démarrage" hint={next?.title} />
       <SummaryTile icon={<CheckSquare size={20} />} value={loading ? '…' : String(done)} label={done === 1 ? 'lot terminé' : 'lots terminés'} />
     </div>
     <section aria-labelledby="planning-lots-title" className={card}>
-      <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="planning-lots-title" className="text-[19px] font-bold text-ink">Planning des lots attribués</h2>
-        {publishedLike && <Link href={`/app/native-execution/${id}?section=planning`} className={link}>Ouvrir le suivi du chantier →</Link>}
-      </div>
+      <h2 id="planning-lots-title" className="mb-3.5 text-[19px] font-bold leading-normal text-ink">Planning des lots attribués</h2>
       {!publishedLike && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué : le planning apparaît dès la première attribution.</p>}
       {loading && <p role="status" className="text-sm text-[#6b6f6e]">Chargement du planning…</p>}
       {planError && <p role="alert" className="text-sm text-ink">Le planning est momentanément indisponible. Le suivi du chantier reste accessible par le lien ci-dessus.</p>}
       {rows && rows.length > 0 && <PlanningGantt rows={rows} today={today} />}
       {publishedLike && rows && rows.length === 0 && !planError && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué ne porte encore de dates.</p>}
+      {publishedLike && <p className="mt-3 text-right"><Link href={`/app/native-execution/${id}?section=planning`} className={link}>Ouvrir le suivi du chantier →</Link></p>}
     </section>
   </>;
 }
@@ -70,7 +68,7 @@ export default function PlanningTab({ ctx }: { ctx: ProjectDetailContext }) {
     return () => controller.abort();
   }, [id, publishedLike]);
 
-  return <div className="space-y-3 lg:space-y-[14px]">
+  return <div className="space-y-3 min-[701px]:space-y-[14px]">
     <PlanningOverview id={id} publishedLike={publishedLike} rows={rows} planError={planError} maxDelay={delays ? Math.max(0, ...delays.items.map(item => item.daysLate)) : null} today={today} />
     <section aria-labelledby="planning-journal-title" className={card}>
       <h2 id="planning-journal-title" className="text-[19px] font-bold text-ink">Carnet de chantier</h2>
