@@ -77,25 +77,25 @@ function ProfileMenu() {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
   async function signOut() { noteDeliberateSignOut(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
-  const item = 'group flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14.5px] font-medium text-ink hover:bg-[#F6ECE0]';
+  const item = 'group flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14.5px] font-medium text-ink hover:bg-deck-closed';
   const chip = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFE3CF] text-vif';
   return <div ref={root} className="relative hidden lg:block">
     <button type="button" aria-label="Menu du profil" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(v => !v)} className="inline-flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">
       <span aria-hidden="true" className="relative flex h-9 w-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}{supportUnread > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-sand bg-vif" />}</span><ChevronDown size={16} aria-hidden="true" className="text-ink/60" />
     </button>
-    {open && <div role="group" aria-label="Profil" className="absolute right-0 top-12 z-50 w-[300px] overflow-hidden rounded-2xl border border-t-4 border-[#e7ded2] border-t-vif bg-[#fbf8f4] p-2 shadow-[0_18px_40px_rgba(20,33,31,.18)]">
+    {open && <div role="group" aria-label="Profil" className="absolute right-0 top-12 z-50 w-[300px] overflow-hidden rounded-2xl border border-t-4 border-deck-line border-t-vif bg-deck-card p-2 shadow-[0_18px_40px_rgba(20,33,31,.18)]">
       <div className="relative flex items-center gap-3 overflow-hidden px-2.5 pb-3 pt-2.5">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full border border-[#D9731F]/35" />
+        <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full border border-deck-arc/35" />
         <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span>
         <p className="min-w-0"><span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5E584F]">Mon espace</span><span className="sr-only">Connecté en tant que </span><span className="block truncate text-sm font-bold text-ink">{email}</span></p>
       </div>
-      <div className="border-t border-[#e7ded2] pt-1.5">
+      <div className="border-t border-deck-line pt-1.5">
         <Link href="/app/profile" className={item}><span className={chip}><UserRound size={17} aria-hidden="true" /></span>Mon profil</Link>
         {personal && <Link href="/app/invitations" className={item}><span className={chip}><Mail size={17} aria-hidden="true" /></span>Mes invitations</Link>}
         {personal && <Link href="/app/messages" className={item}><span className={chip}><MessageCircle size={17} aria-hidden="true" /></span>Messages & Assistance{supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}</Link>}
         <Link href="/app/settings" className={item}><span className={chip}><Settings size={17} aria-hidden="true" /></span>Paramètres</Link>
       </div>
-      <div className="mt-1.5 border-t border-[#e7ded2] pt-1.5">
+      <div className="mt-1.5 border-t border-deck-line pt-1.5">
         <button type="button" onClick={() => void signOut()} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14.5px] font-semibold text-[#D93A2B] hover:bg-[#FCE9E6]"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FCE9E6]"><LogOut size={17} aria-hidden="true" /></span>Déconnexion</button>
       </div>
     </div>}

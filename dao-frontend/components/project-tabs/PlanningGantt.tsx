@@ -25,7 +25,7 @@ export default function PlanningGantt({ rows, today }: { rows: GanttRow[]; today
         const late = Math.max(0, row.finishVarianceDays ?? 0);
         const percent = row.progress?.percent ?? 0;
         const bar = row.bar && model ? (() => { const left = model.pos(toDay(row.bar!.start)); const width = Math.max(model.pos(toDay(row.bar!.end)) - left, 0.6); return { left, width, lateWidth: (late / (model.b - model.a)) * 100 }; })() : null;
-        return <li key={row.id} className="grid grid-cols-1 items-center gap-1.5 border-b border-[#e7ded2] py-2.5 last:border-b-0 lg:grid-cols-[230px_1fr] lg:gap-3">
+        return <li key={row.id} className="grid grid-cols-1 items-center gap-1.5 border-b border-deck-line py-2.5 last:border-b-0 lg:grid-cols-[230px_1fr] lg:gap-3">
           <div className="min-w-0 max-[700px]:leading-[22px]"><b className="block text-base leading-[23px] text-ink min-[701px]:leading-6">{row.title}</b><small className="text-[12.5px] leading-[15px] text-[#6b6f6e] min-[701px]:text-[13px] min-[701px]:leading-4">{row.bar ? `${dayMonth(row.bar.start)} → ${dayMonth(row.bar.end)}` : 'Dates non renseignées'}{late > 0 && <> · <span className="font-semibold text-[#c0392b]">+{late} j</span></>} · {percent} %</small></div>
           <div className="relative h-[26px] rounded-md" style={{ background: 'repeating-linear-gradient(90deg,#f0e9df 0 1px,transparent 1px 8.33%)' }}>
             {bar && model && <>

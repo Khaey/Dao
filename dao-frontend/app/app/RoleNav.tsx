@@ -289,7 +289,7 @@ export default function RoleNav() {
       </div>
     </header>}
     <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
-    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-[#e7ded2] bg-[#fbf8f4]/80 backdrop-blur-md'].join(' ')}>
+    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card/80 backdrop-blur-md'].join(' ')}>
       <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
         <div className={['shrink-0 px-3', staff ? 'pb-3' : 'pb-1'].join(' ')}>
