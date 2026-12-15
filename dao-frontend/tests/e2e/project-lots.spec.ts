@@ -52,13 +52,15 @@ test('Lots : version, duplication, retrait et historique', async ({ page, e2eCli
   await page.getByRole('button', { name: 'Ajouter la demande' }).click();
   const duplicateResponse = await duplicatePromise;
   expect(duplicateResponse.ok()).toBeTruthy();
-  await expect(page.getByText('Lot électricité E2E', { exact: true })).toBeVisible();
+  // L'entrée Travaux affiche aussi le tableau Ouvrages et quantités : cibler la gestion des lots.
+  const lotsRegion = page.getByRole('region', { name: 'Tableau des lots' });
+  await expect(lotsRegion.getByText('Lot électricité E2E', { exact: true })).toBeVisible();
 
-  const duplicateRow = page.locator('tr').filter({ hasText: 'Lot électricité E2E' });
+  const duplicateRow = lotsRegion.locator('tr').filter({ hasText: 'Lot électricité E2E' });
   await expect(duplicateRow).toHaveCount(1);
   page.once('dialog', dialog => dialog.accept());
   await duplicateRow.getByTitle('Retirer').click();
-  await expect(page.getByText('Lot électricité E2E', { exact: true })).not.toBeVisible();
+  await expect(lotsRegion.getByText('Lot électricité E2E', { exact: true })).not.toBeVisible();
 
   await openProjectTab(page, 'Historique');
   await page.getByRole('button', { name: /^Lot plomberie E2E version 2\s+\d+ versions?$/ }).click();

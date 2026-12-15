@@ -171,8 +171,8 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
           {lotFilter && <label className="text-xs font-semibold text-ink/70">Sous-lot<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[9rem]')} value={subFilter} onChange={e => setSubFilter(e.target.value)}><option value="">Tous</option><option value="none">Sans sous-lot</option>{lotById.get(lotFilter)?.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>}
           <label className="text-xs font-semibold text-ink/70">État<select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[8rem]')} value={confFilter} onChange={e => setConfFilter(e.target.value)}><option value="">Tous</option><option value="to_confirm">À confirmer</option><option value="selected">Retenus</option></select></label>
         </>}
-        actions={summary?.canEdit ? <label className="text-xs font-semibold text-ink/70">Ajouter dans
-          <select className={cn(fieldClass, 'mt-1 w-full min-w-0 sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
+        actions={summary?.canEdit ? <label className="max-w-full min-w-0 text-xs font-semibold text-ink/70">Ajouter dans
+          <select className={cn(fieldClass, 'mt-1 w-full min-w-0 max-w-full sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label> : undefined} />
       {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
         <label className="block w-full sm:w-auto">Importer un tableur dans
