@@ -305,7 +305,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
       {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
         </section>
       </>}
-      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border border-black/10 bg-ink px-4 py-3 text-white shadow-xl">
+      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className={cn('sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border px-4 py-3 shadow-xl', embedded ? 'border-vif bg-[#FDEEDF] text-ink' : 'border-black/10 bg-ink text-white')}>
         <span className="text-sm font-semibold">{picked.length} sélectionné(s)</span>
         <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full text-ink sm:w-auto sm:max-w-xs')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
           <option value="">Déplacer vers…</option>
