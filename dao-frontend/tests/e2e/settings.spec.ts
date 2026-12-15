@@ -6,8 +6,9 @@ import { signOut } from './support/collaboration';
 
 async function openSettings(page: Page) {
   const menu = page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ });
-  await expect.poll(async () => (await menu.isVisible()) || (await page.getByRole('link', { name: 'Paramètres', exact: true }).filter({ visible: true }).count()) > 0).toBe(true);
-  if (await menu.isVisible()) await menu.click();
+  const profile = page.getByRole('button', { name: 'Menu du profil' });
+  await expect.poll(async () => (await menu.isVisible()) || (await profile.isVisible()) || (await page.getByRole('link', { name: 'Paramètres', exact: true }).filter({ visible: true }).count()) > 0).toBe(true);
+  if (await menu.isVisible()) await menu.click(); else if (await profile.isVisible()) await profile.click();
   await page.getByRole('link', { name: 'Paramètres', exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/app\/settings$/);
   await expect(page.locator('#mobile-workspace-menu')).toHaveCount(0);
@@ -59,8 +60,9 @@ test('Paramètres double rôle : compte commun après bascule', async ({ page, e
   await checkSettings(page, e2eDualRole);
   await login(page, e2eDualRole!);
   const menu = page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ });
-  await expect.poll(async () => (await menu.isVisible()) || (await page.getByRole('link', { name: 'Paramètres', exact: true }).filter({ visible: true }).count()) > 0).toBe(true);
-  if (await menu.isVisible()) await menu.click();
+  const profile = page.getByRole('button', { name: 'Menu du profil' });
+  await expect.poll(async () => (await menu.isVisible()) || (await profile.isVisible()) || (await page.getByRole('link', { name: 'Paramètres', exact: true }).filter({ visible: true }).count()) > 0).toBe(true);
+  if (await menu.isVisible()) await menu.click(); else if (await profile.isVisible()) await profile.click();
   await page.getByRole('button', { name: 'Artisan', exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/app$/);
   await openSettings(page);

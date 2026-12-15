@@ -12,6 +12,7 @@ import { useDecisionNavigationCount } from '../../components/project-tabs/decisi
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
 import { useUnreadTotal } from './NotificationShortcut';
+import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
 
 const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
@@ -27,11 +28,12 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
-  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-sm font-semibold transition', nested ? 'pl-3' : 'px-3', on ? 'bg-vif text-white' : 'text-black/65 hover:bg-sand hover:text-ink'].join(' ');
+  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
+  const dot = (on: boolean) => on ? <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" /> : null;
   const link = (entry: { id: ProjectTab; label: string }) => {
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
     return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={onNavigate} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
-      <Icon size={17} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
+      <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id !== 'decisions' && dot(on)}{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
   };
   const primary = PRIMARY_PROJECT_TABS.filter(entry => entry.id !== 'today');
   const synthesis = current === 'today';
@@ -241,16 +243,16 @@ export default function RoleNav() {
   const renderLink = (item: typeof links[number], dark = false) => {
     const Icon = item.icon;
     return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={active(item.href) ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition lg:py-2.5', active(item.href) ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
-      <Icon size={18} strokeWidth={1.8} className="shrink-0" /><span>{item.label}</span>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-[15px] transition lg:py-2.5', active(item.href) ? 'bg-vif font-semibold text-white shadow-[0_6px_14px_rgba(242,107,29,.28)]' : (dark ? 'font-semibold text-white/65 hover:bg-white/5 hover:text-white' : 'font-medium text-ink/75 hover:bg-white hover:text-ink')].join(' ')}>
+      <Icon size={19} strokeWidth={1.8} className="shrink-0" /><span>{item.label}</span>{active(item.href) && !dark && item.href !== '/app/messages' && <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" />}
       {item.href === '/app/messages' && supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">
         {supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}
     </Link>;
   };
   const visibleLinks = links.filter(item => item.show);
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
-  const navigationLinks = (dark = false) => <>
-    {visibleLinks.filter(item => !item.group).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+  const navigationLinks = (dark = false, desktop = false) => <>
+    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
     {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
@@ -287,15 +289,15 @@ export default function RoleNav() {
       </div>
     </header>}
     <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
-    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-black/5 bg-white'].join(' ')}>
+    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-[#e7ded2] bg-[#fbf8f4]/80 backdrop-blur-md'].join(' ')}>
       <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
-        <Link href={homeHref} className="shrink-0 px-3 py-3 text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
-        <div className="shrink-0 px-3 pb-3">
-          <p className={['inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
+        <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
+        <div className={['shrink-0 px-3', staff ? 'pb-3' : 'pb-1'].join(' ')}>
+          <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}</nav>
-        {account(admin)}
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin, true)}</nav>
+        {!staff && <Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense>}
       </div>
     </aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">

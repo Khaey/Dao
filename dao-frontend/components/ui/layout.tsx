@@ -35,7 +35,7 @@ export function FilterBar({ search, filters, actions, label = 'Filtres' }: { sea
   return <div role="search" aria-label={label} className="flex flex-wrap items-end gap-2">
     {search && <div className="min-w-[12rem] flex-[1_1_16rem]">{search}</div>}
     {filters && <div className="flex flex-wrap items-end gap-2">{filters}</div>}
-    {actions && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    {actions && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
   </div>;
 }
 

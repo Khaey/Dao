@@ -11,7 +11,7 @@ export type ProjectDetailContext = {
   acceptAi: (proposalId: string) => Promise<void>;
   activeRequests: RequestView[];
   aiProposals: any[];
-  awardedTotal: number;
+  globalPercent?: number | null; lotProgress?: Record<string, { percent: number; agreedMillimes: number }>; awardedTotal: number;
   budget: string;
   budgetWarning: boolean;
   cancelEdit: () => void;
