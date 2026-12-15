@@ -7,7 +7,7 @@
 // Aucune règle n'est dupliquée ici : droits, verrous (lot publié/attribué) et immuabilité sont appliqués en base.
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Download, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Download, Pencil, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
@@ -305,7 +305,21 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
       {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
         </section>
       </>}
-      {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className={cn('sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border px-4 py-3 shadow-xl', embedded ? 'border-teal bg-teal text-white' : 'border-black/10 bg-ink text-white')}>
+      {picked.length > 0 && embedded && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-20 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[18px] border-2 border-vif bg-ink px-3.5 py-2.5 text-white shadow-xl min-[701px]:bottom-4 min-[701px]:rounded-full min-[701px]:px-4">
+        <span className="inline-flex items-center gap-2.5 text-[15px] font-bold"><span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-vif"><Check size={15} strokeWidth={3} /></span>{picked.length} ouvrage{picked.length > 1 ? 's' : ''} sélectionné{picked.length > 1 ? 's' : ''}</span>
+        <span aria-hidden="true" className="hidden h-6 w-px bg-white/25 min-[701px]:block" />
+        {allEditable ? <>
+          <select className="min-h-9 min-w-0 max-w-[14rem] rounded-control border border-white/25 bg-white px-2 text-[13px] text-ink" value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
+            <option value="">Déplacer vers…</option>
+            {lots.filter(l => !l.lockReason).flatMap(l => [<option key={l.requestId} value={`${l.requestId}|`}>{l.title} — directement dans le lot</option>, ...l.subLots.map(s => <option key={s.id} value={`${l.requestId}|${s.id}`}>{l.title} › {s.title}</option>)])}
+          </select>
+          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-white/25 px-3 text-[13px] font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !target} onClick={() => void move(picked)}><FolderInput size={14} aria-hidden="true" />Déplacer</button>
+          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-white/25 px-3 text-[13px] font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => void duplicate(picked)}><Copy size={14} aria-hidden="true" />Dupliquer</button>
+          <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-white/25 px-3 text-[13px] font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => void remove(picked)}><Trash2 size={14} aria-hidden="true" />Retirer</button>
+        </> : <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-9 items-center gap-2 text-[14px] font-semibold text-white hover:underline"><Pencil size={15} aria-hidden="true" />Proposer une modification de périmètre</Link>}
+        <button type="button" aria-label="Désélectionner" title="Désélectionner" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/10" onClick={() => setSelected(new Set())}><X size={16} aria-hidden="true" /></button>
+      </div>}
+      {picked.length > 0 && !embedded && <div role="region" aria-label="Actions sur la sélection" className={cn('sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border px-4 py-3 shadow-xl', 'border-black/10 bg-ink text-white')}>
         <span className="text-sm font-semibold">{picked.length} sélectionné(s)</span>
         <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full text-ink sm:w-auto sm:max-w-xs')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
           <option value="">Déplacer vers…</option>
