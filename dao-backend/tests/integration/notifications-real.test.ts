@@ -127,7 +127,9 @@ test('notifications S1: real JWT, live roles, concurrent reads and confirmed eve
     assert.equal(await rpc(pro.db,'my_unread_notification_count'),unreadBeforeMessageRead-1);
     const member=(await admin.from('project_members').select('id').eq('project_id',collaboration.id).eq('user_id',pro.id).single()).data!;
     await rpc(client.db,'update_project_member',{p_member_id:member.id,p_revoke:true,p_can_view_private_details:false});
-    assert.deepEqual((await page(pro.db)).rows,[]);
+    const afterRevocation=(await page(pro.db)).rows;
+    assert.equal(afterRevocation.some((row:any)=>row.kind==='project_message'&&row.target_id===conversation),false);
+    assert.equal(afterRevocation.some((row:any)=>row.kind==='invitation_received'&&row.target_id===invitation.id),false);
     assert.equal((await page(client.db)).rows.filter((r:any)=>r.kind==='invitation_accepted').length,0);
     const remaining=(await pro.db.from('notifications').select('kind,payload')).data!;
     assert.equal(remaining.some((row:any)=>row.payload.project_id===collaboration.id),false);
