@@ -4,14 +4,14 @@ import { verifyProjectReport, verifyPartition } from '../../.github/scripts/veri
 
 function valid(project = 'desktop') {
   return {
-    stats: {expected: 96, unexpected: 0, flaky: 0, skipped: 0},
-    suites: [{suites: [{specs: Array.from({length: 96}, () => ({
+    stats: {expected: 97, unexpected: 0, flaky: 0, skipped: 0},
+    suites: [{suites: [{specs: Array.from({length: 97}, () => ({
       tests: [{projectName: project, status: 'expected', results: [{status: 'passed'}]}],
     }))}]}],
   };
 }
-test('both browser reports require exact project and 96 actual passes', () => {
-  for (const project of ['desktop', 'mobile']) assert.equal(verifyProjectReport(valid(project), project), 96);
+test('both browser reports require exact project and 97 actual passes', () => {
+  for (const project of ['desktop', 'mobile']) assert.equal(verifyProjectReport(valid(project), project), 97);
   assert.throws(() => verifyProjectReport(valid('desktop'), 'mobile'));
   assert.throws(() => verifyProjectReport(valid(), 'other'));
 });
@@ -29,7 +29,7 @@ test('refuses incomplete, skipped, flaky or retried tests', () => {
 });
 
 test('native shard inventories must partition the project exactly, with no overlap', () => {
-  const lines = Array.from({length: 96}, (_, i) => '  [desktop] › x.spec.ts:' + i + ':1 › test ' + i);
+  const lines = Array.from({length: 97}, (_, i) => '  [desktop] › x.spec.ts:' + i + ':1 › test ' + i);
   const full = lines.join('\n');
   const first = lines.slice(0, 43).join('\n');
   const second = lines.slice(43).join('\n');
