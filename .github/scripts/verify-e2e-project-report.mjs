@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // The mandatory aggregate check is only green when both independent browser
-// projects actually ran the complete 96-test inventory with no omissions.
-export function verifyProjectReport(report, project, expected = 96) {
-  if (!Number.isInteger(expected) || expected < 1 || expected > 96) throw Error('Invalid expected test count');
+// projects actually ran the complete 97-test inventory with no omissions.
+export function verifyProjectReport(report, project, expected = 97) {
+  if (!Number.isInteger(expected) || expected < 1 || expected > 97) throw Error('Invalid expected test count');
   if (!['desktop', 'mobile'].includes(project)) throw Error('Unknown browser project');
   const stats = report?.stats;
   if (!stats || stats.expected !== expected || stats.unexpected !== 0 ||
@@ -44,9 +44,9 @@ export function verifyPartition(full, first, second, project, shard) {
   const a = inventory(first);
   const b = inventory(second);
   const combined = [...a, ...b].sort();
-  if (all.length !== 96 || combined.length !== 96 ||
+  if (all.length !== 97 || combined.length !== 97 ||
       all.some((line, index) => line !== combined[index])) {
-    throw Error('Shard inventories overlap or omit tests from the 96-test project');
+    throw Error('Shard inventories overlap or omit tests from the 97-test project');
   }
   return (shard === 1 ? a : b).length;
 }
@@ -57,7 +57,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const count = verifyPartition(...[full, first, second].map(file => readFileSync(file, 'utf8')), project, Number(shard));
     console.log('DAO_E2E_EXPECTED=' + count);
   } else {
-    const expected = process.argv[4] === undefined ? 96 : Number(process.argv[4]);
+    const expected = process.argv[4] === undefined ? 97 : Number(process.argv[4]);
     const count = verifyProjectReport(JSON.parse(readFileSync(process.argv[2], 'utf8')), process.argv[3], expected);
     console.log(process.argv[3] + ': ' + count + '/' + expected + ' PASS');
   }
