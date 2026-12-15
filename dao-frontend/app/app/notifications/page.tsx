@@ -13,7 +13,11 @@ import { onUnreadChanged } from '../../../lib/unread-events';
 
 const dates=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short'});
 const workspaceLabels={client:'Espace Client',contractor:'Espace Artisan',staff:'Espace D.A.O'};
-const icons={review_approved:ClipboardCheck,review_rejected:ClipboardCheck,invitation_received:Mail,invitation_accepted:CheckCheck,project_message:MessageCircle,invitation_expiring:Bell,rfi_question:MessageCircle,rfi_clarification:ClipboardCheck,bid_result:ClipboardCheck};
+const icons={review_approved:ClipboardCheck,review_rejected:ClipboardCheck,invitation_received:Mail,invitation_accepted:CheckCheck,project_message:MessageCircle,invitation_expiring:Bell,rfi_question:MessageCircle,rfi_clarification:ClipboardCheck,bid_result:ClipboardCheck,
+  engineering_mandate_received:Mail,engineering_mandate_accepted:CheckCheck,engineering_mandate_revoked:Bell,
+  engineering_study_submitted:ClipboardCheck,engineering_study_correction_requested:ClipboardCheck,
+  engineering_question_received:MessageCircle,engineering_question_answered:MessageCircle,
+  engineering_inspection_scheduled:Bell,engineering_report_available:ClipboardCheck,decision_expected:Bell};
 
 export default function NotificationsPage() {
   const router=useRouter();

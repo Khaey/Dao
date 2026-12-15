@@ -66,7 +66,7 @@ export default function EngineeringStudyQuestions({studyId}:{studyId:string}){
     <ul className="mt-2 space-y-3">{questions.map(question=>{
       const replies=answers.filter(answer=>answer.question_id===question.id);
       const files=attachments.filter(file=>file.question_id===question.id);
-      return <li key={question.id} className="rounded-lg border border-black/10 p-3">
+      return <li key={question.id} id={`engineering-question-${question.id}`} className="rounded-lg border border-black/10 p-3">
         <p><strong>{question.author_id===actor?'Votre question':'Question reçue'} :</strong> {question.body}</p>
         {replies.map(reply=><p key={reply.id} className="mt-2 pl-3"><strong>Réponse v{reply.version_no} :</strong> {reply.body}</p>)}
         {files.length>0&&<div className="mt-2 flex flex-wrap gap-2">{files.map(file=><button type="button" key={file.id} onClick={()=>void download(file.id)} className="underline">{file.original_name}</button>)}</div>}
