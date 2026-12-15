@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Settings, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Mail, Settings, UserRound } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { noteDeliberateSignOut } from '../../lib/session-return';
 import NotificationShortcut from './NotificationShortcut';
@@ -64,6 +64,7 @@ function ProfileMenu() {
     {open && <div role="menu" aria-label="Profil" className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#e7ded2] bg-white p-1.5 shadow-xl">
       <p className="truncate px-3 py-2 text-xs text-ink/55"><span className="sr-only">Connecté en tant que </span>{email}</p>
       <Link role="menuitem" href="/app/profile" className={item}><UserRound size={17} aria-hidden="true" />Mon profil</Link>
+      <Link role="menuitem" href="/app/invitations" className={item}><Mail size={17} aria-hidden="true" />Mes invitations</Link>
       <Link role="menuitem" href="/app/settings" className={item}><Settings size={17} aria-hidden="true" />Paramètres</Link>
       <button type="button" role="menuitem" onClick={() => void signOut()} className={item}><LogOut size={17} aria-hidden="true" />Déconnexion</button>
     </div>}
