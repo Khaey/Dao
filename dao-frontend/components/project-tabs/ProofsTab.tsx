@@ -9,7 +9,7 @@ import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import type { ProjectDetailContext } from './context';
 
 // #619 maquette Preuves : quatre compteurs, filtres, grille de justificatifs, puis « Contrôles, réserves et situations ».
-// Le carnet, l'historique d'exécution et les documents (fonctions historiques) restent accessibles, en bas de page, dépliés par défaut.
+// Le carnet, l'historique d'exécution et les documents (fonctions historiques) restent accessibles, en bas de page.
 type ProofCard = { key: string; level: 'attached' | 'declared'; title: string; meta: string; at: string; documentId?: string; mime?: string };
 type Filter = 'all' | 'attached' | 'declared';
 const shortDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' }).format(d); };
@@ -73,13 +73,12 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
           ? <ul className="mt-2">{follow.map(item => { const days = daysSince(item.since); return <li key={`${item.kind}-${item.id}`} className="flex items-center justify-between gap-3 border-b border-[#e7ded2] py-3 last:border-b-0"><div className="min-w-0"><p className="font-bold text-ink">{item.title}</p><p className="text-xs text-black/60">{item.kind === 'reserve' ? `Réserve ouverte${days !== null ? ` depuis ${days} j` : ''}` : 'Situation de travaux à valider'}{item.detail ? ` · ${item.detail}` : ''}</p></div><Link href={`/app/native-execution/${id}?section=${sectionOf[item.target] ?? 'planning'}`} className="shrink-0 whitespace-nowrap text-sm font-bold text-teal hover:underline">Ouvrir →</Link></li>; })}</ul>
           : <p className="mt-2 text-sm text-black/60">{ready ? 'Aucune réserve ni situation en attente.' : 'Chargement…'}</p>}
       </section>
-      <details open data-testid="proof-journal" className="group rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
-        <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink"><span>Carnet de chantier, historique d’exécution et documents</span><ChevronDown size={18} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" /></summary>
-        <div className="mt-4 space-y-4">
+      <section data-testid="proof-journal" aria-label="Carnet, historique et documents" className="space-y-3 lg:space-y-[14px]">
+        <div className="space-y-4">
           <SiteExecutionJournal projectId={id} userId={userId} documents={documents} onLoaded={onLoaded} />
           <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"><div className="min-w-0"><h3 className="text-base font-bold text-ink">Documents du chantier</h3><p className="mt-1 text-sm text-ink/65">{documents.length ? `${documents.length} document${documents.length > 1 ? 's' : ''} accessible${documents.length > 1 ? 's' : ''} : plans, photos, procès-verbaux et versions.` : 'Aucun document accessible pour l’instant.'}</p></div><button type="button" className={secondaryAction} onClick={() => selectTab('documents')}><FileText size={16} aria-hidden="true" />Voir tous les documents</button></Card>
         </div>
-      </details>
+      </section>
     </div>
   );
 }
