@@ -7,8 +7,8 @@ const focusDark = 'focus-visible:outline focus-visible:outline-2 focus-visible:o
 
 // Photos déjà publiées avec le simulateur public ; accueil et connexion partagent la même identité (#619).
 const steps = [
-  { n: '01', label: 'Préparer', title: 'Donnez forme à votre projet.', text: 'Décrivez vos besoins avec le référentiel BTP et organisez vos travaux en lots.', image: '/simulateur/plans.webp', alt: 'Plans de construction' },
-  { n: '02', label: 'Choisir', title: 'Entourez-vous des bonnes personnes.', text: 'Consultez les profils, comparez les offres par lot et choisissez les intervenants.', image: '/simulateur/refaire.webp', alt: 'Professionnel sur un chantier' },
+  { n: '01', label: 'Préparer', title: 'Donnez forme à votre projet.', text: 'Décrivez vos besoins avec le référentiel BTP et organisez vos travaux en lots.', image: '/simulateur/idee.webp', alt: 'Plans de construction' },
+  { n: '02', label: 'Choisir', title: 'Entourez-vous des bonnes personnes.', text: 'Consultez les profils, comparez les offres par lot et choisissez les intervenants.', image: '/simulateur/analyse.webp', alt: 'Équipe sur un chantier, vue du dessus' },
   { n: '03', label: 'Suivre', title: 'Gardez la maîtrise.', text: 'Consultez l’avancement, les documents et les constats. Vos décisions restent les vôtres.', image: '/simulateur/maison.webp', alt: 'Intérieur lumineux aménagé' },
 ];
 
@@ -102,7 +102,7 @@ export default function Home() {
           <div className="grid gap-4 md:grid-cols-2">
             {[
               { id: 'maitres-ouvrage', title: 'Vous avez un projet', text: 'Propriétaire ou maître d’ouvrage, préparez vos travaux, comparez les offres lot par lot et gardez la main sur les choix.', image: '/simulateur/etage.webp', href: '/simulateur', cta: 'Préparer mon chantier' },
-              { id: 'artisans', title: 'Vous êtes professionnel', text: 'Artisan, entreprise ou intervenant technique : présentez votre activité et soumettez une offre sur un ou plusieurs lots, dans votre périmètre.', image: '/simulateur/refaire.webp', href: '/auth/register', cta: 'Créer mon espace professionnel' },
+              { id: 'artisans', title: 'Vous êtes professionnel', text: 'Artisan, entreprise ou intervenant technique : présentez votre activité et soumettez une offre sur un ou plusieurs lots, dans votre périmètre.', image: '/simulateur/chantier.webp', href: '/auth/register', cta: 'Créer mon espace professionnel' },
             ].map(role => (
               <article key={role.id} id={role.id} className="relative flex min-h-[270px] items-end overflow-hidden rounded-xl bg-ink text-white md:min-h-[300px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

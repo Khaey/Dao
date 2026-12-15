@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react';
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
 
 const stages = [
-  { tab: 'Préparer', image: '/simulateur/plans.webp', alt: 'Plans de construction', caption: 'Un projet clair dès le départ', label: 'Préparation', title: 'Préparer ma maison', desc: 'Exemple de périmètre · données fictives', rows: [['Études et préparation', 'À préciser', true], ['Gros œuvre', 'À confirmer', true], ['Électricité', 'À confirmer', true]] },
-  { tab: 'Comparer', image: '/simulateur/refaire.webp', alt: 'Professionnel sur un chantier', caption: 'Comparer les offres sur un même lot', label: 'Offres', title: 'Lot · Menuiseries', desc: 'Exemple de comparaison · données fictives', rows: [['Offre A', 'À comparer', true], ['Offre B', 'À comparer', true], ['Décision', 'En attente', true]] },
+  { tab: 'Préparer', image: '/simulateur/idee.webp', alt: 'Plans de construction', caption: 'Un projet clair dès le départ', label: 'Préparation', title: 'Préparer ma maison', desc: 'Exemple de périmètre · données fictives', rows: [['Études et préparation', 'À préciser', true], ['Gros œuvre', 'À confirmer', true], ['Électricité', 'À confirmer', true]] },
+  { tab: 'Comparer', image: '/simulateur/analyse.webp', alt: 'Équipe sur un chantier, vue du dessus', caption: 'Comparer les offres sur un même lot', label: 'Offres', title: 'Lot · Menuiseries', desc: 'Exemple de comparaison · données fictives', rows: [['Offre A', 'À comparer', true], ['Offre B', 'À comparer', true], ['Décision', 'En attente', true]] },
   { tab: 'Suivre', image: '/simulateur/hero.webp', alt: 'Maison contemporaine et terrasse ensoleillée', caption: 'Du projet à la réalisation', label: 'Suivi', title: 'Ma maison · Suivi des travaux', desc: 'Exemple de chantier · données fictives', rows: [['Maçonnerie', 'Déclaré terminé', false], ['Électricité', 'En cours', false], ['Menuiseries', 'À confirmer', true]] },
 ] as const;
 
