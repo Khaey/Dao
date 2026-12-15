@@ -4,7 +4,7 @@ import { ProjectService, PublicationService, BidService, AwardService, DocumentS
 import { createDaoApi } from './nextHandlers.js';
 import { InvitationAuthorization } from '../services/InvitationAuthorization.js';
 import { ProjectInvitationEmailService, invitationSecretColumns } from '../services/ProjectInvitationEmailService.js';
-import { emailConfiguration, ResendEmailTransport } from '../services/ResendEmailTransport.js';
+import { emailConfiguration, ResendEmailTransport, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
 import { createInvitationEmailHandler } from './invitationEmailHandler.js';
 import { createProfessionalHandler } from './professionalHandler.js';
 import { NotificationService } from '../services/NotificationService.js';
@@ -140,7 +140,8 @@ export function createProjectBudgetApi(request:Request) {
 /** #619 C8: shareable weekly report link management (JWT) and public read by token (anon RPC only). */
 export function createProjectReportShareApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
-  return createProjectReportShareHandler(db as any,resolveActor);
+  const mailer = { publicUrl: () => emailConfiguration().publicUrl, send: async (m: any) => { await sendProjectReportEmail(m, emailConfiguration()); } };
+  return createProjectReportShareHandler(db as any,resolveActor,mailer);
 }
 export function createProjectReportPublicApi() {
   const publicDb = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
