@@ -5,15 +5,24 @@ const privateHeaders = { 'Cache-Control': 'private, no-store', Vary: 'Authorizat
 const publicHeaders = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[a-f0-9]{64}$/;
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+export type ReportMailer = { publicUrl: () => string; send(message: { to: string; title: string; url: string; expiresAt: string; amountsHidden: boolean; shareId: string }): Promise<void> };
 
 export function normalizeReportShareCommand(body: unknown): Record<string, unknown> | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
-  if (Object.keys(b).some(k => !['action', 'projectId', 'shareId', 'days'].includes(k))) return null;
+  if (Object.keys(b).some(k => !['action', 'projectId', 'shareId', 'days', 'hideAmounts', 'recipients'].includes(k))) return null;
   if (b.action === 'create' || b.action === 'list') {
     if (typeof b.projectId !== 'string' || !UUID.test(b.projectId)) return null;
     if (b.days !== undefined && (!Number.isInteger(b.days) || (b.days as number) < 1 || (b.days as number) > 30)) return null;
-    return { action: b.action, projectId: b.projectId.toLowerCase(), ...(b.days !== undefined ? { days: b.days } : {}) };
+    if (b.hideAmounts !== undefined && typeof b.hideAmounts !== 'boolean') return null;
+    let recipients: string[] | undefined;
+    if (b.recipients !== undefined) {
+      if (b.action !== 'create' || !Array.isArray(b.recipients) || b.recipients.length > 5 || b.recipients.some(r => typeof r !== 'string' || r.length > 254 || !EMAIL.test(r.trim()))) return null;
+      recipients = [...new Set((b.recipients as string[]).map(r => r.trim().toLowerCase()))];
+    }
+    if (b.action === 'list' && (b.hideAmounts !== undefined || b.days !== undefined)) return null;
+    return { action: b.action, projectId: b.projectId.toLowerCase(), ...(b.days !== undefined ? { days: b.days } : {}), ...(b.hideAmounts !== undefined ? { hideAmounts: b.hideAmounts } : {}), ...(recipients?.length ? { recipients } : {}) };
   }
   if (b.action === 'revoke') {
     if (typeof b.shareId !== 'string' || !UUID.test(b.shareId)) return null;
@@ -22,7 +31,7 @@ export function normalizeReportShareCommand(body: unknown): Record<string, unkno
   return null;
 }
 
-export function createProjectReportShareHandler(db: RpcDb, resolveActor: (authorization: string | null) => Promise<{ id: string } | null>) {
+export function createProjectReportShareHandler(db: RpcDb, resolveActor: (authorization: string | null) => Promise<{ id: string } | null>, mailer?: ReportMailer) {
   const fail = (status: number, code: string, error: string, extra: Record<string, string> = {}) => Response.json({ error, code }, { status, headers: { ...privateHeaders, ...extra } });
   return async (request: Request) => {
     try {
@@ -38,7 +47,17 @@ export function createProjectReportShareHandler(db: RpcDb, resolveActor: (author
       if (error?.hint === 'report_share_limit') return fail(409, 'LIMIT', 'Cinq liens actifs au plus : révoquez-en un avant d’en créer un nouveau.');
       if (error?.code === '22023') return fail(400, 'BAD_REQUEST', 'Commande invalide.');
       if (error || !data) return fail(503, 'UNAVAILABLE', 'Liens du rapport temporairement indisponibles.');
-      return Response.json({ data }, { headers: privateHeaders });
+      const result = data as { title?: string; hideAmounts?: boolean; created?: Array<{ shareId: string; token: string; recipientEmail: string | null; expiresAt: string }> } & Record<string, unknown>;
+      if (input.action !== 'create' || !Array.isArray(result.created)) return Response.json({ data }, { headers: privateHeaders });
+      // Un lien par destinataire : envoyé par e-mail (jeton retiré de la réponse) ; sans destinataire, le lien est à copier.
+      const created: Array<{ shareId: string; recipientEmail: string | null; token: string | null; emailSent: boolean | null }> = [];
+      for (const c of result.created) {
+        if (!c.recipientEmail) { created.push({ shareId: c.shareId, recipientEmail: null, token: c.token, emailSent: null }); continue; }
+        let sent = false;
+        try { await mailer?.send({ to: c.recipientEmail, title: result.title ?? 'Chantier', url: `${mailer.publicUrl()}/rapport/${c.token}`, expiresAt: c.expiresAt, amountsHidden: Boolean(result.hideAmounts), shareId: c.shareId }); sent = Boolean(mailer); } catch { sent = false; }
+        created.push({ shareId: c.shareId, recipientEmail: c.recipientEmail, token: sent ? null : c.token, emailSent: sent });
+      }
+      return Response.json({ data: { ...result, created } }, { headers: privateHeaders });
     } catch { return fail(503, 'UNAVAILABLE', 'Liens du rapport temporairement indisponibles.'); }
   };
 }

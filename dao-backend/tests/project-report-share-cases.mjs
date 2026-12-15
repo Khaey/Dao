@@ -9,30 +9,31 @@ export async function projectReportShareCases(db, test, { U, as }) {
   const byToken = async token => { await db.exec('set role anon'); try { return (await db.query('select public.project_report_by_token_v1($1) r', [token])).rows[0].r; } finally { await db.exec('reset role'); } };
   await test('report share: owner creates a link, anonymous reads a limited snapshot, identity context restored', async () => {
     const created = await as('clientA', () => cmd({ action: 'create', projectId: project }));
-    if (!/^[a-f0-9]{64}$/.test(created.token)) throw Error('token expected');
+    const token = created.created[0].token; eq(created.created[0].recipientEmail, null);
+    if (!/^[a-f0-9]{64}$/.test(token)) throw Error('token expected');
     eq(created.shares.length, 1);
     const stored = (await db.query('select token_hash from public.project_report_shares where project_id=$1', [project])).rows[0].token_hash;
-    if (stored === created.token) throw Error('token must be stored hashed');
-    const r = await byToken(created.token);
+    if (stored === token) throw Error('token must be stored hashed');
+    const r = await byToken(token);
     eq(r.nonContractual, true); eq(typeof r.title, 'string'); eq(r.currency, 'TND');
     if (!Array.isArray(r.lots) || !Array.isArray(r.delays)) throw Error('lots and delays arrays');
     if (r.lots.length < 1) throw Error('awarded lot present');
     for (const key of ['planned', 'situations']) if (key in r) throw Error('private key leaked: ' + key);
     for (const lot of r.lots) for (const key of Object.keys(lot)) if (!['title', 'awardedMillimes', 'revisedMillimes'].includes(key)) throw Error('unexpected lot key ' + key);
     await db.exec("select set_config('request.jwt.claim.sub','',false)");
-    await byToken(created.token);
+    await byToken(token);
     eq((await db.query("select coalesce(current_setting('request.jwt.claim.sub', true), '') s")).rows[0].s, '', 'identity restored ');
     eq(await byToken('0'.repeat(64)), null); eq(await byToken('nope'), null);
     // Révocation : le lien cesse de fonctionner ; l'historique reste.
     const list = await as('clientA', () => cmd({ action: 'revoke', shareId: created.shares[0].id }));
-    eq(list.shares[0].active, false); eq(await byToken(created.token), null);
+    eq(list.shares[0].active, false); eq(await byToken(token), null);
     eq((await db.query('select count(*)::int n from public.project_report_shares where project_id=$1', [project])).rows[0].n, 1);
   });
   await test('report share: others refused, expiry honoured, limits and append-only enforced', async () => {
     for (const who of ['clientB', 'proA', 'proB']) eq(await as(who, () => code(() => cmd({ action: 'create', projectId: project }))), '42501', who + ' ');
     await db.exec('set role anon');
     try { eq(await code(() => cmd({ action: 'create', projectId: project })), '42501'); } finally { await db.exec('reset role'); }
-    const t = await as('clientA', () => cmd({ action: 'create', projectId: project, days: 1 }));
+    const t = (await as('clientA', () => cmd({ action: 'create', projectId: project, days: 1 }))).created[0];
     await db.query("update public.project_report_shares set revoked_at=revoked_at where false");
     eq(await as('clientA', () => code(() => cmd({ action: 'create', projectId: project, days: 31 }))), '22023');
     // Expiration simulée : l'horloge est reculée en base par un rôle de service, jamais par un utilisateur.
@@ -46,5 +47,20 @@ export async function projectReportShareCases(db, test, { U, as }) {
     eq(await code(() => db.query("update public.project_report_shares set expires_at=expires_at+interval '1 day'")), '42501');
     await db.exec('set role authenticated');
     try { eq(await code(() => db.query('select * from public.project_report_shares')), '42501'); } finally { await db.exec('reset role'); }
+  });
+  await test('report share: hidden amounts, one link per recipient, validation', async () => {
+    await db.exec("update public.project_report_shares set revoked_at=now() where revoked_at is null and expires_at>now()");
+    const r = await as('clientA', () => cmd({ action: 'create', projectId: project, hideAmounts: true, recipients: ['Famille@Example.com', 'ami@example.org'], days: 7 }));
+    eq(r.created.length, 2); eq(r.created[0].recipientEmail, 'famille@example.com'); eq(r.hideAmounts, true);
+    if (r.created[0].token === r.created[1].token) throw Error('one link per recipient');
+    const hidden = await byToken(r.created[0].token);
+    eq(hidden.amountsHidden, true); eq(hidden.revisedAwardedMillimes, null);
+    if ('amountMillimes' in hidden.awarded) throw Error('amount leaked'); if (hidden.lots.some(l => 'awardedMillimes' in l || 'revisedMillimes' in l)) throw Error('lot amount leaked');
+    // Révoquer un destinataire n'affecte pas l'autre.
+    await as('clientA', () => cmd({ action: 'revoke', shareId: r.created[0].shareId }));
+    eq(await byToken(r.created[0].token), null); if (!(await byToken(r.created[1].token))) throw Error('other recipient still valid');
+    eq(await as('clientA', () => code(() => cmd({ action: 'create', projectId: project, recipients: ['pas-un-email'] }))), '22023');
+    eq(await as('clientA', () => code(() => cmd({ action: 'create', projectId: project, hideAmounts: 'oui' }))), '22023');
+    eq(await as('clientA', () => code(() => cmd({ action: 'create', projectId: project, recipients: ['a@b.co','b@b.co','c@b.co','d@b.co','e@b.co'] }))), '23514'); // 1 actif + 5 > 5
   });
 }

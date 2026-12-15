@@ -148,3 +148,40 @@ export class ResendEmailTransport implements EmailTransport {
     }
   }
 }
+
+// #619 C8 — rapport de situation envoyé par e-mail : même gabarit (emailLayout), même configuration et même appel Resend
+// que l'invitation. Le lien est personnel (un lien par destinataire, révocable, avec expiration).
+export type ProjectReportEmail = { to: string; title: string; url: string; expiresAt: string; amountsHidden: boolean; shareId: string };
+export function projectReportMessage(input: ProjectReportEmail, from: string) {
+  const title = cleanText(input.title) || 'Chantier';
+  const validity = `Ce lien est personnel, en lecture seule, valable jusqu’au ${expiryLabel(input.expiresAt)}. Le propriétaire du chantier peut le révoquer à tout moment.`;
+  const text = [
+    'Bonjour,', '',
+    `Le rapport de situation du chantier « ${title} » est disponible : ${input.url}`,
+    input.amountsHidden ? 'Les montants ne sont pas affichés dans ce rapport.' : 'Le rapport comprend le budget attribué et les modifications acceptées.', '',
+    validity, 'Information non contractuelle : aucune facture, dette ni paiement n’en découle.', '',
+    'Vous recevez cet e-mail car le propriétaire du chantier vous a choisi comme destinataire du rapport.',
+  ].join('\n');
+  const html = renderEmailHtml({
+    title: 'Rapport de situation D.A.O', preheader: `${title} — rapport de situation.`, eyebrow: 'Rapport de situation',
+    heading: 'Le rapport de situation est disponible',
+    paragraphs: [['Le propriétaire du chantier ', { strong: title }, ' partage avec vous son rapport de situation : budget, modifications acceptées et reports de dates avec leurs causes.']],
+    card: { label: 'Chantier', title, rows: [{ label: 'Montants', value: input.amountsHidden ? 'Masqués' : 'Affichés' }] },
+    cta: { label: 'Consulter le rapport', url: input.url },
+    footnotes: [validity, 'Information non contractuelle : aucune facture, dette ni paiement n’en découle.'],
+    reason: 'Vous recevez cet e-mail car le propriétaire du chantier vous a choisi comme destinataire du rapport.',
+  });
+  return { from, to: [input.to], subject: 'Rapport de situation d’un chantier sur D.A.O', text, html };
+}
+export async function sendProjectReportEmail(input: ProjectReportEmail, config: EmailConfiguration, request: typeof fetch = fetch) {
+  try {
+    const response = await request('https://api.resend.com/emails', {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `project-report-email/${input.shareId}` },
+      body: JSON.stringify(projectReportMessage(input, config.from)),
+    });
+    if (!response.ok) throw new Error('Email not accepted');
+    const result = await response.json();
+    if (typeof result.id !== 'string' || !result.id) throw new Error('Email not accepted');
+  } catch { throw new DomainError('Le rapport n’a pas pu être envoyé par e-mail.', 'EMAIL_DELIVERY'); }
+}

@@ -31,35 +31,49 @@ function useRead<T>(path: string): Load<T> {
   return r;
 }
 
-type Share = { id: string; createdAt: string; expiresAt: string; active: boolean };
+type Share = { id: string; createdAt: string; expiresAt: string; active: boolean; hideAmounts: boolean; recipientEmail: string | null };
+type Created = { shareId: string; recipientEmail: string | null; token: string | null; emailSent: boolean | null };
+const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 function ShareLinks({ projectId }: { projectId: string }) {
   const [shares, setShares] = useState<Share[]>([]);
-  const [link, setLink] = useState('');
+  const [created, setCreated] = useState<Created[]>([]);
   const [days, setDays] = useState(14);
+  const [hideAmounts, setHideAmounts] = useState(false);
+  const [recipients, setRecipients] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden'>('loading');
+  const list = recipients.split(/[\s,;]+/).map(r => r.trim()).filter(Boolean);
+  const invalid = list.length > 5 || list.some(r => !EMAIL.test(r));
   const run = async (input: Record<string, unknown>) => {
     setBusy(true); setError('');
     try {
-      const r = await workItemsApi<{ token: string | null; shares: Share[] }>('/api/projects/report-share', { projectId, ...input });
-      setShares(r.shares); setState('ready');
-      if (r.token) setLink(`${window.location.origin}/rapport/${r.token}`);
+      const r = await workItemsApi<{ created?: Created[]; shares: Share[] }>('/api/projects/report-share', { projectId, ...input });
+      setShares(r.shares); setState('ready'); if (r.created) setCreated(r.created);
     } catch (e: any) { if (e instanceof WorkItemsError && e.status === 403) setState('forbidden'); else setError(e?.message ?? 'Opération refusée.'); }
     finally { setBusy(false); }
   };
   useEffect(() => { void run({ action: 'list' }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [projectId]);
   if (state === 'forbidden') return null;
   const active = shares.filter(s => s.active);
+  const url = (token: string) => `${window.location.origin}/rapport/${token}`;
   return <Card className="space-y-3 p-5 sm:p-6" data-print-hide data-testid="report-share">
-    <SectionHeading title="Partager le rapport" description="Un lien en lecture seule, sans compte, montants compris (sans l’estimation privée, ni les noms des titulaires). Il expire et se révoque à tout moment." />
-    <div className="flex flex-wrap items-center gap-2">
+    <SectionHeading title="Partager le rapport" description="Un lien en lecture seule, sans compte, par destinataire. Vous choisissez qui le reçoit, si les montants sont affichés et la durée de validité. Jamais l’estimation privée ni les noms des titulaires. Révocable à tout moment." />
+    <label className="block text-sm text-ink/70">Destinataires par e-mail (5 au plus, séparés par un espace ou une virgule ; vide = un lien à copier)
+      <textarea className="mt-1 block w-full rounded-xl border border-black/10 p-3 text-sm" rows={2} value={recipients} onChange={e => setRecipients(e.target.value)} aria-invalid={invalid} />
+    </label>
+    {invalid && <p role="alert" className="text-sm text-red-700">Adresse e-mail invalide, ou plus de cinq destinataires.</p>}
+    <div className="flex flex-wrap items-center gap-3">
       <label className="text-sm text-ink/70">Validité <select className="ml-1 min-h-11 rounded-xl border border-black/10 px-3" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 14, 30].map(d => <option key={d} value={d}>{d} jours</option>)}</select></label>
-      <button type="button" disabled={busy || active.length >= 5} className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => run({ action: 'create', days })}>Créer un lien</button>
+      <label className="flex min-h-11 items-center gap-2 text-sm text-ink/70"><input type="checkbox" checked={hideAmounts} onChange={e => setHideAmounts(e.target.checked)} />Masquer les montants</label>
+      <button type="button" disabled={busy || invalid || active.length + Math.max(list.length, 1) > 5} className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => run({ action: 'create', days, hideAmounts, ...(list.length ? { recipients: list } : {}) }).then(() => setRecipients(''))}>{list.length ? 'Envoyer le rapport' : 'Créer un lien'}</button>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {link && <p className="break-all rounded-xl bg-sand p-3 text-sm" data-testid="report-share-link">Copiez ce lien maintenant, il ne sera plus affiché : <strong>{link}</strong> <button type="button" className="ml-2 font-semibold text-teal underline" onClick={() => void navigator.clipboard?.writeText(link)}>Copier</button></p>}
-    {active.length > 0 && <ul className="divide-y divide-black/[0.08] text-sm">{active.map(s => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>Créé le {day(s.createdAt)} · expire le {day(s.expiresAt)}</span><button type="button" disabled={busy} className="min-h-11 font-semibold text-red-700 underline" onClick={() => run({ action: 'revoke', shareId: s.id })}>Révoquer</button></li>)}</ul>}
+    {created.map(c => <p key={c.shareId} className="break-all rounded-xl bg-sand p-3 text-sm" data-testid="report-share-result">
+      {c.recipientEmail ? (c.emailSent ? <>Rapport envoyé à <strong>{c.recipientEmail}</strong>.</> : <>L’e-mail à <strong>{c.recipientEmail}</strong> n’a pas pu partir. Copiez ce lien et envoyez-le vous-même : </>) : <>Copiez ce lien maintenant, il ne sera plus affiché : </>}
+      {c.token && <><strong data-testid="report-share-link">{url(c.token)}</strong> <button type="button" className="ml-2 font-semibold text-teal underline" onClick={() => void navigator.clipboard?.writeText(url(c.token!))}>Copier</button></>}
+    </p>)}
+    {active.length > 0 && <ul className="divide-y divide-black/[0.08] text-sm">{active.map(s => <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{s.recipientEmail ?? 'Lien à copier'} · {s.hideAmounts ? 'montants masqués' : 'avec montants'} · expire le {day(s.expiresAt)}</span><button type="button" disabled={busy} className="min-h-11 font-semibold text-red-700 underline" onClick={() => run({ action: 'revoke', shareId: s.id })}>Révoquer</button></li>)}</ul>}
   </Card>;
 }
 
