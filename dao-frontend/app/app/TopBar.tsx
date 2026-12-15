@@ -58,15 +58,15 @@ function ProfileMenu() {
   async function signOut() { noteDeliberateSignOut(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
   const item = 'flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-ink/80 hover:bg-sand hover:text-ink';
   return <div ref={root} className="relative hidden lg:block">
-    <button type="button" aria-label="Menu du profil" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)} className="inline-flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">
+    <button type="button" aria-label="Menu du profil" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(v => !v)} className="inline-flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">
       <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span><ChevronDown size={16} aria-hidden="true" className="text-ink/60" />
     </button>
-    {open && <div role="menu" aria-label="Profil" className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#e7ded2] bg-white p-1.5 shadow-xl">
+    {open && <div role="group" aria-label="Profil" className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#e7ded2] bg-white p-1.5 shadow-xl">
       <p className="truncate px-3 py-2 text-xs text-ink/55"><span className="sr-only">Connecté en tant que </span>{email}</p>
-      <Link role="menuitem" href="/app/profile" className={item}><UserRound size={17} aria-hidden="true" />Mon profil</Link>
-      <Link role="menuitem" href="/app/invitations" className={item}><Mail size={17} aria-hidden="true" />Mes invitations</Link>
-      <Link role="menuitem" href="/app/settings" className={item}><Settings size={17} aria-hidden="true" />Paramètres</Link>
-      <button type="button" role="menuitem" onClick={() => void signOut()} className={item}><LogOut size={17} aria-hidden="true" />Déconnexion</button>
+      <Link href="/app/profile" className={item}><UserRound size={17} aria-hidden="true" />Mon profil</Link>
+      <Link href="/app/invitations" className={item}><Mail size={17} aria-hidden="true" />Mes invitations</Link>
+      <Link href="/app/settings" className={item}><Settings size={17} aria-hidden="true" />Paramètres</Link>
+      <button type="button" onClick={() => void signOut()} className={item}><LogOut size={17} aria-hidden="true" />Déconnexion</button>
     </div>}
   </div>;
 }
