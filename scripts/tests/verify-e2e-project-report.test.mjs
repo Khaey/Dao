@@ -34,7 +34,7 @@ test('native shard inventories must partition the project exactly, with no overl
   const first = lines.slice(0, 43).join('\n');
   const second = lines.slice(43).join('\n');
   assert.equal(verifyPartition(full, first, second, 'desktop', 1), 43);
-  assert.equal(verifyPartition(full, first, second, 'desktop', 2), 53);
+  assert.equal(verifyPartition(full, first, second, 'desktop', 2), 54);
   assert.throws(() => verifyPartition(full, first, lines.slice(42,95).join('\n'), 'desktop', 1));
   assert.throws(() => verifyPartition(full, first, lines.slice(44).join('\n'), 'desktop', 1));
   assert.throws(() => verifyPartition(full, '', full, 'desktop', 1));
