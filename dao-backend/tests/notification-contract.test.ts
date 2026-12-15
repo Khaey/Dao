@@ -23,19 +23,25 @@ test('reject invalid limits, repeated keys, actor spoofing and malformed cursors
 test('fixed copy and allowlisted routes ignore stored secrets and arbitrary URLs', () => {
   const result = notificationPage(page([{ ...row, payload: { email: 'private@example.invalid', body: 'PRIVATE', href: '//evil.invalid' },
     title: '<script>PRIVATE</script>', href: 'javascript:alert(1)', user_id: 'PRIVATE' }]), 20);
-  assert.deepEqual(result.rows[0], { id, created_at: at, read_at: null, kind: 'review_rejected', title: 'Dossier à corriger', href: `/app/projects/${id}/review`,action_required:false,expires_at:null });
+  assert.deepEqual(result.rows[0], { id, created_at: at, read_at: null, kind: 'review_rejected', title: 'Dossier à corriger', href: `/app/projects/${id}/review`,action_required:false,expires_at:null,target_id:id,source_id:null });
   assert.ok(!JSON.stringify(result).includes('PRIVATE'));
   assert.equal(notificationHref('invitation_received', id), '/app/invitations');
   assert.equal(notificationHref('invitation_accepted', id), `/app/projects/${id}`);
   assert.equal(notificationHref('project_message', id), `/app/messages/${id}`);
   assert.equal(notificationHref('review_approved', id), `/app/projects/${id}/review`);
   assert.equal(notificationHref('invitation_expiring', id), '/app/invitations');
+  assert.equal(notificationHref('engineering_mandate_received', id, 'contractor', id), `/app/engineering/mandates?mandate=${id}#engineering-mandate-${id}`);
+  assert.equal(notificationHref('engineering_study_correction_requested', id, 'contractor', id), `/app/engineering/mandates?study=${id}#engineering-study-${id}`);
+  assert.equal(notificationHref('engineering_question_answered', id, 'client', id), `/app/projects/${id}?tab=team#engineering-question-${id}`);
+  assert.equal(notificationHref('engineering_report_available', id, 'client', id), `/app/projects/${id}?tab=team#engineering-inspection-${id}`);
+  assert.equal(notificationHref('decision_expected', id, 'client', id), `/app/projects/${id}?tab=decisions`);
+  assert.equal(notificationHref('decision_expected', id, 'contractor', id), `/app/native-execution/${id}?section=perimetre#scope-changes`);
 });
 test('unknown kinds, external URLs, corrupted dates/counts and duplicate rows fail closed', () => {
   for (const value of [null, [], {}, { ...page(), workspace: 'admin' }, { ...page(), unread_count: -1 },
     { ...page(), unread_count: '1' }, { ...page(), has_more: true }, page([row,row]),
     page([{ ...row, id: {} }]), page([{ ...row, kind: '__proto__' }]), page([{ ...row, kind: 'payment_success' }]),
-    page([{ ...row, target_id: '//evil.invalid' }]), page([{ ...row, created_at: 'invalid' }]),
+    page([{ ...row, target_id: '//evil.invalid' }]), page([{ ...row, source_id: '//evil.invalid' }]), page([{ ...row, created_at: 'invalid' }]),
     page([{ ...row, read_at: '' }]), page([{ ...row, read_at: undefined }]),page([{...row,action_required:true}]),
     page([{...row,kind:'invitation_expiring',action_required:true,expires_at:null}])])
     assert.throws(() => notificationPage(value, 20), { code: 'INVALID_NOTIFICATION_DATA' });

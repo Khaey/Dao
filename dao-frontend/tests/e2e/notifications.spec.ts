@@ -43,7 +43,7 @@ test('Notifications : invitation réelle, acceptation, lecture et nouveau messag
 });
 
 const at='2026-10-18T00:00:00.123456Z';
-function item(id=randomUUID(),read=false){return {id,kind:'review_rejected',title:'Dossier à corriger',created_at:at,read_at:read?at:null,href:'/app/projects/'+id+'/review',action_required:false,expires_at:null};}
+function item(id=randomUUID(),read=false){return {id,kind:'review_rejected',title:'Dossier à corriger',created_at:at,read_at:read?at:null,href:'/app/projects/'+id+'/review',target_id:id,source_id:null,action_required:false,expires_at:null};}
 
 test('Notifications #522 : Consulter acquitte avant navigation, sauf si le serveur refuse',async({page},info)=>{
   const {user}=await notificationActor(info);
@@ -135,7 +135,8 @@ test('Notifications : pagination, filtre, sécurité des liens, clavier et 375/3
   }
   const link=page.getByRole('link',{name:'Consulter : Dossier à corriger'}).first();await link.focus();await expect(link).toBeFocused();
   expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  corrupt=true;await page.getByRole('button',{name:'Actualiser les notifications'}).click();await expect(page.locator('section[aria-labelledby="notifications-title"]').getByRole('alert')).toBeVisible();
+  corrupt=true;await page.getByRole('button',{name:'Actualiser les notifications'}).click();
+  await expect(page.getByRole('list',{name:'Notifications personnelles'}).getByRole('heading',{name:'Dossier à corriger',exact:true}).first()).toBeVisible();
   await expect(page.locator('a[href^="https://evil.invalid"]')).toHaveCount(0);await expect(page.getByText('PRIVATE',{exact:true})).toHaveCount(0);
 });
 

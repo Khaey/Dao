@@ -28,7 +28,7 @@ test('notifications S1: SQL replay, live isolation and transactional events (PGl
     try { return await fn(); } finally { await db.exec("reset role;select set_config('request.jwt.claim.sub','',false)"); }
   }
   const users: Record<string,string> = {};
-  for (const [name,role] of Object.entries({client:'client',other:'client',pro:'contractor',staff:'dao_reviewer'})) {
+  for (const [name,role] of Object.entries({client:'client',other:'client',pro:'contractor',staff:'dao_reviewer',operator:'dao_admin'})) {
     const id=randomUUID(); users[name]=id;
     await db.query('insert into auth.users values($1,$2,now())',[id,name+'@example.invalid']);
     await insert('profiles',{user_id:id,display_name:name});await insert('user_roles',{user_id:id,role});
@@ -41,6 +41,8 @@ test('notifications S1: SQL replay, live isolation and transactional events (PGl
   const project=await insert('projects',{client_id:users.client});
   const version=await insert('project_versions',{project_id:project.id,version_no:1,title:'PRIVATE TITLE',description:'PRIVATE',governorate_id:gov.id,status:'client_review'});
   const list=(actor:string, args='') => as(users[actor],async()=>(await db.query<any>('select public.my_notifications('+args+') data')).rows[0].data);
+  const listS2=(actor:string) => as(users[actor],async()=>(await db.query<any>(
+    'select public.my_notifications_s2(50,null,null,false,false) data')).rows[0].data);
   const count=(actor:string)=>as(users[actor],async()=>(await db.query<any>('select public.my_unread_notification_count() n')).rows[0].n);
   await t.test('empty and anonymous/forged commands, private emitters and outbox', async () => {
     assert.deepEqual((await list('client')).rows,[]);
@@ -91,6 +93,33 @@ test('notifications S1: SQL replay, live isolation and transactional events (PGl
     assert.equal((await list('pro')).rows.length,1);
     await db.query("update public.project_members set status='revoked',revoked_at=now() where project_id=$1 and user_id=$2",[pending.id,users.pro]);
     assert.equal((await list('pro')).rows.length,0);
+  });
+  await t.test('engineering mandate notices reuse S2 and hide accepted/revoked/expired source events live',async()=>{
+    await as(users.pro,()=>db.query("select public.engineering_qualification_command('declare',$1,'architecture','Architecte synthétique')",[users.pro]));
+    await as(users.operator,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contrôle synthétique')",[users.pro]));
+    const propose=()=>as(users.client,async()=>(await db.query<{engineering_mandate_command:string}>(
+      "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Étude de structure',p_capabilities=>array['submit_study'])",
+      [project.id,users.pro])).rows[0].engineering_mandate_command);
+    const mandate=await propose();
+    let rows=(await listS2('pro')).rows;
+    const received=rows.filter((row:any)=>row.kind==='engineering_mandate_received'&&row.source_id===mandate);
+    assert.equal(received.length,1);assert.equal(received[0].target_id,project.id);
+    assert.equal((await listS2('other')).rows.some((row:any)=>row.source_id===mandate),false);
+    assert.equal(Number((await db.query<any>("select count(*) n from public.notifications where user_id=$1 and event_key like $2",[
+      users.pro,`engineering_mandate_received:${mandate}:%`])).rows[0].n),1);
+    await as(users.pro,()=>db.query("select public.engineering_mandate_command('accept',$1)",[mandate]));
+    rows=(await listS2('client')).rows;
+    assert.ok(rows.some((row:any)=>row.kind==='engineering_mandate_accepted'&&row.target_id===project.id&&row.source_id===mandate));
+    await as(users.client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[mandate]));
+    rows=(await listS2('pro')).rows;
+    assert.ok(rows.some((row:any)=>row.kind==='engineering_mandate_revoked'&&row.source_id===mandate));
+    assert.equal(rows.some((row:any)=>row.kind==='engineering_mandate_received'&&row.source_id===mandate),false);
+    assert.equal((await listS2('client')).rows.some((row:any)=>row.kind==='engineering_mandate_accepted'&&row.source_id===mandate),false);
+
+    const expires=await propose();
+    assert.ok((await listS2('pro')).rows.some((row:any)=>row.kind==='engineering_mandate_received'&&row.source_id===expires));
+    await db.query("update public.engineering_mandates set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id=$1",[expires]);
+    assert.equal((await listS2('pro')).rows.some((row:any)=>row.source_id===expires),false);
   });
   await t.test('100+ rows paginate by timestamp AND id, all/unread share count and authorization', async () => {
     for(let i=0;i<105;i++) await insert('notifications',{user_id:users.client,kind:'review_rejected',event_key:'fixture:'+i,

@@ -28,6 +28,7 @@ test('notifications S1: real JWT, live roles, concurrent reads and confirmed eve
   const gov=(await admin.from('governorates').select('id').eq('code','E2E_TEST').single()).data!.id;
   const trade=(await admin.from('trades').select('id').eq('code','plumbing').single()).data!.id;
   const page=(db:any,args:any={})=>rpc(db,'my_notifications',args);
+  const pageS2=(db:any,args:any={})=>rpc(db,'my_notifications_s2',args);
   let project:any,version:any;
   await t.test('empty Client/Artisan/staff, anon, invalid JWT and no direct writes/outbox',async()=>{
     for(const a of [client,pro,staff,operator]){const p=await page(a.db);assert.deepEqual(p.rows,[]);assert.equal(p.unread_count,0);}
@@ -52,6 +53,32 @@ test('notifications S1: real JWT, live roles, concurrent reads and confirmed eve
     assert.deepEqual(Object.keys(stored.data![0].payload).sort(),['project_id','version_id','workspace']);
     assert.deepEqual((await page(other.db)).rows,[]);assert.deepEqual((await page(staff.db)).rows,[]);
     assert.deepEqual((await other.db.from('notifications').select('id').eq('id',p.rows[0].id)).data,[]);
+  });
+  await t.test('engineering mandate notifications use live JWT source scope and expiry checks',async()=>{
+    await rpc(pro.db,'engineering_qualification_command',{p_action:'declare',p_user_id:pro.id,
+      p_specialty:'architecture',p_label:'Synthetic architect'});
+    await rpc(operator.db,'engineering_qualification_command',{p_action:'verify',p_user_id:pro.id,
+      p_specialty:'architecture',p_review_note:'Synthetic review'});
+    const propose=()=>rpc(client.db,'engineering_mandate_command',{p_action:'propose',p_project_id:project.id,
+      p_professional_id:pro.id,p_responsibility:'Synthetic study mission',p_capabilities:['submit_study']});
+    const mandate=await propose();
+    let rows=(await pageS2(pro.db)).rows;
+    const received=rows.filter((row:any)=>row.kind==='engineering_mandate_received'&&row.source_id===mandate);
+    assert.equal(received.length,1);assert.equal(received[0].target_id,project.id);
+    assert.equal((await pageS2(other.db)).rows.some((row:any)=>row.source_id===mandate),false);
+    await rpc(pro.db,'engineering_mandate_command',{p_action:'accept',p_mandate_id:mandate});
+    rows=(await pageS2(client.db)).rows;
+    assert.ok(rows.some((row:any)=>row.kind==='engineering_mandate_accepted'&&row.target_id===project.id&&row.source_id===mandate));
+    await rpc(client.db,'engineering_mandate_command',{p_action:'revoke',p_mandate_id:mandate});
+    rows=(await pageS2(pro.db)).rows;
+    assert.ok(rows.some((row:any)=>row.kind==='engineering_mandate_revoked'&&row.source_id===mandate));
+    assert.equal(rows.some((row:any)=>row.kind==='engineering_mandate_received'&&row.source_id===mandate),false);
+    assert.equal((await pageS2(client.db)).rows.some((row:any)=>row.kind==='engineering_mandate_accepted'&&row.source_id===mandate),false);
+    const expiring=await propose();
+    assert.ok((await pageS2(pro.db)).rows.some((row:any)=>row.kind==='engineering_mandate_received'&&row.source_id===expiring));
+    assert.ifError((await admin.from('engineering_mandates').update({starts_at:new Date(Date.now()-2*86400000).toISOString(),
+      ends_at:new Date(Date.now()-86400000).toISOString()}).eq('id',expiring)).error);
+    assert.equal((await pageS2(pro.db)).rows.some((row:any)=>row.source_id===expiring),false);
   });
   await t.test('real composite keyset pagination covers 100+ equal timestamps without overlap',async()=>{
     const rows=Array.from({length:105},(_,i)=>({user_id:client.id,kind:'review_rejected',event_key:`fixture:${i}`,created_at:'2026-10-18T00:00:00.123456Z',
@@ -95,12 +122,18 @@ test('notifications S1: real JWT, live roles, concurrent reads and confirmed eve
     assert.equal(p.rows[0].target_id,conversation);
     await denied(other.db,'list_conversation_messages',{p_conversation_id:conversation});
     await denied(staff.db,'list_conversation_messages',{p_conversation_id:conversation});
-    await rpc(pro.db,'mark_conversation_read',{p_conversation_id:conversation});assert.equal(await rpc(pro.db,'my_unread_notification_count'),0);
+    const unreadBeforeMessageRead=await rpc(pro.db,'my_unread_notification_count');
+    await rpc(pro.db,'mark_conversation_read',{p_conversation_id:conversation});
+    assert.equal(await rpc(pro.db,'my_unread_notification_count'),unreadBeforeMessageRead-1);
     const member=(await admin.from('project_members').select('id').eq('project_id',collaboration.id).eq('user_id',pro.id).single()).data!;
     await rpc(client.db,'update_project_member',{p_member_id:member.id,p_revoke:true,p_can_view_private_details:false});
-    assert.deepEqual((await page(pro.db)).rows,[]);
+    const afterRevocation=(await page(pro.db)).rows;
+    assert.equal(afterRevocation.some((row:any)=>row.kind==='project_message'&&row.target_id===conversation),false);
+    assert.equal(afterRevocation.some((row:any)=>row.kind==='invitation_received'&&row.target_id===invitation.id),false);
     assert.equal((await page(client.db)).rows.filter((r:any)=>r.kind==='invitation_accepted').length,0);
-    assert.deepEqual((await pro.db.from('notifications').select('id')).data,[]);
+    const remaining=(await pro.db.from('notifications').select('kind,payload')).data!;
+    assert.equal(remaining.some((row:any)=>row.payload.project_id===collaboration.id),false);
+    assert.ok(remaining.some((row:any)=>row.kind==='engineering_mandate_revoked'));
   });
   await t.test('failed atomic team creation leaves neither project nor notification',async()=>{
     const before=await rpc(pro.db,'my_unread_notification_count');

@@ -27,6 +27,9 @@ test('engineering qualifications remain private and require an explicit admin re
   for (const id of [owner,outsider,admin]) {
     await db.query('insert into auth.users(id,email) values($1,$2)',[id,`${id}@example.invalid`]);
   }
+  await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')",[owner]);
+  await db.query("insert into public.profiles(user_id,display_name,last_workspace) values($1,'Ingénieure test','contractor')",[owner]);
+  await db.query("insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,'Bureau test','verified')",[owner]);
   await db.query("insert into public.user_roles(user_id,role) values($1,'dao_admin')",[admin]);
   async function as<T>(id:string,fn:()=>Promise<T>) {
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
@@ -34,6 +37,14 @@ test('engineering qualifications remain private and require an explicit admin re
     try { return await fn(); }
     finally { await db.exec("reset role;select set_config('request.jwt.claim.sub','',false)"); }
   }
+  const notificationPage=async(actor:string)=>{
+    const identity=(await db.query<{last_workspace:string;role:boolean}>(
+      "select p.last_workspace,exists(select 1 from public.user_roles r where r.user_id=p.user_id and r.role=p.last_workspace) role from public.profiles p where p.user_id=$1",[actor])).rows[0];
+    assert.ok(identity?.role,`Notification workspace fixture missing for ${actor}: ${JSON.stringify(identity)}`);
+    try { return await as(actor,async()=>(await db.query<{page:{rows:{kind:string;target_id:string;source_id:string|null}[]}}>(
+      'select public.my_notifications_s2(50,null,null,false,false) as page')).rows[0].page); }
+    catch(error) { throw new Error(`Notification page failed for ${actor}`,{cause:error}); }
+  };
   const declare = (user:string,label:string) => db.query<{engineering_qualification_command:string}>(
     "select public.engineering_qualification_command('declare',$1,'architecture',$2)",[user,label]);
   const id=(await as(owner,()=>declare(owner,'Architecte déclaré'))).rows[0].engineering_qualification_command;
@@ -60,6 +71,7 @@ test('engineering qualifications remain private and require an explicit admin re
   const client=randomUUID();
   await db.query('insert into auth.users(id,email) values($1,$2)',[client,`${client}@example.invalid`]);
   await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[client]);
+  await db.query("insert into public.profiles(user_id,display_name,last_workspace) values($1,'Cliente test','client')",[client]);
   const project=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
   const otherProject=(await db.query<{id:string}>('insert into public.projects(client_id) values($1) returning id',[client])).rows[0].id;
   await db.query('update auth.users set email_confirmed_at=now() where id=$1',[outsider]);
@@ -113,6 +125,7 @@ test('engineering qualifications remain private and require an explicit admin re
   const contractor=randomUUID();
   await db.query('insert into auth.users(id,email) values($1,$2)',[contractor,`${contractor}@example.invalid`]);
   await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')",[contractor]);
+  await db.query("insert into public.profiles(user_id,display_name,last_workspace) values($1,'Artisan test','contractor')",[contractor]);
   const profile=(await db.query<{id:string}>(
     "insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,'Entreprise test','verified') returning id",[contractor])).rows[0].id;
   const bid=(await db.query<{id:string}>('insert into public.bids(project_id,contractor_id) values($1,$2) returning id',[project,profile])).rows[0].id;
@@ -183,7 +196,7 @@ test('engineering qualifications remain private and require an explicit admin re
   await db.query("update public.account_states set status='active' where user_id=$1",[owner]);
   await db.query("update public.engineering_mandates set starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' where id=$1",[second]);
   await as(owner,async()=>assert.equal((await db.query<{allowed:boolean}>('select dao_private.has_engineering_capability($1,$2,$3) as allowed',[project,lot,'view_technical_scope'])).rows[0].allowed,false));
-  await db.query('insert into public.profiles(user_id,display_name) values($1,$2)',[owner,'Ingénieure test']);
+  await db.query('update public.profiles set display_name=$2 where user_id=$1',[owner,'Ingénieure test']);
   await as(owner,()=>db.query('select public.engineering_set_directory_visibility(true)'));
   assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
   await as(admin,()=>db.query("select public.engineering_qualification_command('verify',$1,'architecture',p_review_note=>'Contrôle du dossier')",[owner]));
@@ -193,9 +206,13 @@ test('engineering qualifications remain private and require an explicit admin re
   await as(owner,()=>db.query('select public.engineering_set_directory_visibility(false)'));
   assert.deepEqual((await as(client,()=>db.query<{engineering_professional_directory:unknown[]}>('select public.engineering_professional_directory()'))).rows[0].engineering_professional_directory,[]);
   const studyMandate=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
-    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Étude structure',p_request_id=>$3,p_capabilities=>array['submit_study'])",
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Étude structure',p_request_id=>$3,p_capabilities=>array['submit_study','answer_technical_question'])",
     [project,owner,lot]))).rows[0].engineering_mandate_command;
+  let page=await notificationPage(owner);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_mandate_received'&&row.target_id===project&&row.source_id===studyMandate));
   await as(owner,()=>db.query("select public.engineering_mandate_command('accept',$1)",[studyMandate]));
+  page=await notificationPage(client);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_mandate_accepted'&&row.target_id===project&&row.source_id===studyMandate));
   const input={mandate_id:studyMandate,request_id:lot,study_type:'structure',title:'Étude de structure',
     description:'Évaluer la structure de ce lot.',expected_deliverables:['Note technique']};
   const command=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{engineering_study_command:string}>(
@@ -204,12 +221,55 @@ test('engineering qualifications remain private and require an explicit admin re
   await assert.rejects(command(client,'create',{...input,request_id:otherLot,mandate_id:studyMandate},'wrong-lot'),{code:'42501'});
   const study=(await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command;
   assert.equal((await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command,study);
+  const projectFollowup=(actor:string)=>as(actor,()=>db.query<{engineering_followup_v1:{
+    viewerRole:string;mandates:{id:string;status:string;events:{actorId:string;action:string}[]}[];
+    studies:{id:string;events:{actorId:string;action:string}[];revisions:unknown[]}[];missions:unknown[];inspections:unknown[];decisions:unknown;
+  }}>('select public.engineering_followup_v1($1,50)',[project]));
+  const clientFollowup=(await projectFollowup(client)).rows[0].engineering_followup_v1;
+  assert.equal(clientFollowup.viewerRole,'client');
+  assert.ok(clientFollowup.mandates.some(row=>row.id===studyMandate&&row.status==='active'&&row.events.some(event=>event.action==='accepted')));
+  assert.ok(clientFollowup.studies.some(row=>row.id===study&&row.events.some(event=>event.action==='created')));
+  const professionalFollowup=(await projectFollowup(owner)).rows[0].engineering_followup_v1;
+  assert.equal(professionalFollowup.viewerRole,'professional');
+  assert.ok(professionalFollowup.studies.some(row=>row.id===study));
+  const noProjectUser=randomUUID();
+  await db.query('insert into auth.users(id,email) values($1,$2)',[noProjectUser,`${noProjectUser}@example.invalid`]);
+  await assert.rejects(projectFollowup(noProjectUser),{code:'42501'});
+  const questionCommand=(actor:string,action:string,questionId:string|null,body:string,key:string,studyId=study)=>
+    as(actor,()=>db.query<{engineering_study_question_command:string}>(
+      'select public.engineering_study_question_command($1,$2,$3,$4,$5)',
+      [action,studyId,questionId,body,key]));
+  await assert.rejects(questionCommand(outsider,'ask',null,'Plans ?','outsider-rfi'),{code:'42501'});
+  const question=(await questionCommand(owner,'ask',null,'Quelle hypothèse de charge ?','study-rfi-1')).rows[0].engineering_study_question_command;
+  page=await notificationPage(client);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_question_received'&&row.target_id===project&&row.source_id===question));
+  assert.equal((await questionCommand(owner,'ask',null,'Quelle hypothèse de charge ?','study-rfi-1')).rows[0].engineering_study_question_command,question);
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.technical_questions where id=$1',[question])).rows.length,0));
+  await assert.rejects(questionCommand(owner,'answer',question,'Réponse interdite','study-rfi-2'),{code:'42501'});
+  await assert.rejects(questionCommand(client,'answer',question,'Mauvaise étude','study-rfi-3',randomUUID()),{code:'42501'});
+  await questionCommand(client,'answer',question,'Hypothèse à préciser','study-rfi-4');
+  page=await notificationPage(owner);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_question_answered'&&row.target_id===project&&row.source_id===question));
+  const rfiDocument=(await as(owner,()=>db.query<{id:string}>(
+    'select (public.create_rfi_document($1,null,$2,$3,$4,$5)).id as id',
+    [question,`rfi/${question}/${randomUUID()}.pdf`,'hypothese.pdf','application/pdf',1024]))).rows[0].id;
+  await as(outsider,async()=>assert.equal((await db.query('select * from public.technical_rfi_documents where id=$1',[rfiDocument])).rows.length,0));
+  await as(owner,()=>db.query('select public.approve_rfi_document($1)',[rfiDocument]));
+  await as(client,async()=>assert.equal((await db.query('select * from public.technical_rfi_documents where id=$1',[rfiDocument])).rows.length,1));
+  await as(owner,async()=>{
+    assert.equal((await db.query('select * from public.technical_clarifications where question_id=$1',[question])).rows.length,1);
+    await assert.rejects(db.query('update public.technical_clarifications set body=$1 where question_id=$2',['Altéré',question]),{code:'42501'});
+  });
   await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_studies')).rows.length,0));
   await assert.rejects(command(outsider,'start',{study_id:study},'outsider-2'),{code:'42501'});
   await command(owner,'start',{study_id:study},'study-start-1');
   await command(owner,'submit',{study_id:study},'study-submit-1');
+  page=await notificationPage(client);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_study_submitted'&&row.target_id===project&&row.source_id===study));
   await assert.rejects(command(owner,'receive',{study_id:study},'bad-review-1'),{code:'42501'});
   await command(client,'request_changes',{study_id:study,note:'Revoir les hypothèses'},'study-change-1');
+  page=await notificationPage(owner);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_study_correction_requested'&&row.target_id===project&&row.source_id===study));
   await command(owner,'restart',{study_id:study},'study-restart-1');
   await command(owner,'submit',{study_id:study},'study-submit-2');
   await assert.rejects(command(client,'receive',{study_id:study,note:'Reçu techniquement'},'study-receive-1'),{code:'22023'});
@@ -259,6 +319,7 @@ test('engineering qualifications remain private and require an explicit admin re
   });
   await as(client,()=>db.query("select public.engineering_mandate_command('revoke',$1)",[studyMandate]));
   await assert.rejects(documentCommand(owner,first.familyId,secondDocument.revisionId,'study-file-3'),{code:'42501'});
+
   const selfInspect=(await as(client,()=>db.query<{engineering_mandate_command:string}>(
     "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Contrôle du lot',p_request_id=>$3,p_capabilities=>array['inspect'])",
     [project,owner,lot]))).rows[0].engineering_mandate_command;
@@ -303,7 +364,9 @@ test('engineering qualifications remain private and require an explicit admin re
   const inspectionCommand=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{
     engineering_inspection_command:string}>('select public.engineering_inspection_command($1,$2,$3)',[action,JSON.stringify(body),key]));
   await assert.rejects(inspectionCommand(outsider,'create',{mission_id:secondMission,template_id:checklist},'visit-bad-1'),{code:'42501'});
-  const inspection=(await inspectionCommand(expert,'create',{mission_id:secondMission,template_id:checklist},'visit-create-1')).rows[0].engineering_inspection_command;
+  const inspection=(await inspectionCommand(expert,'create',{mission_id:secondMission,template_id:checklist,visited_at:'2026-12-15T12:00:00Z'},'visit-create-1')).rows[0].engineering_inspection_command;
+  page=await notificationPage(client);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_inspection_scheduled'&&row.target_id===project&&row.source_id===inspection));
   await as(outsider,async()=>assert.equal((await db.query('select * from public.engineering_inspections where id=$1',[inspection])).rows.length,0));
   await assert.rejects(inspectionCommand(expert,'submit',{inspection_id:inspection},'visit-submit-bad'),{code:'22023'});
   await inspectionCommand(expert,'record_point',{inspection_id:inspection,position:1,result:'adverse_observation',
@@ -319,6 +382,13 @@ test('engineering qualifications remain private and require an explicit admin re
   await db.query("update public.documents set status='approved' where id=$1",[evidenceDocument]);
   await as(client,async()=>assert.equal((await db.query('select * from public.documents where id=$1',[evidenceDocument])).rows.length,1));
   await inspectionCommand(expert,'submit',{inspection_id:inspection,limits:'Inspection visuelle uniquement'},'visit-submit-1');
+  page=await notificationPage(client);
+  assert.ok(page.rows.some(row=>row.kind==='engineering_report_available'&&row.target_id===project&&row.source_id===inspection));
+  const scopeChange=(await as(client,()=>db.query<{lot_scope_change_command_v1:{changeId:string}}>(
+    'select public.lot_scope_change_command_v1($1,$2,$3)',
+    ['propose',JSON.stringify({awardItemId:awardItem,reason:'Ajouter une prestation au lot attribué',items:[{label:'Protection temporaire'}]}),'notice-scope-change-1']))).rows[0].lot_scope_change_command_v1.changeId;
+  page=await notificationPage(contractor);
+  assert.ok(page.rows.some(row=>row.kind==='decision_expected'&&row.target_id===project&&row.source_id===scopeChange));
   await assert.rejects(evidenceCommand(expert,'evidence-file-2'),{code:'42501'});
   await expertCommand(expert,'submit',{mission_id:secondMission},'expert-submit-2');
   await expertCommand(client,'complete',{mission_id:secondMission},'expert-complete-1');
@@ -347,5 +417,11 @@ test('engineering qualifications remain private and require an explicit admin re
     assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[secondClientMission])).rows.length,1);
     assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[expertMission])).rows.length,1);
   });
+  await as(owner,async()=>{
+    assert.equal((await db.query('select * from public.technical_questions where id=$1',[question])).rows.length,0);
+    assert.equal((await db.query('select * from public.technical_rfi_documents where id=$1',[rfiDocument])).rows.length,0);
+  });
+  await assert.rejects(questionCommand(owner,'ask',null,'Mandat révoqué','study-rfi-revoked'),{code:'42501'});
+  await as(client,async()=>assert.equal((await db.query('select * from public.technical_questions where id=$1',[question])).rows.length,1));
 
 });

@@ -25,15 +25,9 @@ export async function fetchNotifications(filter: 'all'|'unread'|'action', cursor
   const data=await request('GET','?'+q,signal);
   // Reconstruct fixed labels/routes, even if a response is malformed. No raw href reaches Link.
   if(!data || !Array.isArray(data.rows) || !(data.next_cursor === null || typeof data.next_cursor === 'string'))throw new NotificationApiError(503);
-  const uuid='([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
-  const raw=data.rows.map((r:any)=>{
-    const pattern=r.kind==='project_message'?new RegExp('^/app/messages/'+uuid+'$','i')
-      :['rfi_question','rfi_clarification'].includes(r.kind)?new RegExp('^/app/messages\\?onglet=rfi&question='+uuid+'$','i')
-      :r.kind==='invitation_accepted'?new RegExp('^/app/projects/'+uuid+'$','i')
-      :new RegExp('^/app/projects/'+uuid+'/review$','i');
-    const target=r.kind==='bid_result'&&r.href==='/app/artisan/offers'?r.id:['invitation_received','invitation_expiring'].includes(r.kind)&&r.href==='/app/invitations'?r.id:typeof r.href==='string'?r.href.match(pattern)?.[1]:null;
-    return {...r,target_id:target};
-  });
+  // The backend returns only validated source IDs. Ignore its href and rebuild
+  // every destination from the shared allowlist contract.
+  const raw=data.rows.map((r:any)=>({...r,target_id:r.target_id}));
   const clean=notificationPage({...data,rows:raw,has_more:data.next_cursor!==null},20);
   if(clean.next_cursor!==data.next_cursor)throw new NotificationApiError(503);
   return clean;
