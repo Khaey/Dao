@@ -67,7 +67,9 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind === 'bid_result') return '/app/artisan/offers';
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);
-    if (kind === 'decision_expected') return `/app/projects/${targetId}?tab=decisions`;
+    if (kind === 'decision_expected') return workspace === 'contractor'
+      ? `/app/native-execution/${targetId}?section=perimetre#scope-changes`
+      : `/app/projects/${targetId}?tab=decisions`;
     const anchor = kind.startsWith('engineering_mandate') ? 'mandate'
       : kind.startsWith('engineering_study') ? 'study'
       : kind.startsWith('engineering_question') ? 'question' : 'inspection';

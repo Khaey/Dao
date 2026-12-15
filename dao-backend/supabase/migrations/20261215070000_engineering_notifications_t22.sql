@@ -101,10 +101,20 @@ begin
         and m.issued_by=auth.uid() and n.payload->>'mission_id'=x.id::text
         and exists(select 1 from public.engineering_inspection_events e where e.id=dao_private.notification_uuid(n.payload->>'event_id')
           and e.inspection_id=i.id and e.action='submitted'));
-  elsif n.kind='decision_expected' then return exists(
-    select 1 from jsonb_array_elements(coalesce(dao_private.project_decisions_v1(pid,200)->'items','[]'::jsonb)) item
-      where item->>'kind'=n.payload->>'decision_kind' and item->>'id'=n.payload->>'decision_id'
-        and item->>'mine'='true');
+  elsif n.kind='decision_expected' then
+    -- The Decisions aggregate is intentionally project-member scoped. An awarded
+    -- contractor can instead read/decide a scope change through its source RPC,
+    -- so authorize that notification against the same active award party.
+    if n.payload->>'decision_kind'='scope_change' then return workspace in ('client','contractor') and exists(
+      select 1 from public.lot_scope_changes c
+      where c.id=dao_private.notification_uuid(n.payload->>'decision_id') and c.project_id=pid
+        and c.state='pending' and c.proposer_role<>workspace
+        and dao_private.lot_scope_party(c.award_item_id)=workspace);
+    elsif n.payload->>'decision_kind'='reserve' and workspace='client' and dao_private.can_view_project(pid) then
+      return exists(select 1 from jsonb_array_elements(coalesce(dao_private.project_decisions_v1(pid,200)->'items','[]'::jsonb)) item
+        where item->>'kind'='reserve' and item->>'id'=n.payload->>'decision_id' and item->>'mine'='true');
+    end if;
+    return false;
   end if;
   return false;
 end;

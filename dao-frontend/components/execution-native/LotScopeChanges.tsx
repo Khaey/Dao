@@ -72,7 +72,7 @@ export default function LotScopeChanges({ projectId, canSeeTakeoffs }: { project
     } finally { setBusy(false); }
   }
 
-  return <Card className="space-y-4 p-5 sm:p-6" data-testid="scope-changes">
+  return <Card id="scope-changes" className="space-y-4 p-5 sm:p-6" data-testid="scope-changes">
     <SectionHeading title="Modifications de périmètre" description="Après attribution, un nouvel ouvrage s’ajoute seulement par une modification proposée par une partie et acceptée par l’autre. Chaque acceptation crée une nouvelle version du lot ; la version attribuée reste conservée." />
     <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/70" data-testid="scope-no-price">Le périmètre n’a aucun montant. Une incidence prix peut être proposée à part, à titre informatif : elle ne change ni le prix attribué, ni le contrat, ni l’échéancier, ni aucun paiement.</p>
     {state === 'loading' && <p role="status" className="text-sm text-ink/60">Chargement…</p>}
