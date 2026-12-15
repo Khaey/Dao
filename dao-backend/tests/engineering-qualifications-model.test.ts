@@ -222,11 +222,12 @@ test('engineering qualifications remain private and require an explicit admin re
   const study=(await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command;
   assert.equal((await command(client,'create',input,'create-study-1')).rows[0].engineering_study_command,study);
   const projectFollowup=(actor:string)=>as(actor,()=>db.query<{engineering_followup_v1:{
-    viewerRole:string;mandates:{id:string;status:string;events:{actorId:string;action:string}[]}[];
+    viewerRole:string;mandates:{id:string;status:string;professionalName?:string;events:{actorId:string;action:string}[]}[];
     studies:{id:string;events:{actorId:string;action:string}[];revisions:unknown[]}[];missions:unknown[];inspections:unknown[];decisions:unknown;
   }}>('select public.engineering_followup_v1($1,50)',[project]));
   const clientFollowup=(await projectFollowup(client)).rows[0].engineering_followup_v1;
   assert.equal(clientFollowup.viewerRole,'client');
+  assert.equal(clientFollowup.mandates.find(row=>row.id===studyMandate)?.professionalName,'Ingénieure test');
   assert.ok(clientFollowup.mandates.some(row=>row.id===studyMandate&&row.status==='active'&&row.events.some(event=>event.action==='accepted')));
   assert.ok(clientFollowup.studies.some(row=>row.id===study&&row.events.some(event=>event.action==='created')));
   const professionalFollowup=(await projectFollowup(owner)).rows[0].engineering_followup_v1;
