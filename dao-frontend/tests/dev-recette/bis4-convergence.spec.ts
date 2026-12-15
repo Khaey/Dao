@@ -90,6 +90,10 @@ test('#629 : façade publique sans coût non qualifié', async ({request}) => {
 for (const fixture of [{name:'Villa',title:FIXTURES.assistant},{name:'Rénovation appartement',title:FIXTURES.awarded}]) {
   test('#629 : aperçu sans prix réel ni nouvelle révision — '+fixture.name, async ({as,snap}) => {
     const page=await as('clientA');
+    const browserErrors: string[] = [];
+    page.on('pageerror', error => browserErrors.push(`pageerror: ${error.stack ?? error.message}`));
+    page.on('console', message => { if (message.type() === 'error') browserErrors.push(`console: ${message.text()}`); });
+    try {
     const projectId=await resolveOwnedFixture(page,fixture.title);
     const open=async()=>{
       const pending=getResponse(page,'/api/btp/estimates');
@@ -138,5 +142,12 @@ for (const fixture of [{name:'Villa',title:FIXTURES.assistant},{name:'Rénovatio
     await expectNoHorizontalOverflow(page);
     await snap(page,'bis4-apercu-'+fixture.name);
     expect(revisions(await open())).toEqual(before);
+    expect(browserErrors.filter(error => error.startsWith('pageerror:')), 'Aucune exception React après preview').toEqual([]);
+    } finally {
+      await test.info().attach('bis4-browser-errors', {
+        body: JSON.stringify({ fixture: fixture.name, errors: browserErrors }, null, 2),
+        contentType: 'application/json',
+      });
+    }
   });
 }
