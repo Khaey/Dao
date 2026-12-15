@@ -1,0 +1,98 @@
+name: DAO DEV T21 diaspora fixture
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dev-t21-diaspora.yml'
+      - 'scripts/dev-t21-diaspora-fixture.mjs'
+      - 'scripts/dev-t21-diaspora-browser.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dao-dev-test-scope
+  cancel-in-progress: false
+
+jobs:
+  provenance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Require successful deployment of this exact main SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+            test "$current" = "$GITHUB_SHA" || { echo "::error::main advanced"; exit 1; }
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=20" --jq '.workflow_runs[0].id // empty')"
+            if [ -n "$run" ]; then
+              status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status')"
+              if [ "$status" = completed ]; then
+                conclusion="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion')"
+                deploy="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "deploy-dev") | .conclusion] | .[0] // empty')"
+                test "$conclusion" = success && test "$deploy" = success || { echo "::error::Exact SHA was not deployed successfully"; exit 1; }
+                echo "DEPLOY_SHA_VERIFIED=$GITHUB_SHA CI_RUN=$run" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for exact DEV deployment"
+          exit 1
+
+  fixture:
+    needs: provenance
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dao-frontend/package-lock.json
+      - name: Install browser dependencies
+        working-directory: dao-frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Verify main has not advanced before provisioning
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - name: Provision dedicated synthetic identities and project via authenticated RPC
+        id: provision
+        env:
+          DAO_FIXTURE_TARGET: dev
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+          DAO_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.DAO_SUPABASE_PUBLISHABLE_KEY }}
+          DAO_SUPABASE_SECRET_KEY: ${{ secrets.DAO_SUPABASE_SECRET_KEY }}
+          DAO_TEST_CLIENT_PASSWORD: ${{ secrets.DAO_TEST_CLIENT_PASSWORD }}
+          DAO_TEST_CONTRACTOR_PASSWORD: ${{ secrets.DAO_TEST_CONTRACTOR_PASSWORD }}
+        run: node scripts/dev-t21-diaspora-fixture.mjs
+      - name: Verify six surfaces and source navigation on DEV
+        env:
+          DAO_FIXTURE_TARGET: dev
+          DAO_T21_PROJECT_ID: ${{ steps.provision.outputs.project_id }}
+          DAO_T21_MISSION_ID: ${{ steps.provision.outputs.mission_id }}
+          DAO_TEST_CLIENT_PASSWORD: ${{ secrets.DAO_TEST_CLIENT_PASSWORD }}
+          DAO_TEST_CONTRACTOR_PASSWORD: ${{ secrets.DAO_TEST_CONTRACTOR_PASSWORD }}
+        run: node scripts/dev-t21-diaspora-browser.mjs
+      - name: Verify main remains the deployed SHA
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          echo "POST_RECIPE_SHA_VERIFIED=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
