@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { Button, Card, Input } from '../../../components/ui';
+import { Button, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
 import { readPendingSimulation } from '../../../components/simulator/storage';
 
@@ -13,6 +13,9 @@ type InvitationRegistration = {
   recipient_email: string | null;
   recipient_name: string | null;
 };
+
+const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
+const labelClass = 'mb-2 block text-sm font-semibold text-ink';
 
 export default function Register() {
   const router = useRouter();
@@ -114,38 +117,77 @@ export default function Register() {
 
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
   const emailLocked = Boolean(invitation?.recipient_email);
+  const loginHref = returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/auth/login';
 
-  return <main className="flex min-h-screen items-center justify-center px-5">
-    <Card className="w-full max-w-md">
-      <p className="text-sm font-semibold text-teal">D.A.O</p><h1 className="mt-2 text-3xl font-bold">Créer votre espace</h1>
-      {fromSimulation && <p className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-sm text-ink/80">Votre simulation sera reprise en brouillon de chantier dès votre compte créé.</p>}
-      {checkingInvitation ? <p className="mt-8 text-sm text-black/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-8 space-y-4">
-        <Input placeholder="Nom complet" value={name} onChange={event => setName(event.target.value)} required maxLength={160} />
-        {!guided && <Input placeholder="Téléphone (optionnel) : +216 par défaut ou +indicatif" value={phone} onChange={event => setPhone(event.target.value)} inputMode="tel" autoComplete="tel" />}
-        {guided ? <div className="rounded-xl border border-teal/30 bg-teal/5 p-4" aria-label="Type de compte défini par l’invitation">
-          <p className="text-xs font-semibold uppercase tracking-wide text-black/45">Type de compte</p>
-          <p className="mt-1 font-semibold">{expectedLabel}</p>
-          <p className="mt-1 text-sm text-black/55">Ce type est défini par l’invitation et ne peut pas être modifié.</p>
-        </div> : <fieldset className="space-y-3">
-          <legend className="text-sm font-semibold text-ink">Type de compte <span className="text-red-600">(obligatoire)</span></legend>
-          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${accountType === 'client' ? 'border-teal bg-teal/5' : 'border-black/15 hover:border-teal/50'}`}>
-            <input className="mt-1 accent-teal" type="radio" name="account_type" value="client" checked={accountType === 'client'} onChange={() => setAccountType('client')} required />
-            <span><span className="block font-semibold">Client</span><span className="mt-1 block text-sm text-black/60">Je cherche un artisan ou une entreprise pour mes travaux</span></span>
-          </label>
-          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${accountType === 'contractor' ? 'border-teal bg-teal/5' : 'border-black/15 hover:border-teal/50'}`}>
-            <input className="mt-1 accent-teal" type="radio" name="account_type" value="contractor" checked={accountType === 'contractor'} onChange={() => setAccountType('contractor')} required />
-            <span><span className="block font-semibold">Artisan / Entreprise</span><span className="mt-1 block text-sm text-black/60">Je souhaite répondre aux appels d’offres et proposer mes services</span></span>
-          </label>
-        </fieldset>}
-        {!guided && accountType === 'contractor' && <Input placeholder="Nom de l’activité / entreprise" value={businessName} onChange={event => setBusinessName(event.target.value)} required maxLength={160} />}
-        <Input type="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} readOnly={emailLocked} required />
-        {emailLocked && <p className="-mt-2 text-xs text-black/50">L’adresse est définie par l’invitation.</p>}
-        <Input type="password" placeholder="Mot de passe" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required />
-        {guided && <p className="text-xs text-black/50">Votre nom est prérempli par l’invitant et reste modifiable avant validation.</p>}
-        {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-        <Button className="w-full" disabled={saving || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName)}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
-      </form>}
-      <p className="mt-5 text-sm text-black/60">Déjà inscrit ? <Link className="font-semibold text-teal" href={returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : "/auth/login"}>Se connecter</Link></p>
-    </Card>
+  return <main className="min-h-screen bg-sand text-ink">
+    <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
+      <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-5 py-4 md:px-8">
+        <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-2xl font-extrabold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
+        <Link href={loginHref} className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`}>Connexion</Link>
+      </div>
+    </header>
+
+    <div className="mx-auto grid max-w-[1600px] lg:min-h-[calc(100vh-73px)] lg:grid-cols-2">
+      <section aria-label="Votre futur espace de chantier" className="relative mx-5 mt-3 h-52 overflow-hidden rounded-xl bg-ink text-white md:mx-8 lg:m-5 lg:h-auto lg:min-h-[640px] lg:rounded-2xl">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/simulateur/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#101b1a99] via-[#101b1a1a] via-35% to-[#101b1ae6]" />
+        <div className="absolute inset-x-5 bottom-4 lg:inset-x-10 lg:bottom-11">
+          <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b] lg:text-[11px]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Votre espace de chantier</p>
+          <p className="mt-2 max-w-xl text-3xl font-bold leading-[1.05] tracking-tight [text-shadow:0_1px_8px_#0008] lg:mt-4 lg:text-6xl">Votre projet commence ici.</p>
+          <p className="mt-4 hidden max-w-sm text-base leading-7 text-white/90 lg:block">Préparez vos travaux, comparez les offres et suivez le chantier au même endroit.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="register-title" className="flex items-center justify-center px-6 py-8 sm:px-10 lg:py-12">
+        <div className="w-full max-w-[460px]">
+          <Link href="/" className={`inline-flex min-h-11 items-center gap-2 rounded-md text-sm text-ink/65 hover:text-ink ${focus}`}><span aria-hidden="true">←</span>Retour à l’accueil</Link>
+          <p className="mt-5 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Inscription</p>
+          <h1 id="register-title" className="mt-4 text-4xl font-bold leading-[1.1] tracking-tight sm:text-[2.75rem]">Créer votre espace</h1>
+          {fromSimulation && <p className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-sm text-ink/80">Votre simulation sera reprise en brouillon de chantier dès votre compte créé.</p>}
+          {checkingInvitation ? <p className="mt-8 text-sm text-ink/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-7 space-y-5">
+            <div>
+              <label htmlFor="dao-register-name" className={labelClass}>Nom complet</label>
+              <Input id="dao-register-name" name="name" autoComplete="name" placeholder="Nom complet" value={name} onChange={event => setName(event.target.value)} required maxLength={160} className="min-h-12" />
+            </div>
+            {guided ? <div className="rounded-xl border border-teal/30 bg-teal/5 p-4" aria-label="Type de compte défini par l’invitation">
+              <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Type de compte</p>
+              <p className="mt-1 font-semibold">{expectedLabel}</p>
+              <p className="mt-1 text-sm text-ink/55">Ce type est défini par l’invitation et ne peut pas être modifié.</p>
+            </div> : <fieldset className="space-y-3">
+              <legend className="mb-2 text-sm font-semibold text-ink">Type de compte <span className="text-red-600">(obligatoire)</span></legend>
+              {([['client', 'Client', 'Je cherche un artisan ou une entreprise pour mes travaux'], ['contractor', 'Artisan / Entreprise', 'Je souhaite répondre aux appels d’offres et proposer mes services']] as const).map(([value, title, text]) => (
+                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border bg-[#fffdf9] p-4 transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal ${accountType === value ? 'border-teal bg-teal/5' : 'border-line hover:border-teal/50'}`}>
+                  <input className="mt-1 accent-teal" type="radio" name="account_type" value={value} checked={accountType === value} onChange={() => setAccountType(value)} required />
+                  <span><span className="block font-semibold">{title}</span><span className="mt-1 block text-sm text-ink/60">{text}</span></span>
+                </label>
+              ))}
+            </fieldset>}
+            {!guided && accountType === 'contractor' && <div>
+              <label htmlFor="dao-register-business" className={labelClass}>Nom de l’activité ou de l’entreprise</label>
+              <Input id="dao-register-business" name="organization" autoComplete="organization" placeholder="Nom de l’activité / entreprise" value={businessName} onChange={event => setBusinessName(event.target.value)} required maxLength={160} className="min-h-12" />
+            </div>}
+            <div>
+              <label htmlFor="dao-register-email" className={labelClass}>Adresse e-mail</label>
+              <Input id="dao-register-email" name="email" type="email" autoComplete="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} readOnly={emailLocked} required className="min-h-12" />
+              {emailLocked && <p className="mt-2 text-xs text-ink/50">L’adresse est définie par l’invitation.</p>}
+            </div>
+            {!guided && <div>
+              <label htmlFor="dao-register-phone" className={labelClass}>Téléphone <span className="font-normal text-ink/55">(facultatif)</span></label>
+              <Input id="dao-register-phone" name="tel" type="tel" inputMode="tel" autoComplete="tel" placeholder="+216 par défaut ou +indicatif" value={phone} onChange={event => setPhone(event.target.value)} className="min-h-12" />
+            </div>}
+            <div>
+              <label htmlFor="dao-register-password" className={labelClass}>Mot de passe</label>
+              <Input id="dao-register-password" name="new-password" type="password" autoComplete="new-password" placeholder="Mot de passe" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required className="min-h-12" />
+              <p className="mt-2 text-xs text-ink/50">8 caractères minimum.</p>
+            </div>
+            {guided && <p className="text-xs text-ink/50">Votre nom est prérempli par l’invitant et reste modifiable avant validation.</p>}
+            {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
+            <Button className="min-h-12 w-full text-base" disabled={saving || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName)}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
+          </form>}
+          <p className="mt-7 text-center text-sm text-ink/65">Déjà inscrit ? <Link className={`font-bold text-teal hover:underline ${focus}`} href={loginHref}>Se connecter</Link></p>
+        </div>
+      </section>
+    </div>
   </main>;
 }
