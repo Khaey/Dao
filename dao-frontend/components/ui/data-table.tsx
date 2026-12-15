@@ -117,7 +117,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const ariaSort = (column: DataColumn<T>) => sort?.columnId === column.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : column.sortValue ? 'none' : undefined;
   const rowIndexOf = new Map(rowLines.map((line, i) => [line, i]));
 
-  return <div className={cn('overflow-hidden rounded-panel border border-black/10 bg-white', className)}>
+  return <div className={cn('overflow-hidden rounded-field border border-deck-line bg-transparent', className)}>
     <div ref={frame} className="overflow-auto" style={{ maxHeight }} onScroll={virtual ? e => setScrollTop(e.currentTarget.scrollTop) : undefined}>
       <table role="grid" aria-label={label} aria-rowcount={visible.length + 1} aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-sm">
         <thead className="sticky top-0 z-10 bg-sand">

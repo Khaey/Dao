@@ -165,14 +165,14 @@ export default function Projects() {
       {!busy && !commercialFailed && !isEmpty && <Link href="/app/projects/new" className={`${primaryAction} w-full sm:w-auto`}><Plus size={17} aria-hidden="true" />{createLabel}</Link>}
     </header>
 
-    {!busy && !commercialFailed && lines.length > 0 && <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-black/[0.06] bg-white sm:grid-cols-4">
-      {counters.map((item, index) => <div key={item.label} className={`px-4 py-3.5 sm:px-5 ${index % 2 ? 'border-l border-black/[0.06]' : ''} ${index > 1 ? 'border-t border-black/[0.06] sm:border-t-0' : ''} ${index === 2 ? 'sm:border-l' : ''}`}>
+    {!busy && !commercialFailed && lines.length > 0 && <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-deck-line bg-deck-card sm:grid-cols-4">
+      {counters.map((item, index) => <div key={item.label} className={`px-4 py-3.5 sm:px-5 ${index % 2 ? 'border-l border-deck-line' : ''} ${index > 1 ? 'border-t border-deck-line sm:border-t-0' : ''} ${index === 2 ? 'sm:border-l' : ''}`}>
         <dt className="text-xs font-medium text-ink/65">{item.label}</dt>
         <dd className="mt-1 text-xl font-bold tabular-nums tracking-tight text-ink">{item.value}</dd>
       </div>)}
     </dl>}
 
-    {(busy || (!commercialFailed && lines.length > 0)) && <div className="rounded-2xl border border-black/[0.06] bg-white p-3 sm:p-4">
+    {(busy || (!commercialFailed && lines.length > 0)) && <div className="rounded-2xl border border-deck-line bg-deck-card p-3 sm:p-4">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_15rem_auto] lg:items-center">
         <div className="relative">
           <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45" />
@@ -197,24 +197,24 @@ export default function Projects() {
     {error && <ErrorPanel title="Vos chantiers n’ont pas pu être chargés" message={error} onRetry={() => void load()} />}
     {!error && commercialFailed && <ErrorPanel title="Offres et attributions indisponibles" message="Impossible de vérifier vos candidatures et lots attribués. Aucun résultat commercial n'est affiché pour éviter un état erroné." onRetry={() => window.location.reload()} />}
 
-    {busy ? <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement de vos chantiers…</span>{[0, 1, 2].map(item => <div key={item} className="flex items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-4 sm:p-5"><div className="min-w-0 flex-1 space-y-2.5"><div className="h-4 w-2/5 animate-pulse rounded bg-ink/[0.07]" /><div className="h-3 w-3/5 animate-pulse rounded bg-ink/[0.05]" /></div><div className="hidden h-6 w-28 animate-pulse rounded-full bg-ink/[0.06] sm:block" /></div>)}</div>
+    {busy ? <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement de vos chantiers…</span>{[0, 1, 2].map(item => <div key={item} className="flex items-center gap-4 rounded-2xl border border-deck-line bg-deck-card p-4 sm:p-5"><div className="min-w-0 flex-1 space-y-2.5"><div className="h-4 w-2/5 animate-pulse rounded bg-ink/[0.07]" /><div className="h-3 w-3/5 animate-pulse rounded bg-ink/[0.05]" /></div><div className="hidden h-6 w-28 animate-pulse rounded-full bg-ink/[0.06] sm:block" /></div>)}</div>
       : commercialFailed ? null
-      : isEmpty ? <div className="rounded-2xl border border-dashed border-black/15 bg-white px-6 py-14 text-center">
+      : isEmpty ? <div className="rounded-2xl border border-dashed border-black/15 bg-deck-card px-6 py-14 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sand text-teal"><Building2 size={22} aria-hidden="true" /></span>
         <h2 className="mt-4 text-lg font-bold text-ink">{contractor ? 'Aucun chantier client pour le moment' : 'Votre premier chantier commence ici'}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink/70">{contractor ? 'Ajoutez un chantier existant, rejoignez celui d’un client depuis son lien d’invitation, ou remportez un lot depuis « DAO disponibles ».' : 'Décrivez votre chantier et structurez vos lots.'}</p>
         <Link href="/app/projects/new" className={`${primaryAction} mt-6`}><Plus size={17} aria-hidden="true" />{createLabel}</Link>
       </div>
-      : !error && filtered.length === 0 ? <div className="rounded-2xl border border-black/[0.06] bg-white px-6 py-12 text-center">
+      : !error && filtered.length === 0 ? <div className="rounded-2xl border border-deck-line bg-deck-card px-6 py-12 text-center">
         <p className="font-semibold text-ink">Aucun chantier ne correspond à ces critères.</p>
         <p className="mt-1 text-sm text-ink/65">Modifiez la recherche ou les filtres pour élargir les résultats.</p>
         <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-teal ring-1 ring-inset ring-teal/25 transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><X size={15} aria-hidden="true" />Effacer les filtres</button>
       </div>
       : filtered.length > 0 && <>
-        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-black/[0.06] bg-white lg:block">
+        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-deck-line bg-deck-card lg:block">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Liste de mes chantiers</caption>
-            <thead className="border-b border-black/[0.06] text-xs font-semibold text-ink/65">
+            <thead className="border-b border-deck-line text-xs font-semibold text-ink/65">
               <tr><th scope="col" className="px-5 py-3.5 font-semibold">Chantier</th><th scope="col" className="px-4 py-3.5 font-semibold">Statut</th><th scope="col" className="px-4 py-3.5 font-semibold">Travaux</th><th scope="col" className="px-4 py-3.5 font-semibold">Lots</th><th scope="col" className="px-4 py-3.5 text-right font-semibold">Montant</th><th scope="col" className="px-4 py-3.5 font-semibold">Fin souhaitée</th><th scope="col" className="px-4 py-3.5 text-right font-semibold">Actions</th></tr>
             </thead>
             <tbody className="divide-y divide-black/[0.05]">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`align-top transition-colors hover:bg-sand/50 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
@@ -236,7 +236,7 @@ export default function Projects() {
           </table>
         </div>
         : <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <li key={line.id} className="min-w-0">
-          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_1px_2px_rgba(23,32,42,0.04)] transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
+          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col rounded-2xl border border-deck-line bg-deck-card p-4 shadow-[0_1px_2px_rgba(23,32,42,0.04)] transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
             <p className="text-xs font-semibold text-teal">{project ? `${typeLabels[project.project_type] ?? 'Projet'}${project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}` : 'Lot attribué'}</p>
             <h2 className="mt-1 text-base font-bold leading-snug text-ink">{titleCell(line, 'line-clamp-2 break-words')}</h2>
             {project && <p className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-ink/70"><MapPin size={14} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span></p>}
