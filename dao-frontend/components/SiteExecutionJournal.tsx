@@ -64,7 +64,8 @@ function EvidencePicker({ documents, selected, onChange }: { documents: ProjectD
   return <fieldset className="rounded-xl border border-black/[0.08] p-3"><legend className="px-1 text-sm font-semibold text-ink">Justificatifs privés — facultatif</legend><div className="mt-2 space-y-2">{documents.map(document => <label key={document.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm hover:bg-sand"><input type="checkbox" checked={selected.includes(document.id)} onChange={event => onChange(event.target.checked ? [...selected, document.id] : selected.filter(id => id !== document.id))} className="h-4 w-4 accent-teal" /><span className="min-w-0 break-all">{document.original_name}</span></label>)}</div></fieldset>;
 }
 
-export default function SiteExecutionJournal({ projectId, userId, documents }: { projectId: string; userId: string; documents: ProjectDocument[] }) {
+export type JournalSnapshot = Snapshot;
+export default function SiteExecutionJournal({ projectId, userId, documents, onLoaded }: { projectId: string; userId: string; documents: ProjectDocument[]; onLoaded?: (snapshot: Snapshot | null) => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
@@ -93,6 +94,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents }: {
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { onLoaded?.(snapshot); }, [snapshot, onLoaded]);
   useEffect(() => {
     const writable = snapshot?.lots.find(lot => lot.can_write)?.award_item_id ?? '';
     if (writable) {
