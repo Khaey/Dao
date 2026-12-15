@@ -28,6 +28,6 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
     </Card>
   </div>;
   return (
-    <div className="space-y-4">{budgetPanel}{(isClient || canEdit) && <ProjectBudget projectId={id} />}</div>
+    <div className="space-y-4">{budgetPanel}{(isClient || canEdit) && <ProjectBudget projectId={id} />}<Link href={`/app/projects/${id}/rapport`} className={secondaryAction}>Rapport de situation de la semaine</Link></div>
   );
 }
