@@ -13,7 +13,7 @@ export default function PlanningGantt({ rows, today }: { rows: GanttRow[]; today
     const starts = dated.map(row => toDay(row.bar!.start));
     const ends = dated.map(row => toDay(row.bar!.end) + Math.max(0, row.finishVarianceDays ?? 0));
     const a = Math.min(...starts, toDay(today)) - 5;
-    const b = Math.max(...ends) + 5;
+    const b = Math.max(...ends, toDay(today)) + 5; // le repère du jour reste dans la piste, même après la fin des lots
     const months: string[] = [];
     for (let t = new Date(a * DAY); t.getTime() <= b * DAY; t = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1))) months.push(t.toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' }));
     return { a, b, months, pos: (day: number) => ((day - a) / (b - a)) * 100 };
