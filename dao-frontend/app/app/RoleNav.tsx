@@ -290,14 +290,16 @@ export default function RoleNav() {
     </header>}
     <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card/80 backdrop-blur-md'].join(' ')}>
-      <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
+      <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
+       <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
         <div className={['shrink-0 px-3', staff ? 'pb-3' : 'pb-1'].join(' ')}>
           <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
         <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin, true)}</nav>
-        {!staff && <Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense>}
+       </div>
+       {!staff && <div className="sticky bottom-0 mt-auto bg-deck-card/80 pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
       </div>
     </aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">

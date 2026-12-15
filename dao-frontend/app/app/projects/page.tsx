@@ -13,6 +13,8 @@ import { DossierMeter, dossierStepText, dossierSummary, ErrorPanel, fieldClass, 
 import { agreementSummary, conditionsLinkLabel, useAgreementStates, useAwardedWork, type AgreementState, type AwardedProject } from '../../../components/artisan/AwardedWork';
 import RowActions, { type RowAction } from '../../../components/projects/RowActions';
 import { clientOfferLabels, myOfferLabels, useClientOffers, useMyOffers, type ClientOffers, type MyOfferState } from '../../../components/projects/offer-signals';
+import ProjectHero from '../../../components/project-tabs/ProjectHero';
+import { defaultProjectPhoto } from '../../../../dao-backend/src/project-journey/hero';
 import { awardedLotsLabel } from '../../../../dao-backend/src/project-journey/presentation';
 
 type ProjectRow = { id: string; title: string; project_type: string; usage_code?: string | null; scale_code?: string | null; surface_m2?: number | null; status: string; desired_end_date?: string | null; indicative_budget_millimes?: number | null; location: string; lotCount: number; client_id: string | null; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null; myRole?: string };
@@ -156,21 +158,11 @@ export default function Projects() {
   const titleCell = (line: Line, className: string) => line.project ? <Link href={`/app/projects/${line.id}`} className={className}>{line.title}</Link> : <span className={className}>{line.title}</span>;
 
   return <section className="space-y-6" aria-labelledby="projects-title">
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Espace de travail</p>
-        <h1 id="projects-title" className="mt-2 text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-3xl">Mes chantiers</h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink/70">{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Retrouvez chaque dossier, son avancement et ses offres, puis ouvrez-le pour agir.'}</p>
-      </div>
-      {!busy && !commercialFailed && !isEmpty && <Link href="/app/projects/new" className={`${primaryAction} w-full sm:w-auto`}><Plus size={17} aria-hidden="true" />{createLabel}</Link>}
-    </header>
+    <ProjectHero photo={defaultProjectPhoto(null)} title="Mes chantiers" titleId="projects-title" as="h1" row large aside={!busy && !commercialFailed && !isEmpty ? <Link href="/app/projects/new" className="inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-4 text-sm font-bold text-white shadow-sm transition hover:bg-teal"><Plus size={17} aria-hidden="true" />{createLabel}</Link> : undefined}>{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Tous vos chantiers, leur avancement et ce qui attend votre réponse.'}</ProjectHero>
 
-    {!busy && !commercialFailed && lines.length > 0 && <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-deck-line bg-deck-card sm:grid-cols-4">
-      {counters.map((item, index) => <div key={item.label} className={`px-4 py-3.5 sm:px-5 ${index % 2 ? 'border-l border-deck-line' : ''} ${index > 1 ? 'border-t border-deck-line sm:border-t-0' : ''} ${index === 2 ? 'sm:border-l' : ''}`}>
-        <dt className="text-xs font-medium text-ink/65">{item.label}</dt>
-        <dd className="mt-1 text-xl font-bold tabular-nums tracking-tight text-ink">{item.value}</dd>
-      </div>)}
-    </dl>}
+    {!busy && !commercialFailed && lines.length > 0 && <ul aria-label="Répartition des chantiers" className="flex flex-wrap gap-2">
+      {counters.map((item, index) => <li key={item.label} className={`rounded-chip border px-3 py-1.5 text-[12.5px] ${index === 0 ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent text-ink'}`}>{item.label} <span className={index === 0 ? 'text-white' : 'text-ink/55'}>{item.value}</span></li>)}
+    </ul>}
 
     {(busy || (!commercialFailed && lines.length > 0)) && <div className="rounded-2xl border border-deck-line bg-deck-card p-3 sm:p-4">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_15rem_auto] lg:items-center">
