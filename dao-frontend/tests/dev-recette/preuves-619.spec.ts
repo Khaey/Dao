@@ -14,9 +14,8 @@ test("Preuves : quatre compteurs, filtres, grille et suivi ; le carnet reste acc
   await expect(gallery.getByRole("button", { name: /^Justificatif joint/ })).toBeVisible();
   await expect(gallery.getByRole("button", { name: /^Déclaré/ })).toBeVisible();
   await expect(client.getByRole("heading", { name: "Contrôles, réserves et situations" })).toBeVisible();
-  // Fonctions historiques conservées, repliées : carnet, historique d'exécution et documents.
+  // Fonctions historiques conservées, en bas de page : carnet, historique d'exécution et documents.
   const journal = client.getByTestId("proof-journal");
-  await journal.locator("summary").click();
   await expect(journal.getByText("Historique d’exécution")).toBeVisible();
   await expectNoHorizontalOverflow(client);
   await snap(client, "preuves-client");

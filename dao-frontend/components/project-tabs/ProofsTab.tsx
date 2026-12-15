@@ -9,7 +9,7 @@ import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import type { ProjectDetailContext } from './context';
 
 // #619 maquette Preuves : quatre compteurs, filtres, grille de justificatifs, puis « Contrôles, réserves et situations ».
-// Le carnet, l'historique d'exécution et les documents (fonctions historiques) restent accessibles, repliés en bas de page.
+// Le carnet, l'historique d'exécution et les documents (fonctions historiques) restent accessibles, en bas de page, dépliés par défaut.
 type ProofCard = { key: string; level: 'attached' | 'declared'; title: string; meta: string; at: string; documentId?: string; mime?: string };
 type Filter = 'all' | 'attached' | 'declared';
 const shortDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' }).format(d); };
@@ -27,7 +27,7 @@ export function buildProofCards(snapshot: JournalSnapshot | null): ProofCard[] {
     const when = event.work_date || event.created_at;
     const meta = [lot, shortDate(when)].filter(Boolean).join(' · ');
     if (event.evidence.length === 0) {
-      cards.push({ key: `declared-${event.id}`, level: 'declared', title: event.title || event.note || (event.kind === 'progress' ? `Avancement déclaré${event.percent != null ? ` : ${event.percent} %` : ''}` : 'Intervention déclarée'), meta, at: when });
+      cards.push({ key: `declared-${event.id}`, level: 'declared', title: (event.kind === 'progress' ? `Avancement déclaré${event.percent != null ? ` : ${event.percent} %` : ''}` : 'Intervention déclarée'), meta, at: when });
       continue;
     }
     for (const proof of event.evidence) cards.push({ key: `${event.id}-${proof.document_id}`, level: 'attached', title: proof.name, meta, at: when, documentId: proof.document_id, mime: proof.mime_type });
@@ -73,7 +73,7 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
           ? <ul className="mt-2">{follow.map(item => { const days = daysSince(item.since); return <li key={`${item.kind}-${item.id}`} className="flex items-center justify-between gap-3 border-b border-[#e7ded2] py-3 last:border-b-0"><div className="min-w-0"><p className="font-bold text-ink">{item.title}</p><p className="text-xs text-black/60">{item.kind === 'reserve' ? `Réserve ouverte${days !== null ? ` depuis ${days} j` : ''}` : 'Situation de travaux à valider'}{item.detail ? ` · ${item.detail}` : ''}</p></div><Link href={`/app/native-execution/${id}?section=${sectionOf[item.target] ?? 'planning'}`} className="shrink-0 whitespace-nowrap text-sm font-bold text-teal hover:underline">Ouvrir →</Link></li>; })}</ul>
           : <p className="mt-2 text-sm text-black/60">{ready ? 'Aucune réserve ni situation en attente.' : 'Chargement…'}</p>}
       </section>
-      <details data-testid="proof-journal" className="group rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
+      <details open data-testid="proof-journal" className="group rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
         <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink"><span>Carnet de chantier, historique d’exécution et documents</span><ChevronDown size={18} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" /></summary>
         <div className="mt-4 space-y-4">
           <SiteExecutionJournal projectId={id} userId={userId} documents={documents} onLoaded={onLoaded} />
