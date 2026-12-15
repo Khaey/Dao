@@ -28,6 +28,12 @@ test("Planning : bloc des retards et causes", async ({ as, snap }) => {
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
   await client.goto(`/app/projects/${projectId}?tab=planning`);
   await waitForContent(client);
+  // Pastilles et diagramme (lecture du plan natif) : attendre la fin du chargement, sans erreur.
+  await expect(client.getByText("Chargement du planning…")).toHaveCount(0, { timeout: 30_000 });
+  await expect(client.getByTestId("planning-tiles").getByText("…", { exact: true })).toHaveCount(0);
+  await expect(client.getByRole("heading", { name: "Planning des lots attribués" })).toBeVisible();
+  await expect(client.getByText("Le planning est momentanément indisponible.")).toHaveCount(0);
+  await snap(client, "planning-diagramme");
   await client.locator("summary").filter({ hasText: "Retards et leurs causes" }).click();
   const delays = client.getByTestId("schedule-delays");
   await expect(delays).toBeVisible();
