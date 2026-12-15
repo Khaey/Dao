@@ -68,52 +68,33 @@ export default function Login() {
 
   return (
     <main className="min-h-screen bg-sand text-ink">
-      <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-5 py-6 sm:px-8 lg:px-10">
-        <header className="flex items-center justify-between gap-4">
-          <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>
-            D.A.O<span className="text-vif" aria-hidden="true">.</span>
-          </Link>
-          <Link href="/" className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-ink/70 transition hover:bg-ink/5 hover:text-ink ${focus}`}>
-            Retour à l’accueil <span aria-hidden="true">↗</span>
-          </Link>
-        </header>
+      <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-5 py-4 md:px-8">
+          <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-2xl font-extrabold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
+          <Link href={returnTo ? `/auth/register?returnTo=${encodeURIComponent(returnTo)}` : '/auth/register'} className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`}>Créer mon compte</Link>
+        </div>
+      </header>
 
-        <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1.02fr_.98fr] lg:gap-16 lg:py-14">
-          <section className="relative hidden min-h-[570px] overflow-hidden rounded-2xl bg-ink p-10 text-white shadow-[0_24px_70px_rgba(23,32,42,.13)] lg:flex lg:flex-col lg:justify-between">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.13]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.7) 1px, transparent 1px)', backgroundSize: '36px 36px' }} />
-            <div className="relative">
-              <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold tracking-wide text-white/90">
-                <span className="h-2 w-2 rounded-full bg-clay" aria-hidden="true" />
-                Votre espace chantier
-              </p>
-              <h2 className="mt-10 max-w-md text-5xl font-bold leading-[1.15] tracking-tight">
-                Vos projets avancent. <span className="text-[#e9a379]">Vous gardez le cap.</span>
-              </h2>
-              <p className="mt-6 max-w-sm text-base leading-8 text-white/70">
-                Projets, offres et échanges réunis dans un espace pensé pour travailler ensemble, étape par étape.
-              </p>
-            </div>
-            <div className="relative rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-sm" aria-label="Les trois étapes d’un projet D.A.O">
-              <p className="mb-5 text-xs font-bold uppercase tracking-[.18em] text-white/60">Un parcours plus clair</p>
-              <ol className="grid grid-cols-3 gap-3">
-                {['Décrire', 'Comparer', 'Suivre'].map((step, index) => (
-                  <li key={step} className="min-w-0">
-                    <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-sm font-bold text-white">{index + 1}</span>
-                    <span className="text-sm font-medium text-white/90">{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </section>
+      <div className="mx-auto grid max-w-[1600px] lg:min-h-[calc(100vh-73px)] lg:grid-cols-2">
+        <section aria-label="Votre espace de chantier" className="relative mx-5 mt-3 h-52 overflow-hidden rounded-xl bg-ink text-white md:mx-8 lg:m-5 lg:h-auto lg:min-h-[640px] lg:rounded-2xl">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/simulateur/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#101b1a99] via-[#101b1a1a] via-35% to-[#101b1ae6]" />
+          <div className="absolute inset-x-5 bottom-4 lg:inset-x-10 lg:bottom-11">
+            <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b] lg:text-[11px]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Votre espace de chantier</p>
+            <p className="mt-2 max-w-xl text-3xl font-bold leading-[1.05] tracking-tight [text-shadow:0_1px_8px_#0008] lg:mt-4 lg:text-6xl">Votre projet vous attend.</p>
+            <p className="mt-4 hidden max-w-sm text-base leading-7 text-white/90 lg:block">Retrouvez vos chantiers, vos interlocuteurs et vos décisions, au même endroit.</p>
+          </div>
+        </section>
 
-          <section aria-labelledby="login-title" className="mx-auto w-full max-w-[440px] py-6 lg:py-0">
-            <div className="mb-8">
-              <p className="text-xs font-bold uppercase tracking-[.2em] text-teal">Connexion sécurisée</p>
-              <h1 id="login-title" className="mt-3 text-4xl font-bold tracking-tight sm:text-[2.75rem]">Heureux de vous revoir.</h1>
-              <p className="mt-4 leading-7 text-ink/65">Retrouvez votre espace D.A.O et reprenez vos projets là où vous en étiez.</p>
-            </div>
+        <section aria-labelledby="login-title" className="flex items-center justify-center px-6 py-8 sm:px-10 lg:py-12">
+          <div className="w-full max-w-[420px]">
+            <Link href="/" className={`inline-flex min-h-11 items-center gap-2 rounded-md text-sm text-ink/65 hover:text-ink ${focus}`}><span aria-hidden="true">←</span>Retour à l’accueil</Link>
+            <p className="mt-5 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Connexion sécurisée</p>
+            <h1 id="login-title" className="mt-4 text-4xl font-bold leading-[1.1] tracking-tight sm:text-[2.75rem]">Heureux de vous retrouver.</h1>
+            <p className="mb-7 mt-3 leading-7 text-ink/65">Connectez-vous pour retrouver votre espace de travail.</p>
 
-            <form onSubmit={submit} className="space-y-5 rounded-[1.75rem] border border-ink/10 bg-white p-6 shadow-[0_20px_60px_rgba(23,32,42,.07)] sm:p-8">
+            <form onSubmit={submit} className="space-y-5">
               {expired && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Votre session a expiré. Reconnectez-vous : vous reviendrez à la page que vous consultiez.</p>}
               <div>
                 <label htmlFor="dao-login-email" className="mb-2 block text-sm font-semibold text-ink">Adresse e-mail</label>
@@ -136,14 +117,13 @@ export default function Login() {
             </form>
 
             <p className="mt-7 text-center text-sm text-ink/65">
-              Vous découvrez D.A.O ?{' '}
+              Pas encore de compte ?{' '}
               <Link className={`font-bold text-teal hover:underline ${focus}`} href={returnTo ? `/auth/register?returnTo=${encodeURIComponent(returnTo)}` : '/auth/register'}>
                 Créer un compte
               </Link>
             </p>
-            <p className="mt-10 text-center text-xs leading-6 text-ink/45">D.A.O · Une meilleure façon d’organiser vos travaux.</p>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     </main>
   );

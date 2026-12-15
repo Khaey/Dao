@@ -22,17 +22,29 @@ test('accueil : navigation, sections distinctes et étapes', async ({ page }) =>
   await page.goto('/');
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/auth/login');
-  await expect(header.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/auth/register');
-  await expect(page.getByRole('heading', { level: 2, name: /Préparez, comparez et décidez/ })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: /Répondez aux projets qui correspondent à votre métier/ })).toBeVisible();
-  await expect(page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3, name: 'Suivre le chantier' }) }).getByRole('listitem')).toHaveCount(4);
+  await expect(header.getByRole('link', { name: 'Créer mon compte' })).toHaveAttribute('href', '/auth/register');
+  // « Simuler » n'est pas répété dans l'en-tête : il vit dans le héros.
+  await expect(header.getByRole('link', { name: /Simuler/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'De l’idée aux clés.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Construire ensemble.' })).toBeVisible();
+  await expect(page.getByRole('list').filter({ has: page.getByRole('heading', { level: 3, name: 'Gardez la maîtrise.' }) }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('heading', { level: 3, name: 'Vous avez un projet' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'Vous êtes professionnel' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Mot de passe oublié' })).toHaveAttribute('href', '/auth/forgot-password');
 });
 
 test('accueil : une offre peut couvrir un ou plusieurs lots', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 3, name: 'Une offre sur un ou plusieurs lots' })).toBeVisible();
+  await expect(page.locator('body')).toContainText('une offre sur un ou plusieurs lots');
   await expect(page.locator('body')).not.toContainText('Une offre par lot');
+});
+
+test('accueil : la démonstration du parcours change d’onglet', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Comparer/ }).click();
+  await expect(page.getByText('Lot · Menuiseries')).toBeVisible();
+  await page.getByRole('button', { name: /Préparer/ }).click();
+  await expect(page.getByText('Préparer ma maison')).toBeVisible();
 });
 
 test('accueil : aucune allégation sur des fonctions non livrées', async ({ page }) => {
