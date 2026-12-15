@@ -64,7 +64,7 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
         {shown.length === 0
           ? <p className="py-6 text-center text-sm text-ink/60">{snapshot === null ? 'Chargement des preuves…' : cards.length === 0 ? 'Aucune preuve pour le moment.' : 'Aucune preuve pour ce filtre.'}</p>
           : <ul className="mt-3 grid grid-cols-2 gap-2.5 min-[701px]:grid-cols-3 lg:grid-cols-4 lg:gap-3">{shown.map(card => <li key={card.key} data-testid="proof-card" className="overflow-hidden rounded-field border border-deck-line bg-transparent">
-            {card.documentId ? <ProofThumb documentId={card.documentId} mime={card.mime ?? ''} name={card.title} /> : <div aria-hidden="true" className="flex h-[100px] w-full items-center justify-center bg-sand text-xs font-semibold text-black/50 sm:h-[130px]">Déclaration</div>}
+            {card.documentId && <ProofThumb documentId={card.documentId} mime={card.mime ?? ''} name={card.title} />}
             <div className="p-2.5 text-sm"><p className="line-clamp-2 font-bold text-ink">{card.title}</p><p className="mt-0.5 truncate text-xs text-black/60">{card.meta}</p><span className={`mt-1.5 inline-block whitespace-nowrap rounded-pill px-[9px] py-[2px] text-xs font-bold ${card.level === 'attached' ? 'bg-emerald-700 text-white' : 'bg-sand text-ink/75'}`}>{card.level === 'attached' ? 'Justificatif joint' : 'Déclaré'}</span></div>
           </li>)}</ul>}
       </section>
