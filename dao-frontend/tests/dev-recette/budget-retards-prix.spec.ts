@@ -28,6 +28,7 @@ test("Planning : bloc des retards et causes", async ({ as, snap }) => {
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
   await client.goto(`/app/projects/${projectId}?tab=planning`);
   await waitForContent(client);
+  await client.locator("summary").filter({ hasText: "Retards et leurs causes" }).click();
   const delays = client.getByTestId("schedule-delays");
   await expect(delays).toBeVisible();
   await expect(delays.getByText("Chargement…", { exact: true })).toHaveCount(0, { timeout: 20_000 });

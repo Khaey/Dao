@@ -325,4 +325,27 @@ test('engineering qualifications remain private and require an explicit admin re
   await assert.rejects(db.query("update public.engineering_inspection_findings set observation='Effacé' where inspection_id=$1",[inspection]),{code:'23514'});
   assert.deepEqual((await db.query<{action:string}>('select action from public.engineering_inspection_events where inspection_id=$1 order by occurred_at,id',[inspection])).rows.map(r=>r.action),
     ['created','point_recorded','submitted']);
+  // T24 E: the same expert may serve two clients, but each owner sees only its own mission dossier.
+  const secondClient=randomUUID();
+  await db.query('insert into auth.users(id,email) values($1,$2)',[secondClient,`${secondClient}@example.invalid`]);
+  await db.query("insert into public.user_roles(user_id,role) values($1,'client')",[secondClient]);
+  const secondClientProject=(await db.query<{id:string}>(
+    'insert into public.projects(client_id) values($1) returning id',[secondClient])).rows[0].id;
+  const secondClientMandate=(await as(secondClient,()=>db.query<{engineering_mandate_command:string}>(
+    "select public.engineering_mandate_command('propose',p_project_id=>$1,p_professional_id=>$2,p_responsibility=>'Expertise indépendante',p_capabilities=>array['inspect'])",
+    [secondClientProject,expert]))).rows[0].engineering_mandate_command;
+  await as(expert,()=>db.query("select public.engineering_mandate_command('accept',$1)",[secondClientMandate]));
+  const secondClientMissionInput={mandate_id:secondClientMandate,request_id:null,mission_type:'technical_opinion',
+    title:'Avis technique du second chantier',scope:'Périmètre du second Client',points_to_examine:['Question ciblée'],
+    evidence_required:[],expected_result:'Avis documenté'};
+  const secondClientMission=(await expertCommand(secondClient,'create',secondClientMissionInput,'expert-create-second-client')).rows[0].engineering_expert_command;
+  await as(client,async()=>{
+    assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[secondClientMission])).rows.length,0);
+    assert.equal((await db.query('select * from public.engineering_mandates where id=$1',[secondClientMandate])).rows.length,0);
+  });
+  await as(expert,async()=>{
+    assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[secondClientMission])).rows.length,1);
+    assert.equal((await db.query('select * from public.engineering_expert_missions where id=$1',[expertMission])).rows.length,1);
+  });
+
 });
