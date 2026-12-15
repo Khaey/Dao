@@ -77,8 +77,8 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
         <div role="row" className="hidden grid-cols-[1.1fr_2.3fr_1fr_.5fr_.9fr] gap-2.5 px-2 py-3 text-[13px] text-[#6f675d] min-[761px]:grid"><span role="columnheader">Type</span><span role="columnheader">Objet</span><span role="columnheader">Qui répond</span><span role="columnheader">Depuis</span><span role="columnheader">Action</span></div>
         {shown.length === 0 && <p className="py-6 text-center text-sm text-ink/60">Aucune décision n’attend votre réponse pour l’instant.</p>}
         {shown.map(row => <div role="row" key={row.key} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-b border-deck-line py-2.5 min-[761px]:grid min-[761px]:grid-cols-[1.1fr_2.3fr_1fr_.5fr_.9fr] min-[761px]:px-2">
-          <b role="cell" className="basis-full text-[15px] text-ink min-[761px]:basis-auto">{row.type}</b>
-          <span role="cell" className="basis-full text-sm text-ink min-[761px]:basis-auto min-[761px]:text-[15px]">{row.subject}{row.amount && <span className="block text-xs text-ink/70">{row.amount}</span>}{row.detail && <span className="block text-xs text-ink/60">{row.detail}</span>}</span>
+          <b role="cell" className="basis-full text-sm text-ink min-[761px]:basis-auto">{row.type}</b>
+          <span role="cell" className="basis-full text-sm text-ink min-[761px]:basis-auto">{row.subject}{row.amount && <span className="block text-xs text-ink/70">{row.amount}</span>}{row.detail && <span className="block text-xs text-ink/60">{row.detail}</span>}</span>
           <span role="cell" className="text-[13px] text-[#6f675d] min-[761px]:text-sm">{row.mine ? 'Vous' : 'L’autre partie'}</span>
           <span role="cell" className="text-[13px] text-[#6f675d] min-[761px]:text-sm">{row.since ? `${daysSince(row.since) ?? 0} j` : '—'}</span>
           <span role="cell" className="ml-auto min-[761px]:ml-0">{row.mine ? row.action : <span className="inline-block rounded-pill bg-amber-100 px-[9px] py-[2px] text-xs font-bold text-amber-900">En attente</span>}</span>
