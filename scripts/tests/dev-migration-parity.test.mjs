@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('160 Git migrations map to audited 174 DEV rows; historical blobs pinned',()=>{
+test('161 Git migrations map to audited 175 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,160);
-  assert.equal(result.devCount,174);
+  assert.equal(result.gitCount,161);
+  assert.equal(result.devCount,175);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -49,6 +49,7 @@ test('160 Git migrations map to audited 174 DEV rows; historical blobs pinned',(
     ['20261213213000_engineering_inspections_v1.sql','e738238062342c352787597bd6b553913e55d1a1','20261214143906','engineering_inspections_v1_20261213213000','named-replay:#664'],
     ['20261213214000_engineering_inspection_reserve_links_v1.sql','fa8819dfdb1fc06845eace0fd53380edcbe0bf82','20261214165000','engineering_inspection_reserve_links_v1_20261213214000','named-replay:#664'],
     ['20261215120000_project_report_shares_v1.sql','f5bf89dca9ab3eef6f88c9220232b37796075d5a','20261215112848','project_report_shares_v1_20261215120000','named-replay:#619'],
+    ['20261215180000_project_report_shares_recipients_v1.sql','342e2cc8e789eedb3abe1d3a20090492caf9e354','20261215121933','project_report_shares_recipients_v1_20261215180000','named-replay:#619'],
     ['20261213231000_engineering_coordination_mandates_v1.sql','7c2d8c040977ebc47c4d2218de6fd437e02688ce','20261214111810','engineering_coordination_mandates_v1_20261213231000','named-replay:#664'],
     ['20261213060000_simulator_claim_provenance_v1.sql','09f338c392210a60b98dadefd2473d86a1a1ed15','20261213081232','simulator_claim_provenance_v1_20261213060000','named-replay:#629'],
     ['20261213080000_engineering_professional_qualifications.sql','d7a54da5cbbcbe80d532b80e5569aaa5cca90c23','20261213080147','engineering_professional_qualifications_20261213080000','named-replay:#664'],
