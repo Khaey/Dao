@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('158 Git migrations map to audited 172 DEV rows; historical blobs pinned',()=>{
+test('159 Git migrations map to audited 173 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,158);
-  assert.equal(result.devCount,172);
+  assert.equal(result.gitCount,159);
+  assert.equal(result.devCount,173);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -71,6 +71,7 @@ test('158 Git migrations map to audited 172 DEV rows; historical blobs pinned',(
     ['20261213230000_engineering_study_rfi_v1.sql','f11f340a4e06c953da231725ce89480216b01ff8','20261215031608','engineering_study_rfi_v1','named-replay:#664'],
     ['20261215070000_engineering_notifications_t22.sql','432d51a9367b71566b4edc3866afb0238b026bcc','20261215031736','engineering_notifications_t22','named-replay:#664'],
     ['20261215080000_engineering_followup_t23.sql','41a98a9b736bee0079c744f21d7d26fbe8e0c7e3','20261215031741','engineering_followup_t23','named-replay:#664'],
+    ['20261215090000_engineering_followup_context_t21.sql','2f08c2ee427003cb886a1bfd3a70001bd4c330f3','20261215061622','engineering_followup_context_t21','named-replay:#664'],
   ];
   const loc=manifest.entries.find(e=>e.file==='20261213201000_project_locations_v1.sql');
   assert.equal(loc.gitBlob,'f7114ea56703fb129ef7ca5c1175b05a2813836c');
