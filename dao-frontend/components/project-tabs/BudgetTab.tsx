@@ -29,11 +29,12 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const toAward = isClient && commercialReady ? Math.max(0, commercial.lots - commercial.awarded) : null;
   const awardedGap = showAwarded ? budgetRows.reduce((sum, { request }) => sum + (gapOf(request) ?? 0), 0) : null;
   const budgetPanel = <div className="space-y-4">
-    <div className="grid grid-cols-2 gap-2.5 min-[701px]:gap-[14px] lg:grid-cols-4" data-testid="budget-tiles">
+    <div className="grid grid-cols-2 gap-2.5 min-[701px]:gap-[14px] lg:grid-cols-5" data-testid="budget-tiles">
       <SummaryTile icon={<Coins size={20} />} value={formatTnd(project.indicative_budget_millimes)} label="Budget projet" hint={`Total des lots : ${formatTnd(totalLotBudget)}`} band="orange" />
       <SummaryTile icon={<Layers size={20} />} value={showAwarded ? formatTnd(awardedTotal) : '—'} label="Montant attribué" hint={showAwarded ? `${commercial.awarded}/${commercial.lots} lot${commercial.lots > 1 ? 's' : ''} · non signé` : null} band="ink" />
       <SummaryTile icon={<AlertTriangle size={20} />} value={awardedGap === null ? '—' : `${awardedGap > 0 ? '+' : ''}${formatTnd(awardedGap)}`} label="Écart attribué / budget saisi" band="amber" />
       <SummaryTile icon={<Network size={20} />} value={toAward === null ? requestCountLabel : String(toAward)} label={toAward === null ? 'lots' : toAward > 1 ? 'lots à attribuer' : 'lot à attribuer'} band="green" />
+      <SummaryTile icon={<Coins size={20} />} value={`${budgetRows.filter(({ request }) => request.budget_millimes != null).length}/${budgetRows.length}`} label="lots avec budget saisi" band="orange" />
     </div>
     {budgetWarning && <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" /><span>Le total des budgets de lots ({formatTnd(totalLotBudget)}) s’écarte du budget projet ({formatTnd(project.indicative_budget_millimes)}).</span></p>}
     <Card className="p-3.5 sm:p-6"><SectionHeading title="Budget par lot" description="Montants indicatifs en TND. Rien ici ne déclenche de paiement, de facture ou d’engagement." action={isClient || canEdit ? <Link href={`/app/projects/${id}/estimate`} className={secondaryAction}><Wallet size={15} aria-hidden="true" />Budget prévisionnel détaillé</Link> : undefined} />
