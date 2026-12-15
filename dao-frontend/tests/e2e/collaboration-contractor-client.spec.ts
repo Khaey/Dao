@@ -39,6 +39,7 @@ test('Artisan initiateur : client à confirmer, confirmation distincte du DAO et
   await page.goto(`/app/projects/${project.projectId}`);
   await expect(page.getByRole('heading', { name: project.title, exact: true })).toBeVisible();
   await openProjectTab(page, 'Planning');
+  await page.locator('summary').filter({ hasText: 'Suivi déclaratif du chantier' }).click();
   await page.getByLabel('Avancement actuel du chantier').selectOption('completed');
   await page.getByLabel('Situation du paiement — optionnel').selectOption('unpaid');
   await page.getByRole('button', { name: 'Enregistrer le suivi' }).click();
