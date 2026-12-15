@@ -129,7 +129,9 @@ test('notifications S1: real JWT, live roles, concurrent reads and confirmed eve
     await rpc(client.db,'update_project_member',{p_member_id:member.id,p_revoke:true,p_can_view_private_details:false});
     assert.deepEqual((await page(pro.db)).rows,[]);
     assert.equal((await page(client.db)).rows.filter((r:any)=>r.kind==='invitation_accepted').length,0);
-    assert.deepEqual((await pro.db.from('notifications').select('id')).data,[]);
+    const remaining=(await pro.db.from('notifications').select('kind,payload')).data!;
+    assert.equal(remaining.some((row:any)=>row.payload.project_id===collaboration.id),false);
+    assert.ok(remaining.some((row:any)=>row.kind==='engineering_mandate_revoked'));
   });
   await t.test('failed atomic team creation leaves neither project nor notification',async()=>{
     const before=await rpc(pro.db,'my_unread_notification_count');
