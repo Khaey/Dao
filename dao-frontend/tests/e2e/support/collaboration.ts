@@ -105,8 +105,8 @@ export async function signOut(page: Page) {
   if (await page.evaluate(() => window.matchMedia('(max-width: 1023px)').matches)) {
     await page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ }).click();
     await expect(page.getByRole('dialog', { name: 'Menu de navigation' })).toBeVisible();
-  }
-  await page.getByRole('button', { name: 'Déconnexion', exact: true }).click();
+  } else await page.getByRole('button', { name: 'Menu du profil' }).click();
+  await page.getByRole('button', { name: 'Déconnexion', exact: true }).or(page.getByRole('menuitem', { name: 'Déconnexion', exact: true })).click();
   await expect(page).toHaveURL(/\/auth\/login/);
 }
 export async function acceptWithLogin(page: Page, link: string, user: E2EUser) {

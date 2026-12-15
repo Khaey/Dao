@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
-import { ChevronRight, CircleHelp, Home } from 'lucide-react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Settings, UserRound } from 'lucide-react';
+import { supabaseBrowser } from '../../lib/supabase-browser';
+import { noteDeliberateSignOut } from '../../lib/session-return';
 import NotificationShortcut from './NotificationShortcut';
 import { buildBreadcrumb } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { PROJECT_HERO } from '../../../dao-backend/src/project-journey/hero';
@@ -36,14 +38,47 @@ function Breadcrumb() {
   </nav>;
 }
 
+
+/** Maquette 5 : l'identité (profil, paramètres, déconnexion) vit dans une fenêtre sous l'avatar, en haut à droite. Grand écran seulement. */
+function ProfileMenu() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [email, setEmail] = useState('');
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => { void supabaseBrowser().auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? '')).catch(() => setEmail('')); }, []);
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  async function signOut() { noteDeliberateSignOut(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
+  const item = 'flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-ink/80 hover:bg-sand hover:text-ink';
+  return <div ref={root} className="relative hidden lg:block">
+    <button type="button" aria-label="Menu du profil" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)} className="inline-flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">
+      <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span><ChevronDown size={16} aria-hidden="true" className="text-ink/60" />
+    </button>
+    {open && <div role="menu" aria-label="Profil" className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#e7ded2] bg-white p-1.5 shadow-xl">
+      <p className="truncate px-3 py-2 text-xs text-ink/55"><span className="sr-only">Connecté en tant que </span>{email}</p>
+      <Link role="menuitem" href="/app/profile" className={item}><UserRound size={17} aria-hidden="true" />Mon profil</Link>
+      <Link role="menuitem" href="/app/settings" className={item}><Settings size={17} aria-hidden="true" />Paramètres</Link>
+      <button type="button" role="menuitem" onClick={() => void signOut()} className={item}><LogOut size={17} aria-hidden="true" />Déconnexion</button>
+    </div>}
+  </div>;
+}
+
 /** Desktop top bar: breadcrumb on the left, help and notifications on the right. On mobile the bell stays in the fixed header. */
 export default function TopBar() {
-  return <div className="contents lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-14 lg:items-center lg:justify-end lg:gap-2 lg:border-b lg:border-black/5 lg:bg-sand/95 lg:px-10 lg:backdrop-blur print:hidden">
+  return <div className="contents lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-14 lg:items-center lg:justify-end lg:gap-2 lg:border-b lg:border-black/5 lg:bg-sand/60 lg:px-10 lg:backdrop-blur-md print:hidden">
     <Suspense fallback={null}><Breadcrumb /></Suspense>
     <button type="button" onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}
       className="hidden min-h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-black/60 transition hover:bg-white hover:text-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal lg:inline-flex">
       <CircleHelp size={18} aria-hidden="true" />Aide
     </button>
     <NotificationShortcut />
+    <ProfileMenu />
   </div>;
 }

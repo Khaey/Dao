@@ -7,7 +7,7 @@
 // Aucune règle n'est dupliquée ici : droits, verrous (lot publié/attribué) et immuabilité sont appliqués en base.
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Download, List, Pencil, Search, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { AppWindow, BrickWall, Check, ChevronDown, Download, Droplet, List, Paintbrush, Pencil, Search, Zap, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
@@ -35,6 +35,16 @@ const PAGE = 200;
 const STATUS_LABELS: Record<string, [string, string]> = {
   validated: ['Métré validé', 'bg-[#1f7a4d] text-white'], measuring: ['Métré en cours', 'bg-[#FDDCC4] text-[#8a3b07]'],
   confirm: ['À confirmer', 'bg-[#FFF0C9] text-[#7a5a00]'], quantify: ['À quantifier', 'bg-[#E9E3DA] text-[#555]'],
+};
+/** Icône du lot selon son corps d'état (maquette 5) ; icône générique sinon. */
+const lotIcon = (title: string) => {
+  const t = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/electric|courant|eclairage/.test(t)) return Zap;
+  if (/plomb|sanitaire|eau/.test(t)) return Droplet;
+  if (/menuis|alu|fenetre|vitr/.test(t)) return AppWindow;
+  if (/gros|maconn|structure|beton|fondation/.test(t)) return BrickWall;
+  if (/revet|peinture|carrel|enduit|finition/.test(t)) return Paintbrush;
+  return Layers;
 };
 const statusKey = (r: WorkItem) => r.validatedTakeoffs > 0 ? 'validated' : r.takeoffs > 0 ? 'measuring' : r.confirmation === 'to_confirm' ? 'confirm' : 'quantify';
 const statusOf = (r: WorkItem) => STATUS_LABELS[statusKey(r)];
@@ -248,7 +258,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
           </div>
           {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-          <div role="table" aria-label="Ouvrages du chantier" className="mt-4">
+          <div role="table" aria-label="Ouvrages du chantier" className="mt-4 overflow-hidden rounded-[10px] border border-[#e7ded2] bg-white">
             <div role="row" className="hidden grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] items-center gap-2.5 border-b border-[#e7ded2] px-2.5 py-[11px] text-[12.5px] text-[#5E584F] min-[701px]:grid"><span><input type="checkbox" aria-label="Tout sélectionner" className="h-4 w-4 accent-teal" checked={shownRows.length > 0 && shownRows.filter(r => editableLot(r.requestId)).every(r => selected.has(r.id)) && shownRows.some(r => editableLot(r.requestId))} onChange={e => setSelected(e.target.checked ? new Set(shownRows.filter(r => editableLot(r.requestId)).map(r => r.id)) : new Set())} /></span><span role="columnheader">Ouvrage</span><span role="columnheader">Emplacement</span><span role="columnheader" className="text-right">Quantité</span><span role="columnheader" className="text-right">Prix unit.</span><span role="columnheader" className="text-right">Total (TND)</span><span role="columnheader">Avancement</span><span role="columnheader">Statut</span><span /></div>
             {state === 'loading' && <p className="py-6 text-center text-sm text-ink/60">Chargement des ouvrages…</p>}
             {state !== 'loading' && groups.length === 0 && <p className="py-6 text-center text-sm text-ink/70">{summary?.totals.items ? 'Aucun ouvrage ne correspond à ces filtres.' : 'Aucun ouvrage pour l’instant. Ajoutez des ouvrages depuis le référentiel D.A.O. ; les dimensions se renseignent ensuite dans « Métrés et budget ».'}</p>}
@@ -257,7 +267,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
                 {!flat && <div role="row" tabIndex={0} aria-expanded={isOpen} onClick={e => { if ((e.target as HTMLElement).tagName !== 'INPUT') { setExpandAll(false); setOpenLot(isOpen ? '' : g.lot.requestId); } }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandAll(false); setOpenLot(isOpen ? '' : g.lot.requestId); } }}
                   className="mt-1.5 grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 rounded-sm border-l-[3px] border-vif bg-[#FDEEDF] px-2.5 py-[11px] min-[701px]:grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] min-[701px]:gap-2.5">
                   <span className="hidden min-[701px]:block"><input type="checkbox" aria-label={`Sélectionner le lot ${g.lot.title}`} className="h-4 w-4 accent-teal" disabled={!lotEditable || g.rows.length === 0} checked={g.rows.length > 0 && g.rows.every(r => selected.has(r.id))} onChange={() => setSelected(prev => { const n = new Set(prev); const all = g.rows.every(r => n.has(r.id)); g.rows.forEach(r => all ? n.delete(r.id) : n.add(r.id)); return n; })} /></span>
-                  <span className="flex min-w-0 items-start gap-2 font-bold min-[701px]:col-span-5 min-[701px]:items-center min-[701px]:gap-2.5"><ChevronDown size={16} aria-hidden="true" className="mt-1 flex-none min-[701px]:mt-0" style={{ transform: isOpen ? 'rotate(180deg)' : undefined }} /><Layers size={18} aria-hidden="true" className="mt-0.5 flex-none text-vif min-[701px]:mt-0" /><span className="flex min-w-0 flex-col items-start gap-1 min-[701px]:flex-row min-[701px]:items-center min-[701px]:gap-2.5"><span className="min-w-0 break-words">{g.lot.title}</span><span className="flex-none whitespace-nowrap rounded-lg border border-[#e7ded2] bg-white px-[9px] py-px text-[12.5px] font-medium">{g.lot.itemCount} ouvrage{g.lot.itemCount > 1 ? 's' : ''}</span></span></span>
+                  <span className="flex min-w-0 items-start gap-2 font-bold min-[701px]:col-span-5 min-[701px]:items-center min-[701px]:gap-2.5"><ChevronDown size={16} aria-hidden="true" className="mt-1 flex-none min-[701px]:mt-0" style={{ transform: isOpen ? 'rotate(180deg)' : undefined }} />{(() => { const LotIcon = lotIcon(g.lot.title); return <LotIcon size={18} aria-hidden="true" className="mt-0.5 flex-none text-vif min-[701px]:mt-0" />; })()}<span className="flex min-w-0 flex-col items-start gap-1 min-[701px]:flex-row min-[701px]:items-center min-[701px]:gap-2.5"><span className="min-w-0 break-words">{g.lot.title}</span><span className="flex-none whitespace-nowrap rounded-lg border border-[#e7ded2] bg-white px-[9px] py-px text-[12.5px] font-medium">{g.lot.itemCount} ouvrage{g.lot.itemCount > 1 ? 's' : ''}</span></span></span>
                   <span className="text-right font-bold tabular-nums">{pct && pct.agreedMillimes > 0 ? formatTnd(pct.agreedMillimes) : '—'}</span>
                   <span className="col-span-2 flex items-center gap-2.5 min-[701px]:col-span-1"><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#e6dccf]"><i className="block h-full rounded-full bg-vif" style={{ width: `${pct?.percent ?? 0}%` }} /></span><span className="text-sm tabular-nums">{pct ? `${pct.percent} %` : '—'}</span></span>
                   <span className="hidden min-[701px]:block" />
@@ -271,7 +281,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
                     <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
                     <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
                     <span className="hidden min-[701px]:block text-sm text-ink/55">—</span>
-                    <span className="min-[701px]:order-none"><span className={cn('inline-block whitespace-nowrap rounded-[7px] px-2.5 py-[3px] text-[13px] font-bold', st[1])}>{st[0]}</span></span>
+                    <span className="min-[701px]:order-none"><span className={cn('inline-block whitespace-nowrap rounded-[7px] px-[9px] py-[2px] text-xs font-bold', st[1])}>{st[0]}</span></span>
                     <button type="button" aria-label={`Détail de ${r.label}`} className="hidden h-7 w-7 items-center justify-center rounded text-ink/60 hover:bg-sand min-[701px]:inline-flex" onClick={() => setOpen(r.id)}><MoreHorizontal size={16} aria-hidden="true" /></button>
                   </div>; })}
               </div>; })}

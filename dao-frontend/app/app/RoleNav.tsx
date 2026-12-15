@@ -12,6 +12,7 @@ import { useDecisionNavigationCount } from '../../components/project-tabs/decisi
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
 import { useUnreadTotal } from './NotificationShortcut';
+import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
 
 const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
@@ -27,7 +28,7 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
-  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? 'pl-3' : 'px-3', on ? 'bg-vif font-semibold text-white shadow-[0_6px_14px_rgba(242,107,29,.28)]' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
+  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
   const dot = (on: boolean) => on ? <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" /> : null;
   const link = (entry: { id: ProjectTab; label: string }) => {
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
@@ -296,7 +297,7 @@ export default function RoleNav() {
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
         <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}</nav>
-        {account(admin)}
+        {!staff && <Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense>}
       </div>
     </aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">
