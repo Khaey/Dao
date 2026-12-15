@@ -299,7 +299,7 @@ export default function RoleNav() {
         </div>
         <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin, true)}</nav>
        </div>
-       {!staff && <div className="sticky bottom-0 mt-auto bg-deck-card/80 pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
+       {!staff && <div className="mt-auto pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
       </div>
     </aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">
