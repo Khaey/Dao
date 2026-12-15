@@ -130,7 +130,7 @@ export default function Register() {
     <div className="mx-auto grid max-w-[1600px] lg:min-h-[calc(100vh-73px)] lg:grid-cols-2">
       <section aria-label="Votre futur espace de chantier" className="relative mx-5 mt-3 h-52 overflow-hidden rounded-xl bg-ink text-white md:mx-8 lg:m-5 lg:h-auto lg:min-h-[640px] lg:rounded-2xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/simulateur/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src="/simulateur/chantier.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#101b1a99] via-[#101b1a1a] via-35% to-[#101b1ae6]" />
         <div className="absolute inset-x-5 bottom-4 lg:inset-x-10 lg:bottom-11">
           <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b] lg:text-[11px]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Votre espace de chantier</p>
