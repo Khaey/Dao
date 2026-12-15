@@ -30,7 +30,7 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const awardedGap = showAwarded ? budgetRows.reduce((sum, { request }) => sum + (gapOf(request) ?? 0), 0) : null;
   const budgetPanel = <div className="space-y-4">
     <div className="grid grid-cols-2 gap-2.5 min-[701px]:gap-[14px] lg:grid-cols-4" data-testid="budget-tiles">
-      <SummaryTile icon={<Coins size={20} />} value={formatTnd(project.indicative_budget_millimes)} label="Budget indicatif du projet" hint={`Total des lots : ${formatTnd(totalLotBudget)}`} band="orange" />
+      <SummaryTile icon={<Coins size={20} />} value={formatTnd(project.indicative_budget_millimes)} label="Budget projet" hint={`Total des lots : ${formatTnd(totalLotBudget)}`} band="orange" />
       <SummaryTile icon={<Layers size={20} />} value={showAwarded ? formatTnd(awardedTotal) : '—'} label="Montant attribué" hint={showAwarded ? `${commercial.awarded}/${commercial.lots} lot${commercial.lots > 1 ? 's' : ''} · non signé` : null} band="ink" />
       <SummaryTile icon={<AlertTriangle size={20} />} value={awardedGap === null ? '—' : `${awardedGap > 0 ? '+' : ''}${formatTnd(awardedGap)}`} label="Écart attribué / budget saisi" band="amber" />
       <SummaryTile icon={<Network size={20} />} value={toAward === null ? requestCountLabel : String(toAward)} label={toAward === null ? 'lots' : toAward > 1 ? 'lots à attribuer' : 'lot à attribuer'} band="green" />
