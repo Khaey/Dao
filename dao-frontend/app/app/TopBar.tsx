@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Mail, Settings, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Mail, MessageCircle, Settings, UserRound } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { noteDeliberateSignOut } from '../../lib/session-return';
+import { onUnreadChanged } from '../../lib/unread-events';
 import NotificationShortcut from './NotificationShortcut';
 import { buildBreadcrumb } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { PROJECT_HERO } from '../../../dao-backend/src/project-journey/hero';
@@ -46,7 +47,27 @@ function ProfileMenu() {
   const [email, setEmail] = useState('');
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => { void supabaseBrowser().auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? '')).catch(() => setEmail('')); }, []);
+  const [personal, setPersonal] = useState(false);
+  const [supportUnread, setSupportUnread] = useState(0);
+  useEffect(() => {
+    const supabase = supabaseBrowser();
+    void supabase.auth.getSession().then(async ({ data }) => {
+      setEmail(data.session?.user.email ?? '');
+      if (!data.session) return;
+      const { data: rows } = await supabase.from('user_roles').select('role').eq('user_id', data.session.user.id);
+      const roles = ((rows ?? []) as { role: string }[]).map(row => row.role);
+      setPersonal(!roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor')));
+    }).catch(() => setEmail(''));
+  }, []);
+  useEffect(() => {
+    if (!personal) return;
+    let active = true;
+    const refresh = () => void import('../../lib/support-client').then(({ supportAvailability }) => supportAvailability())
+      .then(result => { if (active) setSupportUnread(result.state === 'available' ? result.summary.unread : 0); }).catch(() => undefined);
+    refresh();
+    const stop = onUnreadChanged(refresh);
+    return () => { active = false; stop(); };
+  }, [personal, pathname]);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -64,7 +85,8 @@ function ProfileMenu() {
     {open && <div role="group" aria-label="Profil" className="absolute right-0 top-12 z-50 w-60 rounded-xl border border-[#e7ded2] bg-white p-1.5 shadow-xl">
       <p className="truncate px-3 py-2 text-xs text-ink/55"><span className="sr-only">Connecté en tant que </span>{email}</p>
       <Link href="/app/profile" className={item}><UserRound size={17} aria-hidden="true" />Mon profil</Link>
-      <Link href="/app/invitations" className={item}><Mail size={17} aria-hidden="true" />Mes invitations</Link>
+      {personal && <Link href="/app/invitations" className={item}><Mail size={17} aria-hidden="true" />Mes invitations</Link>}
+      {personal && <Link href="/app/messages" className={item}><MessageCircle size={17} aria-hidden="true" />Messages & Assistance{supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}</Link>}
       <Link href="/app/settings" className={item}><Settings size={17} aria-hidden="true" />Paramètres</Link>
       <button type="button" onClick={() => void signOut()} className={item}><LogOut size={17} aria-hidden="true" />Déconnexion</button>
     </div>}

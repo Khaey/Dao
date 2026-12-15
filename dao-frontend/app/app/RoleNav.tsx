@@ -252,7 +252,7 @@ export default function RoleNav() {
   const visibleLinks = links.filter(item => item.show);
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
   const navigationLinks = (dark = false, desktop = false) => <>
-    {visibleLinks.filter(item => !item.group && !(desktop && item.href === '/app/invitations')).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
     {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
