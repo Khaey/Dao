@@ -7,7 +7,7 @@
 // Aucune règle n'est dupliquée ici : droits, verrous (lot publié/attribué) et immuabilité sont appliqués en base.
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Coins, Copy, FolderInput, Layers, Lock, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { ChevronDown, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
@@ -32,9 +32,15 @@ type BulkResult = { counts: { created: number; updated: number; removed: number;
 
 const sym = (unit?: string | null) => unit ? UNIT_SYMBOLS[unit] ?? unit : '—';
 const PAGE = 200;
+const STATUS_LABELS: Record<string, [string, string]> = {
+  validated: ['Métré validé', 'bg-[#1f7a4d] text-white'], measuring: ['Métré en cours', 'bg-[#FDDCC4] text-[#8a3b07]'],
+  confirm: ['À confirmer', 'bg-[#FFF0C9] text-[#7a5a00]'], quantify: ['À quantifier', 'bg-[#E9E3DA] text-[#555]'],
+};
+const statusKey = (r: WorkItem) => r.validatedTakeoffs > 0 ? 'validated' : r.takeoffs > 0 ? 'measuring' : r.confirmation === 'to_confirm' ? 'confirm' : 'quantify';
+const statusOf = (r: WorkItem) => STATUS_LABELS[statusKey(r)];
 const bulk = (body: Record<string, unknown>) => workItemsApi<BulkResult>('/api/projects/work-items', { idempotencyKey: workItemKey(String(body.action)), ...body });
 
-export default function ProjectWorksTable({ projectId, projectType, initialView = 'ouvrages', embedded = false, lotBudgetMillimes = 0, awardedMillimes = 0, globalPercent = null }: { lotBudgetMillimes?: number; awardedMillimes?: number; globalPercent?: number | null; projectId: string; projectType?: string | null; initialView?: 'ouvrages' | 'metres'; embedded?: boolean }) {
+export default function ProjectWorksTable({ projectId, projectType, initialView = 'ouvrages', embedded = false, lotBudgetMillimes = 0, awardedMillimes = 0, globalPercent = null, lotProgress }: { lotProgress?: Record<string, { percent: number; agreedMillimes: number }>; lotBudgetMillimes?: number; awardedMillimes?: number; globalPercent?: number | null; projectId: string; projectType?: string | null; initialView?: 'ouvrages' | 'metres'; embedded?: boolean }) {
   const [view, setView] = useState(initialView);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [rows, setRows] = useState<WorkItem[]>([]);
@@ -53,6 +59,10 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const [subLotsOf, setSubLotsOf] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const seq = useRef(0);
+  const [chip, setChip] = useState<'all' | 'quantify' | 'noloc' | 'noprice' | 'modified'>('all');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [expandAll, setExpandAll] = useState(false);
+  const [openLot, setOpenLot] = useState<string | null>(null);
 
   useEffect(() => { const t = setTimeout(() => setDebounced(text.trim()), 250); return () => clearTimeout(t); }, [text]);
   const query = useMemo(() => {
@@ -85,6 +95,17 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
 
   const lots = summary?.lots ?? [];
   const lotById = useMemo(() => new Map(lots.map(l => [l.requestId, l])), [lots]);
+  const shownRows = useMemo(() => rows.filter(r => (chip !== 'quantify' || r.takeoffs === 0) && (chip !== 'modified' || r.revision > 1) && (!statusFilter || statusKey(r) === statusFilter)), [rows, chip, statusFilter]);
+  const groups = useMemo(() => {
+    const filtered = Boolean(lotFilter || debounced || statusFilter || chip !== 'all');
+    return lots.map((lot, index) => ({ lot, index, rows: shownRows.filter(r => r.requestId === lot.requestId) })).filter(g => !filtered || g.rows.length > 0);
+  }, [lots, shownRows, lotFilter, debounced, statusFilter, chip]);
+  function exportCsv() {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const csv = ['Lot;Ouvrage;Unité;Statut', ...shownRows.map(r => [lotById.get(r.requestId)?.title ?? '', r.label, sym(r.unitCode), statusOf(r)[0]].map(esc).join(';'))].join('\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'ouvrages.csv'; a.click(); URL.revokeObjectURL(url);
+  }
   const editableLot = (id: string) => Boolean(summary?.canEdit) && !lotById.get(id)?.lockReason;
   const picked = rows.filter(r => selected.has(r.id));
   const allEditable = picked.length > 0 && picked.every(r => editableLot(r.requestId));
@@ -152,18 +173,19 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
           [<PieChart key="i" size={20} />, globalPercent === null ? '—' : `${globalPercent} %`, 'Avancement global, pondéré par les montants'],
         ].map(([icon, value, label], i) => <div key={i} className="flex items-center gap-2.5 rounded-panel border border-[#e7ded2] bg-[#fbf8f4] px-3 py-3 min-[701px]:gap-4 min-[701px]:px-[18px] min-[701px]:py-[18px]"><span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-vif/15 text-vif min-[701px]:h-11 min-[701px]:w-11">{icon}</span><div className="min-w-0"><p className="whitespace-nowrap text-[20px] font-bold leading-tight tabular-nums text-ink min-[701px]:text-[26px]">{/\sTND$/.test(String(value)) ? <>{String(value).replace(/\sTND$/, '')} <small className="text-xs font-semibold text-black/60 min-[701px]:text-sm">TND</small></> : value}</p><p className="mt-1 text-xs text-black/60 min-[701px]:text-sm">{label}</p></div></div>)}
       </div>}
-    <div role="tablist" aria-label="Vue" className="flex gap-2">
+    {!embedded && <div role="tablist" aria-label="Vue" className="flex gap-2">
       {([['ouvrages', 'Ouvrages'], ['metres', 'Métrés et budget']] as const).map(([id, label]) =>
         <button key={id} role="tab" type="button" aria-selected={view === id} onClick={() => setView(id)}
           className={cn('min-h-10 rounded-control px-4 text-sm font-semibold', view === id ? 'bg-ink text-white' : 'border border-black/10 bg-white text-ink hover:bg-sand')}>{label}</button>)}
-    </div>
-    {view === 'metres' ? <ProjectTakeoffs projectId={projectId} /> : <>
+    </div>}
+    {view === 'metres' ? <>{embedded && <ToolButton onClick={() => setView('ouvrages')}>← Retour aux ouvrages</ToolButton>}<ProjectTakeoffs projectId={projectId} /></> : <>
       {!embedded && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Ouvrages" value={summary?.totals.items ?? '—'} hint={`${lots.length} lot(s)`} />
         <StatCard label="À confirmer" value={summary?.totals.toConfirm ?? '—'} tone="waiting" />
         <StatCard label="Avec métré" value={summary?.totals.measured ?? '—'} tone="action" hint={summary ? `${summary.totals.validated} validé(s)` : undefined} />
         <StatCard label="Hors référentiel" value={summary?.totals.custom ?? '—'} hint="jamais chiffrés" />
       </div>}
+      {!embedded && <>
       <FilterBar label="Filtrer les ouvrages"
         search={<label className="block"><span className="sr-only">Rechercher un ouvrage</span><input className={fieldClass} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage ou un code" aria-label="Rechercher un ouvrage" /></label>}
         filters={<>
@@ -203,6 +225,86 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <span>{rows.length} affiché(s) sur {total}</span>
         {cursor && <ToolButton onClick={() => void load(true)}>Afficher les {PAGE} suivants</ToolButton>}
       </div>
+      </>}
+      {embedded && <>
+        <section className="rounded-panel border border-[#e7ded2] bg-[#fbf8f4] p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]" aria-label="Ouvrages du chantier">
+          <div className="mb-3 flex gap-2 overflow-x-auto [scrollbar-width:none] min-[701px]:flex-wrap [&::-webkit-scrollbar]:hidden">
+            {([['all', 'Tout', summary?.totals.items ?? rows.length, false], ['quantify', 'À quantifier', rows.filter(r => r.takeoffs === 0).length, false], ['noloc', 'Sans emplacement', null, true], ['noprice', 'Sans prix vérifié', null, true], ['modified', 'Modifiés', rows.filter(r => r.revision > 1).length, false]] as const).map(([id, label, count, off]) =>
+              <button key={id} type="button" disabled={off} aria-disabled={off} aria-pressed={chip === id} title={off ? 'Pas encore disponible pour ce chantier' : undefined} onClick={() => setChip(id as typeof chip)}
+                className={cn('flex-none whitespace-nowrap rounded-full border px-[11px] py-1.5 text-[13.5px] min-[701px]:px-[13px] min-[701px]:py-[7px] min-[701px]:text-sm', chip === id ? 'border-vif bg-vif font-semibold text-white' : 'border-[#e7ded2] bg-white text-ink', off && 'cursor-default text-ink/45')}>{label} <span className={chip === id ? 'text-white' : 'text-ink/55'}>{count ?? '—'}</span></button>)}
+          </div>
+          <div className="flex flex-wrap gap-2 min-[701px]:grid min-[701px]:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] min-[701px]:gap-2.5">
+            <input className={cn(fieldClass, 'min-h-10 min-w-0 basis-full text-sm min-[701px]:min-h-11 min-[701px]:basis-auto min-[701px]:text-base')} value={text} onChange={e => setText(e.target.value)} placeholder="Rechercher un ouvrage, un lot, un emplacement" aria-label="Rechercher un ouvrage" />
+            <div className="contents">
+              <select className={cn(fieldClass, 'min-h-10 w-auto min-w-0 max-w-full text-sm min-[701px]:min-h-11 min-[701px]:w-full')} value={lotFilter} onChange={e => { setLotFilter(e.target.value); setSubFilter(''); }} aria-label="Lot"><option value="">Lot : tous</option>{lots.map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select>
+              <select className={cn(fieldClass, 'min-h-10 w-auto min-w-0 max-w-full text-sm min-[701px]:min-h-11 min-[701px]:w-full')} disabled aria-label="Emplacement" title="Pas encore disponible pour ce chantier"><option>Emplacement : tous</option></select>
+              <select className={cn(fieldClass, 'min-h-10 w-auto min-w-0 max-w-full text-sm min-[701px]:min-h-11 min-[701px]:w-full')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Statut"><option value="">Statut : tous</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
+              <button type="button" className="min-h-10 rounded-control border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:bg-sand min-[701px]:min-h-11" onClick={exportCsv}>Exporter</button>
+            </div>
+          </div>
+          {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
+          {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+          <div role="table" aria-label="Ouvrages du chantier" className="mt-4">
+            <div role="row" className="hidden grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] items-center gap-2.5 border-b border-[#e7ded2] px-2.5 py-[11px] text-[13px] text-[#6f675d] min-[701px]:grid"><span /><span role="columnheader">Ouvrage</span><span role="columnheader">Emplacement</span><span role="columnheader" className="text-right">Quantité</span><span role="columnheader" className="text-right">Prix unit.</span><span role="columnheader" className="text-right">Total (TND)</span><span role="columnheader">Avancement</span><span role="columnheader">Statut</span><span /></div>
+            {state === 'loading' && <p className="py-6 text-center text-sm text-ink/60">Chargement des ouvrages…</p>}
+            {state !== 'loading' && groups.length === 0 && <p className="py-6 text-center text-sm text-ink/70">{summary?.totals.items ? 'Aucun ouvrage ne correspond à ces filtres.' : 'Aucun ouvrage pour l’instant. Ajoutez des ouvrages depuis le référentiel D.A.O. ; les dimensions se renseignent ensuite dans « Métrés et budget ».'}</p>}
+            {groups.map(g => { const isOpen = expandAll || Boolean(debounced) || (openLot === null ? g.index === 0 : openLot === g.lot.requestId); const pct = lotProgress?.[g.lot.requestId]; const lotEditable = editableLot(g.lot.requestId);
+              return <div key={g.lot.requestId} role="rowgroup">
+                <div role="row" tabIndex={0} aria-expanded={isOpen} onClick={e => { if ((e.target as HTMLElement).tagName !== 'INPUT') { setExpandAll(false); setOpenLot(isOpen ? '' : g.lot.requestId); } }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandAll(false); setOpenLot(isOpen ? '' : g.lot.requestId); } }}
+                  className="mt-1.5 grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5 rounded-sm border-l-[3px] border-vif bg-[#FDEEDF] px-2.5 py-[11px] min-[701px]:grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] min-[701px]:gap-2.5">
+                  <span className="hidden min-[701px]:block"><input type="checkbox" aria-label={`Sélectionner le lot ${g.lot.title}`} className="h-4 w-4 accent-teal" disabled={!lotEditable || g.rows.length === 0} checked={g.rows.length > 0 && g.rows.every(r => selected.has(r.id))} onChange={() => setSelected(prev => { const n = new Set(prev); const all = g.rows.every(r => n.has(r.id)); g.rows.forEach(r => all ? n.delete(r.id) : n.add(r.id)); return n; })} /></span>
+                  <span className="flex min-w-0 items-start gap-2 font-bold min-[701px]:col-span-5 min-[701px]:items-center min-[701px]:gap-2.5"><ChevronDown size={16} aria-hidden="true" className="mt-1 flex-none min-[701px]:mt-0" style={{ transform: isOpen ? 'rotate(180deg)' : undefined }} /><span className="flex min-w-0 flex-col items-start gap-1 min-[701px]:flex-row min-[701px]:items-center min-[701px]:gap-2.5"><span className="min-w-0 break-words">{g.lot.title}</span><span className="flex-none whitespace-nowrap rounded-full border border-[#e7ded2] bg-white px-[9px] py-px text-[12.5px] font-medium">{g.lot.itemCount} ouvrage{g.lot.itemCount > 1 ? 's' : ''}</span></span></span>
+                  <span className="text-right font-bold tabular-nums">{pct && pct.agreedMillimes > 0 ? formatTnd(pct.agreedMillimes) : '—'}</span>
+                  <span className="col-span-2 flex items-center gap-2.5 min-[701px]:col-span-1"><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#e6dccf]"><i className="block h-full rounded-full bg-vif" style={{ width: `${pct?.percent ?? 0}%` }} /></span><span className="text-sm tabular-nums">{pct ? `${pct.percent} %` : '—'}</span></span>
+                  <span className="hidden min-[701px]:block" />
+                </div>
+                {isOpen && g.rows.map(r => { const st = statusOf(r);
+                  return <div key={r.id} role="row" className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-b border-[#e7ded2] bg-white px-2 py-3 min-[701px]:grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] min-[701px]:gap-2.5 min-[701px]:px-2.5 min-[701px]:py-[11px]">
+                    <span className="hidden min-[701px]:block"><input type="checkbox" aria-label={`Sélectionner ${r.label}`} className="h-4 w-4 accent-teal" checked={selected.has(r.id)} onChange={() => toggle(r.id)} disabled={!editableLot(r.requestId)} /></span>
+                    <button type="button" className="min-w-0 break-words text-left font-semibold text-ink hover:underline" onClick={() => setOpen(r.id)} aria-label={`Ouvrir ${r.label}`}>{r.label}{r.custom && <span className="ml-2 text-xs font-medium text-ink/60">Hors référentiel</span>}</button>
+                    <span className="order-3 col-span-2 text-[13px] text-[#6f675d] min-[701px]:order-none min-[701px]:col-span-1 min-[701px]:text-sm min-[701px]:text-ink">—</span>
+                    <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
+                    <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
+                    <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
+                    <span className="hidden min-[701px]:block text-sm text-ink/55">—</span>
+                    <span className="min-[701px]:order-none"><span className={cn('inline-block whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-semibold', st[1])}>{st[0]}</span></span>
+                    <button type="button" aria-label={`Détail de ${r.label}`} className="hidden h-7 w-7 items-center justify-center rounded text-ink/60 hover:bg-sand min-[701px]:inline-flex" onClick={() => setOpen(r.id)}><MoreHorizontal size={16} aria-hidden="true" /></button>
+                  </div>; })}
+              </div>; })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 text-[13px] text-[#6f675d] min-[701px]:text-sm" aria-live="polite">
+            <span><b>{summary?.totals.items ?? rows.length}</b> ouvrages · <b>{lots.length}</b> lots <button type="button" className="ml-1 rounded-lg border border-[#e7ded2] bg-white px-3 py-1.5 font-medium text-teal" onClick={() => setExpandAll(v => !v)}>{expandAll ? 'Tout replier' : 'Tout déplier'}</button></span>
+            <span>{rows.length} affiché(s) sur {total}{cursor && <ToolButton className="ml-2" onClick={() => void load(true)}>Afficher les {PAGE} suivants</ToolButton>}</span>
+          </div>
+        </section>
+        <p className="text-xs text-[#6f675d]">Montants sans TVA : D.A.O. ne fait pas de calcul fiscal. Les prix et totaux ne s’affichent que lorsqu’ils sont vérifiés, sinon « — ».</p>
+        <section className="space-y-3 rounded-panel border border-[#e7ded2] bg-white p-4 min-[701px]:p-5" aria-label="Ajouter ou importer des ouvrages">
+          <h3 className="text-base font-bold text-ink">Ajouter ou importer des ouvrages</h3>
+          <div className="flex flex-wrap items-center gap-2"><ToolButton onClick={() => setView('metres')}><Ruler size={15} aria-hidden="true" />Métrés et budget</ToolButton></div>
+      {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70"><label className="max-w-full min-w-0 text-xs font-semibold text-ink/70">Ajouter dans
+          <select className={cn(fieldClass, 'mt-1 w-full min-w-0 max-w-full sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
+            <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
+        <label className="block w-full sm:w-auto">Importer un tableur dans
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setImporting(e.target.value)} aria-label="Importer des ouvrages dans un lot">
+            <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70">
+        <label className="block w-full sm:w-auto">Sous-lots de
+          <select className={cn(fieldClass, 'mt-1 block w-full min-w-0 sm:ml-2 sm:mt-0 sm:inline-block sm:w-auto sm:min-w-[10rem]')} value={subLotsOf ?? ''} onChange={e => setSubLotsOf(e.target.value || null)} aria-label="Gérer les sous-lots d’un lot">
+            <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
+      {subLotsOf && lotById.get(subLotsOf) && <SubLotsQuickEdit key={subLotsOf} requestId={subLotsOf} lotTitle={lotById.get(subLotsOf)!.title}
+        counts={Object.fromEntries(lotById.get(subLotsOf)!.subLots.map(x => [x.id, x.itemCount]))} onChanged={() => load()} />}
+      {importing && lotById.get(importing) && <WorksImport lot={{ requestId: importing, title: lotById.get(importing)!.title, subLots: lotById.get(importing)!.subLots }} busy={busy} onClose={() => setImporting(null)}
+        onImport={(items, source) => run({ action: 'add_many', requestId: importing, origin: 'import', source, items }, r => `${r.counts.created} ouvrage(s) importé(s), sans quantité ni prix.`)} />}
+      {summary?.canEdit && (need
+        ? <NeedSearch lots={lots.map(l => ({ requestId: l.requestId, title: l.title, tradeId: l.tradeId, locked: Boolean(l.lockReason) }))} projectType={projectType} busy={busy}
+            canCreateLot={!lots.some(l => l.lockReason === 'project_not_draft' || l.lockReason === 'project_in_review')} onSubmit={addByNeed} onClose={() => setNeed(false)} />
+        : <div><ToolButton onClick={() => setNeed(true)}><Plus size={15} aria-hidden="true" />Ajouter par le besoin</ToolButton></div>)}
+      {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
+        onAdd={async (items, message) => { if (await run({ action: 'add_many', requestId: pickerLot.requestId, items }, () => message)) setPicker(null); }} />}
+      {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
+        </section>
+      </>}
       {picked.length > 0 && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border border-black/10 bg-ink px-4 py-3 text-white shadow-xl">
         <span className="text-sm font-semibold">{picked.length} sélectionné(s)</span>
         <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full text-ink sm:w-auto sm:max-w-xs')} value={target} onChange={e => setTarget(e.target.value)} aria-label="Déplacer vers">
