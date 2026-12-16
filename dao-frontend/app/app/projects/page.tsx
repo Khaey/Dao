@@ -167,7 +167,8 @@ export default function Projects() {
   const titleCell = (line: Line, className: string) => line.project ? <Link href={`/app/projects/${line.id}`} className={className}>{line.title}</Link> : <span className={className}>{line.title}</span>;
 
   return <section className="space-y-6" aria-labelledby="projects-title">
-    <ProjectHero photo={defaultProjectPhoto(null)} title="Mes chantiers" titleId="projects-title" as="h1" row large aside={!busy && !commercialFailed && !isEmpty ? <Link href="/app/projects/new" className="inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-4 text-sm font-bold text-white shadow-sm transition hover:bg-teal"><Plus size={17} aria-hidden="true" />{createLabel}</Link> : undefined}>{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Tous vos chantiers, leur avancement et ce qui attend votre réponse.'}</ProjectHero>
+    <ProjectHero photo={defaultProjectPhoto(null)} title="Mes chantiers" titleId="projects-title" as="h1" row aside={!busy && !commercialFailed && !isEmpty ? <Link href="/app/projects/new" className="hidden min-[761px]:inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-4 text-sm font-bold text-white shadow-sm transition hover:bg-teal"><Plus size={17} aria-hidden="true" />{createLabel}</Link> : undefined}>{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Tous vos chantiers, leur avancement et ce qui attend votre réponse.'}</ProjectHero>
+    {!busy && !commercialFailed && !isEmpty && <Link href="/app/projects/new" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-4 text-sm font-bold text-white shadow-sm min-[761px]:hidden"><Plus size={17} aria-hidden="true" />{createLabel}</Link>}
 
     {!busy && !commercialFailed && lines.length > 0 && <ul aria-label="Répartition des chantiers" className="flex flex-wrap gap-2">
       {counters.map((item, index) => <li key={item.label} className={`rounded-chip border px-3 py-1.5 text-[12.5px] ${index === 0 ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent text-ink'}`}>{item.label} <span className={index === 0 ? 'text-white' : 'text-ink/55'}>{item.value}</span></li>)}
@@ -237,21 +238,15 @@ export default function Projects() {
             </tr>; })}</tbody>
           </table>
         </div>
-        : <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <li key={line.id} className="min-w-0">
-          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col rounded-2xl border border-deck-line bg-deck-card p-4 shadow-[0_1px_2px_rgba(23,32,42,0.04)] transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
-            <p className="text-xs font-semibold text-teal">{project ? `${typeLabels[project.project_type] ?? 'Projet'}${project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}` : 'Lot attribué'}</p>
-            <h2 className="mt-1 text-base font-bold leading-snug text-ink">{titleCell(line, 'line-clamp-2 break-words')}</h2>
-            {project && <p className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-ink/70"><MapPin size={14} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span></p>}
-            <p className="mt-1 text-xs font-medium text-ink/70">{project ? roleLabel(project.myRole) : 'Mon rôle : Artisan attributaire'}</p>
-            {line.award && <ul className="mt-1.5 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
-            <div className="mt-3">{statusCell(line)}{project && !project.client_id && <Pill tone="clay" className="mt-2">Client à confirmer</Pill>}</div>
-            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-black/[0.06] pt-3 text-xs">
-              <div className="min-w-0"><dt className="text-ink/65">Travaux</dt><dd className="mt-0.5 font-semibold text-ink">{project ? stageLabels[project.project_stage] ?? 'À préciser' : 'Non renseigné'}</dd></div>
-              <div className="min-w-0"><dt className="text-ink/65">Lots</dt><dd className="mt-0.5 font-semibold tabular-nums text-ink">{lotsCell(line)}</dd></div>
-              <div className="min-w-0"><dt className="text-ink/65">{money.label}</dt><dd className="mt-0.5 break-words font-semibold tabular-nums text-ink">{money.value}</dd></div>
-            </dl>
-            {project?.desired_end_date && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink/65"><CalendarDays size={13} aria-hidden="true" />Fin souhaitée : {formatDate(project.desired_end_date)}</p>}
-            <div className="mt-auto border-t border-black/[0.06] pt-3"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div>
+        : <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary), prog = progress[line.id]; return <li key={line.id} className="min-w-0">
+          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col rounded-field border border-deck-line bg-transparent p-3 transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
+            <h2 className="text-[15px] font-bold leading-snug text-ink">{titleCell(line, 'line-clamp-2 break-words')}</h2>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink/65">{project ? <><MapPin size={12} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span><span aria-hidden="true">·</span><span className="shrink-0">{roleLabel(project.myRole)}</span></> : <span>Mon rôle : Artisan attributaire</span>}</p>
+            {line.award && <ul className="mt-1 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
+            <div className="mt-2">{statusCell(line)}{project && !project.client_id && <Pill tone="clay" className="mt-1.5">Client à confirmer</Pill>}</div>
+            {prog && prog.lots > 0 && <div className="mt-2 flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${prog.percent}%` }} /></div><span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums text-ink">{prog.percent} %</span></div>}
+            <p className="mt-2 text-xs text-ink/65">{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)} · {money.label} <span className="font-semibold text-ink">{money.value}</span>{project?.desired_end_date && <> · Fin {formatDate(project.desired_end_date)}</>}</p>
+            <div className="mt-1.5 flex justify-end border-t border-deck-line pt-1.5"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div>
           </article>
         </li>; })}</ul>}
       </>}
