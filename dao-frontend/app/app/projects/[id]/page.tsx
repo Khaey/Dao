@@ -59,7 +59,7 @@ export default function ProjectDetail() {
   // Un clic garde l'entrée dans l'adresse (lien partageable, rechargement) sans recharger la page.
   function selectTab(next: Tab) {
     setActiveTab(next); setMoreOpen(false);
-    try { const url = new URL(window.location.href); url.searchParams.set('tab', projectTabSlug(next)); url.searchParams.delete('edit'); window.history.replaceState(window.history.state, '', url.pathname + url.search); } catch { /* historique indisponible */ }
+    try { const url = new URL(window.location.href); url.searchParams.set('tab', projectTabSlug(next)); url.searchParams.delete('edit'); window.history.replaceState(null, '', url.pathname + url.search); } catch { /* historique indisponible */ }
   }
   useEffect(() => {
     if (!moreOpen) return;
@@ -72,7 +72,7 @@ export default function ProjectDetail() {
   // Le menu latéral (grand écran) change d'entrée par l'adresse : la page suit `?tab=`.
   const tabParam = useSearchParams().get('tab');
   const [seenTabParam, setSeenTabParam] = useState(tabParam);
-  if (tabParam !== seenTabParam) { setSeenTabParam(tabParam); const wanted = resolveProjectTab(tabParam); if (wanted) setActiveTab(wanted); } // même rendu : pas d'instant où l'ancienne entrée reste affichée
+  if (tabParam !== seenTabParam) { setSeenTabParam(tabParam); const wanted = tabParam === null ? 'today' : resolveProjectTab(tabParam); if (wanted) setActiveTab(wanted); } // même rendu : pas d'instant où l'ancienne entrée reste affichée
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     // Anciens liens (?tab=overview, lots, tracking, dao…) et nouveaux slugs ouvrent la même entrée.
