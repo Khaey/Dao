@@ -116,7 +116,7 @@ export default function Login() {
                 </div>
               </div>
               {error && <p role="alert" aria-live="polite" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-              <Button className="min-h-12 w-full text-base" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? 'Connexion…' : <>Se connecter <span aria-hidden="true" className="ml-2">→</span></>}</Button>
+              <div className="pr-14 sm:pr-0"><Button className="min-h-12 w-full text-base" disabled={submitting} aria-busy={submitting || undefined}>{submitting ? 'Connexion…' : <>Se connecter <span aria-hidden="true" className="ml-2">→</span></>}</Button></div>
             </form>
 
             <p className="mt-7 text-center text-sm text-ink/65">

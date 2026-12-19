@@ -65,17 +65,32 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
       }
     }
     await expect(entry, label).toBeVisible();
+    const href = await entry.getAttribute("href");
     await entry.click();
+    if (href) await expect(page).toHaveURL(new URL(href, page.url()).href);
+    if (label === "Aujourd’hui") {
+      await expect(page.getByRole("heading", { name: /Avancement par lot|Votre dossier en un coup d’œil/ }).first()).toBeVisible();
+    } else {
+      await expect(page.locator("#project-hero-title")).toContainText(label === "Travaux" ? "Ouvrages et quantités" : label);
+    }
+    if (label === "Décisions") await expect(page.getByText("à traiter par vous").first()).toBeVisible();
+    if (label === "Budget") await expect(page.getByTestId("budget-tiles")).toBeVisible();
+    if (label === "Preuves") await expect(page.getByText("Chargement des preuves…")).toHaveCount(0);
     if (desktop) await expect(entry).toHaveAttribute("aria-current", "page");
     // Le seul rôle alert toléré est l'annonceur de route de Next.js.
     await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
     await snap(page, `chantier-${label.toLowerCase().replace(/[^a-z]+/g, "-")}`);
   }
   if (!desktop) await expect(page.getByTestId("mobile-tab-bar").getByRole("button", { name: /^Plus/ })).toBeVisible();
-  if (desktop) {
-    await group.getByTestId("project-synthesis-link").click();
-    // Avec lots attribués : écran Aujourd'hui (titre) ; sinon : résumé du dossier. Le contenu dépend des données DEV.
-    await expect(page.getByRole("heading", { name: "Avancement par lot", level: 2 }).or(page.getByRole("heading", { name: /Votre dossier en un coup d’œil/ })).first()).toBeVisible();
+  const synthesis = desktop ? group.getByTestId("project-synthesis-link") : page.getByTestId("mobile-tab-bar").getByRole("link", { name: /Synthèse/ });
+  await synthesis.click();
+  await expect(page.getByRole("heading", { name: /Avancement par lot|Votre dossier en un coup d’œil/ }).first()).toBeVisible();
+  const proofs = page.getByRole("button", { name: /Toutes les preuves/ });
+  if (await proofs.isVisible()) {
+    await proofs.click();
+    await expect(page.locator("#project-hero-title")).toContainText("Preuves");
+    await synthesis.click();
+    await expect(page.getByRole("heading", { name: "Avancement par lot" })).toBeVisible();
   }
   await expectNoHorizontalOverflow(page);
   testInfo.annotations.push({ type: "dao.viewport", description: desktop ? "desktop" : "mobile" });
