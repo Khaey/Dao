@@ -41,7 +41,7 @@ export default function Home() {
             <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Construire et rénover en Tunisie</p>
             <h1 id="titre-hero" className="mt-4 text-[2.6rem] font-bold leading-[1.03] tracking-[-.03em] sm:text-6xl lg:text-[4.4rem]">Votre chantier.<br />Vos décisions.<br /><span className="text-teal">Où que vous soyez.</span></h1>
             <p className="mt-4 max-w-[480px] text-base leading-6 text-ink/70 sm:mt-5 sm:text-lg sm:leading-7">Préparez vos travaux, comparez les offres et suivez votre chantier à distance. Un seul espace pour vous et vos professionnels.</p>
-            <div className="mt-6 flex gap-3 sm:mt-7 sm:items-center">
+            <div className="mt-6 flex max-[359px]:flex-col gap-3 sm:mt-7 sm:items-center">
               <Link href="/simulateur" className={`inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-teal px-3 py-3 text-sm font-semibold text-white hover:bg-tealdark sm:flex-none sm:px-6 ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-1.5 sm:ml-3">→</span></Link>
               <Link href="/auth/register" className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-ink/25 px-4 py-3 text-center text-sm font-semibold hover:border-ink sm:flex-none sm:px-6 ${focus}`}>Je suis professionnel</Link>
             </div>
