@@ -36,14 +36,14 @@ export default function Home() {
       </header>
 
       <main id="contenu" className="mx-auto max-w-[1390px] px-5 md:px-10 lg:px-14">
-        <section aria-labelledby="titre-hero" className="grid gap-6 pb-6 pt-8 md:pt-12 lg:grid-cols-[.94fr_1.06fr] lg:items-center lg:gap-12">
+        <section aria-labelledby="titre-hero" className="grid gap-6 pb-6 pt-6 md:pt-12 lg:grid-cols-[.94fr_1.06fr] lg:items-center lg:gap-12">
           <div className="py-2">
             <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Construire et rénover en Tunisie</p>
-            <h1 id="titre-hero" className="mt-5 text-[2.6rem] font-bold leading-[1.03] tracking-[-.03em] sm:text-6xl lg:text-[4.4rem]">Votre chantier.<br />Vos décisions.<br /><span className="text-teal">Où que vous soyez.</span></h1>
-            <p className="mt-5 max-w-[480px] text-base leading-7 text-ink/70 sm:text-lg">Préparez vos travaux, comparez les offres et suivez votre chantier à distance. Un seul espace pour vous et vos professionnels.</p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link href="/simulateur" className={`inline-flex min-h-12 items-center justify-center rounded-xl bg-teal px-6 py-3 text-sm font-semibold text-white hover:bg-tealdark ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-3">→</span></Link>
-              <Link href="/auth/register" className={`inline-flex min-h-12 items-center justify-center rounded-xl border border-ink/25 px-6 py-3 text-sm font-semibold hover:border-ink ${focus}`}>Je suis professionnel</Link>
+            <h1 id="titre-hero" className="mt-4 text-[2.6rem] font-bold leading-[1.03] tracking-[-.03em] sm:text-6xl lg:text-[4.4rem]">Votre chantier.<br />Vos décisions.<br /><span className="text-teal">Où que vous soyez.</span></h1>
+            <p className="mt-4 max-w-[480px] text-base leading-6 text-ink/70 sm:mt-5 sm:text-lg sm:leading-7">Préparez vos travaux, comparez les offres et suivez votre chantier à distance. Un seul espace pour vous et vos professionnels.</p>
+            <div className="mt-6 flex gap-3 sm:mt-7 sm:items-center">
+              <Link href="/simulateur" className={`inline-flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-teal px-3 py-3 text-sm font-semibold text-white hover:bg-tealdark sm:flex-none sm:px-6 ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-1.5 sm:ml-3">→</span></Link>
+              <Link href="/auth/register" className={`inline-flex min-h-12 flex-1 items-center justify-center rounded-xl border border-ink/25 px-4 py-3 text-center text-sm font-semibold hover:border-ink sm:flex-none sm:px-6 ${focus}`}>Je suis professionnel</Link>
             </div>
             <p className="mt-4 flex items-center gap-2 text-xs text-ink/60"><span aria-hidden="true" className="font-bold text-teal">✓</span>Simulation sans compte · Sans engagement</p>
           </div>
