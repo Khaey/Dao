@@ -64,6 +64,19 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const [debounced, setDebounced] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const revealQuantity = useRef(false);
+  useEffect(() => {
+    if (open !== null || !revealQuantity.current || !noticeRef.current) return;
+    revealQuantity.current = false;
+    // Le panneau restitue le focus à la ligne, parfois très loin du message.
+    const element = noticeRef.current;
+    const { top, bottom } = element.getBoundingClientRect();
+    const margin = window.innerWidth < 1024 ? 80 : 0;
+    if (top < margin || bottom > window.innerHeight - margin) {
+      element.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
+  }, [notice, open]);
   const [picker, setPicker] = useState<string | null>(null);
   const [need, setNeed] = useState(false);
   const [roomModel, setRoomModel] = useState<string | null>(null);
@@ -236,7 +249,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
       {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
         onAdd={async (items, message) => { if (await run({ action: 'add_many', requestId: pickerLot.requestId, items }, () => message)) setPicker(null); }} />}
       {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
-      {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
+      {notice && <p ref={noticeRef} role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       <DataTable label="Ouvrages du chantier" rows={rows} columns={columns} rowKey={r => r.id} loading={state === 'loading'} selectedKey={open}
         groupBy={r => ({ key: r.requestId, label: <span className="font-semibold text-ink">{lotById.get(r.requestId)?.title ?? 'Lot'} <span className="font-normal text-ink/60">· {lotById.get(r.requestId)?.itemCount ?? 0} ouvrage(s)</span></span> })}
@@ -264,7 +277,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
               <select className={cn(fieldClass, 'min-h-10 w-full min-w-0 max-w-full truncate rounded-field bg-transparent px-2 text-[12.5px] min-[701px]:min-h-10 min-[701px]:px-3 min-[701px]:text-sm')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Statut"><option value="">{wide ? 'Statut : tous' : 'Statut'}</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
             </div>
           </div>
-          {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
+          {notice && <p ref={noticeRef} role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
           <div role="table" aria-label="Ouvrages du chantier" className="mt-4 overflow-hidden rounded-field border border-deck-line bg-transparent">
             <div role="row" className="hidden grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] items-center gap-2.5 border-b border-deck-line px-2.5 py-[11px] text-[12.5px] text-[#5E584F] min-[701px]:grid"><span><input type="checkbox" aria-label="Tout sélectionner" className="h-4 w-4 accent-teal" checked={shownRows.length > 0 && shownRows.filter(r => editableLot(r.requestId)).every(r => selected.has(r.id)) && shownRows.some(r => editableLot(r.requestId))} onChange={e => setSelected(e.target.checked ? new Set(shownRows.filter(r => editableLot(r.requestId)).map(r => r.id)) : new Set())} /></span><span role="columnheader">Ouvrage</span><span role="columnheader">Emplacement</span><span role="columnheader" className="text-right">Quantité</span><span role="columnheader" className="text-right">Prix unit.</span><span role="columnheader" className="text-right">Total (TND)</span><span role="columnheader">Avancement</span><span role="columnheader">Statut</span><span /></div>
@@ -365,7 +378,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <dt className="text-ink/60">Métrés</dt><dd>{current.takeoffs ? `${current.takeoffs} (${current.validatedTakeoffs} validé(s))` : 'Aucun'}</dd>
         <dt className="text-ink/60">Dimensions</dt><dd>{{ available: 'Modèle de métré disponible', historical_unavailable: 'Modèle historique indisponible', no_model: 'Pas de modèle de métré', custom: 'Libre : à saisir comme quantité' }[current.modelState ?? 'no_model']}</dd>
       </dl>}
-      {current && !current.custom && current.modelState === 'available' && current.takeoffs === 0 && editableLot(current.requestId) && <QuantityEntry projectId={projectId} item={current} onSaved={async () => { setNotice('Quantité enregistrée (saisie). Elle suit le même circuit de validation que les métrés.'); setError(''); setOpen(null); await load(); }} />}
+      {current && !current.custom && current.modelState === 'available' && current.takeoffs === 0 && editableLot(current.requestId) && <QuantityEntry projectId={projectId} item={current} onSaved={async () => { revealQuantity.current = true; setNotice('Quantité enregistrée (saisie). Elle suit le même circuit de validation que les métrés.'); setError(''); setOpen(null); await load(); }} />}
       {current && <div className="space-y-2">
         <button type="button" className={primaryAction} onClick={() => { setOpen(null); setView('metres'); }}><Ruler size={15} aria-hidden="true" />Métrer cet ouvrage</button>
         <p className="text-xs text-ink/60">L’historique complet (ajout, déplacements, retrait) est conservé et ne s’efface jamais.</p>

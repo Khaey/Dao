@@ -70,7 +70,10 @@ test("E3 : une quantité se saisit directement, sans dimensions", async ({ as, s
   await page.getByLabel("Quantité", { exact: true }).fill("2,5");
   await page.getByLabel(/^Référence/).fill("Plan fictif de recette");
   await page.getByRole("button", { name: "Enregistrer la quantité" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Quantité enregistrée" })).toBeVisible();
+  const confirmation = page.getByRole("status").filter({ hasText: "Quantité enregistrée" });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("dialog", { name: "Détail de l’ouvrage" })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await snap(page, "e3-quantite-saisie");
 });
