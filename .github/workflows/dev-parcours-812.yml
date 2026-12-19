@@ -1,0 +1,98 @@
+name: DAO DEV recette métier 812
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dev-parcours-812.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dao-dev-test-scope
+  cancel-in-progress: false
+
+jobs:
+  provenance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Vérifier le déploiement exact sur DEV
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+            test "$current" = "$GITHUB_SHA" || { echo "::error::main advanced"; exit 1; }
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=20" --jq '.workflow_runs[0].id // empty')"
+            if [ -n "$run" ]; then
+              status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status')"
+              if [ "$status" = completed ]; then
+                conclusion="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion')"
+                deploy="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "deploy-dev" and .conclusion == "success") | select(any(.steps[]?; .name == "Verify selected DEV release SHA after deployment" and .conclusion == "success") and any(.steps[]?; .name == "Verify DEV migration parity after deployment" and .conclusion == "success"))] | length == 1')"
+                test "$conclusion" = success && test "$deploy" = true || { echo "::error::Exact SHA not deployed"; exit 1; }
+                echo "DEPLOY_SHA_VERIFIED=$GITHUB_SHA CI_RUN=$run" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for DEV deployment"
+          exit 1
+
+  recette:
+    needs: provenance
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dao-frontend/package-lock.json
+      - name: Installer les outils de recette
+        working-directory: dao-frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Vérifier la révision avant création du dossier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Relance refusée pour éviter un doublon de dossier"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - name: Exécuter le parcours sur le dossier dédié
+        env:
+          DAO_FIXTURE_TARGET: dev
+          DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
+          DAO_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.DAO_SUPABASE_PUBLISHABLE_KEY }}
+          DAO_RECETTE_PASSWORD: ${{ secrets.DAO_RECETTE_PASSWORD }}
+          DAO_RECETTE_CLIENT_A_EMAIL: ${{ secrets.DAO_RECETTE_CLIENT_A_EMAIL }}
+          DAO_RECETTE_CLIENT_A_PASSWORD: ${{ secrets.DAO_RECETTE_CLIENT_A_PASSWORD }}
+          DAO_RECETTE_ARTISAN_A_EMAIL: ${{ secrets.DAO_RECETTE_ARTISAN_A_EMAIL }}
+          DAO_RECETTE_ARTISAN_A_PASSWORD: ${{ secrets.DAO_RECETTE_ARTISAN_A_PASSWORD }}
+          DAO_RECETTE_ARTISAN_B_EMAIL: ${{ secrets.DAO_RECETTE_ARTISAN_B_EMAIL }}
+          DAO_RECETTE_ARTISAN_B_PASSWORD: ${{ secrets.DAO_RECETTE_ARTISAN_B_PASSWORD }}
+          DAO_RECETTE_GESTIONNAIRE_EMAIL: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_EMAIL }}
+          DAO_RECETTE_GESTIONNAIRE_PASSWORD: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_PASSWORD }}
+        run: node scripts/dev-parcours-812.mjs
+      - name: Vérifier la révision après recette
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          echo "POST_RECIPE_SHA_VERIFIED=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
