@@ -88,7 +88,7 @@ jobs:
           DAO_RECETTE_ARTISAN_B_PASSWORD: ${{ secrets.DAO_RECETTE_ARTISAN_B_PASSWORD }}
           DAO_RECETTE_GESTIONNAIRE_EMAIL: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_EMAIL }}
           DAO_RECETTE_GESTIONNAIRE_PASSWORD: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_PASSWORD }}
-        run: node scripts/dev-parcours-812-planning.mjs
+        run: node scripts/dev-parcours-812-final.mjs
       - name: Vérifier la révision après recette
         if: always()
         env:
