@@ -17,3 +17,8 @@ export function formatMillimes(millimes: number | string | null | undefined): st
   const amount = Number(millimes);
   return Number.isFinite(amount) ? formatTndUnits(amount / 1000) : '';
 }
+
+export function paymentAmount(value: number | string | null | undefined) {
+  if (value == null || !/^-?\d+$/.test(String(value)) || !Number.isSafeInteger(Number(value))) return 'Indisponible';
+  return formatMillimes(value);
+}

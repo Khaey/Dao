@@ -11,6 +11,9 @@ import { isReady } from '../client/CommercialProgress';
 import ProjectBudget from '../execution-native/ProjectBudget';
 export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { activeRequests, awardedTotal, budgetWarning, canEdit, commercial, id, isClient, lotName, lotStatus, project, requestCountLabel, toneOf, totalLotBudget } = ctx;
+  // Le rôle concerne ce chantier. L’API Budget vérifie elle-même chaque lecture.
+  const viewer = ctx.trackedDecisions.view;
+  const manager = viewer?.projectId === id && viewer?.viewerRole === 'manager';
   const commercialReady = isReady(commercial);
   const budgetRows: BudgetRow[] = activeRequests.map((request, index) => ({ request, index }));
   const agreedOf = (request: BudgetRow['request']) => (isClient && commercialReady ? commercial.byLot[request.id]?.agreedMillimes ?? null : null);
@@ -42,6 +45,6 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
     </Card>
   </div>;
   return (
-    <div className="space-y-4">{budgetPanel}{(isClient || canEdit) && <ProjectBudget projectId={id} />}<Link href={`/app/projects/${id}/rapport`} className={secondaryAction}>Rapport de situation de la semaine</Link></div>
+    <div className="space-y-4">{budgetPanel}{(isClient || canEdit || manager) && <ProjectBudget key={id} projectId={id} />}<Link href={`/app/projects/${id}/rapport`} className={secondaryAction}>Rapport de situation de la semaine</Link></div>
   );
 }

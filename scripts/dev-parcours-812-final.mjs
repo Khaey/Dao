@@ -1,16 +1,13 @@
-// Recette métier #812. Les écritures sont limitées au dossier synthétique créé ici.
-import { randomUUID } from 'node:crypto';
+// Relecture #812 du dossier synthétique existant. Aucune mutation métier.
 import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
 const require = createRequire(resolve('dao-frontend/package.json'));
-const { createClient } = require('@supabase/supabase-js');
 const target = 'https://nmbpjdltirotoifwuzat.supabase.co';
 const env = process.env;
 const report = [], state = {};
 const runId = env.GITHUB_RUN_ID || 'local';
-const key = () => 'test812-' + randomUUID();
 const day = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 const initial = 100000000, lotBudget = 30000000, offer = 25000000;
 function fail(message, code = 'ASSERT') { const e = Error(message); e.code = code; throw e; }
@@ -80,6 +77,8 @@ async function budget(label, expectedAward) {
   const a = await rpc(client(), 'project_budget_v1', { p_project_id: project() });
   const b = await rpc(client(), 'project_budget_v1', { p_project_id: project() });
   check(a.projectId === project(), 'Budget rattaché à un autre projet');
+  check(a.awarded?.count === 1 && a.lots?.length === 1 && Number(a.lots[0].clientBudgetMillimes) === lotBudget,
+    'Lot ou nombre d’attributions inattendu');
   check(String(a.awarded?.amountMillimes) === String(expectedAward), 'Montant attribué inattendu ' + JSON.stringify(a.awarded));
   check(String(a.revisedAwardedMillimes) === String(expectedAward), 'Montant révisé inattendu');
   check(JSON.stringify(a) === JSON.stringify(b), 'Deux lectures du budget diffèrent');
@@ -129,69 +128,101 @@ await step('prerequisites', ['award','client'], async () => {
     'Preuve approuvée du Client indisponible');
   return { document: d.id, evidence: { validatedSituation: true, workRecorded: true, approvedProof: true } };
 });
-await step('final_inspection', ['prerequisites','award'], async () => {
-  const list = await rpc(client(), 'native_technical_inspections_v1', { p_project_id: project(),
-    p_award_item_id: state.award.item, p_before_created_at: null, p_before_id: null, p_limit: 50 });
-  need(!list.hasMore, 'Liste des constats tronquée');
-  const matching = list.items.filter(x => x.requestNote === 'Réception technique finale simulée #812');
-  check(matching.length <= 1, 'Plusieurs constats finaux de test');
-  let i = matching[0];
-  if (!i) i = await rpc(client(), 'request_native_technical_inspection_v1', {
-    p_award_item_id: state.award.item, p_note: 'Réception technique finale simulée #812',
-    p_document_ids: [state.prerequisites.document], p_idempotency_key: 'test812-final-inspection-' + state.award.item });
-  check(i.inspectionId || i.id, 'Constat final absent');
-  const id = i.inspectionId || i.id;
-  if (i.status === 'requested') {
-    i = await rpc(client(), 'record_native_technical_inspection_event_v1', { p_inspection_id: id,
-      p_action: 'start', p_note: 'Début du constat final simulé #812', p_document_ids: [],
-      p_expected_revision: i.revision, p_idempotency_key: 'test812-final-start-' + id });
-  }
-  need(['in_progress','technical_check_complete'].includes(i.status), 'État du constat incompatible');
-  return { id, revision: i.revision, status: i.status, evidence: { inspectionId: id, status: i.status } };
+await step('final_inspection', ['award'], async () => {
+  const args = { p_project_id: project(), p_award_item_id: state.award.item,
+    p_before_created_at: null, p_before_id: null, p_limit: 50 };
+  const list = await rpc(client(), 'native_technical_inspections_v1', args);
+  const final = list.items.filter(x => x.requestNote === 'Réception technique finale simulée #812');
+  check(!list.hasMore && final.length === 1 && final[0].status === 'technical_check_complete', 'Constat final non confirmé');
+  const reserves = await rpc(client(), 'native_technical_reserves_v1', { ...args, p_inspection_id: final[0].id });
+  check(!reserves.hasMore && reserves.items.length === 1 && reserves.items[0].status === 'resolved_confirmed',
+    'Levée de la réserve finale non confirmée');
+  return { evidence: { technicalCheckComplete: true, reserveResolved: true, legalReception: 'non vérifiée' } };
 });
-await step('final_reserve', ['final_inspection'], async () => {
-  const i = state.final_inspection;
-  const list = await rpc(client(), 'native_technical_reserves_v1', { p_project_id: project(),
-    p_award_item_id: state.award.item, p_inspection_id: i.id, p_before_created_at: null, p_before_id: null, p_limit: 50 });
-  need(!list.hasMore, 'Liste des réserves tronquée');
-  const matching = list.items.filter(x => x.title === 'Réserve finale simulée #812');
-  check(matching.length <= 1, 'Plusieurs réserves finales de test');
-  let r = matching[0];
-  if (!r) {
-    need(i.status === 'in_progress', 'Constat déjà terminé');
-    r = await rpc(client(), 'create_native_technical_reserve_v1', { p_award_item_id: state.award.item,
-      p_inspection_id: i.id, p_title: 'Réserve finale simulée #812', p_description: 'Défaut synthétique constaté après travaux',
-      p_category: 'workmanship', p_severity: 'minor', p_location: 'Zone de test', p_bid_sub_lot_id: null,
-      p_native_activity_id: null, p_due_date: null, p_document_ids: [], p_idempotency_key: 'test812-final-reserve-' + i.id });
+await step('plans', ['project'], async () => {
+  const v = one(await rows(client(), 'btp_catalog_versions', 'country_code=eq.TN&status=eq.published&select=id'));
+  need(v?.id, 'Catalogue TN indisponible');
+  const works = await rows(client(), 'btp_works', 'catalog_version_id=eq.' + v.id +
+    '&active=eq.true&code=eq.btp_work_architectural_plans&select=id,unit_code');
+  need(works.length === 1, 'Sélection des plans non unique');
+  const [w] = works;
+  const { result } = await rpc(client(), 'btp_estimate_command_v1', { p_action: 'preview', p_idempotency_key: null,
+    p_input: { projectId: project(), mode: 'reference', referenceDate: day(), includePrivateAssumptions: false,
+      includeAssistantScope: false, includeValidatedTakeoffs: false,
+      lines: [{ workId: w.id, scopeKey: 'test-812', quantity: { value: '12.5', unit: w.unit_code },
+        source: { kind: 'declared', reference: 'Quantité synthétique #812' } }] } });
+  check(result.lines.length === 1 && result.lines[0].workCode === 'btp_work_architectural_plans', 'Ouvrage incorrect');
+  if (result.coverage.pricedLines === 0) {
+    check(result.lines[0].missing.includes('price_missing') &&
+      ['htMinMinor','htMaxMinor','ttcMinMinor','ttcMaxMinor'].every(k => result.totals[k] === null), 'Prix absent mal traité');
   }
-  const id = r.reserveId || r.id;
-  check(id, 'Réserve finale absente');
-  if (r.status === 'open') r = await rpc(artisan(), 'record_native_technical_reserve_event_v1', {
-    p_reserve_id: id, p_action: 'declare_correction', p_note: 'Correction finale simulée #812', p_document_ids: [],
-    p_expected_revision: r.revision, p_idempotency_key: 'test812-final-correction-' + id });
-  if (r.status === 'correction_declared') r = await rpc(client(), 'record_native_technical_reserve_event_v1', {
-    p_reserve_id: id, p_action: 'confirm_resolved', p_note: 'Levée de réserve simulée #812', p_document_ids: [],
-    p_expected_revision: r.revision, p_idempotency_key: 'test812-final-confirm-' + id });
-  check(r.status === 'resolved_confirmed', 'Réserve finale non levée');
-  return { id, evidence: { reserveId: id, status: r.status } };
+  return { evidence: { coverage: result.coverage, missing: result.lines[0].missing, totals: result.totals } };
 });
-await step('final_complete', ['final_inspection','final_reserve'], async () => {
-  const i = state.final_inspection;
-  if (i.status !== 'technical_check_complete') {
-    const r = await rpc(client(), 'record_native_technical_inspection_event_v1', { p_inspection_id: i.id,
-      p_action: 'complete', p_note: 'Fin du constat technique final simulé #812', p_document_ids: [],
-      p_expected_revision: i.revision, p_idempotency_key: 'test812-final-complete-' + i.id });
-    check(r.status === 'technical_check_complete', 'Constat final non terminé');
-  }
-  const list = await rpc(client(), 'native_technical_inspections_v1', { p_project_id: project(),
-    p_award_item_id: state.award.item, p_before_created_at: null, p_before_id: null, p_limit: 50 });
-  check(list.items.some(x => x.id === i.id && x.status === 'technical_check_complete'),
-    'Constat final absent après relecture');
-  return { evidence: { technicalCheckComplete: true, reserveResolved: true, legalReception: false } };
+await step('installment', ['award'], async () => {
+  const s = await rpc(client(), 'precontract_installment_snapshot', { p_award_id: state.award.id });
+  check(s.installments.length === 1 && s.installments[0].status === 'authorized' &&
+    Number(s.installments[0].amount_millimes) === offer && s.money_moved === false &&
+    s.payment_recorded === false && s.debt_created === false, 'Échéance de simulation non conforme');
+  return { evidence: { authorizedMillimes: offer, moneyMoved: s.money_moved, paymentRecorded: s.payment_recorded } };
 });
-await step('budget_final', ['award'], async () => ({ evidence: await budget('après constat final', offer) }));
-const output = { sha: env.GITHUB_SHA, sourceRunId: '50546828410', runId, projectId: state.project?.id, report };
+for (const [user, role] of [[client(),'client'], [artisan(),'contractor'], [manager(),'dao_manager']]) {
+  if (!user || !state.award) continue; // Le prérequis manquant a déjà fait échouer la campagne.
+  await step('planning_' + role, ['award'], async () => {
+    const v = await req('/api/projects/native-execution?project_id=' + project() + '&limit=50', { app: true, user });
+    const activity = v.data?.activities?.items?.find(a => a.title === 'Activité test #812');
+    check(v.data?.viewer?.workspace === role && activity?.plannedDates?.durationDays === 10, 'Planning absent');
+    return { evidence: { role, durationDays: 10 } };
+  });
+  await step('rights_' + role, ['award'], async () => {
+    if (role === 'contractor') {
+      try { await rpc(user, 'project_budget_v1', { p_project_id: project() }); }
+      catch (e) { if (e.code === '42501') return { evidence: { privateBudgetDenied: true } }; throw e; }
+      fail('Budget privé accessible à l’Artisan');
+    }
+    const d = await rpc(user, 'project_decisions_v1', { p_project_id: project() });
+    check(d.viewerRole === (role === 'client' ? 'client' : 'manager') && !d.truncated && !d.total, 'Décisions inattendues');
+    return { evidence: { viewerRole: d.viewerRole, pending: d.total } };
+  });
+}
+const { chromium, expect } = require('@playwright/test');
+for (const role of ['client','manager']) {
+  await step('login_ui_' + role, ['project',role], async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto('https://dao-dev.logiclab.fr/auth/login');
+      await page.getByPlaceholder('Votre email').fill(state[role].email);
+      await page.getByPlaceholder('Mot de passe').fill(state[role].password);
+      await page.getByPlaceholder('Mot de passe').press('Enter');
+      await page.waitForURL('**/app**');
+      return { session: await page.context().storageState() };
+    } finally { await browser.close(); }
+  });
+  for (const width of [1440,390]) await step('budget_' + role + '_' + width, ['login_ui_' + role], async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, storageState: state['login_ui_' + role].session });
+      const errors = [];
+      page.on('pageerror', () => errors.push('pageerror'));
+      const panel = page.getByTestId('project-budget');
+      for (const reload of [false,true]) {
+        if (reload) await page.reload();
+        else await page.goto('https://dao-dev.logiclab.fr/app/projects/' + project() + '?tab=budget');
+        await expect(page.getByTestId('budget-tiles')).toContainText(/100\s*000\s*TND/, { timeout: 20000 });
+        await expect(panel.getByTestId('budget-payments')).toBeVisible({ timeout: 20000 });
+        await expect(panel.getByText('Attribué révisé', { exact: true }).first().locator('..')).toContainText(/25\s*000\s*TND/);
+        await expect(panel.getByTestId('budget-payments').locator('dd')).toHaveText(['Indisponible','Indisponible']);
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Débordement horizontal');
+      }
+      check(!errors.length, 'Erreur navigateur');
+      return { evidence: { role, width, initial, revised: offer, reloadStable: true, paid: null, balance: null } };
+    } catch { fail('Budget ou rechargement non conforme pour ' + role + ' à ' + width + ' px'); }
+    finally { await browser.close(); }
+  });
+}
+await step('budget_final', ['award'], async () => ({ evidence: await budget('fin de relecture', offer) }));
+const output = { sha: env.GITHUB_SHA, runId, projectId: state.project?.id, report };
 console.log('RECIPE_812_REPORT=' + JSON.stringify(output));
 if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY,
-  '\n### Constat final #812\n\n~~~json\n' + JSON.stringify(output, null, 2) + '\n~~~\n');
-if (report.some(r => r.status === 'FAIL' || r.status === 'BLOQUÉ')) process.exitCode = 1;
+  '\n### Relecture #812\n\n~~~json\n' + JSON.stringify(output, null, 2) + '\n~~~\n');
+if (report.some(r => r.status !== 'PASS')) process.exitCode = 1;

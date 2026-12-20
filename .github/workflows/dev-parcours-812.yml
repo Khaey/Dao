@@ -66,15 +66,15 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Vérifier la révision avant création du dossier
+      - name: Vérifier la révision avant relecture du dossier
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Relance refusée pour éviter un doublon de dossier"; exit 1; }
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Relance du même run refusée"; exit 1; }
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
-      - name: Exécuter le parcours sur le dossier dédié
+      - name: Relire le dossier dédié et vérifier le budget PC et mobile
         env:
           DAO_FIXTURE_TARGET: dev
           DAO_SUPABASE_URL: ${{ secrets.DAO_SUPABASE_URL }}
