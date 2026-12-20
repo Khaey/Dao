@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { DataTable, type DataColumn } from '../ui/data-table';
 import { StatCard, StatusBadge } from '../ui/layout';
 import { Card, SectionHeading } from '../ui';
-import { formatMillimes } from '../../lib/money';
+import { formatMillimes, paymentAmount } from '../../lib/money';
 import { WorkItemsError, workItemsApi } from '../work-items/workItemsApi';
 
 type Coverage = { totalItems: number; pricedItems: number; status: 'no_items' | 'complete' | 'partial' | 'unavailable' };
@@ -19,6 +19,9 @@ export type BudgetSnapshot = {
   projectId: string; nonContractual: true;
   planned: { available: false } | { available: true; approved: boolean; mode: string; referenceDate: string; coverage: { status: string; pricedLines: number; totalLines: number }; totals: { htMinMinor: number | null; htMaxMinor: number | null; ttcMinMinor: number | null; ttcMaxMinor: number | null } };
   awarded: { count: number; amountMillimes: string }; acceptedChanges: { acceptedCount: number; netMillimes: string; plusMillimes: string; minusMillimes: string };
+  // Montants explicites uniquement. L’échéancier précontractuel ne constate aucun versement.
+  paidMillimes?: string | number | null;
+  balanceMillimes?: string | number | null;
   revisedAwardedMillimes: string; situations: { byStatus: Record<string, number>; quantityOnly: true }; lots: BudgetLot[];
 };
 const COVERAGE: Record<Coverage['status'], { tone: 'success' | 'waiting' | 'problem' | 'neutral'; label: string }> = {
@@ -57,6 +60,13 @@ export default function ProjectBudget({ projectId }: { projectId: string }) {
         <StatCard label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : 'Aucun lot attribué'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : undefined} />
         <StatCard label="Modifications acceptées" value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : 'Aucune'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : undefined} tone={data.acceptedChanges.acceptedCount ? 'waiting' : 'neutral'} />
         <StatCard label="Attribué révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" tone="action" />
+      </div>
+      <div className="rounded-xl bg-sand p-3 text-sm text-ink" data-testid="budget-payments">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+          <div className="flex gap-2"><dt>Payé</dt><dd className="font-semibold">{paymentAmount(data.paidMillimes)}</dd></div>
+          <div className="flex gap-2"><dt>Solde</dt><dd className="font-semibold">{paymentAmount(data.balanceMillimes)}</dd></div>
+        </dl>
+        <p className="mt-1 text-xs text-ink/70">Une échéance autorisée ne confirme pas un paiement.</p>
       </div>
       <p className="text-xs text-ink/60" data-testid="budget-situations">Situations de travaux : quantités seulement, aucun montant. {Object.entries(data.situations.byStatus).length ? Object.entries(data.situations.byStatus).map(([k, n]) => `${n} ${k.replace(/_/g, ' ')}`).join(' · ') : 'Aucune situation.'}</p>
       <DataTable label="Budget par lot" rows={data.lots} columns={columns} rowKey={l => l.requestId} searchText={l => `${l.title ?? ''} ${l.awarded?.contractorName ?? ''}`} initialSort={{ columnId: 'lot', direction: 'asc' }} empty="Aucun lot sur ce chantier." />

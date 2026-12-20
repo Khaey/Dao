@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { formatMillimes, formatTndUnits } from '../../lib/money';
+import { formatMillimes, formatTndUnits, paymentAmount } from '../../lib/money';
 import { formatTnd } from '../../lib/contracts';
 
 // #612 — format unique des montants, sans navigateur : millimes affichés seulement s'il y en a.
@@ -24,4 +24,12 @@ test('formatTndUnits et formatTnd (contrats) suivent le même format', () => {
   expect(formatTndUnits('')).toBe('');
   expect(formatTnd(3_230_000)).toBe(nbsp('3 230 TND'));
   expect(formatTnd(null)).toBe(nbsp('0 TND'));
+});
+
+test('Budget #812 : zéro explicite, solde et montant absent restent distincts', () => {
+  for (const value of [0, '0']) expect(paymentAmount(value)).toBe(nbsp('0 TND'));
+  expect(paymentAmount('25000000')).toBe(nbsp('25 000 TND'));
+  for (const value of [null, undefined, '', ' ', 'abc', 0.1, NaN, Infinity, '9007199254740992']) {
+    expect(paymentAmount(value)).toBe('Indisponible');
+  }
 });
