@@ -313,7 +313,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
           </div>
         </section>
         <p className="text-xs text-[#6f675d]">Montants sans TVA : D.A.O. ne fait pas de calcul fiscal. Les prix et totaux ne s’affichent que lorsqu’ils sont vérifiés, sinon « — ».</p>
-        <section className="space-y-3 rounded-panel border border-deck-line bg-white p-4 min-[701px]:p-5" aria-label="Ajouter ou importer des ouvrages">
+        <section className="space-y-3 rounded-panel border border-deck-line bg-transparent p-3 min-[701px]:p-5" aria-label="Ajouter ou importer des ouvrages">
           <h3 className="text-base font-bold text-ink">Ajouter ou importer des ouvrages</h3>
           <div className="flex flex-wrap items-center gap-2"><ToolButton onClick={() => setView('metres')}><Ruler size={15} aria-hidden="true" />Métrés et budget</ToolButton></div>
       {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70"><label className="max-w-full min-w-0 text-xs font-semibold text-ink/70">Ajouter dans
