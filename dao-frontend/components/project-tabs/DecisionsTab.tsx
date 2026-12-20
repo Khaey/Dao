@@ -57,16 +57,23 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       action: <Link href={row.target === 'offers' ? '#direct-offers' : `/app/native-execution/${id}?section=${targetSection[row.target] ?? 'planning'}`} className="whitespace-nowrap text-sm font-bold text-teal hover:underline">{row.mine ? 'Traiter →' : 'Consulter →'}</Link>,
     })),
   ];
-  const mineCount = rows.filter(row => row.mine).length;
-  const waitingCount = rows.length - mineCount;
+  // Comme la pastille du menu, compter toute la file, même si la liste est limitée.
+  const mineCount = decisionRows.length + (tracked?.mineCount ?? 0);
+  const totalCount = decisionRows.length + (tracked?.total ?? 0);
+  const waitingCount = totalCount - mineCount;
   const oldest = (tracked?.items ?? []).reduce<number | null>((best, item) => { const days = daysSince(item.since); return days !== null && (best === null || days > best) ? days : best; }, null);
   const shown = rows.filter(row => filter === 'all' || (filter === 'mine' ? row.mine : !row.mine));
-  const pills: [typeof filter, string, number][] = [['all', 'Toutes', rows.length], ['mine', 'À traiter', mineCount], ['waiting', 'En attente', waitingCount]];
+  const pills: [typeof filter, string, number][] = [['all', 'Toutes', totalCount], ['mine', 'À traiter', mineCount], ['waiting', 'En attente', waitingCount]];
+  const emptyLabel = {
+    all: 'Aucune décision en cours.',
+    mine: 'Aucune décision n’attend votre réponse pour l’instant.',
+    waiting: 'Aucune réponse attendue de l’autre partie.',
+  };
+  const filterCount = filter === 'all' ? totalCount : filter === 'mine' ? mineCount : waitingCount;
   const tile = (icon: ReactNode, value: string, label: string, band: TileBand) => <SummaryTile icon={icon} value={value} label={label} band={band} testId="decision-tile-value" />;
   const decisionsPanel = <div className="space-y-3 lg:space-y-[14px]">
     {trackedDecisions.status === 'loading' && <p role="status" className="text-sm text-ink/65">Chargement des décisions du suivi…</p>}
     {trackedDecisions.status === 'error' && <Card className="p-5" data-testid="tracked-decisions-error"><p role="alert" className="text-sm text-ink">Les décisions du suivi sont indisponibles. Le nombre de décisions à traiter ne peut pas être confirmé.</p><button type="button" className={secondaryAction} onClick={trackedDecisions.reload}>Réessayer</button></Card>}
-    {trackedDecisions.status === 'ready' && tracked?.total === 0 && <p role="status" className="text-sm text-ink/65">Aucune décision de suivi (périmètre, métrés, conditions) en attente. Les actions du dossier restent listées plus bas.</p>}
     {trackedDecisions.status === 'ready' && <div className="grid grid-cols-2 gap-2.5 lg:gap-[14px]" data-testid="decision-tiles">
       {tile(<ClipboardCheck size={20} />, String(mineCount), 'à traiter par vous', 'orange')}
       {tile(<CalendarDays size={20} />, oldest === null ? '—' : `${oldest} j`, 'attente la plus ancienne', 'amber')}
@@ -75,7 +82,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       <div className="flex flex-wrap gap-2">{pills.map(([id2, label, count]) => <button key={id2} type="button" aria-pressed={filter === id2} onClick={() => setFilter(id2)} className={`rounded-chip border px-3 py-1.5 text-[12.5px] font-semibold ${filter === id2 ? 'border-vif bg-vif text-white' : 'border-deck-line bg-transparent text-ink'}`}>{label} <span className={filter === id2 ? 'text-white/90' : 'text-ink/60'}>{count}</span></button>)}</div>
       <div role="table" aria-label="Décisions" className="mt-3">
         <div role="row" className="hidden grid-cols-[1.1fr_2.3fr_1fr_.5fr_.9fr] gap-2.5 border-b border-deck-line px-2 py-3 text-[13px] font-medium text-ink/55 min-[761px]:grid"><span role="columnheader">Type</span><span role="columnheader">Objet</span><span role="columnheader">Qui répond</span><span role="columnheader">Depuis</span><span role="columnheader">Action</span></div>
-        {shown.length === 0 && <p className="py-6 text-center text-sm text-ink/60">Aucune décision n’attend votre réponse pour l’instant.</p>}
+        {shown.length === 0 && <p role="status" className="py-6 text-center text-sm text-ink/60">{filterCount > 0 ? 'Les décisions de ce filtre ne figurent pas dans la liste affichée.' : emptyLabel[filter]}</p>}
         {shown.map(row => <div role="row" key={row.key} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 border-b border-deck-line py-3.5 min-[761px]:grid min-[761px]:grid-cols-[1.1fr_2.3fr_1fr_.5fr_.9fr] min-[761px]:px-2">
           <span role="cell" className="basis-full min-[761px]:basis-auto"><span className="inline-block whitespace-nowrap rounded-pill border border-deck-line px-2.5 py-0.5 text-xs font-semibold text-ink/80">{row.type}</span></span>
           <span role="cell" className="basis-full text-sm font-bold text-ink min-[761px]:basis-auto">{row.subject}{row.amount && <span className="block text-xs font-normal text-ink/70">{row.amount}</span>}{row.detail && <span className="block text-xs font-normal text-ink/60">{row.detail}</span>}</span>
@@ -84,7 +91,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
           <span role="cell" className="ml-auto min-[761px]:ml-0">{row.mine ? row.action : <span className="inline-block rounded-pill bg-amber-100 px-[9px] py-[2px] text-xs font-bold text-amber-900">En attente</span>}</span>
         </div>)}
       </div>
-      {tracked?.truncated && <p className="mt-3 text-xs text-ink/60">Liste limitée aux plus anciennes décisions à traiter ; les compteurs restent exacts.</p>}
+      {tracked?.truncated && <p className="mt-3 text-xs text-ink/60">Seule une partie des décisions est affichée. Les compteurs incluent toute la file.</p>}
     </section>}
     <div id="direct-offers"><DirectOffersPanel projectId={id} onChanged={trackedDecisions.reload} /></div>
     {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications de périmètre, métrés d’exécution et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications de périmètre</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Métrés d’exécution</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link></div></Card>}
