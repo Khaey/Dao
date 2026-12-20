@@ -19,11 +19,22 @@ test("Décisions : le Client voit sa boîte, les tuiles et un tableau cohérent"
   // Le simple annonceur de navigation de Next porte aussi role="alert" : ne compter que les vraies alertes.
   await expect(client.locator('[role="alert"]:not(#__next-route-announcer__)')).toHaveCount(0);
   const panel = client.getByTestId("tracked-decisions");
-  if (await panel.count()) {
-    // Deux tuiles, filtres Toutes / À traiter / En attente et un tableau unique avec un lien par ligne.
-    await expect(panel.getByRole("button", { name: /Toutes/ })).toBeVisible();
-    if ((await panel.getByRole("row").count()) > 1)
-      await expect(panel.getByRole("link", { name: /Traiter|Consulter/ }).or(panel.getByText("En attente", { exact: true })).first()).toBeVisible();
+  await expect(panel).toBeVisible();
+  for (const [label, empty] of [
+    ["À traiter", "Aucune décision n’attend votre réponse pour l’instant."],
+    ["En attente", "Aucune réponse attendue de l’autre partie."],
+    ["Toutes", "Aucune décision en cours."],
+  ] as const) {
+    const button = panel.getByRole("button", { name: new RegExp("^" + label + " ") });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    if (await panel.getByRole("button", { name: label + " 0", exact: true }).count()) {
+      await expect(panel.getByRole("status")).toHaveText(empty);
+      await expect(panel.getByRole("cell")).toHaveCount(0);
+    }
+  }
+  if (await panel.getByRole("cell").count()) {
+    await expect(panel.getByRole("link").or(panel.getByRole("cell").getByRole("button")).or(panel.getByText("En attente", { exact: true })).first()).toBeVisible();
   }
   await expectNoHorizontalOverflow(client);
   await snap(client, "decisions-client");
