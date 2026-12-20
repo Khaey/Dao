@@ -75,7 +75,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
     {trackedDecisions.status === 'loading' && <p role="status" className="text-sm text-ink/65">Chargement des décisions du suivi…</p>}
     {trackedDecisions.status === 'error' && <Card className="p-5" data-testid="tracked-decisions-error"><p role="alert" className="text-sm text-ink">Les décisions du suivi sont indisponibles. Le nombre de décisions à traiter ne peut pas être confirmé.</p><button type="button" className={secondaryAction} onClick={trackedDecisions.reload}>Réessayer</button></Card>}
     {trackedDecisions.status === 'ready' && tracked?.total === 0 && filter === 'all' && <p role="status" className="text-sm text-ink/65">Aucune décision de suivi (périmètre, métrés, conditions) en attente. Les actions du dossier restent listées plus bas.</p>}
-    {trackedDecisions.status === 'ready' && <div className="grid grid-cols-2 gap-2.5 lg:gap-[14px]" data-testid="decision-tiles">
+    {trackedDecisions.status === 'ready' && <div className="grid grid-cols-2 gap-1.5 lg:gap-[14px]" data-testid="decision-tiles">
       {tile(<ClipboardCheck size={20} />, String(mineCount), 'à traiter par vous', 'orange')}
       {tile(<CalendarDays size={20} />, oldest === null ? '—' : `${oldest} j`, 'attente la plus ancienne', 'amber')}
     </div>}

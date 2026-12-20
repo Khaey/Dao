@@ -53,7 +53,7 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
   const tile = (icon: ReactNode, value: string, label: string, band: TileBand, testId = 'proof-tile-value') => <SummaryTile icon={icon} value={value} label={label} band={band} testId={testId} />;
   return (
     <div className="space-y-3 lg:space-y-[14px]">
-      <div className="grid grid-cols-2 gap-2.5 min-[701px]:grid-cols-4 lg:gap-[14px]" data-testid="proof-tiles">
+      <div className="grid grid-cols-4 gap-1.5 min-[701px]:grid-cols-4 lg:gap-[14px]" data-testid="proof-tiles">
         {tile(<Camera size={20} />, String(attached), plural(attached, 'justificatif joint', 'justificatifs joints'), 'orange')}
         {tile(<AlertTriangle size={20} />, String(declared), plural(declared, 'déclaré sans justificatif', 'déclarés sans justificatif'), 'amber')}
         {tile(<ClipboardCheck size={20} />, reserves === null ? '—' : String(reserves), plural(reserves ?? 0, 'réserve ouverte', 'réserves ouvertes'), 'ink')}

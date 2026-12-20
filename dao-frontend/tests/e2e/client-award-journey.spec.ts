@@ -126,6 +126,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await expect(steps.getByRole('listitem').filter({ hasText: 'Clôture' })).toContainText('Non clôturé');
   // Lots tab: the commercially awarded Artisan (from the active award) is shown, distinct from the optional team member.
   await openProjectTab(page, 'Travaux');
+  await page.getByText('Détail des lots : artisan retenu, offre, conditions, équipe').click();
   const lotRow = page.getByRole('region', { name: 'Tableau des lots' }).getByRole('row').filter({ hasText: lotTitle });
   await expect(lotRow.getByText('Artisan retenu', { exact: true })).toBeVisible();
   await expect(lotRow.getByText('Attribué', { exact: true })).toBeVisible();

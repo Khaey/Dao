@@ -29,7 +29,7 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
   const done = (rows ?? []).filter(row => (row.progress?.percent ?? 0) >= 100).length;
   const loading = publishedLike && rows === null;
   return <>
-    <div className="grid grid-cols-2 gap-2 min-[701px]:gap-[14px] min-[1001px]:grid-cols-4" data-testid="planning-tiles">
+    <div className="grid grid-cols-4 gap-1.5 min-[701px]:gap-[14px] min-[1001px]:grid-cols-4" data-testid="planning-tiles">
       <SummaryTile icon={<CalendarDays size={20} />} value={loading ? '…' : String(dated.length)} label={dated.length === 1 ? 'lot planifié' : 'lots planifiés'} />
       <SummaryTile icon={<AlertTriangle size={20} />} value={maxDelay === null ? '—' : maxDelay > 0 ? `+${maxDelay} j` : '0 j'} label="retard maximal" band="ink" />
       <SummaryTile icon={<Clock size={20} />} value={next ? dayMonth(next.bar!.start) : '—'} label="prochain démarrage" hint={next?.title} band="amber" />
