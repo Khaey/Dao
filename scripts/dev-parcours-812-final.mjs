@@ -212,6 +212,23 @@ async function budgetScreen(page, name) {
   await expect(panel.getByText('Attribué révisé', { exact: true }).first().locator('..')).toContainText(/25\s*000\s*TND/);
   await expect(panel.getByTestId('budget-payments').locator('dd')).toHaveText(['Indisponible','Indisponible']);
   if (name.startsWith('manager-')) await expect(page.getByRole('link', { name: 'Budget prévisionnel détaillé' })).toHaveCount(0);
+  // Le texte peut être exact tout en étant coupé en milieu de groupe à 390 px.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const readable = await tiles.locator('p').filter({ hasText: /TND/ }).evaluateAll(labels => {
+    const amounts = labels.filter(label => /^[-−]?\d[\d\s]*TND$/.test(label.textContent.trim()));
+    return amounts.length >= 3 && amounts.every(label => {
+      const node = label.firstChild;
+      if (!label.clientWidth || label.scrollWidth > label.clientWidth || node?.nodeType !== Node.TEXT_NODE) return false;
+      const range = document.createRange();
+      for (const token of node.data.matchAll(/\S+/g)) {
+        range.setStart(node, token.index);
+        range.setEnd(node, token.index + token[0].length);
+        if (range.getClientRects().length !== 1) return false;
+      }
+      return true;
+    });
+  });
+  check(readable, name + ' : groupe de chiffres ou devise coupé dans les tuiles');
   await capture(page, tiles, name + '-tuiles');
   await capture(page, panel, name + '-consolide');
   await capture(page, panel.getByTestId('budget-payments'), name + '-paiements');
