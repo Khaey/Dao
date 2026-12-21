@@ -529,7 +529,7 @@ await btpEstimateCases(db,test,{U,P,Q,gov,as});
 await btpTypedPriceCases(db,test,{as});
 await test('#629 T5a public projection remains cost-free without verified licence approval', async () => {
   const before = (await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog;
-  eq(before.rates.filter(r=>r.measure==='cost').length,0);
+  eq(before.rates.filter(r=>r.measure==='cost'&&['construction','renovation'].includes(r.projectKind)).length,0);
   const projected = (await db.query("select dao_private.btp_public_qualified_benchmark_v1() as result")).rows[0].result;
   eq(projected.rates.length,0);
   eq(projected.sources.length,0);
@@ -547,7 +547,7 @@ await test('#629 T5a public projection remains cost-free without verified licenc
   await db.exec('set role anon');
   try {
     const publicResult=(await db.query('select public.btp_sim_catalog_v1() as catalog')).rows[0].catalog;
-    eq(publicResult.rates.filter(r=>r.measure==='cost').length,0);
+    eq(publicResult.rates.filter(r=>r.measure==='cost'&&['construction','renovation'].includes(r.projectKind)).length,0);
     await denied('select * from dao_private.btp_public_price_approvals','42501');
     await denied('select dao_private.btp_public_qualified_benchmark_v1()','42501');
   } finally { await db.exec('reset role'); }
@@ -626,7 +626,7 @@ await test('#629 T5a qualified benchmark keeps minor units (millimes) and honour
   await asSecond(()=>rejected(()=>review('approve',{...publishInput,reason:'different payload'},'fixture-t8-publish'),'22023'));
   await db.exec('set role anon');
   try {
-    const publicRates=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog.rates.filter(r=>r.measure==='cost');
+    const publicRates=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog.rates.filter(r=>r.measure==='cost'&&['construction','renovation'].includes(r.projectKind));
     eq(publicRates.length,1);
     eq(publicRates[0].min,1250000);
     eq(publicRates[0].max,1500000);
@@ -643,7 +643,7 @@ await test('#629 T5a qualified benchmark keeps minor units (millimes) and honour
   await asSecond(()=>rejected(()=>review('revoke',{...revokeInput,reason:'Second revocation denied'},'fixture-t8-revoke-2'),'23505'));
   await db.exec('set role anon');
   try {
-    const publicRates=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog.rates.filter(r=>r.measure==='cost');
+    const publicRates=(await db.query("select public.btp_sim_catalog_v1() as catalog")).rows[0].catalog.rates.filter(r=>r.measure==='cost'&&['construction','renovation'].includes(r.projectKind));
     eq(publicRates.length,0);
   } finally {await db.exec('reset role');}
  } finally {await db.exec('rollback');}

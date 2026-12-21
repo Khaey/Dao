@@ -54,7 +54,13 @@ export function projectScaleLabel(code: unknown) {
  * bâtiment, etc.) : l'usage reste « non précisé » jusqu'à confirmation explicite du Client (accord #614).
  * Échelle : pièces isolées → petite intervention, logement entier ou construction → logement.
  */
-export function simulatorProfile(answers: { kind: 'construction' | 'renovation'; dwelling?: 'house' | 'apartment' | null; rooms?: readonly string[] }): ProjectProfile {
+export function simulatorProfile(answers: { kind: 'construction' | 'renovation' | 'building' | 'other'; dwelling?: 'house' | 'apartment' | null; rooms?: readonly string[]; use?: 'housing' | 'commercial' | 'office' | 'mixed' | null }): ProjectProfile {
+  if (answers.kind === 'building') {
+    // Le Client déclare lui-même l'usage du bâtiment : seul « mixte » reste non précisé.
+    const usageCode: ProjectUsage = ({ housing: 'housing_collective', commercial: 'retail', office: 'office' } as Record<string, ProjectUsage>)[answers.use ?? ''] ?? 'unspecified';
+    return { usageCode, scaleCode: 'building' };
+  }
+  if (answers.kind === 'other') return { usageCode: 'unspecified', scaleCode: 'small_works' };
   if (answers.kind === 'construction') return { usageCode: 'housing_individual', scaleCode: 'dwelling' };
   const usageCode: ProjectUsage = answers.dwelling === 'house' ? 'housing_individual' : 'unspecified';
   const rooms = answers.rooms ?? [];
