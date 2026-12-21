@@ -74,7 +74,26 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
       await expect(page.locator("#project-hero-title")).toContainText(label === "Travaux" ? "Ouvrages et quantités" : label);
     }
     if (label === "Décisions") await expect(page.getByText("à traiter par vous").first()).toBeVisible();
-    if (label === "Budget") await expect(page.getByTestId("budget-tiles")).toBeVisible();
+    if (label === "Budget") {
+      const tiles = page.getByTestId("budget-tiles");
+      await expect(tiles).toBeVisible();
+      await expect(page.getByTestId("budget-payments")).toBeVisible();
+      await expect(page.getByTestId("budget-situations")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      // Un document sans débordement peut encore afficher « TN » et « D » sur deux lignes.
+      const broken = await tiles.locator("p").evaluateAll(labels => labels.filter(label => {
+        if (!label.clientWidth) return false;
+        if (label.scrollWidth > label.clientWidth) return true;
+        const text = label.firstChild;
+        const index = text?.textContent?.indexOf("TND") ?? -1;
+        if (!text || text.nodeType !== Node.TEXT_NODE || index < 0) return false;
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + 3);
+        return range.getClientRects().length > 1;
+      }).map(label => label.textContent));
+      expect(broken, "Montants ou libellés de budget coupés").toEqual([]);
+    }
     if (label === "Preuves") await expect(page.getByText("Chargement des preuves…")).toHaveCount(0);
     if (desktop) await expect(entry).toHaveAttribute("aria-current", "page");
     // Le seul rôle alert toléré est l'annonceur de route de Next.js.
