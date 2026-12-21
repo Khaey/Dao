@@ -175,7 +175,7 @@ export async function claimSimulation(deps: {
     throw new SimulatorInputError('Les ouvrages de la simulation enregistrée ont évolué. Relancez la simulation pour confirmer son périmètre.');
   const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const governorateId = answers.governorate ? (await deps.governorates()).find(g => fold(g.name_fr) === fold(answers.governorate!))?.id ?? null : null;
-  let draft = await deps.assistant.analyze(actorId, { description: assistantDescription(answers, report), projectType: answers.kind, governorateId, simulationOrigin });
+  let draft = await deps.assistant.analyze(actorId, { description: assistantDescription(answers, report), projectType: answers.kind === 'renovation' ? 'renovation' : 'construction', governorateId, simulationOrigin });
   const wanted = new Set(selectedWorkIds(report));
   const known = new Set(report.lots.flatMap(l => l.works.map(w => w.id)));
   for (const item of draft.proposal.items as Array<{ id: string; kind: string; selected: boolean }>) {

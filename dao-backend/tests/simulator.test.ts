@@ -316,3 +316,60 @@ test('#629 T6: original work scope is fail-closed, while unchanged scope retains
     assistant: {} as any,
   }, 'client', { reference: 'SIM-261213-ABCDE' }), SimulatorInputError);
 });
+// ---- Simulateur à 4 types (21/12/2026) : bâtiment et autre construction ----
+const DEMO = 'valeur-factice-dao';
+let m = 0;
+const Q = (partial: Partial<SimRate>): SimRate => ({ code: `q${m++}`, measure: 'cost', projectKind: 'building', scope: 'housing', variant: 'confort', basis: 'm2', label: 'q', lotCodes: [], workCodes: [],
+  position: m, revision: 1, min: 0, max: 0, sourceCode: DEMO, sourceLocator: 'factice', verifiedAt: '2026-12-21', ...partial });
+const quickRates: SimRate[] = [
+  Q({ min: 1_100_000, max: 1_600_000 }),
+  Q({ variant: 'standard', min: 1_000_000, max: 1_450_000 }),
+  Q({ scope: 'basement', variant: 'park', min: 1_000_000, max: 1_400_000 }),
+  Q({ projectKind: 'other', scope: 'pool', variant: 'concrete', min: 1_800_000, max: 2_600_000 }),
+  Q({ projectKind: 'other', scope: 'fence_wall', variant: 'medium', basis: 'unit', min: 260_000, max: 420_000 }),
+  Q({ projectKind: 'other', scope: 'extension', variant: 'confort', min: 1_300_000, max: 1_800_000 }),
+  Q({ measure: 'duration', scope: 'housing', variant: 'all', basis: 'project', min: 540, max: 900, label: 'Construction d’un immeuble' }),
+];
+const quickCatalog = { ...catalog, rates: quickRates } as SimCatalog;
+
+test('simulator 4 types: a building is priced per m² with its basement, flagged as demo, with a study note', () => {
+  const answers = validateAnswers({ kind: 'building', use: 'housing', levels: 4, base: 'park', sizes: { total: 1000 }, tier: 'confort' });
+  const report = simulate(quickCatalog, answers);
+  assert.equal(report.cost.status, 'complete');
+  // 1000 m² × 1 100–1 600 TND + emprise 250 m² × 1 000–1 400 TND, en millimes
+  assert.equal(report.cost.totalMin, 1_000 * 1_100_000 + 250 * 1_000_000);
+  assert.equal(report.cost.totalMax, 1_000 * 1_600_000 + 250 * 1_400_000);
+  assert.equal(report.cost.demo, true);
+  assert.ok(report.cost.lines.every(line => line.demo));
+  assert.ok(report.cost.notes.some(note => /étude de maîtrise d’œuvre/.test(note)));
+  assert.equal(report.lots.length, 0);
+  assert.equal(report.schedule.status, 'available');
+  assert.ok(report.complexity.level >= 4);
+  assert.equal(report.title, 'Immeuble de logements');
+});
+
+test('simulator 4 types: other constructions use their own unit (m² de bassin, mètre linéaire, extension à 2 niveaux)', () => {
+  const fence = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'fence', fenceType: 'wall', fenceHeight: 'medium', sizes: { fence: 80 } }));
+  assert.equal(fence.cost.totalMin, 80 * 260_000);
+  assert.equal(fence.cost.totalMax, 80 * 420_000);
+  const pool = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'pool', poolType: 'concrete', sizes: { pool: 32 } }));
+  assert.equal(pool.cost.totalMin, 32 * 1_800_000);
+  const ext = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'extension', extLevels: 2, sizes: { extension: 25 }, tier: 'confort' }));
+  assert.equal(ext.cost.totalMin, 50 * 1_300_000);
+});
+
+test('simulator 4 types: without a verified value the price is unavailable, never invented', () => {
+  const none = simulate({ ...quickCatalog, rates: [] }, validateAnswers({ kind: 'building', use: 'office', levels: 3, base: 'none', sizes: { total: 800 } }));
+  assert.equal(none.cost.status, 'unavailable');
+  assert.equal(none.cost.totalMax, 0);
+  const hangar = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 400 } }));
+  assert.equal(hangar.cost.status, 'unavailable');
+});
+
+test('simulator 4 types: answers are strictly validated and ignore fields of other kinds', () => {
+  assert.throws(() => validateAnswers({ kind: 'building', use: 'castle' }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'building', levels: 99 }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'other', other: 'pool', sizes: { fence: 99999 } }), SimulatorInputError);
+  const a = validateAnswers({ kind: 'other', other: 'pool', poolType: 'shell', fenceType: 'wall', use: 'office' });
+  assert.equal(a.use, null); assert.equal(a.fenceType, null); assert.equal(a.poolType, 'shell');
+});
