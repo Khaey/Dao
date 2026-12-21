@@ -13,12 +13,17 @@ export async function btpSimulatorCases(db, test, { as }) {
 
   await test('simulator: imported barème is pending, cited and never served to the public', async () => {
     const list = await as('admin', () => admin('list'));
-    eq(list.rates.length, 24);
-    eq(list.rates.every(r => r.status === 'pending' && r.sourceLocator.length > 10 && r.min > 0 && r.max >= r.min), true);
+    const legacy = list.rates.filter(r => r.projectKind === 'construction' || r.projectKind === 'renovation');
+    eq(legacy.length, 24);
+    eq(legacy.every(r => r.status === 'pending' && r.sourceLocator.length > 10 && r.min > 0 && r.max >= r.min), true);
     eq(list.sources.filter(s => s.uri?.startsWith('https://')).length, 7);
     const pub = await asAnon(catalog);
-    eq(pub.rates.length, 0);
-    eq(pub.sources.length, 0);
+    // Seules les valeurs factices des types « bâtiment » et « autre construction » sont publiées (21/12/2026).
+    eq(pub.rates.filter(r => r.projectKind === 'construction' || r.projectKind === 'renovation').length, 0);
+    eq(pub.rates.every(r => r.sourceCode === 'valeur-factice-dao'), true);
+    eq(pub.rates.filter(r => r.measure === 'cost').length, 30);
+    eq(pub.rates.filter(r => r.measure === 'duration').length, 8);
+    eq(pub.sources.length, 1);
     rate = list.rates.find(r => r.code === 'cost.construction.house.confort');
     eq(rate.min, 1200000);
   });
@@ -41,18 +46,40 @@ export async function btpSimulatorCases(db, test, { as }) {
       rateId: rate.id, expectedRevision: 1, min: 1250000, max: 1550000,
       sourceId: source.id, sourceLocator: 'Nouvelle lecture du tableau',
     }), '22023'));
+    const legacyOnly = c => c.rates.filter(r => r.projectKind === 'construction' || r.projectKind === 'renovation');
     let pub = await asAnon(catalog);
-    eq(pub.rates.length, 0);
-    eq(pub.sources.length, 0);
+    eq(legacyOnly(pub).length, 0);
+    eq(pub.sources.filter(x => x.code !== 'valeur-factice-dao').length, 0);
     eq(JSON.stringify(pub).includes('created_by'), false);
     await as('admin', () => admin('retire', { rateId: rate.id, expectedRevision: 1, note: 'Ancien coût remplacé par le registre canonique' }));
     const duration = (await as('admin', () => admin('list'))).rates.find(r => r.code === 'duration.construction.structure');
     await as('admin', () => admin('verify', { rateId: duration.id, expectedRevision: 1, note: 'Règle de durée confirmée' }));
     pub = await asAnon(catalog);
-    eq(pub.rates.length, 1); eq(pub.rates[0].code, duration.code);
-    eq(pub.sources.length, 1); eq(pub.sources[0].code, 'tunisiapromo-construire-2026');
+    eq(legacyOnly(pub).length, 1); eq(legacyOnly(pub)[0].code, duration.code);
+    eq(pub.sources.filter(x => x.code !== 'valeur-factice-dao').length, 1);
+    eq(pub.sources.find(x => x.code !== 'valeur-factice-dao').code, 'tunisiapromo-construire-2026');
     const listed = (await as('admin', () => admin('list'))).rates.find(r => r.id === rate.id);
     eq(listed.events.map(e => e.type).join(','), 'imported,retired');
+  });
+
+  await test('simulator 4 types: demo values are replaced by a sourced revision, which must be verified again; house costs stay refused', async () => {
+    const list = await as('admin', () => admin('list'));
+    const demo = list.rates.find(r => r.code === 'cost.building.housing.confort.factice');
+    eq(demo.status, 'verified'); eq(demo.sourceCode, 'valeur-factice-dao');
+    const source = list.sources.find(s => s.code === 'protunisie-construction-2026');
+    const revised = await as('admin', () => admin('record', { rateId: demo.id, expectedRevision: 1, min: 1150000, max: 1650000, sourceId: source.id, sourceLocator: 'Tableau 3, immeubles R+3', note: 'Valeur sourcée' }));
+    eq(revised.rate.status, 'pending');
+    let pub = await asAnon(catalog);
+    eq(pub.rates.some(r => r.code === demo.code), false); // une révision non vérifiée n'est jamais servie
+    await as('admin', () => admin('verify', { rateId: demo.id, expectedRevision: 2 }));
+    pub = await asAnon(catalog);
+    const served = pub.rates.find(r => r.code === demo.code);
+    eq(served.sourceCode, 'protunisie-construction-2026'); eq(served.min, 1150000);
+    // un coût de maison ou de rénovation reste refusé par le rédacteur historique
+    await as('admin', () => rejects(() => admin('record', { measure: 'cost', projectKind: 'construction', scope: 'house', basis: 'm2', label: 'x', code: 'cost.construction.house.x', min: 1, max: 2, sourceId: source.id, sourceLocator: 'x x' }), '22023'));
+    // un nouveau coût « autre construction » s'enregistre à vérifier
+    const created = await as('admin', () => admin('record', { measure: 'cost', projectKind: 'other', scope: 'pool', variant: 'shell', basis: 'm2', label: 'Piscine coque, essai', code: 'cost.other.pool.shell.essai', min: 1, max: 2, sourceId: source.id, sourceLocator: 'Essai de test' }));
+    eq(created.rate.status, 'pending');
   });
 
   await test('simulator: reject needs a reason; history and sources are append-only; no delete', async () => {
