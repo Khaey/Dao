@@ -134,7 +134,7 @@ function Planning({ progress, update }: { progress: number; update: (value: numb
     <Card className="space-y-5">
       <SectionHeading title="Gros œuvre" description="Simulez l’avancement, puis retrouvez la mise à jour dans l’espace Client." />
       <label className="block font-semibold">Avancement · {draft} %
-        <input className="block h-11 w-full accent-teal" type="range" min={progress} max={100} value={draft} onChange={e => { setDraft(Number(e.target.value)); save(false); }}/>
+        <input className="block h-11 w-full accent-teal" type="range" min={0} max={100} value={draft} onChange={e => { setDraft(Math.max(progress, Number(e.target.value))); save(false); }}/>
       </label>
       <Button disabled={draft === progress} onClick={() => { update(draft); save(true); }}>Simuler la mise à jour</Button>
       <p role="status">{saved && 'Avancement mis à jour · ' + progress + ' %'}</p>

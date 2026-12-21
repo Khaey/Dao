@@ -6,6 +6,7 @@ test('villa de Sousse · trois rôles et deux sessions isolées', async ({ page,
   const other = await browser.newPage({ baseURL, viewport: page.viewportSize() });
   const button = (name: string) => page.getByRole('button', { name });
   const capture = async (label: string) => {
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await expect(page.getByText('Mode démonstration')).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(label + '.png'), fullPage: true });
@@ -49,6 +50,8 @@ test('villa de Sousse · trois rôles et deux sessions isolées', async ({ page,
   await page.getByRole('slider').press('End');
   await button('Simuler la mise à jour').click();
   await expect(page.getByText(/mis à jour · 100/)).toBeVisible();
+  await expect(page.getByRole('slider')).toHaveValue('100');
+  await expect(page.getByRole('slider')).toHaveAttribute('min', '0');
   await capture('gestionnaire');
   await button('Changer de rôle').click();
   await button('Client').click();
