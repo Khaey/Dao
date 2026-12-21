@@ -28,6 +28,8 @@ import { createNativeWorkSituationHandler, createNativeWorkSituationEventsHandle
 import { SiteWorkSituationService } from '../services/SiteWorkSituationService.js';
 import { SiteQuantityEvidenceService } from '../services/SiteQuantityEvidenceService.js';
 import { createSiteQuantityEvidenceHandler } from './siteQuantityEvidenceHandler.js';
+import { SiteProofsService } from '../services/SiteProofsService.js';
+import { createSiteProofsHandler } from './siteProofsHandler.js';
 import { createDocumentDossierHandler } from './documentDossierHandler.js';
 import { DocumentDossierService } from '../services/DocumentDossierService.js';
 import { createNativeExecutionActivityHandler } from './nativeExecutionActivityHandler.js';
@@ -332,6 +334,12 @@ export function createNativeWorkSituationEventsApi(request: Request) {
 export function createSiteQuantityEvidenceApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
   return createSiteQuantityEvidenceHandler(new SiteQuantityEvidenceService(db), resolveActor);
+}
+
+/** #619 C4/S3 : galerie des preuves et niveaux de preuve (lecture seule). */
+export function createSiteProofsApi(request: Request) {
+  const { db, resolveActor } = requestScope(request);
+  return createSiteProofsHandler(new SiteProofsService(db), resolveActor);
 }
 
 /** Document dossier V2 (#456): families, revisions, lot sharing and non-legal technical reviews. */
