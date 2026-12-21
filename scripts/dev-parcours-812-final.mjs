@@ -207,6 +207,8 @@ async function budgetScreen(page, name) {
   const tiles = page.getByTestId('budget-tiles');
   await expect(tiles).toContainText(/100\s*000\s*TND/, { timeout: 20000 });
   await expect(panel.getByTestId('budget-payments')).toBeVisible({ timeout: 20000 });
+  await expect(tiles.getByTestId('budget-awarded')).toHaveText(/25\s*000\s*TND/);
+  await expect(tiles.getByTestId('budget-gap')).toHaveText(/[-−]5\s*000\s*TND/);
   await expect(panel.getByText('Attribué révisé', { exact: true }).first().locator('..')).toContainText(/25\s*000\s*TND/);
   await expect(panel.getByTestId('budget-payments').locator('dd')).toHaveText(['Indisponible','Indisponible']);
   if (name.startsWith('manager-')) await expect(page.getByRole('link', { name: 'Budget prévisionnel détaillé' })).toHaveCount(0);

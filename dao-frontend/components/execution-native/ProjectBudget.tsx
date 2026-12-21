@@ -2,7 +2,7 @@
 
 // #619 C6 — Budget consolidé : prévu (estimation privée), attribué, modifications nettes acceptées, situations.
 // Cartes pour la synthèse, tableau pour la gestion par lot. Informatif : aucune facture, dette ni paiement.
-// Accessible avant attribution. Composant autonome : branché dans l'entrée Budget par le fil Navigation.
+// Une seule lecture du budget alimente les tuiles, le détail par lot et le consolidé.
 import { useEffect, useMemo, useState } from 'react';
 import { DataTable, type DataColumn } from '../ui/data-table';
 import { StatCard, StatusBadge } from '../ui/layout';
@@ -29,16 +29,25 @@ const COVERAGE: Record<Coverage['status'], { tone: 'success' | 'waiting' | 'prob
 };
 const signed = (m: string) => `${BigInt(m) < BigInt(0) ? '−' : BigInt(m) > BigInt(0) ? '+' : ''}${formatMillimes(String(BigInt(m) < BigInt(0) ? -BigInt(m) : m)) || '0 TND'}`;
 
-export default function ProjectBudget({ projectId }: { projectId: string }) {
-  const [data, setData] = useState<BudgetSnapshot | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
+type BudgetRead = { state: 'loading' | 'forbidden' | 'error'; data: null } | { state: 'ready'; data: BudgetSnapshot };
+const loading: BudgetRead = { state: 'loading', data: null };
+
+export function useProjectBudget(projectId: string | null): BudgetRead {
+  const [result, setResult] = useState<{ id: string; read: BudgetRead } | null>(null);
   useEffect(() => {
+    if (!projectId) { setResult(null); return; }
     let live = true;
+    const publish = (read: BudgetRead) => { if (live) setResult({ id: projectId, read }); };
     workItemsApi<BudgetSnapshot>(`/api/projects/budget?project_id=${encodeURIComponent(projectId)}`)
-      .then(d => { if (live) { setData(d); setState('ready'); } })
-      .catch(e => { if (live) setState(e instanceof WorkItemsError && (e.status === 403 || e.status === 401) ? 'forbidden' : 'error'); });
+      .then(data => publish(data?.projectId === projectId ? { state: 'ready', data } : { state: 'error', data: null }))
+      .catch(e => publish({ state: e instanceof WorkItemsError && (e.status === 403 || e.status === 401) ? 'forbidden' : 'error', data: null }));
     return () => { live = false; };
   }, [projectId]);
+  return projectId && result?.id === projectId ? result.read : loading;
+}
+
+export default function ProjectBudget({ read }: { read: BudgetRead }) {
+  const { state, data } = read;
   const columns = useMemo<DataColumn<BudgetLot>[]>(() => [
     { id: 'lot', header: 'Lot', cell: l => <span className="font-semibold text-ink">{l.title ?? 'Lot'}</span>, sortValue: l => l.title ?? '' },
     { id: 'coverage', header: 'Estimation', cell: l => <StatusBadge tone={COVERAGE[l.coverage.status].tone}>{COVERAGE[l.coverage.status].label}{l.coverage.totalItems ? ` · ${l.coverage.pricedItems}/${l.coverage.totalItems}` : ''}</StatusBadge>, sortValue: l => l.coverage.totalItems ? l.coverage.pricedItems / l.coverage.totalItems : -1 },
