@@ -202,14 +202,33 @@ async function capture(page, panel, name) {
   });
   captures.push(file);
 }
-async function budgetScreen(page, name) {
+async function budgetScreen(page, name, trace) {
+  trace.stage = 'chargement du budget';
   const panel = page.getByTestId('project-budget');
   const tiles = page.getByTestId('budget-tiles');
   await expect(tiles).toContainText(/100\s*000\s*TND/, { timeout: 20000 });
   await expect(panel.getByTestId('budget-payments')).toBeVisible({ timeout: 20000 });
-  await expect(tiles.getByTestId('budget-awarded')).toHaveText(/25\s*000\s*TND/);
-  await expect(tiles.getByTestId('budget-gap')).toHaveText(/[-−]5\s*000\s*TND/);
+  trace.stage = 'montants des tuiles';
+  const awarded = /^25\s*000\s*TND$/;
+  const gap = /^[-−]\s*5\s*000\s*TND$/;
+  await expect(tiles.getByTestId('budget-awarded')).toHaveText(awarded);
+  await expect(tiles.getByTestId('budget-gap')).toHaveText(gap);
+  // Relire la ligne du lot, indépendamment des deux tuiles et du panneau consolidé.
+  trace.stage = 'budget et écart du lot';
+  const grids = page.getByRole('grid', { name: 'Budget par lot', exact: true });
+  await expect(grids).toHaveCount(2);
+  const lot = grids.first().locator('tbody tr[data-row-index]');
+  await expect(lot).toHaveCount(1);
+  await expect(lot.locator('td').nth(1)).toHaveText(/^30\s*000\s*TND$/);
+  await expect(lot.locator('td').nth(2)).toHaveText(awarded);
+  await expect(lot.locator('td').nth(3)).toHaveText(gap);
+  trace.stage = 'attribué initial et révisé du consolidé';
+  const detail = panel.locator('tbody tr[data-row-index]');
+  await expect(detail).toHaveCount(1);
+  await expect(detail.locator('td').nth(2)).toHaveText(awarded);
+  await expect(detail.locator('td').nth(4)).toHaveText(awarded);
   await expect(panel.getByText('Attribué révisé', { exact: true }).first().locator('..')).toContainText(/25\s*000\s*TND/);
+  trace.stage = 'soldes et actions';
   await expect(panel.getByTestId('budget-payments').locator('dd')).toHaveText(['Indisponible','Indisponible']);
   if (name.startsWith('manager-')) await expect(page.getByRole('link', { name: 'Budget prévisionnel détaillé' })).toHaveCount(0);
   await capture(page, tiles, name + '-tuiles');
@@ -305,7 +324,7 @@ for (const role of ['client','manager','artisan']) {
           check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Débordement horizontal');
         }
         check(!errors.length, 'Erreur navigateur');
-        const amounts = screen === 'budget' ? { initial, revised: offer, paid: null, balance: null } : {};
+        const amounts = screen === 'budget' ? { initial, lotBudget, awarded: offer, gap: offer - lotBudget, revised: offer, paid: null, balance: null } : {};
         return { evidence: { role, screen, width, height, reloadStable: true, ...amounts, trace } };
       } catch (e) {
         const reason = e.code === 'ASSERT' || e.code === 'BLOCKED' ? e.message : 'contrôle navigateur non satisfait';
