@@ -46,6 +46,7 @@ export default function Home() {
               <Link href="/simulateur" className={`inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-xl bg-teal px-6 py-3 text-sm font-semibold text-white hover:bg-tealdark ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-1.5 sm:ml-3">→</span></Link>
               <Link href="/auth/register" className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-semibold underline decoration-ink/30 underline-offset-4 hover:decoration-ink sm:min-h-12 sm:border sm:border-ink/25 sm:px-6 sm:py-3 sm:no-underline sm:hover:border-ink ${focus}`}>Je suis professionnel</Link>
             </div>
+            <Link href="/demo" className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-bold text-teal underline underline-offset-4 hover:text-tealdark ${focus}`}>Découvrir la démo <span aria-hidden="true">→</span></Link>
             <p className="mt-2 hidden items-center gap-2 text-xs text-ink/60 sm:mt-4 sm:flex"><span aria-hidden="true" className="font-bold text-teal">✓</span>Simulation sans compte · Sans engagement</p>
           </div>
           <div className="order-first lg:order-last"><HeroStages /></div>

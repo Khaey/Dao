@@ -16,6 +16,10 @@ const greetings: Record<AssistantContext, string> = {
 
 /** Floating help assistant, present on every page. Static public FAQ only: no account data, no network call. */
 export default function AssistantWidget() {
+  return usePathname() === '/demo' ? null : <PublicHelp />;
+}
+
+function PublicHelp() {
   const pathname = usePathname() ?? '/';
   const context = contextOf(pathname);
   const [open, setOpen] = useState(false);
