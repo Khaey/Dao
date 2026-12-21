@@ -265,6 +265,10 @@ async function qualityScreen(page, name, trace) {
   trace.stage = 'ouverture du lot';
   await page.getByRole('button', { name: 'Détails / options', exact: true }).click({ timeout: 25000 });
   const panel = page.getByRole('heading', { name: 'Contrôles techniques et réserves (facultatif)' }).locator('xpath=../..');
+  trace.stage = 'chargement des contrôles';
+  await expect(panel).toBeVisible({ timeout: 20000 });
+  await expect(panel.getByText('Chargement…', { exact: true })).toHaveCount(0, { timeout: 20000 });
+  check(await panel.getByRole('alert').count() === 0, 'Contrôles techniques indisponibles');
   const inspection = panel.locator('li').filter({ hasText: 'Réception technique finale simulée #812' });
   const reserve = panel.locator('li').filter({ hasText: 'Réserve finale simulée #812' });
   trace.stage = 'lecture du constat';
@@ -332,7 +336,7 @@ for (const role of ['client','manager','artisan']) {
               await verify(page, label + '-' + phase, trace);
               break;
             } catch (e) {
-              const temporary = trace.http.slice(start).some(x => /^(planning|inspections|reserves)=(429|502|503|504)$/.test(x));
+              const temporary = trace.http.slice(start).some(x => /^planning=(429|502|503|504)$/.test(x));
               if (attempt || !temporary || errors.length || e.code || trace.stage === 'captures du contrôle') throw e;
               trace.retries++;
               await pause(65000);
