@@ -39,7 +39,7 @@ test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail
   const posts: any[] = [];
   await mockApi(page, posts);
   await page.goto('/simulateur');
-  await expect(page.getByRole('heading', { level: 1, name: 'Quel est votre projet ?' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Que voulez-vous faire ?' })).toBeVisible();
   await expect(page.locator('img[src="/simulateur/construire.webp"]')).toBeVisible();
   await page.getByRole('button', { name: /Construire ma maison/ }).click();
   await page.getByRole('button', { name: /Villa avec étage/ }).click();
@@ -147,4 +147,66 @@ test('simulateur : lien du rapport e-mail garde la référence pour la reprise',
   expect(pending.reference).toBe('SIM-261209-AB12C');
   await page.goto('/simulateur/reprendre?ref=../../x');
   await expect(page.getByRole('heading', { name: 'Lien incomplet' })).toBeVisible();
+});
+
+// Quatre types de projet (21/12/2026) : bâtiment et autre construction, valeurs FACTICES identifiées.
+const demoRate = (p: Record<string, unknown>) => rate({ sourceCode: 'valeur-factice-dao', sourceLocator: 'factice', ...p });
+const demoCatalog = {
+  ...catalog,
+  rates: [
+    demoRate({ projectKind: 'building', scope: 'housing', variant: 'confort', min: 1_100_000, max: 1_600_000, label: 'Immeuble de logements — confort' }),
+    demoRate({ projectKind: 'building', scope: 'basement', variant: 'park', min: 1_000_000, max: 1_400_000, label: 'Parking en sous-sol' }),
+    demoRate({ projectKind: 'other', scope: 'fence_wall', variant: 'medium', basis: 'unit', min: 260_000, max: 420_000, label: 'Mur de clôture enduit de 2 m' }),
+    demoRate({ measure: 'duration', projectKind: 'building', scope: 'housing', basis: 'project', min: 540, max: 900, label: 'Construction d’un immeuble' }),
+  ],
+  sources: [...catalog.sources, { code: 'valeur-factice-dao', title: 'Valeur factice', publisher: 'D.A.O.', kind: 'dao_rule', uri: null, publishedOn: null, accessedOn: '2026-12-21' }],
+};
+
+test('simulateur : l’écran 1 propose 4 cartes photo et chaque parcours se termine par un prix', async ({ page }) => {
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: demoCatalog } }));
+  await page.goto('/simulateur');
+  for (const name of [/Construire ma maison/, /Rénover mon logement/, /Construire un bâtiment/, /Autre construction/]) await expect(page.getByRole('button', { name })).toBeVisible();
+  await page.getByRole('button', { name: /Construire un bâtiment/ }).click();
+  await page.getByRole('button', { name: /Logements/ }).click();
+  await page.getByRole('button', { name: /4 niveaux/ }).click();
+  await page.getByRole('button', { name: '1500 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Parking en sous-sol/ }).click();
+  await page.getByRole('button', { name: /^Tunis/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Immeuble de logements à Tunis' })).toBeVisible({ timeout: 10_000 });
+  const panel = page.getByRole('tabpanel');
+  // 1 500 m² × 1 100–1 600 + emprise 375 m² × 1 000–1 400
+  await expect(panel.getByText('2 025 000 TND à 2 925 000 TND').first()).toBeVisible();
+  await expect(panel.getByText(/Valeurs factices de démonstration/)).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Lots et travaux' })).toHaveCount(0);
+  await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
+});
+
+test('simulateur : clôture chiffrée au mètre linéaire', async ({ page }) => {
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: demoCatalog } }));
+  await page.goto('/simulateur');
+  await page.getByRole('button', { name: /Autre construction/ }).click();
+  await page.getByRole('button', { name: /Clôture ou mur/ }).click();
+  await page.getByRole('button', { name: /Mur en parpaings/ }).click();
+  await page.getByRole('button', { name: /^2 m/ }).click();
+  await page.getByRole('button', { name: '80 m' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('tabpanel').getByText('21 000 TND à 33 500 TND').first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('simulateur : piscine sans prix vérifié : estimation indisponible, jamais un montant inventé', async ({ page }) => {
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } }));
+  await page.goto('/simulateur');
+  await page.getByRole('button', { name: /Autre construction/ }).click();
+  await page.getByRole('button', { name: /Piscine/ }).click();
+  await page.getByRole('button', { name: /^Béton/ }).click();
+  await page.getByRole('button', { name: '32 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('tabpanel').getByText('Estimation indisponible pour l’instant')).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('body')).not.toContainText(/\d TND/);
 });
