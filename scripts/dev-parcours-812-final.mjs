@@ -185,7 +185,61 @@ for (const [user, role] of [[client(),'client'], [artisan(),'contractor'], [mana
   });
 }
 const { chromium, expect } = require('@playwright/test');
-for (const role of ['client','manager']) {
+const captures = [];
+async function capture(page, panel, name) {
+  // Capturer uniquement les panneaux du dossier synthétique, jamais la session ni la navigation.
+  await page.evaluate(() => document.fonts.ready);
+  await panel.scrollIntoViewIfNeeded();
+  const content = await panel.innerText();
+  need(!content.includes('@') && !Object.entries(env).some(([k,v]) => /^(DAO_RECETTE_|DAO_SUPABASE_)/.test(k) && v?.length >= 4 && content.includes(v)),
+    'Capture refusée : contenu à vérifier');
+  const file = name + '.png';
+  await panel.screenshot({
+    path: resolve('proofs-812', file), animations: 'disabled', timeout: 15000,
+    mask: [panel.locator('img, input, textarea, [data-private]'), panel.locator('[data-testid="budget-situations"] ~ *')],
+    maskColor: '#f5f0e7',
+  });
+  captures.push(file);
+}
+async function budgetScreen(page, name) {
+  const panel = page.getByTestId('project-budget');
+  const tiles = page.getByTestId('budget-tiles');
+  await expect(tiles).toContainText(/100\s*000\s*TND/, { timeout: 20000 });
+  await expect(panel.getByTestId('budget-payments')).toBeVisible({ timeout: 20000 });
+  await expect(panel.getByText('Attribué révisé', { exact: true }).first().locator('..')).toContainText(/25\s*000\s*TND/);
+  await expect(panel.getByTestId('budget-payments').locator('dd')).toHaveText(['Indisponible','Indisponible']);
+  if (name.startsWith('manager-')) await expect(page.getByRole('link', { name: 'Budget prévisionnel détaillé' })).toHaveCount(0);
+  await capture(page, tiles, name + '-tuiles');
+  await capture(page, panel, name + '-consolide');
+  await capture(page, panel.getByTestId('budget-payments'), name + '-paiements');
+}
+async function estimateScreen(page, name) {
+  const panel = page.getByTestId('estimate-result');
+  await expect(panel).toContainText('Plans architecturaux', { timeout: 25000 });
+  await expect(panel).toContainText('0 ligne chiffrée sur 1');
+  await expect(panel).toContainText('Aucun tarif sourcé et vérifié');
+  await expect(panel).toContainText('Aucun montant ne peut être annoncé.');
+  await expect(panel.locator('dd')).toHaveCount(0);
+  await capture(page, panel, name);
+}
+async function qualityScreen(page, name) {
+  await page.getByRole('button', { name: 'Détails / options', exact: true }).click({ timeout: 25000 });
+  const panel = page.getByRole('heading', { name: 'Contrôles techniques et réserves (facultatif)' }).locator('xpath=../..');
+  const inspection = panel.locator('li').filter({ hasText: 'Réception technique finale simulée #812' });
+  const reserve = panel.locator('li').filter({ hasText: 'Réserve finale simulée #812' });
+  await expect(inspection).toContainText('Contrôle technique terminé', { timeout: 20000 });
+  await expect(reserve).toContainText('Levée confirmée', { timeout: 20000 });
+  await expect(panel).toContainText('ni une réception juridique');
+  await capture(page, panel.locator('div').first(), name + '-portee');
+  await capture(page, inspection, name + '-constat');
+  await capture(page, reserve, name + '-reserve');
+}
+const screens = {
+  budget: ['/app/projects/' + fixtureId + '?tab=budget', budgetScreen],
+  estimation: ['/app/projects/' + fixtureId + '/estimate', estimateScreen],
+  technique: ['/app/native-execution/' + fixtureId + '?section=planning', qualityScreen],
+};
+for (const role of ['client','manager','artisan']) {
   await step('login_ui_' + role, ['project',role], async () => {
     const browser = await chromium.launch();
     try {
@@ -196,32 +250,45 @@ for (const role of ['client','manager']) {
       await page.getByPlaceholder('Mot de passe').press('Enter');
       await page.waitForURL('**/app**');
       return { session: await page.context().storageState() };
-    } finally { await browser.close(); }
-  });
-  for (const width of [1440,390]) await step('budget_' + role + '_' + width, ['login_ui_' + role], async () => {
-    const browser = await chromium.launch();
-    try {
-      const page = await browser.newPage({ viewport: { width, height: 900 }, storageState: state['login_ui_' + role].session });
-      const errors = [];
-      page.on('pageerror', () => errors.push('pageerror'));
-      const panel = page.getByTestId('project-budget');
-      for (const reload of [false,true]) {
-        if (reload) await page.reload();
-        else await page.goto('https://dao-dev.logiclab.fr/app/projects/' + project() + '?tab=budget');
-        await expect(page.getByTestId('budget-tiles')).toContainText(/100\s*000\s*TND/, { timeout: 20000 });
-        await expect(panel.getByTestId('budget-payments')).toBeVisible({ timeout: 20000 });
-        await expect(panel.getByText('Attribué révisé', { exact: true }).first().locator('..')).toContainText(/25\s*000\s*TND/);
-        await expect(panel.getByTestId('budget-payments').locator('dd')).toHaveText(['Indisponible','Indisponible']);
-        check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Débordement horizontal');
-      }
-      check(!errors.length, 'Erreur navigateur');
-      return { evidence: { role, width, initial, revised: offer, reloadStable: true, paid: null, balance: null } };
-    } catch { fail('Budget ou rechargement non conforme pour ' + role + ' à ' + width + ' px'); }
+    } catch { fail('Connexion navigateur indisponible pour ' + role); }
     finally { await browser.close(); }
   });
+  const targets = role === 'client' ? Object.keys(screens) : role === 'manager' ? ['budget','technique'] : ['technique'];
+  for (const screen of targets) for (const width of [1440,390]) {
+    const height = width === 390 ? 844 : 900;
+    const label = [role, screen, width + 'x' + height].join('-');
+    await step(label, ['login_ui_' + role], async () => {
+      const browser = await chromium.launch();
+      const [path, verify] = screens[screen];
+      let phase = 'ouverture';
+      try {
+        const page = await browser.newPage({ viewport: { width, height }, storageState: state['login_ui_' + role].session });
+        const errors = [];
+        page.on('pageerror', () => errors.push('pageerror'));
+        for (const reload of [false,true]) {
+          phase = reload ? 'apres-rechargement' : 'avant-rechargement';
+          if (reload) await page.reload();
+          else await page.goto('https://dao-dev.logiclab.fr' + path);
+          await verify(page, label + '-' + phase);
+          check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Débordement horizontal');
+        }
+        check(!errors.length, 'Erreur navigateur');
+        const amounts = screen === 'budget' ? { initial, revised: offer, paid: null, balance: null } : {};
+        return { evidence: { role, screen, width, height, reloadStable: true, ...amounts } };
+      } catch (e) {
+        const reason = e.code === 'ASSERT' || e.code === 'BLOCKED' ? e.message : 'contrôle navigateur non satisfait';
+        fail(label + ' ' + phase + ' — ' + reason);
+      } finally { await browser.close(); }
+    });
+  }
 }
 await step('budget_final', ['award'], async () => ({ evidence: await budget('fin de relecture', offer) }));
-const output = { sha: env.GITHUB_SHA, runId, projectId: state.project?.id, report };
+await step('captures', [], async () => {
+  // 2 budgets × 3 zones + 1 estimation + 3 rôles × 3 zones techniques, deux largeurs et deux lectures.
+  check(new Set(captures).size === 64, 'Captures incomplètes');
+  return { evidence: { count: captures.length } };
+});
+const output = { sha: env.GITHUB_SHA, runId, projectId: state.project?.id, report, captures };
 console.log('RECIPE_812_REPORT=' + JSON.stringify(output));
 if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY,
   '\n### Relecture #812\n\n~~~json\n' + JSON.stringify(output, null, 2) + '\n~~~\n');

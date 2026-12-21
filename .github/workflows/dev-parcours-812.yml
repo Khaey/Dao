@@ -96,3 +96,11 @@ jobs:
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
           echo "POST_RECIPE_SHA_VERIFIED=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Conserver uniquement les panneaux de recette anonymisés
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dao-812-panneaux-${{ github.sha }}
+          path: proofs-812/*.png
+          if-no-files-found: error
+          retention-days: 14
