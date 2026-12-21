@@ -28,23 +28,48 @@ export default function Dashboard() {
   const clientIds = useMemo(() => contractor ? [] : rows.filter(row => ['open', 'published', 'closed'].includes(row.projectStatus)).map(row => row.id), [rows, contractor]);
   const offerSignals = useClientOffers(clientIds, lots, !loading && !contractor);
   const agreements = useClientAgreements(clientIds, !loading && !contractor);
-  useEffect(() => { void (async () => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
     const supabase = supabaseBrowser();
-    const [{ data: user }, projects, versions, requests] = await Promise.all([
-      supabase.auth.getUser(),
-      supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage').order('created_at', { ascending: false }),
-      supabase.from('project_versions').select('project_id,title,status,version_no').order('version_no', { ascending: false }),
-      supabase.from('project_requests').select('id,project_id').neq('status', 'withdrawn'),
-    ]);
-    let contractorMode=false;let profileName:string|null=null;if (user.user) { const [{ data: roles }, { data: profile }] = await Promise.all([supabase.from('user_roles').select('role').eq('user_id', user.user.id),supabase.from('profiles').select('display_name,last_workspace').eq('user_id',user.user.id).maybeSingle()]); const hasContractor=Boolean(roles?.some(row=>row.role==='contractor')); const hasClient=Boolean(roles?.some(row=>row.role==='client')); contractorMode=hasContractor&&(!hasClient||profile?.last_workspace==='contractor');profileName=profile?.display_name??null;setContractor(contractorMode); }
-    setName(profileName ?? user.user?.user_metadata?.display_name ?? user.user?.email?.split('@')[0] ?? '');
-    const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version);
-    const lotCounts = new Map<string, number>(); for (const request of requests.data ?? []) lotCounts.set(request.project_id, (lotCounts.get(request.project_id) ?? 0) + 1);
-    setLots((requests.data ?? []) as { id: string; project_id: string }[]);
-    setRows((projects.data ?? []).filter(project=>{if(!user.user)return false;return contractorMode?(project.client_id!==user.user.id||(project.project_origin==='contractor_existing_client'&&project.initiator_id===user.user.id)):project.client_id===user.user.id}).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title, lots: lotCounts.get(project.id) ?? 0 }; }));
-    setLoading(false);
-  })(); }, []);
-  if (loading) return <div className="space-y-6" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-10 w-64 animate-pulse rounded-xl bg-black/5" /><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((key) => <div key={key} className="h-28 animate-pulse rounded-2xl bg-black/5" />)}</div><div className="h-36 animate-pulse rounded-2xl bg-black/5" /></div>;
+    async function load() {
+      const projectData = Promise.all([
+        supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage').order('created_at', { ascending: false }).abortSignal(controller.signal),
+        supabase.from('project_versions').select('project_id,title,status,version_no').order('version_no', { ascending: false }).abortSignal(controller.signal),
+      ]);
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (!active) return;
+      if (error || !user) throw new Error('Session indisponible');
+      const [roles, profile] = await Promise.all([
+        supabase.from('user_roles').select('role').eq('user_id', user.id).abortSignal(controller.signal),
+        supabase.from('profiles').select('display_name,last_workspace').eq('user_id', user.id).abortSignal(controller.signal).maybeSingle(),
+      ]);
+      if (!active) return;
+      if (roles.error || profile.error) throw new Error('Espace indisponible');
+      const hasRole = (role: string) => roles.data.some(row => row.role === role);
+      const contractorMode = hasRole('contractor') && (!hasRole('client') || profile.data?.last_workspace === 'contractor');
+      setContractor(contractorMode);
+      setName(profile.data?.display_name ?? user.user_metadata?.display_name ?? user.email?.split('@')[0] ?? '');
+
+      const [[projects, versions], requests] = await Promise.all([
+        projectData,
+        contractorMode ? null : supabase.from('project_requests').select('id,project_id').neq('status', 'withdrawn').abortSignal(controller.signal),
+      ]);
+      if (!active) return;
+      if (projects.error || versions.error || requests?.error) throw new Error('Chantiers indisponibles');
+      const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version);
+      const lotCounts = new Map<string, number>(); for (const request of requests?.data ?? []) lotCounts.set(request.project_id, (lotCounts.get(request.project_id) ?? 0) + 1);
+      setLots((requests?.data ?? []) as { id: string; project_id: string }[]);
+      setRows((projects.data ?? []).filter(project=>{return contractorMode?(project.client_id!==user.id||(project.project_origin==='contractor_existing_client'&&project.initiator_id===user.id)):project.client_id===user.id}).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title, lots: lotCounts.get(project.id) ?? 0 }; }));
+      setLoading(false);
+    }
+    void load().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; controller.abort(); };
+  }, []);
+  const retry = <div role="alert">Chargement impossible. <button type="button" className="min-h-11 font-bold text-teal underline" onClick={() => window.location.reload()}>Réessayer</button></div>;
+  if (failed && !contractor) return retry;
+  if (loading && !contractor) return <div className="space-y-6" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-10 w-64 animate-pulse rounded-xl bg-black/5" /><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((key) => <div key={key} className="h-28 animate-pulse rounded-2xl bg-black/5" />)}</div><div className="h-36 animate-pulse rounded-2xl bg-black/5" /></div>;
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (contractor) return <section className="space-y-8">
@@ -61,7 +86,7 @@ export default function Dashboard() {
         <div><h2 className="text-xl font-bold text-ink">Mes chantiers clients</h2><p className="mt-1 text-sm text-black/55">Vos chantiers confirmés et ceux dont le client reste à confirmer.</p></div>
         <Link href="/app/projects/new" className={primaryAction}><Plus aria-hidden="true" size={17} />Ajouter un chantier client</Link>
       </div>
-      {rows.length === 0 ? <p className="mt-5 rounded-xl bg-sand/70 p-4 text-sm text-black/55">Aucun chantier pour le moment.</p>
+      {failed ? retry : loading ? <p role="status">Chargement des chantiers…</p> : rows.length === 0 ? <p className="mt-5 rounded-xl bg-sand/70 p-4 text-sm text-black/55">Aucun chantier pour le moment.</p>
         : <div className="mt-5 grid gap-3 sm:grid-cols-2">{rows.slice(0, 6).map(row => <Link key={row.id} href={`/app/projects/${row.id}`} className="group rounded-2xl border border-black/[0.08] p-4 transition hover:border-teal/40 hover:shadow-sm">
           <div className="flex items-start justify-between gap-3"><h3 className="min-w-0 truncate font-bold text-ink group-hover:text-teal">{row.title || 'Chantier'}</h3>{!row.client_id && <Badge tone="clay">Client à confirmer</Badge>}</div>
           <p className="mt-2 text-sm text-black/55">{stageLabels[row.project_stage]}</p>
