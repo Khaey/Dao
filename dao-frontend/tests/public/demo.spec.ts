@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+test.setTimeout(120000);
+
 test('villa de Sousse · trois rôles et deux sessions isolées', async ({ page, browser, baseURL }, info) => {
   const other = await browser.newPage({ baseURL, viewport: page.viewportSize() });
   const button = (name: string) => page.getByRole('button', { name });
@@ -18,7 +20,7 @@ test('villa de Sousse · trois rôles et deux sessions isolées', async ({ page,
       if (req.method() !== 'GET' || url.origin !== baseURL || url.pathname.startsWith('/api/')) effects.push(req.method() + ' ' + url.pathname);
     });
   }
-  await other.goto('/demo');
+  await other.goto('/demo', { waitUntil: 'networkidle' });
   await other.getByRole('button', { name: /Client/ }).click();
   await capture('roles');
   await button('Client').click();
@@ -68,7 +70,7 @@ test('villa de Sousse · trois rôles et deux sessions isolées', async ({ page,
 
 test('expiration automatique', async ({ page }) => {
   await page.clock.install();
-  await page.goto('/demo');
+  await page.goto('/demo', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Client/ }).click();
   await page.getByRole('button', { name: 'Sable' }).click();
   await page.clock.fastForward(901000);

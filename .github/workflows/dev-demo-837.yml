@@ -76,8 +76,6 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
       - name: Tester la démo publique et ses sessions isolées
         working-directory: dao-frontend
-        env:
-          DAO_DEMO_DEV: '1'
         run: npx playwright test -c playwright.demo.config.ts
       - name: Vérifier la révision après les contrôles
         env:
