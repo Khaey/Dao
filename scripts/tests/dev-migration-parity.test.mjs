@@ -218,6 +218,15 @@ test('actual anonymous public HTTP contract rejects legacy cost data and accepts
       json:async()=>valid };
   });
   assert.equal(result.costCount,0);
+  // #826: labelled demo costs of the building/other kinds are the only public costs allowed
+  const demo={ ...valid, data:{ ...valid.data,
+    rates:[...valid.data.rates,{ measure:'cost',projectKind:'building',sourceCode:'valeur-factice-dao' }],
+    sources:[...valid.data.sources,{ code:'valeur-factice-dao' }] } };
+  assert.equal(checkPublicSimulatorCatalog(demo,manifest.publicCostPolicy).costCount,1);
+  for (const bad of [{ measure:'cost',projectKind:'construction',sourceCode:'valeur-factice-dao' },
+    { measure:'cost',projectKind:'building',sourceCode:'historical' }])
+    assert.throws(()=>checkPublicSimulatorCatalog({ ...demo, data:{ ...demo.data,
+      rates:[...valid.data.rates,bad] } },manifest.publicCostPolicy),/unqualified cost/);
   for (const payload of [
     { ...valid, data:{...valid.data,rates:[...valid.data.rates,
       { measure:'cost',sourceCode:'historical' }]} },

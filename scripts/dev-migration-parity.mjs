@@ -119,7 +119,12 @@ export function checkPublicSimulatorCatalog(payload, policy) {
   if (!data || !Array.isArray(data.lots) || !Array.isArray(data.rates) ||
       !Array.isArray(data.sources) || !data.rates.length)
     throw Error('Public simulator response invalid or incomplete');
-  if (data.rates.some(rate => rate?.measure !== 'duration'))
+  // #826: the only public costs allowed are the labelled demo values of the
+  // building/other kinds (no canonical benchmark exists for them); house and
+  // renovation costs stay hidden until qualified (T1 containment unchanged).
+  const isDemoCost = rate => rate?.measure === 'cost' &&
+    ['building', 'other'].includes(rate?.projectKind) && rate?.sourceCode === 'valeur-factice-dao';
+  if (data.rates.some(rate => rate?.measure !== 'duration' && !isDemoCost(rate)))
     throw Error('Public simulator exposed an unqualified cost');
   const referenced = new Set(data.rates.map(rate => rate?.sourceCode));
   const sources = new Set(data.sources.map(source => source?.code));
@@ -129,7 +134,7 @@ export function checkPublicSimulatorCatalog(payload, policy) {
       [...sources].some(code => !referenced.has(code)) ||
       sources.size !== data.sources.length)
     throw Error('Public simulator source provenance does not match duration-only rates');
-  return { rateCount: data.rates.length, costCount: 0, sourceCount: data.sources.length };
+  return { rateCount: data.rates.length, costCount: data.rates.filter(isDemoCost).length, sourceCount: data.sources.length };
 }
 
 export async function probePublicSimulator(fetchImpl = fetch, url = 'https://dao-dev.logiclab.fr/api/public/simulator',
@@ -161,7 +166,7 @@ const PROBE_SQL = `select jsonb_build_object(
 'ledger',coalesce((select jsonb_agg(jsonb_build_object('version',version,'name',name) order by version)
   from supabase_migrations.schema_migrations),'[]'::jsonb),
 'contract',jsonb_build_object(
-'t1PublicCostsHidden',(select count(*)=0 from jsonb_array_elements(public.btp_sim_catalog_v1()->'rates') r where r->>'measure'='cost'),
+'t1PublicCostsHidden',(select count(*)=0 from jsonb_array_elements(public.btp_sim_catalog_v1()->'rates') r where r->>'measure'='cost' and coalesce(r->>'projectKind','') not in ('building','other')),
 't1PublicDurationsRetained',(select count(*)>0 from jsonb_array_elements(public.btp_sim_catalog_v1()->'rates') r where r->>'measure'='duration'),
 't1AnonCanExecute',has_function_privilege('anon','public.btp_sim_catalog_v1()','EXECUTE'),
 't1AnonCannotReadPriceTables',not has_table_privilege('anon','public.btp_sim_rates','SELECT') and not has_table_privilege('anon','public.btp_price_items','SELECT'),
