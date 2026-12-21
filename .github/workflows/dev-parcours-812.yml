@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/dev-parcours-812.yml'
+      - 'scripts/dev-parcours-812-final.mjs'
   workflow_dispatch:
 
 permissions:
