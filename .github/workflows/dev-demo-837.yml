@@ -1,0 +1,92 @@
+name: DAO DEV démo 837
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dev-demo-837.yml'
+      - 'scripts/dev-demo-837-final.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dao-dev-test-scope
+  cancel-in-progress: false
+
+jobs:
+  provenance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Vérifier le déploiement exact sur DEV
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+            test "$current" = "$GITHUB_SHA" || { echo "::error::main advanced"; exit 1; }
+            run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=20" --jq '.workflow_runs[0].id // empty')"
+            if [ -n "$run" ]; then
+              status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.status')"
+              if [ "$status" = completed ]; then
+                conclusion="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion')"
+                deploy="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.name == "deploy-dev" and .conclusion == "success") | select(any(.steps[]?; .name == "Verify selected DEV release SHA after deployment" and .conclusion == "success") and any(.steps[]?; .name == "Verify DEV migration parity after deployment" and .conclusion == "success"))] | length == 1')"
+                test "$conclusion" = success && test "$deploy" = true || { echo "::error::Exact SHA not deployed"; exit 1; }
+                echo "DEPLOY_SHA_VERIFIED=$GITHUB_SHA CI_RUN=$run" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for DEV deployment"
+          exit 1
+
+  recette:
+    needs: provenance
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dao-frontend/package-lock.json
+      - name: Installer les outils de recette
+        working-directory: dao-frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Vérifier la révision avant la démo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1 || { echo "::error::Relance du même run refusée"; exit 1; }
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - name: Tester la démo publique et ses sessions isolées
+        working-directory: dao-frontend
+        env:
+          DAO_DEMO_DEV: '1'
+        run: npx playwright test -c playwright.demo.config.ts
+      - name: Vérifier la révision après les contrôles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-837-${{ github.sha }}
+          path: dao-frontend/test-results/**/*.png
+          if-no-files-found: error
+          retention-days: 14
