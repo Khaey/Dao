@@ -1,6 +1,7 @@
 // Relecture #812 du dossier synthétique existant. Aucune mutation métier.
 import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { setTimeout as pause } from 'node:timers/promises';
 import { resolve } from 'node:path';
 
 const require = createRequire(resolve('dao-frontend/package.json'));
@@ -222,14 +223,19 @@ async function estimateScreen(page, name) {
   await expect(panel.locator('dd')).toHaveCount(0);
   await capture(page, panel, name);
 }
-async function qualityScreen(page, name) {
+async function qualityScreen(page, name, trace) {
+  trace.stage = 'ouverture du lot';
   await page.getByRole('button', { name: 'Détails / options', exact: true }).click({ timeout: 25000 });
   const panel = page.getByRole('heading', { name: 'Contrôles techniques et réserves (facultatif)' }).locator('xpath=../..');
   const inspection = panel.locator('li').filter({ hasText: 'Réception technique finale simulée #812' });
   const reserve = panel.locator('li').filter({ hasText: 'Réserve finale simulée #812' });
+  trace.stage = 'lecture du constat';
   await expect(inspection).toContainText('Contrôle technique terminé', { timeout: 20000 });
+  trace.stage = 'lecture de la réserve';
   await expect(reserve).toContainText('Levée confirmée', { timeout: 20000 });
+  trace.stage = 'portée du contrôle';
   await expect(panel).toContainText('ni une réception juridique');
+  trace.stage = 'captures du contrôle';
   await capture(page, panel.locator('div').first(), name + '-portee');
   await capture(page, inspection, name + '-constat');
   await capture(page, reserve, name + '-reserve');
@@ -260,24 +266,48 @@ for (const role of ['client','manager','artisan']) {
     await step(label, ['login_ui_' + role], async () => {
       const browser = await chromium.launch();
       const [path, verify] = screens[screen];
+      const trace = { stage: 'navigation', http: [], retries: 0 };
       let phase = 'ouverture';
       try {
         const page = await browser.newPage({ viewport: { width, height }, storageState: state['login_ui_' + role].session });
         const errors = [];
         page.on('pageerror', () => errors.push('pageerror'));
+        // Diagnostic sans URL, jeton, données du dossier ni message d'exception Playwright.
+        page.on('response', response => {
+          const pathname = new URL(response.url()).pathname;
+          if (!pathname.startsWith('/api/projects/native-execution')) return;
+          const endpoint = pathname.match(/\/(inspections|reserves)(?:\/|$)/)?.[1] ??
+            (pathname === '/api/projects/native-execution' ? 'planning' : 'autre');
+          trace.http.push(endpoint + '=' + response.status());
+        });
         for (const reload of [false,true]) {
           phase = reload ? 'apres-rechargement' : 'avant-rechargement';
-          if (reload) await page.reload();
-          else await page.goto('https://dao-dev.logiclab.fr' + path);
-          await verify(page, label + '-' + phase);
+          // Le panneau technique charge aussi les dépendances, jalons et situations.
+          // Espacer ses consultations, une seule nouvelle lecture sur incident HTTP transitoire.
+          if (screen === 'technique') await pause(12000);
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const start = trace.http.length;
+            trace.stage = 'navigation';
+            if (reload || attempt) await page.reload();
+            else await page.goto('https://dao-dev.logiclab.fr' + path);
+            try {
+              await verify(page, label + '-' + phase, trace);
+              break;
+            } catch (e) {
+              const temporary = trace.http.slice(start).some(x => /^(planning|inspections|reserves)=(429|502|503|504)$/.test(x));
+              if (attempt || !temporary || errors.length || e.code || trace.stage === 'captures du contrôle') throw e;
+              trace.retries++;
+              await pause(65000);
+            }
+          }
           check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Débordement horizontal');
         }
         check(!errors.length, 'Erreur navigateur');
         const amounts = screen === 'budget' ? { initial, revised: offer, paid: null, balance: null } : {};
-        return { evidence: { role, screen, width, height, reloadStable: true, ...amounts } };
+        return { evidence: { role, screen, width, height, reloadStable: true, ...amounts, trace } };
       } catch (e) {
         const reason = e.code === 'ASSERT' || e.code === 'BLOCKED' ? e.message : 'contrôle navigateur non satisfait';
-        fail(label + ' ' + phase + ' — ' + reason);
+        fail([label, phase, trace.stage, reason, trace.http.join(',')].join(' · '));
       } finally { await browser.close(); }
     });
   }
