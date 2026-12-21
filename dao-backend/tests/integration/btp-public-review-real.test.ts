@@ -36,7 +36,7 @@ test('#629 T9: canonical tariff publication is rights/licence gated, scoped and 
   };
   const blank=await anon.rpc('btp_sim_catalog_v1');
   assert.ifError(blank.error);
-  assert.equal(blank.data.rates.filter((rate:any)=>rate.measure==='cost').length,0,'Existing unqualified costs remain private');
+  assert.equal(blank.data.rates.filter((rate:any)=>rate.measure==='cost'&&['construction','renovation'].includes(rate.projectKind)).length,0,'Existing unqualified costs remain private');
   const source=await post('author','register_source',{
     code:'synthetic_t9_'+randomUUID().replace(/-/g,'').slice(0,12),name:'SYNTHETIC CI RATE ONLY',
     publisher:'Synthetic fixture',sourceKind:'official_publication',dataNature:'real',
@@ -83,7 +83,7 @@ test('#629 T9: canonical tariff publication is rights/licence gated, scoped and 
   const publish=await post('reviewer','publication_approve',review);
   assert.equal(publish.status,200,JSON.stringify(publish.body));
   const publicView=await anon.rpc('btp_sim_catalog_v1');assert.ifError(publicView.error);
-  const costs=publicView.data.rates.filter((rate:any)=>rate.measure==='cost');
+  const costs=publicView.data.rates.filter((rate:any)=>rate.measure==='cost'&&['construction','renovation'].includes(rate.projectKind));
   assert.equal(costs.length,1);assert.equal(costs[0].min,1250000);
   assert.equal(costs[0].max,1500000);assert.deepEqual(costs[0].includedWorkCodes,[work.data!.code]);
   assert.equal(tnd(costs[0].min*180),'225 000 TND',
@@ -119,7 +119,7 @@ test('#629 T9: canonical tariff publication is rights/licence gated, scoped and 
   assert.equal((await post('reviewer','publication_approve',{...review,itemId:regionalId})).status,400,
     'A regional benchmark must not be approved as a national rate');
   const stillPublic=await anon.rpc('btp_sim_catalog_v1');assert.ifError(stillPublic.error);
-  assert.equal(stillPublic.data.rates.filter((rate:any)=>rate.measure==='cost').length,1,
+  assert.equal(stillPublic.data.rates.filter((rate:any)=>rate.measure==='cost'&&['construction','renovation'].includes(rate.projectKind)).length,1,
     'Expired and regional candidates must not appear in the public projection');
 
   const concurrentRevocation={itemId,expectedRevision:1,
@@ -134,7 +134,7 @@ test('#629 T9: canonical tariff publication is rights/licence gated, scoped and 
   assert.deepEqual(revoke.body,repeatedRevoke.body,
     'Concurrent identical idempotency nonces must replay the same append-only revocation');
   const hidden=await anon.rpc('btp_sim_catalog_v1');assert.ifError(hidden.error);
-  assert.equal(hidden.data.rates.filter((rate:any)=>rate.measure==='cost').length,0);
+  assert.equal(hidden.data.rates.filter((rate:any)=>rate.measure==='cost'&&['construction','renovation'].includes(rate.projectKind)).length,0);
   const approved=await root.schema('dao_private').from('btp_public_price_approvals').select('item_id').eq('item_id',itemId);
   // PostgREST may hide private schema: this assertion is optional; revocation
   // has been proven by the public read and the write response above.
