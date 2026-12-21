@@ -248,6 +248,14 @@ async function budgetScreen(page, name, trace) {
     });
   });
   check(readable, name + ' : groupe de chiffres ou devise coupé dans les tuiles');
+  if (page.viewportSize()?.width === 390) {
+    const labels = await tiles.locator('p > span[aria-hidden="true"]').evaluateAll(nodes =>
+      nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.height <= 2 * parseFloat(getComputedStyle(node).lineHeight) + 1;
+      }));
+    check(labels.length === 2 && labels.every(Boolean), name + ' : libellés Budget sur plus de deux lignes');
+  }
   await capture(page, tiles, name + '-tuiles');
   await capture(page, panel, name + '-consolide');
   await capture(page, panel.getByTestId('budget-payments'), name + '-paiements');
