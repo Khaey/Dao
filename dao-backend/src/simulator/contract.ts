@@ -9,7 +9,9 @@
 export const SIMULATOR_ENGINE = { mode: 'rules' as const, version: 'simulator-rules-1' };
 export const SIMULATOR_CONSENT_VERSION = 'simulateur-2026-12-09';
 
-export type SimKind = 'construction' | 'renovation';
+export type SimKind = 'construction' | 'renovation' | 'building' | 'other';
+/** Source des valeurs de démonstration : l'Admin les repère et les remplace par une valeur sourcée. */
+export const DEMO_SOURCE_CODE = 'valeur-factice-dao';
 export type Tier = 'standard' | 'confort' | 'premium';
 export const TIERS: Tier[] = ['standard', 'confort', 'premium'];
 export type HouseModel = 'single_storey' | 'r1' | 'r1_flat';
@@ -19,7 +21,15 @@ export type Dwelling = 'house' | 'apartment';
 export type Room = 'whole' | 'kitchen' | 'bathroom' | 'living' | 'bedrooms' | 'facade';
 export type Condition = 'refresh' | 'full';
 export type Timing = 'asap' | 'months_3_6' | 'months_6_12' | 'later';
-export type SizeKey = 'surface' | 'pool' | Room;
+export type BuildingUse = 'housing' | 'commercial' | 'office' | 'mixed';
+export type BuildingBase = 'none' | 'park' | 'full';
+export type OtherKind = 'extension' | 'pool' | 'hangar' | 'fence';
+export type PoolType = 'concrete' | 'shell';
+export type HangarType = 'metal' | 'precast';
+export type FenceType = 'mesh' | 'wall' | 'stone';
+export type FenceHeight = 'low' | 'medium' | 'tall';
+/** `total` : surface totale d'un bâtiment ; `extension`, `hangar` : m² ; `fence` : mètres linéaires. */
+export type SizeKey = 'surface' | 'pool' | 'total' | 'extension' | 'hangar' | 'fence' | Room;
 
 export type Answers = {
   kind: SimKind;
@@ -35,6 +45,17 @@ export type Answers = {
   abroad?: boolean;
   timing?: Timing | null;
   tier?: Tier;
+  /** Bâtiment (immeuble, commerce, bureaux). */
+  use?: BuildingUse | null;
+  levels?: number | null;
+  base?: BuildingBase | null;
+  /** Autre construction. */
+  other?: OtherKind | null;
+  extLevels?: 1 | 2 | null;
+  poolType?: PoolType | null;
+  hangarType?: HangarType | null;
+  fenceType?: FenceType | null;
+  fenceHeight?: FenceHeight | null;
   /** Codes d'ouvrages du référentiel décochés / ajoutés par le visiteur. */
   removed?: string[];
   added?: string[];
@@ -47,7 +68,7 @@ export type Relevance = 'usual' | 'verify' | 'conditional' | 'optional';
 export type SimRate = {
   code: string; measure: 'cost' | 'duration'; projectKind: SimKind; scope: string; variant: string;
   basis: 'm2' | 'unit' | 'share_bp' | 'project'; label: string; lotCodes: string[]; workCodes: string[]; position: number;
-  revision: number; min: number; max: number; sourceCode: string; sourceLocator: string; note?: string; verifiedAt: string | null;
+  revision: number; min: number; max: number; sourceCode: string; sourceLocator: string; note?: string; includedWorkCodes?: string[]; verifiedAt: string | null;
 };
 export type SimSource = { code: string; title: string; publisher: string; kind: string; uri: string | null; publishedOn: string | null; accessedOn: string; note?: string };
 export type SimCatalog = {
@@ -57,7 +78,7 @@ export type SimCatalog = {
 
 export type ReportWork = { id: string; code: string; label: string; relevance: Relevance; selected: boolean; reason: string };
 export type ReportLot = { id: string; code: string; label: string; selected: boolean; works: ReportWork[] };
-export type CostLine = { code: string; label: string; lotCodes: string[]; min: number; max: number; basis: string; sources: string[]; tierDependent: boolean };
+export type CostLine = { code: string; label: string; lotCodes: string[]; min: number; max: number; basis: string; sources: string[]; tierDependent: boolean; demo?: boolean };
 export type Report = {
   engine: typeof SIMULATOR_ENGINE;
   catalogVersion: string | null;
@@ -65,7 +86,7 @@ export type Report = {
   summary: string[];
   lots: ReportLot[];
   cost: {
-    status: 'complete' | 'partial' | 'unavailable'; tier: Tier; tierApplies: boolean;
+    status: 'complete' | 'partial' | 'unavailable'; tier: Tier; tierApplies: boolean; demo?: boolean;
     lines: CostLine[]; totalMin: number; totalMax: number;
     unpriced: Array<{ code: string; label: string }>; notes: string[];
   };
@@ -81,5 +102,5 @@ export type Report = {
 
 /** Bornes de saisie communes au navigateur et au serveur. */
 export const SIZE_LIMITS: Record<SizeKey, [number, number]> = {
-  surface: [20, 2000], pool: [8, 100], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
+  surface: [20, 2000], pool: [8, 100], total: [100, 20000], extension: [5, 300], hangar: [30, 5000], fence: [5, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
 };

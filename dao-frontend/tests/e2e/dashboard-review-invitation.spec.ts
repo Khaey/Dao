@@ -28,6 +28,8 @@ async function stubOpportunities(page: Page, respond: { status?: number; body: u
 }
 
 const isOpportunities = (response: Response) => response.url().includes('/rpc/my_review_opportunities') && response.request().method() === 'POST';
+// Le tableau de bord est « Bonjour… » (aucun lot attribué) ou « Tableau de bord » (maquette #619, lots attribués) selon l'état du compte de test.
+const dashboardTitle = (page: Page) => page.getByRole('heading', { name: /^Bonjour / }).or(page.getByRole('heading', { name: 'Tableau de bord', level: 1 }));
 const card = (page: Page) => page.getByTestId('review-invitation');
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const nextFrames = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -53,9 +55,8 @@ test('Tableau Client : aucun avis en attente, l’encart reste masqué', async (
   const calls = await stubOpportunities(page, { body: [] });
   await loginAsClient(page, e2eClient!, calls);
   await openClientDashboard(page);
-  await expect(page.getByRole('heading', { name: /^Bonjour / })).toBeVisible();
-  await expect(page.getByTestId('dashboard-stat-total')).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expect(dashboardTitle(page)).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
   await expect(page.getByText(/avis vous attend/)).toHaveCount(0);
   expect(calls.count).toBe(1);
 });
@@ -95,7 +96,7 @@ test('Tableau Client : avis déjà publiés ou masqués, aucune invitation', asy
   const calls = await stubOpportunities(page, { body: [opportunity(1, 'published'), opportunity(2, 'hidden')] });
   await loginAsClient(page, e2eClient!, calls);
   await openClientDashboard(page);
-  await expect(page.getByRole('heading', { name: /^Bonjour / })).toBeVisible();
+  await expect(dashboardTitle(page)).toBeVisible();
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -104,9 +105,8 @@ test('Tableau Client : échec de la RPC, ni erreur bloquante ni faux zéro', asy
   const calls = await stubOpportunities(page, { status: 500, body: { code: 'XX000', message: 'boom' } });
   await loginAsClient(page, e2eClient!, calls);
   await openClientDashboard(page);
-  await expect(page.getByRole('heading', { name: /^Bonjour / })).toBeVisible();
-  await expect(page.getByTestId('dashboard-stat-total')).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expect(dashboardTitle(page)).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
   // Scoped to <main>: Next.js adds its own route-announcer alert outside the page content.
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('main').getByText(/0 avis|Aucun avis/)).toHaveCount(0);
@@ -141,7 +141,7 @@ test('Double rôle : l’encart suit l’espace actif, jamais dans l’espace Ar
   const mobile = (page.viewportSize()?.width ?? 1440) < 1024;
   const chooseWorkspace = async (name: 'Artisan' | 'Client') => {
     await page.goto('/app/projects');
-    if (mobile) await page.getByRole('button', { name: 'Ouvrir le menu', exact: true }).click();
+    if (mobile) await page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ }).click();
     await page.getByRole('button', { name, exact: true }).click();
     // Wait for the successful set_my_workspace write and the /app navigation before reloading.
     await expect(page).toHaveURL(/\/app$/);

@@ -65,7 +65,8 @@ function EvidencePicker({ documents, selected, onChange }: { documents: ProjectD
   return <fieldset className="rounded-xl border border-black/[0.08] p-3"><legend className="px-1 text-sm font-semibold text-ink">Justificatifs privés — facultatif</legend><div className="mt-2 space-y-2">{documents.map(document => <label key={document.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm hover:bg-sand"><input type="checkbox" checked={selected.includes(document.id)} onChange={event => onChange(event.target.checked ? [...selected, document.id] : selected.filter(id => id !== document.id))} className="h-4 w-4 accent-teal" /><span className="min-w-0 break-all">{document.original_name}</span></label>)}</div></fieldset>;
 }
 
-export default function SiteExecutionJournal({ projectId, userId, documents }: { projectId: string; userId: string; documents: ProjectDocument[] }) {
+export type JournalSnapshot = Snapshot;
+export default function SiteExecutionJournal({ projectId, userId, documents, onLoaded }: { projectId: string; userId: string; documents: ProjectDocument[]; onLoaded?: (snapshot: Snapshot | null) => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
@@ -94,6 +95,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents }: {
   }, [projectId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { onLoaded?.(snapshot); }, [snapshot, onLoaded]);
   useEffect(() => {
     const writable = snapshot?.lots.find(lot => lot.can_write)?.award_item_id ?? '';
     if (writable) {
@@ -147,7 +149,8 @@ export default function SiteExecutionJournal({ projectId, userId, documents }: {
   return <div className="space-y-4">
     <Card className="p-5 sm:p-6"><SectionHeading eyebrow="Après attribution" title="Carnet de chantier" description="Suivi déclaratif par lot attribué. Une progression à 100 % ne vaut ni réception, ni acceptation des travaux, ni paiement." />
       {snapshot.lots.length === 0 ? <div className="mt-6 rounded-xl border border-dashed border-black/15 px-5 py-9 text-center"><Hammer className="mx-auto text-ink/45" aria-hidden="true" /><p className="mt-3 font-semibold">Aucun lot attribué accessible</p><p className="mx-auto mt-1 max-w-lg text-sm text-ink/65">Le carnet s’ouvre dès qu’un lot est activement attribué : le Client et l’Artisan titulaire y suivent l’exécution.</p></div>
-        : <ul className="mt-6 grid gap-3 md:grid-cols-2">{snapshot.lots.map(lot => <li key={lot.award_item_id} className="rounded-xl border border-black/[0.07] p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words font-bold text-ink">{lot.title}</p><p className="mt-1 text-xs text-ink/60">Lot effectivement attribué</p></div>{lot.can_write && <Badge tone="teal">Votre lot</Badge>}</div><div className="mt-4 flex items-center gap-3"><span className="text-2xl font-bold tabular-nums text-teal">{lot.latest_progress?.percent ?? 0}%</span><span className="text-sm text-ink/65">{progressLabels[lot.latest_progress?.status ?? 'not_started']}</span></div>{(lot.sub_lots ?? []).length > 0 && <SubLotList subLots={lot.sub_lots!} />}</li>)}</ul>}
+        : <div className="mt-6"><div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-deck-line pb-2 text-[13px] font-medium text-ink/55 md:grid"><span>Lot</span><span>Avancement</span><span className="text-right">%</span><span>État</span></div>
+          <ul>{snapshot.lots.map(lot => { const percent = Math.min(100, lot.latest_progress?.percent ?? 0); return <li key={lot.award_item_id} className="border-b border-deck-line px-1"><div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] md:gap-x-4"><div className="min-w-0"><p className="break-words font-bold text-ink">{lot.title}</p><p className="text-xs text-ink/60">Lot effectivement attribué{lot.can_write && <> · <span className="font-semibold text-teal">Votre lot</span></>}</p></div><p className="text-right text-base font-bold tabular-nums text-ink md:order-3">{percent} %</p><div className="col-span-2 md:order-2 md:col-span-1"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${lot.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${percent}%` }} /></div></div><div className="col-span-2 md:order-4 md:col-span-1"><span className="inline-block whitespace-nowrap rounded-pill border border-deck-line px-2.5 py-0.5 text-xs font-semibold text-ink/75">{progressLabels[lot.latest_progress?.status ?? 'not_started']}</span></div></div>{(lot.sub_lots ?? []).length > 0 && <div className="pb-3"><SubLotList subLots={lot.sub_lots!} /></div>}</li>; })}</ul></div>}
     </Card>
 
     {writableLots.length === 0 && !snapshot.can_observe && snapshot.lots.length > 0 && <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/65">Lecture seule : l’Artisan titulaire déclare l’avancement et le Client donne ses retours. Les justificatifs privés restent réservés aux membres du chantier.</p>}

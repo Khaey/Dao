@@ -18,9 +18,10 @@ export function PageHeader({ eyebrow, title, description, actions, aside }: { ey
 }
 
 export function StatCard({ label, value, hint, tone = 'neutral', progress }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'neutral' | 'action' | 'waiting' | 'success' | 'problem'; progress?: number }) {
-  const bar = { neutral: 'bg-ink', action: 'bg-vif', waiting: 'bg-amber-500', success: 'bg-emerald-600', problem: 'bg-red-600' }[tone];
-  return <div className="relative overflow-hidden rounded-panel border border-black/10 bg-white p-4">
+  const bar = { neutral: 'bg-ink', action: 'bg-vif', waiting: 'bg-deck-amber', success: 'bg-deck-green', problem: 'bg-red-600' }[tone];
+  return <div className="relative overflow-hidden rounded-tile border border-deck-line bg-deck-card p-4">
     <span aria-hidden="true" className={cn('absolute inset-x-0 top-0 h-1', bar)} />
+    <span aria-hidden="true" className="pointer-events-none absolute -right-[30px] -top-[30px] h-[90px] w-[90px] rounded-full border border-deck-arc/35" />
     <p className="text-xs font-semibold uppercase tracking-wide text-black/50">{label}</p>
     <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{value}</p>
     {hint && <p className="mt-1 text-xs text-black/55">{hint}</p>}
@@ -35,13 +36,13 @@ export function FilterBar({ search, filters, actions, label = 'Filtres' }: { sea
   return <div role="search" aria-label={label} className="flex flex-wrap items-end gap-2">
     {search && <div className="min-w-[12rem] flex-[1_1_16rem]">{search}</div>}
     {filters && <div className="flex flex-wrap items-end gap-2">{filters}</div>}
-    {actions && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    {actions && <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
   </div>;
 }
 
 /** Bouton secondaire compact (jamais pleine largeur), pour les barres de filtres et d'outils. */
 export function ToolButton({ className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={cn('inline-flex min-h-10 shrink-0 items-center gap-2 rounded-control border border-black/10 bg-white px-3 text-sm font-semibold text-ink transition hover:bg-sand focus:outline-none focus:ring-4 focus:ring-teal/15 disabled:opacity-50', className)} {...props} />;
+  return <button type="button" className={cn('inline-flex min-h-10 shrink-0 items-center gap-2 rounded-field border border-deck-line bg-transparent px-3 text-sm font-semibold text-ink transition hover:bg-sand focus:outline-none focus:ring-4 focus:ring-teal/15 disabled:opacity-50', className)} {...props} />;
 }
 
 const statusTones = {

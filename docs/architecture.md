@@ -84,6 +84,19 @@ Inventaire exhaustif des tables : [dao-backend/TABLES.md](../dao-backend/TABLES.
   Gestionnaire distincts ; voir [ux/admin-gestionnaire-ia.md](ux/admin-gestionnaire-ia.md).
 - Libellés en français ; vocabulaire : chantier, lot, sous-lot, offre, attribution, conditions,
   échéance, suivi, réserve.
+- **Thème « Deck » (maquette 5, règle permanente d'Ahmed du 15/12/2026)** : tout écran, nouveau ou existant, le
+  respecte sans qu'il ait à le redemander. Jetons dans `dao-frontend/tailwind.config.ts`, jamais de couleur
+  ou de rayon en dur : couleurs `deck-card` (#fbf8f4, carte), `deck-line` (bordure), `deck-open` / `deck-closed`
+  (ligne de lot ouverte / repliée), `deck-arc` (arc décoratif), `deck-amber` / `deck-green` (bandeaux de tuiles),
+  `deck-brick` / `deck-bolt` / `deck-water` / `deck-paint` (icônes de lot par corps d'état) ; rayons `chip` (8 px,
+  puces), `field` (10 px, champs et boutons), `pill` (7 px, pastilles d'état), `tile` (14 px, tuiles).
+  Règles : fonds transparents sur la carte (champs, puces, boutons, lignes) ; tuiles à bandeau haut de 4 px
+  et cercle décoratif ; lot ouvert pêche, lot replié beige, barre orange de 4 px ; icône de lot colorée par corps
+  d'état ; barre de sélection sombre en pastille centrée avec liseré orange ; entrée de menu active orange pleine
+  largeur avec ombre et point blanc ; logo « D.A.O. » avec point orange ; profil, invitations, messages,
+  paramètres et déconnexion dans la fenêtre sous l'avatar ; arc décoratif contenu dans le bandeau
+  (`ProjectHero`) ; texte 14 px, puces 12,5 px, lignes d'ouvrage 55 px ; montants « 3 230 TND ». Référence :
+  `docs/ux/` et la maquette 5 de `dao-cinq-maquettes.html`. Pas de donnée inventée : « — » quand elle n'existe pas.
 - **Cartes pour la synthèse, tableaux pour la gestion** (règle d'Ahmed, 10/12/2026), sur tous les écrans,
   Admin et mobile compris. Une seule implémentation, aux jetons de l'identité du deck (#612), dans
   `components/ui/` (#619 F1) : `DataTable` (recherche, tri, regroupement, clavier `grid`, virtualisation
@@ -91,6 +104,11 @@ Inventaire exhaustif des tables : [dao-backend/TABLES.md](../dao-backend/TABLES.
   `FilterBar` et `ToolButton` (contrôles compacts, jamais pleine largeur), `SidePanel`, `StatusBadge`,
   `StatCard`, `PageHeader`. Aucun composant concurrent : un écran qui liste des objets à gérer utilise
   `DataTable`. Montants affichés par `lib/money.ts` uniquement (« 3 230 TND »).
+- **Entrées du chantier** (#619 C1) : chaque entrée de `projects/[id]` est son propre composant dans
+  `components/project-tabs/` (`TodayTab`, `DecisionsTab`, `WorksTab`, `PlanningTab`, `BudgetTab`, `ProofsTab`).
+  Elles reçoivent `ctx` (type `ProjectDetailContext`, `context.ts`) et n'en lisent que ce dont elles ont
+  besoin ; une entrée qui a besoin d'une nouvelle valeur l'ajoute à `ctx` dans `page.tsx`, seul point de contact.
+  Les constantes et types partagés sont dans `shared.ts`.
 
 **Git / PR**
 - Branche par mission (`feat/…`, `fix/…`, `docs/…`, `chore/…`) ; corps de PR avec

@@ -43,7 +43,7 @@ const COVERAGE: Record<string, { label: string; tone: 'success' | 'waiting' | 'r
 const ORIGIN: Record<string, string> = { explicit: 'Ajouté ici', validated_takeoff: 'Métré validé', assistant_scope: 'Périmètre de l’assistant', work_item: 'Ouvrage du lot, sans métré validé' };
 
 const tnd = (minor: number | null | undefined) => minor == null ? '—' : formatMillimes(minor);
-const range = (min: number | null, max: number | null) => min == null || max == null ? 'Non calculable' : min === max ? tnd(min) : `${tnd(min)} – ${tnd(max)}`;
+const range = (min: number | null | undefined, max: number | null | undefined) => min == null || max == null ? 'Non calculable' : min === max ? tnd(min) : `${tnd(min)} – ${tnd(max)}`;
 const date = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : '—';
 const newKey = () => Math.random().toString(36).slice(2, 10);
 const idem = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -137,7 +137,7 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
   const workById = new Map(works.map(w => [w.id, w]));
   const takeoffs = (snapshot?.takeoffs ?? []).filter((t: any) => t.validatedRevision);
   const privateItems = (prices?.items ?? []).filter((i: any) => i.priceKind === 'private_assumption' && i.status !== 'retired');
-  const coverage = result ? COVERAGE[result.coverage.status] : null;
+  const coverage = result ? (COVERAGE[result.coverage?.status] ?? COVERAGE.unavailable) : null;
 
   return <div className="space-y-5">
     <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
@@ -198,8 +198,8 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
 
     {current && <Card className="p-5 sm:p-6">
       <SectionHeading title="Historique des révisions" description="Chaque calcul crée une révision immuable. Une révision retenue n’est jamais modifiée." action={<History size={18} aria-hidden="true" className="text-ink/50" />} />
-      <ul className="mt-4 space-y-2">{current.history.map((h: any) => <li key={h.revision} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sand px-3.5 py-2.5 text-sm">
-        <span className="font-semibold">Révision {h.revision}</span><Badge tone={COVERAGE[h.coverageStatus].tone}>{COVERAGE[h.coverageStatus].label}</Badge>
+      <ul className="mt-4 space-y-2">{(current.history ?? []).map((h: any) => <li key={h.revision} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sand px-3.5 py-2.5 text-sm">
+        <span className="font-semibold">Révision {h.revision}</span><Badge tone={(COVERAGE[h.coverageStatus] ?? COVERAGE.unavailable).tone}>{(COVERAGE[h.coverageStatus] ?? COVERAGE.unavailable).label}</Badge>
         {h.mode === 'simulation' && <Badge tone="clay">Simulation</Badge>}{current.approvedRevision === h.revision && <Badge tone="teal">Référence retenue</Badge>}
         <span className="text-ink/65">{h.pricedLines}/{h.totalLines} lignes chiffrées · HT {range(h.totals?.htMinMinor ?? null, h.totals?.htMaxMinor ?? null)}</span><span className="ml-auto text-xs text-ink/55">{date(h.createdAt)}</span>
       </li>)}</ul>
@@ -226,7 +226,7 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
       {isPreview ? <Badge>Aperçu non enregistré</Badge> : revision && <Badge>Révision {revision.currentRevision}{revision.status === 'approved' ? ' · référence retenue' : ''}</Badge>}
       {verification && <Badge tone={verification.ok ? 'success' : 'red'}>{verification.ok ? 'Calcul revérifié' : 'Écart de calcul détecté'}</Badge>}
     </div>
-    <p className="mt-3 text-sm text-ink/70">{result.coverage.pricedLines} ligne{result.coverage.pricedLines > 1 ? 's' : ''} chiffrée{result.coverage.pricedLines > 1 ? 's' : ''} sur {result.coverage.totalLines} · Référentiel {result.catalogVersion.code} · Date de référence {date(result.referenceDate)} · Zone {result.governorate ?? 'nationale'}</p>
+    <p className="mt-3 text-sm text-ink/70">{result.coverage.pricedLines} ligne{result.coverage.pricedLines > 1 ? 's' : ''} chiffrée{result.coverage.pricedLines > 1 ? 's' : ''} sur {result.coverage.totalLines} · Référentiel {result.catalogVersion?.code ?? 'non renseigné'} · Date de référence {date(result.referenceDate)} · Zone {result.governorate ?? 'nationale'}</p>
     {result.coverage.status === 'unavailable'
       ? <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800"><p className="font-semibold">Aucun montant ne peut être annoncé.</p><p className="mt-1">Il manque les informations listées ci-dessous. D.A.O. n’invente ni quantité ni prix.</p></div>
       : <dl className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -235,33 +235,33 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
         </dl>}
     {result.coverage.status === 'partial' && <p className="mt-3 flex items-start gap-2 text-sm text-amber-800"><Info size={15} aria-hidden="true" className="mt-0.5 shrink-0" />Ce sous-total n’est pas un budget : {result.coverage.missingLines} ligne(s) restent sans montant.</p>}
 
-    {result.missing.length > 0 && <div className="mt-5"><h3 className="text-sm font-bold text-ink">Informations nécessaires</h3><ul className="mt-2 space-y-2">{result.missing.map((m: any, index: number) => <li key={`${m.workId}/${m.scopeKey}/${index}`} className="rounded-xl border border-black/[0.06] p-3 text-sm"><span className="font-semibold">{m.workLabel ?? m.workId}</span>{m.unitCode && <span className="text-ink/60"> ({units[m.unitCode] ?? m.unitCode})</span>}<ul className="mt-1 list-disc pl-5 text-ink/70">{m.codes.map((c: string) => <li key={c}>{MISSING[c] ?? c}</li>)}</ul></li>)}</ul></div>}
+    {(result.missing ?? []).length > 0 && <div className="mt-5"><h3 className="text-sm font-bold text-ink">Informations nécessaires</h3><ul className="mt-2 space-y-2">{(result.missing ?? []).map((m: any, index: number) => <li key={`${m.workId}/${m.scopeKey}/${index}`} className="rounded-xl border border-black/[0.06] p-3 text-sm"><span className="font-semibold">{m.workLabel ?? m.workId}</span>{m.unitCode && <span className="text-ink/60"> ({units[m.unitCode] ?? m.unitCode})</span>}<ul className="mt-1 list-disc pl-5 text-ink/70">{(m.codes ?? []).map((c: string) => <li key={c}>{MISSING[c] ?? c}</li>)}</ul></li>)}</ul></div>}
 
-    {result.byLot.some((l: any) => l.pricedLines > 0) && <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[30rem] text-left text-sm"><caption className="sr-only">Sous-totaux par lot</caption><thead><tr className="border-b border-black/10 text-xs text-ink/60"><th className="py-2 pr-3 font-medium">Lot</th><th className="py-2 pr-3 font-medium">Lignes chiffrées</th><th className="py-2 pr-3 font-medium">HT</th><th className="py-2 font-medium">TTC</th></tr></thead>
-      <tbody>{result.byLot.flatMap((l: any) => [<tr key={l.lotId ?? 'none'} className="border-b border-black/[0.05]"><td className="py-2 pr-3 font-semibold">{l.lotLabel}</td><td className="py-2 pr-3 tabular-nums">{l.pricedLines}/{l.totalLines}</td><td className="py-2 pr-3 tabular-nums">{l.pricedLines ? range(l.htMinMinor, l.htMaxMinor) : '—'}</td><td className="py-2 tabular-nums">{l.pricedLines ? range(l.ttcMinMinor, l.ttcMaxMinor) : '—'}</td></tr>,
+    {(result.byLot ?? []).some((l: any) => l.pricedLines > 0) && <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[30rem] text-left text-sm"><caption className="sr-only">Sous-totaux par lot</caption><thead><tr className="border-b border-black/10 text-xs text-ink/60"><th className="py-2 pr-3 font-medium">Lot</th><th className="py-2 pr-3 font-medium">Lignes chiffrées</th><th className="py-2 pr-3 font-medium">HT</th><th className="py-2 font-medium">TTC</th></tr></thead>
+      <tbody>{(result.byLot ?? []).flatMap((l: any) => [<tr key={l.lotId ?? 'none'} className="border-b border-black/[0.05]"><td className="py-2 pr-3 font-semibold">{l.lotLabel}</td><td className="py-2 pr-3 tabular-nums">{l.pricedLines}/{l.totalLines}</td><td className="py-2 pr-3 tabular-nums">{l.pricedLines ? range(l.htMinMinor, l.htMaxMinor) : '—'}</td><td className="py-2 tabular-nums">{l.pricedLines ? range(l.ttcMinMinor, l.ttcMaxMinor) : '—'}</td></tr>,
         ...((l.subLots ?? []).length > 1 || (l.subLots ?? []).some((sub: any) => sub.subLotId) ? (l.subLots ?? []).map((sub: any) => <tr key={`${l.lotId}/${sub.subLotId ?? 'direct'}`} className="border-b border-black/[0.05] text-xs text-ink/75"><td className="py-1.5 pl-4 pr-3">{sub.title}</td><td className="py-1.5 pr-3 tabular-nums">{sub.pricedLines}/{sub.totalLines}</td><td className="py-1.5 pr-3 tabular-nums">{sub.pricedLines ? range(sub.htMinMinor, sub.htMaxMinor) : '—'}</td><td className="py-1.5 tabular-nums">{sub.pricedLines ? range(sub.ttcMinMinor, sub.ttcMaxMinor) : '—'}</td></tr>) : [])])}</tbody></table></div>}
 
     <h3 className="mt-6 text-sm font-bold text-ink">Détail et justification des lignes</h3>
-    <ul className="mt-2 space-y-2">{result.lines.map((line: any, index: number) => <li key={`${line.workItemId ?? line.workId}/${line.scopeKey}/${index}`}><details className="group rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden">
+    <ul className="mt-2 space-y-2">{(result.lines ?? []).map((line: any, index: number) => <li key={`${line.workItemId ?? line.workId}/${line.scopeKey}/${index}`}><details className="group rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-2 px-3.5 py-2.5 text-sm">
         <span className="min-w-0 flex-1 font-semibold text-ink">{line.itemLabel ?? line.workLabel ?? line.workId}<span className="block text-xs font-normal text-ink/60">{line.requestTitle ? [line.requestTitle, line.projectSubLotTitle].filter(Boolean).join(' › ') : [line.lotLabel, line.subLotLabel].filter(Boolean).join(' › ')} · {ORIGIN[line.origin] ?? line.origin}</span></span>
         <span className="tabular-nums text-ink/75">{line.quantity ? `${line.quantity.value} ${units[line.quantity.unit] ?? line.quantity.unit}` : 'Quantité inconnue'}</span>
-        <span className="tabular-nums font-semibold">{line.status === 'missing' ? 'Manquant' : `HT ${range(line.totals.htMinMinor, line.totals.htMaxMinor)}`}</span>
+        <span className="tabular-nums font-semibold">{line.status === 'missing' ? 'Manquant' : `HT ${range(line.totals?.htMinMinor, line.totals?.htMaxMinor)}`}</span>
         <ChevronDown size={15} aria-hidden="true" className="text-ink/50 transition group-open:rotate-180" />
       </summary>
       <div className="space-y-2 border-t border-black/[0.06] px-3.5 py-3 text-sm text-ink/75">
-        <p>Quantité : {line.quantitySource.kind === 'declared' ? `déclarée — ${line.quantitySource.reference}` : line.quantitySource.kind === 'takeoff' ? `métré validé (révision ${line.quantitySource.revision ?? '—'})` : 'non fournie'}</p>
-        <p>Calcul : {line.formula}. TTC : {range(line.totals.ttcMinMinor, line.totals.ttcMaxMinor)}.</p>
-        {line.candidates.map((c: any) => <div key={c.itemId} className="rounded-lg bg-sand p-3">
+        <p>Quantité : {line.quantitySource?.kind === 'declared' ? `déclarée — ${line.quantitySource?.reference ?? '—'}` : line.quantitySource?.kind === 'takeoff' ? `métré validé (révision ${line.quantitySource?.revision ?? '—'})` : 'non fournie'}</p>
+        <p>Calcul : {line.formula ?? 'Non calculable'}. TTC : {range(line.totals?.ttcMinMinor, line.totals?.ttcMaxMinor)}.</p>
+        {(line.candidates ?? []).map((c: any) => <div key={c.itemId} className="rounded-lg bg-sand p-3">
           <p className="font-semibold text-ink">{tnd(c.amountMinMinor)}{c.amountMaxMinor !== c.amountMinMinor ? ` – ${tnd(c.amountMaxMinor)}` : ''} / {units[line.unitCode] ?? line.unitCode} {c.taxBasis}{c.vatRateBp != null ? ` (TVA ${c.vatRateBp / 100} %)` : ' (TVA non indiquée)'} · {c.component === 'composite' ? 'prix global' : c.component}</p>
           <p className="mt-1 text-xs">{c.priceKind === 'private_assumption' ? 'Hypothèse privée du chantier' : <>Source : {c.source?.uri ? <a className="text-teal underline" href={c.source.uri} target="_blank" rel="noreferrer">{c.source?.name}</a> : c.source?.name} — {c.source?.publisher}{c.source?.dataNature === 'fictitious_test' ? ' — DONNÉES FICTIVES' : ''}</>} · {c.sourceLocator} · observé le {date(c.observedOn)} · valable {date(c.validFrom)} → {c.validTo ? date(c.validTo) : 'sans fin'} · zone {c.zone === 'governorate' ? 'gouvernorat' : c.zone === 'national' ? 'nationale' : 'chantier'}{c.includes?.length ? ` · comprend : ${c.includes.join(', ')}` : ''}</p>
           {c.source?.licenseNote && <p className="mt-1 text-xs text-ink/55">Licence : {c.source.licenseNote}</p>}
         </div>)}
-        {line.missing.map((m: string) => <p key={m} className="text-red-700">{MISSING[m] ?? m}</p>)}
-        {line.warnings.map((w: string) => <p key={w} className="text-amber-800">{WARNINGS[w] ?? w}</p>)}
+        {(line.missing ?? []).map((m: string) => <p key={m} className="text-red-700">{MISSING[m] ?? m}</p>)}
+        {(line.warnings ?? []).map((w: string) => <p key={w} className="text-amber-800">{WARNINGS[w] ?? w}</p>)}
       </div>
     </details></li>)}</ul>
-    <details className="mt-5 text-xs text-ink/60"><summary className="cursor-pointer font-semibold">Règles de calcul ({result.rules.version})</summary><ul className="mt-2 list-disc space-y-1 pl-5">{[...result.rules.selection, result.rules.rounding, result.rules.tax, result.rules.freshness].map((r: string) => <li key={r}>{r}</li>)}</ul></details>
+    <details className="mt-5 text-xs text-ink/60"><summary className="cursor-pointer font-semibold">Règles de calcul ({result.rules?.version ?? '—'})</summary><ul className="mt-2 list-disc space-y-1 pl-5">{[...(result.rules?.selection ?? []), result.rules?.rounding, result.rules?.tax, result.rules?.freshness].filter((r: unknown): r is string => typeof r === 'string').map((r: string) => <li key={r}>{r}</li>)}</ul></details>
   </Card>;
 }
 

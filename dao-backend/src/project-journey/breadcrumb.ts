@@ -1,0 +1,37 @@
+// #619 coque — fil d'Ariane de la barre du haut et nom de l'écran de l'en-tête mobile (maquette validée).
+import { resolveProjectTab } from './navigation.js';
+import { heroTabLabel } from './hero.js';
+
+export type Crumb = { label: string; href?: string };
+
+const SCREENS: ReadonlyArray<[RegExp, string]> = [
+  [/^\/app$/, 'Tableau de bord'],
+  [/^\/app\/projects$/, 'Mes chantiers'],
+  [/^\/app\/projects\/new/, 'Nouveau chantier'],
+  [/^\/app\/professionals/, 'Professionnels'],
+  [/^\/app\/messages/, 'Messages & Assistance'],
+  [/^\/app\/invitations/, 'Mes invitations'],
+  [/^\/app\/contracts/, 'Mes contrats'],
+  [/^\/app\/settings/, 'Paramètres'],
+  [/^\/app\/profile/, 'Paramètres'],
+];
+
+const CHANTIER = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+
+/** Fil d'Ariane : `Accueil › Chantier › Entrée` dans un chantier, `Accueil › Écran` ailleurs ; vide pour le personnel D.A.O. et les écrans inconnus. */
+export function buildBreadcrumb(pathname: string, tab: string | null | undefined, projectTitle: string): Crumb[] {
+  const chantier = CHANTIER.exec(pathname);
+  if (chantier) {
+    const entry = heroTabLabel(resolveProjectTab(tab) ?? 'today');
+    return [{ label: 'Accueil', href: '/app' }, { label: projectTitle || 'Chantier', href: `/app/projects/${chantier[1]}` }, { label: entry }];
+  }
+  const screen = SCREENS.find(([pattern]) => pattern.test(pathname));
+  return screen ? [{ label: 'Accueil', href: '/app' }, { label: screen[1] }] : [];
+}
+
+/** Nom court de l'écran courant (en-tête mobile). */
+export const screenName = (pathname: string, tab: string | null | undefined): string => {
+  const chantier = CHANTIER.test(pathname);
+  if (chantier) return heroTabLabel(resolveProjectTab(tab) ?? 'today');
+  return SCREENS.find(([pattern]) => pattern.test(pathname))?.[1] ?? '';
+};

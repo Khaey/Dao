@@ -102,6 +102,27 @@ class VisualAndDocsTests(unittest.TestCase):
         self.assertEqual(fast.classify_changes([("M", path)], old, new.replace("color:", "display:")), "full")
         self.assertEqual(fast.classify_changes([("M", path)], old, new.replace("#222222", "url(http://example)")), "full")
 
+    def test_grouped_cosmetic_and_docs(self):
+        a = "dao-frontend/app/app/client/page.tsx"
+        b = "dao-frontend/components/Card.tsx"
+        c = "dao-frontend/app/globals.css"
+        files = {
+            a: ('<div className="bg-white">A</div>', '<div className="bg-sand">A</div>'),
+            b: ('<div className="rounded-sm">B</div>', '<div className="rounded-lg">B</div>'),
+            c: ("p {\n  color: #111;\n}", "p {\n  color: #222;\n}"),
+        }
+        paths = [("M", a), ("M", b), ("M", c), ("A", "docs/visual.md")]
+        self.assertTrue(fast.grouped_cosmetic(paths, files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", "dao-backend/src/auth.ts")], files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", "dao-frontend/tests/e2e/a.ts")], files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", ".github/workflows/ci.yml")], files))
+        self.assertFalse(fast.grouped_cosmetic(paths + [("M", a)], files))
+        self.assertFalse(fast.grouped_cosmetic(paths, {a: files[a], b: files[b]}))
+        self.assertFalse(fast.grouped_cosmetic(paths, {**files, b: (files[b][0], '<div className="hidden">B</div>')}))
+        self.assertFalse(fast.grouped_cosmetic(paths, {**files, a: (files[a][0], '<div className="bg-sand" onClick={submit}>A</div>')}))
+        self.assertFalse(fast.grouped_cosmetic([("A", a)], files))
+        self.assertFalse(fast.grouped_cosmetic([("M", "docs/visual.md")], files))
+
     def test_sql_cleanup_compatibility(self):
         self.assertEqual(fast.classify_changes([("A", PATH), ("M", CONTRACT)], "", "", OLD, NEW, {PATH: SQL}), "sql_cleanup")
 
@@ -113,6 +134,27 @@ class VisualAndDocsTests(unittest.TestCase):
         self.assertIn("python3 scripts/ci-fast-path.py", wf)
         self.assertIn("DAO_CI_SCOPE", wf)
 
+
+
+    def test_obsolete_main_never_deploys(self):
+        wf = (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", wf)
+        self.assertIn("mode=obsolete", wf)
+        self.assertEqual(wf.count("if: needs.e2e-scope.outputs.mode != 'obsolete'"), 2)
+        self.assertIn("needs.full-e2e.outputs.deploy_candidate == 'true'", wf)
+        self.assertIn('if [ "$latest" = "$GITHUB_SHA" ]; then', wf)
+        self.assertIn("Verify selected DEV release SHA after deployment", wf)
+        self.assertIn("Verify DEV migration parity after deployment", wf)
+        self.assertIn("group: dao-dev-operations\n      cancel-in-progress: false", wf)
+
+    def test_project_sync_runs_on_trusted_events(self):
+        wf = (Path(__file__).resolve().parents[2] / ".github/workflows/dao-projects-sync.yml").read_text()
+        self.assertNotIn("pull_request_target:", wf)
+        self.assertIn("branches: [main]", wf)
+        self.assertIn("schedule:", wf)
+        self.assertIn("workflow_dispatch:", wf)
+        self.assertIn("ref: main", wf)
+        self.assertIn("persist-credentials: false", wf)
 
 if __name__ == "__main__":
     unittest.main()

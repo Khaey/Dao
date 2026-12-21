@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DomainError } from '../lib/errors.js';
+import { renderEngineeringInspectionPdf } from './EngineeringInspectionPdf.js';
 
 const allowedMime = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 // #464 : DWG accepté pour les plans de chantier uniquement, stocké privé et jamais prévisualisé.
@@ -20,6 +21,57 @@ function safeName(name: string) {
 
 export class DocumentService {
   constructor(private readonly db: any, private readonly storage: any) {}
+
+  async engineeringInspectionReport(inspectionId:string) {
+    const {data:visit,error:visitError}=await this.db.from('engineering_inspections')
+      .select('id,mission_id,project_id,expert_id,checklist_snapshot,visited_at,submitted_at,limits,status')
+      .eq('id',inspectionId).single();
+    if(visitError||!visit||visit.status!=='submitted')throw new DomainError('Submitted inspection access denied','FORBIDDEN');
+    const [{data:mission,error:missionError},{data:findings,error:findingsError}]=await Promise.all([
+      this.db.from('engineering_expert_missions').select('id,title,scope').eq('id',visit.mission_id).single(),
+      this.db.from('engineering_inspection_findings').select('id,point_position,result,observation,location_id')
+        .eq('inspection_id',visit.id).order('point_position'),
+    ]);
+    if(missionError||findingsError||!mission)throw new DomainError('Inspection report unavailable','FORBIDDEN');
+    const ids=(findings??[]).map((item:any)=>item.id);
+    const {data:links,error:linkError}=ids.length?await this.db.from('engineering_inspection_evidence')
+      .select('finding_id,document_id').in('finding_id',ids):{data:[],error:null};
+    if(linkError)throw linkError;
+    const documentIds=(links??[]).map((item:any)=>item.document_id);
+    const {data:reserveLinks,error:reserveLinkError}=ids.length?await this.db.from('engineering_inspection_reserve_links')
+      .select('finding_id,reserve_id').in('finding_id',ids):{data:[],error:null};
+    if(reserveLinkError)throw reserveLinkError;
+    const reserveIds=(reserveLinks??[]).map((item:any)=>item.reserve_id);
+    const {data:reserves}=reserveIds.length?await this.db.from('site_technical_reserves')
+      .select('id,title,status').in('id',reserveIds):{data:[]};
+    const reserveById=new Map<string,any>((reserves??[]).map((reserve:any)=>[reserve.id,reserve]));
+    const {data:documents,error:documentError}=documentIds.length?await this.db.from('documents')
+      .select('id,object_path,original_name,mime_type,status').in('id',documentIds).eq('status','approved'):{data:[],error:null};
+    if(documentError)throw documentError;
+    const byId=new Map<string,any>((documents??[]).map((document:any)=>[document.id,document]));
+    const photos:{name:string;bytes:Uint8Array}[]=[];
+    for(const document of (documents??[]).filter((entry:any)=>entry.mime_type==='image/jpeg').slice(0,10)){
+      const {data:blob,error:downloadError}=await this.storage.from('dao-private').download(document.object_path);
+      if(downloadError||!blob)throw new DomainError('Approved photo unavailable','NOT_FOUND');
+      photos.push({name:document.original_name,bytes:new Uint8Array(await blob.arrayBuffer())});
+    }
+    const snapshot=new Map<number,any>((visit.checklist_snapshot??[]).map((point:any)=>[point.position,point]));
+    const bytes=renderEngineeringInspectionPdf({id:visit.id,projectId:visit.project_id,
+      mission:mission.title,scope:mission.scope,expertId:visit.expert_id,visitedAt:visit.visited_at,
+      submittedAt:visit.submitted_at,limits:visit.limits,photos,
+      findings:(findings??[]).map((finding:any)=>({position:finding.point_position,
+        description:snapshot.get(finding.point_position)?.description??'Point non renseigné',
+        method:snapshot.get(finding.point_position)?.observation_method??'',
+        reference:snapshot.get(finding.point_position)?.reference_source??null,
+        result:finding.result,observation:finding.observation,location:finding.location_id,
+        files:(links??[]).filter((link:any)=>link.finding_id===finding.id).map((link:any)=>byId.get(link.document_id)?.original_name).filter(Boolean),
+        corrections:(reserveLinks??[]).filter((link:any)=>link.finding_id===finding.id).map((link:any)=>{
+          const reserve=reserveById.get(link.reserve_id);
+          return reserve?`${reserve.title} (${reserve.status})`:`Réserve ${link.reserve_id}`;
+        })})),
+    });
+    return {bytes,filename:`dao-inspection-${visit.id}.pdf`};
+  }
 
   async get(id: string) {
     const { data, error } = await this.db.from('bid_documents').select('*').eq('id', id).single();
@@ -129,6 +181,71 @@ export class DocumentService {
     const { data: signed, error: signedError } = await this.storage.from('dao-private').createSignedUploadUrl(path);
     if (signedError) throw signedError;
     return { document, path, token: signed.token };
+  }
+
+  async signedEngineeringStudyUpload(input: { studyId: string; familyId?: string; expectedRevisionId?: string;
+    title?: string; note?: string; originalName: string; mimeType: string; sizeBytes: number; idempotencyKey: string }) {
+    assertFile(input.mimeType, input.sizeBytes, projectMime);
+    if (input.mimeType === DWG_MIME && !input.originalName.toLowerCase().endsWith('.dwg')) {
+      throw new DomainError('MIME type not allowed', 'INVALID_MIME');
+    }
+    // The RPC checks the actual project, study, active mandate and latest revision.
+    // Its response is the only authority for issuing a privileged Storage URL.
+    const { data: study, error: studyError } = await this.db.from('engineering_studies')
+      .select('project_id').eq('id', input.studyId).single();
+    if (studyError || !study) throw new DomainError('Study access denied', 'FORBIDDEN');
+    const path = `project/${study.project_id}/engineering/${input.studyId}/${randomUUID()}-${safeName(input.originalName)}`;
+    const { data: revision, error: revisionError } = await this.db.rpc('engineering_study_document_create', {
+      p_study_id: input.studyId, p_family_id: input.familyId ?? null,
+      p_expected_revision_id: input.expectedRevisionId ?? null,
+      p_object_path: path, p_original_name: input.originalName,
+      p_mime_type: input.mimeType, p_size_bytes: input.sizeBytes,
+      p_title: input.title ?? null, p_note: input.note ?? null,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (revisionError) throw revisionError;
+    if (revision.replayed) throw new DomainError('Upload already prepared; refresh study documents', 'CONFLICT');
+    const { data: signed, error: signedError } = await this.storage.from('dao-private').createSignedUploadUrl(path);
+    if (signedError) throw signedError;
+    return { ...revision, path, token: signed.token };
+  }
+
+  async signedEngineeringObservationUpload(input: { mandateId: string; awardItemId: string;
+    originalName: string; mimeType: string; sizeBytes: number; uploadKey: string }) {
+    assertFile(input.mimeType, input.sizeBytes, ['image/jpeg','image/png','image/webp']);
+    if (input.sizeBytes > 10 * 1024 * 1024) throw new DomainError('File too large', 'INVALID_SIZE');
+    const { data: mandate, error: mandateError } = await this.db.from('engineering_mandates')
+      .select('project_id').eq('id', input.mandateId).single();
+    if (mandateError || !mandate) throw new DomainError('Mandate access denied', 'FORBIDDEN');
+    const path = `project/${mandate.project_id}/engineering/observations/${input.mandateId}/${input.uploadKey}/${randomUUID()}-${safeName(input.originalName)}`;
+    const { data: documentId, error: createError } = await this.db.rpc('engineering_observation_document_create', {
+      p_mandate_id: input.mandateId,p_award_item_id: input.awardItemId,
+      p_object_path: path,p_original_name: input.originalName,p_mime_type: input.mimeType,
+      p_size_bytes: input.sizeBytes,p_upload_key: input.uploadKey,
+    });
+    if (createError) throw createError;
+    const { data: signed, error: signedError } = await this.storage.from('dao-private').createSignedUploadUrl(path);
+    if (signedError) throw signedError;
+    return { documentId, path, token: signed.token };
+  }
+
+  async signedInspectionEvidenceUpload(input: { findingId: string; originalName: string; mimeType: string;
+    sizeBytes: number; idempotencyKey: string }) {
+    assertFile(input.mimeType, input.sizeBytes);
+    const { data: finding, error: findingError } = await this.db.from('engineering_inspection_findings')
+      .select('project_id,inspection_id').eq('id', input.findingId).single();
+    if (findingError || !finding) throw new DomainError('Finding access denied', 'FORBIDDEN');
+    const path = `project/${finding.project_id}/inspection/${finding.inspection_id}/${randomUUID()}-${safeName(input.originalName)}`;
+    const { data: evidence, error: evidenceError } = await this.db.rpc('engineering_inspection_evidence_create', {
+      p_finding_id: input.findingId, p_object_path: path, p_original_name: input.originalName,
+      p_mime_type: input.mimeType, p_size_bytes: input.sizeBytes,
+      p_idempotency_key: input.idempotencyKey,
+    });
+    if (evidenceError) throw evidenceError;
+    if (evidence.replayed) throw new DomainError('Evidence upload already prepared', 'CONFLICT');
+    const { data: signed, error: signedError } = await this.storage.from('dao-private').createSignedUploadUrl(path);
+    if (signedError) throw signedError;
+    return { ...evidence, path, token: signed.token };
   }
 
   async setProjectSharing(documentId: string, shareScope: string) {

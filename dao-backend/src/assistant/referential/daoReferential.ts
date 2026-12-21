@@ -1,4 +1,5 @@
 import type { BtpCatalogSnapshot, BtpProjectType, BtpRelevance } from '../../btp-reference/contract.js';
+import { publishedNatureIntersection } from '../../btp-reference/nature-evidence.js';
 import { BTP_REFERENTIAL_CONTRACT_VERSION, PROJECT_KINDS, type Applicability, type BtpReferentialPort, type ProjectKind, type ReferentialItem, type ReferentialQuery, type ReferentialSnapshot } from './contract.js';
 
 type Db = {
@@ -25,10 +26,10 @@ export function mapDaoCatalog(catalog: BtpCatalogSnapshot, tradeCodes: Map<strin
       unit: null, applicability: applicability(lot.projectTypes, lot.relevance), keywords: [], status: 'published', provenance: source(lot.sourceRef) });
     for (const sub of lot.subLots) {
       items.push({ id: sub.id, code: sub.code, kind: 'sub_lot', parentId: lot.id, label: sub.label, tradeCode: null, unit: null,
-        applicability: applicability(sub.projectTypes, sub.relevance), keywords: [], status: 'published', provenance: source(sub.sourceRef) });
+        applicability: applicability(sub.projectTypes.filter(type => lot.projectTypes.includes(type)), sub.relevance), keywords: [], status: 'published', provenance: source(sub.sourceRef) });
       for (const work of sub.works) {
         items.push({ id: work.id, code: work.code, kind: 'work', parentId: sub.id, label: work.label, description: work.measurementNote,
-          tradeCode: null, unit: work.unitCode, applicability: applicability(work.projectTypes, work.relevance), keywords: work.aliases ?? [],
+          tradeCode: null, unit: work.unitCode, applicability: applicability(publishedNatureIntersection(lot.projectTypes, sub.projectTypes, work.projectTypes), work.relevance), keywords: work.aliases ?? [],
           status: 'published', provenance: source(work.sourceRef) });
       }
     }

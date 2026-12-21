@@ -63,7 +63,7 @@ export async function createDraftProject(
 }
 
 export async function createMainLot(page: Page, projectTitle: string, scope: string, lotTitle = projectTitle) {
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByLabel('Métier')).toHaveValue('');
   await expect(page.getByLabel('Intitulé du lot')).toHaveValue(projectTitle);
@@ -87,4 +87,46 @@ export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, s
   const lotScope = scope || `Travaux autonomes E2E ${scenario}`;
   await createMainLot(page, project.title, lotScope, lotTitle);
   return { ...project, lotTitle: lotTitle || project.title, lotScope };
+}
+
+/** #619 C1 : ouvre une entrée du chantier (six entrées principales, menu « Plus » pour Équipe, Documents, Historique, Consultation). */
+export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Décisions' | 'Travaux' | 'Planning' | 'Budget' | 'Preuves' | 'Équipe' | 'Documents' | 'Historique' | 'Consultation') {
+  // #619 A2 : menu en arborescence (grand écran) ; barre du bas + menu « Plus » (mobile). Le nom du chantier est sa synthèse.
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const group = page.getByRole('group', { name: 'Ce chantier' });
+    const entry = label === 'Aujourd’hui' ? group.getByTestId('project-synthesis-link') : group.getByRole('link', { name: new RegExp(`^${label}`) });
+    await entry.click();
+    await expect(entry).toHaveAttribute('aria-current', 'page');
+    return;
+  }
+  const bar = page.getByTestId('mobile-tab-bar');
+  const barLabel = label === 'Aujourd’hui' ? 'Synthèse' : label;
+  if (['Aujourd’hui', 'Décisions', 'Travaux', 'Planning'].includes(label)) {
+    const entry = bar.getByRole('link', { name: new RegExp(barLabel) });
+    await entry.click();
+    // Comme sur grand écran : attendre que la navigation soit effective avant l'étape suivante (sinon course avec les routes simulées).
+    await expect(entry).toHaveAttribute('aria-current', 'page');
+    return;
+  }
+  await bar.getByRole('button', { name: /^Plus/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
+  await menu.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
+}
+
+/** Ouvre le dossier d'une revue depuis le tableau « Revues en attente » (panneau latéral). */
+export async function openReview(page: Page, title: string) {
+  const row = page.getByRole('grid', { name: 'Revues en attente' }).getByRole('row').filter({ hasText: title }).first();
+  await expect(row).toBeVisible();
+  const heading = page.getByRole('heading', { name: title, exact: true }).first();
+  // Le panneau reste ouvert quand la ligne suit la personne d'un filtre à l'autre : ne pas le rouvrir.
+  if (!(await heading.isVisible())) await row.click();
+  await expect(heading).toBeVisible();
+}
+
+/** #619 : le « Dossier » (préparation, publication, offres et attribution) est une section repliée en bas de la Synthèse. */
+export async function openDossier(page: Page) {
+  const dossier = page.getByTestId('project-dossier');
+  await expect(dossier).toBeVisible({ timeout: 20_000 });
+  if ((await dossier.getAttribute('open')) === null) await dossier.locator('summary').first().click();
+  await expect(dossier).toHaveAttribute('open', '');
 }

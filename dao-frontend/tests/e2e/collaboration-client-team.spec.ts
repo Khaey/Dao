@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { dateOffset, login } from './support/flow';
+import { dateOffset, login, openProjectTab, openReview } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { acceptWithLogin, adminRows, createCollaborative, signOut } from './support/collaboration';
 
@@ -25,12 +25,12 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   await page.goto('/app/projects');
   await expect(page.locator(`[data-testid="project-row-${project.projectId}"]:visible`)).toContainText('Mon rôle : Client');
   await page.goto(`/app/projects/${project.projectId}`);
-  await page.getByRole('button', { name: /^Lots/ }).click();
+  await openProjectTab(page, 'Travaux');
   const members = await adminRows('project_members', `project_id=eq.${project.projectId}&user_id=eq.${e2eArtisan!.id}&select=id`);
   expect(members).toHaveLength(1);
   const principalRows = await adminRows('project_requests', `project_id=eq.${project.projectId}&contractor_member_id=eq.${members[0].id}&select=id`);
   expect(principalRows).toHaveLength(1);
-  const principalLotRow = page.getByRole('row').filter({ hasText: 'Lot principal E2E' });
+  const principalLotRow = page.getByRole('region', { name: 'Tableau des lots' }).getByRole('row').filter({ hasText: 'Lot principal E2E' });
   await expect(principalLotRow).toHaveCount(1);
   await expect(principalLotRow.getByRole('link', { name: 'Trouver un professionnel' })).toHaveCount(0);
   await expect(page.getByLabel('Professionnel de Lot principal E2E')).toHaveValue(members[0].id);
@@ -39,7 +39,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   await page.getByLabel('Intitulé du lot').fill('Plomberie à rechercher');
   await page.getByLabel('Périmètre des travaux').fill('Un professionnel reste à trouver pour la plomberie.');
   await page.getByRole('button', { name: 'Ajouter la demande' }).click();
-  const missingRow = page.getByRole('row').filter({ hasText: 'Plomberie à rechercher' });
+  const missingRow = page.getByRole('region', { name: 'Tableau des lots' }).getByRole('row').filter({ hasText: 'Plomberie à rechercher' });
   await expect(missingRow).toHaveCount(1);
   await expect(missingRow.getByRole('link', { name: 'Trouver un professionnel' })).toBeVisible();
   await expect(page.getByLabel('Professionnel de Lot principal E2E')).toHaveValue(members[0].id);
@@ -72,6 +72,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
     const reviewer = await reviewerContext.newPage();
     await login(reviewer, e2eReviewer!);
     await reviewer.goto('/app/dao/review');
+  await openReview(reviewer, project.title);
     const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
     await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
     await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();

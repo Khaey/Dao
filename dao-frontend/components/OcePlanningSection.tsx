@@ -28,9 +28,9 @@ export default function OcePlanningSection({ projectId, lots, canEdit }: { proje
   useEffect(() => { let active = true; void oceEnabled().then(value => { if (active) setEnabled(value); }); return () => { active = false; }; }, []);
   const onAccess = useCallback((allowed: boolean) => setAccess(allowed), []);
   if (access === false) return null;
-  return <details onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) setOpen(true); }} className="group rounded-2xl border border-black/[0.06] bg-white [&_summary::-webkit-details-marker]:hidden">
+  return <details onToggle={event => { if ((event.currentTarget as HTMLDetailsElement).open) setOpen(true); }} className="group border-b border-deck-line px-1 [&_summary::-webkit-details-marker]:hidden">
     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-4 text-sm font-semibold text-ink transition hover:bg-sand/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">{enabled ? 'Planning global et OpenConstructionERP (facultatif)' : 'Planning global (facultatif)'}<ChevronDown size={16} aria-hidden="true" className="ml-auto shrink-0 text-ink/55 transition group-open:rotate-180" /></summary>
-    {open && <div className="space-y-4 border-t border-black/[0.06] p-4 sm:p-5">
+    {open && <div className="space-y-4 border-t border-deck-line p-4 sm:p-5">
       <ProjectGlobalPlan projectId={projectId} canDecide={canEdit} onAccess={onAccess} oce={enabled} />
       {enabled && access && <OceLotPlanning projectId={projectId} lots={lots} canEdit={canEdit} />}
     </div>}

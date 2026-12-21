@@ -10,13 +10,43 @@ import { savePendingSimulation } from './storage';
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
 const img = (name: string) => `/simulateur/${name}.webp`;
 type Option = { v: string; l: string; d: string; i?: string };
-type StepId = 'kind' | 'model' | 'stage' | 'dwelling' | 'rooms' | 'condition' | 'sizes' | 'wishes' | 'place' | 'timing';
+const NUMERIC_STEPS = ['levels', 'extLevels'];
+type StepId = 'kind' | 'use' | 'levels' | 'base' | 'other' | 'extLevels' | 'poolType' | 'hangarType' | 'fenceType' | 'fenceHeight' | 'model' | 'stage' | 'dwelling' | 'rooms' | 'condition' | 'sizes' | 'wishes' | 'place' | 'timing';
 type Screen = StepId | 'analyse' | 'report' | 'contact' | 'sent';
 
-const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string; multi?: boolean; optional?: boolean; cols: string; opts: Option[] }> = {
-  kind: { t: 'Quel est votre projet ?', s: 'Choisissez ce qui s’en rapproche le plus. Vous pourrez tout ajuster ensuite.', cols: 'sm:grid-cols-2', opts: [
+const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string; multi?: boolean; optional?: boolean; compact?: boolean; cols: string; opts: Option[] }> = {
+  kind: { t: 'Que voulez-vous faire ?', s: 'Choisissez votre projet. Chaque parcours est court et se termine toujours par une estimation de prix.', cols: 'sm:grid-cols-2', compact: true, opts: [
     { v: 'construction', l: 'Construire ma maison', d: 'Sur mon terrain, à partir de zéro', i: 'construire' },
-    { v: 'renovation', l: 'Rénover mon logement', d: 'Une pièce ou tout le logement', i: 'renover' }] },
+    { v: 'renovation', l: 'Rénover mon logement', d: 'Une pièce ou tout le logement', i: 'renover' },
+    { v: 'building', l: 'Construire un bâtiment', d: 'Immeuble, commerce, bureaux', i: 'chantier' },
+    { v: 'other', l: 'Autre construction', d: 'Extension, piscine, hangar, clôture…', i: 'exterieur' }] },
+  use: { t: 'Quel sera l’usage du bâtiment ?', s: 'Il détermine les normes et le coût au m².', cols: 'sm:grid-cols-2', opts: [
+    { v: 'housing', l: 'Logements', d: 'Immeuble d’habitation, résidence' },
+    { v: 'commercial', l: 'Commerce', d: 'Magasins, centre commercial' },
+    { v: 'office', l: 'Bureaux', d: 'Locaux professionnels' },
+    { v: 'mixed', l: 'Mixte', d: 'Commerces en bas, logements ou bureaux au-dessus' }] },
+  levels: { t: 'Combien de niveaux ?', s: 'Rez-de-chaussée compris.', cols: 'sm:grid-cols-3 lg:grid-cols-5', opts: [
+    { v: '2', l: '2 niveaux', d: 'R+1' }, { v: '3', l: '3 niveaux', d: 'R+2' }, { v: '4', l: '4 niveaux', d: 'R+3' },
+    { v: '6', l: '5 à 6 niveaux', d: 'R+4 à R+5' }, { v: '8', l: '7 niveaux et plus', d: 'Grande hauteur' }] },
+  base: { t: 'Un sous-sol ou un parking ?', s: 'Il ajoute des terrassements et du béton.', cols: 'sm:grid-cols-3', opts: [
+    { v: 'none', l: 'Non', d: 'Stationnement en surface' },
+    { v: 'park', l: 'Parking en sous-sol', d: 'Un niveau enterré' },
+    { v: 'full', l: 'Sous-sol complet', d: 'Parking, locaux techniques, caves' }] },
+  other: { t: 'Quelle construction souhaitez-vous ?', s: 'Nous adaptons les questions suivantes.', cols: 'sm:grid-cols-2 lg:grid-cols-4', opts: [
+    { v: 'extension', l: 'Extension', d: 'Agrandir une maison existante', i: 'agrandir' },
+    { v: 'pool', l: 'Piscine', d: 'Béton ou coque', i: 'piscine' },
+    { v: 'hangar', l: 'Hangar ou garage', d: 'Stockage, atelier, local', i: 'garage' },
+    { v: 'fence', l: 'Clôture ou mur', d: 'Grillage, mur enduit, pierre', i: 'jardin' }] },
+  extLevels: { t: 'Sur combien de niveaux ?', s: '', cols: 'sm:grid-cols-2', opts: [
+    { v: '1', l: 'Un niveau', d: 'De plain-pied' }, { v: '2', l: 'Deux niveaux', d: 'Rez-de-chaussée et étage' }] },
+  poolType: { t: 'Quel type de piscine ?', s: '', cols: 'sm:grid-cols-2', opts: [
+    { v: 'concrete', l: 'Béton', d: 'Sur mesure, durable' }, { v: 'shell', l: 'Coque polyester', d: 'Pose rapide' }] },
+  hangarType: { t: 'Quelle structure ?', s: '', cols: 'sm:grid-cols-2', opts: [
+    { v: 'metal', l: 'Charpente métallique', d: 'Bardage, rapide à monter' }, { v: 'precast', l: 'Béton préfabriqué', d: 'Plus robuste, plus cher' }] },
+  fenceType: { t: 'Quel type de clôture ?', s: '', cols: 'sm:grid-cols-3', opts: [
+    { v: 'mesh', l: 'Grillage', d: 'Poteaux et treillis' }, { v: 'wall', l: 'Mur en parpaings enduit', d: 'Le plus courant' }, { v: 'stone', l: 'Pierre ou béton décoratif', d: 'Soigné' }] },
+  fenceHeight: { t: 'Quelle hauteur ?', s: '', cols: 'sm:grid-cols-3', opts: [
+    { v: 'low', l: '1,2 m', d: 'Clôture basse' }, { v: 'medium', l: '2 m', d: 'La plus courante' }, { v: 'tall', l: '2,5 m', d: 'Haute, sur rue ou intimité' }] },
   model: { t: 'Quelle maison imaginez-vous ?', s: 'Une idée générale suffit : les plans viendront plus tard.', cols: 'sm:grid-cols-3', opts: [
     { v: 'single_storey', l: 'Villa de plain-pied', d: 'Tout sur un niveau, simple à vivre', i: 'plainpied' },
     { v: 'r1', l: 'Villa avec étage (R+1)', d: 'Nuit à l’étage, jour au rez-de-chaussée', i: 'r1' },
@@ -51,7 +81,7 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'months_6_12', l: 'Dans 6 à 12 mois', d: 'Je prends le temps' },
     { v: 'later', l: 'Je me renseigne', d: 'Pour voir ce que cela implique' }] },
 };
-const SIZES: Record<SizeKey, { l: string; i: string; vals: number[] }> = {
+const SIZES: Record<SizeKey, { l: string; i: string; vals: number[]; unit?: string; hint?: string }> = {
   surface: { l: 'Surface habitable', i: 'plainpied', vals: [120, 160, 200, 280] },
   pool: { l: 'Bassin de la piscine', i: 'piscine', vals: [24, 32, 50] },
   whole: { l: 'Tout le logement', i: 'veranda', vals: [80, 120, 180] },
@@ -60,16 +90,28 @@ const SIZES: Record<SizeKey, { l: string; i: string; vals: number[] }> = {
   living: { l: 'Séjour', i: 'sejour', vals: [20, 30, 45] },
   bedrooms: { l: 'Chambres (au total)', i: 'chambre', vals: [12, 25, 40] },
   facade: { l: 'Façade', i: 'facade', vals: [80, 150, 250] },
+  total: { l: 'Surface totale construite', i: 'chantier', vals: [400, 800, 1500, 3000], hint: 'Tous niveaux confondus' },
+  extension: { l: 'Surface au sol de l’extension', i: 'agrandir', vals: [15, 25, 40, 60] },
+  hangar: { l: 'Surface couverte', i: 'garage', vals: [200, 400, 800, 1500] },
+  fence: { l: 'Longueur de clôture', i: 'jardin', vals: [20, 40, 80, 150], unit: 'm', hint: 'Le tour de votre terrain' },
 };
 const GOVS = ['Tunis', 'Ariana', 'Ben Arous', 'La Manouba', 'Nabeul', 'Zaghouan', 'Bizerte', 'Béja', 'Jendouba', 'Le Kef', 'Siliana', 'Sousse', 'Monastir', 'Mahdia', 'Sfax', 'Kairouan', 'Kasserine', 'Sidi Bouzid', 'Gabès', 'Médenine', 'Tataouine', 'Gafsa', 'Tozeur', 'Kébili'];
 const TOP_GOVS: Array<[string, string]> = [['Tunis', 'Grand Tunis'], ['Ariana', 'Grand Tunis'], ['Ben Arous', 'Grand Tunis'], ['Nabeul', 'Cap Bon, Hammamet'], ['Sousse', 'Sahel'], ['Monastir', 'Sahel'], ['Sfax', 'Sud-Est'], ['Bizerte', 'Nord']];
 const TIERS = [['standard', 'Standard'], ['confort', 'Confort'], ['premium', 'Premium']] as const;
 const RELEVANCE = { usual: null, verify: 'À confirmer', conditional: 'Selon la situation', optional: 'Facultatif' } as const;
 
+const OTHER_FLOWS: Record<string, StepId[]> = {
+  extension: ['extLevels', 'sizes'], pool: ['poolType', 'sizes'], hangar: ['hangarType', 'sizes'], fence: ['fenceType', 'fenceHeight', 'sizes'],
+};
 const flow = (a: Partial<Answers>): StepId[] => !a.kind ? ['kind']
+  : a.kind === 'building' ? ['kind', 'use', 'levels', 'sizes', 'base', 'place']
+  : a.kind === 'other' ? ['kind', 'other', ...(a.other ? OTHER_FLOWS[a.other] : []), ...(a.other ? ['place' as StepId] : [])]
   : a.kind === 'construction' ? ['kind', 'model', 'stage', 'sizes', 'wishes', 'place', 'timing'] : ['kind', 'dwelling', 'rooms', 'condition', 'sizes', 'place', 'timing'];
-const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
+const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'building' ? ['total']
+  : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as SizeKey] : [])
+  : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
   : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as SizeKey] : [])] : (a.rooms ?? []) as SizeKey[];
+const flowFirst = (kind: string): StepId => kind === 'construction' ? 'model' : kind === 'renovation' ? 'dwelling' : kind === 'building' ? 'use' : 'other';
 const kt = (millimes: number) => tnd(millimes).replace(' TND', '');
 
 function Photo({ name, className = '' }: { name?: string; className?: string }) {
@@ -147,10 +189,13 @@ export default function Simulator() {
   const choose = (id: StepId, value: string) => {
     if (id === 'kind') {
       if (answers.kind !== value) setAnswers({ kind: value as Answers['kind'], tier: answers.tier ?? 'confort', sizes: {}, wishes: [], rooms: [], governorate: answers.governorate, abroad: answers.abroad, timing: answers.timing });
-      setHistory(h => [...h, screen]); setScreen(value === 'construction' ? 'model' : 'dwelling'); return;
+      const first = flow({ kind: value as Answers['kind'] })[1] ?? flowFirst(value);
+      setHistory(h => [...h, screen]); setScreen(first); return;
     }
-    set({ [id]: value } as Partial<Answers>);
-    setTimeout(() => go(nextOf(id)), 160);
+    set({ [id]: NUMERIC_STEPS.includes(id) ? Number(value) : value } as Partial<Answers>);
+    const after = flow({ ...answers, [id]: value } as Partial<Answers>);
+    const target: Screen = after.indexOf(id) < after.length - 1 ? after[after.indexOf(id) + 1] : 'analyse';
+    setTimeout(() => go(target), 160);
   };
   const toggle = (id: 'rooms' | 'wishes', value: string) => setAnswers(a => {
     const list = new Set<string>((a[id] as string[] | undefined) ?? []);
@@ -189,7 +234,7 @@ export default function Simulator() {
 
   const header = (label: string, step = 0, total = 0) => <header className="sticky top-0 z-30 border-b border-ink/10 bg-sand/95 backdrop-blur">
     <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:px-6">
-      <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-clay" aria-hidden="true">.</span></Link>
+      <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
       <span className="text-sm font-semibold text-ink/70">{label}</span>
       {history.length ? <button onClick={back} className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>← Retour</button> : <Link href="/" className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>Quitter</Link>}
     </div>
@@ -201,7 +246,7 @@ export default function Simulator() {
   // ---------- Questions ----------
   if ((steps as string[]).includes(screen) || screen === 'kind') {
     const id = screen as StepId;
-    const step = steps.indexOf(id) + 1, total = Math.max(steps.length, 7);
+    const step = steps.indexOf(id) + 1, total = steps.length > 1 ? steps.length : 6;
     const isLast = step === total;
     let body: React.ReactNode = null, canContinue = true, hint = '', showNext = false, optional = false;
     const title = id === 'sizes' ? 'Quelles dimensions, à peu près ?' : id === 'place' ? 'Où se trouve le chantier ?' : OPTIONS[id].t;
@@ -221,15 +266,15 @@ export default function Simulator() {
       </div>;
     } else {
       const q = OPTIONS[id];
-      const current = q.multi ? ((answers[id as 'rooms' | 'wishes'] as string[] | undefined) ?? []) : answers[id as keyof Answers];
+      const current = q.multi ? ((answers[id as 'rooms' | 'wishes'] as string[] | undefined) ?? []) : NUMERIC_STEPS.includes(id) ? String(answers[id as keyof Answers] ?? '') : answers[id as keyof Answers];
       const on = (v: string) => q.multi ? (current as string[]).includes(v) : current === v;
       showNext = !!q.multi; optional = !!q.optional;
       if (q.multi) { const n = (current as string[]).length; canContinue = optional || n > 0; hint = n ? `${n} sélectionné${n > 1 ? 's' : ''}` : 'Touchez une ou plusieurs images'; }
       body = <div className={`grid gap-3 ${q.cols}`}>{q.opts.map(o => <button key={o.v} type="button" aria-pressed={on(o.v)} onClick={() => q.multi ? toggle(id as 'rooms' | 'wishes', o.v) : choose(id, o.v)}
-        className={`group relative overflow-hidden rounded-panel border-2 bg-white text-left transition ${on(o.v) ? 'border-teal ring-2 ring-teal/20' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
-        {o.i ? <div className="aspect-[4/3] overflow-hidden bg-ink/5"><Photo name={o.i} className="transition duration-300 group-hover:scale-[1.03]" /></div> : null}
+        className={`group relative overflow-hidden rounded-panel border-2 bg-white text-left transition ${q.compact ? 'max-sm:grid max-sm:grid-cols-[7rem_1fr]' : ''} ${on(o.v) ? 'border-teal ring-2 ring-teal/20' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
+        {o.i ? <div className={`overflow-hidden bg-ink/5 ${q.compact ? 'max-sm:h-full max-sm:min-h-24 sm:aspect-[5/2]' : 'aspect-[4/3]'}`}><Photo name={o.i} className="transition duration-300 group-hover:scale-[1.03]" /></div> : null}
         {q.multi ? <span aria-hidden="true" className={`absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full border-2 text-sm font-bold ${on(o.v) ? 'border-teal bg-teal text-white' : 'border-white bg-white/80 text-transparent'}`}>✓</span> : null}
-        <div className={o.i ? 'p-4' : 'p-5'}><b className="block text-base">{o.l}</b><small className="mt-1 block text-sm text-ink/65">{o.d}</small></div>
+        <div className={`${o.i ? 'p-4' : 'p-5'} ${q.compact ? 'max-sm:self-center' : ''}`}><b className="block text-base">{o.l}</b><small className="mt-1 block text-sm text-ink/65">{o.d}</small></div>
       </button>)}</div>;
     }
     return <div className="min-h-screen bg-sand pb-28 text-ink">
@@ -264,6 +309,7 @@ export default function Simulator() {
 
   // ---------- Rapport ----------
   const selectedLots = report.lots.filter(l => l.selected);
+  const hasLots = report.lots.length > 0;
   const selectedWorks = selectedLots.reduce((n, l) => n + l.works.filter(w => w.selected).length, 0);
   const costValue = report.cost.status === 'unavailable' ? 'Non chiffré' : `${kt(report.cost.totalMin)} – ${kt(report.cost.totalMax)}`;
   const duration = report.schedule.status === 'unavailable' ? 'À venir' : durationLabel(report.schedule.totalMinDays, report.schedule.totalMaxDays);
@@ -281,7 +327,7 @@ export default function Simulator() {
             <p className="mt-2 text-ink/75">Le PDF (réf. {sent.reference}) a été envoyé à <b>{sent.email}</b>. Pensez à vérifier vos courriers indésirables.</p></div>
           <div className="mt-6 rounded-panel border border-ink/10 bg-white p-6"><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Étape suivante, facultative</p>
             <h2 className="mt-2 text-2xl font-bold">Transformez votre simulation en chantier</h2>
-            <p className="mt-2 text-ink/70">Créez votre espace client gratuit : vos {selectedWorks} travaux et {selectedLots.length} lots sont repris dans un brouillon de chantier, que vous complétez avant de recevoir des offres.</p>
+            <p className="mt-2 text-ink/70">Créez votre espace client gratuit : {hasLots ? `vos ${selectedWorks} travaux et ${selectedLots.length} lots sont repris dans un brouillon de chantier` : 'votre simulation devient un brouillon de chantier'}, que vous complétez avant de recevoir des offres.</p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row"><button onClick={() => continueToAccount('register')} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Créer mon espace client</button>
               <button onClick={() => continueToAccount('login')} className={`rounded-xl border-2 border-ink px-6 py-3 font-semibold ${focus}`}>J’ai déjà un compte</button></div></div>
           <button onClick={() => setScreen('report')} className={`mt-6 text-sm font-semibold text-teal underline ${focus}`}>Revenir au rapport</button>
@@ -299,7 +345,7 @@ export default function Simulator() {
             <label className="flex items-start gap-3 text-sm text-ink/80"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-teal" checked={consent} onChange={e => setConsent(e.target.checked)} />
               <span>J’accepte que D.A.O. enregistre ces informations et ma simulation pour m’envoyer ce rapport par e-mail. Elles ne sont ni revendues ni utilisées à d’autres fins.</span></label>
             {formError ? <p role="alert" className="rounded-control bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{formError}</p> : null}
-            <button disabled={sending} className={`w-full rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
+            <button disabled={sending} className={`w-full sm:w-auto rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark disabled:opacity-50 ${focus}`}>{sending ? 'Envoi en cours…' : 'Recevoir mon rapport gratuit'}</button>
           </form>
           <button onClick={() => setScreen('report')} className={`mt-4 text-sm font-semibold text-teal underline ${focus}`}>← Revenir au rapport</button>
         </div>}
@@ -310,7 +356,7 @@ export default function Simulator() {
             <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Coût indicatif</dt><dd className="font-bold">{costValue}{report.cost.status !== 'unavailable' ? ' TND' : ''}</dd></div>
             <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Complexité</dt><dd className="font-bold">{report.complexity.label}</dd></div>
             <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Durée</dt><dd className="font-bold">{duration}</dd></div>
-            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Lots</dt><dd className="font-bold">{selectedLots.length} lots, {selectedWorks} travaux</dd></div>
+            {hasLots ? <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Lots</dt><dd className="font-bold">{selectedLots.length} lots, {selectedWorks} travaux</dd></div> : <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Points à vérifier</dt><dd className="font-bold">{report.checks.length}</dd></div>}
           </dl>
           <ul className="mt-5 space-y-2 text-sm text-ink/75">{['Coût par poste avec ses sources publiques vérifiées', 'Complexité et ses raisons', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier et qui s’en charge'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
           <p className="mt-4 text-xs text-ink/60">Estimation indicative, non contractuelle.</p>
@@ -329,11 +375,11 @@ export default function Simulator() {
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
           <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>
         </div>
-        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           {kpi('cost', 'Coût indicatif', `${costValue}${report.cost.status !== 'unavailable' ? ' TND' : ''}`, report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
           {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
-          {kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`)}
+          {hasLots ? kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`) : null}
           {kpi('checks', 'Points à vérifier', String(report.checks.length), 'Avant de démarrer')}
         </div>
       </div>
@@ -341,7 +387,7 @@ export default function Simulator() {
     <main className="mx-auto grid max-w-6xl gap-8 px-5 py-8 md:px-6 lg:grid-cols-[1fr_320px]">
       <div className="min-w-0">
         <div role="tablist" aria-label="Détail du rapport" className="flex gap-1 overflow-x-auto border-b border-ink/10">
-          {([['cost', 'Coût'], ['lots', 'Lots et travaux'], ['duration', 'Durée'], ['complexity', 'Complexité'], ['checks', 'Points à vérifier']] as const).map(([k, l]) =>
+          {([['cost', 'Coût'], ['lots', 'Lots et travaux'], ['duration', 'Durée'], ['complexity', 'Complexité'], ['checks', 'Points à vérifier']] as const).filter(([k]) => hasLots || k !== 'lots').map(([k, l]) =>
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold ${tab === k ? 'border-teal text-teal' : 'border-transparent text-ink/60 hover:text-ink'} ${focus}`}>{l}</button>)}
         </div>
         <div role="tabpanel" className="pt-6">
@@ -354,10 +400,11 @@ export default function Simulator() {
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
             </div>
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
-            {report.cost.status === 'unavailable' ? <p className="mt-6 rounded-card border border-ink/10 bg-white p-4 text-ink/75">Aucun prix vérifié par D.A.O. ne couvre encore ce projet. Nous ne publions pas d’estimation non sourcée : les professionnels vous répondront par devis, lot par lot.</p>
+            {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Valeurs factices de démonstration.</b> Ces fourchettes ne viennent pas encore d’une source vérifiée : elles seront remplacées par D.A.O.</p> : null}
+            {report.cost.status === 'unavailable' ? <p className="mt-6 rounded-card border border-ink/10 bg-white p-4 text-ink/75"><b>Estimation indisponible pour l’instant.</b> Aucun prix vérifié par D.A.O. ne couvre encore ce projet et nous ne publions pas d’estimation non sourcée. Recevez le rapport complet par e-mail : les professionnels vous répondront par devis, lot par lot.</p>
               : <CostBars report={report} />}
             {report.cost.unpriced.length ? <p className="mt-4 text-sm text-ink/70"><b>Non chiffré faute de prix vérifié :</b> {report.cost.unpriced.map(u => u.label).join(', ')}.</p> : null}
-            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.</div>
+            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> {report.cost.demo ? 'Calculée à partir de vos réponses et de fourchettes de démonstration. Ce n’est pas un devis.' : 'Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.'}</div>
             {report.sources.length ? <p className="mt-3 text-xs text-ink/60">Sources : {report.sources.map((s, i) => <span key={s.code}>{i ? ' · ' : ''}{s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.publisher}</a> : s.publisher}</span>)}</p> : null}
           </div> : null}
           {tab === 'lots' ? <div className="space-y-3">{report.lots.map((lot, n) => <details key={lot.id} open={n < 2 && lot.selected} className="rounded-panel border border-ink/10 bg-white">
@@ -378,7 +425,7 @@ export default function Simulator() {
         </div>
       </div>
       <aside className="h-fit rounded-panel border border-ink/10 bg-white p-6 lg:sticky lg:top-24">
-        <div className="-mx-6 -mt-6 mb-5 aspect-[16/9] overflow-hidden rounded-t-panel"><Photo name={answers.kind === 'construction' ? (answers.model === 'r1_flat' ? 'r1loc' : answers.model === 'single_storey' ? 'plainpied' : 'r1') : 'renover'} /></div>
+        <div className="-mx-6 -mt-6 mb-5 aspect-[16/9] overflow-hidden rounded-t-panel"><Photo name={answers.kind === 'construction' ? (answers.model === 'r1_flat' ? 'r1loc' : answers.model === 'single_storey' ? 'plainpied' : 'r1') : answers.kind === 'building' ? 'chantier' : answers.kind === 'other' ? ({ extension: 'agrandir', pool: 'piscine', hangar: 'garage', fence: 'jardin' } as Record<string, string>)[answers.other ?? ''] ?? 'exterieur' : 'renover'} /></div>
         <h2 className="text-xl font-bold">Votre rapport complet</h2>
         <p className="mt-1 text-sm text-ink/65">Un PDF à garder et à montrer aux professionnels.</p>
         <ul className="mt-4 space-y-2 text-sm">{['Coût par poste et ses sources', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
@@ -397,13 +444,14 @@ function Field({ label, onChange, ...props }: { label: string; onChange: (value:
 
 function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
   const size = SIZES[sizeKey];
+  const unit = size.unit ?? 'm²';
   const [custom, setCustom] = useState('');
   return <div className={`flex flex-col gap-3 ${compact ? '' : 'rounded-panel border border-ink/10 bg-white p-4'} sm:flex-row sm:items-center`}>
-    <div className="flex items-center gap-3 sm:w-56">{compact ? null : <span className="h-12 w-16 shrink-0 overflow-hidden rounded-card"><Photo name={size.i} /></span>}<b>{size.l}{compact ? ' : non précisée' : ''}</b></div>
+    <div className="flex items-center gap-3 sm:w-56">{compact ? null : <span className="h-12 w-16 shrink-0 overflow-hidden rounded-card"><Photo name={size.i} /></span>}<b>{size.l}{compact ? ' : non précisée' : ''}{!compact && size.hint ? <small className="block text-sm font-normal text-ink/60">{size.hint}</small> : null}</b></div>
     <div className="flex flex-wrap items-center gap-2">
-      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} m²</button>)}
-      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre surface en m²</span><input inputMode="numeric" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(/\D/g, '').slice(0, 4))}
-        onBlur={() => { const n = Number(custom); if (n) onChange(n); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> m²</label>
+      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} {unit}</button>)}
+      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="numeric" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(/\D/g, '').slice(0, 5))}
+        onBlur={() => { const n = Number(custom); if (n) onChange(n); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> {unit}</label>
       {!compact ? <button type="button" aria-pressed={value == null} onClick={() => onChange(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
     </div></div>;
 }
@@ -430,7 +478,7 @@ function Schedule({ report }: { report: Report }) {
 }
 
 const TRAIL_LABELS: Partial<Record<StepId, (a: Partial<Answers>) => string | null>> = {
-  kind: a => a.kind === 'construction' ? 'Construire' : a.kind === 'renovation' ? 'Rénover' : null,
+  kind: a => a.kind === 'construction' ? 'Construire' : a.kind === 'renovation' ? 'Rénover' : a.kind === 'building' ? 'Bâtiment' : a.kind === 'other' ? 'Autre construction' : null,
   model: a => a.model ? OPTIONS.model.opts.find(o => o.v === a.model)!.l : null,
   stage: a => a.stage ? OPTIONS.stage.opts.find(o => o.v === a.stage)!.l : null,
   dwelling: a => a.dwelling ? OPTIONS.dwelling.opts.find(o => o.v === a.dwelling)!.l : null,
@@ -438,6 +486,15 @@ const TRAIL_LABELS: Partial<Record<StepId, (a: Partial<Answers>) => string | nul
   condition: a => a.condition ? OPTIONS.condition.opts.find(o => o.v === a.condition)!.l : null,
   wishes: a => a.wishes?.length ? OPTIONS.wishes.opts.filter(o => a.wishes!.includes(o.v as any)).map(o => o.l).join(', ') : null,
   place: a => a.governorate ?? null,
+  use: a => a.use ? OPTIONS.use.opts.find(o => o.v === a.use)!.l : null,
+  levels: a => a.levels ? OPTIONS.levels.opts.find(o => o.v === String(a.levels))?.l ?? `${a.levels} niveaux` : null,
+  base: a => a.base ? OPTIONS.base.opts.find(o => o.v === a.base)!.l : null,
+  other: a => a.other ? OPTIONS.other.opts.find(o => o.v === a.other)!.l : null,
+  extLevels: a => a.extLevels ? OPTIONS.extLevels.opts.find(o => o.v === String(a.extLevels))!.l : null,
+  poolType: a => a.poolType ? OPTIONS.poolType.opts.find(o => o.v === a.poolType)!.l : null,
+  hangarType: a => a.hangarType ? OPTIONS.hangarType.opts.find(o => o.v === a.hangarType)!.l : null,
+  fenceType: a => a.fenceType ? OPTIONS.fenceType.opts.find(o => o.v === a.fenceType)!.l : null,
+  fenceHeight: a => a.fenceHeight ? OPTIONS.fenceHeight.opts.find(o => o.v === a.fenceHeight)!.l : null,
 };
 function Trail({ answers, steps, current, onEdit }: { answers: Partial<Answers>; steps: StepId[]; current: StepId | null; onEdit: (step: StepId) => void }) {
   const end = current ? steps.indexOf(current) : steps.length;

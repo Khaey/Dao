@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { login } from './support/flow';
+import { login, openProjectTab } from './support/flow';
 import { acceptWithLogin, adminRows, createCollaborative, signOut } from './support/collaboration';
 
 test('Artisan initiateur : client à confirmer, confirmation distincte du DAO et dashboard adapté', async ({ page, e2eArtisan, e2eClient }, info) => {
@@ -31,11 +31,15 @@ test('Artisan initiateur : client à confirmer, confirmation distincte du DAO et
   expect(members).toEqual(expect.arrayContaining([{ user_id: e2eClient!.id, participation_role: 'client' }, { user_id: e2eArtisan!.id, participation_role: 'contractor' }]));
   expect(members).toHaveLength(2);
   await page.goto('/app');
-  await expect(page.getByRole('link').filter({ hasText: project.title })).toBeVisible();
+  // Tableau de bord de la maquette : seuls les chantiers avec lots attribués y figurent ; les autres se trouvent dans Mes chantiers.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'Le tableau de bord client doit tenir dans la largeur de l’écran').toBe(0);
+  await page.goto('/app/projects');
+  await expect(page.getByRole('link').filter({ hasText: project.title }).first()).toBeVisible();
   await page.goto(`/app/projects/${project.projectId}`);
   await expect(page.getByRole('heading', { name: project.title, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Suivi du chantier', exact: true }).click();
+  await openProjectTab(page, 'Planning');
+  await page.locator('summary').filter({ hasText: 'Suivi déclaratif du chantier' }).click();
   await page.getByLabel('Avancement actuel du chantier').selectOption('completed');
   await page.getByLabel('Situation du paiement — optionnel').selectOption('unpaid');
   await page.getByRole('button', { name: 'Enregistrer le suivi' }).click();
@@ -63,7 +67,7 @@ test('Compte double rôle : Mes chantiers suit l’espace actif et précise le r
   await page.goto('/app/projects');
   const mobile = (page.viewportSize()?.width ?? 1440) < 1024;
   const chooseWorkspace = async (name: 'Artisan' | 'Client') => {
-    if (mobile) await page.getByRole('button', { name: 'Ouvrir le menu', exact: true }).click();
+    if (mobile) await page.getByRole('button', { name: /^(Ouvrir le menu|Plus)$/ }).click();
     await page.getByRole('button', { name, exact: true }).click();
     // Await the successful set_my_workspace RPC and consequent /app navigation before reloading.
     // A premature goto can abort the pending write on slower mobile browsers.

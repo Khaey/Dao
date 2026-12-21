@@ -8,7 +8,7 @@ import { statusLabel } from '../../../../lib/utils';
 import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 import { redirectToLoginAfterExpiry } from '../../../../lib/session-return';
 import { commandBackoffice } from '../../../../lib/backoffice';
-import { Badge, Button, Card } from '../../../../components/ui';
+import { Badge, Button, Card, DataTable, SidePanel, type DataColumn } from '../../../../components/ui';
 import { StaffHeader } from '../../../../components/backoffice/PageChrome';
 import { AssignmentBadge, assignmentOf, formatDate, formatTnd, rememberList, reviewStatusLabel, type Assignment } from '../../../../components/backoffice/assignment';
 
@@ -149,6 +149,16 @@ export default function DaoReview() {
   const stateOf = (row: ReviewRow) => assignmentOf(row.reviewer_id, viewerId);
   const counts = Object.fromEntries(views.map(item => [item.id, rows.filter(row => matches[item.id](stateOf(row))).length])) as Record<View, number>;
   const visibleRows = rows.filter(row => matches[view](stateOf(row)));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = visibleRows.find(row => row.id === selectedId) ?? null;
+  const closePanel = useCallback(() => { setSelectedId(null); setConfirming(null); }, []);
+  const columns: DataColumn<ReviewRow>[] = [
+    { id: 'title', header: 'Dossier', sortValue: r => r.title, cell: r => <><span className="block break-words font-semibold text-ink group-hover:text-teal">{r.title}</span><span className="block text-xs text-black/50">Version {r.version_no}</span></> },
+    { id: 'status', header: 'Statut', sortValue: r => reviewStatusLabel[r.status] ?? r.status, cell: r => <Badge tone={r.status === 'dao_review' ? 'teal' : 'clay'}>{reviewStatusLabel[r.status] ?? statusLabel[r.status] ?? r.status}</Badge> },
+    { id: 'assignee', header: 'Prise en charge', hideBelow: 'sm', sortValue: r => r.reviewer_name ?? '', cell: r => <AssignmentBadge state={stateOf(r)} name={r.reviewer_name} /> },
+    { id: 'lots', header: 'Lots', align: 'right', hideBelow: 'md', sortValue: r => r.lots.length, cell: r => { const budget = r.lots.reduce((sum, lot) => sum + Number(lot.budget_millimes ?? 0), 0); return <span className="whitespace-nowrap">{r.lots.length} lot{r.lots.length > 1 ? 's' : ''}{budget > 0 ? ` · ${formatTnd(budget)}` : ''}</span>; } },
+    { id: 'date', header: 'Soumise le', hideBelow: 'lg', sortValue: r => r.created_at ?? '', cell: r => <span className="whitespace-nowrap tabular-nums text-black/60">{r.created_at ? formatDate(r.created_at) : '—'}</span> },
+  ];
 
   if (allowed === false) return <Card><h1 className="text-xl font-bold">Accès réservé</h1><p className="mt-2 text-sm text-black/60">La revue est réservée aux rôles D.A.O autorisés.</p></Card>;
   return <section className="mx-auto w-full max-w-4xl space-y-6">
@@ -179,10 +189,15 @@ export default function DaoReview() {
         <div className="space-y-1"><p className="text-sm font-semibold text-ink">{emptyText[view]}</p>
           {view !== 'all' && counts.all > 0 && <button type="button" onClick={() => setView('all')} className="min-h-11 text-sm font-semibold text-teal hover:underline">Voir toute la file ({counts.all})</button>}</div>
       </Card>
-      : <div className="space-y-4">{visibleRows.map(row => <ReviewCard key={row.id} row={row} state={stateOf(row)} admin={admin} busy={busy === row.id} locked={!!busy && busy !== row.id}
-          comment={comments[row.id] ?? ''} error={rowErrors[row.id]} confirming={confirming === row.id}
-          onComment={value => { setComments(current => ({ ...current, [row.id]: value })); if (confirming === row.id && !value.trim()) setConfirming(null); }}
-          onDecide={(approve, confirmed) => void decide(row, approve, confirmed)} onClaim={() => void claim(row)} onCancel={() => setConfirming(null)} />)}</div>}
+      : <DataTable label="Revues en attente" rows={visibleRows} rowKey={row => row.id} columns={columns} selectedKey={selected?.id ?? null}
+          initialSort={{ columnId: 'date', direction: 'asc' }} onRowActivate={row => setSelectedId(row.id)} rowActionLabel={row => `Examiner le dossier ${row.title}`} />}
+    {/* #619 U1 — la file est un tableau de gestion ; l'examen et la décision (mêmes contrôles qu'avant) s'ouvrent dans le panneau latéral. */}
+    <SidePanel open={Boolean(selected)} onClose={closePanel} label="Examen du dossier" title={selected && <><p className="text-xs font-bold uppercase tracking-[0.14em] text-black/45">Dossier à examiner</p><p className="mt-1 text-sm text-black/60">Version {selected.version_no}</p></>}>
+      {selected && <ReviewCard key={selected.id} row={selected} state={stateOf(selected)} admin={admin} busy={busy === selected.id} locked={!!busy && busy !== selected.id}
+        comment={comments[selected.id] ?? ''} error={rowErrors[selected.id]} confirming={confirming === selected.id}
+        onComment={value => { setComments(current => ({ ...current, [selected.id]: value })); if (confirming === selected.id && !value.trim()) setConfirming(null); }}
+        onDecide={(approve, confirmed) => void decide(selected, approve, confirmed)} onClaim={() => void claim(selected)} onCancel={() => setConfirming(null)} />}
+    </SidePanel>
   </section>;
 }
 

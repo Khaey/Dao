@@ -8,6 +8,8 @@ import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { fetchMySettings } from '../../../../lib/settings';
 import CollaborativeProjectForm from '../../../../components/CollaborativeProjectForm';
 import { cn } from '../../../../lib/utils';
+import { projectScaleLabel, projectUsageLabel } from '../../../../../dao-backend/src/project-profile/contract';
+import { ProjectProfileFields } from '../../../../components/project-profile/ProjectProfile';
 import { ErrorPanel } from '../_components/ProjectUi';
 import ClientTeamProjectForm from './_components/ClientTeamProjectForm';
 import { controlClass, CreationHeader, describe, Field, FormAlert, formatDay, formatTnd, Panel, StepActions, Stepper, SummaryBlock } from './_components/CreationUi';
@@ -83,7 +85,7 @@ const stepDescriptions = ['Un titre clair aide les professionnels à comprendre 
 function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
   const router = useRouter(); const panelRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ title: '', description: '', type: 'renovation', surface: '', budget: '', date: '', endDate: '', governorate: '', delegation: '', locality: '', address: '' });
+  const [form, setForm] = useState({ title: '', description: '', type: 'renovation', usage: 'unspecified', scale: 'unspecified', surface: '', budget: '', date: '', endDate: '', governorate: '', delegation: '', locality: '', address: '' });
   const [governorates, setGovernorates] = useState<Territory[]>([]); const [delegations, setDelegations] = useState<Territory[]>([]); const [localities, setLocalities] = useState<Territory[]>([]);
   const [territoryError, setTerritoryError] = useState(false);
   const [error, setError] = useState(''); const [fieldErrors, setFieldErrors] = useState<FieldErrors>({}); const [saving, setSaving] = useState(false);
@@ -120,7 +122,7 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
     try {
       const { data } = await supabaseBrowser().auth.getSession(); if (!data.session) { router.push('/auth/login'); return; }
       const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` };
-      const fields = { project_type: form.type, surface_m2: form.surface ? Number(form.surface) : null, desired_start_date: form.date || null, desired_end_date: form.endDate || null, indicative_budget_millimes: moneyToMillimes(form.budget), governorate_id: form.governorate, delegation_id: form.delegation || null, locality_id: form.locality || null };
+      const fields = { project_type: form.type, usage_code: form.usage, scale_code: form.scale, surface_m2: form.surface ? Number(form.surface) : null, desired_start_date: form.date || null, desired_end_date: form.endDate || null, indicative_budget_millimes: moneyToMillimes(form.budget), governorate_id: form.governorate, delegation_id: form.delegation || null, locality_id: form.locality || null };
       let projectId = createdId;
       if (!projectId) {
         const created = await fetch('/api/projects', { method: 'POST', headers, body: JSON.stringify(fields) });
@@ -161,6 +163,7 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
               <Field id="project-type" label="Type de projet"><select id="project-type" aria-label="Type de projet" className={controlClass()} value={form.type} onChange={event => update('type', event.target.value)}>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
               <Field id="project-surface" label="Surface (m²)" optional error={fieldErrors.surface}><input {...describe('project-surface', fieldErrors.surface)} aria-label="Surface (m²)" className={controlClass(fieldErrors.surface)} type="number" inputMode="decimal" min="1" value={form.surface} onChange={event => update('surface', event.target.value)} placeholder="180" /></Field>
             </div>
+            <ProjectProfileFields idPrefix="project" usage={form.usage} scale={form.scale} onChange={next => setForm(current => ({ ...current, usage: next.usageCode, scale: next.scaleCode }))} />
           </div>}
           {step === 2 && <>
             {territoryError && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">La liste des gouvernorats n’a pas pu être chargée. Rechargez la page pour réessayer.</p>}
@@ -177,7 +180,7 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
             <Field id="project-end" label="Fin souhaitée" error={fieldErrors.endDate} hint="Nécessaire avant la revue du DAO."><input {...describe('project-end', fieldErrors.endDate, 'x')} aria-label="Fin souhaitée" className={controlClass(fieldErrors.endDate)} type="date" min={form.date || undefined} value={form.endDate} onChange={event => update('endDate', event.target.value)} /></Field>
           </div>}
           {step === 4 && <div className="grid gap-3 sm:grid-cols-2">
-            <SummaryBlock title="Projet" onEdit={() => setStep(1)} editLabel="Modifier le projet"><p className="break-words font-semibold">{form.title}</p><p className="mt-0.5 text-ink/70">{types[form.type as keyof typeof types]}{form.surface ? ` · ${form.surface} m²` : ''}</p></SummaryBlock>
+            <SummaryBlock title="Projet" onEdit={() => setStep(1)} editLabel="Modifier le projet"><p className="break-words font-semibold">{form.title}</p><p className="mt-0.5 text-ink/70">{types[form.type as keyof typeof types]}{form.surface ? ` · ${form.surface} m²` : ''}{form.usage !== 'unspecified' ? ` · ${projectUsageLabel(form.usage)}` : ''}{form.scale !== 'unspecified' ? ` · ${projectScaleLabel(form.scale)}` : ''}</p></SummaryBlock>
             <SummaryBlock title="Localisation" onEdit={() => setStep(2)} editLabel="Modifier la localisation"><p className="flex items-start gap-1.5 font-semibold"><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{location || 'À préciser'}</p>{form.address.trim() && <p className="mt-1 text-sm text-black/60">Précision privée : {form.address.trim()}</p>}</SummaryBlock>
             <SummaryBlock title="Budget" onEdit={() => setStep(3)} editLabel="Modifier le budget"><p className="font-semibold tabular-nums">{form.budget ? formatTnd(form.budget) : 'À préciser'}</p></SummaryBlock>
             <SummaryBlock title="Calendrier" onEdit={() => setStep(3)} editLabel="Modifier le calendrier"><p className="flex items-start gap-1.5 font-semibold"><CalendarDays size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{form.date ? formatDay(form.date) : 'À préciser'}{form.endDate ? ` → ${formatDay(form.endDate)}` : ''}</p>{(!form.date || !form.endDate) && <p className="mt-1 text-xs text-amber-800">Les deux dates seront nécessaires avant la revue du DAO.</p>}</SummaryBlock>

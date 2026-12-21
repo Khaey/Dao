@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, login } from './support/flow';
+import { createDraftProject, login, openProjectTab } from './support/flow';
 
 test('Documents privés : dépôt, consultation, retrait et confidentialité', async ({ page, e2eClient }, testInfo) => {
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
@@ -7,7 +7,7 @@ test('Documents privés : dépôt, consultation, retrait et confidentialité', a
   await login(page, e2eClient!);
   // #467 : quartier libre saisi à la création, stocké uniquement dans les informations privées.
   await createDraftProject(page, testInfo, 'documents-private', { address: 'Sahloul 3, près de la mosquée' });
-  await page.getByRole('button', { name: 'Documents' }).click();
+  await openProjectTab(page, 'Documents');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'plan-e2e.pdf',
     mimeType: 'application/pdf',
@@ -43,7 +43,7 @@ test('Documents privés : dépôt, consultation, retrait et confidentialité', a
   await documentRow.getByRole('button', { name: 'Retirer' }).click();
   await expect(page.getByText('plan-e2e.pdf', { exact: true })).not.toBeVisible();
 
-  await page.getByRole('button', { name: 'Vue d’ensemble' }).click();
+  await openProjectTab(page, 'Aujourd’hui');
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await expect(page.getByRole('heading', { name: 'Informations privées et confidentielles' })).toBeVisible();
   await expect(page.getByText('Réservées aux participants disposant d’une autorisation explicite. Jamais visibles sur le marketplace.', { exact: true })).toBeVisible();
@@ -62,7 +62,7 @@ test('Documents privés : dépôt, consultation, retrait et confidentialité', a
   await expect(page.getByLabel('Téléphone privé')).toHaveValue('+21620123456');
   await expect(page.getByLabel('Email privé')).toHaveValue('client-e2e@example.invalid');
 
-  await page.getByRole('button', { name: 'Documents' }).click();
+  await openProjectTab(page, 'Documents');
   await expect(page.getByLabel('Adresse exacte')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Informations privées et confidentielles' })).toHaveCount(0);
   await expect(page.getByText('12 rue de Sahloul, Sousse', { exact: true })).toHaveCount(0);

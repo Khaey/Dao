@@ -78,6 +78,24 @@ test('simulator: construction costs come only from verified rates, per poste and
   assert.ok(report.checks.some(c => c.title === 'Autorisation de bâtir'));
 });
 
+test('#629 T5a canonical project benchmark does not silently price unrelated works', () => {
+  const b = R({ code:'canonical.fake.for.unit.test', variant:'standard',
+    min:800_000,max:900_000,includedWorkCodes:['btp_work_masonry'] });
+  const result = simulate({...catalog,rates:[b]},validateAnswers({
+    kind:'construction', model:'r1', stage:'land', sizes:{surface:180}, tier:'standard'
+  }));
+  assert.equal(result.cost.status,'partial');
+  assert.equal(result.cost.lines.length,1);
+  assert.equal(result.cost.lines[0].min,144_000_000);
+  assert.ok(result.cost.unpriced.some(w=>w.code==='btp_work_electrical_network'));
+  assert.ok(!result.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+  const unknown = simulate({...catalog,rates:[{...b,includedWorkCodes:undefined}]},validateAnswers({
+    kind:'construction', model:'r1', stage:'land', sizes:{surface:180}, tier:'standard'
+  }));
+  assert.equal(unknown.cost.status,'partial');
+  assert.ok(unknown.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+});
+
 test('simulator: no verified rate means no invented figure', () => {
   const empty = { ...catalog, rates: [] };
   const report = simulate(empty, validateAnswers({ kind: 'construction', model: 'single_storey', sizes: { surface: 150 } }));
@@ -89,6 +107,28 @@ test('simulator: no verified rate means no invented figure', () => {
   const noSurface = simulate(catalog, validateAnswers({ kind: 'construction', model: 'r1' }));
   assert.ok(!noSurface.cost.lines.some(l => l.label === 'Gros œuvre'));
   assert.ok(noSurface.checks.some(c => c.title === 'Surface habitable'));
+});
+
+test('#629 T9: Sousse villa 180m² and bathroom renovation never invent a benchmark', () => {
+  // Source-free public projection: duration information may survive but no money.
+  const unpriced = { ...catalog, rates: catalog.rates.filter(rate => rate.measure === 'duration') };
+  const villa = simulate(unpriced, validateAnswers({
+    kind:'construction',model:'r1',governorate:'Sousse',sizes:{surface:180},
+    stage:'land',tier:'standard',wishes:['garage','garden'],
+  }));
+  assert.equal(villa.cost.status,'unavailable');
+  assert.deepEqual(villa.cost.lines,[]);
+  assert.equal(villa.cost.totalMin,0);assert.equal(villa.cost.totalMax,0);
+  assert.ok(villa.cost.unpriced.some(w=>w.code==='btp_work_masonry'));
+  assert.ok(villa.checks.some(c=>c.title==='Postes non chiffrés'));
+  const bathroom = simulate(unpriced, validateAnswers({
+    kind:'renovation',dwelling:'apartment',rooms:['bathroom'],condition:'full',
+  }));
+  assert.equal(bathroom.cost.status,'unavailable');
+  assert.deepEqual(bathroom.cost.lines,[]);
+  assert.equal(bathroom.cost.totalMax,0);
+  assert.deepEqual(bathroom.cost.unpriced.map(w=>w.code),['bathroom']);
+  assert.ok(bathroom.lots.some(l=>l.works.some(w=>w.code==='btp_work_bathroom_equipment'&&w.selected)));
 });
 
 test('simulator: renovation selects works by room and prices rooms by m² or forfait', () => {
@@ -191,7 +231,7 @@ test('simulator handlers: public API is strict; claim requires a JWT; admin pass
 });
 
 test('simulator claim: simulation becomes an assistant draft with the same works', async () => {
-  const edits: any[] = [];
+  const edits: any[] = []; const profiles: any[] = [];
   const result = await claimSimulation({
     report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
     governorates: async () => [{ id: 'gov-nabeul', name_fr: 'Nabeul' }],
@@ -201,9 +241,135 @@ test('simulator claim: simulation becomes an assistant draft with the same works
           { id: 'id-btp_work_masonry', kind: 'work', selected: true }, { id: 'id-btp_work_pool', kind: 'work', selected: false }, { id: 'id-btp_work_kitchen', kind: 'work', selected: false },
         ] } }; },
       edit: async (_actor, input) => { edits.push(input.toggle); return { draftId: 'draft', revision: input.expectedRevision + 1, proposal: { items: [] } }; },
+      profile: async (_actor, draftId, usageCode, scaleCode) => { profiles.push({ draftId, usageCode, scaleCode }); },
     },
   }, 'user', { answers: { kind: 'construction', model: 'r1', governorate: 'Nabeul', wishes: ['pool'], removed: ['btp_work_masonry'] } });
   assert.deepEqual(edits, [{ itemId: 'id-btp_work_masonry', selected: false }, { itemId: 'id-btp_work_pool', selected: true }]);
-  assert.deepEqual(result, { draftId: 'draft', revision: 3 });
+  // #619 S2 : la reprise recopie l'usage et l'échelle déduits des réponses sur le brouillon de l'assistant.
+  assert.deepEqual(profiles, [{ draftId: 'draft', usageCode: 'housing_individual', scaleCode: 'dwelling' }]);
+  assert.equal(result.draftId, 'draft');
+  assert.equal(result.revision, 3);
+  assert.equal(result.simulationOrigin.sourceReference, null);
+  assert.equal(result.simulationOrigin.changed, null);
+  assert.match(result.simulationOrigin.recomputedReportSha256, /^[0-9a-f]{64}$/);
   await assert.rejects(claimSimulation({ report: async () => { throw new Error('no'); }, governorates: async () => [], assistant: {} as any }, 'user', { reference: 'bad' }), SimulatorInputError);
+});
+
+test('#619 S2 / #614: simulator claim never infers a collective building from « appartement »', async () => {
+  const profiles: any[] = [];
+  const result = await claimSimulation({
+    report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
+    governorates: async () => [],
+    assistant: {
+      analyze: async () => ({ draftId: 'draft', revision: 1, proposal: { items: [] } }),
+      edit: async () => ({ draftId: 'draft', revision: 2, proposal: { items: [] } }),
+      profile: async (_actor, draftId, usageCode, scaleCode) => { profiles.push({ draftId, usageCode, scaleCode }); },
+    },
+  }, 'user', { answers: { kind: 'renovation', dwelling: 'apartment', rooms: ['bathroom'], condition: 'refresh' } });
+  assert.deepEqual(profiles, [{ draftId: 'draft', usageCode: 'unspecified', scaleCode: 'small_works' }]);
+  assert.equal(result.usageCode, 'unspecified');
+});
+
+test('#629 T6: original work scope is fail-closed, while unchanged scope retains provenance', async () => {
+  const answers = { kind: 'construction', model: 'r1', wishes: ['pool'] };
+  const report = simulate(catalog, validateAnswers(answers));
+  let created = 0;
+  let saved: any = null;
+  const deps = {
+    report: async (raw: unknown) => { const validated = validateAnswers(raw); return { answers: validated, report: simulate(catalog, validated) }; },
+    answersByReference: async () => answers,
+    contextByReference: async (reference: string) => ({
+      reference, catalogVersion: 'TN-2025-archive', reportSha256: 'a'.repeat(64),
+      selectedWorkIds: selectedWorkIds(report),
+    }),
+    governorates: async () => [],
+    assistant: {
+      analyze: async (_actor: string, input: any) => {
+        created++;
+        saved = input.simulationOrigin;
+        return { draftId: 'draft-claim', revision: 1, proposal: { items: [] } };
+      },
+      edit: async () => { throw new Error('unexpected edit'); },
+    },
+  };
+  const result = await claimSimulation(deps, 'client', { reference: 'SIM-261213-ABCDE' });
+  assert.equal(result.draftId, 'draft-claim');
+  assert.equal(saved.sourceReference, 'SIM-261213-ABCDE');
+  assert.equal(saved.sourceCatalogVersion, 'TN-2025-archive');
+  assert.equal(saved.sourceReportSha256, 'a'.repeat(64));
+  assert.equal(saved.changed, true);
+  assert.deepEqual(saved.addedWorkIds, []);
+  assert.deepEqual(saved.removedWorkIds, []);
+  assert.equal(Object.keys(saved).some(key => /amount|price|cost/i.test(key)), false);
+  await assert.rejects(
+    claimSimulation({ ...deps, contextByReference: async (reference: string) => ({
+      reference, catalogVersion: 'TN-2025-archive', reportSha256: 'a'.repeat(64),
+      selectedWorkIds: ['retired-work'],
+    }) }, 'client', { reference: 'SIM-261213-ABCDE' }),
+    (error: unknown) => error instanceof SimulatorInputError && /ont évolué/.test(error.message),
+  );
+  assert.equal(created, 1, 'A stale scope must not create an assistant draft');
+  await assert.rejects(claimSimulation({
+    report: deps.report,
+    answersByReference: async () => ({ kind: 'construction' }),
+    governorates: async () => [],
+    assistant: {} as any,
+  }, 'client', { reference: 'SIM-261213-ABCDE' }), SimulatorInputError);
+});
+// ---- Simulateur à 4 types (21/12/2026) : bâtiment et autre construction ----
+const DEMO = 'valeur-factice-dao';
+let m = 0;
+const Q = (partial: Partial<SimRate>): SimRate => ({ code: `q${m++}`, measure: 'cost', projectKind: 'building', scope: 'housing', variant: 'confort', basis: 'm2', label: 'q', lotCodes: [], workCodes: [],
+  position: m, revision: 1, min: 0, max: 0, sourceCode: DEMO, sourceLocator: 'factice', verifiedAt: '2026-12-21', ...partial });
+const quickRates: SimRate[] = [
+  Q({ min: 1_100_000, max: 1_600_000 }),
+  Q({ variant: 'standard', min: 1_000_000, max: 1_450_000 }),
+  Q({ scope: 'basement', variant: 'park', min: 1_000_000, max: 1_400_000 }),
+  Q({ projectKind: 'other', scope: 'pool', variant: 'concrete', min: 1_800_000, max: 2_600_000 }),
+  Q({ projectKind: 'other', scope: 'fence_wall', variant: 'medium', basis: 'unit', min: 260_000, max: 420_000 }),
+  Q({ projectKind: 'other', scope: 'extension', variant: 'confort', min: 1_300_000, max: 1_800_000 }),
+  Q({ measure: 'duration', scope: 'housing', variant: 'all', basis: 'project', min: 540, max: 900, label: 'Construction d’un immeuble' }),
+];
+const quickCatalog = { ...catalog, rates: quickRates } as SimCatalog;
+
+test('simulator 4 types: a building is priced per m² with its basement, flagged as demo, with a study note', () => {
+  const answers = validateAnswers({ kind: 'building', use: 'housing', levels: 4, base: 'park', sizes: { total: 1000 }, tier: 'confort' });
+  const report = simulate(quickCatalog, answers);
+  assert.equal(report.cost.status, 'complete');
+  // 1000 m² × 1 100–1 600 TND + emprise 250 m² × 1 000–1 400 TND, en millimes
+  assert.equal(report.cost.totalMin, 1_000 * 1_100_000 + 250 * 1_000_000);
+  assert.equal(report.cost.totalMax, 1_000 * 1_600_000 + 250 * 1_400_000);
+  assert.equal(report.cost.demo, true);
+  assert.ok(report.cost.lines.every(line => line.demo));
+  assert.ok(report.cost.notes.some(note => /étude de maîtrise d’œuvre/.test(note)));
+  assert.equal(report.lots.length, 0);
+  assert.equal(report.schedule.status, 'available');
+  assert.ok(report.complexity.level >= 4);
+  assert.equal(report.title, 'Immeuble de logements');
+});
+
+test('simulator 4 types: other constructions use their own unit (m² de bassin, mètre linéaire, extension à 2 niveaux)', () => {
+  const fence = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'fence', fenceType: 'wall', fenceHeight: 'medium', sizes: { fence: 80 } }));
+  assert.equal(fence.cost.totalMin, 80 * 260_000);
+  assert.equal(fence.cost.totalMax, 80 * 420_000);
+  const pool = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'pool', poolType: 'concrete', sizes: { pool: 32 } }));
+  assert.equal(pool.cost.totalMin, 32 * 1_800_000);
+  const ext = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'extension', extLevels: 2, sizes: { extension: 25 }, tier: 'confort' }));
+  assert.equal(ext.cost.totalMin, 50 * 1_300_000);
+});
+
+test('simulator 4 types: without a verified value the price is unavailable, never invented', () => {
+  const none = simulate({ ...quickCatalog, rates: [] }, validateAnswers({ kind: 'building', use: 'office', levels: 3, base: 'none', sizes: { total: 800 } }));
+  assert.equal(none.cost.status, 'unavailable');
+  assert.equal(none.cost.totalMax, 0);
+  const hangar = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 400 } }));
+  assert.equal(hangar.cost.status, 'unavailable');
+});
+
+test('simulator 4 types: answers are strictly validated and ignore fields of other kinds', () => {
+  assert.throws(() => validateAnswers({ kind: 'building', use: 'castle' }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'building', levels: 99 }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'other', other: 'pool', sizes: { fence: 99999 } }), SimulatorInputError);
+  const a = validateAnswers({ kind: 'other', other: 'pool', poolType: 'shell', fenceType: 'wall', use: 'office' });
+  assert.equal(a.use, null); assert.equal(a.fenceType, null); assert.equal(a.poolType, 'shell');
 });

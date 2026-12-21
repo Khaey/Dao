@@ -1,5 +1,18 @@
 # D.A.O — instructions for every Work/Codex session
 
+## Règle permanente du propriétaire — livraison rapide, contrôles proportionnés (13/12/2026)
+
+Applicable à **tous les agents actuels et futurs**, y compris les agents de revue et de coordination. Référence : [#631](https://github.com/Khaey/Dao/issues/631#issuecomment-7666901168).
+
+- Un owner par chantier ; terminer et intégrer les PR existantes avant d'ouvrir des chantiers non nécessaires. Avancer sans nouveau GO pour les étapes déjà autorisées.
+- Documentation, libellés, CSS et UX à faible risque : tests ciblés et validation automatisée ; pas d'audit général ni de visa manuel supplémentaire sauf règle obligatoire ou risque démontré.
+- Logique métier : tests de régression pertinents. SQL, migrations, JWT/RLS, droits, sécurité, prix, intégrité des données, moteurs d'autorité et CI/OPS : contrôles automatisés adaptés au risque, sous responsabilité de l'owner. Aucun visa indépendant systématique ni attente de PILOT 14.
+- Réutiliser les preuves valides pour le même SHA et les mêmes entrées ; regrouper les recettes DEV compatibles, paralléliser les tâches indépendantes, éviter le polling et les campagnes redondantes. Ne jamais présenter un déploiement ignoré ni un test incomplet comme PASS.
+- Les trois checks obligatoires et les protections du ruleset restent en vigueur. COP 7 (#85) est seul responsable des optimisations de durée CI ; BIS 1 conserve la parité, la fiabilité du déploiement et #631 ; mesurer les gains et ne modifier aucune garantie sans décision explicite. La parité Git ↔ Supabase et la recette liée au SHA réellement activé restent nécessaires. Le regroupement des recettes ne dispense pas des preuves obligatoires.
+- Activer l'auto-merge squash GitHub dès que la PR est prête, non draft, que ses dépendances et migrations sont réconciliées et que tous les checks/protections requis seront satisfaits. Si déjà verte et fusionnable, fusionner directement via la méthode protégée. Ne pas activer l'auto-merge d'une PR empilée avant ses parents. Arbitrer uniquement les blocages réels ; ne jamais contourner un contrôle GitHub ou une autorisation externe obligatoire.
+- Préfixer chaque titre PR et message squash de livraison par `[NOM AGENT]`.
+- Un seul checkpoint utile par jalon ; remonter uniquement la livraison, le blocage démontré ou l'arbitrage indispensable. Un commentaire GitHub ne démarre pas une session arrêtée.
+
 ## ENVIRONNEMENTS REELS ET REDACTION DES BILANS (05 novembre 2026)
 
 **Decision du proprietaire — applicable a TOUS les agents, nouveaux comme existants.**
@@ -177,3 +190,11 @@ its one-time reviewed bootstrap and explicit SHA admission after green main CI.
 When changing a catalogued root helper, regenerate `ops/ops-release.json` using
 `python3 scripts/build-ops-release.py` in the same PR. Do not overwrite installed
 drift or treat a merged helper source as already updated on the VPS.
+
+### Fenêtre de livraison des migrations DEV (PILOT 14 — P0)
+
+- Un seul owner d'intégration SQL à la fois, identifié dans l'issue métier : réserver la fenêtre avant la fusion de la migration, garder les autres fusions en pause jusqu'à l'attestation cumulative. Les développements indépendants continuent hors main.
+- Fusionner uniquement le SQL validé par les trois gates. Appliquer sur DEV une seule fois depuis le blob Git fusionné, relever immédiatement le tuple réel (version, nom, empreinte Git) et vérifier les objets/droits pertinents. Ne jamais inventer une équivalence, rejouer un SQL appliqué ou antidater le ledger.
+- Dans la même fenêtre, compléter le manifeste cumulatif existant et ses tests, y compris toutes les migrations déjà appliquées ; une seule PR d'attestation. Comparer les fichiers Git et le ledger réel avant de libérer la fenêtre. La migration fusionnée sans son attestation est un état transitoire, jamais une livraison.
+- Le job deploy-dev contrôle maintenant la parité SQL/ledger du candidat avant transfert et activation, sous le verrou DEV. PASS_PRE_ACTIVATION ne vaut ni release ni PASS_PARITY. Le contrôle post-activation (SHA sélectionné, SQL/ledger, HTTP public) et la recette liée au SHA restent obligatoires. Aucun nouveau secret ni droit d'écriture du runner.
+- Ne pas déclencher de rerun d'un SHA au manifeste incomplet. Attendre la fusion protégée de l'attestation, puis valider le SHA complet et mutualiser les recettes compatibles. Ne libérer les autres fusions qu'après preuve de livraison de la fenêtre.

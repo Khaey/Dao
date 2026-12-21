@@ -82,7 +82,7 @@ class Layout {
     this.rect(0, H - 70, W, 70, TEAL);
     this.text(LEFT, H - 42, 'D.A.O', 22, true, WHITE);
     this.text(LEFT + 70, H - 42, '.', 22, true, CLAY);
-    this.text(LEFT, H - 58, 'Simulation de projet — construction et rénovation en Tunisie', 8.5, false, [0.86, 0.95, 0.93]);
+    this.text(LEFT, H - 58, 'Simulation de projet — construction, rénovation, bâtiment en Tunisie', 8.5, false, [0.86, 0.95, 0.93]);
     this.text(RIGHT, H - 40, `Réf. ${this.reference}`, 9, true, WHITE, 'right');
     this.text(RIGHT, H - 54, this.date, 8.5, false, [0.86, 0.95, 0.93], 'right');
     this.y = H - 100;

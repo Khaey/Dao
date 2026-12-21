@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { projectApi } from '../../lib/collaboration';
-import { Badge, Button, Card, Input, SectionHeading } from '../ui';
+import { Badge, Button, Card, DataTable, Input, SectionHeading, type DataColumn } from '../ui';
 
 type Event = { type: string; revision: number; note: string | null; at: string; actor: string | null };
 type Rate = {
-  id: string; code: string; measure: 'cost' | 'duration'; projectKind: 'construction' | 'renovation'; scope: string; variant: string; basis: 'm2' | 'unit' | 'share_bp' | 'project';
+  id: string; code: string; measure: 'cost' | 'duration'; projectKind: 'construction' | 'renovation' | 'building' | 'other'; scope: string; variant: string; basis: 'm2' | 'unit' | 'share_bp' | 'project';
   label: string; lotCodes: string[]; workCodes: string[]; position: number; revision: number; min: number; max: number; sourceCode: string; sourceLocator: string; note: string;
   status: 'pending' | 'verified' | 'rejected' | 'retired'; verifiedAt: string | null; events: Event[];
 };
@@ -14,7 +15,10 @@ type Source = { id: string; code: string; title: string; publisher: string; kind
 type Data = { rates: Rate[]; sources: Source[] };
 
 const STATUS = { pending: ['À vérifier', 'waiting'], verified: ['Vérifiée', 'success'], rejected: ['Rejetée', 'red'], retired: ['Retirée', 'neutral'] } as const;
-const KIND = { construction: 'Construction', renovation: 'Rénovation' };
+const KIND = { construction: 'Construction', renovation: 'Rénovation', building: 'Bâtiment', other: 'Autre construction' };
+const DEMO_SOURCE = 'valeur-factice-dao';
+/** Les coûts historiques (maison, rénovation) restent dans le registre canonique ; bâtiment et autre construction s'administrent ici. */
+const editable = (r: { measure: string; projectKind: string }) => r.measure === 'duration' || r.projectKind === 'building' || r.projectKind === 'other';
 const nf = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 3 }).replace(/[  ]/g, ' ');
 const unitOf = (r: Pick<Rate, 'measure' | 'basis'>) => r.measure === 'duration' ? (r.basis === 'unit' ? 'jours par pièce' : 'jours') : r.basis === 'share_bp' ? '%' : r.basis === 'm2' ? 'TND/m²' : 'TND forfait';
 const toDisplay = (r: Pick<Rate, 'measure' | 'basis'>, v: number) => r.measure === 'duration' ? v : r.basis === 'share_bp' ? v / 100 : v / 1000;
@@ -48,7 +52,7 @@ export default function SimulatorRatesAdmin() {
   const rates = (data?.rates ?? []).filter(r => filter === 'all' ? true : r.status === filter);
   const pendingBySource = useMemo(() => {
     const map = new Map<string, Rate[]>();
-    for (const r of data?.rates ?? []) if (r.status === 'pending') map.set(r.sourceCode, [...(map.get(r.sourceCode) ?? []), r]);
+    for (const r of data?.rates ?? []) if (editable(r) && r.status === 'pending') map.set(r.sourceCode, [...(map.get(r.sourceCode) ?? []), r]);
     return map;
   }, [data]);
 
@@ -69,11 +73,12 @@ export default function SimulatorRatesAdmin() {
 
   return <div className="space-y-6">
     <SectionHeading eyebrow="Gouvernance" title="Barème du simulateur public"
-      description="Prix et durées utilisés par le simulateur public. Chaque valeur cite sa source ; seule une valeur vérifiée par un Admin est affichée au public. Toute correction repasse « à vérifier »." />
+      description="Durées actives et anciens barèmes de coût conservés en lecture seule. Les coûts historiques ne sont plus éligibles au simulateur ; les prix BTP s’administrent depuis le registre canonique." />
     <div className="flex flex-wrap items-center gap-2">
       {([['pending', `À vérifier (${counts.pending})`], ['verified', `Vérifiées (${counts.verified})`], ['all', `Toutes (${data.rates.length})`]] as const).map(([k, l]) =>
         <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`min-h-11 rounded-control px-4 text-sm font-semibold ${filter === k ? 'bg-ink text-white' : 'bg-white text-ink/70 ring-1 ring-ink/10'}`}>{l}</button>)}
-      <Button className="ml-auto" onClick={() => setEditing('new')} disabled={busy}>Ajouter une valeur</Button>
+      <Link href="/app/dao/prices" className="min-h-11 rounded-control bg-teal/10 px-4 py-3 text-sm font-semibold text-teal">Registre tarifaire unique</Link>
+      <Button className="ml-auto" onClick={() => setEditing('new')} disabled={busy}>Ajouter une durée</Button>
     </div>
     {notice ? <p role="status" className="rounded-card border border-teal/30 bg-teal/5 px-4 py-3 text-sm font-semibold text-teal">{notice}</p> : null}
     {error ? <p role="alert" className="rounded-card border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
@@ -88,26 +93,24 @@ export default function SimulatorRatesAdmin() {
         <Button onClick={() => void verifySource(code)} disabled={busy}>Vérifier les {list.length} valeurs</Button></div>; })}
     </Card> : null}
 
-    {!rates.length ? <Card><p className="text-sm text-black/60">Aucune valeur dans cette vue.</p></Card> : null}
-    <ul className="space-y-3">{rates.map(r => { const s = sources.get(r.sourceCode); const [label, tone] = STATUS[r.status]; return <li key={r.id}><Card className="space-y-3">
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-black/50">{KIND[r.projectKind]} · {r.measure === 'cost' ? 'Coût' : 'Durée'} · {r.scope}{r.variant !== 'all' ? ` · ${r.variant}` : ''}</p>
-          <h3 className="mt-1 font-bold">{r.label}</h3><p className="mt-1 text-lg font-semibold text-teal">{valueText(r)}</p></div>
-        <Badge tone={tone as any}>{label}</Badge>
-      </div>
-      <blockquote className="rounded-card border-l-4 border-teal/40 bg-sand px-3 py-2 text-sm text-black/75">{r.sourceLocator}</blockquote>
-      <p className="text-xs text-black/55">Source : {s ? <>{s.publisher} — {s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title}{s.publishedOn ? `, publié le ${s.publishedOn}` : ''}</> : r.sourceCode} · révision {r.revision}{r.lotCodes.length ? ` · lots : ${r.lotCodes.join(', ')}` : ''}{r.workCodes.length ? ` · ouvrages : ${r.workCodes.join(', ')}` : ''}</p>
-      {r.events.length ? <details className="text-xs text-black/55"><summary className="cursor-pointer font-semibold">Historique ({r.events.length})</summary><ul className="mt-2 space-y-1">{r.events.map((e, i) => <li key={i}>{new Date(e.at).toLocaleString('fr-FR')} — {e.type} (rév. {e.revision}){e.actor ? ` par ${e.actor}` : ''}{e.note ? ` : ${e.note}` : ''}</li>)}</ul></details> : null}
-      {rejecting === r.id ? <div className="flex flex-wrap items-center gap-2"><Input aria-label="Motif du rejet" placeholder="Motif du rejet (obligatoire)" value={reason} onChange={e => setReason(e.target.value)} className="flex-1" />
-        <Button disabled={busy || reason.trim().length < 3} onClick={async () => { if (await call('reject', { rateId: r.id, expectedRevision: r.revision, note: reason.trim() }, 'Valeur rejetée : elle n’est pas utilisée.')) { setRejecting(null); setReason(''); } }}>Rejeter</Button>
-        <button className="min-h-11 rounded-control px-3 text-sm font-semibold text-black/60" onClick={() => setRejecting(null)}>Annuler</button></div>
-        : <div className="flex flex-wrap gap-2">
-          {r.status === 'pending' ? <Button disabled={busy} onClick={() => void call('verify', { rateId: r.id, expectedRevision: r.revision }, 'Valeur vérifiée : utilisée par le simulateur public.')}>Vérifier</Button> : null}
-          {r.status === 'pending' ? <button disabled={busy} onClick={() => { setRejecting(r.id); setReason(''); }} className="min-h-11 rounded-control px-4 text-sm font-semibold text-red-700 ring-1 ring-red-200">Rejeter</button> : null}
-          {r.status !== 'retired' ? <button disabled={busy} onClick={() => setEditing(r)} className="min-h-11 rounded-control px-4 text-sm font-semibold ring-1 ring-black/15">Corriger</button> : null}
-          {r.status !== 'retired' ? <button disabled={busy} onClick={() => void call('retire', { rateId: r.id, expectedRevision: r.revision, note: 'Retirée dans l’Admin' }, 'Valeur retirée du simulateur.')} className="min-h-11 rounded-control px-4 text-sm font-semibold text-black/60 ring-1 ring-black/10">Retirer</button> : null}
-        </div>}
-    </Card></li>; })}</ul>
+    {rejecting ? <Card className="space-y-2"><p className="text-sm font-semibold">Rejeter : {data.rates.find(x => x.id === rejecting)?.label}</p><div className="flex flex-wrap items-center gap-2"><Input aria-label="Motif du rejet" placeholder="Motif du rejet (obligatoire)" value={reason} onChange={e => setReason(e.target.value)} className="flex-1" />
+      <Button disabled={busy || reason.trim().length < 3} onClick={async () => { const target = data.rates.find(x => x.id === rejecting); if (target && await call('reject', { rateId: target.id, expectedRevision: target.revision, note: reason.trim() }, 'Valeur rejetée : elle n’est pas utilisée.')) { setRejecting(null); setReason(''); } }}>Rejeter</Button>
+      <button className="min-h-11 rounded-control px-3 text-sm font-semibold text-black/60" onClick={() => setRejecting(null)}>Annuler</button></div></Card> : null}
+    {/* #619 U2 — barème en tableau de gestion : mêmes actions (vérifier, rejeter, corriger, retirer), mêmes règles de lecture seule des coûts historiques. */}
+    <DataTable label="Barème du simulateur" rows={rates} rowKey={r => r.id} empty="Aucune valeur dans cette vue." maxHeight={720}
+      columns={[
+        { id: 'label', header: 'Valeur', sortValue: r => r.label, cell: r => <><p className="text-xs font-semibold uppercase tracking-wide text-black/50">{KIND[r.projectKind]} · {r.measure === 'cost' ? 'Coût' : 'Durée'} · {r.scope}{r.variant !== 'all' ? ` · ${r.variant}` : ''}</p><p className="mt-0.5 break-words font-bold">{r.label}{r.sourceCode === DEMO_SOURCE ? <span className="ml-2 rounded-pill bg-amber-100 px-2 py-0.5 align-middle text-xs font-bold text-amber-900">Valeur factice : à remplacer</span> : null}</p><p className="mt-0.5 text-xs text-black/55 lg:hidden">{r.sourceLocator}</p>
+          {r.events.length ? <details className="mt-1 text-xs text-black/55"><summary className="cursor-pointer font-semibold">Historique ({r.events.length})</summary><ul className="mt-1 space-y-1">{r.events.map((e, i) => <li key={i}>{new Date(e.at).toLocaleString('fr-FR')} — {e.type} (rév. {e.revision}){e.actor ? ` par ${e.actor}` : ''}{e.note ? ` : ${e.note}` : ''}</li>)}</ul></details> : null}</> },
+        { id: 'value', header: 'Plage', align: 'right', sortValue: r => r.min, cell: r => <span className="whitespace-nowrap font-semibold text-teal">{valueText(r)}</span> },
+        { id: 'source', header: 'Source', hideBelow: 'lg', sortValue: r => r.sourceCode, cell: r => { const s = sources.get(r.sourceCode); return <><blockquote className="border-l-4 border-teal/40 pl-2 text-xs text-black/75">{r.sourceLocator}</blockquote><span className="mt-1 block text-xs text-black/55">{s ? <>{s.publisher} — {s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.title}</a> : s.title}</> : r.sourceCode} · rév. {r.revision}{r.lotCodes.length ? ` · lots : ${r.lotCodes.join(', ')}` : ''}{r.workCodes.length ? ` · ouvrages : ${r.workCodes.join(', ')}` : ''}</span></>; } },
+        { id: 'status', header: 'Statut', sortValue: r => r.status, cell: r => <Badge tone={STATUS[r.status][1] as any}>{r.measure === 'cost' && !editable(r) ? 'Historique, non publié' : STATUS[r.status][0]}</Badge> },
+        { id: 'actions', header: 'Actions', cell: r => <div className="flex flex-wrap gap-2">
+          {editable(r) && r.status === 'pending' ? <Button className="min-h-9" disabled={busy} onClick={() => void call('verify', { rateId: r.id, expectedRevision: r.revision }, 'Durée vérifiée : utilisée par le simulateur public.')}>Vérifier</Button> : null}
+          {editable(r) && r.status === 'pending' ? <button disabled={busy} onClick={() => { setRejecting(r.id); setReason(''); }} className="min-h-9 rounded-control px-3 text-sm font-semibold text-red-700 ring-1 ring-red-200">Rejeter</button> : null}
+          {editable(r) && r.status !== 'retired' ? <button disabled={busy} onClick={() => setEditing(r)} className="min-h-9 rounded-control px-3 text-sm font-semibold ring-1 ring-black/15">Corriger</button> : null}
+          {editable(r) && r.status !== 'retired' ? <button disabled={busy} onClick={() => void call('retire', { rateId: r.id, expectedRevision: r.revision, note: 'Retirée dans l’Admin' }, 'Durée retirée du simulateur.')} className="min-h-9 rounded-control px-3 text-sm font-semibold text-black/60 ring-1 ring-black/15">Retirer</button> : null}
+        </div> },
+      ] satisfies DataColumn<Rate>[]} />
   </div>;
 }
 
@@ -134,10 +137,10 @@ function RateForm({ rate, sources, busy, onCancel, onSubmit }: { rate: Rate | nu
   }
   return <Card><form onSubmit={submit} className="space-y-4">
     <h2 className="text-lg font-bold">{rate ? `Corriger : ${rate.label}` : 'Ajouter une valeur'}</h2>
-    <p className="text-sm text-black/60">{rate ? 'La correction crée une nouvelle révision, à vérifier avant d’être utilisée.' : 'Pour une durée : construction → périmètre single_storey, r1, r1_flat ou house ; rénovation → kitchen, bathroom, living, bedrooms, whole, facade. Variante « parallel » : la phase démarre avec la précédente.'}</p>
+    <p className="text-sm text-black/60">{rate ? 'La correction crée une nouvelle révision, à vérifier avant d’être utilisée.' : 'Pour une durée : construction → périmètre single_storey, r1, r1_flat ou house ; rénovation → kitchen, bathroom, living, bedrooms, whole, facade. Variante « parallel » : la phase démarre avec la précédente. Bâtiment : usages housing, commercial, office, mixed, basement. Autre construction : extension, pool, hangar, fence_mesh, fence_wall, fence_stone. Une valeur factice se remplace par une correction sourcée, à vérifier ensuite.'}</p>
     {!rate ? <div className="grid gap-3 sm:grid-cols-3">
-      <label className="text-sm font-semibold">Mesure<select className={select} value={f.measure} onChange={set('measure')}><option value="duration">Durée</option><option value="cost">Coût</option></select></label>
-      <label className="text-sm font-semibold">Projet<select className={select} value={f.projectKind} onChange={set('projectKind')}><option value="construction">Construction</option><option value="renovation">Rénovation</option></select></label>
+      <label className="text-sm font-semibold">Mesure<select className={select} value={f.measure} onChange={set('measure')}><option value="duration">Durée</option></select></label>
+      <label className="text-sm font-semibold">Projet<select className={select} value={f.projectKind} onChange={set('projectKind')}><option value="construction">Construction</option><option value="renovation">Rénovation</option><option value="building">Bâtiment</option><option value="other">Autre construction</option></select></label>
       <label className="text-sm font-semibold">Base<select className={select} value={f.basis} onChange={set('basis')}>{(f.measure === 'duration' ? [['project', 'Par phase (jours)'], ['unit', 'Par pièce (jours)']] : [['m2', 'Par m²'], ['unit', 'Forfait'], ['share_bp', 'Part du coût (%)']]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label className="text-sm font-semibold">Périmètre<Input value={f.scope} onChange={set('scope')} /></label>
       <label className="text-sm font-semibold">Variante<Input value={f.variant} onChange={set('variant')} /></label>

@@ -1,5 +1,6 @@
 'use client';
 
+import { qualityRequest } from './quality-request';
 import { cn } from '../../lib/utils';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -36,7 +37,7 @@ const emptyReserve = { title: '', description: '', category: 'workmanship', seve
 async function qualityApi<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: Record<string, unknown>): Promise<T> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch('/api/projects/native-execution/' + path, {
+  const response = await qualityRequest('/api/projects/native-execution/' + path, {
     method, cache: 'no-store',
     headers: { Authorization: 'Bearer ' + data.session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify({ ...body, idempotency_key: crypto.randomUUID() }) } : {}),
@@ -73,11 +74,18 @@ export default function NativeTechnicalQuality({ plan, lot }: { plan: Plan; lot:
     setInspections(nextInspections); setReserves(nextReserves); setPhase('ready');
   }, [plan.projectId, awardItemId]);
 
-  useEffect(() => {
+  const refresh = useCallback(async () => {
     if (!awardItemId) return;
+    setError('');
     setPhase('loading');
-    load().catch(cause => { setPhase('error'); setError(cause instanceof Error ? cause.message : 'Contrôle technique indisponible.'); });
+    try { await load(); }
+    catch (cause) {
+      setPhase('error');
+      setError(cause instanceof Error ? cause.message : 'Contrôle technique indisponible.');
+    }
   }, [awardItemId, load]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
 
   async function more(kind: 'inspections' | 'reserves') {
     const page = kind === 'inspections' ? inspections : reserves;
@@ -96,7 +104,7 @@ export default function NativeTechnicalQuality({ plan, lot }: { plan: Plan; lot:
     try {
       await qualityApi(path, 'POST', body);
       setNotice(message); setPending(null); setNote(''); setRequestNote(null); setReserveForm(null); setHistory(null);
-      await load();
+      await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Commande impossible.');
       if ((cause as { status?: number })?.status === 409) { setPending(null); await load().catch(() => undefined); }
@@ -162,6 +170,7 @@ export default function NativeTechnicalQuality({ plan, lot }: { plan: Plan; lot:
       <p className="mt-1 text-xs text-black/60">Vérifications techniques entre le Client et l’Artisan attributaire. Lever une réserve n’est ni une réception juridique, ni une acceptation des travaux, ni un paiement.</p></div>
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-teal/20 bg-teal/[0.04] p-3 text-sm text-teal">{notice}</p>}
+    {phase === 'error' && <button type="button" className={button} disabled={busy} onClick={() => void refresh()}>Recharger les contrôles et les réserves</button>}
     {phase === 'loading' && <p role="status" className="text-sm text-black/60">Chargement…</p>}
     {phase === 'ready' && inspections && reserves && <>
       <p className="text-xs text-black/60">{openReserves} réserve{openReserves > 1 ? 's' : ''} non levée{openReserves > 1 ? 's' : ''} · {activeInspections.length} contrôle{activeInspections.length > 1 ? 's' : ''} en cours ou demandé{activeInspections.length > 1 ? 's' : ''}{reserves.hasMore ? ' (sur les éléments affichés)' : ''}</p>

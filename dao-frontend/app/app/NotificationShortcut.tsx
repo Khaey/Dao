@@ -12,7 +12,7 @@ import { onUnreadChanged } from '../../lib/unread-events';
 /** Total badge = JWT-scoped in-app events + authorized Support replies.
  * Never fetch message or question bodies for the global notification badge.
  */
-export default function NotificationShortcut() {
+export function useUnreadTotal() {
   const pathname = usePathname();
   const [unread, setUnread] = useState(0);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -64,7 +64,12 @@ export default function NotificationShortcut() {
     };
   }, [pathname, sessionId]);
 
-  return <nav aria-label="Notifications" className="fixed right-[68px] top-[10px] z-[41] lg:static lg:z-auto">
+  return unread;
+}
+
+export default function NotificationShortcut() {
+  const unread = useUnreadTotal();
+  return <nav aria-label="Notifications" data-notification-shortcut className="fixed right-[68px] top-[10px] z-[41] lg:static lg:z-auto">
     <Link href="/app/notifications" aria-label="Ouvrir mes notifications" title={unread > 0 ? `${unread} notification(s) non lue(s)` : 'Mes notifications'}
       className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">
       <Bell size={19} aria-hidden="true" />

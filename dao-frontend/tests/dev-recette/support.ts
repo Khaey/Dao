@@ -52,6 +52,8 @@ export const test = base.extend<RecetteFixtures>({
       const file = path.join(dir, `${testInfo.project.name}-${safe}.png`);
       // Pas de capture d'un écran encore en chargement (squelettes aria-busy).
       await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+      // Les images (photo du bandeau, miniatures) doivent être chargées : une capture sans elles ne prouve rien.
+      await page.waitForFunction(() => Array.from(document.images).every(img => img.complete), undefined, { timeout: 15_000 }).catch(() => undefined);
       await page.screenshot({ path: file, fullPage: true });
       await testInfo.attach(name, { path: file, contentType: "image/png" });
     });
@@ -72,4 +74,12 @@ export async function expectNoHorizontalOverflow(page: Page) {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow, "débordement horizontal en px").toBeLessThanOrEqual(1);
+}
+
+/** #619 : le « Dossier » est une section repliée de la Synthèse ; l'ouvrir avant de lire son contenu. */
+export async function openDossier(page: Page) {
+  const dossier = page.getByTestId("project-dossier");
+  await expect(dossier).toBeVisible({ timeout: 20_000 });
+  if ((await dossier.getAttribute("open")) === null) await dossier.locator("summary").first().click();
+  await expect(dossier).toHaveAttribute("open", "");
 }

@@ -3,10 +3,21 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { FileText, ShieldCheck } from 'lucide-react';
-import { Badge, Card, SectionHeading } from '../../../components/ui';
+import { useRouter } from 'next/navigation';
+import { Badge, Card, DataTable, SectionHeading, StatusBadge, type DataColumn } from '../../../components/ui';
 import { contractStatus, formatDate, formatTnd, listContracts, roleLabel, type ContractSummary } from '../../../lib/contracts';
 
+// #619 U3 — contrats en tableau de gestion ; consultation seule, aucune signature ni effet juridique.
+const columns: DataColumn<ContractSummary>[] = [
+  { id: 'dossier', header: 'Dossier', sortValue: r => r.created_at, cell: r => <><Link href={`/app/contracts/${r.id}`} onClick={e => e.stopPropagation()} className="block font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">Dossier contractuel — en préparation</Link><span className="block text-xs text-black/50">{r.item_count} lot{r.item_count > 1 ? 's' : ''} · {r.amendment_count} proposition{r.amendment_count > 1 ? 's' : ''} d’avenant</span></> },
+  { id: 'status', header: 'État', sortValue: r => contractStatus[r.status] ?? r.status, cell: r => <div className="flex flex-wrap gap-1.5"><StatusBadge tone={r.status === 'ready' ? 'action' : r.status === 'cancelled' ? 'problem' : 'waiting'}>{contractStatus[r.status] ?? r.status}</StatusBadge><Badge>Non signé</Badge></div> },
+  { id: 'parties', header: 'Parties', hideBelow: 'md', cell: r => <span className="text-black/65">{r.parties.map(party => `${roleLabel[party.role] ?? party.role} : ${party.legal_name}`).join(' · ')}</span> },
+  { id: 'total', header: 'Montant de référence', align: 'right', sortValue: r => Number(r.total_millimes), cell: r => <span className="font-semibold tabular-nums">{formatTnd(r.total_millimes)}</span> },
+  { id: 'created', header: 'Créé le', hideBelow: 'sm', sortValue: r => r.created_at, cell: r => <span className="whitespace-nowrap tabular-nums text-black/60">{formatDate(r.created_at)}</span> },
+];
+
 export default function ContractsPage() {
+  const router = useRouter();
   const [rows, setRows] = useState<ContractSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -17,6 +28,7 @@ export default function ContractsPage() {
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     {loading ? <div aria-label="Chargement des contrats" className="h-40 animate-pulse rounded-2xl bg-black/5"/> : rows.length === 0 ?
       <Card className="border-dashed py-14 text-center"><FileText className="mx-auto text-black/25"/><h2 className="mt-3 font-bold">Aucun dossier contractuel</h2><p className="mt-2 text-sm text-black/55">Un contrat préparé après une attribution apparaîtra ici pour ses parties autorisées.</p></Card> :
-      <div className="grid gap-4 lg:grid-cols-2">{rows.map(row => <Link href={`/app/contracts/${row.id}`} key={row.id} className="block"><Card className="h-full transition hover:-translate-y-0.5 hover:border-teal/30"><div className="flex flex-wrap items-center gap-2"><Badge tone={row.status === 'ready' ? 'teal' : row.status === 'cancelled' ? 'red' : 'clay'}>{contractStatus[row.status] ?? row.status}</Badge><Badge>Non signé</Badge></div><h2 className="mt-4 text-lg font-bold">Dossier contractuel — en préparation</h2><p className="mt-2 text-2xl font-bold text-teal">{formatTnd(row.total_millimes)}</p><p className="mt-1 text-xs text-black/45">Montant contractuel de référence · créé le {formatDate(row.created_at)}</p><div className="mt-4 flex flex-wrap gap-2 text-sm text-black/60">{row.parties.map(party => <span key={party.role} className="rounded-lg bg-sand px-2.5 py-1.5"><b>{roleLabel[party.role] ?? party.role} :</b> {party.legal_name}</span>)}</div><p className="mt-4 text-sm text-black/50">{row.item_count} lot{row.item_count > 1 ? 's' : ''} · {row.amendment_count} proposition{row.amendment_count > 1 ? 's' : ''} d’avenant</p><span className="mt-5 inline-flex font-semibold text-teal">Consulter le dossier</span></Card></Link>)}</div>}
+      <DataTable label="Contrats" rows={rows} rowKey={row => row.id} columns={columns} initialSort={{ columnId: 'created', direction: 'desc' }}
+        onRowActivate={row => router.push(`/app/contracts/${row.id}`)} rowActionLabel={row => `Consulter le dossier contractuel du ${formatDate(row.created_at)}`} />}
   </section>;
 }

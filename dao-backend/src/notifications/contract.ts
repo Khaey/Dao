@@ -1,8 +1,12 @@
 /** Shared, pure S1 contract. Authorization belongs to JWT-scoped SQL RPCs. */
-export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result';
+export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result'
+  | 'engineering_mandate_received' | 'engineering_mandate_accepted' | 'engineering_mandate_revoked'
+  | 'engineering_study_submitted' | 'engineering_study_correction_requested'
+  | 'engineering_question_received' | 'engineering_question_answered'
+  | 'engineering_inspection_scheduled' | 'engineering_report_available' | 'decision_expected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
-export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null };
+export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
 export type NotificationPage = { rows: NotificationItem[]; unread_count: number; workspace: NotificationWorkspace; next_cursor: string | null };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +18,11 @@ const titles: Record<NotificationKind, string> = {
   project_message: 'Nouveau message', invitation_expiring: 'Invitation bientôt expirée',
   rfi_question: 'Nouvelle question technique', rfi_clarification: 'Clarification technique publiée',
   bid_result: 'Résultat de votre offre par lot',
+  engineering_mandate_received: 'Nouvelle mission technique', engineering_mandate_accepted: 'Mission technique acceptée',
+  engineering_mandate_revoked: 'Mission technique révoquée', engineering_study_submitted: 'Étude déposée',
+  engineering_study_correction_requested: 'Corrections demandées', engineering_question_received: 'Question technique reçue',
+  engineering_question_answered: 'Réponse technique disponible', engineering_inspection_scheduled: 'Visite technique programmée',
+  engineering_report_available: 'Rapport technique disponible', decision_expected: 'Décision attendue',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -47,7 +56,7 @@ export function parseNotificationQuery(query: URLSearchParams) {
   }
   return { limit: Number(raw), unread: unread === 'true', action: action === 'true', before };
 }
-export function notificationHref(kind: NotificationKind, targetId: unknown): string {
+export function notificationHref(kind: NotificationKind, targetId: unknown, workspace: NotificationWorkspace = 'client', sourceId?: unknown): string {
   // Never trust an href, returnTo, title or body from stored JSON.
   if (typeof targetId !== 'string' || !uuid.test(targetId) || !Object.hasOwn(titles, kind))
     throw new NotificationContractError('INVALID_NOTIFICATION_DATA');
@@ -56,6 +65,21 @@ export function notificationHref(kind: NotificationKind, targetId: unknown): str
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
   if (kind === 'bid_result') return '/app/artisan/offers';
+  if (kind.startsWith('engineering_') || kind === 'decision_expected') {
+    const source = notificationId(sourceId);
+    if (kind === 'decision_expected') return workspace === 'contractor'
+      ? `/app/native-execution/${targetId}?section=perimetre#scope-changes`
+      : `/app/projects/${targetId}?tab=decisions`;
+    const anchor = kind.startsWith('engineering_mandate') ? 'mandate'
+      : kind.startsWith('engineering_study') ? 'study'
+      : kind.startsWith('engineering_question') ? 'question' : 'inspection';
+    if (workspace === 'contractor') {
+      const query = anchor === 'mandate' ? 'mandate' : anchor === 'study' ? 'study'
+        : anchor === 'question' ? 'question' : 'inspection';
+      return `/app/engineering/mandates?${query}=${source}#engineering-${anchor}-${source}`;
+    }
+    return `/app/projects/${targetId}?tab=team#engineering-${anchor}-${source}`;
+  }
   return `/app/projects/${targetId}/review`;
 }
 export function notificationPage(value: unknown, limit: number): NotificationPage {
@@ -69,10 +93,14 @@ export function notificationPage(value: unknown, limit: number): NotificationPag
     if (!row || typeof row !== 'object' || !uuid.test(row.id) || ids.has(row.id) || !validTimestamp(row.created_at)
         || (row.read_at !== null && !validTimestamp(row.read_at)) || !Object.hasOwn(titles, row.kind)
         || typeof row.action_required !== 'boolean' || (row.expires_at !== null && !validTimestamp(row.expires_at))) fail();
+    if (typeof row.target_id !== 'string' || !uuid.test(row.target_id)
+        || (row.source_id !== undefined && row.source_id !== null && (typeof row.source_id !== 'string' || !uuid.test(row.source_id)))) fail();
     if ((row.kind === 'invitation_expiring') !== row.action_required || (row.kind === 'invitation_expiring') !== (row.expires_at !== null)) fail();
     ids.add(row.id);
+    const sourceId = row.source_id ?? null;
     return { id: row.id, kind: row.kind, title: titles[row.kind as NotificationKind], created_at: row.created_at,
-      read_at: row.read_at, href: notificationHref(row.kind, row.target_id), action_required: row.action_required, expires_at: row.expires_at };
+      read_at: row.read_at, href: notificationHref(row.kind, row.target_id, data.workspace, sourceId ?? undefined),
+      action_required: row.action_required, expires_at: row.expires_at, target_id: row.target_id, source_id: sourceId };
   });
   if (data.has_more && rows.length !== limit) fail();
   const last = rows.at(-1);

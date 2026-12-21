@@ -1,13 +1,90 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { PRIMARY_PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { useProjectTitle } from '../../lib/use-project-title';
+import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
+import { useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { onUnreadChanged } from '../../lib/unread-events';
+import { useUnreadTotal } from './NotificationShortcut';
+import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
+
+const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
+
+const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+/** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
+function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+  const tab = useSearchParams().get('tab');
+  const match = CHANTIER_PATH.exec(pathname);
+  const id = match?.[1] ?? '';
+  const decisionCount = useDecisionNavigationCount(id);
+  const title = useProjectTitle(id);
+  if (!match) return null;
+  const current = resolveProjectTab(tab) ?? 'today';
+  const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
+  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
+  const dot = (on: boolean) => on ? <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" /> : null;
+  const link = (entry: { id: ProjectTab; label: string }) => {
+    const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
+    return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={onNavigate} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
+      <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id !== 'decisions' && dot(on)}{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
+  };
+  const primary = PRIMARY_PROJECT_TABS.filter(entry => entry.id !== 'today');
+  const synthesis = current === 'today';
+  return <div role="group" aria-label="Ce chantier" className="ml-3 border-l border-black/10 pl-2">
+    <Link href={href('today')} scroll={false} onClick={onNavigate} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
+      <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
+    <div className="space-y-1 pl-2">{primary.map(link)}</div>
+    <div className="mt-1 space-y-1 border-t border-black/5 pl-2 pt-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
+  </div>;
+}
+
+/** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
+function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: boolean; onMore: () => void }) {
+  const tab = useSearchParams().get('tab');
+  const match = CHANTIER_PATH.exec(pathname);
+  const id = match?.[1] ?? '';
+  const decisionCount = useDecisionNavigationCount(id);
+  const unread = useUnreadTotal();
+  const current = resolveProjectTab(tab) ?? 'today';
+  type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
+  const items: Item[] = match
+    ? [
+      { key: 'today', label: 'Synthèse', href: `/app/projects/${id}?tab=${projectTabSlug('today')}`, icon: LayoutDashboard, on: current === 'today' },
+      { key: 'decisions', label: 'Décisions', href: `/app/projects/${id}?tab=${projectTabSlug('decisions')}`, icon: Inbox, on: current === 'decisions', badge: decisionCount === null ? null : decisionCount },
+      { key: 'works', label: 'Travaux', href: `/app/projects/${id}?tab=${projectTabSlug('works')}`, icon: Hammer, on: current === 'works' },
+      { key: 'planning', label: 'Planning', href: `/app/projects/${id}?tab=${projectTabSlug('planning')}`, icon: CalendarDays, on: current === 'planning' },
+    ]
+    : [
+      { key: 'home', label: 'Accueil', href: '/app', icon: LayoutDashboard, on: pathname === '/app' },
+      { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
+      { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
+    ];
+  const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
+  if (staff && !match) return null;
+  const more = match ? !['today', 'decisions', 'works', 'planning'].includes(current) : false;
+  return <nav aria-label={match ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+    <div className="mx-auto flex max-w-xl items-stretch">
+      {items.map(item => { const Icon = item.icon; return <Link key={item.key} href={item.href} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
+        <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
+        <span className="max-w-full truncate">{item.label}</span></Link>; })}
+      <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
+    </div>
+  </nav>;
+}
+
+/** En-tête mobile : nom de l'écran courant à côté du logo (maquette validée). */
+function MobileScreenName({ pathname, fallback, staff }: { pathname: string; fallback: string; staff: boolean }) {
+  const tab = useSearchParams().get('tab');
+  const name = staff ? '' : screenName(pathname, tab);
+  return <span className={staff ? 'block truncate text-[10px] font-semibold text-black/55' : 'min-w-0 truncate text-sm font-medium text-black/55'}>{name || fallback}</span>;
+}
 
 export default function RoleNav() {
   const router = useRouter();
@@ -120,7 +197,14 @@ export default function RoleNav() {
   const has = (role: AppRole) => roles.includes(role);
   const staff = isDaoStaff(roles);
   const homeHref = staff ? '/app/dao' : '/app';
-  const active = (href: string) => href==='/app/artisan'
+  const unread = useUnreadTotal();
+  // Sans personnel D.A.O. : en-tête sobre + barre du bas ; la cloche flottante est alors masquée sur mobile (CSS) et reprise dans « Plus ».
+  useEffect(() => {
+    if (!ready) return;
+    if (staff) delete document.documentElement.dataset.chrome; else document.documentElement.dataset.chrome = 'tabbar';
+    return () => { delete document.documentElement.dataset.chrome; };
+  }, [ready, staff]);
+  const active = (href: string) => href==='/app/projects' && CHANTIER_PATH.test(pathname) ? false : href==='/app/artisan'
     ? pathname===href||pathname.startsWith('/app/artisan/publications/')
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
   // Staff links are grouped by intent: Admin governs the platform, Gestionnaire moves dossiers forward.
@@ -132,7 +216,7 @@ export default function RoleNav() {
     { href: '/app/artisan', label: 'DAO disponibles', icon: HardHat, show: has('contractor') },
     { href: '/app/artisan/offers', label: 'Mes offres', icon: ReceiptText, show: has('contractor') },
     { href: '/app/artisan/profile', label: 'Mon dossier professionnel', icon: HardHat, show: has('contractor') },
-    { href: '/app/professionals', label: 'Trouver un professionnel', icon: HardHat, show: has('client') },
+    { href: '/app/professionals', label: 'Professionnels', icon: HardHat, show: has('client') },
     { href: '/app/invitations', label: 'Mes invitations', icon: Mail, show: !staff && (has('client') || has('contractor')) },
     { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor')) },
     { href: '/app/dao/review', label: 'Revues', icon: ClipboardCheck, show: staff, group: 'Dossiers' },
@@ -159,16 +243,17 @@ export default function RoleNav() {
   const renderLink = (item: typeof links[number], dark = false) => {
     const Icon = item.icon;
     return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={active(item.href) ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition lg:py-2.5', active(item.href) ? (dark ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
-      <Icon size={18} strokeWidth={1.8} className="shrink-0" /><span>{item.label}</span>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-[15px] transition lg:py-2.5', active(item.href) ? 'bg-vif font-semibold text-white shadow-[0_6px_14px_rgba(242,107,29,.28)]' : (dark ? 'font-semibold text-white/65 hover:bg-white/5 hover:text-white' : 'font-medium text-ink/75 hover:bg-white hover:text-ink')].join(' ')}>
+      <Icon size={19} strokeWidth={1.8} className="shrink-0" /><span>{item.label}</span>{active(item.href) && !dark && item.href !== '/app/messages' && <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" />}
       {item.href === '/app/messages' && supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">
         {supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}
     </Link>;
   };
   const visibleLinks = links.filter(item => item.show);
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
-  const navigationLinks = (dark = false) => <>
-    {visibleLinks.filter(item => !item.group).map(item => renderLink(item, dark))}
+  const navigationLinks = (dark = false, desktop = false) => <>
+    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
       <div className="space-y-1">{visibleLinks.filter(item => item.group === group).map(item => renderLink(item, dark))}</div>
@@ -178,45 +263,57 @@ export default function RoleNav() {
   const settingsActive = active('/app/settings') || pathname === '/app/dao/settings' || pathname === '/app/profile';
   const account = (dark = false) => <div className={['shrink-0 border-t pt-3', dark ? 'border-white/10' : 'border-black/5'].join(' ')}>
     <Link href="/app/settings" onClick={() => setOpen(false)} aria-current={settingsActive ? 'page' : undefined}
-      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? (dark ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
+      className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
-    <div className="flex min-w-0 items-center gap-3 p-3">
+    <div className="hidden min-w-0 items-center gap-3 p-3 lg:flex">
       <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span>
       <span className="min-w-0 flex-1"><span className="sr-only">Connecté en tant que </span><span className={['block truncate text-xs', dark ? 'text-white/55' : 'text-black/45'].join(' ')}>{email}</span></span>
     </div>
-    <button type="button" onClick={() => void signOut()} className={['flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold', dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/55 hover:bg-red-50 hover:text-red-700'].join(' ')}><LogOut size={18} className="shrink-0" />Déconnexion</button>
+    <button type="button" onClick={() => void signOut()} className={['flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold', dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink'].join(' ')}><LogOut size={18} className="shrink-0" />Déconnexion</button>
   </div>;
 
   if (!ready) return <div className="h-10 w-10 animate-pulse rounded-xl bg-sand" aria-label="Chargement de la navigation" />;
   return <>
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
+    {staff ? <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
       <div className="grid h-16 grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-3 px-4">
         <button ref={menuButton} type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white" aria-label="Ouvrir le menu" aria-haspopup="dialog" aria-expanded={open} aria-controls="mobile-workspace-menu" onClick={() => setOpen(true)}><Menu size={21} /></button>
-        <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-clay">.</span></span><span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span></Link>
+        <Link href={homeHref} className="min-w-0 justify-self-center text-center"><span className="block text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></span><Suspense fallback={<span className="block truncate text-[10px] font-semibold text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={staff} /></Suspense></Link>
         <Link href="/app/profile" aria-label="Mon compte" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-black/10 bg-white text-teal"><UserRound size={21} /></Link>
       </div>
-    </header>
-    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-black/5 bg-white'].join(' ')}>
-      <div className="sticky top-0 flex h-dvh min-h-0 flex-col p-4">
-        <Link href={homeHref} className="shrink-0 px-3 py-3 text-xl font-bold tracking-tight">D.A.O<span className="text-clay">.</span></Link>
-        <div className="shrink-0 px-3 pb-3">
-          <p className={['inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
+    </header> : <header className="fixed inset-x-0 top-0 z-40 border-b border-black/5 bg-sand/95 backdrop-blur lg:hidden">
+      {/* Maquette validée : « D.A.O. » et le nom de l'écran, rien d'autre ; menu, notifications et compte sont dans « Plus ». */}
+      <div className="flex h-[50px] items-center justify-between gap-3 px-4">
+        <Link href={homeHref} className="text-xl font-bold tracking-tight">D.A.O<span className="text-vif">.</span></Link>
+        <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
+      </div>
+    </header>}
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
+    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card/80 backdrop-blur-md'].join(' ')}>
+      <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
+       <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>
+        <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
+        <div className={['shrink-0 px-3', staff ? 'pb-3' : 'pb-1'].join(' ')}>
+          <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin)}</nav>
-        {account(admin)}
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin, true)}</nav>
+       </div>
+       {!staff && <div className="mt-auto pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
       </div>
     </aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">
       <button type="button" tabIndex={-1} aria-label="Fermer la navigation" className="absolute inset-0 bg-ink/30" onClick={() => setOpen(false)} />
       <aside id="mobile-workspace-menu" ref={menuPanel} role="dialog" aria-modal="true" aria-label="Menu de navigation" className="relative flex h-dvh max-h-full w-[min(86vw,20rem)] min-w-0 flex-col bg-white shadow-2xl">
         <div className="shrink-0 border-b border-black/5 p-4">
-          <div className="flex items-center justify-between gap-3"><Link href={homeHref} onClick={() => setOpen(false)} className="text-xl font-bold">D.A.O<span className="text-clay">.</span></Link><button ref={closeButton} type="button" aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-sand" onClick={() => setOpen(false)}><X size={21} /></button></div>
+          <div className="flex items-center justify-between gap-3"><Link href={homeHref} onClick={() => setOpen(false)} className="text-xl font-bold">D.A.O<span className="text-vif">.</span></Link><button ref={closeButton} type="button" aria-label="Fermer le menu" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-sand" onClick={() => setOpen(false)}><X size={21} /></button></div>
           <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black/45">{workspaceLabel}</p>
           {workspacePurpose && <p className="mt-0.5 text-xs text-black/45">{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">{workspaceSwitch}{navigationLinks()}</nav>
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">{workspaceSwitch}{!staff && <div className="space-y-1 border-b border-black/5 pb-3">
+          <Link href="/app/notifications" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink"><Bell size={18} className="shrink-0" aria-hidden="true" /><span>Mes notifications</span>{unread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{unread > 99 ? '99+' : unread}<span className="sr-only"> non lue{unread > 1 ? 's' : ''}</span></span>}</Link>
+          <Link href="/app/profile" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink"><UserRound size={18} className="shrink-0" aria-hidden="true" /><span>Mon compte</span></Link>
+        </div>}{navigationLinks()}</nav>
         <div className="shrink-0 px-3 pb-3">{account()}</div>
       </aside>
     </div>}

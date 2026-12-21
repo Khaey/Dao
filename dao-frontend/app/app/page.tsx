@@ -12,6 +12,7 @@ import { primaryAction, secondaryAction, StatusPill } from './projects/_componen
 import { useClientOffers } from '../../components/projects/offer-signals';
 import { readAgreement } from '../../lib/precontract';
 import ReviewInvitation from './_components/ReviewInvitation';
+import DashboardOverview from '../../components/dashboard/DashboardOverview';
 import { AwardedProjects, useAwardedWork } from '../../components/artisan/AwardedWork';
 import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/presentation';
 
@@ -23,27 +24,52 @@ export default function Dashboard() {
   const [contractor, setContractor] = useState(false);
   const awarded = useAwardedWork(contractor);
   const [name, setName] = useState(''); const [rows, setRows] = useState<Row[]>([]); const [loading, setLoading] = useState(true);
-  const [lots, setLots] = useState<{ id: string; project_id: string }[]>([]); const [showAll, setShowAll] = useState(false);
+  const [lots, setLots] = useState<{ id: string; project_id: string }[]>([]); const [showAll, setShowAll] = useState(false); const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const clientIds = useMemo(() => contractor ? [] : rows.filter(row => ['open', 'published', 'closed'].includes(row.projectStatus)).map(row => row.id), [rows, contractor]);
   const offerSignals = useClientOffers(clientIds, lots, !loading && !contractor);
   const agreements = useClientAgreements(clientIds, !loading && !contractor);
-  useEffect(() => { void (async () => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
     const supabase = supabaseBrowser();
-    const [{ data: user }, projects, versions, requests] = await Promise.all([
-      supabase.auth.getUser(),
-      supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage').order('created_at', { ascending: false }),
-      supabase.from('project_versions').select('project_id,title,status,version_no').order('version_no', { ascending: false }),
-      supabase.from('project_requests').select('id,project_id').neq('status', 'withdrawn'),
-    ]);
-    let contractorMode=false;let profileName:string|null=null;if (user.user) { const [{ data: roles }, { data: profile }] = await Promise.all([supabase.from('user_roles').select('role').eq('user_id', user.user.id),supabase.from('profiles').select('display_name,last_workspace').eq('user_id',user.user.id).maybeSingle()]); const hasContractor=Boolean(roles?.some(row=>row.role==='contractor')); const hasClient=Boolean(roles?.some(row=>row.role==='client')); contractorMode=hasContractor&&(!hasClient||profile?.last_workspace==='contractor');profileName=profile?.display_name??null;setContractor(contractorMode); }
-    setName(profileName ?? user.user?.user_metadata?.display_name ?? user.user?.email?.split('@')[0] ?? '');
-    const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version);
-    const lotCounts = new Map<string, number>(); for (const request of requests.data ?? []) lotCounts.set(request.project_id, (lotCounts.get(request.project_id) ?? 0) + 1);
-    setLots((requests.data ?? []) as { id: string; project_id: string }[]);
-    setRows((projects.data ?? []).filter(project=>{if(!user.user)return false;return contractorMode?(project.client_id!==user.user.id||(project.project_origin==='contractor_existing_client'&&project.initiator_id===user.user.id)):project.client_id===user.user.id}).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title, lots: lotCounts.get(project.id) ?? 0 }; }));
-    setLoading(false);
-  })(); }, []);
-  if (loading) return <div className="space-y-6" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-10 w-64 animate-pulse rounded-xl bg-black/5" /><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((key) => <div key={key} className="h-28 animate-pulse rounded-2xl bg-black/5" />)}</div><div className="h-36 animate-pulse rounded-2xl bg-black/5" /></div>;
+    async function load() {
+      const projectData = Promise.all([
+        supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage').order('created_at', { ascending: false }).abortSignal(controller.signal),
+        supabase.from('project_versions').select('project_id,title,status,version_no').order('version_no', { ascending: false }).abortSignal(controller.signal),
+      ]);
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (!active) return;
+      if (error || !user) throw new Error('Session indisponible');
+      const [roles, profile] = await Promise.all([
+        supabase.from('user_roles').select('role').eq('user_id', user.id).abortSignal(controller.signal),
+        supabase.from('profiles').select('display_name,last_workspace').eq('user_id', user.id).abortSignal(controller.signal).maybeSingle(),
+      ]);
+      if (!active) return;
+      if (roles.error || profile.error) throw new Error('Espace indisponible');
+      const hasRole = (role: string) => roles.data.some(row => row.role === role);
+      const contractorMode = hasRole('contractor') && (!hasRole('client') || profile.data?.last_workspace === 'contractor');
+      setContractor(contractorMode);
+      setName(profile.data?.display_name ?? user.user_metadata?.display_name ?? user.email?.split('@')[0] ?? '');
+
+      const [[projects, versions], requests] = await Promise.all([
+        projectData,
+        contractorMode ? null : supabase.from('project_requests').select('id,project_id').neq('status', 'withdrawn').abortSignal(controller.signal),
+      ]);
+      if (!active) return;
+      if (projects.error || versions.error || requests?.error) throw new Error('Chantiers indisponibles');
+      const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version);
+      const lotCounts = new Map<string, number>(); for (const request of requests?.data ?? []) lotCounts.set(request.project_id, (lotCounts.get(request.project_id) ?? 0) + 1);
+      setLots((requests?.data ?? []) as { id: string; project_id: string }[]);
+      setRows((projects.data ?? []).filter(project=>{return contractorMode?(project.client_id!==user.id||(project.project_origin==='contractor_existing_client'&&project.initiator_id===user.id)):project.client_id===user.id}).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title, lots: lotCounts.get(project.id) ?? 0 }; }));
+      setLoading(false);
+    }
+    void load().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; controller.abort(); };
+  }, []);
+  const retry = <div role="alert">Chargement impossible. <button type="button" className="min-h-11 font-bold text-teal underline" onClick={() => window.location.reload()}>Réessayer</button></div>;
+  if (failed && !contractor) return retry;
+  if (loading && !contractor) return <div className="space-y-6" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-10 w-64 animate-pulse rounded-xl bg-black/5" /><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((key) => <div key={key} className="h-28 animate-pulse rounded-2xl bg-black/5" />)}</div><div className="h-36 animate-pulse rounded-2xl bg-black/5" /></div>;
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (contractor) return <section className="space-y-8">
@@ -60,7 +86,7 @@ export default function Dashboard() {
         <div><h2 className="text-xl font-bold text-ink">Mes chantiers clients</h2><p className="mt-1 text-sm text-black/55">Vos chantiers confirmés et ceux dont le client reste à confirmer.</p></div>
         <Link href="/app/projects/new" className={primaryAction}><Plus aria-hidden="true" size={17} />Ajouter un chantier client</Link>
       </div>
-      {rows.length === 0 ? <p className="mt-5 rounded-xl bg-sand/70 p-4 text-sm text-black/55">Aucun chantier pour le moment.</p>
+      {failed ? retry : loading ? <p role="status">Chargement des chantiers…</p> : rows.length === 0 ? <p className="mt-5 rounded-xl bg-sand/70 p-4 text-sm text-black/55">Aucun chantier pour le moment.</p>
         : <div className="mt-5 grid gap-3 sm:grid-cols-2">{rows.slice(0, 6).map(row => <Link key={row.id} href={`/app/projects/${row.id}`} className="group rounded-2xl border border-black/[0.08] p-4 transition hover:border-teal/40 hover:shadow-sm">
           <div className="flex items-start justify-between gap-3"><h3 className="min-w-0 truncate font-bold text-ink group-hover:text-teal">{row.title || 'Chantier'}</h3>{!row.client_id && <Badge tone="clay">Client à confirmer</Badge>}</div>
           <p className="mt-2 text-sm text-black/55">{stageLabels[row.project_stage]}</p>
@@ -84,6 +110,7 @@ export default function Dashboard() {
     : ['dao_review', 'approved'].includes(row.status) ? 'dao-review' : 'preparation';
   const pills = ([['preparation', 'En préparation'], ['client-review', 'En attente de validation D.A.O.'], ['dao-review', 'En revue D.A.O.'], ['published', 'Publiés, en attente de choix'], ['awarded', 'Artisan choisi'], ['works', 'Travaux en cours']] as const)
     .map(([key, label]) => ({ key, label, count: rows.filter(row => bucket(row) === key).length }));
+  const visibleRows = statusFilter ? rows.filter(row => bucket(row) === statusFilter) : rows;
   const offersReady = rows.filter(published).every(row => offerSignals.signals[row.id]);
   type Todo = { key: string; title: string; detail: string; href: string; cta: string; waiting?: boolean; rank: number };
   const todos: Todo[] = [];
@@ -131,6 +158,43 @@ export default function Dashboard() {
     <ReviewInvitation />
   </section>;
 
+  const awardedRows = offersReady ? rows.filter(row => awardedLots(row) > 0).map(row => ({ id: row.id, title: row.title || typeLabels[row.project_type] || 'Chantier', projectType: row.project_type })) : [];
+  const cardClass = 'rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
+  const rowLink = 'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
+  const shownTodos = showAll ? actionTodos : actionTodos.slice(0, 3);
+  // Maquette validée : liens discrets (« Action → »), jamais de gros boutons ; trois actions puis « Afficher tout ».
+  const todoSection = (
+    <section aria-labelledby="todo-title" className={cardClass}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="todo-title" className="text-xl font-bold text-ink">À faire maintenant</h2>{offerSignals.failed && <p role="status" className="text-xs text-red-700">Offres momentanément indisponibles : certaines actions peuvent manquer.</p>}</div>
+      {!offersReady ? <div aria-busy="true" className="mt-4 h-20 animate-pulse rounded-xl bg-black/[0.04]"><span className="sr-only">Chargement des actions…</span></div>
+        : actionTodos.length === 0 ? <p className="mt-3 text-sm text-black/60">{waitingTodos.length ? 'Rien à faire de votre côté pour le moment.' : 'Rien à faire pour le moment.'} Vous serez prévenu dès qu’une offre arrive ou qu’une décision est prise.</p>
+        : <ul className="mt-2 divide-y divide-black/[0.06]">{shownTodos.map(item => <li key={item.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5">
+          <div className="min-w-[11rem] flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="break-words text-sm text-black/60">{item.detail}</p></div>
+          <Link href={item.href} className={rowLink}>{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
+        </li>)}</ul>}
+      {offersReady && actionTodos.length > 3 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline">{showAll ? 'Réduire' : `Afficher tout (${actionTodos.length})`}</button>}
+    </section>
+  );
+  // Les états d'attente sont de l'information, pas des actions : repliés à part, jamais comptés dans « actions vous attendent ».
+  const waitingSection = offersReady && waitingTodos.length > 0 ? (
+    <section aria-label="En attente d’un autre acteur" className={cardClass}>
+      <details open={actionTodos.length === 0}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-bold text-ink [&::-webkit-details-marker]:hidden"><span>En attente d’un autre acteur <span className="text-black/50">· {waitingTodos.length}</span></span><ChevronRight aria-hidden="true" size={18} className="text-black/40" /></summary>
+        <ul className="mt-2 divide-y divide-black/[0.06]">{waitingTodos.map(item => <li key={item.key} className="flex items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{item.title}</h3><p className="break-words text-xs text-black/60">{item.detail}</p></div>
+          <Link href={item.href} className={rowLink}>{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
+        </li>)}</ul>
+      </details>
+    </section>
+  ) : null;
+  const todoBlocks = <>{todoSection}{waitingSection}</>;
+
+  // Maquette validée : le tableau de bord d'un Client qui suit des lots attribués est l'écran « Aujourd'hui » seul
+  // (bandeau, 4 compteurs, avancement par chantier, à faire, retards). La liste « Mes chantiers » est dans le menu
+  // (recherche, filtre par statut et « Nouveau chantier » y sont conservés) ; « Professionnels » et « Messages » aussi.
+  if (!offersReady) return <div className="space-y-5" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-40 animate-pulse rounded-panel bg-black/[0.06]" /><div className="grid grid-cols-4 gap-2"><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /></div></div>;
+  if (awardedRows.length > 0) return <section className="space-y-7"><DashboardOverview projects={awardedRows} aside={todoBlocks} /><ReviewInvitation /></section>;
+
   return <section className="space-y-7">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div className="min-w-0">
@@ -141,33 +205,14 @@ export default function Dashboard() {
       {newProject}
     </div>
 
-    <section aria-labelledby="todo-title" className="rounded-2xl border border-teal/20 bg-white p-4 sm:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="todo-title" className="text-xl font-bold text-ink">À faire maintenant</h2>{offerSignals.failed && <p role="status" className="text-xs text-red-700">Offres momentanément indisponibles : certaines actions peuvent manquer.</p>}</div>
-      {!offersReady ? <div aria-busy="true" className="mt-4 h-20 animate-pulse rounded-xl bg-black/[0.04]"><span className="sr-only">Chargement des actions…</span></div>
-        : actionTodos.length === 0 ? <p className="mt-3 rounded-xl bg-sand/70 px-4 py-3 text-sm text-black/65">{waitingTodos.length ? 'Rien à faire de votre côté pour le moment.' : 'Rien à faire pour le moment.'} Vous serez prévenu dès qu’une offre arrive ou qu’une décision est prise.</p>
-        : <ul className="mt-4 space-y-3">{(showAll ? actionTodos : actionTodos.slice(0, 5)).map(item => <li key={item.key} className="flex flex-col gap-3 rounded-xl bg-clay/[0.07] p-4 sm:flex-row sm:items-center">
-          <span aria-hidden="true" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-clay sm:flex"><Inbox size={19} /></span>
-          <div className="min-w-0 flex-1"><h3 className="font-bold text-ink">{item.title}</h3><p className="mt-0.5 break-words text-sm text-black/60">{item.detail}</p></div>
-          <Link href={item.href} className={`${primaryAction} w-full shrink-0 sm:w-auto`}>{item.cta}<ArrowRight aria-hidden="true" size={16} /></Link>
-        </li>)}</ul>}
-      {offersReady && actionTodos.length > 5 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="mt-3 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-semibold text-teal hover:underline">{showAll ? 'Afficher moins' : `Afficher les ${actionTodos.length - 5} autres`}</button>}
-      {/* Waiting states are information, not actions: listed apart, never counted in « actions vous attendent ». */}
-      {offersReady && waitingTodos.length > 0 && <div className="mt-5 border-t border-black/[0.06] pt-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/60">En attente d’un autre acteur · {waitingTodos.length}</p>
-        <ul className="mt-2 divide-y divide-black/5">{waitingTodos.map(item => <li key={item.key} className="flex items-center gap-3 py-2.5">
-          <Hourglass aria-hidden="true" size={16} className="shrink-0 text-ink/45" />
-          <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{item.title}</h3><p className="break-words text-xs text-black/55">{item.detail}</p></div>
-          <Link href={item.href} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-teal hover:underline">{item.cta}<ArrowRight aria-hidden="true" size={15} /></Link>
-        </li>)}</ul>
-      </div>}
-    </section>
+    {todoBlocks}
 
     <ReviewInvitation />
 
     <section aria-labelledby="sites-title" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2"><h2 id="sites-title" className="text-xl font-bold text-ink">Mes chantiers</h2><Link href="/app/projects" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal">Voir tous les chantiers<ArrowRight aria-hidden="true" size={15} /></Link></div>
-      <ul aria-label="État de mes chantiers" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{pills.map(pill => <li key={pill.key} data-testid={`dashboard-stat-${pill.key}`} className={`shrink-0 rounded-full border px-3.5 py-2 text-xs sm:text-sm ${pill.count ? 'border-teal/25 bg-teal/[0.08] font-semibold text-teal' : 'border-black/[0.08] bg-white text-black/55'}`}>{pill.label} <strong className={pill.count ? '' : 'text-ink'}>{pill.count}</strong></li>)}</ul>
-      <ul className="space-y-2.5">{rows.slice(0, 6).map(row => { const pill = rowPill(row); return <li key={row.id}><Link href={`/app/projects/${row.id}`} className="group grid gap-3 rounded-2xl border border-black/[0.07] bg-white p-4 transition hover:border-teal/35 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,2.4fr)_auto] md:items-center md:gap-6">
+      <ul aria-label="État de mes chantiers" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{pills.map(pill => { const on = statusFilter === pill.key; return <li key={pill.key} data-testid={`dashboard-stat-${pill.key}`} className="shrink-0"><button type="button" aria-pressed={on} disabled={!pill.count && !on} onClick={() => setStatusFilter(on ? null : pill.key)} className={`min-h-11 rounded-full border px-3.5 py-2 text-xs transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:text-sm ${on ? 'border-teal bg-teal font-semibold text-white' : pill.count ? 'border-teal/25 bg-teal/[0.08] font-semibold text-teal hover:border-teal/50' : 'border-black/[0.08] bg-white text-black/55'}`}>{pill.label} <strong className={on ? '' : pill.count ? '' : 'text-ink'}>{pill.count}</strong></button></li>; })}{statusFilter && <li className="shrink-0"><button type="button" onClick={() => setStatusFilter(null)} className="min-h-11 rounded-full px-3 py-2 text-xs font-semibold text-teal underline-offset-2 hover:underline sm:text-sm">Tout afficher</button></li>}</ul>
+      <ul className="space-y-2.5">{visibleRows.slice(0, 6).map(row => { const pill = rowPill(row); return <li key={row.id}><Link href={`/app/projects/${row.id}`} className="group grid gap-3 rounded-2xl border border-black/[0.07] bg-white p-4 transition hover:border-teal/35 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,2.4fr)_auto] md:items-center md:gap-6">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-teal">{typeLabels[row.project_type] ?? 'Projet'} · {row.lots ?? 0} lot{(row.lots ?? 0) > 1 ? 's' : ''}</p>
           <h3 className="mt-0.5 line-clamp-2 font-bold text-ink group-hover:text-teal">{row.title || 'Projet sans titre'}</h3>

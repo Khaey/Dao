@@ -1,4 +1,4 @@
-import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+import { expect, expectNoHorizontalOverflow, test, waitForContent, openDossier } from "./support";
 
 // #568 — Parcours chantier cohérent multi-rôles, en LECTURE SEULE sur des fixtures DEV existantes :
 // - « RECETTE 03/11 — Rénovation appartement Sousse » : publié, 2 lots sur 2 attribués, Client A
@@ -21,7 +21,7 @@ test("Admin : dossier publié et attribué sans « Prêt à publier » ni public
   await page.goto("/app/dao/projects?status=published");
   await waitForContent(page);
   await expect(page.getByLabel("État du chantier")).toHaveValue("published");
-  const card = page.getByRole("link").filter({ hasText: "RECETTE 03/11 — Rénovation appartement Sousse" });
+  const card = page.getByRole("grid", { name: "Chantiers" }).getByRole("row").filter({ hasText: "RECETTE 03/11 — Rénovation appartement Sousse" });
   await expect(card.getByText("Tous les lots attribués", { exact: true })).toBeVisible();
   await snap(page, "admin-chantiers-publies");
   await expectNoHorizontalOverflow(page);
@@ -40,12 +40,14 @@ test("Client : fiche et « Mes chantiers » donnent le même état réel par lot
   const page = await as("clientA");
   await page.goto(`/app/projects/${AWARDED.project}`);
   await waitForContent(page);
+  await openDossier(page);
   await expect(page.getByTestId("journey-next-step")).toContainText("Convenez des conditions avec les Artisans retenus");
   await expect(page.getByText("Tous les lots attribués", { exact: true }).first()).toBeVisible();
   await snap(page, "client-fiche-attribuee");
 
   await page.goto(`/app/projects/${PARTIAL.project}`);
   await waitForContent(page);
+  await openDossier(page);
   await expect(page.getByTestId("journey-next-step")).toContainText(/lots? restants?|lot sans Artisan/);
   await expect(page.getByText("1 lot sur 3 attribué", { exact: true }).first()).toBeVisible();
   await snap(page, "client-fiche-partielle");

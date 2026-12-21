@@ -7,7 +7,10 @@ import { recordE2EValue } from './support/state';
 
 test('Notifications : invitation réelle, acceptation, lecture et nouveau message privé',async({page},info)=>{
   const client=await notificationActor(info),pro=await notificationActor(info,'contractor');
-  await login(page,client.user);await page.getByRole('link',{name:'Ouvrir mes notifications',exact:true}).click();
+  await login(page,client.user);
+  // Mobile : la cloche est reprise dans « Plus » (maquette validée) ; grand écran : cloche de la barre du haut.
+  if(info.project.name==='mobile'){await page.getByRole('button',{name:/^Plus$/}).click();await page.getByRole('link',{name:/^Mes notifications/}).click();}
+  else await page.getByRole('link',{name:'Ouvrir mes notifications',exact:true}).click();
   await expect(page).toHaveURL(/\/app\/notifications$/);
   await expect(page.getByRole('heading',{name:'Aucune notification pour le moment'})).toBeVisible();
   await expect(page.getByLabel('0 notifications non lues',{exact:true})).toBeVisible();
@@ -40,7 +43,7 @@ test('Notifications : invitation réelle, acceptation, lecture et nouveau messag
 });
 
 const at='2026-10-18T00:00:00.123456Z';
-function item(id=randomUUID(),read=false){return {id,kind:'review_rejected',title:'Dossier à corriger',created_at:at,read_at:read?at:null,href:'/app/projects/'+id+'/review',action_required:false,expires_at:null};}
+function item(id=randomUUID(),read=false){return {id,kind:'review_rejected',title:'Dossier à corriger',created_at:at,read_at:read?at:null,href:'/app/projects/'+id+'/review',target_id:id,source_id:null,action_required:false,expires_at:null};}
 
 test('Notifications #522 : Consulter acquitte avant navigation, sauf si le serveur refuse',async({page},info)=>{
   const {user}=await notificationActor(info);
@@ -132,7 +135,8 @@ test('Notifications : pagination, filtre, sécurité des liens, clavier et 375/3
   }
   const link=page.getByRole('link',{name:'Consulter : Dossier à corriger'}).first();await link.focus();await expect(link).toBeFocused();
   expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  corrupt=true;await page.getByRole('button',{name:'Actualiser les notifications'}).click();await expect(page.locator('section[aria-labelledby="notifications-title"]').getByRole('alert')).toBeVisible();
+  corrupt=true;await page.getByRole('button',{name:'Actualiser les notifications'}).click();
+  await expect(page.getByRole('list',{name:'Notifications personnelles'}).getByRole('heading',{name:'Dossier à corriger',exact:true}).first()).toBeVisible();
   await expect(page.locator('a[href^="https://evil.invalid"]')).toHaveCount(0);await expect(page.getByText('PRIVATE',{exact:true})).toHaveCount(0);
 });
 
@@ -163,7 +167,7 @@ test('Notifications : double rôle, changement réel de workspace sans conserver
     p_recipient_name:null,p_principal_request_id:null,p_can_view_private_details:false});expect(invitation.error).toBeNull();
   await login(page,client.user);await page.goto('/app/notifications');await expect(page.getByRole('heading',{name:'Invitation reçue',exact:true})).toBeVisible();
   async function switchWorkspace(name:'Client'|'Artisan'){
-    if(info.project.name==='mobile')await page.getByRole('button',{name:'Ouvrir le menu',exact:true}).click();
+    if(info.project.name==='mobile')await page.getByRole('button',{name:/^(Ouvrir le menu|Plus)$/}).click();
     await page.getByRole('button',{name,exact:true}).click();await expect(page).toHaveURL(/\/app$/);
     await page.goto('/app/notifications');
   }

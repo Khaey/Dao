@@ -1,0 +1,40 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { supabaseBrowser } from '../../lib/supabase-browser';
+import { useProjectTitle } from '../../lib/use-project-title';
+import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
+
+const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+
+/** Maquette 5 : carte du chantier ouvert au bas du menu (photo par défaut du type, nom, avancement global réel, accès à la liste). Rien n'est affiché si la donnée manque. */
+export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
+  const id = CHANTIER_PATH.exec(pathname)?.[1] ?? '';
+  const title = useProjectTitle(id);
+  const [type, setType] = useState<string | null>(null);
+  const [percent, setPercent] = useState<number | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    const supabase = supabaseBrowser();
+    void supabase.from('project_versions').select('project_type').eq('project_id', id).order('version_no', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => { if (active) setType((data as { project_type?: string | null } | null)?.project_type ?? null); });
+    void Promise.resolve(supabase.rpc('project_today_v1', { p_project_id: id })).then(({ data, error }) => {
+      const d = data as { global_percent?: number | null; lots_total?: number | null } | null;
+      if (active) setPercent(!error && d && typeof d.global_percent === 'number' && (d.lots_total ?? 0) > 0 ? d.global_percent : null);
+    }).catch(() => { if (active) setPercent(null); });
+    return () => { active = false; };
+  }, [id]);
+  if (!id) return null;
+  return <div data-testid="sidebar-project-card" className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-deck-line bg-white">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={defaultProjectPhoto(type)} alt="" className="h-[110px] w-full object-cover" />
+    <div className="space-y-2 p-3">
+      <p className="truncate text-[15px] font-bold text-ink">{title || 'Ce chantier'}</p>
+      {percent !== null && <div><div className="flex items-center justify-between text-xs text-[#5E584F]"><span>Avancement global</span><b className="text-ink">{percent} %</b></div>
+        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#EADFD2]"><i className="block h-full rounded-full bg-vif" style={{ width: `${percent}%` }} /></div></div>}
+      <Link href="/app/projects" className="inline-flex text-xs font-semibold text-vif hover:underline">Changer de chantier</Link>
+    </div>
+  </div>;
+}

@@ -4,7 +4,7 @@ import { ProjectService, PublicationService, BidService, AwardService, DocumentS
 import { createDaoApi } from './nextHandlers.js';
 import { InvitationAuthorization } from '../services/InvitationAuthorization.js';
 import { ProjectInvitationEmailService, invitationSecretColumns } from '../services/ProjectInvitationEmailService.js';
-import { emailConfiguration, ResendEmailTransport } from '../services/ResendEmailTransport.js';
+import { emailConfiguration, ResendEmailTransport, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
 import { createInvitationEmailHandler } from './invitationEmailHandler.js';
 import { createProfessionalHandler } from './professionalHandler.js';
 import { NotificationService } from '../services/NotificationService.js';
@@ -26,6 +26,8 @@ import { createNativeExecutionPlanHandler } from './nativeExecutionPlanHandler.j
 import { createNativeExecutionScopeHandler } from './nativeExecutionScopeHandler.js';
 import { createNativeWorkSituationHandler, createNativeWorkSituationEventsHandler } from './nativeWorkSituationHandler.js';
 import { SiteWorkSituationService } from '../services/SiteWorkSituationService.js';
+import { SiteQuantityEvidenceService } from '../services/SiteQuantityEvidenceService.js';
+import { createSiteQuantityEvidenceHandler } from './siteQuantityEvidenceHandler.js';
 import { createDocumentDossierHandler } from './documentDossierHandler.js';
 import { DocumentDossierService } from '../services/DocumentDossierService.js';
 import { createNativeExecutionActivityHandler } from './nativeExecutionActivityHandler.js';
@@ -43,7 +45,11 @@ import { createBtpEstimateHandler, createBtpPriceHandler } from './btpEstimateHa
 import { BtpTakeoffService } from '../services/BtpTakeoffService.js';
 import { createBtpTakeoffHandler } from './btpTakeoffHandler.js';
 import { createProjectWorkItemsHandler } from './projectWorkItemsHandler.js';
+import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
+import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
+import { createProjectBudgetHandler } from './projectBudgetHandler.js';
+import { createProjectReportPublicHandler, createProjectReportShareHandler } from './projectReportShareHandler.js';
 import { createOceStatusHandler } from './oceStatusHandler.js';
 import { createHash } from 'node:crypto';
 import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
@@ -107,10 +113,39 @@ export function createProjectWorkItemsApi(request:Request) {
   return createProjectWorkItemsHandler(db as any,resolveActor);
 }
 
+/** #619 S1: optional location axis of a project (tree of locations). JWT-scoped RPCs only. */
+export function createProjectLocationsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createProjectLocationsHandler(db as any,resolveActor);
+}
+
 /** #587: validated scope changes of an awarded lot (no price, no contract effect). JWT-scoped RPCs only. */
 export function createLotScopeChangesApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createLotScopeChangesHandler(db as any,resolveActor);
+}
+
+/** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */
+export function createScheduleDelaysApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createScheduleDelaysHandler(db as any,resolveActor);
+}
+
+/** #619 C6: read-only consolidated budget (planned, awarded, accepted net changes). JWT-scoped RPC only. */
+export function createProjectBudgetApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createProjectBudgetHandler(db as any,resolveActor);
+}
+
+/** #619 C8: shareable weekly report link management (JWT) and public read by token (anon RPC only). */
+export function createProjectReportShareApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const mailer = { publicUrl: () => emailConfiguration().publicUrl, send: async (m: any) => { await sendProjectReportEmail(m, emailConfiguration()); } };
+  return createProjectReportShareHandler(db as any,resolveActor,mailer);
+}
+export function createProjectReportPublicApi() {
+  const publicDb = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+  return createProjectReportPublicHandler(publicDb as any);
 }
 
 export function createRfiApi(request: Request) {
@@ -293,6 +328,12 @@ export function createNativeWorkSituationEventsApi(request: Request) {
   return createNativeWorkSituationEventsHandler(new SiteWorkSituationService(db), resolveActor);
 }
 
+/** #634: read/attest provenance between execution quantities and technical situations. */
+export function createSiteQuantityEvidenceApi(request: Request) {
+  const { db, resolveActor } = requestScope(request);
+  return createSiteQuantityEvidenceHandler(new SiteQuantityEvidenceService(db), resolveActor);
+}
+
 /** Document dossier V2 (#456): families, revisions, lot sharing and non-legal technical reviews. */
 export function createDocumentDossierApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
@@ -329,6 +370,7 @@ export function createSimulatorClaimApi(request: Request) {
     report: raw => simulator().report(raw),
     governorates: async () => { const { data, error } = await db.from('governorates').select('id,name_fr'); if (error) throw error; return data ?? []; },
     answersByReference: async reference => { const { data, error } = await db.rpc('simulator_report_answers_v1', { p_reference: reference }); if (error) throw error; return data; },
+    contextByReference: async reference => { const { data, error } = await db.rpc('simulator_report_context_v1', { p_reference: reference }); if (error) throw error; return data; },
     assistant,
   }, actorId, input), resolveActor);
 }

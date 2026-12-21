@@ -1,4 +1,5 @@
 'use client';
+import { ProjectProfileBadge } from '../../../components/project-profile/ProjectProfile';
 import { formatMillimes } from '../../../lib/money';
 
 import Link from 'next/link';
@@ -12,9 +13,11 @@ import { DossierMeter, dossierStepText, dossierSummary, ErrorPanel, fieldClass, 
 import { agreementSummary, conditionsLinkLabel, useAgreementStates, useAwardedWork, type AgreementState, type AwardedProject } from '../../../components/artisan/AwardedWork';
 import RowActions, { type RowAction } from '../../../components/projects/RowActions';
 import { clientOfferLabels, myOfferLabels, useClientOffers, useMyOffers, type ClientOffers, type MyOfferState } from '../../../components/projects/offer-signals';
+import ProjectHero from '../../../components/project-tabs/ProjectHero';
+import { defaultProjectPhoto } from '../../../../dao-backend/src/project-journey/hero';
 import { awardedLotsLabel } from '../../../../dao-backend/src/project-journey/presentation';
 
-type ProjectRow = { id: string; title: string; project_type: string; surface_m2?: number | null; status: string; desired_end_date?: string | null; indicative_budget_millimes?: number | null; location: string; lotCount: number; client_id: string | null; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null; myRole?: string };
+type ProjectRow = { id: string; title: string; project_type: string; usage_code?: string | null; scale_code?: string | null; surface_m2?: number | null; status: string; desired_end_date?: string | null; indicative_budget_millimes?: number | null; location: string; lotCount: number; client_id: string | null; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null; myRole?: string };
 /** One line per chantier (#356): readable project rows merged with the Artisan's active awards, deduplicated by id. */
 type Line = { id: string; title: string; project?: ProjectRow; award?: AwardedProject; offers?: ClientOffers; myOffers?: MyOfferState };
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
@@ -55,14 +58,23 @@ export default function Projects() {
   const [contractor, setContractor] = useState(false);
   const awarded = useAwardedWork(contractor);
   const [rows, setRows] = useState<ProjectRow[]>([]); const [requestRows, setRequestRows] = useState<{ id: string; project_id: string }[]>([]);
+  const [progress, setProgress] = useState<Record<string, { percent: number; lots: number; decisions: number }>>({});
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [query, setQuery] = useState(''); const [status, setStatus] = useState(''); const [offerFilter, setOfferFilter] = useState('');
-  async function load() { setLoading(true); setError(''); const supabase = supabaseBrowser(); const { data: session } = await supabase.auth.getSession(); const userId = session.session?.user.id ?? null; if (userId) { const [{ data: roles }, { data: profile }] = await Promise.all([supabase.from('user_roles').select('role').eq('user_id', userId), supabase.from('profiles').select('last_workspace').eq('user_id', userId).maybeSingle()]); const hasContractor = Boolean(roles?.some(row => row.role === 'contractor')); const hasClient = Boolean(roles?.some(row => row.role === 'client')); setContractor(hasContractor && (!hasClient || profile?.last_workspace === 'contractor')); } const [projects, versions, requests, governors, delegations, localities, memberships] = await Promise.all([supabase.from('projects').select('id,project_type,status,desired_end_date,indicative_budget_millimes,surface_m2,created_at,client_id,project_stage').order('created_at', { ascending: false }), supabase.from('project_versions').select('project_id,title,status,governorate_id,delegation_id,locality_id,version_no').order('version_no', { ascending: false }), supabase.from('project_requests').select('id,project_id,status').neq('status', 'withdrawn'), supabase.from('governorates').select('id,name_fr'), supabase.from('delegations').select('id,name_fr'), supabase.from('localities').select('id,name_fr'), userId ? supabase.from('project_members').select('project_id,participation_role').eq('user_id', userId).eq('status', 'accepted') : Promise.resolve({ data: [] as { project_id: string; participation_role: string }[] })]); if (projects.error) { setError('Impossible de charger vos projets.'); setLoading(false); return; }
+  async function load() { setLoading(true); setError(''); const supabase = supabaseBrowser(); const { data: session } = await supabase.auth.getSession(); const userId = session.session?.user.id ?? null; if (userId) { const [{ data: roles }, { data: profile }] = await Promise.all([supabase.from('user_roles').select('role').eq('user_id', userId), supabase.from('profiles').select('last_workspace').eq('user_id', userId).maybeSingle()]); const hasContractor = Boolean(roles?.some(row => row.role === 'contractor')); const hasClient = Boolean(roles?.some(row => row.role === 'client')); setContractor(hasContractor && (!hasClient || profile?.last_workspace === 'contractor')); } const [projects, versions, requests, governors, delegations, localities, memberships] = await Promise.all([supabase.from('projects').select('id,project_type,usage_code,scale_code,status,desired_end_date,indicative_budget_millimes,surface_m2,created_at,client_id,project_stage').order('created_at', { ascending: false }), supabase.from('project_versions').select('project_id,title,status,governorate_id,delegation_id,locality_id,version_no').order('version_no', { ascending: false }), supabase.from('project_requests').select('id,project_id,status').neq('status', 'withdrawn'), supabase.from('governorates').select('id,name_fr'), supabase.from('delegations').select('id,name_fr'), supabase.from('localities').select('id,name_fr'), userId ? supabase.from('project_members').select('project_id,participation_role').eq('user_id', userId).eq('status', 'accepted') : Promise.resolve({ data: [] as { project_id: string; participation_role: string }[] })]); if (projects.error) { setError('Impossible de charger vos projets.'); setLoading(false); return; }
     const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version); const govMap = new Map((governors.data ?? []).map(row => [row.id, row.name_fr])); const delegationMap = new Map((delegations.data ?? []).map(row => [row.id, row.name_fr])); const localityMap = new Map((localities.data ?? []).map(row => [row.id, row.name_fr])); const ownRoleByProject = new Map((memberships.data ?? []).map(member => [member.project_id, member.participation_role]));
     setRequestRows((requests.data ?? []) as { id: string; project_id: string }[]);
     setRows((projects.data ?? []).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title && version.title !== 'Nouveau projet' ? version.title : typeLabels[project.project_type] ?? 'Projet', location: [govMap.get(version?.governorate_id), delegationMap.get(version?.delegation_id), localityMap.get(version?.locality_id)].filter(Boolean).join(' · ') || 'Localisation à préciser', lotCount: (requests.data ?? []).filter(request => request.project_id === project.id).length, myRole: project.client_id === userId && userId ? 'client' : ownRoleByProject.get(project.id) }; }));
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
+  // Avancement pondéré par chantier (même RPC que le tableau de bord) ; lecture seule, silencieux si indisponible.
+  useEffect(() => {
+    if (!rows.length) return;
+    let live = true; const supabase = supabaseBrowser();
+    void Promise.all(rows.map(async row => { const { data, error: rpcError } = await supabase.rpc('project_today_v1', { p_project_id: row.id }); return !rpcError && data ? [row.id, { percent: Number(data.global_percent ?? 0), lots: Number(data.lots_total ?? 0), decisions: Number(data.decisions_pending ?? 0) }] as const : null; }))
+      .then(list => { if (live) setProgress(Object.fromEntries(list.filter(Boolean) as [string, { percent: number; lots: number; decisions: number }][])); });
+    return () => { live = false; };
+  }, [rows.map(row => row.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Client signals only on the chantiers he owns; Artisan signals only on his own offers/awards.
   const ownedIds = useMemo(() => rows.filter(row => row.myRole === 'client').map(row => row.id), [rows]);
@@ -155,23 +167,14 @@ export default function Projects() {
   const titleCell = (line: Line, className: string) => line.project ? <Link href={`/app/projects/${line.id}`} className={className}>{line.title}</Link> : <span className={className}>{line.title}</span>;
 
   return <section className="space-y-6" aria-labelledby="projects-title">
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Espace de travail</p>
-        <h1 id="projects-title" className="mt-2 text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-3xl">Mes chantiers</h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink/70">{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Retrouvez chaque dossier, son avancement et ses offres, puis ouvrez-le pour agir.'}</p>
-      </div>
-      {!busy && !commercialFailed && !isEmpty && <Link href="/app/projects/new" className={`${primaryAction} w-full sm:w-auto`}><Plus size={17} aria-hidden="true" />{createLabel}</Link>}
-    </header>
+    <ProjectHero photo={defaultProjectPhoto(null)} title="Mes chantiers" titleId="projects-title" as="h1" row aside={!busy && !commercialFailed && !isEmpty ? <Link href="/app/projects/new" className="hidden min-[761px]:inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-4 text-sm font-bold text-white shadow-sm transition hover:bg-teal"><Plus size={17} aria-hidden="true" />{createLabel}</Link> : undefined}>{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Tous vos chantiers, leur avancement et ce qui attend votre réponse.'}</ProjectHero>
+    {!busy && !commercialFailed && !isEmpty && <Link href="/app/projects/new" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-4 text-sm font-bold text-white shadow-sm min-[761px]:hidden"><Plus size={17} aria-hidden="true" />{createLabel}</Link>}
 
-    {!busy && !commercialFailed && lines.length > 0 && <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-black/[0.06] bg-white sm:grid-cols-4">
-      {counters.map((item, index) => <div key={item.label} className={`px-4 py-3.5 sm:px-5 ${index % 2 ? 'border-l border-black/[0.06]' : ''} ${index > 1 ? 'border-t border-black/[0.06] sm:border-t-0' : ''} ${index === 2 ? 'sm:border-l' : ''}`}>
-        <dt className="text-xs font-medium text-ink/65">{item.label}</dt>
-        <dd className="mt-1 text-xl font-bold tabular-nums tracking-tight text-ink">{item.value}</dd>
-      </div>)}
-    </dl>}
+    {!busy && !commercialFailed && lines.length > 0 && <ul aria-label="Répartition des chantiers" className="flex flex-wrap gap-2">
+      {counters.map((item, index) => <li key={item.label} className={`rounded-chip border px-3 py-1.5 text-[12.5px] ${index === 0 ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent text-ink'}`}>{item.label} <span className={index === 0 ? 'text-white' : 'text-ink/55'}>{item.value}</span></li>)}
+    </ul>}
 
-    {(busy || (!commercialFailed && lines.length > 0)) && <div className="rounded-2xl border border-black/[0.06] bg-white p-3 sm:p-4">
+    {(busy || (!commercialFailed && lines.length > 0)) && <div className="rounded-2xl border border-deck-line bg-deck-card p-3 sm:p-4">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_15rem_auto] lg:items-center">
         <div className="relative">
           <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45" />
@@ -196,35 +199,37 @@ export default function Projects() {
     {error && <ErrorPanel title="Vos chantiers n’ont pas pu être chargés" message={error} onRetry={() => void load()} />}
     {!error && commercialFailed && <ErrorPanel title="Offres et attributions indisponibles" message="Impossible de vérifier vos candidatures et lots attribués. Aucun résultat commercial n'est affiché pour éviter un état erroné." onRetry={() => window.location.reload()} />}
 
-    {busy ? <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement de vos chantiers…</span>{[0, 1, 2].map(item => <div key={item} className="flex items-center gap-4 rounded-2xl border border-black/[0.06] bg-white p-4 sm:p-5"><div className="min-w-0 flex-1 space-y-2.5"><div className="h-4 w-2/5 animate-pulse rounded bg-ink/[0.07]" /><div className="h-3 w-3/5 animate-pulse rounded bg-ink/[0.05]" /></div><div className="hidden h-6 w-28 animate-pulse rounded-full bg-ink/[0.06] sm:block" /></div>)}</div>
+    {busy ? <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement de vos chantiers…</span>{[0, 1, 2].map(item => <div key={item} className="flex items-center gap-4 rounded-2xl border border-deck-line bg-deck-card p-4 sm:p-5"><div className="min-w-0 flex-1 space-y-2.5"><div className="h-4 w-2/5 animate-pulse rounded bg-ink/[0.07]" /><div className="h-3 w-3/5 animate-pulse rounded bg-ink/[0.05]" /></div><div className="hidden h-6 w-28 animate-pulse rounded-full bg-ink/[0.06] sm:block" /></div>)}</div>
       : commercialFailed ? null
-      : isEmpty ? <div className="rounded-2xl border border-dashed border-black/15 bg-white px-6 py-14 text-center">
+      : isEmpty ? <div className="rounded-2xl border border-dashed border-black/15 bg-deck-card px-6 py-14 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sand text-teal"><Building2 size={22} aria-hidden="true" /></span>
         <h2 className="mt-4 text-lg font-bold text-ink">{contractor ? 'Aucun chantier client pour le moment' : 'Votre premier chantier commence ici'}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink/70">{contractor ? 'Ajoutez un chantier existant, rejoignez celui d’un client depuis son lien d’invitation, ou remportez un lot depuis « DAO disponibles ».' : 'Décrivez votre chantier et structurez vos lots.'}</p>
         <Link href="/app/projects/new" className={`${primaryAction} mt-6`}><Plus size={17} aria-hidden="true" />{createLabel}</Link>
       </div>
-      : !error && filtered.length === 0 ? <div className="rounded-2xl border border-black/[0.06] bg-white px-6 py-12 text-center">
+      : !error && filtered.length === 0 ? <div className="rounded-2xl border border-deck-line bg-deck-card px-6 py-12 text-center">
         <p className="font-semibold text-ink">Aucun chantier ne correspond à ces critères.</p>
         <p className="mt-1 text-sm text-ink/65">Modifiez la recherche ou les filtres pour élargir les résultats.</p>
         <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-teal ring-1 ring-inset ring-teal/25 transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><X size={15} aria-hidden="true" />Effacer les filtres</button>
       </div>
       : filtered.length > 0 && <>
-        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-black/[0.06] bg-white lg:block">
+        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-deck-line bg-deck-card lg:block">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Liste de mes chantiers</caption>
-            <thead className="border-b border-black/[0.06] text-xs font-semibold text-ink/65">
-              <tr><th scope="col" className="px-5 py-3.5 font-semibold">Chantier</th><th scope="col" className="px-4 py-3.5 font-semibold">Statut</th><th scope="col" className="px-4 py-3.5 font-semibold">Travaux</th><th scope="col" className="px-4 py-3.5 font-semibold">Lots</th><th scope="col" className="px-4 py-3.5 text-right font-semibold">Montant</th><th scope="col" className="px-4 py-3.5 font-semibold">Fin souhaitée</th><th scope="col" className="px-4 py-3.5 text-right font-semibold">Actions</th></tr>
+            <thead className="border-b border-deck-line text-xs font-semibold text-ink/65">
+              <tr><th scope="col" className="px-5 py-3.5 font-semibold">Chantier</th><th scope="col" className="px-4 py-3.5 font-semibold">Statut</th><th scope="col" className="px-4 py-3.5 font-semibold">Avancement</th><th scope="col" className="px-4 py-3.5 font-semibold">Travaux</th><th scope="col" className="px-4 py-3.5 font-semibold">Lots</th><th scope="col" className="px-4 py-3.5 text-right font-semibold">Montant</th><th scope="col" className="px-4 py-3.5 font-semibold">Fin souhaitée</th><th scope="col" className="px-4 py-3.5 text-right font-semibold">Actions</th></tr>
             </thead>
-            <tbody className="divide-y divide-black/[0.05]">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`align-top transition-colors hover:bg-sand/50 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
+            <tbody className="divide-y divide-deck-line">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`align-top transition-colors hover:bg-sand/50 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
               <td className="max-w-[22rem] px-5 py-4">
                 {titleCell(line, 'block truncate text-[15px] font-semibold text-ink hover:text-teal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal')}
                 {project ? <><p className="mt-1 flex items-center gap-1.5 truncate text-xs text-ink/65"><MapPin size={13} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span></p>
-                  <p className="mt-1 text-xs text-ink/65">{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}{project.myRole && <> · <span className="font-medium text-ink/80">{roleLabel(project.myRole)}</span></>}</p></>
+                  <p className="mt-1 text-xs text-ink/65">{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}{project.myRole && <> · <span className="font-medium text-ink/80">{roleLabel(project.myRole)}</span></>}</p>
+                  <ProjectProfileBadge usage={project.usage_code} scale={project.scale_code} /></>
                   : <p className="mt-1 text-xs text-ink/65">Mon rôle : Artisan attributaire</p>}
                 {line.award && <ul className="mt-1.5 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="truncate">Lot retenu : {lot.title}</li>)}</ul>}
               </td>
               <td className="px-4 py-4">{statusCell(line)}</td>
+              <td className="min-w-[10rem] px-4 py-4">{progress[line.id] && progress[line.id].lots > 0 ? <div className="flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress[line.id].percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${progress[line.id].percent}%` }} /></div><span className="w-10 shrink-0 text-right font-bold tabular-nums text-ink">{progress[line.id].percent} %</span></div> : <span className="text-xs text-ink/55">Pas encore de lot attribué</span>}</td>
               <td className="px-4 py-4"><p className="text-sm text-ink/80">{project ? stageLabels[project.project_stage] ?? 'À préciser' : 'Non renseigné'}</p>{project && !project.client_id && <Pill tone="clay" className="mt-2">Client à confirmer</Pill>}</td>
               <td className="whitespace-nowrap px-4 py-4 tabular-nums text-ink/80">{lotsCell(line)}</td>
               <td className="whitespace-nowrap px-4 py-4 text-right"><span className="block font-medium tabular-nums text-ink">{money.value}</span><span className="text-xs text-ink/55">{money.label}</span></td>
@@ -233,21 +238,15 @@ export default function Projects() {
             </tr>; })}</tbody>
           </table>
         </div>
-        : <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <li key={line.id} className="min-w-0">
-          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_1px_2px_rgba(23,32,42,0.04)] transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
-            <p className="text-xs font-semibold text-teal">{project ? `${typeLabels[project.project_type] ?? 'Projet'}${project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}` : 'Lot attribué'}</p>
-            <h2 className="mt-1 text-base font-bold leading-snug text-ink">{titleCell(line, 'line-clamp-2 break-words')}</h2>
-            {project && <p className="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-ink/70"><MapPin size={14} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span></p>}
-            <p className="mt-1 text-xs font-medium text-ink/70">{project ? roleLabel(project.myRole) : 'Mon rôle : Artisan attributaire'}</p>
-            {line.award && <ul className="mt-1.5 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
-            <div className="mt-3">{statusCell(line)}{project && !project.client_id && <Pill tone="clay" className="mt-2">Client à confirmer</Pill>}</div>
-            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-black/[0.06] pt-3 text-xs">
-              <div className="min-w-0"><dt className="text-ink/65">Travaux</dt><dd className="mt-0.5 font-semibold text-ink">{project ? stageLabels[project.project_stage] ?? 'À préciser' : 'Non renseigné'}</dd></div>
-              <div className="min-w-0"><dt className="text-ink/65">Lots</dt><dd className="mt-0.5 font-semibold tabular-nums text-ink">{lotsCell(line)}</dd></div>
-              <div className="min-w-0"><dt className="text-ink/65">{money.label}</dt><dd className="mt-0.5 break-words font-semibold tabular-nums text-ink">{money.value}</dd></div>
-            </dl>
-            {project?.desired_end_date && <p className="mt-2 flex items-center gap-1.5 text-xs text-ink/65"><CalendarDays size={13} aria-hidden="true" />Fin souhaitée : {formatDate(project.desired_end_date)}</p>}
-            <div className="mt-auto border-t border-black/[0.06] pt-3"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div>
+        : <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary), prog = progress[line.id]; return <li key={line.id} className="min-w-0">
+          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col rounded-field border border-deck-line bg-transparent p-3 transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
+            <h2 className="text-[15px] font-bold leading-snug text-ink">{titleCell(line, 'line-clamp-2 break-words')}</h2>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink/65">{project ? <><MapPin size={12} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span><span aria-hidden="true">·</span><span className="shrink-0">{roleLabel(project.myRole)}</span></> : <span>Mon rôle : Artisan attributaire</span>}</p>
+            {line.award && <ul className="mt-1 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
+            <div className="mt-2">{statusCell(line)}{project && !project.client_id && <Pill tone="clay" className="mt-1.5">Client à confirmer</Pill>}</div>
+            {prog && prog.lots > 0 && <div className="mt-2 flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${prog.percent}%` }} /></div><span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums text-ink">{prog.percent} %</span></div>}
+            <p className="mt-2 text-xs text-ink/65">{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)} · {money.label} <span className="font-semibold text-ink">{money.value}</span>{project?.desired_end_date && <> · Fin {formatDate(project.desired_end_date)}</>}</p>
+            <div className="mt-1.5 flex justify-end border-t border-deck-line pt-1.5"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div>
           </article>
         </li>; })}</ul>}
       </>}

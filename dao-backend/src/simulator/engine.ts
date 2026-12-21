@@ -1,12 +1,20 @@
 import {
-  SIMULATOR_ENGINE, SIZE_LIMITS, TIERS,
+  DEMO_SOURCE_CODE, SIMULATOR_ENGINE, SIZE_LIMITS, TIERS,
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SizeKey, type Tier,
 } from './contract.js';
+import { publishedNatureCovered } from '../btp-reference/nature-evidence.js';
 
 export class SimulatorInputError extends Error {}
 
-const KINDS = ['construction', 'renovation'] as const;
+const KINDS = ['construction', 'renovation', 'building', 'other'] as const;
+const USES = ['housing', 'commercial', 'office', 'mixed'] as const;
+const BASES = ['none', 'park', 'full'] as const;
+const OTHERS = ['extension', 'pool', 'hangar', 'fence'] as const;
+const POOLS = ['concrete', 'shell'] as const;
+const HANGARS = ['metal', 'precast'] as const;
+const FENCES = ['mesh', 'wall', 'stone'] as const;
+const HEIGHTS = ['low', 'medium', 'tall'] as const;
 const MODELS = ['single_storey', 'r1', 'r1_flat'] as const;
 const STAGES = ['idea', 'land', 'plans', 'permit'] as const;
 const WISHES = ['pool', 'garage', 'terrace', 'garden', 'kitchen'] as const;
@@ -16,7 +24,7 @@ const CONDITIONS = ['refresh', 'full'] as const;
 const TIMINGS = ['asap', 'months_3_6', 'months_6_12', 'later'] as const;
 const CODE = /^[a-z0-9_]{2,80}$/;
 const GOV = /^[\p{L} .'’-]{2,40}$/u;
-const KEYS = ['kind', 'model', 'stage', 'wishes', 'dwelling', 'rooms', 'condition', 'sizes', 'governorate', 'abroad', 'timing', 'tier', 'removed', 'added'];
+const KEYS = ['kind', 'model', 'stage', 'wishes', 'dwelling', 'rooms', 'condition', 'sizes', 'governorate', 'abroad', 'timing', 'tier', 'removed', 'added', 'use', 'levels', 'base', 'other', 'extLevels', 'poolType', 'hangarType', 'fenceType', 'fenceHeight'];
 
 const oneOf = <T extends string>(values: readonly T[], value: unknown, field: string, optional = true): T | null => {
   if (value == null && optional) return null;
@@ -47,14 +55,35 @@ export function validateAnswers(raw: unknown): Answers {
       if (!(key in SIZE_LIMITS)) throw new SimulatorInputError('Surface inconnue.');
       if (value == null) continue;
       const [min, max] = SIZE_LIMITS[key as SizeKey];
-      if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new SimulatorInputError(`Surface hors limites (${min} à ${max} m²).`);
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new SimulatorInputError(`Valeur hors limites (${min} à ${max}).`);
       sizes[key as SizeKey] = value;
     }
   }
   if (input.governorate != null && (typeof input.governorate !== 'string' || !GOV.test(input.governorate))) throw new SimulatorInputError('Gouvernorat invalide.');
   if (input.abroad != null && typeof input.abroad !== 'boolean') throw new SimulatorInputError('Réponse invalide : résidence.');
+  const building = kind === 'building', other = kind === 'other';
+  const otherKind = other ? oneOf(OTHERS, input.other, 'type de construction') : null;
+  let levels: number | null = null;
+  if (building && input.levels != null) {
+    if (typeof input.levels !== 'number' || !Number.isInteger(input.levels) || input.levels < 1 || input.levels > 30) throw new SimulatorInputError('Nombre de niveaux invalide.');
+    levels = input.levels;
+  }
+  let extLevels: 1 | 2 | null = null;
+  if (other && otherKind === 'extension' && input.extLevels != null) {
+    if (input.extLevels !== 1 && input.extLevels !== 2) throw new SimulatorInputError('Nombre de niveaux invalide.');
+    extLevels = input.extLevels;
+  }
   return {
     kind,
+    use: building ? oneOf(USES, input.use, 'usage') : null,
+    levels,
+    base: building ? oneOf(BASES, input.base, 'sous-sol') : null,
+    other: otherKind,
+    extLevels,
+    poolType: otherKind === 'pool' ? oneOf(POOLS, input.poolType, 'type de piscine') : null,
+    hangarType: otherKind === 'hangar' ? oneOf(HANGARS, input.hangarType, 'structure') : null,
+    fenceType: otherKind === 'fence' ? oneOf(FENCES, input.fenceType, 'type de clôture') : null,
+    fenceHeight: otherKind === 'fence' ? oneOf(HEIGHTS, input.fenceHeight, 'hauteur') : null,
     model: kind === 'construction' ? oneOf(MODELS, input.model, 'modèle') : null,
     stage: kind === 'construction' ? oneOf(STAGES, input.stage, 'avancement') : null,
     wishes: kind === 'construction' ? listOf(WISHES, input.wishes, 'envies') : [],
@@ -89,9 +118,13 @@ const FULL_RENOVATION_WORKS = ['btp_work_selective_demolition', 'btp_work_electr
 const STUDY_WORKS = new Set(['btp_work_foundations', 'btp_work_structure', 'btp_work_soil_study', 'btp_work_earthworks']);
 const ROOM_LABELS: Record<Room, string> = { whole: 'Tout le logement', kitchen: 'Cuisine', bathroom: 'Salle de bain', living: 'Séjour', bedrooms: 'Chambres', facade: 'Façade' };
 const MODEL_LABELS = { single_storey: 'Villa de plain-pied', r1: 'Villa R+1', r1_flat: 'Maison avec appartement à l’étage' } as const;
+const BUILDING_LABELS = { housing: 'Immeuble de logements', commercial: 'Bâtiment commercial', office: 'Immeuble de bureaux', mixed: 'Bâtiment mixte' } as const;
+const OTHER_LABELS = { extension: 'Extension', pool: 'Piscine', hangar: 'Hangar', fence: 'Clôture ou mur' } as const;
 const LEVELS = ['Simple', 'Modérée', 'Intermédiaire', 'Élevée', 'Très élevée'] as const;
 
 function selection(catalog: SimCatalog, a: Answers) {
+  // Bâtiment et autre construction : fourchette par type, sans sélection d'ouvrages.
+  if (a.kind === 'building' || a.kind === 'other') return [] as ReportLot[];
   const kind = a.kind;
   const wanted = new Map<string, string>();
   const unwanted = new Map<string, string>();
@@ -110,7 +143,7 @@ function selection(catalog: SimCatalog, a: Answers) {
   const lots: ReportLot[] = [];
   for (const lot of catalog.lots) {
     if (!lot.projectTypes.includes(kind)) continue;
-    const works = lot.subLots.filter(sub => sub.projectTypes.includes(kind)).flatMap(sub => sub.works.filter(w => w.projectTypes.includes(kind)));
+    const works = lot.subLots.filter(sub => sub.projectTypes.includes(kind)).flatMap(sub => sub.works.filter(w => publishedNatureCovered(kind, lot.projectTypes, sub.projectTypes, w.projectTypes)));
     if (!works.length) continue;
     const reportWorks = works.map(work => {
       const automatic = kind === 'construction' && (work.relevance === 'usual' || work.relevance === 'verify');
@@ -132,7 +165,54 @@ const applies = (rate: SimRate, lots: Set<string>, works: Set<string>) =>
   (!rate.lotCodes.length || rate.lotCodes.some(code => lots.has(code))) && (!rate.workCodes.length || rate.workCodes.some(code => works.has(code)));
 const mul = (value: number, factor: number) => Math.round(value * factor);
 
+const DEMO_NOTE = 'Valeurs factices de démonstration : elles seront remplacées par des fourchettes sourcées et vérifiées.';
+const NOTE = 'Estimation indicative, non contractuelle : seuls les devis des professionnels engagent un prix.';
+
+/** Bâtiment et autre construction : une fourchette par type, sans lots ni ouvrages (aucune règle d'ouvrage inventée). */
+function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
+  const tier = a.tier ?? 'confort';
+  const rates = catalog.rates.filter(rate => rate.measure === 'cost' && rate.projectKind === a.kind);
+  const find = (scope: string, variant: string) => rates.find(r => r.scope === scope && r.variant === variant);
+  const lines: CostLine[] = [];
+  const unpriced: Array<{ code: string; label: string }> = [];
+  const notes: string[] = [];
+  let tierApplies = false;
+  let incomplete = false;
+  const add = (rate: SimRate, qty: number, basis: string, tierDependent = false) => lines.push({
+    code: rate.code, label: rate.label, lotCodes: [], min: rate.min * qty, max: rate.max * qty, basis, sources: [rate.sourceCode], tierDependent, demo: rate.sourceCode === DEMO_SOURCE_CODE,
+  });
+  const main = (rate: SimRate | undefined, qty: number | undefined, basis: (q: number) => string, tierDependent = false) => {
+    if (!qty) { notes.push('Une dimension n’est pas précisée : le coût n’est pas calculé.'); incomplete = true; return; }
+    if (!rate) { notes.push('Aucun prix vérifié pour ce type de projet : le coût n’est pas calculé.'); incomplete = true; return; }
+    add(rate, qty, basis(qty), tierDependent); tierApplies = tierDependent;
+  };
+  if (a.kind === 'building') {
+    const total = a.sizes?.total;
+    main(a.use ? find(a.use, tier) : undefined, a.use ? total : undefined, q => `${q} m² × prix au m² de la gamme`, true);
+    if (lines.length && total && a.base && a.base !== 'none') {
+      const footprint = Math.ceil(total / (a.levels ?? 1));
+      const base = find('basement', a.base);
+      if (base) add(base, footprint, `${footprint} m² d’emprise × prix au m²`);
+      else unpriced.push({ code: 'basement', label: a.base === 'park' ? 'Parking en sous-sol' : 'Sous-sol complet' });
+    }
+    notes.push('Pour un bâtiment, une étude de maîtrise d’œuvre est nécessaire avant tout engagement : la fourchette est un ordre de grandeur.');
+  } else if (a.other === 'extension') {
+    const area = a.sizes?.extension ? a.sizes.extension * (a.extLevels ?? 1) : undefined;
+    main(find('extension', tier), area, q => `${q} m² construits × prix au m² de la gamme`, true);
+  } else if (a.other === 'pool') main(a.poolType ? find('pool', a.poolType) : undefined, a.sizes?.pool, q => `${q} m² de bassin × prix au m²`);
+  else if (a.other === 'hangar') main(a.hangarType ? find('hangar', a.hangarType) : undefined, a.sizes?.hangar, q => `${q} m² couverts × prix au m²`);
+  else if (a.other === 'fence') main(a.fenceType && a.fenceHeight ? find(`fence_${a.fenceType}`, a.fenceHeight) : undefined, a.sizes?.fence, q => `${q} m de clôture × prix au mètre linéaire`);
+  else { notes.push('Type de construction non précisé : le coût n’est pas calculé.'); incomplete = true; }
+  if (lines.length && (a.kind === 'building' || a.other === 'extension') && !tierApplies) notes.push('La gamme ne modifie pas cette fourchette.');
+  const demo = lines.some(l => l.demo);
+  if (demo) notes.push(DEMO_NOTE);
+  notes.push(NOTE);
+  const status = !lines.length ? 'unavailable' : unpriced.length || incomplete ? 'partial' : 'complete';
+  return { status, tier, tierApplies, demo, lines, totalMin: lines.reduce((s, l) => s + l.min, 0), totalMax: lines.reduce((s, l) => s + l.max, 0), unpriced, notes };
+}
+
 function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost'] {
+  if (a.kind === 'building' || a.kind === 'other') return quickCosts(catalog, a);
   const tier = a.tier ?? 'confort';
   const rates = catalog.rates.filter(rate => rate.measure === 'cost' && rate.projectKind === a.kind);
   const selectedLots = new Set(lots.filter(l => l.selected).map(l => l.code));
@@ -158,7 +238,10 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
       const shares = rates.filter(r => r.scope === 'house' && r.basis === 'share_bp').sort((x, y) => x.position - y.position);
       if (!shares.length) {
         line(base, baseMin, baseMax, `${surface} m² × prix au m² de la gamme`);
-        for (const work of selectedWorks) covered.add(work);
+        // A benchmark is not proof that every selected work is included.
+        // Only the scope explicitly reviewed in the canonical publication
+        // approval may be treated as covered. Unknown coverage => partial.
+        for (const work of selectedWorks) if (base.includedWorkCodes?.includes(work)) covered.add(work);
       }
       for (const share of shares) {
         if (!applies(share, selectedLots, selectedWorks)) continue;
@@ -241,6 +324,10 @@ function schedule(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['s
       push(rate, rate.label, rate.min, rate.max);
     }
     if (!a.model) notes.push('Modèle de maison non précisé.');
+  } else if (a.kind === 'building' || a.kind === 'other') {
+    const scope = a.kind === 'building' ? a.use : a.other;
+    const rate = scope ? rates.find(r => r.scope === scope) : undefined;
+    if (rate) push(rate, rate.label, rate.min, rate.max);
   } else {
     for (const room of a.rooms ?? []) {
       const rate = rates.find(r => r.scope === room && (r.variant === 'all' || r.variant === a.condition || r.variant === 'parallel'));
@@ -265,6 +352,18 @@ function complexity(a: Answers, lots: ReportLot[]): Report['complexity'] {
     if (a.model === 'r1_flat') factors.push({ label: 'Deux logements', detail: 'Accès, réseaux et compteurs à prévoir pour chaque logement.', weight: 1.5 });
     if (a.stage === 'idea' || a.stage === 'land') factors.push({ label: 'Plans à réaliser', detail: 'La conception et l’autorisation précèdent le chantier.', weight: 0.5 });
     if (a.wishes?.includes('pool')) factors.push({ label: 'Piscine', detail: 'Ouvrage technique : terrassement, structure et équipements dédiés.', weight: 1 });
+  } else if (a.kind === 'building') {
+    factors.push({ label: 'Bâtiment', detail: 'Études de structure, normes incendie et accessibilité, plusieurs corps d’état à coordonner.', weight: 3 });
+    if ((a.levels ?? 1) >= 4) factors.push({ label: 'Plusieurs niveaux', detail: 'Structure, circulations verticales et sécurité de chantier plus exigeantes.', weight: 1 });
+    if ((a.levels ?? 1) >= 6) factors.push({ label: 'Grande hauteur', detail: 'Grues, ascenseurs et contrôles renforcés.', weight: 1 });
+    if (a.base && a.base !== 'none') factors.push({ label: 'Sous-sol', detail: 'Terrassement profond, soutènement et étanchéité.', weight: a.base === 'full' ? 1 : 0.5 });
+    if (a.use === 'mixed') factors.push({ label: 'Usages mélangés', detail: 'Réglementations différentes selon les niveaux.', weight: 0.5 });
+  } else if (a.kind === 'other') {
+    const area = a.sizes?.hangar ?? 0;
+    if (a.other === 'extension') { factors.push({ label: 'Extension', detail: 'Raccord à l’existant : fondations, étanchéité et réseaux.', weight: 2 }); if (a.extLevels === 2) factors.push({ label: 'Deux niveaux', detail: 'Plancher intermédiaire et escalier.', weight: 1 }); }
+    if (a.other === 'pool') { factors.push({ label: 'Piscine', detail: 'Terrassement, étanchéité, filtration et sécurité.', weight: 2 }); if (a.poolType === 'concrete') factors.push({ label: 'Bassin en béton', detail: 'Coffrage, ferraillage et enduit étanche sur mesure.', weight: 0.5 }); }
+    if (a.other === 'hangar') { factors.push({ label: 'Hangar', detail: 'Dalle, structure et bardage.', weight: 1 }); if (area >= 800) factors.push({ label: 'Grande surface', detail: 'Portées importantes et terrassement étendu.', weight: 1 }); }
+    if (a.other === 'fence') factors.push({ label: 'Clôture', detail: 'Ouvrage simple, à poser sur la limite exacte du terrain.', weight: 1 });
   } else {
     factors.push({ label: 'Travaux dans l’existant', detail: 'L’état réel n’est connu qu’à l’ouverture des murs et des sols.', weight: 1 });
     if (a.condition === 'full') factors.push({ label: 'Rénovation complète', detail: 'Dépose, réseaux et mises aux normes s’ajoutent aux finitions.', weight: 1 });
@@ -292,6 +391,19 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
       out.push({ title: `Surface : ${ROOM_LABELS[room].toLowerCase()}`, detail: 'Non précisée : cette partie n’est pas chiffrée.', who: 'Vous' });
     }
   }
+  if (a.kind === 'building') {
+    out.push({ title: 'Études de sol et de structure', detail: 'À confier à un bureau d’études avant les plans définitifs.', who: 'Bureau d’études' });
+    out.push({ title: 'Permis de bâtir, normes incendie et accessibilité', detail: 'Le dossier dépend de l’usage et de la hauteur.', who: 'Architecte et commune' });
+    out.push({ title: 'Raccordements aux réseaux publics', detail: 'Capacité de l’eau, de l’électricité et de l’assainissement à confirmer.', who: 'Concessionnaires' });
+    out.push({ title: 'Maîtrise d’œuvre', detail: 'Architecte et bureau de contrôle à prévoir.', who: 'Architecte' });
+    if (!a.sizes?.total) out.push({ title: 'Surface totale', detail: 'Non précisée : le coût ne peut pas être calculé.', who: 'Vous' });
+  }
+  if (a.kind === 'other') {
+    if (a.other === 'extension') { out.push({ title: 'Fondations existantes', detail: 'À contrôler pour porter une extension.', who: 'Bureau d’études' }); out.push({ title: 'Autorisation et limites', detail: 'Recul par rapport aux limites et autorisation de bâtir.', who: 'Commune' }); out.push({ title: 'Raccord à l’existant', detail: 'Étanchéité, plomberie et électricité.', who: 'Professionnel du lot' }); }
+    if (a.other === 'pool') { out.push({ title: 'Sol et nappe', detail: 'Nature du sol et niveau de la nappe avant terrassement.', who: 'Entreprise de piscine' }); out.push({ title: 'Accès des engins', detail: 'Indispensable pour une coque.', who: 'Entreprise de piscine' }); out.push({ title: 'Autorisation communale', detail: 'Selon la taille du bassin.', who: 'Commune' }); }
+    if (a.other === 'hangar') { out.push({ title: 'Usage prévu', detail: 'Stockage, atelier ou activité : le classement change les exigences.', who: 'Vous' }); out.push({ title: 'Portance du sol', detail: 'Nécessaire pour dimensionner la dalle.', who: 'Bureau d’études' }); out.push({ title: 'Permis de bâtir', detail: 'Selon la surface couverte.', who: 'Commune' }); }
+    if (a.other === 'fence') { out.push({ title: 'Bornage', detail: 'La clôture doit suivre la limite exacte du terrain.', who: 'Géomètre' }); out.push({ title: 'Portail', detail: 'Portail et automatisme non compris.', who: 'Vous' }); out.push({ title: 'Hauteur maximale', detail: 'Une limite peut s’appliquer sur rue.', who: 'Commune' }); }
+  }
   if (cost.unpriced.length) out.push({ title: 'Postes non chiffrés', detail: `${cost.unpriced.map(u => u.label).join(', ')} : aucun prix vérifié n’est encore disponible.`, who: 'Devis des professionnels' });
   if (a.abroad) out.push({ title: 'Suivi à distance', detail: 'Désignez un représentant sur place ou suivez le chantier dans D.A.O.', who: 'Vous' });
   out.push({ title: 'Devis des professionnels', detail: 'Cette estimation ne remplace pas les offres : comparez-les lot par lot dans D.A.O.', who: 'Artisans et entreprises' });
@@ -301,6 +413,8 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
 function title(a: Answers) {
   const where = a.governorate ? ` à ${a.governorate}` : '';
   if (a.kind === 'construction') return `${a.model ? MODEL_LABELS[a.model] : 'Construction d’une maison'}${where}`;
+  if (a.kind === 'building') return `${a.use ? BUILDING_LABELS[a.use] : 'Construction d’un bâtiment'}${where}`;
+  if (a.kind === 'other') return `${a.other ? OTHER_LABELS[a.other] : 'Autre construction'}${where}`;
   const rooms = a.rooms ?? [];
   if (rooms.includes('whole')) return `Rénovation complète${a.dwelling === 'apartment' ? ' d’un appartement' : a.dwelling === 'house' ? ' d’une maison' : ''}${where}`;
   const names = rooms.map(r => ROOM_LABELS[r].toLowerCase());
@@ -316,6 +430,14 @@ function summary(a: Answers): string[] {
     const stage = { idea: 'Le projet n’est pas encore dessiné.', land: 'Vous avez le terrain ; les plans restent à faire.', plans: 'Vos plans existent déjà.', permit: 'L’autorisation de bâtir est obtenue.' }[a.stage ?? 'idea'];
     if (a.stage) out.push(stage);
     if (a.wishes?.length) out.push(`Envies : ${a.wishes.map(w => ({ pool: 'piscine', garage: 'garage', terrace: 'terrasse', garden: 'jardin', kitchen: 'cuisine équipée' }[w])).join(', ')}.`);
+  } else if (a.kind === 'building') {
+    if (a.sizes?.total) out.push(`Surface totale déclarée : ${a.sizes.total} m²${a.levels ? ` sur ${a.levels} niveau${a.levels > 1 ? 'x' : ''}` : ''}.`);
+    if (a.base && a.base !== 'none') out.push(a.base === 'park' ? 'Parking en sous-sol prévu.' : 'Sous-sol complet prévu.');
+  } else if (a.kind === 'other') {
+    if (a.other === 'extension' && a.sizes?.extension) out.push(`Extension de ${a.sizes.extension} m² au sol sur ${a.extLevels ?? 1} niveau${a.extLevels === 2 ? 'x' : ''}.`);
+    if (a.other === 'pool' && a.sizes?.pool) out.push(`Piscine ${a.poolType === 'shell' ? 'à coque' : 'en béton'} de ${a.sizes.pool} m².`);
+    if (a.other === 'hangar' && a.sizes?.hangar) out.push(`Hangar ${a.hangarType === 'precast' ? 'en béton préfabriqué' : 'à charpente métallique'} de ${a.sizes.hangar} m².`);
+    if (a.other === 'fence' && a.sizes?.fence) out.push(`Clôture de ${a.sizes.fence} m.`);
   } else {
     if (a.condition) out.push(a.condition === 'full' ? 'Le logement est à refaire entièrement.' : 'Le logement est surtout à rafraîchir.');
     const declared = (a.rooms ?? []).filter(r => a.sizes?.[r]).map(r => `${ROOM_LABELS[r].toLowerCase()} ${a.sizes![r]} m²`);

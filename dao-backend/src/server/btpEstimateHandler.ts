@@ -36,7 +36,7 @@ function onlyParams(url: URL, allowed: string[]) {
 type Resolve = (authorization: string | null) => Promise<{ id: string } | null>;
 
 /** `/api/btp/prices` : GET liste (filtrée par droits), POST commande tarifaire typée. */
-export function createBtpPriceHandler(service: Pick<BtpEstimateService, 'prices' | 'priceCommand'>, resolveActor: Resolve) {
+export function createBtpPriceHandler(service: Pick<BtpEstimateService, 'prices' | 'priceCommand' | 'typedPriceCommand' | 'publicPriceReviewCommand'>, resolveActor: Resolve) {
   return async (request: Request) => {
     try {
       if (!await resolveActor(request.headers.get('authorization'))) return fail(401, 'UNAUTHENTICATED', 'Authentification requise.');
@@ -47,7 +47,14 @@ export function createBtpPriceHandler(service: Pick<BtpEstimateService, 'prices'
       if (request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.');
       const { action, key, input } = await readBody(request);
       if (!key) return fail(400, 'BAD_REQUEST', 'Clé idempotente requise.');
-      return Response.json({ data: await service.priceCommand(action, input, key) }, { headers });
+      // Same HTTP endpoint and price register. Typed names only route to the
+      // guarded non-work RPC; the existing work-unit actions keep their contract.
+      const typed = action.startsWith('typed_');
+      const publication = action.startsWith('publication_');
+      const data = publication ? await service.publicPriceReviewCommand(action.slice('publication_'.length), input, key)
+        : typed ? await service.typedPriceCommand(action.slice(6), input, key)
+        : await service.priceCommand(action, input, key);
+      return Response.json({ data }, { headers });
     } catch (error) { return failure(error); }
   };
 }

@@ -10,8 +10,13 @@ on:
         required: false
   issues:
     types: [opened, closed, reopened, edited]
-  pull_request_target:
-    types: [opened, reopened, closed, synchronize, ready_for_review, converted_to_draft]
+  # Privileged Project synchronization runs only in the trusted main context.
+  # Merge transitions sync on main pushes; PR opens/drafts/closures without
+  # merge are reconciled by the periodic full scan (and manual dispatch).
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
 
 concurrency:
   group: dao-projects-sync

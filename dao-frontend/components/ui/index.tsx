@@ -6,11 +6,11 @@ export function Button({ className, ...props }: React.ButtonHTMLAttributes<HTMLB
 
 export function Input({ className, pattern, inputMode, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   const legacyTunisianPhone = pattern === '\\+216[0-9]{8}';
-  return <input className={cn('w-full rounded-control border border-black/10 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-black/35 focus:border-teal focus:ring-4 focus:ring-teal/10', className)} pattern={legacyTunisianPhone ? undefined : pattern} inputMode={legacyTunisianPhone ? 'tel' : inputMode} {...props} />;
+  return <input className={cn('w-full rounded-field border border-deck-line bg-transparent px-3.5 py-3 text-sm outline-none transition placeholder:text-black/35 focus:border-teal focus:ring-4 focus:ring-teal/10', className)} pattern={legacyTunisianPhone ? undefined : pattern} inputMode={legacyTunisianPhone ? 'tel' : inputMode} {...props} />;
 }
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-panel border border-black/10 bg-white p-5', className)} {...props} />;
+  return <div className={cn('rounded-panel border border-deck-line bg-deck-card p-5', className)} {...props} />;
 }
 
 // One status palette: teal = action, amber = waiting, green = done, red = problem, neutral = information.

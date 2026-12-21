@@ -1,5 +1,6 @@
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
 import { hasSession } from "./roles";
+import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
 
 // #560 — Recette DEV du parcours métrés. Écrit uniquement des métrés fictifs nommés
 // « RECETTE jj/mm — … (test, ne pas traiter) » ; aucune suppression, aucun prix, pas de PROD.
@@ -7,9 +8,6 @@ import { hasSession } from "./roles";
 //  - créé avec l'assistant (#543), sans gestionnaire affecté ;
 //  - créé manuellement « RECETTE 03/11 — Rénovation appartement Sousse », lots attribués ; Gestionnaire affecté =
 //    compte de recette DAO_RECETTE_GESTIONNAIRE_* depuis le 09/12/2026 (Client B n’est plus Gestionnaire depuis le 15/11).
-const ASSISTANT_PROJECT = "0f9fd432-a6c2-4fa4-a54a-3b92af3f4fb6";
-const MANUAL_PROJECT = "a5aed924-00b0-4a5c-b976-314bea21a514";
-const day = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Tunis" });
 
 async function createTakeoff(page: import("@playwright/test").Page, projectId: string, work: string, name: string, dims: Array<[string, string, string]>) {
   // #577 : un métré part d'un ouvrage du lot. Ouvrage déjà présent (assistant, reprise ou recette
@@ -52,13 +50,14 @@ async function validationPolicy(page: import("@playwright/test").Page, defaultTe
 
 test("Métrés : chantier assistant sans gestionnaire, soumission sans auto-validation", async ({ as, snap }, info) => {
   const page = await as("clientA");
-  await page.goto(`/app/projects/${ASSISTANT_PROJECT}`);
+  const assistantProject = await resolveOwnedFixture(page,FIXTURES.assistant);
+  await page.goto(`/app/projects/${assistantProject}`);
   await waitForContent(page);
   await page.getByRole("link", { name: "Saisir les métrés" }).click();
   await waitForContent(page);
   const policy = await validationPolicy(page, "Aucun gestionnaire n’est affecté");
   await expect(page.getByText("retenu avec l’assistant").first()).toBeVisible();
-  const detail = await createTakeoff(page, ASSISTANT_PROJECT, "Carrelage et faïence", `RECETTE ${day} — Sol ${info.project.name} (test, ne pas traiter)`, [["Surface", "1250000", "cm2"]]);
+  const detail = await createTakeoff(page, assistantProject, "Carrelage et faïence", syntheticLabel("Sol",info.project.name), [["Surface", "1250000", "cm2"]]);
   await expect(detail.getByTestId("takeoff-result")).toHaveText(/^125(,0+)? m²$/);
   await detail.getByRole("button", { name: "Soumettre pour validation" }).click();
   // Statut « soumis » : badge toujours visible ; l'encadré d'attente n'apparaît que si le Client ne peut pas valider (réglage).
@@ -75,13 +74,15 @@ test("Métrés : chantier assistant sans gestionnaire, soumission sans auto-vali
 // mesurées sur le chantier passent par les métrés d'exécution du suivi. Le chantier manuel de recette a tous ses lots attribués.
 // La validation par le Gestionnaire affecté est recettée dans metres-execution-gestionnaire.spec.ts (#577).
 test("Métrés : chantier attribué, métrés prévisionnels figés et historique conservé", async ({ as, snap }) => {
+  const owner=await as("clientA");
+  const manualProject=await resolveOwnedFixture(owner,FIXTURES.awarded);
   for (const role of ["clientA", "gestionnaire"] as const) {
     if (role === "gestionnaire" && !hasSession(role)) continue;
     const page = await as(role);
-    await page.goto(`/app/projects/${MANUAL_PROJECT}/metres`);
+    await page.goto(`/app/projects/${manualProject}/metres`);
     await waitForContent(page);
     await expect(page.getByTestId("takeoffs-frozen-notice")).toContainText("Lots attribués");
-    await expect(page.getByTestId("takeoffs-frozen-notice").getByRole("link", { name: /métrés d’exécution/ })).toHaveAttribute("href", `/app/native-execution/${MANUAL_PROJECT}?section=metres`);
+    await expect(page.getByTestId("takeoffs-frozen-notice").getByRole("link", { name: /métrés d’exécution/ })).toHaveAttribute("href", `/app/native-execution/${manualProject}?section=metres`);
     await expect(page.getByRole("button", { name: /^Nouveau métré/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ajouter des ouvrages" })).toHaveCount(0);
     const history = page.getByTestId("takeoffs-unlinked");
@@ -103,7 +104,8 @@ test("Métrés : chantier attribué, métrés prévisionnels figés et historiqu
 // date d'avant les ouvrages par lot : ses seules occurrences viennent de modifications de périmètre acceptées (#587).
 test("Suivi du chantier : section Métrés d’exécution, sans création hors ouvrage attribué", async ({ as, snap }) => {
   const page = await as("clientA");
-  await page.goto(`/app/native-execution/${MANUAL_PROJECT}?section=metres`);
+  const manualProject=await resolveOwnedFixture(page,FIXTURES.awarded);
+  await page.goto(`/app/native-execution/${manualProject}?section=metres`);
   await waitForContent(page);
   await expect(page.getByRole("button", { name: "Métrés d’exécution" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByText("Métrés d’exécution, à partir des dimensions relevées sur le chantier.")).toBeVisible();
@@ -118,9 +120,11 @@ test("Suivi du chantier : section Métrés d’exécution, sans création hors o
 });
 
 test("Métrés : accès refusé à un Artisan et à un gestionnaire non affecté", async ({ as, snap }) => {
+  const owner=await as("clientA");
+  const assistantProject=await resolveOwnedFixture(owner,FIXTURES.assistant);
   for (const role of ["artisanA", "clientB"] as const) {
     const page = await as(role);
-    await page.goto(`/app/projects/${ASSISTANT_PROJECT}/metres`);
+    await page.goto(`/app/projects/${assistantProject}/metres`);
     await expect(page.getByText("Accès réservé")).toBeVisible();
     await snap(page, `metres-refus-${role}`);
   }
