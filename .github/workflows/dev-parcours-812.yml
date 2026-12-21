@@ -90,6 +90,7 @@ jobs:
           DAO_RECETTE_GESTIONNAIRE_PASSWORD: ${{ secrets.DAO_RECETTE_GESTIONNAIRE_PASSWORD }}
         run: node scripts/dev-parcours-812-final.mjs
       - name: Vérifier la révision après recette
+        id: revision
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,7 +98,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
           echo "POST_RECIPE_SHA_VERIFIED=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
       - name: Conserver uniquement les panneaux de recette anonymisés
-        if: success()
+        if: ${{ !cancelled() && steps.revision.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: dao-812-panneaux-${{ github.sha }}
