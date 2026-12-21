@@ -19,13 +19,13 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('161 Git migrations map to audited 175 DEV rows; historical blobs pinned',()=>{
+test('162 Git migrations map to audited 178 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,161);
-  assert.equal(result.devCount,175);
+  assert.equal(result.gitCount,162);
+  assert.equal(result.devCount,178);
   assert.equal(manifest.ledgerOnly.length,3);
-  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,5);
+  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,6);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
   const b=manifest.entries.find(e=>e.file.startsWith('20261213030000_'));
   assert.equal(a.dev[0].version,'20261213025923');
@@ -79,6 +79,10 @@ test('161 Git migrations map to audited 175 DEV rows; historical blobs pinned',(
   assert.equal(loc.gitBlob,'f7114ea56703fb129ef7ca5c1175b05a2813836c');
   assert.deepEqual(loc.dev.map(d=>d.version),['20261213130536','20261213130602','20261213130612']);
   assert.equal(loc.provenance,'split-replay:#619');
+  const sim=manifest.entries.find(e=>e.file==='20261221030000_btp_sim_building_other_v1.sql');
+  assert.equal(sim.gitBlob,'61eeef067f3575cab66c030f9a45016ce056d32c');
+  assert.deepEqual(sim.dev.map(d=>d.version),['20261221040449','20261221040526','20261221040528']);
+  assert.equal(sim.provenance,'named-replay:#826');
   for (const [file,gitBlob,version,name,provenance] of mapped) {
     const entry=manifest.entries.find(e=>e.file===file);
     assert.ok(entry,file+' unmapped');
