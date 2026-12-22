@@ -17,7 +17,7 @@ const icons={review_approved:ClipboardCheck,review_rejected:ClipboardCheck,invit
   engineering_mandate_received:Mail,engineering_mandate_accepted:CheckCheck,engineering_mandate_revoked:Bell,
   engineering_study_submitted:ClipboardCheck,engineering_study_correction_requested:ClipboardCheck,
   engineering_question_received:MessageCircle,engineering_question_answered:MessageCircle,
-  engineering_inspection_scheduled:Bell,engineering_report_available:ClipboardCheck,decision_expected:Bell};
+  engineering_inspection_scheduled:Bell,engineering_report_available:ClipboardCheck,decision_expected:Bell,payment_to_answer:Bell,payment_answered:CheckCheck};
 
 export default function NotificationsPage() {
   const router=useRouter();
