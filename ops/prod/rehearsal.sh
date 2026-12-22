@@ -73,6 +73,9 @@ EOF
   prod() { env DAO_BACKUP_PASSPHRASE_FILE="$ETC/backup.passphrase" DAO_PROD_DB_URL="$(key "$ACTIVE" DB)" "$@"; }
   use() { ACTIVE="$1"; cp "$WORK/env-$1" "$ETC/dao-prod.env"; cp "$WORK/target-$1.json" "$ETC/target.json"; echo "DAO_PROD_DB_URL=$(key "$1" DB)" > "$ETC/backup.env"; }
 fi
+# Copie lisible par le compte de service, qui n'a pas accès au dossier de la personne qui répète.
+DEPOT="$(mktemp -d /tmp/dao-depot.XXXXXX)"; mkdir -p "$DEPOT/dao-backend/supabase"; cd /
+cp -r "$ROOT"/dao-backend/supabase/{migrations,config.toml,templates} "$DEPOT/dao-backend/supabase/"; chmod -R a+rX "$DEPOT"
 use a
 pass "$step"
 
@@ -86,8 +89,8 @@ refused 'NEXT_PUBLIC_SUPABASE_URL référence DEV' node "$HERE/guard-target.mjs"
 pass "$step"
 
 step='promotion initiale : toutes les migrations depuis zéro'
-prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$ROOT/dao-backend" | grep -q ' appliquees=0 ' || { prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$ROOT/dao-backend"; false; }
-prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$ROOT/dao-backend" --apply | tee "$WORK/migrate.log" | tail -1
+prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/dao-backend" | grep -q ' appliquees=0 ' || { prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/dao-backend"; false; }
+prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/dao-backend" --apply | tee "$WORK/migrate.log" | tail -1
 grep -q "MIGRATE_DONE total=$(ls "$ROOT"/dao-backend/supabase/migrations/*.sql | wc -l)$" "$WORK/migrate.log"
 pass "$step"
 
@@ -170,21 +173,21 @@ grep -q backupAt "$STATE/public/status.json"
 pass "$step"
 
 step='migration suivante exigeant une sauvegarde récente'
-rm -rf "$WORK/next"; mkdir -p "$WORK/next/supabase"; cp -r "$ROOT/dao-backend/supabase/migrations" "$ROOT/dao-backend/supabase/config.toml" "$ROOT/dao-backend/supabase/templates" "$WORK/next/supabase/"
-echo 'create table dao_private.rehearsal_marker(id int);' > "$WORK/next/supabase/migrations/29990101000000_rehearsal.sql"; chmod -R a+rX "$WORK/next" "$WORK"
-refused 'sauvegarde vérifiée' prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$WORK/next" --apply
-prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$WORK/next" --apply "$BACKUP" | tail -1
+cp -r "$DEPOT/dao-backend" "$DEPOT/next"
+echo 'create table dao_private.rehearsal_marker(id int);' > "$DEPOT/next/supabase/migrations/29990101000000_rehearsal.sql"; chmod -R a+rX "$DEPOT"
+refused 'sauvegarde vérifiée' prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/next" --apply
+prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/next" --apply "$BACKUP" | tail -1
 # Une migration en erreur ne laisse rien à moitié appliqué.
-echo 'create table dao_private.rehearsal_half(id int); select 1/0;' > "$WORK/next/supabase/migrations/29990102000000_rehearsal_ko.sql"
-refused '' prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$WORK/next" --apply "$BACKUP"
+echo 'create table dao_private.rehearsal_half(id int); select 1/0;' > "$DEPOT/next/supabase/migrations/29990102000000_rehearsal_ko.sql"
+refused '' prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/next" --apply "$BACKUP"
 [ "$(query a -c "select to_regclass('dao_private.rehearsal_half') is null")" = t ]
-refused 'inconnues du dépôt' prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$ROOT/dao-backend"
+refused 'inconnues du dépôt' prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/dao-backend"
 query a -c "drop table dao_private.rehearsal_marker; delete from supabase_migrations.schema_migrations where version='29990101000000'"
 pass "$step"
 
 step='restauration dans un second projet : base, comptes et fichiers'
 use b
-prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$ROOT/dao-backend" --apply | tail -1
+prod bash "$SCRIPTS/migrate.sh" "$ETC/target.json" "$DEPOT/dao-backend" --apply | tail -1
 prod bash "$SCRIPTS/restore.sh" "$BACKUP" | tail -1
 fingerprint() { query "$1" -c "select format('select %L||count(*)||md5(coalesce(string_agg(t::text,chr(10) order by t::text),'''')) from %I.%I t;',schemaname||'.'||tablename||' ',schemaname,tablename) from pg_tables where schemaname in ('public','dao_private') order by 1" | psql "$(key "$1" DB)" -XAqt -v ON_ERROR_STOP=1; }
 fingerprint a > "$WORK/data-a.txt"; fingerprint b > "$WORK/data-b.txt"
