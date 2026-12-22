@@ -57,7 +57,7 @@ test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByText('Gros œuvre (fondations, murs, toiture)')).toBeVisible();
   await expect(panel.getByText('108 000 – 135 000')).toBeVisible();
-  await expect(panel.locator('p', { hasText: 'Non chiffré faute de prix vérifié' })).toContainText('Piscine');
+  await expect(panel.locator('p', { hasText: 'Postes à préciser sur devis' })).toContainText('Piscine');
   await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Premium' }).click();
   await expect(panel.getByText('135 000 – 225 000')).toBeVisible();
@@ -138,6 +138,14 @@ test('simulateur : onglet ouvert réactualise la façade et retire les anciens m
   await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
   await expect(page.locator('body')).not.toContainText('108 000 – 135 000');
+  // A published guide can supply an indicative range after the itemised rate is withdrawn.
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: {
+    ...catalog, rates: [], sources: [], guides: [{ ...catalog.rates[1], source: catalog.sources[0] }]
+  } } }));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByText('Repère national hors options')).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText('240 000 TND à 300 000 TND').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test('simulateur : lien du rapport e-mail garde la référence pour la reprise', async ({ page }) => {

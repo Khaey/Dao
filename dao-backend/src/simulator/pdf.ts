@@ -47,6 +47,11 @@ export const tnd = (millimes: number) => {
   return `${rounded.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} TND`;
 };
 export const range = (min: number, max: number) => min === max ? tnd(min) : `${tnd(min)} à ${tnd(max)}`;
+export const costRange = (cost: Report['cost']) => {
+  if (!cost.perUnit) return range(cost.totalMin, cost.totalMax);
+  const unit = (value: number) => (value / 1000).toLocaleString('fr-FR') + ' TND/' + cost.perUnit;
+  return unit(cost.totalMin) + ' à ' + unit(cost.totalMax);
+};
 export const durationLabel = (minDays: number, maxDays: number) => {
   const weeks = (d: number) => Math.max(1, Math.round(d / 7));
   if (maxDays >= 70) return `${Math.max(1, Math.round(minDays / 30))} à ${Math.max(1, Math.round(maxDays / 30))} mois`;
@@ -158,7 +163,7 @@ export function renderSimulationPdf(input: { reference: string; firstName: strin
   const doc = new Layout(input.reference, date);
   doc.h1(report.title);
   doc.y -= 2;
-  doc.p(`Préparé pour ${input.firstName}. Rapport généré par le simulateur D.A.O. à partir de vos réponses, du référentiel BTP ${report.catalogVersion ?? 'publié'} et de prix publics vérifiés par D.A.O.`, 9.5, MUTED);
+  doc.p(`Préparé pour ${input.firstName}. Rapport généré par le simulateur D.A.O. à partir de vos réponses, du référentiel BTP ${report.catalogVersion ?? 'publié'} et des indications de prix disponibles.`, 9.5, MUTED);
   doc.y -= 4;
   for (const line of report.summary) doc.p(`• ${line}`, 9.5);
 
@@ -166,11 +171,11 @@ export function renderSimulationPdf(input: { reference: string; firstName: strin
   if (report.cost.status === 'unavailable') doc.callout('Coût', 'Aucun prix vérifié ne couvre encore ce projet : D.A.O. ne publie pas d’estimation non sourcée. Les professionnels vous répondront par devis.');
   else {
     doc.callout(`Fourchette ${report.cost.tierApplies ? `— gamme ${TIER_LABEL[report.cost.tier]}` : ''}${report.cost.status === 'partial' ? ' (partielle)' : ''}`,
-      `${range(report.cost.totalMin, report.cost.totalMax)}. Estimation indicative, non contractuelle.`);
-    for (const l of report.cost.lines) doc.row(l.label, range(l.min, l.max), `${l.basis} · source : ${l.sources.join(', ')}`);
-    doc.row('Total indicatif', range(report.cost.totalMin, report.cost.totalMax), undefined, true);
+      `${costRange(report.cost)}. Estimation indicative, non contractuelle.`);
+    for (const l of report.cost.lines) doc.row(l.label, report.cost.perUnit ? costRange(report.cost) : range(l.min, l.max), `${l.basis} · source : ${l.sources.join(', ')}`);
+    doc.row(report.cost.perUnit ? 'Prix unitaire' : 'Total indicatif', costRange(report.cost), undefined, true);
   }
-  if (report.cost.unpriced.length) doc.p(`Non chiffré faute de prix vérifié : ${report.cost.unpriced.map(u => u.label).join(', ')}.`, 8.5, MUTED);
+  if (report.cost.unpriced.length) doc.p(`Postes à préciser sur devis : ${report.cost.unpriced.map(u => u.label).join(', ')}.`, 8.5, MUTED);
   for (const n of report.cost.notes) doc.p(n, 8.5, MUTED);
 
   doc.h2(`Complexité : ${report.complexity.label} (${report.complexity.level}/5)`);

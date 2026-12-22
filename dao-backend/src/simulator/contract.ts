@@ -71,7 +71,9 @@ export type SimRate = {
   revision: number; min: number; max: number; sourceCode: string; sourceLocator: string; note?: string; includedWorkCodes?: string[]; verifiedAt: string | null;
 };
 export type SimSource = { code: string; title: string; publisher: string; kind: string; uri: string | null; publishedOn: string | null; accessedOn: string; note?: string };
+export type SimGuide = Pick<SimRate, 'code' | 'projectKind' | 'scope' | 'variant' | 'basis' | 'label' | 'min' | 'max'> & { source: SimSource };
 export type SimCatalog = {
+  guides?: SimGuide[];
   catalogVersion: { code: string; countryCode: string; effectiveFrom: string } | null;
   lots: CatalogLot[]; rates: SimRate[]; sources: SimSource[];
 };
@@ -86,6 +88,7 @@ export type Report = {
   summary: string[];
   lots: ReportLot[];
   cost: {
+    guide?: boolean; perUnit?: 'm²' | 'm';
     status: 'complete' | 'partial' | 'unavailable'; tier: Tier; tierApplies: boolean; demo?: boolean;
     lines: CostLine[]; totalMin: number; totalMax: number;
     unpriced: Array<{ code: string; label: string }>; notes: string[];

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
-import { durationLabel, range, tnd } from '../../../dao-backend/src/simulator/pdf';
+import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
 import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
 import { savePendingSimulation } from './storage';
 
@@ -312,12 +312,14 @@ export default function Simulator() {
   const hasLots = report.lots.length > 0;
   const selectedWorks = selectedLots.reduce((n, l) => n + l.works.filter(w => w.selected).length, 0);
   const fenceScenario = answers.other === 'fence' && report.cost.demo;
-  const costValue = report.cost.status === 'unavailable' ? 'Non chiffré' : `${kt(report.cost.totalMin)} – ${kt(report.cost.totalMax)}`;
+  const costValue = report.cost.status === 'unavailable' ? 'Sur devis'
+    : report.cost.perUnit ? costRange(report.cost)
+    : [report.cost.totalMin, report.cost.totalMax].map(n => kt(n).replace(/ /g, '\u202f')).join(' – ') + ' TND';
   const duration = report.schedule.status === 'unavailable' ? 'À venir' : durationLabel(report.schedule.totalMinDays, report.schedule.totalMaxDays);
   const missingSizes = sizeKeys(answers).filter(k => !answers.sizes?.[k]);
   const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
     className={`rounded-panel border-2 bg-white p-4 text-left ${tab === id ? 'border-teal' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
-    <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
+    <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold [overflow-wrap:anywhere]">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
   const meter = <span className="mt-2 flex gap-1" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
 
   if (screen === 'contact' || screen === 'sent') {
@@ -354,7 +356,7 @@ export default function Simulator() {
           <p className="text-xs font-semibold uppercase tracking-wider text-ink/60">Votre rapport</p>
           <h2 className="mt-1 text-xl font-bold">{report.title}</h2>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Coût indicatif</dt><dd className="font-bold">{costValue}{report.cost.status !== 'unavailable' ? ' TND' : ''}</dd></div>
+            <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Coût indicatif</dt><dd className="font-bold">{costValue}</dd></div>
             <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Complexité</dt><dd className="font-bold">{report.complexity.label}</dd></div>
             <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Durée</dt><dd className="font-bold">{duration}</dd></div>
             {hasLots ? <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Lots</dt><dd className="font-bold">{selectedLots.length} lots, {selectedWorks} travaux</dd></div> : <div className="rounded-card bg-sand p-3"><dt className="text-ink/60">Points à vérifier</dt><dd className="font-bold">{report.checks.length}</dd></div>}
@@ -377,7 +379,7 @@ export default function Simulator() {
           <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-          {kpi('cost', 'Coût indicatif', `${costValue}${report.cost.status !== 'unavailable' ? ' TND' : ''}`, fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
+          {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : report.cost.guide ? 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
           {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
           {hasLots ? kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`) : null}
@@ -395,18 +397,19 @@ export default function Simulator() {
           {tab === 'cost' ? <div>
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Estimation indicative</p>
-                <p className="mt-1 text-3xl font-bold">{report.cost.status === 'unavailable' ? 'Pas encore chiffrable' : range(report.cost.totalMin, report.cost.totalMax)}</p>
+                <p className="mt-1 text-3xl font-bold">{report.cost.status === 'unavailable' ? 'Pas encore chiffrable' : costRange(report.cost)}</p>
                 {report.cost.status !== 'unavailable' && answers.kind === 'construction' && answers.sizes?.surface ? <p className="mt-1 text-sm text-ink/60">Soit {tnd(report.cost.totalMin / answers.sizes.surface)} à {tnd(report.cost.totalMax / answers.sizes.surface)} par m² habitable</p> : null}</div>
               {report.cost.tierApplies ? <div><p className="mb-1.5 text-sm font-semibold text-ink/60">Gamme de finitions</p><div role="group" aria-label="Gamme de finitions" className="inline-flex rounded-xl bg-ink/5 p-1">
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
             </div>
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
+            {report.cost.guide && <p role="note" className="mt-4 rounded-card bg-sand p-3 text-sm text-ink/85">{report.cost.notes[0]} {report.cost.perUnit && report.cost.notes[1]}</p>}
             {fenceScenario && <p className="mt-4 text-sm text-ink/80">{report.cost.notes[0]}</p>}
             {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Valeurs factices de démonstration.</b> Ces fourchettes ne viennent pas encore d’une source vérifiée : elles seront remplacées par D.A.O.</p> : null}
             {report.cost.status === 'unavailable' ? <p className="mt-6 rounded-card border border-ink/10 bg-white p-4 text-ink/75"><b>Estimation indisponible pour l’instant.</b> Aucun prix vérifié par D.A.O. ne couvre encore ce projet et nous ne publions pas d’estimation non sourcée. Recevez le rapport complet par e-mail : les professionnels vous répondront par devis, lot par lot.</p>
               : <CostBars report={report} />}
-            {report.cost.unpriced.length ? <p className="mt-4 text-sm text-ink/70"><b>Non chiffré faute de prix vérifié :</b> {report.cost.unpriced.map(u => u.label).join(', ')}.</p> : null}
-            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> {report.cost.demo ? 'Calculée à partir de vos réponses et de fourchettes de démonstration. Ce n’est pas un devis.' : 'Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.'}</div>
+            {report.cost.unpriced.length ? <p className="mt-4 text-sm text-ink/70"><b>Postes à préciser sur devis :</b> {report.cost.unpriced.map(u => u.label).join(', ')}.</p> : null}
+            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> {report.cost.guide ? 'Les guides cités donnent un ordre de grandeur national à confirmer par devis local.' : report.cost.demo ? 'Calculée à partir de vos réponses et de fourchettes de démonstration. Ce n’est pas un devis.' : 'Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.'}</div>
             {report.sources.length ? <p className="mt-3 text-xs text-ink/60">Sources : {report.sources.map((s, i) => <span key={s.code}>{i ? ' · ' : ''}{s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.publisher}</a> : s.publisher}</span>)}</p> : null}
           </div> : null}
           {tab === 'lots' ? <div className="space-y-3">{report.lots.map((lot, n) => <details key={lot.id} open={n < 2 && lot.selected} className="rounded-panel border border-ink/10 bg-white">
@@ -460,11 +463,11 @@ function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeK
 
 function CostBars({ report }: { report: Report }) {
   const max = Math.max(1, ...report.cost.lines.map(l => l.max));
-  return <ul className="mt-6 space-y-3">{report.cost.lines.map(l => <li key={l.code} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[220px_1fr_auto]">
+  return <ul className="mt-6 space-y-3">{report.cost.lines.map(l => <li key={l.code} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[220px_1fr_auto]">
     <span className="text-sm font-semibold sm:order-1">{l.label}<small className="block font-normal text-ink/55">{l.basis}</small></span>
-    <b className="text-right text-sm sm:order-3">{kt(l.min)} – {kt(l.max)}</b>
+    <b className="max-w-[42vw] text-right text-sm sm:order-3">{report.cost.perUnit ? costRange(report.cost) : kt(l.min) + ' – ' + kt(l.max)}</b>
     <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${l.max / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${l.min / max * 100}%` }} /></span>
-  </li>)}<li className="flex justify-between border-t border-ink/10 pt-3 font-bold"><span>Total indicatif</span><span>{range(report.cost.totalMin, report.cost.totalMax)}</span></li></ul>;
+  </li>)}<li className="flex flex-wrap justify-between border-t border-ink/10 pt-3 font-bold"><span>{report.cost.perUnit ? "Prix unitaire" : "Total indicatif"}</span><span>{costRange(report.cost)}</span></li></ul>;
 }
 
 function Schedule({ report }: { report: Report }) {
