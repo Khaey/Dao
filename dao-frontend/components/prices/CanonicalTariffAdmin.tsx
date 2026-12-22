@@ -1,9 +1,10 @@
 'use client';
 
+import { StaffButton as Button, StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { projectApi } from '../../lib/collaboration';
-import { Badge, Button, Card, DataTable, Input, SectionHeading, type DataColumn } from '../ui';
+import { Badge, Card, DataTable, Input, SectionHeading, type DataColumn } from '../ui';
 
 type Source = { id: string; code: string; name: string; publisher: string; dataNature: string; sourceKind: string; licenseNote: string; uri: string | null };
 type Revision = { revision: number; amountMinMinor: number | null; amountMaxMinor: number | null;
@@ -149,7 +150,7 @@ export default function CanonicalTariffAdmin() {
   if (!data) return <Card><p role="status">{error || 'Chargement des tarifs…'}</p></Card>;
   if (!data.canManage) return <Card><p role="alert">Édition réservée aux personnels D.A.O. autorisés.</p></Card>;
   return <section className="space-y-6">
-    <SectionHeading eyebrow="Référentiel BTP" title="Registre tarifaire unique"
+    <StaffHeader group="Gouvernance" title="Registre tarifaire unique" crumb="Tarifs"
       description="Prix d’ouvrages, benchmarks de chantier, suppléments et ventilations. Même historique et mêmes sources. Aucun prix non justifié n’est public." />
     <Card className="space-y-2 bg-sand">
       <p className="font-semibold">Distinguer les quatre types de tarifs</p>
@@ -161,7 +162,7 @@ export default function CanonicalTariffAdmin() {
     {!realSources.length ? <Card><p className="text-sm">Aucune source tarifaire réelle admissible n’est enregistrée. Les prix de test restent historiques et ne peuvent pas servir de prix marché.</p></Card> : null}
     <div className="flex flex-wrap items-center gap-2">
       {(['all','pending','verified'] as const).map(f => <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f}
-        className={`min-h-11 rounded-control px-4 text-sm font-semibold ${filter === f ? 'bg-ink text-white' : 'bg-white ring-1 ring-ink/15'}`}>
+        className={`min-h-10 rounded-chip border px-3.5 text-sm font-semibold ${filter === f ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand'}`}>
         {f === 'all' ? 'Tous' : f === 'pending' ? 'À vérifier' : 'Vérifiés'}</button>)}
       <Button className="ml-auto" disabled={saving || !realSources.length} onClick={() => {setForm(initial());setEditing(null);setVisible(v=>!v);}}>Nouveau tarif</Button>
     </div>
@@ -210,12 +211,12 @@ export default function CanonicalTariffAdmin() {
     {!filtered.length ? <Card>Aucun tarif typé pour ce filtre.</Card> : null}
     {/* #619 U2 — grille de gestion des tarifs typés : mêmes actions (Corriger, Vérifier, Rejeter, Retirer) ; le motif est saisi une fois au-dessus et s'applique à l'action choisie. */}
     {filtered.length ? <label className="block text-sm font-semibold">Motif de rejet ou retrait<Input aria-label="Motif de rejet ou retrait" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Motif pour rejet ou retrait (3 caractères minimum)" className="mt-1 max-w-xl"/></label> : null}
-    {filtered.length ? <DataTable label="Tarifs typés" rows={filtered} rowKey={item=>item.id} maxHeight={720}
+    {filtered.length ? <DataTable deck className="bg-deck-card" label="Tarifs typés" rows={filtered} rowKey={item=>item.id} maxHeight={720}
       columns={[
         {id:'tariff',header:'Tarif',sortValue:i=>`${i.scopeCode??''} ${i.variant??''}`,cell:item=><><p className="text-xs font-semibold uppercase text-black/50">{item.tariffType.replace('_',' ')} · {item.projectKind} · {item.buildingUsage}</p><p className="break-words font-bold">{item.scopeCode} — {item.variant}</p></>},
         {id:'value',header:'Valeur',align:'right',sortValue:i=>i.current?(i.tariffType==='breakdown_share'?i.current.shareMinBp:i.current.amountMinMinor):null,cell:item=>item.current ? <><span className="whitespace-nowrap font-semibold">{item.tariffType==='breakdown_share'?`${fmt(item.current.shareMinBp,100)}–${fmt(item.current.shareMaxBp,100)} %`:`${fmt(item.current.amountMinMinor,1000)}–${fmt(item.current.amountMaxMinor,1000)} TND`}</span> <span className="text-xs font-normal text-black/55">({item.current?.taxBasis || 'part incluse'})</span></> : <span className="text-black/45">—</span>},
         {id:'source',header:'Source',hideBelow:'lg',sortValue:i=>sourceName(i.sourceId),cell:item=><><span className="block text-sm">Source : {sourceName(item.sourceId)} · Révision {item.currentRevision}</span>{item.current?.sourceLocator?<span className="block text-sm text-black/65">{item.current.sourceLocator}</span>:null}</>},
-        {id:'status',header:'Statut',sortValue:i=>i.status,cell:item=><Badge tone={item.status==='verified'?'success':item.status==='rejected'?'red':'waiting'}>{item.status}</Badge>},
+        {id:'status',header:'Statut',sortValue:i=>i.status,cell:item=><Badge vivid tone={item.status==='verified'?'success':item.status==='rejected'?'red':'waiting'}>{item.status}</Badge>},
         {id:'actions',header:'Actions',cell:item=>item.status!=='retired' ? <div className="flex flex-wrap items-center gap-2">
           <Button className="min-h-9" disabled={saving || !!visible} onClick={()=>edit(item)}>Corriger</Button>
           {item.status==='pending'&&data.canVerify ? <Button className="min-h-9" disabled={saving} onClick={()=>void decide('verify',item)}>Vérifier</Button> : null}

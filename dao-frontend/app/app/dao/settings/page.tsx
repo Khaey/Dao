@@ -24,6 +24,7 @@ export default function Page() {
     });
     return () => { live = false; };
   }, []);
+  const tabs = <SettingsTabs platform={platform} current="/app/dao/settings" />;
   if (!role) return <p role="status">Chargement…</p>;
-  return <><SettingsTabs platform={platform} current="/app/dao/settings" />{role === 'admin' ? <AdminSettings /> : <ManagerSettings />}</>;
+  return role === 'admin' ? <AdminSettings tabs={tabs} /> : <ManagerSettings tabs={tabs} />;
 }

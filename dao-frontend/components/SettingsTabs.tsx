@@ -28,8 +28,8 @@ export function usePlatformTab(): PlatformTab | undefined {
 
 export default function SettingsTabs({ platform, current }: { platform: PlatformTab | undefined; current: '/app/settings' | '/app/dao/settings' }) {
   if (!platform) return null;
-  return <div className="mx-auto mb-5 max-w-5xl"><StaffTabs label="Sections des paramètres" current={current} tabs={[
+  return <StaffTabs label="Sections des paramètres" current={current} tabs={[
     { href: '/app/settings', label: 'Mon compte' },
     { href: '/app/dao/settings', label: platform === 'admin' ? 'Plateforme D.A.O.' : 'Mes délégations' },
-  ]} /></div>;
+  ]} />;
 }

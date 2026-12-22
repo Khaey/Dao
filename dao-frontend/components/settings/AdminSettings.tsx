@@ -1,7 +1,8 @@
 'use client';
+import { StaffButton as Button, StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Lock, Search } from 'lucide-react';
-import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../ui';
+import { Badge, Card, DataTable, Input, type DataColumn } from '../ui';
 import { useTargets } from './useTargets';
 import AdminDelegations from './AdminDelegations';
 import AdminIntegrations from './AdminIntegrations';
@@ -38,7 +39,7 @@ function Switch({ checked, label, disabled, onChange }: { checked: boolean; labe
   </button>;
 }
 
-export default function AdminSettings() {
+export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('features'), [data, setData] = useState<AdminOverview | null>(null), [error, setError] = useState(''), [status, setStatus] = useState('');
   const [pending, setPending] = useState<Pending>(null), [reason, setReason] = useState(''), [saving, setSaving] = useState(false), [query, setQuery] = useState('');
   const load = useCallback(async () => { setError(''); try { setData(await fetchAdminOverview()); } catch (e: any) { setError(e.message || 'Chargement impossible.'); } }, []);
@@ -59,16 +60,16 @@ export default function AdminSettings() {
   const capabilities = SETTINGS_CATALOG.filter(d => d.family === 'capability' && matches(d)), values = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'int' && matches(d));
   const choices = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'enum' && matches(d));
   const searchable = tab === 'features' || tab === 'values';
-  return <section className="space-y-6" aria-labelledby="dao-settings-title">
-    <div><p className="text-xs font-bold uppercase tracking-[.16em] text-teal">Gouvernance</p><h1 id="dao-settings-title" className="mt-2 text-3xl font-bold tracking-tight">Paramètres D.A.O.</h1>
-      <p className="mt-2 max-w-3xl text-sm text-black/60">Chaque changement s’applique aux nouvelles actions uniquement : offres, accords, contrats et dossiers existants ne sont jamais réécrits. Motif obligatoire, historique complet.</p>
-      {data && <p className="mt-1 text-xs text-black/45">Catalogue v{data.catalog_version} · version {data.version}</p>}</div>
+  return <section className="space-y-6" aria-labelledby="staff-page-title">
+    <StaffHeader group="Gouvernance" title="Paramètres D.A.O" crumb="Paramètres" description="Chaque changement s’applique aux nouvelles actions uniquement : offres, accords, contrats et dossiers existants ne sont jamais réécrits. Motif obligatoire, historique complet." />
+    {tabs}
+    {data && <p className="text-xs text-black/55">Catalogue v{data.catalog_version} · version {data.version}</p>}
     <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
       <nav aria-label="Rubriques des paramètres" className="flex gap-1 overflow-x-auto pb-1 lg:sticky lg:top-6 lg:flex-col lg:self-start lg:overflow-visible">
         {sections.map(section => <div key={section.title} className="contents lg:block lg:space-y-1 lg:pb-3">
           <p aria-hidden="true" className="hidden px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35 lg:block">{section.title}</p>
           {section.items.map(id => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}
-            className={`min-h-10 shrink-0 rounded-xl px-3 text-left text-sm font-semibold transition lg:w-full ${tab === id ? 'bg-teal/10 text-teal' : 'text-black/60 hover:bg-white hover:text-ink'}`}>{tabLabel[id]}</button>)}
+            className={`min-h-10 shrink-0 rounded-xl px-3 text-left text-sm font-semibold transition lg:w-full ${tab === id ? 'bg-vif text-white' : 'text-black/60 hover:bg-white hover:text-ink'}`}>{tabLabel[id]}</button>)}
         </div>)}
       </nav>
       <div className="min-w-0 space-y-4">

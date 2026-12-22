@@ -8,8 +8,8 @@ import { statusLabel } from '../../../../lib/utils';
 import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 import { redirectToLoginAfterExpiry } from '../../../../lib/session-return';
 import { commandBackoffice } from '../../../../lib/backoffice';
-import { Badge, Button, Card, DataTable, SidePanel, type DataColumn } from '../../../../components/ui';
-import { StaffHeader } from '../../../../components/backoffice/PageChrome';
+import { Badge, Card, DataTable, SidePanel, type DataColumn } from '../../../../components/ui';
+import { StaffButton as Button, StaffHeader } from '../../../../components/backoffice/PageChrome';
 import { AssignmentBadge, assignmentOf, formatDate, formatTnd, rememberList, reviewStatusLabel, type Assignment } from '../../../../components/backoffice/assignment';
 
 type ReviewLot = { id: string; title: string; scope: string; budget_millimes: number | null; version_no: number; trade_name: string };
@@ -154,7 +154,7 @@ export default function DaoReview() {
   const closePanel = useCallback(() => { setSelectedId(null); setConfirming(null); }, []);
   const columns: DataColumn<ReviewRow>[] = [
     { id: 'title', header: 'Dossier', sortValue: r => r.title, cell: r => <><span className="block break-words font-semibold text-ink group-hover:text-teal">{r.title}</span><span className="block text-xs text-black/50">Version {r.version_no}</span></> },
-    { id: 'status', header: 'Statut', sortValue: r => reviewStatusLabel[r.status] ?? r.status, cell: r => <Badge tone={r.status === 'dao_review' ? 'teal' : 'clay'}>{reviewStatusLabel[r.status] ?? statusLabel[r.status] ?? r.status}</Badge> },
+    { id: 'status', header: 'Statut', sortValue: r => reviewStatusLabel[r.status] ?? r.status, cell: r => <Badge vivid tone={r.status === 'dao_review' ? 'teal' : 'clay'}>{reviewStatusLabel[r.status] ?? statusLabel[r.status] ?? r.status}</Badge> },
     { id: 'assignee', header: 'Prise en charge', hideBelow: 'sm', sortValue: r => r.reviewer_name ?? '', cell: r => <AssignmentBadge state={stateOf(r)} name={r.reviewer_name} /> },
     { id: 'lots', header: 'Lots', align: 'right', hideBelow: 'md', sortValue: r => r.lots.length, cell: r => { const budget = r.lots.reduce((sum, lot) => sum + Number(lot.budget_millimes ?? 0), 0); return <span className="whitespace-nowrap">{r.lots.length} lot{r.lots.length > 1 ? 's' : ''}{budget > 0 ? ` · ${formatTnd(budget)}` : ''}</span>; } },
     { id: 'date', header: 'Soumise le', hideBelow: 'lg', sortValue: r => r.created_at ?? '', cell: r => <span className="whitespace-nowrap tabular-nums text-black/60">{r.created_at ? formatDate(r.created_at) : '—'}</span> },
@@ -170,7 +170,7 @@ export default function DaoReview() {
       <div className="flex gap-2 overflow-x-auto py-1">
         {views.map(item => <label key={item.id} className="relative shrink-0 cursor-pointer">
           <input type="radio" name="review-view" value={item.id} checked={view === item.id} onChange={() => { setView(item.id); setConfirming(null); }} className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer appearance-none rounded-full opacity-0" />
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/10 bg-white px-4 text-sm font-semibold text-black/60 transition hover:border-black/25 peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-teal/30">
+          <span className="inline-flex min-h-10 items-center gap-2 rounded-chip border border-deck-line bg-deck-card px-3.5 text-sm font-semibold text-ink transition hover:bg-sand peer-checked:border-vif peer-checked:bg-vif peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-teal/30">
             {item.label}<span aria-hidden="true" className="text-xs tabular-nums opacity-70">{counts[item.id]}</span>
           </span>
         </label>)}
@@ -189,7 +189,7 @@ export default function DaoReview() {
         <div className="space-y-1"><p className="text-sm font-semibold text-ink">{emptyText[view]}</p>
           {view !== 'all' && counts.all > 0 && <button type="button" onClick={() => setView('all')} className="min-h-11 text-sm font-semibold text-teal hover:underline">Voir toute la file ({counts.all})</button>}</div>
       </Card>
-      : <DataTable label="Revues en attente" rows={visibleRows} rowKey={row => row.id} columns={columns} selectedKey={selected?.id ?? null}
+      : <DataTable deck className="bg-deck-card" label="Revues en attente" rows={visibleRows} rowKey={row => row.id} columns={columns} selectedKey={selected?.id ?? null}
           initialSort={{ columnId: 'date', direction: 'asc' }} onRowActivate={row => setSelectedId(row.id)} rowActionLabel={row => `Examiner le dossier ${row.title}`} />}
     {/* #619 U1 — la file est un tableau de gestion ; l'examen et la décision (mêmes contrôles qu'avant) s'ouvrent dans le panneau latéral. */}
     <SidePanel open={Boolean(selected)} onClose={closePanel} label="Examen du dossier" title={selected && <><p className="text-xs font-bold uppercase tracking-[0.14em] text-black/45">Dossier à examiner</p><p className="mt-1 text-sm text-black/60">Version {selected.version_no}</p></>}>

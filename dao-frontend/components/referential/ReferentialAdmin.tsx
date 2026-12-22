@@ -63,7 +63,7 @@ export default function ReferentialAdmin() {
     <Card className="text-sm text-black/70">Réservé à l’Admin D.A.O. Le référentiel n’est pas délégable : les autres rôles le consultent seulement à travers les parcours (assistant, création de chantier).</Card></section>;
 
   return <section className="space-y-5" aria-labelledby="staff-page-title">
-    <StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel" photo="/simulateur/chantier.webp"
+    <StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel"
       description="Métiers, lots, ouvrages, unités, règles et versions du catalogue utilisé par l’assistant et la création de chantier. Une version publiée ne se modifie jamais : on prépare un brouillon, on le valide puis on le publie." />
     {viewed && <CatalogTiles version={viewed} />}
     {catalog && <VersionBar catalog={catalog} viewed={viewed} draft={draftVersion} onView={id => navigate({ version: id, item: null })} onTab={() => navigate({ tab: 'versions', item: null })} />}
