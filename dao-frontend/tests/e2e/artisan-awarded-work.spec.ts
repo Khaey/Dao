@@ -1,3 +1,4 @@
+import { compareDemo } from './support/demo-parity';
 import { test, expect } from './support/fixtures';
 import { createProjectWithMainLot, login, openReview } from './support/flow';
 import { adminRows } from './support/collaboration';
@@ -67,6 +68,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   const dashboard = artisan.getByRole('region', { name: 'Mes chantiers attribués' });
   await expect(dashboard).toContainText(lotTitle);
   await expect(dashboard).toContainText('Conditions à convenir');
+  await compareDemo(page, artisan, project.projectId);
   // #356: a temporary unreadable award source must not silently erase won lots from the dashboard.
   const awardFailure = async (route: import('@playwright/test').Route) => {
     if (route.request().method() === 'OPTIONS') return route.continue();

@@ -12,12 +12,24 @@ type Role = typeof roles[number]['id'];
 
 // An opaque document never inherits access to our cookies, local storage or API.
 // Only the two public identities and a bounded synthetic progress value cross this boundary.
-function workspace(role:Role, progress:number) {
+async function workspace(role:Role, progress:number) {
   const origin = location.origin;
-  const styles = [...document.styleSheets].map(sheet=>{
+  let styles = [...document.styleSheets].map(sheet=>{
     try { return '<style>'+[...sheet.cssRules].map(rule=>rule.cssText).join('\n')+'</style>'; }
     catch { return ''; }
   }).join('');
+  // Same Next font files as the connected layout, copied into the isolated origin.
+  const fonts=new Set([...styles.matchAll(/url\(["']?([^"')]+\.woff2)["']?\)/g)].map(m=>m[1]));
+  await Promise.all([...fonts].map(async src=>{
+    const url=new URL(src,location.href);
+    if(url.origin!==origin || !url.pathname.startsWith('/_next/static/media/')) return;
+    const res=await fetch(url,{credentials:'omit'});
+    if(!res.ok)return;
+    const bytes=new Uint8Array(await res.arrayBuffer());
+    let binary='';
+    for(const byte of bytes) binary+=String.fromCharCode(byte);
+    styles=styles.replaceAll(src,'data:font/woff2;base64,'+btoa(binary));
+  }));
   return `<!doctype html><html lang="fr" class="${document.documentElement.className}">
     <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${origin}/demo/runtime; style-src 'unsafe-inline' ${origin}/_next/; font-src data: ${origin}/_next/; img-src data: blob: ${origin}/simulateur/; connect-src 'none'; form-action 'none'; base-uri 'none'">
@@ -28,9 +40,11 @@ function workspace(role:Role, progress:number) {
 export default function Demo() {
   const [session, reset] = useState(0);
   const [doc, setDoc] = useState('');
+  const generation=useRef(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const progress = useRef(60);
   function restart() {
+    generation.current++;
     progress.current=60;
     setDoc('');
     reset(n=>n+1);
@@ -67,7 +81,7 @@ export default function Demo() {
         <a href="/" className="text-2xl font-bold">D.A.O<span className="text-vif">.</span></a>
         <PageHeader eyebrow="Villa Jasmin · Sousse · R+1 · 180 m²" title="Quel rôle voulez-vous essayer ?" description="Chantier fictif. L’avancement est partagé entre les deux rôles de cet onglet. Aucun envoi réel. Réinitialisation après 15 minutes ou au rechargement." />
         <div className="grid gap-5 md:grid-cols-2">{roles.map(({id,title,Icon,photo,action})=>
-          <button key={id} onClick={()=>setDoc(workspace(id,progress.current))} className="overflow-hidden rounded-panel border border-deck-line bg-deck-card text-left hover:border-teal">
+          <button key={id} onClick={async()=>{const token=++generation.current;const html=await workspace(id,progress.current);if(token===generation.current)setDoc(html);}} className="overflow-hidden rounded-panel border border-deck-line bg-deck-card text-left hover:border-teal">
             <img className="h-32 w-full object-cover md:h-48" src={'/simulateur/'+photo+'.webp'} alt=""/>
             <span className="block p-5"><span className="flex items-center gap-2 text-xl font-bold"><Icon className="text-teal" size={21}/>{title}<ArrowRight className="ml-auto text-teal" size={20}/></span>
             <span className="mt-2 block text-sm text-ink/75">{action}</span></span>

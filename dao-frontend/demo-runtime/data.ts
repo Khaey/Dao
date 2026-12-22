@@ -1,3 +1,4 @@
+import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { scenario, title, envelope, artisan, illustrations } from '../app/demo/chantier';
 import type { NativeExecutionPlanDTO } from '../../dao-backend/src/native-tracking/contract';
@@ -78,6 +79,8 @@ function tables():Record<string,Row[]> {
 function rpc(name:string,args:Row):unknown {
   const {data,delays}=snapshot();
   switch(name){
+    case 'my_effective_settings':return {workspace:role,catalog_version:SETTINGS_CATALOG_VERSION,version:1,project_id:args.p_project_id,
+      settings:Object.fromEntries(SETTINGS_CATALOG.filter(s=>s.workspaces.includes(role)).map(s=>[s.key,{value:s.default,state:s.default===false?'unavailable':'available',source:'default'}]))};
     case 'project_today_v1':return data;
     case 'schedule_delays_v1':return delays;
     case 'engineering_followup_v1':return {version:name,projectId,viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};

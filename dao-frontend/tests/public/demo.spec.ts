@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 
 test.setTimeout(100000);
+test.use({actionTimeout:15000});
 async function enter(page:Page, role:'Artisan'|'Client') {
   await page.getByRole('button',{name:new RegExp(role)}).click();
   const app=page.frameLocator('iframe');
@@ -63,7 +64,7 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   await expect(app.getByTestId('today-synthesis')).toBeVisible();
   await capture('synthese');
   const go=async(name:string)=>{
-    if(info.project.name==='mobile')await app.getByRole('button',{name:'Ouvrir le menu'}).click();
+    if(info.project.name==='mobile')await app.getByRole('button',{name:'Plus',exact:true}).click();
     await app.getByRole('group',{name:'Ce chantier'}).getByRole('link',{name}).click();
   };
   await go('Budget');
@@ -83,7 +84,7 @@ test('Artisan · formulaire de devis de la publication',async({page},info)=>{
   const capture=monitor(page,info);
   await page.goto('/demo',{waitUntil:'networkidle'});
   const app=await enter(page,'Artisan');
-  if(info.project.name==='mobile')await app.getByRole('button',{name:'Ouvrir le menu'}).click();
+  if(info.project.name==='mobile')await app.getByRole('button',{name:'Plus',exact:true}).click();
   await app.locator('a[href="/app/artisan"]:visible').first().click();
   await app.locator('a[href^="/app/artisan/publications/"]').filter({hasText:'Terrasse'}).first().click();
   await app.getByLabel('Prix proposé (TND)').first().fill('1605');
