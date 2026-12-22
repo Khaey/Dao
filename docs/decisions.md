@@ -284,6 +284,18 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 - Les anciens liens `?tab=` restent valides : `overview`→Aujourd'hui, `lots`→Travaux, `tracking`→Planning, `dao`→Consultation, `team`, `documents`, `history` inchangés. Table et tests dans `dao-backend/src/project-journey/navigation.ts`.
 - Le carnet de chantier (déclaré, avec justificatifs) vit dans **Preuves**. La boîte Décisions complète (C3), la vue Aujourd'hui en cartes (C2) et les niveaux de preuve (C4) suivent dans des PR isolées.
 
+## 13. Mise en production de dao.tn (#848)
+
+| Décision | État | Source |
+| --- | --- | --- |
+| Un dépôt, deux déploiements indépendants. Projet Supabase DAO-PROD distinct ; aucun secret, compte, fichier ni donnée partagé avec DEV ; la base DEV n'est jamais copiée. | Préparé | #848 |
+| **Aucune dépense ni ouverture publique sans l'accord d'Ahmed** (22/12/2026). Workflows fermés par la variable `DAO_PROD_ENABLED`. | Règle | #848 |
+| **VPS OVH actuel réutilisable pour la bêta** : instances séparées (`bootstrap-prod.sh --with-dev`), mesures et seuils de passage à un serveur dédié dans [production.md](production.md). | Étudié, à activer | #848 |
+| **Territoires** : 24 gouvernorats, 264 délégations et 2 084 localités de l'INS (`ops/prod/data/territories.sql`). Les écrans ne lisent que les localités de la délégation ou des chantiers affichés. | Livré | #848 |
+| **Prix du simulateur au lancement** : les estimations indicatives restent visibles (#842, #843), y compris les valeurs signalées « de démonstration ». Sur une base neuve, `launch-reference.sql` active les dix repères nationaux. | Livré | #848 |
+| **Inscription avec e-mail confirmé** : les réponses suivent le compte Auth et l'espace est créé à la première connexion. DEV (sans confirmation) inchangé. | Livré | #848 |
+| **Pages légales** `/mentions-legales`, `/conditions`, `/confidentialite` : projets de texte ; informations de l'éditeur dans `dao-frontend/lib/legal.ts`. Le paquet PROD est refusé tant qu'elles sont incomplètes. Déclaration et autorisation INPDP à obtenir avant toute vraie donnée. | À valider | #848 |
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Signature électronique : fournisseur, niveau de signature, preuves, revue juridique tunisienne (#383).

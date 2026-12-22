@@ -1,0 +1,85 @@
+# D.A.O. PROD (#848 T2). Installé en /etc/caddy/dao-prod.caddy et importé par /etc/caddy/Caddyfile.
+# Variables de Caddy (/etc/dao-prod/caddy.env, root 0600) :
+#   DAO_ACCESS     beta (défaut) : page d'attente sans le cookie d'invitation ; public : site ouvert
+#   DAO_BETA_CODE  code long et aléatoire du lien d'invitation https://dao.tn/beta/<code>
+(dao_prod_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(self), microphone=(), payment=(), usb=()"
+		-Server
+		-X-Powered-By
+	}
+}
+
+{$DAO_SITE:dao.tn} {
+	import dao_prod_headers
+	encode zstd gzip
+	{$DAO_TLS:# certificat public automatique}
+
+	# État public minimal pour la supervision : version servie, date de dernière sauvegarde.
+	handle /.well-known/dao-status.json {
+		root * {$DAO_STATUS_ROOT:/var/lib/dao-prod/public}
+		rewrite * /status.json
+		header Cache-Control no-store
+		file_server
+	}
+
+	# Espaces privés et administration : jamais indexés ni mis en cache.
+	@private path /app /app/* /auth/* /api/* /invite/* /rapport/* /beta/*
+	header @private X-Robots-Tag "noindex, nofollow"
+	@authenticated path /app /app/* /api/*
+	header @authenticated Cache-Control "private, no-store"
+
+	@join {
+		path /beta/{$DAO_BETA_CODE:fermee}
+		expression `"{$DAO_BETA_CODE:fermee}" != "fermee"`
+	}
+	handle @join {
+		header Set-Cookie "dao_beta={$DAO_BETA_CODE:fermee}; Path=/; Max-Age=7776000; Secure; HttpOnly; SameSite=Lax"
+		redir * / 302
+	}
+	handle /beta/* {
+		respond "Lien d'invitation non valable." 404
+	}
+
+	@waiting expression `"{$DAO_ACCESS:beta}" != "public" && ("{$DAO_BETA_CODE:fermee}" == "fermee" || !{http.request.cookie.dao_beta}.matches("^{$DAO_BETA_CODE:fermee}$"))`
+	handle @waiting {
+		header X-Robots-Tag "noindex, nofollow"
+		header Cache-Control no-store
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>D.A.O. — Bientôt en ligne</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f4efe6;color:#16201f;font-family:system-ui,sans-serif;text-align:center"><main style="padding:24px"><p style="font-size:32px;font-weight:800;margin:0">D.A.O<span style="color:#e8632b">.</span></p><h1 style="font-size:22px">Bientôt en ligne</h1><p>La plateforme tunisienne de vos chantiers se prépare.</p></main></body></html>` 503
+	}
+
+	handle {
+		reverse_proxy {$DAO_UPSTREAM:127.0.0.1:3100} {
+			health_uri /auth/login
+			health_interval 5s
+		}
+	}
+
+	log {
+		output file {$DAO_LOG:/var/log/caddy/dao-prod.log} {
+			roll_size 20MiB
+			roll_keep 10
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				resp_headers>Set-Cookie delete
+				request>headers>Referer delete
+				request>uri regexp "(^/(?:invite|rapport|beta)/|[?]).*" "${1}REDACTED"
+			}
+		}
+	}
+}
+
+{$DAO_WWW:www.dao.tn} {
+	{$DAO_TLS:# certificat public automatique}
+	import dao_prod_headers
+	redir {$DAO_PUBLIC:https://dao.tn}{uri} 301
+}

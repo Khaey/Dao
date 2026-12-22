@@ -1,0 +1,2 @@
+# Seules commandes privilégiées du compte de déploiement PROD.
+dao-prod ALL=(root) NOPASSWD: /usr/bin/systemctl restart dao-prod.service, /usr/bin/systemctl stop dao-prod.service, /usr/bin/systemctl is-active dao-prod.service

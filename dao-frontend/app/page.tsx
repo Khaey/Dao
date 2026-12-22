@@ -134,6 +134,9 @@ export default function Home() {
             <a className={`rounded-md hover:text-ink ${focus}`} href="#comment-ca-marche">Comment ça marche</a>
             <Link className={`rounded-md hover:text-ink ${focus}`} href="/auth/login">Se connecter</Link>
             <Link className={`rounded-md hover:text-ink ${focus}`} href="/auth/forgot-password">Mot de passe oublié</Link>
+            <Link className={`rounded-md hover:text-ink ${focus}`} href="/mentions-legales">Mentions légales</Link>
+            <Link className={`rounded-md hover:text-ink ${focus}`} href="/conditions">Conditions</Link>
+            <Link className={`rounded-md hover:text-ink ${focus}`} href="/confidentialite">Confidentialité</Link>
           </nav>
         </div>
       </footer>
