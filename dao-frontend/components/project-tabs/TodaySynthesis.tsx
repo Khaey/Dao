@@ -14,7 +14,7 @@ const badge = (text: string) => <span className={`inline-block whitespace-nowrap
 const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
 const cols = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)]';
 
-export default function TodaySynthesis({ data, delays, decisions, onOpenDecisions, onOpenProofs, children }: { data: ProjectToday; delays: DelaysSnapshot | null; decisions: number | null; onOpenDecisions: () => void; onOpenProofs: () => void; children?: ReactNode }) {
+export default function TodaySynthesis({ illustrations, data, delays, decisions, onOpenDecisions, onOpenProofs, children }: { illustrations?: Record<string, string>; data: ProjectToday; delays: DelaysSnapshot | null; decisions: number | null; onOpenDecisions: () => void; onOpenProofs: () => void; children?: ReactNode }) {
   const lotNames = new Map(data.lots.map(l => [l.award_item_id, l.title]));
   const contractorOf = new Map(data.lots.map(l => [l.award_item_id, l.contractor_name]));
   const delayItems = [...(delays?.items ?? [])].sort((a, b) => b.daysLate - a.daysLate);
@@ -71,7 +71,7 @@ export default function TodaySynthesis({ data, delays, decisions, onOpenDecision
       <section aria-labelledby="proofs-title" className={`${card} lg:col-start-1 lg:row-start-2`}>
         <div className="flex items-baseline justify-between gap-3"><h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2><button type="button" onClick={onOpenProofs} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</button></div>
         {data.latest_proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{data.latest_proofs.slice(0, 3).map((p, index) => <li key={p.document_id} className={`overflow-hidden rounded-field border border-deck-line bg-white ${index === 2 ? 'hidden sm:block' : ''}`}>
-          <ProofThumb documentId={p.document_id} mime={p.mime_type} name={p.name} />
+          <ProofThumb illustrations={illustrations} documentId={p.document_id} mime={p.mime_type} name={p.name} />
           <div className="p-2.5 text-sm"><p className="truncate font-bold text-ink" title={p.name}>{p.name}</p><p className="truncate text-xs text-black/60">{lotNames.get(p.award_item_id) ?? 'Lot attribué'}{contractorOf.get(p.award_item_id) ? ` · ${contractorOf.get(p.award_item_id)}` : ''} · {day(p.created_at)}</p><span className="mt-1.5 inline-block">{badge('Justificatif joint')}</span></div>
         </li>)}</ul>}
       </section>

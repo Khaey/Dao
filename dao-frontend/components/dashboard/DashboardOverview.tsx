@@ -21,7 +21,6 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2
 
 export default function DashboardOverview({ projects, aside }: { projects: DashboardProject[]; aside: ReactNode }) {
   const [loaded, setLoaded] = useState<Loaded[] | null>(null);
-  const [openIds, setOpenIds] = useState<Set<string> | null>(null);
   const key = projects.map(p => p.id).join(',');
   useEffect(() => {
     let live = true;
@@ -37,6 +36,15 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  return <DashboardView loaded={loaded} aside={aside} />;
+}
+
+// The view receives an already authorised snapshot. Only the connected wrapper reads RPCs.
+export function DashboardView({ loaded, aside, open, illustrations }: {
+  loaded: Loaded[] | null; aside: ReactNode;
+  open?: (tab: 'today' | 'proofs') => void; illustrations?: Record<string, string>;
+}) {
+  const [openIds, setOpenIds] = useState<Set<string> | null>(null);
   const overview = useMemo(() => {
     if (!loaded) return null;
     const inputs: DashboardInput[] = loaded.filter(item => item.today).map(item => ({
@@ -84,7 +92,7 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
               <div className="flex min-w-0 items-center gap-3">
                 <img src={defaultProjectPhoto(row.projectType)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-[34px] w-11 shrink-0 rounded-md object-cover" />
                 <div className="min-w-0">
-                  <Link href={`/app/projects/${row.projectId}`} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</Link>
+                  {open ? <button onClick={() => open('today')} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</button> : <Link href={`/app/projects/${row.projectId}`} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</Link>}
                   <p className="truncate text-xs text-black/60">{typeLabels[row.projectType ?? ''] ?? 'Chantier'} · <button type="button" aria-expanded={isOpen(row.projectId)} onClick={() => toggle(row.projectId)} className="font-semibold text-teal hover:underline">{row.lots.length} lot{row.lots.length > 1 ? 's' : ''} {isOpen(row.projectId) ? '▴' : '▾'}</button></p>
                 </div>
               </div>
@@ -114,9 +122,9 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
         </section>
         </div>
         <section aria-labelledby="proofs-title" className="lg:col-start-1 lg:row-start-2 rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
-          <div className="flex items-baseline justify-between gap-3"><h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2>{overview.proofs.length > 0 && <Link href={`/app/projects/${overview.proofs[0].projectId}?tab=proofs`} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</Link>}</div>
+          <div className="flex items-baseline justify-between gap-3"><h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2>{overview.proofs.length > 0 && (open ? <button onClick={() => open('proofs')} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</button> : <Link href={`/app/projects/${overview.proofs[0].projectId}?tab=proofs`} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</Link>)}</div>
           {overview.proofs.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun justificatif joint pour le moment.</p> : <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{overview.proofs.slice(0, 3).map((proof, index) => <li key={proof.document_id} className={`overflow-hidden rounded-field border border-deck-line bg-white ${index === 2 ? 'hidden sm:block' : ''}`}>
-            <ProofThumb documentId={proof.document_id} mime={proof.mime_type} name={proof.name} />
+            <ProofThumb illustrations={illustrations} documentId={proof.document_id} mime={proof.mime_type} name={proof.name} />
             <div className="p-2.5 text-sm"><p className="truncate font-bold text-ink">{proof.name}</p><p className="truncate text-xs text-black/60">{proof.projectTitle}{proof.lotTitle ? ` · ${proof.lotTitle}` : ''} · {day(proof.created_at)}</p><span className="mt-1.5 inline-block">{proofBadge(proof.level)}</span></div>
           </li>)}</ul>}
         </section>
