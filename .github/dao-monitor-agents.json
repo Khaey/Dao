@@ -384,6 +384,12 @@
       "agent": "DAO Refonte métier",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 850,
+      "agent": "CLAUDE Coordinateur",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }

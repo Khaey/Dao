@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createLotPaymentsHandler, lotPaymentErrorMessage, normalizeLotPaymentCommand } from '../src/server/lotPaymentsHandler.js';
+
+const P = '0f9fd432-1111-4222-8333-444455556666';
+const A = '1a2b3c4d-1111-4222-8333-444455556666';
+const V = '2a2b3c4d-1111-4222-8333-444455556666';
+const D = '3a2b3c4d-1111-4222-8333-444455556666';
+const declare = { action: 'declare', idempotencyKey: 'pay-key-0001', awardItemId: A, kind: 'advance', amountMillimes: '2100000', paidOn: '2026-12-01', method: 'transfer' };
+
+test('payment commands (#850): whole positive millimes, real date, known fields only', () => {
+  assert.deepEqual(normalizeLotPaymentCommand({ ...declare, awardItemId: A.toUpperCase(), amountMillimes: 2100000, note: ' Virement ', documentIds: [D, D.toUpperCase()], installmentNo: 2, historyComplete: true }),
+    { action: 'declare', key: 'pay-key-0001', input: { awardItemId: A, kind: 'advance', amountMillimes: '2100000', paidOn: '2026-12-01', method: 'transfer', note: 'Virement', installmentNo: 2, documentIds: [D], historyComplete: true } });
+  assert.deepEqual(normalizeLotPaymentCommand({ action: 'confirm', idempotencyKey: 'pay-key-0002', paymentId: V }), { action: 'confirm', key: 'pay-key-0002', input: { paymentId: V } });
+  assert.deepEqual(normalizeLotPaymentCommand({ action: 'dispute', idempotencyKey: 'pay-key-0003', paymentId: V, reason: ' Montant non reçu ' }), { action: 'dispute', key: 'pay-key-0003', input: { paymentId: V, reason: 'Montant non reçu' } });
+  for (const bad of [
+    { ...declare, amountMillimes: '0' }, { ...declare, amountMillimes: '-1' }, { ...declare, amountMillimes: 1.5 }, { ...declare, amountMillimes: '1000000000000000' },
+    { ...declare, paidOn: '2026-02-30' }, { ...declare, paidOn: '01/12/2026' }, { ...declare, kind: 'refund' }, { ...declare, method: 'wallet' },
+    { ...declare, state: 'confirmed' }, { ...declare, awardItemId: 'x' }, { ...declare, idempotencyKey: 'short' }, { ...declare, documentIds: ['x'] }, { ...declare, historyComplete: 'yes' },
+    { action: 'confirm', idempotencyKey: 'pay-key-0002', paymentId: V, amountMillimes: '1' },
+    { action: 'dispute', idempotencyKey: 'pay-key-0002', paymentId: V }, { action: 'correct', ...declare, awardItemId: undefined, paymentId: V },
+    { action: 'attach', idempotencyKey: 'pay-key-0002', paymentId: V, documentIds: [] },
+    { action: 'pay', idempotencyKey: 'pay-key-0002', paymentId: V }, { action: 'toString', idempotencyKey: 'pay-key-0002', paymentId: V },
+  ]) assert.equal(normalizeLotPaymentCommand(bad), null, JSON.stringify(bad));
+});
+
+test('payment errors (#850): readable, no SQL leak', () => {
+  assert.equal(lotPaymentErrorMessage({ code: '42501', hint: 'payment_other_party' }).code, 'OTHER_PARTY');
+  assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_closed' }).status, 409);
+  assert.equal(lotPaymentErrorMessage({ code: '23505' }).status, 409);
+  assert.equal(lotPaymentErrorMessage({ code: 'XX000', message: 'relation secrète' }).message.includes('secrète'), false);
+});
+
+test('payment handler (#850): JWT required, allowlisted RPCs, private no-store responses', async () => {
+  const calls: Array<{ name: string; args: any }> = [];
+  const db = { rpc: async (name: string, args: any) => { calls.push({ name, args }); return { data: { projectId: P, lots: [] }, error: null }; } };
+  const api = createLotPaymentsHandler(db, async auth => auth === 'Bearer valid' ? { id: 'actor' } : null);
+  const url = 'https://dao.test/api/projects/payments', auth = { authorization: 'Bearer valid' };
+  assert.equal((await api(new Request(`${url}?project_id=${P}`))).status, 401);
+  const read = await api(new Request(`${url}?project_id=${P}`, { headers: auth }));
+  assert.equal(read.status, 200); assert.equal(read.headers.get('cache-control'), 'private, no-store');
+  assert.equal((await api(new Request(`${url}?project_id=${P}&x=1`, { headers: auth }))).status, 400);
+  assert.equal((await api(new Request(url, { method: 'POST', headers: auth, body: JSON.stringify(declare) }))).status, 200);
+  assert.equal((await api(new Request(url, { method: 'POST', headers: auth, body: '{' }))).status, 400);
+  assert.deepEqual(calls.map(c => c.name), ['lot_payments_snapshot_v1', 'lot_payment_command_v1']);
+  assert.equal((await api(new Request(url, { method: 'DELETE', headers: auth }))).status, 405);
+});

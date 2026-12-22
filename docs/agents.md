@@ -14,6 +14,7 @@
 | **Coordinateur Mission 1** | #543 assistant et #551 estimation CLOSED ; revue contractuelle de #577 sans devenir co-owner |
 | **OPT 4** | #555 réconciliation Supabase DEV et #476 VPS/OCE CLOSED |
 | **CLAUDE Coordinateur** (22/12/2026) | [#848](https://github.com/Khaey/Dao/issues/848) : préparation technique de dao.tn, responsable unique ; guide [production.md](production.md). Activation réservée à Ahmed |
+| **CLAUDE Coordinateur** (22/12/2026) | [#850](https://github.com/Khaey/Dao/issues/850) : suivi déclaratif de l'argent d'un chantier, du devis au solde et au bilan technique ; responsable unique |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 
 **Règle propriétaire** : création manuelle toujours disponible ; assistant BTP facultatif et paramétrable ; design PC et **mobile d'abord** ; sélection d'ouvrages persistante par lot/sous-lot facultatif ; coûts et quantités vérifiables uniquement. **Un chantier = un responsable**.
