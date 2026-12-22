@@ -303,7 +303,7 @@ function WorkDetail({ ctx, work, parent }: { ctx: Ctx; work: BtpWork; parent: { 
 
 const unitColumns: DataColumn<AdminCatalog['units'][number]>[] = [
   { id: 'unit', header: 'Unité', sortValue: u => u.label, cell: u => <span className="font-semibold">{u.label} <code className="text-xs text-black/45">{u.code}</code> <ActiveBadge active={u.active} /></span> },
-  { id: 'symbol', header: 'Symbole', cell: u => u.symbol, hideBelow: 'sm' },
+  { id: 'symbol', header: 'Symbole', sortValue: u => u.symbol, cell: u => u.symbol, hideBelow: 'sm' },
   { id: 'dimension', header: 'Dimension', sortValue: u => dimensionLabels[u.dimension] ?? u.dimension, cell: u => dimensionLabels[u.dimension] ?? u.dimension, hideBelow: 'md' },
   { id: 'scale', header: 'Décimales', align: 'right', sortValue: u => u.decimalScale, cell: u => u.decimalScale, hideBelow: 'md' },
   { id: 'works', header: 'Ouvrages', align: 'right', sortValue: u => u.workCount, cell: u => u.workCount },
