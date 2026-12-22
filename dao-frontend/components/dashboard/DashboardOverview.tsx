@@ -87,7 +87,7 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
         <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
           <h2 id="progress-title" className="text-xl font-bold text-ink">Avancement par chantier</h2>
           <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
-          <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-field bg-white px-3">
+          <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-field border border-deck-line bg-transparent px-3">
             <div className={rowGrid}>
               <div className="flex min-w-0 items-center gap-3">
                 <img src={defaultProjectPhoto(row.projectType)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-[34px] w-11 shrink-0 rounded-md object-cover" />
