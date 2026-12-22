@@ -14,9 +14,11 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 }
 
 // One status palette: teal = action, amber = waiting, green = done, red = problem, neutral = information.
-export function Badge({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'teal' | 'clay' | 'red' | 'waiting' | 'success' }) {
+// `vivid` : pastilles pleines de la maquette 5, pour les tableaux `deck`.
+export function Badge({ children, tone = 'neutral', vivid = false }: { children: React.ReactNode; tone?: 'neutral' | 'teal' | 'clay' | 'red' | 'waiting' | 'success'; vivid?: boolean }) {
+  const full = { neutral: 'bg-[#E9E3DA] text-[#555]', teal: 'bg-vif text-white', clay: 'bg-[#FDDCC4] text-[#8a3b07]', red: 'bg-red-700 text-white', waiting: 'bg-[#FFF0C9] text-[#7a5a00]', success: 'bg-[#1f7a4d] text-white' };
   const tones = { neutral: 'bg-sand text-ink', teal: 'bg-teal/10 text-teal', clay: 'bg-clay/10 text-clay', red: 'bg-red-50 text-red-700', waiting: 'bg-amber-50 text-amber-800', success: 'bg-emerald-50 text-emerald-800' };
-  return <span className={cn('inline-flex items-center rounded-control px-2 py-0.5 text-xs font-semibold', tones[tone])}>{children}</span>;
+  return <span className={cn('inline-flex items-center rounded-control px-2 py-0.5 text-xs font-semibold', vivid ? full[tone] : tones[tone])}>{children}</span>;
 }
 
 export function SectionHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: React.ReactNode }) {

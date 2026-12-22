@@ -1,3 +1,2 @@
 import Directory from '../../../../components/backoffice/Directory';
-import { StaffTabs, professionalTabs } from '../../../../components/backoffice/PageChrome';
-export default function Page() { return <><div className="mx-auto mb-5 max-w-6xl"><StaffTabs label="Vues des professionnels" tabs={professionalTabs} current="/app/dao/professionals" /></div><Directory view="professionals" /></>; }
+export default function Page() { return <Directory view="professionals" />; }

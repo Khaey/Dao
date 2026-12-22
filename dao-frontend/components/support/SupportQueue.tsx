@@ -1,5 +1,6 @@
 'use client';
 
+import { StaffHeader } from '../backoffice/PageChrome';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Inbox, LifeBuoy, RefreshCw, UserCheck } from 'lucide-react';
 import { Card, DataTable, ToolButton, type DataColumn } from '../ui';
@@ -93,11 +94,7 @@ export default function SupportQueue() {
   }
 
   return <section className="mx-auto w-full max-w-5xl space-y-6">
-    <header className="space-y-2">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Relations</p>
-      <h1 className="text-3xl font-bold tracking-tight text-ink">Assistance</h1>
-      <p className="max-w-2xl text-sm text-black/55">Demandes adressées à D.A.O. par les clients et les professionnels. Les conversations privées de chantier n’apparaissent jamais ici.</p>
-    </header>
+    <StaffHeader group="Relations" title="Assistance" description="Demandes adressées à D.A.O. par les clients et les professionnels. Les conversations privées de chantier n’apparaissent jamais ici." />
     {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
     {state === 'loading' && <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement des demandes…</span>{[0, 1, 2].map((key) => <div key={key} className="h-20 animate-pulse rounded-2xl bg-black/5" />)}</div>}
     {state === 'unavailable' && <Card className="flex items-start gap-4 p-5 sm:p-7">
@@ -126,7 +123,7 @@ export default function SupportQueue() {
       </div>
       {items.length === 0 ? <Card className="flex items-center gap-3 border-dashed text-sm text-black/60"><Inbox aria-hidden="true" size={20} className="text-black/35" />Aucune demande dans cette file.</Card>
         : <div className="space-y-3"><p className="text-sm text-black/55" aria-live="polite">{items.length} sur {total}</p>
-          <DataTable label="Demandes d’assistance" rows={items} rowKey={ticket => ticket.id} onRowActivate={ticket => void open(ticket.id)} columns={[
+          <DataTable deck className="bg-deck-card" label="Demandes d’assistance" rows={items} rowKey={ticket => ticket.id} onRowActivate={ticket => void open(ticket.id)} columns={[
             { id: 'subject', header: 'Demande', sortValue: t => t.subject, cell: t => <button type="button" onClick={event => { event.stopPropagation(); void open(t.id); }} className="block max-w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">
               <span className={`block break-words ${t.unread_count ? 'font-bold' : 'font-semibold'} text-ink group-hover:text-teal`}>{t.subject}{t.unread_count > 0 && <span className="ml-2 rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white" aria-label={`${t.unread_count} non lu${t.unread_count > 1 ? 's' : ''}`}>{t.unread_count}</span>}</span>
               <span className="mt-0.5 block truncate text-xs text-black/50">{t.reference}<span className="md:hidden"> · {t.requester_label ?? 'Demandeur'} · {formatSupportDate(t.last_message_at)}</span></span></button> },

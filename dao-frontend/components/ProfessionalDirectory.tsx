@@ -1,5 +1,6 @@
 'use client';
 
+import { StaffHeader, StaffTabs, professionalTabs } from './backoffice/PageChrome';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, MapPin, Search, SlidersHorizontal, Users, X } from 'lucide-react';
@@ -287,22 +288,20 @@ export default function ProfessionalDirectory({ review = false }: { review?: boo
   const total = rows?.length ?? 0;
 
   return <section className="mx-auto w-full max-w-6xl space-y-6">
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    {review ? <><StaffHeader group="Relations" title="Dossiers professionnels à contrôler" crumb="Fiches et médias" description="Contrôlez les informations déclarées, la visibilité et les médias avant publication." /><StaffTabs label="Vues des professionnels" tabs={professionalTabs} current="/app/dao/professionals/dossiers" /></> : <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="space-y-2">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">
-          {review ? 'Relations' : 'Annuaire D.A.O'}
+          Annuaire D.A.O
         </p>
         <h1 className="text-3xl font-bold tracking-tight text-ink">
-          {review ? 'Dossiers professionnels à contrôler' : 'Professionnels vérifiés'}
+          Professionnels vérifiés
         </h1>
         <p className="max-w-2xl text-sm text-black/55">
-          {review
-            ? 'Contrôlez les informations déclarées, la visibilité et les médias avant publication.'
-            : 'Comparez les professionnels vérifiés par D.A.O. : métiers, zones d’intervention, expérience et réalisations publiées.'}
+          Comparez les professionnels vérifiés par D.A.O. : métiers, zones d’intervention, expérience et réalisations publiées.
         </p>
       </div>
       {rows && <span className="hidden sm:block"><Badge tone="neutral">{total} professionnel{total > 1 ? 's' : ''}</Badge></span>}
-    </div>
+    </div>}
 
     {context && <Card className="border-teal/10 bg-teal/5">
       <p className="text-sm text-teal">Sélectionnez une fiche pour ce lot. L’invitation se prépare depuis l’équipe du chantier après votre choix.</p>
