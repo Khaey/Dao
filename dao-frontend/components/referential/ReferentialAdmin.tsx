@@ -1,9 +1,11 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Search } from 'lucide-react';
-import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../ui';
+import { ArrowLeft, Hammer, Layers, ListTree, Scale, Search } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { Badge, Button as BaseButton, Card, DataTable, Input, type DataColumn } from '../ui';
+import { lotIcon } from '../ui/lot-icon';
 import { StaffHeader } from '../backoffice/PageChrome';
 import TradesPanel from './TradesPanel';
 import {
@@ -19,7 +21,10 @@ export type ReferentialTab = (typeof REFERENTIAL_TABS)[number][0];
 const isTab = (value: string | null): value is ReferentialTab => REFERENTIAL_TABS.some(([id]) => id === value);
 const PROJECT_TYPES = Object.keys(projectTypeLabels) as ProjectType[];
 const RELEVANCES = Object.keys(relevanceLabels) as Relevance[];
-const select = 'mt-1 w-full rounded-control border border-black/10 bg-white p-3 text-sm';
+// Maquette 5 : action principale en orange vif, choix actif sur fond pêche à barre orange.
+function Button({ className, ...props }: React.ComponentProps<typeof BaseButton>) { return <BaseButton className={cn('rounded-field bg-vif font-bold hover:bg-teal', className)} {...props} />; }
+const pick = (active: boolean) => active ? 'border-l-4 border-vif bg-deck-open text-ink' : 'border-l-4 border-transparent hover:bg-sand';
+const select = 'mt-1 w-full rounded-field border border-deck-line bg-transparent p-3 text-sm';
 const linkButton = 'min-h-10 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-teal/5';
 
 type Ctx = { catalog: AdminCatalog; draft: boolean; run: (action: () => Promise<unknown>, message: string) => Promise<boolean>; goto: (tab: ReferentialTab, item?: string) => void; selected: string | null; select: (id: string | null) => void };
@@ -39,6 +44,12 @@ export default function ReferentialAdmin() {
     catch (e: any) { if (e.code === '42501') setDenied(true); else setError(e.message || 'Chargement impossible.'); }
   }, [versionParam]);
   useEffect(() => { void load(); }, [load]);
+  // Sur mobile, la rubrique active reste visible dans la barre défilante, sans déplacer la page.
+  const tabBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = tabBar.current, active = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (bar && active) bar.scrollLeft += active.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - active.clientWidth) / 2;
+  }, [tab]);
   const run = useCallback(async (action: () => Promise<unknown>, message: string) => {
     setError(''); setStatus('');
     try { await action(); setStatus(message); await load(); return true; } catch (e: any) { setError(e.message || 'Action refusée.'); return false; }
@@ -51,17 +62,18 @@ export default function ReferentialAdmin() {
   if (denied) return <section className="space-y-6"><StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel" />
     <Card className="text-sm text-black/70">Réservé à l’Admin D.A.O. Le référentiel n’est pas délégable : les autres rôles le consultent seulement à travers les parcours (assistant, création de chantier).</Card></section>;
 
-  return <section className="space-y-5" aria-labelledby="referential-title">
-    <StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel"
+  return <section className="space-y-5" aria-labelledby="staff-page-title">
+    <StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel" photo="/simulateur/chantier.webp"
       description="Métiers, lots, ouvrages, unités, règles et versions du catalogue utilisé par l’assistant et la création de chantier. Une version publiée ne se modifie jamais : on prépare un brouillon, on le valide puis on le publie." />
+    {viewed && <CatalogTiles version={viewed} />}
     {catalog && <VersionBar catalog={catalog} viewed={viewed} draft={draftVersion} onView={id => navigate({ version: id, item: null })} onTab={() => navigate({ tab: 'versions', item: null })} />}
-    <nav aria-label="Rubriques du référentiel" role="tablist" className="flex gap-2 overflow-x-auto border-b border-black/5">
+    <nav ref={tabBar} aria-label="Rubriques du référentiel" role="tablist" className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {REFERENTIAL_TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => navigate({ tab: id, item: null })}
-        className={['-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-semibold transition', tab === id ? 'border-teal text-teal' : 'border-transparent text-black/55 hover:text-ink'].join(' ')}>{label}</button>)}
+        className={cn('inline-flex min-h-10 shrink-0 items-center rounded-chip border px-3.5 text-sm font-semibold transition', tab === id ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{label}</button>)}
     </nav>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-    <p role="status" aria-live="polite" className={status ? 'rounded-xl bg-teal/10 p-3 text-sm text-teal' : 'sr-only'}>{status}</p>
-    {!ctx ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-2xl bg-black/5" />)}</div>
+    <p role="status" aria-live="polite" className={status ? 'rounded-field bg-teal/10 p-3 text-sm text-teal' : 'sr-only'}>{status}</p>
+    {!ctx ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-tile bg-black/5" />)}</div>
       : !viewed ? <Card className="text-sm text-black/60">Aucune version publiée pour ce pays.</Card> : <div role="tabpanel" aria-label={REFERENTIAL_TABS.find(([id]) => id === tab)?.[1]}>
         {tab === 'metiers' && <TradesTab ctx={ctx} onStatus={async m => { setStatus(m); await load(); }} onError={setError} />}
         {tab === 'lots' && <LotsTab ctx={ctx} />}
@@ -71,6 +83,14 @@ export default function ReferentialAdmin() {
         {tab === 'versions' && <VersionsTab ctx={ctx} onView={id => navigate({ version: id, item: null })} />}
       </div>}
   </section>;
+}
+
+function CatalogTiles({ version }: { version: BtpVersion }) {
+  const tiles = [['#F26B1D', Layers, version.counts.lots, 'Lots'], ['#14211F', ListTree, version.counts.subLots, 'Sous-lots'], ['#E8A317', Hammer, version.counts.works, 'Ouvrages'], ['#2E9E6B', Scale, version.counts.rules, 'Règles']] as const;
+  return <dl aria-label={`Contenu de la version ${version.code}`} className="grid grid-cols-4 gap-1.5 pt-2 lg:gap-[14px]">{tiles.map(([band, Icon, value, label]) => <div key={label} style={{ borderTopColor: band }} className="relative flex min-w-0 items-center gap-3.5 overflow-hidden rounded-tile border border-t-4 border-deck-line bg-deck-card px-2 py-2 min-[701px]:px-[18px] min-[701px]:py-4">
+    <span aria-hidden="true" className="pointer-events-none absolute -right-[30px] -top-[30px] h-[90px] w-[90px] rounded-full border border-deck-arc/35" />
+    <span aria-hidden="true" className="hidden h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[#FFE3CF] text-vif min-[701px]:flex"><Icon size={20} /></span>
+    <div className="flex min-w-0 flex-col-reverse"><dt className="truncate text-xs text-[#5E584F]">{label}</dt><dd className="text-lg font-extrabold leading-tight tabular-nums text-ink min-[701px]:text-[26px]">{value}</dd></div></div>)}</dl>;
 }
 
 function VersionBar({ catalog, viewed, draft, onView, onTab }: { catalog: AdminCatalog; viewed: BtpVersion | null; draft: BtpVersion | null; onView: (id: string | null) => void; onTab: () => void }) {
@@ -84,27 +104,27 @@ function VersionBar({ catalog, viewed, draft, onView, onTab }: { catalog: AdminC
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <label className="text-xs font-semibold text-black/60"><span className="sr-only">Changer de version</span>
-        <select aria-label="Version du référentiel" className="rounded-control border border-black/10 bg-white p-2.5 text-sm" value={viewed?.id ?? ''} onChange={e => onView(e.target.value === published?.id ? null : e.target.value)}>
+        <select aria-label="Version du référentiel" className="min-h-10 rounded-field border border-deck-line bg-transparent px-3 text-sm font-semibold text-ink" value={viewed?.id ?? ''} onChange={e => onView(e.target.value === published?.id ? null : e.target.value)}>
           {catalog.versions.map(v => <option key={v.id} value={v.id}>{v.code} · {statusLabels[v.status]}</option>)}</select></label>
       {draft && viewed?.id !== draft.id && <Button type="button" onClick={() => onView(draft.id)}>Ouvrir le brouillon {draft.code}</Button>}
-      {!draft && <Button type="button" className="bg-white text-teal ring-1 ring-inset ring-teal/30 hover:bg-teal/5" onClick={onTab}>Préparer une nouvelle version</Button>}
+      {!draft && <Button type="button" onClick={onTab}>Préparer une nouvelle version</Button>}
     </div>
   </Card>;
 }
 
 const date = (value: string | null) => value ? new Date(value.length === 10 ? `${value}T00:00:00` : value).toLocaleDateString('fr-FR') : '—';
 const dateTime = (value: string) => new Date(value).toLocaleString('fr-FR', { hourCycle: 'h23' });
-function VersionBadge({ status }: { status: BtpVersion['status'] }) { return <Badge tone={status === 'published' ? 'success' : status === 'draft' ? 'waiting' : 'neutral'}>{statusLabels[status]}</Badge>; }
+function VersionBadge({ status }: { status: BtpVersion['status'] }) { return <span className={cn('inline-block rounded-pill px-[9px] py-[2px] text-xs font-bold', status === 'published' ? 'bg-[#1f7a4d] text-white' : status === 'draft' ? 'bg-[#FFF0C9] text-[#7a5a00]' : 'bg-[#E9E3DA] text-[#555]')}>{statusLabels[status]}</span>; }
 function ActiveBadge({ active }: { active: boolean }) { return active ? null : <Badge tone="neutral">Inactif</Badge>; }
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="grid gap-1 border-t border-black/5 py-2 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]"><dt className="font-semibold text-black/55">{label}</dt><dd className="min-w-0 break-words">{children}</dd></div>;
+  return <div className="grid gap-1 border-t border-deck-line py-2 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]"><dt className="font-semibold text-black/55">{label}</dt><dd className="min-w-0 break-words">{children}</dd></div>;
 }
 function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return <label className="relative block min-w-[12rem] flex-1"><span className="sr-only">{label}</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-black/35" />
     <Input className="pl-10" placeholder={`${label}…`} value={value} onChange={e => onChange(e.target.value)} /></label>;
 }
 function Filter({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
-  return <label className="text-xs font-semibold text-black/60">{label}<select aria-label={label} className="mt-1 block w-full rounded-control border border-black/10 bg-white p-2.5 text-sm sm:w-auto" value={value} onChange={e => onChange(e.target.value)}>
+  return <label className="text-xs font-semibold text-black/60">{label}<select aria-label={label} className="mt-1 block w-full rounded-field border border-deck-line bg-transparent p-2.5 text-sm sm:w-auto" value={value} onChange={e => onChange(e.target.value)}>
     {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>;
 }
 const stateOptions: Array<[string, string]> = [['active', 'Actifs'], ['inactive', 'Inactifs'], ['all', 'Tous']];
@@ -136,10 +156,10 @@ function DraftForm({ title, fields, initial, submit, onDone, submitLabel = 'Enre
   const changes = Object.fromEntries(fields.filter(f => JSON.stringify(values[f.key]) !== JSON.stringify(initial[f.key])).map(f => [f.key, values[f.key]]));
   const missing = fields.some(f => f.required && (values[f.key] === undefined || values[f.key] === '' || (Array.isArray(values[f.key]) && !values[f.key].length)));
   const set = (key: string, value: unknown) => setValues(v => ({ ...v, [key]: value }));
-  return <form className="space-y-3 rounded-xl bg-sand/60 p-4" onSubmit={async e => { e.preventDefault(); if (await submit(changes, reason)) { setReason(''); onDone?.(); } }}>
+  return <form className="space-y-3 rounded-field border border-l-4 border-deck-line border-l-vif p-4" onSubmit={async e => { e.preventDefault(); if (await submit(changes, reason)) { setReason(''); onDone?.(); } }}>
     <h3 className="text-sm font-bold">{title}</h3>
     {fields.map(f => <div key={f.key}>{f.type === 'bool' ? <label className="flex min-h-10 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={!!values[f.key]} onChange={e => set(f.key, e.target.checked)} />{f.label}</label>
-      : f.type === 'types' ? <fieldset><legend className="text-xs font-semibold">{f.label}</legend><div className="mt-1 flex flex-wrap gap-2">{PROJECT_TYPES.map(t => <label key={t} className="flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm">
+      : f.type === 'types' ? <fieldset><legend className="text-xs font-semibold">{f.label}</legend><div className="mt-1 flex flex-wrap gap-2">{PROJECT_TYPES.map(t => <label key={t} className="flex min-h-10 items-center gap-1.5 rounded-chip border border-deck-line px-3 text-sm">
           <input type="checkbox" checked={(values[f.key] ?? []).includes(t)} onChange={e => set(f.key, e.target.checked ? [...(values[f.key] ?? []), t] : (values[f.key] ?? []).filter((x: string) => x !== t))} />{projectTypeLabels[t]}</label>)}</div></fieldset>
       : <label className="block text-xs font-semibold">{f.label}{f.type === 'select' ? <select aria-label={f.label} className={select} value={values[f.key] ?? ''} onChange={e => set(f.key, e.target.value)}>
           {!f.required && <option value="">—</option>}{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -166,6 +186,8 @@ const commonFields = (labelMax = 120): FieldDef[] => [
 const editable = <T extends { label: string; description: string; relevance: Relevance; projectTypes: ProjectType[]; sourceRef: string; active: boolean }>(x: T): Values =>
   ({ label: x.label, description: x.description, relevance: x.relevance, projectTypes: x.projectTypes, sourceRef: x.sourceRef, active: x.active });
 
+function LotMark({ title }: { title: string }) { const [Icon, color] = lotIcon(title); return <Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} />; }
+
 // ---- 1. Métiers
 function TradesTab({ ctx, onStatus, onError }: { ctx: Ctx; onStatus: (m: string) => Promise<void>; onError: (m: string) => void }) {
   const lotsByTrade = useMemo(() => {
@@ -177,7 +199,7 @@ function TradesTab({ ctx, onStatus, onError }: { ctx: Ctx; onStatus: (m: string)
       <p className="text-sm text-black/60">Un métier inactif n’est plus proposé pour les nouveaux lots ; les lots existants restent intacts. Renommer conserve le métier et tous ses liens. Les métiers sont communs à toutes les versions du référentiel.</p>
       <TradesPanel trades={ctx.catalog.trades} onChanged={onStatus} onError={onError} /></Card>
     <Card className="space-y-2 self-start"><h2 className="font-bold">Utilisés par {ctx.catalog.version?.code}</h2>
-      {!used.length ? <p className="text-sm text-black/60">Aucun lot rattaché.</p> : <ul className="divide-y divide-black/5">{used.map(t => <li key={t.id} className="py-2 text-sm">
+      {!used.length ? <p className="text-sm text-black/60">Aucun lot rattaché.</p> : <ul className="divide-y divide-deck-line">{used.map(t => <li key={t.id} className="py-2 text-sm">
         <p className="font-semibold">{t.name} {!t.active && <Badge tone="red">Inactif</Badge>}</p>
         <p className="text-xs text-black/55">{lotsByTrade.get(t.id)!.map((lot, i) => <span key={lot.id}>{i > 0 && ' · '}<button type="button" className="font-semibold text-teal hover:underline" onClick={() => ctx.goto('lots', lot.id)}>{lot.label}</button></span>)}</p></li>)}</ul>}</Card>
   </div>;
@@ -196,11 +218,11 @@ function LotsTab({ ctx }: { ctx: Ctx }) {
   const list = <Card className="space-y-3 p-4">
     <div className="flex flex-wrap items-end gap-2"><SearchBox label="Rechercher un lot ou sous-lot" value={query} onChange={setQuery} /><Filter label="Type de chantier" value={type} onChange={setType} options={typeOptions} /><Filter label="État" value={state} onChange={setState} options={stateOptions} /></div>
     {ctx.draft && <button type="button" className={linkButton} onClick={() => { setAdding(!adding); ctx.select(null); }}>{adding ? 'Fermer' : '+ Ajouter un lot'}</button>}
-    {!lots.length ? <p className="text-sm text-black/60">Aucun lot ne correspond.</p> : <ul className="space-y-2" aria-label="Lots">{lots.map(l => <li key={l.id} className="rounded-xl border border-black/5">
-      <button type="button" aria-current={ctx.selected === l.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(l.id); }} className={`flex w-full min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${ctx.selected === l.id ? 'bg-teal/10 text-teal' : 'hover:bg-sand'}`}>
-        <span className="min-w-0"><span className="font-semibold">{l.label}</span> <ActiveBadge active={l.active} /><span className="block truncate text-xs text-black/50">{trade(l.tradeId)?.name} · {subLotsOf(l.id).length} sous-lot(s)</span></span></button>
+    {!lots.length ? <p className="text-sm text-black/60">Aucun lot ne correspond.</p> : <ul className="space-y-2" aria-label="Lots">{lots.map(l => <li key={l.id} className="overflow-hidden rounded-sm border border-deck-line border-l-0">
+      <button type="button" aria-current={ctx.selected === l.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(l.id); }} className={`flex w-full min-h-[55px] items-center gap-2.5 border-l-4 border-vif px-3 py-2 text-left text-sm text-ink ${ctx.selected === l.id ? 'bg-deck-open' : 'bg-deck-closed hover:bg-deck-open'}`}>
+        <LotMark title={l.label} /><span className="min-w-0"><span className="text-[15px] font-bold">{l.label}</span> <ActiveBadge active={l.active} /><span className="block truncate text-xs text-black/50">{trade(l.tradeId)?.name} · {subLotsOf(l.id).length} sous-lot(s)</span></span></button>
       <ul className="pb-1 pl-4">{subLotsOf(l.id).filter(s => matchState(state, s.active) || !q).filter(s => !q || visible(s) || visible(l)).map(s => <li key={s.id}>
-        <button type="button" aria-current={ctx.selected === s.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(s.id); }} className={`flex w-full min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm ${ctx.selected === s.id ? 'bg-teal/10 text-teal' : 'text-black/70 hover:bg-sand'}`}>
+        <button type="button" aria-current={ctx.selected === s.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(s.id); }} className={`flex w-full min-h-10 items-center gap-2 px-3 text-left text-sm ${pick(ctx.selected === s.id)}`}>
           <span aria-hidden="true">↳</span><span className="min-w-0 truncate">{s.label}</span> <ActiveBadge active={s.active} /></button></li>)}</ul></li>)}</ul>}
   </Card>;
   const detail = adding && ctx.draft ? <DraftForm title="Nouveau lot" initial={{ relevance: 'conditional', projectTypes: [], active: true }} onDone={() => setAdding(false)}
@@ -274,8 +296,8 @@ function WorksTab({ ctx }: { ctx: Ctx }) {
       <Filter label="Unité" value={unit} onChange={setUnit} options={[['', 'Toutes'], ...catalog.units.map(u => [u.code, u.symbol] as [string, string])]} />
       <Filter label="Type de chantier" value={type} onChange={setType} options={typeOptions} /><Filter label="État" value={state} onChange={setState} options={stateOptions} /></div>
     <p className="text-xs text-black/50">{works.length} ouvrage(s){ctx.draft && ' · pour ajouter un ouvrage, ouvrez son sous-lot dans « Lots & sous-lots ».'}</p>
-    {!works.length ? <p className="text-sm text-black/60">Aucun ouvrage ne correspond.</p> : <ul className="divide-y divide-black/5" aria-label="Ouvrages">{works.map(w => <li key={w.id}>
-      <button type="button" aria-current={ctx.selected === w.id ? 'true' : undefined} onClick={() => ctx.select(w.id)} className={`w-full min-h-11 rounded-xl px-3 py-2 text-left text-sm ${ctx.selected === w.id ? 'bg-teal/10 text-teal' : 'hover:bg-sand'}`}>
+    {!works.length ? <p className="text-sm text-black/60">Aucun ouvrage ne correspond.</p> : <ul className="divide-y divide-deck-line" aria-label="Ouvrages">{works.map(w => <li key={w.id}>
+      <button type="button" aria-current={ctx.selected === w.id ? 'true' : undefined} onClick={() => ctx.select(w.id)} className={`w-full min-h-[55px] px-3 py-2 text-left text-sm ${pick(ctx.selected === w.id)}`}>
         <span className="font-semibold">{w.label}</span> <ActiveBadge active={w.active} /><span className="block truncate text-xs text-black/50">{parent(w).lot?.label} › {parent(w).subLot?.label} · {w.unitCode}</span></button></li>)}</ul>}
   </Card>;
   return <ListDetail list={list} selected={!!work} onBack={() => ctx.select(null)} detail={work ? <WorkDetail ctx={ctx} work={work} parent={parent(work)} /> : <Card className="text-sm text-black/60">Choisissez un ouvrage pour voir sa fiche.</Card>} />;
@@ -314,12 +336,12 @@ const unitColumns: DataColumn<AdminCatalog['units'][number]>[] = [
 function UnitsTab({ ctx }: { ctx: Ctx }) {
   const { catalog } = ctx; const work = (id: string) => catalog.works.find(w => w.id === id);
   return <div className="space-y-4">
-    <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 font-bold">Unités ({catalog.units.length})</h2>
+    <Card className="p-0"><h2 className="border-b border-deck-line px-5 py-3 font-bold">Unités ({catalog.units.length})</h2>
       <p className="px-5 pt-3 text-sm text-black/60">Les unités sont communes à toutes les versions ; elles ne portent ni quantité ni prix. Leur modification n’est pas proposée ici.</p>
       <div className="p-5 pt-3"><DataTable deck label="Unités" rows={catalog.units} rowKey={u => u.code} columns={unitColumns} initialSort={{ columnId: 'unit', direction: 'asc' }} empty="Aucune unité." /></div></Card>
     <Card className="space-y-3"><h2 className="font-bold">Modèles de métrés ({catalog.measurementTemplates.length})</h2>
       <p className="text-sm text-black/60">Rattachés à un ouvrage. Formules déterministes : toutes les dimensions sont saisies ou confirmées, aucune valeur par défaut ni ratio.</p>
-      <ul className="divide-y divide-black/5">{catalog.measurementTemplates.map(m => { const w = work(m.workId); return <li key={m.id} className="space-y-2 py-3 text-sm">
+      <ul className="divide-y divide-deck-line">{catalog.measurementTemplates.map(m => { const w = work(m.workId); return <li key={m.id} className="space-y-2 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2"><button type="button" className="text-left font-semibold text-teal hover:underline" onClick={() => ctx.goto('ouvrages', m.workId)}>{w?.label ?? m.workId}</button><ActiveBadge active={m.active} /></div>
         <p><code className="text-xs">{formulaText(m.formulaAst)}</code> → {m.outputUnitCode} · arrondi {m.roundingScale} décimale(s)</p>
         <p className="text-xs text-black/55">Saisies : {(m.inputSchema.required ?? []).join(', ')} · {m.assumptions.join(' ')} · Source : {m.sourceRef}</p>
@@ -339,11 +361,11 @@ function RulesTab({ ctx }: { ctx: Ctx }) {
   const list = <div className="space-y-4">
     <Card className="space-y-3 p-4"><h2 className="font-bold">Règles ({catalog.rules.length})</h2>
       <div className="flex flex-wrap gap-2"><Filter label="Type" value={kind} onChange={setKind} options={[['', 'Tous'], ...Object.entries(ruleTypeLabels)]} /><Filter label="Sévérité" value={severity} onChange={setSeverity} options={[['', 'Toutes'], ...Object.entries(severityLabels)]} /></div>
-      <ul className="divide-y divide-black/5" aria-label="Règles">{rules.map(r => <li key={r.id}><button type="button" aria-current={ctx.selected === r.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(r.id); }} className={`w-full min-h-11 rounded-xl px-3 py-2 text-left text-sm ${ctx.selected === r.id ? 'bg-teal/10 text-teal' : 'hover:bg-sand'}`}>
+      <ul className="divide-y divide-deck-line" aria-label="Règles">{rules.map(r => <li key={r.id}><button type="button" aria-current={ctx.selected === r.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(r.id); }} className={`w-full min-h-[55px] px-3 py-2 text-left text-sm ${pick(ctx.selected === r.id)}`}>
         <span className="font-semibold">{r.explanation}</span> <ActiveBadge active={r.active} /><span className="block text-xs text-black/50">{ruleTypeLabels[r.type] ?? r.type} · {severityLabels[r.severity]}</span></button></li>)}</ul></Card>
     <Card className="space-y-3 p-4"><h2 className="font-bold">Dépendances ({catalog.dependencies.length})</h2>
       {ctx.draft && <button type="button" className={linkButton} onClick={() => { setAdding(!adding); ctx.select(null); }}>{adding ? 'Fermer' : '+ Ajouter une dépendance'}</button>}
-      <ul className="divide-y divide-black/5" aria-label="Dépendances">{catalog.dependencies.map(d => <li key={d.id}><button type="button" aria-current={ctx.selected === d.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(d.id); }} className={`w-full min-h-11 rounded-xl px-3 py-2 text-left text-sm ${ctx.selected === d.id ? 'bg-teal/10 text-teal' : 'hover:bg-sand'}`}>
+      <ul className="divide-y divide-deck-line" aria-label="Dépendances">{catalog.dependencies.map(d => <li key={d.id}><button type="button" aria-current={ctx.selected === d.id ? 'true' : undefined} onClick={() => { setAdding(false); ctx.select(d.id); }} className={`w-full min-h-[55px] px-3 py-2 text-left text-sm ${pick(ctx.selected === d.id)}`}>
         <span className="font-semibold">{work(d.predecessorWorkId)?.label} → {work(d.successorWorkId)?.label}</span><span className="block text-xs text-black/50">{relationLabels[d.relationType]}{d.mandatory ? ' · obligatoire' : ''}</span></button></li>)}</ul></Card>
   </div>;
   const workOptions = catalog.works.filter(w => w.active).map(w => [w.id, w.label] as [string, string]);
@@ -401,7 +423,7 @@ function VersionsTab({ ctx, onView }: { ctx: Ctx; onView: (id: string | null) =>
   return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
     <div className="space-y-4">
       <Card className="space-y-3"><h2 className="font-bold">Versions ({catalog.versions.length})</h2>
-        <ul className="divide-y divide-black/5">{catalog.versions.map(v => <li key={v.id} className="py-3 text-sm">
+        <ul className="divide-y divide-deck-line">{catalog.versions.map(v => <li key={v.id} className="py-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{v.code} <VersionBadge status={v.status} /></p>
             {catalog.version?.id === v.id ? <span className="text-xs text-black/50">Consultée</span> : <button type="button" className={linkButton} onClick={() => onView(v.status === 'published' ? null : v.id)}>Consulter</button>}</div>
           <p className="text-xs text-black/55">{v.status === 'draft' ? `Préparée le ${date(v.createdAt)}${v.createdBy ? ` par ${v.createdBy}` : ''}` : v.publishedAt ? `Publiée le ${date(v.publishedAt)}${v.publishedBy ? ` par ${v.publishedBy}` : ''}` : `Préparée le ${date(v.createdAt)}, jamais publiée`}
@@ -428,7 +450,7 @@ function VersionsTab({ ctx, onView }: { ctx: Ctx; onView: (id: string | null) =>
     </div>
     <Card className="space-y-3 self-start"><h2 className="font-bold">Historique de {catalog.version?.code}</h2>
       {!catalog.events.length ? <p className="text-sm text-black/60">{catalog.version?.basedOnVersionId ? 'Aucun événement.' : 'Version initiale livrée par migration (#541) : aucun événement d’administration.'}</p>
-        : <ol className="divide-y divide-black/5">{catalog.events.map(e => <li key={e.id} className="py-2 text-sm"><p className="font-semibold">{actionLabels[e.action] ?? e.action}{e.entityKind && ` · ${kindLabels[e.entityKind as ItemKind] ?? e.entityKind}`}{e.entityCode && <code className="ml-1 text-xs text-black/50">{e.entityCode}</code>}</p>
+        : <ol className="divide-y divide-deck-line">{catalog.events.map(e => <li key={e.id} className="py-2 text-sm"><p className="font-semibold">{actionLabels[e.action] ?? e.action}{e.entityKind && ` · ${kindLabels[e.entityKind as ItemKind] ?? e.entityKind}`}{e.entityCode && <code className="ml-1 text-xs text-black/50">{e.entityCode}</code>}</p>
           {e.action === 'item_update' && e.before && e.after && <p className="text-xs text-black/55">{Object.keys(e.after).filter(k => JSON.stringify(e.after![k]) !== JSON.stringify(e.before![k])).join(', ')}</p>}
           <p className="text-xs text-black/50">{dateTime(e.createdAt)} · {e.actor ?? 'Équipe D.A.O.'} · {e.reason}</p></li>)}</ol>}
       {catalog.priceBooks === 0 && <p className="text-xs text-black/45">Aucune source tarifaire : le référentiel ne publie aucun prix.</p>}

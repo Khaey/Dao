@@ -1,17 +1,18 @@
 import Link from 'next/link';
+import ProjectHero from '../project-tabs/ProjectHero';
 
 // Shared chrome of the staff pages: the eyebrow names the menu group, so the page says where it lives.
-export function StaffHeader({ group, title, crumb, description, action }: { group: string; title: string; crumb?: string; description?: React.ReactNode; action?: React.ReactNode }) {
+export function StaffHeader({ group, title, crumb, description, action, photo }: { group: string; title: string; crumb?: string; description?: React.ReactNode; action?: React.ReactNode; /** Avec une photo, l'en-tête devient le bandeau de la maquette 5. */ photo?: string }) {
   return <>
     <nav aria-label="Fil d’Ariane" className="text-sm text-black/50"><Link href="/app/dao" className="font-semibold hover:text-teal">Tableau de bord</Link><span aria-hidden="true" className="mx-2">/</span><span aria-current="page">{crumb ?? title}</span></nav>
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    {photo ? <ProjectHero dense photo={photo} title={title} titleId="staff-page-title" as="h1" row aside={action}>{description}</ProjectHero> : <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0 space-y-1">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">{group}</p>
         <h1 className="text-3xl font-bold tracking-tight text-ink">{title}</h1>
         {description && <p className="max-w-2xl text-sm text-black/55">{description}</p>}
       </div>
       {action}
-    </header>
+    </header>}
   </>;
 }
 
