@@ -96,16 +96,14 @@ function* walk(dir) {
 export function checkBuild(raw, dir, env = process.env) {
   const { target, problems, supabaseUrl } = loadTarget(raw);
   if (env.NEXT_PUBLIC_SUPABASE_URL !== supabaseUrl) problems.push('build : NEXT_PUBLIC_SUPABASE_URL ne vise pas le projet déclaré');
-  let served = false, scanned = 0, legal = false;
+  let served = false, scanned = 0;
   for (const path of walk(dir)) {
     const text = readFileSync(path, 'latin1'), name = relative(dir, path); scanned++;
     for (const word of hits(text, target.forbidden ?? [])) problems.push(`build : ${name} contient ${word}`);
     if (/sb_secret_[A-Za-z0-9_-]{12,}/.test(text)) problems.push(`build : ${name} contient une clé secrète`);
     for (const token of text.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g) ?? []) if (jwtClaims(token)?.role === 'service_role') problems.push(`build : ${name} contient une clé service_role`);
-    if (name.endsWith('mentions-legales.html')) legal = text.includes('data-legal="complet"');
     if (name.startsWith('static') && text.includes(supabaseUrl)) served = true;
   }
-  if (target.rehearsal !== true && !legal) problems.push('build : pages légales incomplètes (dao-frontend/lib/legal.ts)');
   if (!scanned) problems.push('build : dossier vide');
   if (!served) problems.push('build : le navigateur ne recevrait pas l’adresse du projet déclaré');
   return [...new Set(problems)];

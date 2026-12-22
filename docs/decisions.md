@@ -295,7 +295,8 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Territoires** : 24 gouvernorats, 264 délégations et 2 084 localités de l'INS (`ops/prod/data/territories.sql`). Les écrans ne lisent que les localités de la délégation ou des chantiers affichés. | Livré | #848 |
 | **Prix du simulateur au lancement** : les estimations indicatives restent visibles (#842, #843), y compris les valeurs signalées « de démonstration ». Sur une base neuve, `launch-reference.sql` active les dix repères nationaux. | Livré | #848 |
 | **Inscription avec e-mail confirmé** : les réponses suivent le compte Auth et l'espace est créé à la première connexion. DEV (sans confirmation) inchangé. | Livré | #848 |
-| **Pages légales** `/mentions-legales`, `/conditions`, `/confidentialite` : projets de texte ; informations de l'éditeur dans `dao-frontend/lib/legal.ts`. Le paquet PROD est refusé tant qu'elles sont incomplètes. Déclaration et autorisation INPDP à obtenir avant toute vraie donnée. | À valider | #848 |
+| **Pages légales** `/mentions-legales`, `/conditions`, `/confidentialite` : projets de texte ; informations de l'éditeur dans `dao-frontend/lib/legal.ts`. L'ouverture publique (`acces.sh public`) est refusée tant qu'elles sont incomplètes. Déclaration et autorisation INPDP à obtenir avant toute vraie donnée. | À valider | #848 |
+| **dao.tn : même serveur, base neuve, 0 €** (Ahmed, 22/12/2026). Projet Supabase gratuit DAO-PROD créé ; mise en service en une commande (`ops/prod/mise-en-service.sh`) ; aucune offre payante sans nouvelle décision. | En cours | #861 |
 
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
