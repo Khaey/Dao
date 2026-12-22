@@ -76,6 +76,14 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   await go('Preuves');
   await expect(app.locator('main')).toContainText('Preuves');
   await capture('preuves');
+  await go('Documents');
+  await expect(app.getByText('Plans de pose · Indice B').first()).toBeVisible();
+  await capture('documents');
+  await go('Décisions');
+  await app.locator('a[href*="section=perimetre"]').first().click();
+  await app.getByTestId('scope-pending').getByRole('button',{name:'Accepter',exact:true}).click();
+  await expect(app.getByTestId('scope-message')).toContainText('Modification acceptée');
+  await capture('decision');
   await page.getByRole('link',{name:'Créer mon vrai projet'}).click();
   await expect(page).toHaveURL(/\/auth\/register$/);
 });

@@ -1,3 +1,4 @@
+import { dossier, proposal, scope } from './records';
 import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { scenario, title, envelope, artisan, illustrations } from '../app/demo/chantier';
@@ -13,10 +14,15 @@ const user={id:client?owner:worker,email:role+'@example.invalid',user_metadata:{
 const session={user,access_token:'demo-local-only'};
 const created_at='2026-04-15T10:00:00Z';
 const ids = (id:string) => 100*(1+['terrassement','structure','toiture','eau','electricite','alu','sol','peinture','bois','terrasse'].indexOf(id));
+let scopeState=root.dataset.scope ?? 'pending';
+const messages=[
+  {id:key(93),created_at:'2026-12-20T08:30:00Z',author_id:owner,body:'Les carreaux de la terrasse sont livrés. Pouvez-vous vérifier le calepinage ?'},
+  {id:key(94),created_at:'2026-12-21T11:00:00Z',author_id:worker,body:'Plan de pose vérifié. Je propose aussi les plinthes du couloir dans les modifications de périmètre.'},
+];
 let progress=Number(root.dataset.progress);
 type Row=Record<string,unknown>;
 const events:Row[]=[];
-const draft:Row={id:key(50),bid_id:key(51),version_no:1,validity:'current',created_at:new Date().toISOString()};
+const draft:Row={publication_id:invitation,id:key(50),bid_id:key(51),version_no:1,validity:'current',created_at:new Date().toISOString()};
 let item:Row|undefined;
 const documents = Object.entries(illustrations).filter(([id])=>client || ['terrasse','plans'].includes(id)).map(([id,path],i)=>({
   id:key(70+i),path,slug:id,project_id:projectId,owner_id:owner,original_name:id+'.webp',mime_type:'image/webp',
@@ -26,6 +32,7 @@ const documents = Object.entries(illustrations).filter(([id])=>client || ['terra
 function snapshot(){
   const {data,delays,budget,rows}=scenario(client,progress,'');
   data.project_id=projectId;
+  data.decisions_pending=Number(client && scopeState==='pending');
   delays.projectId=projectId;
   budget.projectId=projectId;
   for(const p of data.latest_proofs) {
@@ -84,7 +91,8 @@ function rpc(name:string,args:Row):unknown {
     case 'project_today_v1':return data;
     case 'schedule_delays_v1':return delays;
     case 'engineering_followup_v1':return {version:name,projectId,viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
-    case 'project_decisions_v1':return {projectId,viewerRole:role,total:0,mineCount:0,byKind:{},truncated:false,items:[]};
+    case 'project_decisions_v1':return {projectId,viewerRole:role,total:data.decisions_pending,mineCount:data.decisions_pending,
+      byKind:{scope_change:{total:data.decisions_pending,mine:data.decisions_pending}},truncated:false,items:data.decisions_pending?[proposal]:[]};
     case 'publication_lot_availability':return tables().publication_requests.filter(r=>r.publication_id===args.p_publication_id).map(r=>({publication_request_id:r.id,accepts_offers:r.publication_id===invitation}));
     default:return [];
   }
@@ -170,7 +178,16 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   const path=url.pathname;
   const body=bodyOf(init);
   if((init?.method??'GET')!=='GET'){
-    if(path==='/api/documents/download'){
+    if(path==='/api/messages' && body.conversation_id===key(95)) {
+      if(init?.method==='POST' && typeof body.body==='string')messages.push({id:crypto.randomUUID(),author_id:user.id,body:body.body,created_at:new Date().toISOString()});
+      return ok(null);
+    }
+    if(client && path==='/api/projects/scope-changes' && body.changeId===proposal.id && scopeState==='pending' && ['accept','reject'].includes(body.action)){
+      scopeState=body.action==='accept'?'accepted':'rejected';
+      parent.postMessage({scope:scopeState},'*');
+      return ok(scope(snapshot().data,client,scopeState));
+    }
+    if(path==='/api/documents/download'||path==='/api/documents/project/download'){
       const d=documents.find(d=>d.id===body.document_id);
       return d?ok(d.path):unavailable();
     }
@@ -191,8 +208,8 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
         item={...body,id:key(57),bid_version_id:draft.id,request_version_id:key(56)};
         return ok(item);
       }
-      if(path==='/api/bids/quote/metadata')Object.assign(draft,body);
-      if(path==='/api/bids/submit' && item)draft.status='submitted';
+      if(path==='/api/bids/quote/metadata')Object.assign(draft,{quote_valid_until:body.valid_until,quote_terms:body.terms,material_references:body.material_references});
+      if(path==='/api/bids/submit' && item)Object.assign(draft,{status:'submitted',submitted_at:new Date().toISOString()});
       return ok(draft);
     }
     return unavailable();
@@ -204,9 +221,18 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
     case '/api/projects/work-items':return works(url.searchParams);
     case '/api/projects/team':return ok({members:[{id:key(90),user_id:owner,participation_role:'client',status:'active',display_name:'Inès'}],
       invitations:[],events:[],is_client:client,can_prepare:false,can_view_private_details:client});
-    case '/api/projects/scope-changes':return ok({projectId,catalogVersion:null,lots:[]});
+    case '/api/projects/scope-changes':return ok(scope(snapshot().data,client,scopeState));
+    case '/api/documents/dossier':return ok(dossier(projectId,client,snapshot().data,documents));
+    case '/api/messages/conversations':return ok([{id:key(95),project_title:title,participant_name:client?artisan:'Inès',unread_count:0,
+      last_message:messages.at(-1)?.body,last_message_at:messages.at(-1)?.created_at}]);
+    case '/api/messages':return ok(messages);
     case '/api/notifications':return ok({rows:[],next_cursor:null,workspace:role,unread_count:0});
-    case '/api/contracts/agreements':return ok({agreement:null,reference:null,current_version:null,versions:[],acceptances:[],events:[],permissions:{party_role:role,can_propose:false,can_accept:false,can_reject:false}});
+    case '/api/contracts/agreements':{
+      const award=url.searchParams.get('award_id');
+      const {data,rows}=snapshot();
+      const items=data.lots.flatMap((l,i)=>key(ids(rows[i][0])+4)===award?[{award_item_id:l.award_item_id,request_id:l.request_id,
+        agreed_millimes:l.agreed_millimes,title:l.title,scope:rows[i][8],sub_lots:[]}]:[]);
+      return ok({agreement:null,reference:{award_id:award,project_id:projectId,currency:'TND',total_millimes:items[0]?.agreed_millimes??0,items},current_version:null,versions:[],acceptances:[],events:[],permissions:{party_role:role,can_propose:false,can_accept:false,can_reject:false}});}
     default:return unavailable();
   }
 }

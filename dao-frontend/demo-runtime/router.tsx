@@ -9,6 +9,7 @@ let revision = 0;
 export function setParams(value:Record<string,string>) { params = value; }
 function update() {
   current = new URL(trail[index],current);
+  Object.assign(window,{__demoSearch:current.search});
   revision++;
   listeners.forEach(fn=>fn());
   window.scrollTo(0,0);
