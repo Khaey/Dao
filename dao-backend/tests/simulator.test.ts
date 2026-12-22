@@ -349,13 +349,28 @@ test('simulator 4 types: a building is priced per m² with its basement, flagged
 });
 
 test('simulator 4 types: other constructions use their own unit (m² de bassin, mètre linéaire, extension à 2 niveaux)', () => {
-  const fence = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'fence', fenceType: 'wall', fenceHeight: 'medium', sizes: { fence: 80 } }));
+  const wall = Q({ projectKind: 'other', scope: 'fence_wall', variant: 'medium', basis: 'unit', sourceCode: 'test-fixture', min: 260_000, max: 420_000 });
+  const fence = simulate({ ...quickCatalog, rates: [...quickRates, wall] }, validateAnswers({ kind: 'other', other: 'fence', fenceType: 'wall', fenceHeight: 'medium', sizes: { fence: 80 } }));
   assert.equal(fence.cost.totalMin, 80 * 260_000);
   assert.equal(fence.cost.totalMax, 80 * 420_000);
   const pool = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'pool', poolType: 'concrete', sizes: { pool: 32 } }));
   assert.equal(pool.cost.totalMin, 32 * 1_800_000);
   const ext = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'extension', extLevels: 2, sizes: { extension: 25 }, tier: 'confort' }));
   assert.equal(ext.cost.totalMin, 50 * 1_300_000);
+});
+
+test('Sousse: reject demo, unverified and area rates for a 150 m decorative fence, 2 m high', () => {
+  const answers = validateAnswers({ kind: 'other', other: 'fence', fenceType: 'stone', fenceHeight: 'medium', sizes: { fence: 150 }, governorate: 'Sousse' });
+  const demo = Q({ projectKind: 'other', scope: 'fence_stone', variant: 'medium', basis: 'unit', min: 450_000, max: 750_000 });
+  const verified = { ...demo, sourceCode: 'test-fixture', code: 'test-linear', min: 123_000, max: 234_000 };
+  const invalid: SimRate[] = [demo, { ...verified, verifiedAt: null }, { ...verified, basis: 'm2' }, { ...verified, variant: 'low' }];
+  const missing = simulate({ ...quickCatalog, rates: invalid }, answers);
+  assert.equal(missing.cost.status, 'unavailable');
+  assert.deepEqual(missing.cost.lines, []);
+  const priced = simulate({ ...quickCatalog, rates: [...invalid, verified] }, answers);
+  assert.equal(priced.cost.status, 'complete');
+  assert.equal(priced.cost.totalMin, 150 * verified.min);
+  assert.equal(priced.cost.totalMax, 150 * verified.max);
 });
 
 test('simulator 4 types: without a verified value the price is unavailable, never invented', () => {
