@@ -22,7 +22,7 @@ const roles = [
   { name: 'Artisan', icon: HardHat, photo: 'chantier', action: 'Ouvrez une demande et chiffrez la pose du carrelage.' },
 ] as const;
 type Role = typeof roles[number]['name'];
-const link = 'min-h-11 font-semibold text-teal underline underline-offset-4';
+const link = 'min-h-9 sm:min-h-11 font-semibold text-teal underline underline-offset-4';
 const grid = 'grid gap-4 md:grid-cols-2';
 
 // One in-memory session per document. Replacing the subtree clears every draft.
@@ -42,17 +42,17 @@ export default function Demo() {
     };
   }, [session]);
   return <div className="min-h-screen bg-sand text-ink">
-    <div className="sticky top-0 z-30 bg-ink text-white">
+    <div className="sticky top-0 z-30 hidden bg-ink text-white sm:block">
       <div className="mx-auto flex max-w-screen-2xl items-center justify-between gap-2 px-4 py-1 text-xs font-semibold sm:text-sm">
         <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-vif" />Mode démonstration</span>
-        <button className="flex min-h-11 items-center gap-2" onClick={() => reset(session + 1)}><RotateCcw size={15}/>Recommencer</button>
+        <button className="flex min-h-9 items-center gap-2 sm:min-h-11" onClick={() => reset(session + 1)}><RotateCcw size={15}/>Recommencer</button>
       </div>
     </div>
-    <Session key={session} />
+    <Session key={session} restart={() => reset(session + 1)} />
   </div>;
 }
 
-function Session() {
+function Session({ restart }: { restart: () => void }) {
   const [role, choose] = useState<Role>();
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [menu, showMenu] = useState(false);
@@ -112,11 +112,12 @@ function Session() {
       </div>
     </aside>
     <div className="min-w-0 flex-1">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-deck-line bg-deck-card px-4 py-2 text-sm sm:px-7">
-        <div><b>{role}</b> · {client ? 'Inès' : 'Atelier Mosaïque'}<p className="text-xs text-ink/70">Projet fictif · 22 déc. 2026</p></div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button className={link} onClick={() => { choose(undefined); open('dashboard'); }}>Changer de rôle</button>
-          <a href="/auth/register" className="rounded-control bg-teal px-3 py-3 font-semibold text-white">Créer mon vrai projet</a>
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-deck-line bg-deck-card/95 px-4 py-1 text-[13px] backdrop-blur sm:static sm:flex-wrap sm:bg-deck-card sm:px-7 sm:py-2 sm:text-sm">
+        <div><span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-vif sm:hidden" aria-hidden="true" /><span className="sm:hidden">Démo · </span><b>{role}</b> · {client ? 'Inès' : 'Atelier Mosaïque'}<p className="hidden text-xs text-ink/70 sm:block">Projet fictif · 22 déc. 2026</p></div>
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" aria-label="Recommencer" className="flex min-h-9 items-center text-ink/70 sm:hidden" onClick={restart}><RotateCcw size={15} aria-hidden="true" /></button>
+          <button aria-label="Changer de rôle" className={link} onClick={() => { choose(undefined); open('dashboard'); }}><span className="sm:hidden">Rôle</span><span className="hidden sm:inline">Changer de rôle</span></button>
+          <a href="/auth/register" aria-label="Créer mon vrai projet" className="font-semibold text-teal underline-offset-2 hover:underline sm:rounded-control sm:bg-teal sm:px-3 sm:py-3 sm:text-white sm:no-underline"><span className="sm:hidden">Créer mon projet</span><span className="hidden sm:inline">Créer mon vrai projet</span></a>
         </div>
       </header>
       <main className="mx-auto max-w-[1500px] space-y-5 px-4 pb-28 pt-5 sm:px-6 lg:px-10 [&_.grid>*]:min-w-0">
