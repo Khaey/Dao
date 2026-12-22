@@ -13,6 +13,7 @@
 | **DEV 5** | [#578](https://github.com/Khaey/Dao/issues/578) **OPEN**, [PR #579](https://github.com/Khaey/Dao/pull/579) ouverte ; contrat guidé isolé, gates sur dernier SHA à terminer et intégration #577 à confirmer. #541/#548/#561/#566/#571 CLOSED |
 | **Coordinateur Mission 1** | #543 assistant et #551 estimation CLOSED ; revue contractuelle de #577 sans devenir co-owner |
 | **OPT 4** | #555 réconciliation Supabase DEV et #476 VPS/OCE CLOSED |
+| **CLAUDE Coordinateur** (22/12/2026) | [#848](https://github.com/Khaey/Dao/issues/848) : préparation technique de dao.tn, responsable unique ; guide [production.md](production.md). Activation réservée à Ahmed |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 
 **Règle propriétaire** : création manuelle toujours disponible ; assistant BTP facultatif et paramétrable ; design PC et **mobile d'abord** ; sélection d'ouvrages persistante par lot/sous-lot facultatif ; coûts et quantités vérifiables uniquement. **Un chantier = un responsable**.

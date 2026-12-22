@@ -4,10 +4,12 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Input } from '../../../components/ui';
 import { invitationReturn } from '../../../lib/collaboration';
-import { isStaffOnly, type AppRole } from '../../../lib/roles';
+import { isStaffOnly } from '../../../lib/roles';
+import { ensureAccount } from '../../../lib/account-setup';
 import { appReturnPath } from '../../../lib/session-return';
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
@@ -28,17 +30,34 @@ function loginErrorMessage(error: { code?: string; status?: number; name?: strin
 export default function Login() {
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
+  const [confirmation, setConfirmation] = useState<'done' | 'failed' | null>(null);
+  const r = useRouter();
   useEffect(() => {
     const search = window.location.search;
-    setReturnTo(invitationReturn(search) ?? appReturnPath(search));
-    setExpired(new URLSearchParams(search).get('raison') === 'session');
+    const target = invitationReturn(search) ?? appReturnPath(search);
+    setReturnTo(target);
+    const params = new URLSearchParams(search);
+    setExpired(params.get('raison') === 'session');
+    // Retour du lien de confirmation d'inscription. Ouvert dans le même navigateur, il connecte directement.
+    if (params.has('error_code') || window.location.hash.includes('error_code=')) { setConfirmation('failed'); return; }
+    if (!params.has('confirmation')) return;
+    setConfirmation('done');
+    if (!params.has('code')) return;
+    const supabase = supabaseBrowser();
+    void supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session) await enter(session.user, session.access_token, target);
+    }).catch(() => { /* La connexion par mot de passe reste possible. */ });
   }, []);
-  const r = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  async function enter(user: User, accessToken: string, target: string | null) {
+    const roles = await ensureAccount(supabaseBrowser(), user, accessToken);
+    r.push(target ?? (isStaffOnly(roles) ? '/app/dao' : '/app'));
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -53,13 +72,7 @@ export default function Login() {
         setSubmitting(false);
         return;
       }
-      if (returnTo) {
-        r.push(returnTo);
-        return;
-      }
-      const { data: roleRows } = await supabase.from('user_roles').select('role').eq('user_id', data.user.id);
-      const roles = (roleRows ?? []).map(row => row.role as AppRole);
-      r.push(isStaffOnly(roles) ? '/app/dao' : '/app');
+      await enter(data.user, data.session.access_token, returnTo);
     } catch (exception: any) {
       setError(loginErrorMessage(exception ?? {}));
       setSubmitting(false);
@@ -98,6 +111,8 @@ export default function Login() {
             <p className="mb-5 mt-3 hidden leading-7 text-ink/65 sm:mb-7 sm:block">Connectez-vous pour retrouver votre espace de travail.</p>
 
             <form onSubmit={submit} className="mt-5 space-y-4 sm:mt-0 sm:space-y-5">
+              {confirmation === 'done' && <p role="status" className="rounded-xl border border-teal/30 bg-teal/5 px-4 py-3 text-sm text-ink/80">Votre adresse e-mail est confirmée. Connectez-vous pour ouvrir votre espace.</p>}
+              {confirmation === 'failed' && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Ce lien n’est plus valable. Si votre adresse est déjà confirmée, connectez-vous ; sinon, recommencez l’inscription pour recevoir un nouveau lien.</p>}
               {expired && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Votre session a expiré. Reconnectez-vous : vous reviendrez à la page que vous consultiez.</p>}
               <div>
                 <label htmlFor="dao-login-email" className="mb-2 block text-sm font-semibold text-ink">Adresse e-mail</label>

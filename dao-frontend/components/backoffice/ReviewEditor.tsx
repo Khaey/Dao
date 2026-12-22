@@ -23,7 +23,7 @@ export default function ReviewEditor({projectId}:{projectId:string}){
     try {
       const r=await readBackoffice('project',{project_id:projectId});
       if(!r.rows?.version)throw Error('Chantier indisponible');
-      const db=supabaseBrowser(),tables=['trades','governorates','delegations','localities'];
+      const db=supabaseBrowser(),tables=['trades','governorates','delegations'];
       const [values,p,assigned,staffRows]=await Promise.all([
         Promise.all(tables.map(t=>db.from(t).select('*').order('name_fr'))),
         db.from('publications').select('id,safe_title,status').eq('project_id',projectId).order('published_at',{ascending:false}),
@@ -42,10 +42,17 @@ export default function ReviewEditor({projectId}:{projectId:string}){
       r.rows.reviewer_name=assigned.data?.display_name;
       r.rows.lots=r.rows.lots.map((lot:any)=>({...lot,was_published:publishedIds.has(lot.request_id)}));
       setResult(r);setData({...r.rows.version,lots:r.rows.lots,withdraw_lots:[]});
-      setCatalog(Object.fromEntries(tables.map((t,i)=>[t,values[i].data||[]])));setPublications(p.data||[]);setStaff(staffRows.rows);setAttribution(attributionRead?.[projectId]??null);
+      setCatalog((c:any)=>({...c,...Object.fromEntries(tables.map((t,i)=>[t,values[i].data||[]]))}));setPublications(p.data||[]);setStaff(staffRows.rows);setAttribution(attributionRead?.[projectId]??null);
     }catch(e:any){if(current===generation.current)setError(e.message);}
   },[projectId]);
   useEffect(()=>{setResult(null);setData(null);setEditing(false);void load();return()=>{generation.current++;};},[load]);
+  // 2 084 localités : seules celles de la délégation choisie sont lues.
+  const delegationId=data?.delegation_id;
+  useEffect(()=>{
+    let active=true;setCatalog((c:any)=>({...c,localities:[]}));
+    if(delegationId)void supabaseBrowser().from('localities').select('id,name_fr,delegation_id').eq('delegation_id',delegationId).order('name_fr').then(({data:rows})=>{if(active)setCatalog((c:any)=>({...c,localities:rows||[]}));});
+    return()=>{active=false;};
+  },[delegationId]);
   function toggleEditor(){setData({...result!.rows.version,lots:result!.rows.lots,withdraw_lots:[]});setEditing(!editing);}
   async function act(operation:()=>Promise<any>,success:string){if(saving)return;setSaving(true);setError('');try{await operation();setMessage(success);setEditing(false);setReassigning(false);setConfirmRefusal(false);setComment('');await load();}catch(e:any){setError(e.message);}finally{setSaving(false);}}
   const v=result?.rows.version,canManage=result?.rows.can_manage&&result?.rows.project.status!=='archived',canEdit=canManage&&(['client_review','dao_review'].includes(v?.status)||(v?.status==='approved'&&result?.rows.lots.some((lot:any)=>lot.withdrawals?.length>0))),pending=result?.rows.project.status!=='archived'&&['client_review','dao_review'].includes(v?.status);

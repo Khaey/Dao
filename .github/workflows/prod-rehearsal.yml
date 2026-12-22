@@ -1,0 +1,62 @@
+name: DAO répétition de mise en production
+
+# #848 : installe, met en ligne, casse, restaure et sauvegarde sur une machine jetable.
+# Aucun secret, aucun accès à DEV, aucune ressource hébergée.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ops/prod/**'
+      - 'ops/deploy-artifact-manifest.mjs'
+      - '.github/workflows/prod-*.yml'
+      - 'dao-frontend/app/auth/**'
+      - 'dao-frontend/lib/account-setup.ts'
+      - 'dao-frontend/tests/prod/**'
+      - 'dao-frontend/playwright.prod.config.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dao-prod-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: Répétition sur serveur jetable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            dao-frontend/package-lock.json
+            dao-backend/package-lock.json
+      - uses: supabase/setup-cli@v1.7.3
+        with:
+          version: 2.118.0
+      - name: Navigateur de recette
+        working-directory: dao-frontend
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Répéter installation, mise en ligne, échec, retour arrière, sauvegarde et restauration
+        run: bash ops/prod/rehearsal.sh system "$RUNNER_TEMP/repetition"
+      - name: Bilan
+        if: always()
+        run: |
+          { echo '### Répétition de mise en production'; echo '```'; cat "$RUNNER_TEMP/repetition/report.txt" || echo 'aucun rapport'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          sudo journalctl -u dao-prod.service -u dao-prod-backup.service --no-pager -n 60 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repetition-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/repetition/report.txt
+            ${{ runner.temp }}/repetition/captures
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,46 @@
+name: DAO supervision dao.tn
+
+# #848 T6 : contrôle externe toutes les 30 minutes. Inactif tant que DAO_PROD_ENABLED n'est pas true.
+# Une anomalie ouvre UNE issue d'alerte (GitHub prévient le propriétaire) ; le retour à la normale la ferme.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dao-prod-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: vars.DAO_PROD_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Contrôler puis alerter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAO_PROD_BETA_CODE: ${{ secrets.DAO_PROD_BETA_CODE }}
+        run: |
+          set -uo pipefail
+          title='[ALERTE dao.tn] Contrôle de santé en échec'
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          check() { bash ops/prod/health.sh https://dao.tn > health.txt 2>&1; }
+          ok=1
+          if ! check; then sleep 60; check || ok=0; fi
+          cat health.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          open="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title==\"$title\")][0].number // empty")"
+          if [ "$ok" = 0 ] && [ -z "$open" ]; then
+            { echo "@Khaey deux contrôles successifs ont échoué : $url"; echo; echo '```'; grep -E '^(HEALTH|SMOKE)' health.txt; echo '```'; echo 'Conduite à tenir : docs/production.md, « Incident ».'; } > body.md
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --assignee Khaey --body-file body.md
+          elif [ "$ok" = 1 ] && [ -n "$open" ]; then
+            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Retour à la normale : $url"
+          fi
+          [ "$ok" = 1 ]

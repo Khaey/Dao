@@ -1,0 +1,9 @@
+{
+  "name": "prod",
+  "rehearsal": false,
+  "publicUrl": "https://dao.tn",
+  "emailDomain": "dao.tn",
+  "supabaseRef": null,
+  "supabaseUrl": null,
+  "forbidden": ["nmbpjdltirotoifwuzat", "logiclab.fr", "logiclab.invalid", "dao-dev"]
+}
