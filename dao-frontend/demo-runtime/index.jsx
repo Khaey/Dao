@@ -1,0 +1,34 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import Layout from '../app/app/layout';
+import { router, usePathname, useSearchParams, setParams } from './router';
+import { start } from './data';
+
+const pages = require.context('../app/app',true,/^\.\/(?!dao\/|engineering\/|execution\/)(?:.*\/)?page\.tsx$/);
+const routes = pages.keys().map(key=>{
+  const names=[];
+  const path='/app'+key.slice(1,-9).replace(/\[([^\]]+)\]/g,(_,name)=>{names.push(name);return '([^/]+)';});
+  return {key,names,pattern:new RegExp('^'+path+'/?$')};
+}).sort((a,b)=>a.names.length-b.names.length);
+function Application(){
+  const path=usePathname();
+  const search=useSearchParams();
+  const route=routes.find(item=>item.pattern.test(path)) ?? routes.find(item=>item.key==='./page.tsx');
+  const match=path.match(route.pattern);
+  const params=Object.fromEntries(route.names.map((name,i)=>[name,match[i+1]]));
+  setParams(params);
+  const Page=pages(route.key).default;
+  return <Layout><Page key={path} params={params} searchParams={Object.fromEntries(search)}/></Layout>;
+}
+if(window.parent!==window && window.origin==='null'){
+  document.addEventListener('click',event=>{
+    const a=event.target.closest?.('a');
+    if(!a || event.defaultPrevented) return;
+    event.preventDefault();
+    const href=a.getAttribute('href');
+    if(href?.startsWith('/app'))router.push(href);
+  });
+  document.addEventListener('submit',event=>event.preventDefault());
+  start();
+  createRoot(document.getElementById('root')).render(<Application/>);
+}
