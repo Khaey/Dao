@@ -41,7 +41,7 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await expect(page.getByRole('button', { name: 'Enregistrer dans le brouillon' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Unités & métrés' }).click();
-  await expect(page.getByRole('cell', { name: /Mètre carré/ })).toBeVisible();
+  await expect(page.getByRole('grid', { name: 'Unités' }).getByText(/Mètre carré/).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Règles & dépendances' }).click();
   await expect(page.getByRole('list', { name: 'Règles' }).getByRole('button')).not.toHaveCount(0);
   await page.getByRole('tab', { name: 'Versions' }).click();

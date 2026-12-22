@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Search } from 'lucide-react';
-import { Badge, Button, Card, Input } from '../ui';
+import { Badge, Button, Card, DataTable, Input, type DataColumn } from '../ui';
 import { StaffHeader } from '../backoffice/PageChrome';
 import TradesPanel from './TradesPanel';
 import {
@@ -301,15 +301,22 @@ function WorkDetail({ ctx, work, parent }: { ctx: Ctx; work: BtpWork; parent: { 
   </Card>;
 }
 
+const unitColumns: DataColumn<AdminCatalog['units'][number]>[] = [
+  { id: 'unit', header: 'Unité', sortValue: u => u.label, cell: u => <span className="font-semibold">{u.label} <code className="text-xs text-black/45">{u.code}</code> <ActiveBadge active={u.active} /></span> },
+  { id: 'symbol', header: 'Symbole', cell: u => u.symbol, hideBelow: 'sm' },
+  { id: 'dimension', header: 'Dimension', sortValue: u => dimensionLabels[u.dimension] ?? u.dimension, cell: u => dimensionLabels[u.dimension] ?? u.dimension, hideBelow: 'md' },
+  { id: 'scale', header: 'Décimales', align: 'right', sortValue: u => u.decimalScale, cell: u => u.decimalScale, hideBelow: 'md' },
+  { id: 'works', header: 'Ouvrages', align: 'right', sortValue: u => u.workCount, cell: u => u.workCount },
+  { id: 'templates', header: 'Métrés', align: 'right', sortValue: u => u.templateCount, cell: u => u.templateCount },
+];
+
 // ---- 4. Unités & métrés
 function UnitsTab({ ctx }: { ctx: Ctx }) {
   const { catalog } = ctx; const work = (id: string) => catalog.works.find(w => w.id === id);
   return <div className="space-y-4">
     <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 font-bold">Unités ({catalog.units.length})</h2>
       <p className="px-5 pt-3 text-sm text-black/60">Les unités sont communes à toutes les versions ; elles ne portent ni quantité ni prix. Leur modification n’est pas proposée ici.</p>
-      <div className="overflow-x-auto p-5 pt-3"><table className="w-full min-w-[34rem] text-left text-sm"><thead><tr className="text-xs text-black/50"><th className="py-2">Unité</th><th>Symbole</th><th>Dimension</th><th>Décimales</th><th>Ouvrages</th><th>Métrés</th></tr></thead>
-        <tbody>{catalog.units.map(u => <tr key={u.code} className="border-t border-black/5"><td className="py-2 font-semibold">{u.label} <code className="text-xs text-black/45">{u.code}</code> <ActiveBadge active={u.active} /></td><td>{u.symbol}</td><td>{dimensionLabels[u.dimension] ?? u.dimension}</td><td>{u.decimalScale}</td>
-          <td>{u.workCount}</td><td>{u.templateCount}</td></tr>)}</tbody></table></div></Card>
+      <div className="p-5 pt-3"><DataTable label="Unités" rows={catalog.units} rowKey={u => u.code} columns={unitColumns} initialSort={{ columnId: 'unit', direction: 'asc' }} empty="Aucune unité." /></div></Card>
     <Card className="space-y-3"><h2 className="font-bold">Modèles de métrés ({catalog.measurementTemplates.length})</h2>
       <p className="text-sm text-black/60">Rattachés à un ouvrage. Formules déterministes : toutes les dimensions sont saisies ou confirmées, aucune valeur par défaut ni ratio.</p>
       <ul className="divide-y divide-black/5">{catalog.measurementTemplates.map(m => { const w = work(m.workId); return <li key={m.id} className="space-y-2 py-3 text-sm">
