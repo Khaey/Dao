@@ -76,13 +76,13 @@ function Session() {
           <span className="mt-2 block text-sm text-ink/75">{action}</span>
         </span>
       </button>)}</div>}
-    <a className={link} href="/auth/register">Créer mon vrai projet</a>
+    <a className={"inline-flex items-center " + link} href="/auth/register">Créer mon vrai projet</a>
   </main>;
 
   const { data, delays, photos, gantt, rows, budget, total } = scenario(client, progress, decision, quote);
   const visible: ProjectTab[] = client ? PROJECT_TABS.map(t => t.id) : ['today','works','planning','proofs','documents','history'];
   const shortcuts: Screen[] = client ? ['today','decisions','works','planning'] : ['dashboard','works','planning','proofs'];
-  const label = (id: Screen) => id === 'dashboard' ? 'Tableau de bord' : PROJECT_TABS.find(t => t.id === id)!.label;
+  const label = (id: Screen) => id === 'dashboard' ? 'Accueil' : PROJECT_TABS.find(t => t.id === id)!.label;
   const nav = <nav aria-label="Menu du chantier" className="space-y-3">
     <button className="flex items-center gap-3 p-3 font-semibold" onClick={() => open('dashboard')}><LayoutDashboard size={19}/>Tableau de bord</button>
     <ProjectTreeView title={title} current={screen} decisionCount={data.decisions_pending} visible={visible}
@@ -90,6 +90,10 @@ function Session() {
     {!client && <button className={link} onClick={() => open('consultation')}>Mes devis</button>}
   </nav>;
   const amount = quote && formatMillimes(quote.amount);
+  function switchTo(next: Role, destination: Screen) {
+    choose(next);
+    open(destination);
+  }
   const note = quote && <p role="status" className="font-semibold">Terrasse · {amount} TTC · {quote.status === 'accepted' ? 'Devis retenu' : quote.status === 'declined' ? 'Devis refusé' : 'En attente du Client'}</p>;
   const list = (items: string[]) => <Card className="divide-y divide-deck-line">{items.map(text => <p key={text} className="py-3">{text}</p>)}</Card>;
   const log = [
@@ -118,7 +122,7 @@ function Session() {
       <main className="mx-auto max-w-[1500px] space-y-5 px-4 pb-28 pt-5 sm:px-6 lg:px-10 [&_.grid>*]:min-w-0">
         {screen === 'dashboard' && (client ?
           <DashboardView loaded={[{ id:data.project_id,title,projectType:'construction',today:data,delays }]} illustrations={illustrations} open={open}
-            aside={<Card className="space-y-3"><SectionHeading title="À faire" description={data.decisions_pending ? 'Terrasse · ' + data.decisions_pending + ' décision(s) à traiter' : 'Toutes les décisions sont traitées.'}/>
+            aside={<Card className="space-y-3"><SectionHeading title="À faire" description={data.decisions_pending ? data.decisions_pending === 1 ? 'Terrasse · Une décision à traiter' : 'Terrasse · Deux décisions à traiter' : 'Toutes les décisions sont traitées.'}/>
               <Button onClick={() => open('decisions')}>Voir les décisions</Button></Card>} /> :
           <>
             <PageHeader eyebrow="Tableau de bord artisan" title="Bonjour Yassine" description="Atelier Mosaïque · Revêtements de sols et murs" />
@@ -153,12 +157,15 @@ function Session() {
             {decision ? <p role="status">Finition retenue · {decision}</p> : <div className="flex gap-2">{['Sable','Terre cuite'].map(c => <Button key={c} onClick={() => decide(c)}>{c}</Button>)}</div>}
           </Card>
           <Card className="space-y-3"><SectionHeading title="Pose sur terrasse · 40 m²" description="Atelier Mosaïque · Fourniture par le Client"/>
-            {note ?? <p>Pour recevoir une proposition, passez en mode Artisan et préparez le devis.</p>}
+            {note ?? <button className={link} onClick={() => switchTo('Artisan','consultation')}>Préparer le devis en tant qu’Artisan →</button>}
+            {quote?.status === 'accepted' && <Button onClick={() => open('budget')}>Voir le budget actualisé</Button>}
             {quote?.status === 'pending' && <div className="flex gap-3"><Button onClick={() => setQuote({...quote,status:'accepted'})}>Retenir le devis</Button><button className={link} onClick={() => setQuote({...quote,status:'declined'})}>Refuser</button></div>}
           </Card>
         </>}
         {screen === 'consultation' && (client ? <Card className="space-y-4"><SectionHeading title="Terrasse · Demande de devis" description="Pose seule · 40 m² · Réponse avant le 27 décembre" />{note}<Button onClick={() => open('decisions')}>Voir les décisions</Button></Card> :
-          <>{decision && <p>Finition retenue · {decision}</p>}{note ?? <Estimate submit={setQuote}/>}</>)}
+          <>{decision && <p>Finition retenue · {decision}</p>}{note ?? <Estimate submit={setQuote}/>}
+          {quote?.status === 'pending' && <Button onClick={() => switchTo('Client','decisions')}>Examiner le devis en tant que Client →</Button>}
+          {quote?.status === 'accepted' && <Button onClick={() => open('planning')}>Voir le planning</Button>}</>)}
         {screen === 'team' && client && list([...new Set(rows.map(r => r[2]))].map(company => company + ' · ' + rows.filter(r => r[2] === company).map(r => r[1]).join(', ')))}
         {screen === 'history' && list(log)}
         {screen === 'proofs' && <div className={grid}>{photos.map(p => <button key={p.id} onClick={() => enlarge(p.id)} className="overflow-hidden rounded-panel border border-deck-line bg-deck-card text-left">

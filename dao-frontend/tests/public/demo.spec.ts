@@ -67,6 +67,7 @@ test('Villa Jasmin · écrans partagés, deux rôles et deux sessions isolées',
   await expect(page.getByText('Total TTC · 1 605 TND')).toBeVisible();
   await capture('devis');
   await button('Proposer le devis fictif').click();
+  await expect(page.getByRole('button',{name:/Examiner le devis/})).toBeVisible();
   await go('Travaux');
   await page.getByRole('slider').press('ArrowRight');
   await button('Déclarer mon avancement').click();
@@ -78,7 +79,7 @@ test('Villa Jasmin · écrans partagés, deux rôles et deux sessions isolées',
   await button('Retenir le devis').click();
   await expect(page.getByText(/Devis retenu/)).toBeVisible();
   await capture('decisions');
-  await go('Budget');
+  await button('Voir le budget actualisé').click();
   await expect(page.getByTestId('budget-payments').locator('dd')).toHaveText(['209 100 TND','86 005 TND']);
   await go('Historique');
   await expect(page.getByText(/70 % déclarés/)).toBeVisible();
