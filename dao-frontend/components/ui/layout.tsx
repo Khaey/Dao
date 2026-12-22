@@ -17,14 +17,15 @@ export function PageHeader({ eyebrow, title, description, actions, aside }: { ey
   </header>;
 }
 
-export function StatCard({ label, value, hint, tone = 'neutral', progress }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'neutral' | 'action' | 'waiting' | 'success' | 'problem'; progress?: number }) {
+/** `compact` : sous 640 px, seulement le chiffre et un libellé court, pour tenir à plusieurs sur une ligne. */
+export function StatCard({ label, shortLabel, value, hint, tone = 'neutral', progress, compact = false }: { label: string; shortLabel?: string; value: ReactNode; hint?: ReactNode; tone?: 'neutral' | 'action' | 'waiting' | 'success' | 'problem'; progress?: number; compact?: boolean }) {
   const bar = { neutral: 'bg-ink', action: 'bg-vif', waiting: 'bg-deck-amber', success: 'bg-deck-green', problem: 'bg-red-600' }[tone];
-  return <div className="relative overflow-hidden rounded-tile border border-deck-line bg-deck-card p-4">
+  return <div className={cn('relative min-w-0 overflow-hidden rounded-tile border border-deck-line bg-deck-card', compact ? 'flex flex-col px-1.5 pb-2 pt-2.5 sm:block sm:p-4' : 'p-4')}>
     <span aria-hidden="true" className={cn('absolute inset-x-0 top-0 h-1', bar)} />
     <span aria-hidden="true" className="pointer-events-none absolute -right-[30px] -top-[30px] h-[90px] w-[90px] rounded-full border border-deck-arc/35" />
-    <p className="text-xs font-semibold uppercase tracking-wide text-black/50">{label}</p>
-    <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{value}</p>
-    {hint && <p className="mt-1 text-xs text-black/55">{hint}</p>}
+    <p className={compact ? 'order-2 mt-0.5 text-[10.5px] leading-snug text-[#5E584F] sm:mt-0 sm:text-xs sm:font-semibold sm:uppercase sm:tracking-wide sm:text-black/50' : 'text-xs font-semibold uppercase tracking-wide text-black/50'}>{compact && shortLabel ? <><span className="sr-only sm:not-sr-only">{label}</span><span aria-hidden="true" className="sm:hidden">{shortLabel}</span></> : label}</p>
+    <p className={cn('font-bold tabular-nums text-ink', compact ? 'text-[12px] leading-tight [overflow-wrap:anywhere] sm:mt-1 sm:text-2xl' : 'mt-1 text-2xl')}>{compact && typeof value === 'string' ? value.replace(/[\u00a0\u202f]/g, ' ') : value}</p>
+    {hint && <p className={cn('mt-1 text-xs text-black/55', compact && 'hidden sm:block')}>{hint}</p>}
     {progress != null && <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/[0.07]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
       <span className="block h-full rounded-full bg-vif" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
     </div>}

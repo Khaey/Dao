@@ -77,11 +77,11 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     {state === 'forbidden' && <p className="text-sm text-ink/60">Le budget est réservé au Client propriétaire et au gestionnaire du chantier.</p>}
     {state === 'error' && <p role="alert" className="text-sm text-red-700">Budget indisponible pour le moment.</p>}
     {state === 'ready' && data && <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Prévu (estimation privée)" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : 'Aucune estimation'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC` : 'Créez une estimation pour la comparer aux offres'} />
-        <StatCard label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : 'Aucun lot attribué'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : undefined} />
-        <StatCard label="Modifications acceptées" value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : 'Aucune'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : undefined} tone={data.acceptedChanges.acceptedCount ? 'waiting' : 'neutral'} />
-        <StatCard label="Attribué révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" tone="action" />
+      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4" data-testid="project-budget-tiles">
+        <StatCard compact label="Prévu (estimation privée)" shortLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : 'Aucune estimation'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC` : 'Créez une estimation pour la comparer aux offres'} />
+        <StatCard compact label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : 'Aucun lot attribué'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : undefined} />
+        <StatCard compact label="Modifications acceptées" shortLabel="Modifs" value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : 'Aucune'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : undefined} tone={data.acceptedChanges.acceptedCount ? 'waiting' : 'neutral'} />
+        <StatCard compact label="Attribué révisé" shortLabel="Révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" tone="action" />
       </div>
       <div className="rounded-xl bg-sand p-3 text-sm text-ink" data-testid="budget-payments">
         <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
