@@ -23,6 +23,12 @@ export async function btpSimulatorCases(db, test, { as }) {
     eq(pub.rates.every(r => r.sourceCode === 'valeur-factice-dao'), true);
     eq(pub.rates.filter(r => r.measure === 'cost').length, 30);
     eq(pub.rates.filter(r => r.measure === 'duration').length, 8);
+    const fences = pub.rates.filter(r => r.scope.startsWith('fence_') && r.measure === 'cost');
+    eq(fences.length, 9);
+    const decorative = fences.find(r => r.scope === 'fence_stone' && r.variant === 'medium');
+    eq(decorative.basis, 'unit');
+    eq(150 * decorative.min / 1000, 37500);
+    eq(150 * decorative.max / 1000, 54000);
     eq(pub.sources.length, 1);
     rate = list.rates.find(r => r.code === 'cost.construction.house.confort');
     eq(rate.min, 1200000);
