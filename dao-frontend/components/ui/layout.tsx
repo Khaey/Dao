@@ -75,7 +75,7 @@ export function SidePanel({ open, title, onClose, children, footer, label }: { o
   if (!open) return null;
   return <div className="fixed inset-0 z-50 flex justify-end bg-ink/30" onClick={onClose}>
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} onClick={e => e.stopPropagation()}
-      className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl outline-none sm:rounded-l-panel">
+      className="flex h-full w-full max-w-xl flex-col bg-deck-card shadow-2xl outline-none sm:rounded-l-panel">
       <div className="flex items-start justify-between gap-3 border-b border-black/10 p-5">
         <div className="min-w-0">{title}</div>
         <button type="button" onClick={onClose} aria-label="Fermer" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-black/10 hover:bg-sand"><X size={18} aria-hidden /></button>
