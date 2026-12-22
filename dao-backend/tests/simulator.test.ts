@@ -373,3 +373,24 @@ test('simulator 4 types: answers are strictly validated and ignore fields of oth
   const a = validateAnswers({ kind: 'other', other: 'pool', poolType: 'shell', fenceType: 'wall', use: 'office' });
   assert.equal(a.use, null); assert.equal(a.fenceType, null); assert.equal(a.poolType, 'shell');
 });
+
+test('national guides: Tunis 280 m², renovation, missing dimensions and priority of approved rates', () => {
+  const source = { code:'guide', title:'Test', publisher:'Test', uri:'https://example.org/', kind:'market_survey', publishedOn:null, accessedOn:'2026-12-22' };
+  const guides = [
+    { ...R({variant:'confort',min:1200000,max:1600000}), source },
+    { ...R({projectKind:'renovation',scope:'apartment',variant:'full',min:800000,max:1500000}), source },
+    { ...R({projectKind:'renovation',scope:'bathroom',basis:'unit',min:5000000,max:15000000}), source }
+  ];
+  const sample = { ...catalog, rates:[], sources:[], guides };
+  const a = validateAnswers({kind:'construction', model:'r1_flat', stage:'land', wishes:['garden'], governorate:'Tunis', sizes:{surface:280}});
+  const report = simulate(sample, a);
+  assert.equal(report.cost.guide, true);
+  assert.equal(report.cost.totalMin,336000000);
+  assert.equal(report.cost.totalMax,448000000);
+  assert.equal(report.sources[0].code,'guide');
+  assert.equal(simulate({...catalog,guides}, a).cost.guide,undefined);
+  assert.equal(simulate(sample,{...a,sizes:{}}).cost.perUnit,'m²');
+  const flat = validateAnswers({kind:'renovation',dwelling:'apartment',condition:'full',rooms:['whole','bathroom'],sizes:{whole:80}});
+  assert.equal(simulate(sample,flat).cost.totalMin,64000000);
+  assert.equal(simulate(sample,{...flat,rooms:['bathroom']}).cost.totalMin,5000000);
+});

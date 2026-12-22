@@ -6,7 +6,7 @@ import type { EmailConfiguration } from '../services/ResendEmailTransport.js';
 import { SIMULATOR_CONSENT_VERSION, type Answers, type Report, type SimCatalog } from './contract.js';
 import type { SimulationOrigin } from '../assistant/service.js';
 import { SimulatorInputError, assistantDescription, selectedWorkIds, simulate, validateAnswers } from './engine.js';
-import { range, renderSimulationPdf } from './pdf.js';
+import { costRange, renderSimulationPdf } from './pdf.js';
 
 type Rpc = { rpc(name: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: any }> };
 export type Contact = { firstName: string; lastName: string; phone: string; email: string };
@@ -36,12 +36,12 @@ const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
 
 export function reportEmail(input: { contact: Contact; reference: string; report: Report; publicUrl: string; from: string; pdf: Uint8Array }) {
   const { contact, report } = input;
-  const cost = report.cost.status === 'unavailable' ? 'Coût : non chiffré à ce stade (aucun prix vérifié)' : `Coût indicatif : ${range(report.cost.totalMin, report.cost.totalMax)}`;
+  const cost = report.cost.status === 'unavailable' ? 'Coût : À préciser sur devis' : `Coût indicatif : ${costRange(report.cost)}`;
   const registerUrl = `${input.publicUrl}/simulateur/reprendre?ref=${encodeURIComponent(input.reference)}`;
   const text = [
     `Bonjour ${contact.firstName},`, '',
     `Voici le rapport complet de votre simulation D.A.O. (réf. ${input.reference}) : ${report.title}.`,
-    `${cost}. Complexité : ${report.complexity.label}.`, '',
+    `${cost}${report.cost.guide ? " (repère national, hors options)" : ""}. Complexité : ${report.complexity.label}.`, '',
     'Le PDF joint détaille les lots, les durées par phase, les points à vérifier et les sources des prix.',
     'Estimation indicative, non contractuelle : seuls les devis des professionnels engagent un prix.', '',
     `Pour transformer cette simulation en chantier et recevoir des offres comparables : ${registerUrl}`, '',
@@ -55,7 +55,7 @@ export function reportEmail(input: { contact: Contact; reference: string; report
     greeting: `Bonjour ${contact.firstName},`,
     paragraphs: [['Voici le rapport PDF de votre simulation : lots, coût indicatif par poste, complexité, durées par phase, points à vérifier et sources des prix.']],
     card: { label: `Réf. ${input.reference}`, title: report.title, rows: [
-      { label: 'Coût', value: report.cost.status === 'unavailable' ? 'Non chiffré (aucun prix vérifié)' : range(report.cost.totalMin, report.cost.totalMax) },
+      { label: 'Coût', value: report.cost.status === 'unavailable' ? 'À préciser sur devis' : costRange(report.cost) },
       { label: 'Complexité', value: `${report.complexity.label} (${report.complexity.level}/5)`, badge: true },
     ] },
     cta: { label: 'Créer mon chantier', url: registerUrl },

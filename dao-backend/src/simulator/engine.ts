@@ -177,12 +177,21 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
   const unpriced: Array<{ code: string; label: string }> = [];
   const notes: string[] = [];
   let tierApplies = false;
+  let perUnit: 'm²' | 'm' | undefined;
   let incomplete = false;
   const add = (rate: SimRate, qty: number, basis: string, tierDependent = false) => lines.push({
     code: rate.code, label: rate.label, lotCodes: [], min: rate.min * qty, max: rate.max * qty, basis, sources: [rate.sourceCode], tierDependent, demo: rate.sourceCode === DEMO_SOURCE_CODE,
   });
   const main = (rate: SimRate | undefined, qty: number | undefined, basis: (q: number) => string, tierDependent = false) => {
-    if (!qty) { notes.push('Une dimension n’est pas précisée : le coût n’est pas calculé.'); incomplete = true; return; }
+    if (!qty && rate) {
+      perUnit = a.other === 'fence' ? 'm' : 'm²';
+      add(rate, 1, 'Prix par ' + perUnit, tierDependent);
+      tierApplies = tierDependent;
+      notes.push('Précisez la dimension pour obtenir le total.');
+      incomplete = true;
+      return;
+    }
+    if (!qty) return;
     if (!rate) { notes.push('Aucun prix vérifié pour ce type de projet : le coût n’est pas calculé.'); incomplete = true; return; }
     add(rate, qty, basis(qty), tierDependent); tierApplies = tierDependent;
   };
@@ -218,7 +227,7 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
   if (demo) notes.push(DEMO_NOTE);
   notes.push(NOTE);
   const status = !lines.length ? 'unavailable' : unpriced.length || incomplete ? 'partial' : 'complete';
-  return { status, tier, tierApplies, demo, lines, totalMin: lines.reduce((s, l) => s + l.min, 0), totalMax: lines.reduce((s, l) => s + l.max, 0), unpriced, notes };
+  return { status, tier, tierApplies, demo, perUnit, lines, totalMin: lines.reduce((s, l) => s + l.min, 0), totalMax: lines.reduce((s, l) => s + l.max, 0), unpriced, notes };
 }
 
 function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost'] {
@@ -309,6 +318,42 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
   if (!tierApplies) notes.push('Les sources vérifiées ne distinguent pas de gamme pour ce projet : la gamme ne modifie pas la fourchette.');
   notes.push('Estimation indicative, non contractuelle : seuls les devis des professionnels engagent un prix.');
   return { status, tier, tierApplies, lines, totalMin, totalMax, unpriced, notes };
+}
+
+// Keep published guides distinct from approved benchmarks. Use the same
+// calculation rules, but never mix their totals or claim work-level coverage.
+function planningCost(catalog: SimCatalog, a: Answers, original: Report['cost']): Report['cost'] {
+  if (original.status !== 'unavailable' || (a.kind !== 'construction' && a.kind !== 'renovation')) return original;
+  const rates: SimRate[] = (catalog.guides ?? [])
+    .filter(g => g.projectKind === a.kind && g.source.uri && g.min > 0 && g.max >= g.min)
+    .map((g, position) => ({ ...g, position, measure: 'cost', sourceCode: g.source.code,
+      sourceLocator: g.source.uri ?? '', lotCodes: [], workCodes: [], revision: 1, verifiedAt: null }));
+  if (!rates.length) return original;
+  const house = a.kind === 'construction';
+  const rooms = a.rooms?.includes('whole') ? a.rooms.filter(r => r === 'whole' || r === 'facade') : a.rooms;
+  const calc = (answers: Answers) => costs({ ...catalog, rates }, answers, []);
+  const cost = calc({ ...a, rooms });
+  if (!cost.lines.length) {
+    // When the user skipped dimensions, show a single unit price, never a project total.
+    const key = house ? 'surface' : rooms?.[0];
+    if (!key || a.sizes?.[key]) return original;
+    const unit = calc({ ...a, rooms: house ? [] : rooms?.slice(0, 1), sizes: { [key]: 1 } });
+    if (!unit.lines.length) return original;
+    Object.assign(cost, unit, { perUnit: 'm²' });
+  }
+  cost.guide = true;
+  if (house || cost.perUnit) cost.status = 'partial';
+  for (const l of cost.lines) {
+    const rate = rates.find(r => l.code === r.code || l.code.startsWith(r.code + '.'));
+    if (rate?.basis === 'm2') l.basis = (cost.perUnit ? '' : l.basis.split(' × ')[0] + ' × ')
+      + rate.min / 1000 + ' à ' + rate.max / 1000 + ' TND/m²';
+  }
+  cost.notes = [house
+    ? 'Repère national sur la surface habitable totale, tous niveaux confondus. Terrain, études et options comme le jardin à prévoir séparément.'
+    : 'Repère national de rénovation. Les pièces comprises dans le logement entier ne sont pas ajoutées une seconde fois.'];
+  if (cost.perUnit) cost.notes.push('Prix au m² du premier poste. Précisez les surfaces pour obtenir le total.');
+  cost.notes.push(NOTE);
+  return cost;
 }
 
 function schedule(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['schedule'] {
@@ -414,7 +459,8 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
     if (a.other === 'hangar') { out.push({ title: 'Usage prévu', detail: 'Stockage, atelier ou activité : le classement change les exigences.', who: 'Vous' }); out.push({ title: 'Portance du sol', detail: 'Nécessaire pour dimensionner la dalle.', who: 'Bureau d’études' }); out.push({ title: 'Permis de bâtir', detail: 'Selon la surface couverte.', who: 'Commune' }); }
     if (a.other === 'fence') { out.push({ title: 'Bornage', detail: 'La clôture doit suivre la limite exacte du terrain.', who: 'Géomètre' }); out.push({ title: 'Portail', detail: 'Portail et automatisme non compris.', who: 'Vous' }); out.push({ title: 'Hauteur maximale', detail: 'Une limite peut s’appliquer sur rue.', who: 'Commune' }); }
   }
-  if (cost.unpriced.length) out.push({ title: 'Postes non chiffrés', detail: `${cost.unpriced.map(u => u.label).join(', ')} : aucun prix vérifié n’est encore disponible.`, who: 'Devis des professionnels' });
+  if (cost.guide && cost.unpriced.length) out.push({ title: 'Postes à préciser', detail: cost.unpriced.map(u => u.label).join(', '), who: 'Vous' });
+  else if (cost.unpriced.length) out.push({ title: 'Postes non chiffrés', detail: `${cost.unpriced.map(u => u.label).join(', ')} : aucun prix vérifié n’est encore disponible.`, who: 'Devis des professionnels' });
   if (a.abroad) out.push({ title: 'Suivi à distance', detail: 'Désignez un représentant sur place ou suivez le chantier dans D.A.O.', who: 'Vous' });
   out.push({ title: 'Devis des professionnels', detail: 'Cette estimation ne remplace pas les offres : comparez-les lot par lot dans D.A.O.', who: 'Artisans et entreprises' });
   return out;
@@ -461,7 +507,7 @@ function summary(a: Answers): string[] {
 /** Calcule le rapport complet ; pur, déterministe et sans prix inventé. */
 export function simulate(catalog: SimCatalog, answers: Answers): Report {
   const lots = selection(catalog, answers);
-  const cost = costs(catalog, answers, lots);
+  const cost = planningCost(catalog, answers, costs(catalog, answers, lots));
   const usedSources = new Set([...cost.lines.flatMap(l => l.sources)]);
   const sched = schedule(catalog, answers, lots);
   for (const phase of sched.phases) for (const s of phase.sources) usedSources.add(s);
@@ -475,7 +521,8 @@ export function simulate(catalog: SimCatalog, answers: Answers): Report {
     complexity: complexity(answers, lots),
     schedule: sched,
     checks: checks(answers, lots, cost),
-    sources: catalog.sources.filter(s => usedSources.has(s.code)),
+    sources: [...new Map([...catalog.sources, ...(cost.guide ? (catalog.guides ?? []).map(g => g.source) : [])]
+      .filter(s => usedSources.has(s.code)).map(s => [s.code, s] as const)).values()],
   };
 }
 

@@ -39,6 +39,8 @@ export async function btpSimulatorCases(db, test, { as }) {
       eq(row.max, high * 1000);
     }
     eq(pub.sources.length, 1);
+    // Initial residential imports on a clean DB have never been verified.
+    eq(pub.guides.length, 0);
     rate = list.rates.find(r => r.code === 'cost.construction.house.confort');
     eq(rate.min, 1200000);
   });
