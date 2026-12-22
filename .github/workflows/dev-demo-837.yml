@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'dao-frontend/app/demo/**'
+      - 'dao-frontend/tests/public/demo.spec.ts'
       - '.github/workflows/dev-demo-837.yml'
   workflow_dispatch:
 

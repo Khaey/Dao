@@ -15,7 +15,7 @@ import { useUnreadTotal } from './NotificationShortcut';
 import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
 
-const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
+export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
@@ -28,17 +28,26 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
+  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate }} />;
+}
+
+export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible }: {
+  title?: string | null; current: ProjectTab | 'dashboard'; decisionCount: number | null;
+  href: (entry: ProjectTab) => string; onNavigate: (event: React.MouseEvent<HTMLAnchorElement>, entry: ProjectTab) => void;
+  visible?: readonly ProjectTab[];
+}) {
   const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
   const dot = (on: boolean) => on ? <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" /> : null;
   const link = (entry: { id: ProjectTab; label: string }) => {
+    if (visible && !visible.includes(entry.id)) return null;
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
-    return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={onNavigate} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
+    return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={event => onNavigate(event, entry.id)} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
       <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id !== 'decisions' && dot(on)}{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
   };
   const primary = PRIMARY_PROJECT_TABS.filter(entry => entry.id !== 'today');
   const synthesis = current === 'today';
   return <div role="group" aria-label="Ce chantier" className="ml-3 border-l border-black/10 pl-2">
-    <Link href={href('today')} scroll={false} onClick={onNavigate} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
+    <Link href={href('today')} scroll={false} onClick={event => onNavigate(event, 'today')} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
       <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
     <div className="space-y-1 pl-2">{primary.map(link)}</div>
     <div className="mt-1 space-y-1 border-t border-black/5 pl-2 pt-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
@@ -66,12 +75,19 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
       { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
     ];
-  const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
   if (staff && !match) return null;
   const more = match ? !['today', 'decisions', 'works', 'planning'].includes(current) : false;
-  return <nav aria-label={match ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
+}
+
+export function MobileNavigation({ items, more, unread, chantier, onMore, select }: {
+  items: { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null }[];
+  more: boolean; unread: number; chantier: boolean; onMore: () => void; select?: (index: number) => void;
+}) {
+  const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
+  return <nav aria-label={chantier ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
     <div className="mx-auto flex max-w-xl items-stretch">
-      {items.map(item => { const Icon = item.icon; return <Link key={item.key} href={item.href} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
+      {items.map((item, index) => { const Icon = item.icon; return <Link key={item.key} href={item.href} onClick={select ? event => { event.preventDefault(); select(index); } : undefined} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
         <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
         <span className="max-w-full truncate">{item.label}</span></Link>; })}
       <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
