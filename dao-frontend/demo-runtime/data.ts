@@ -91,6 +91,7 @@ function rpc(name:string,args:Row):unknown {
     case 'project_today_v1':return data;
     case 'schedule_delays_v1':return delays;
     case 'engineering_followup_v1':return {version:name,projectId,viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
+    case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
     case 'project_decisions_v1':return {projectId,viewerRole:role,total:data.decisions_pending,mineCount:data.decisions_pending,
       byKind:{scope_change:{total:data.decisions_pending,mine:data.decisions_pending}},truncated:false,items:data.decisions_pending?[proposal]:[]};
     case 'publication_lot_availability':return tables().publication_requests.filter(r=>r.publication_id===args.p_publication_id).map(r=>({publication_request_id:r.id,accepts_offers:r.publication_id===invitation}));
