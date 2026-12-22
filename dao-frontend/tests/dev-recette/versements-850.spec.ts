@@ -1,0 +1,131 @@
+import type { Locator, Page } from "@playwright/test";
+import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
+import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+
+// #850 — Recette DEV des versements déclarés, sur le chantier fictif « RECETTE 03/11 » du Client A.
+// Chaque passage déclare un versement au libellé unique, le confirme, puis l'annule d'un commun accord :
+// les montants du lot reviennent à leur valeur de départ et l'historique reste. Aucun mouvement d'argent.
+
+const millimes = (text: string) => { const m = /([\d\s\u00a0\u202f]+(?:,\d{1,3})?)\s*TND/.exec(text); return m ? Math.round(Number(m[1].replace(/\s/g, "").replace(",", ".")) * 1000) : null; };
+async function openPayments(page: Page, projectId: string) {
+  await page.goto(`/app/native-execution/${projectId}?section=versements`);
+  await waitForContent(page);
+  const section = page.getByTestId("lot-payments");
+  await section.waitFor();
+  await expect(section.getByText("Chargement des versements…")).toHaveCount(0, { timeout: 20_000 });
+  return section;
+}
+const figure = (detail: Locator, name: string) => detail.getByTestId("payment-reconciliation").locator("div").filter({ has: detail.page().getByText(name, { exact: true }) }).locator("dd");
+
+test("Versements : déclaration en attente, confirmation, solde, rechargement et annulation", async ({ as, snap }, testInfo) => {
+  const note = syntheticLabel("Versement", testInfo.project.name);
+  const client = await as("clientA");
+  const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
+  let section = await openPayments(client, projectId);
+  let detail = section.getByTestId("payment-lot");
+  const lotName = (await detail.getAttribute("aria-label"))!;
+  const lotTitle = lotName.replace("Versements du lot ", "");
+
+  // L'Artisan titulaire du lot ouvert ; l'autre Artisan ne doit pas voir ce lot.
+  const holders: Page[] = [];
+  for (const role of ["artisanA", "artisanB"] as const) {
+    const page = await as(role);
+    const own = await openPayments(page, projectId);
+    if (await own.getByRole("row", { name: `Voir les versements : ${lotTitle}`, exact: true }).count()) holders.push(page);
+    else await expect(page.locator("main")).not.toContainText(lotTitle);
+  }
+  expect(holders, "un seul Artisan de recette est titulaire du lot").toHaveLength(1);
+  const artisan = holders[0];
+  const openLot = async (page: Page) => {
+    const own = await openPayments(page, projectId);
+    await own.getByRole("row", { name: `Voir les versements : ${lotTitle}`, exact: true }).click();
+    return own.getByTestId("payment-lot");
+  };
+
+  const before = millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0;
+  const engaged = millimes(await figure(detail, "Engagé").innerText())!;
+  await detail.getByRole("button", { name: "Déclarer un versement" }).click();
+  const form = detail.getByTestId("payment-form");
+  await form.getByLabel("Montant versé (TND)").fill("2 100");
+  await form.getByLabel("Date du versement").fill("2026-12-01");
+  await form.getByLabel(/^Note/).fill(note);
+  await form.getByRole("button", { name: "Déclarer", exact: true }).click();
+  await expect(section.getByTestId("payment-message")).toContainText("après la confirmation de l’Artisan");
+  // Une déclaration ne change pas le payé.
+  expect(millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0).toBe(before);
+  await snap(client, "versement-declare-client");
+  await expectNoHorizontalOverflow(client);
+
+  // La ligne la plus récente à confirmer est ouverte et vérifiée par sa note unique.
+  const openPayment = async (page: Page, lot: Locator, state: string) => {
+    const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le versement/ }).filter({ hasText: state });
+    for (let i = 0; i < await rows.count(); i++) {
+      await rows.nth(i).click();
+      const panel = page.getByRole("dialog", { name: "Détail du versement" });
+      if (await panel.getByText(note, { exact: true }).count()) return panel;
+      await panel.getByRole("button", { name: "Fermer" }).click();
+    }
+    throw new Error("Versement de recette introuvable");
+  };
+  let own = await openLot(artisan);
+  let panel = await openPayment(artisan, own, "À confirmer");
+  await snap(artisan, "versement-a-confirmer-artisan");
+  await panel.getByRole("button", { name: "J’ai reçu ce montant" }).click();
+  await expect(artisan.getByTestId("payment-message")).toContainText("Réception confirmée");
+
+  // Historique complet : attesté par une partie, confirmé par l'autre (une seule fois par lot).
+  detail = await openLot(client);
+  if (await detail.getByRole("button", { name: "Tous les versements sont saisis" }).count()) {
+    await detail.getByRole("button", { name: "Tous les versements sont saisis" }).click();
+    own = await openLot(artisan);
+    await own.getByRole("button", { name: "Oui, l’historique est complet" }).click();
+    await expect(artisan.getByTestId("payment-message")).toContainText("Historique complet");
+  }
+
+  // Stable après rechargement : le versement compte une seule fois et le solde suit.
+  for (let i = 0; i < 2; i++) {
+    detail = await openLot(client);
+    expect(millimes(await figure(detail, "Payé et confirmé").innerText())).toBe(before + 2_100_000);
+    expect(millimes(await figure(detail, "Solde du contrat").innerText())).toBe(Math.abs(engaged - before - 2_100_000));
+  }
+  await snap(client, "versement-confirme-client");
+
+  // Annulation d'un commun accord : retour aux montants de départ.
+  panel = await openPayment(client, detail, "Confirmé");
+  await panel.getByRole("button", { name: "Demander l’annulation" }).click();
+  await panel.getByLabel("Pourquoi annuler ce versement confirmé ?").fill("Fin de recette #850 (test, ne pas traiter)");
+  await panel.getByRole("button", { name: "Demander l’annulation" }).click();
+  await expect(client.getByTestId("payment-message")).toContainText("Demande envoyée");
+  own = await openLot(artisan);
+  panel = await openPayment(artisan, own, "Annulation demandée");
+  await panel.getByRole("button", { name: "Accepter l’annulation" }).click();
+  await expect(artisan.getByTestId("payment-message")).toContainText("annulé d’un commun accord");
+  detail = await openLot(client);
+  expect(millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0).toBe(before);
+});
+
+test("Versements : rapprochement dans Budget et Synthèse, bilan de réception, refus d’un tiers", async ({ as, snap }) => {
+  const client = await as("clientA");
+  const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
+  await client.goto(`/app/projects/${projectId}?tab=budget`);
+  await waitForContent(client);
+  await expect(client.getByTestId("budget-payments").getByRole("link", { name: /Versements et justificatifs/ })).toBeVisible({ timeout: 20_000 });
+  await snap(client, "versements-budget");
+  await expectNoHorizontalOverflow(client);
+  await client.goto(`/app/projects/${projectId}`);
+  await waitForContent(client);
+  await expect(client.getByTestId("today-money")).toContainText("Solde des contrats", { timeout: 20_000 });
+  await snap(client, "versements-synthese");
+  await expectNoHorizontalOverflow(client);
+  await client.goto(`/app/native-execution/${projectId}/reception`);
+  await waitForContent(client);
+  await expect(client.getByRole("grid", { name: "Bilan technique par lot" })).toBeVisible({ timeout: 30_000 });
+  await expect(client.getByRole("alert")).toHaveCount(0);
+  await snap(client, "bilan-reception");
+  await expectNoHorizontalOverflow(client);
+
+  const stranger = await as("clientB");
+  const section = await openPayments(stranger, projectId);
+  await expect(section).toContainText("Les versements sont réservés");
+  await expect(section).not.toContainText("TND");
+});

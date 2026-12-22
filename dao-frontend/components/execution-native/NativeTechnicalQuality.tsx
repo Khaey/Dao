@@ -9,32 +9,32 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 type Lot = NativeExecutionPlanDTO['lots'][number];
 type Plan = NativeExecutionPlanDTO;
 type LatestEvent = { id: string; kind: string; status: string; note: string | null; createdAt: string } | null;
-type Inspection = {
+export type Inspection = {
   id: string; status: string; revision: number; requestNote: string | null; createdAt: string; latestEvent: LatestEvent;
   permissions: { canStart: boolean; canComplete: boolean; canWithdraw: boolean; canComment: boolean; canManagerComment: boolean };
 };
-type Reserve = {
+export type Reserve = {
   id: string; inspectionId: string | null; title: string; description: string; category: string; severity: string; location: string | null;
   bidSubLotId: string | null; nativeActivityId: string | null; dueDate: string | null; status: string; revision: number; createdAt: string; latestEvent: LatestEvent;
   permissions: { canDeclareCorrection: boolean; canRequestRecheck: boolean; canConfirmResolved: boolean; canReopen: boolean; canWithdraw: boolean; canComment: boolean; canManagerComment: boolean };
 };
-type Page<T> = { items: T[]; hasMore: boolean; nextCursor: string | null };
-type HistoryEvent = { id: string; actorRole: string | null; kind: string; status: string; note: string | null; createdAt: string; evidence?: Array<{ documentId: string; name: string }> };
+export type Page<T> = { items: T[]; hasMore: boolean; nextCursor: string | null };
+export type HistoryEvent = { id: string; actorRole: string | null; kind: string; status: string; note: string | null; createdAt: string; evidence?: Array<{ documentId: string; name: string }> };
 type Action = { target: 'inspection' | 'reserve'; id: string; revision: number; action: string; label: string; noteMin: number; confirm?: string };
 
 const field = 'mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm text-ink';
 const button = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
 const primary = cn(button, 'border-teal bg-teal text-white hover:bg-teal/90');
-const inspectionStatus: Record<string, string> = { requested: 'Demandé', in_progress: 'En cours', technical_check_complete: 'Contrôle technique terminé', withdrawn: 'Retiré' };
-const reserveStatus: Record<string, string> = { open: 'Ouverte', correction_declared: 'Correction déclarée', recheck_requested: 'Nouveau contrôle demandé', resolved_confirmed: 'Levée confirmée', reopened: 'Rouverte', withdrawn: 'Retirée' };
-const categories: Record<string, string> = { workmanship: 'Mise en œuvre', materials: 'Matériaux', completeness: 'Ouvrage incomplet', safety: 'Sécurité', other: 'Autre' };
-const severities: Record<string, string> = { minor: 'Mineure', moderate: 'Modérée', major: 'Majeure' };
+export const inspectionStatus: Record<string, string> = { requested: 'Demandé', in_progress: 'En cours', technical_check_complete: 'Contrôle technique terminé', withdrawn: 'Retiré' };
+export const reserveStatus: Record<string, string> = { open: 'Ouverte', correction_declared: 'Correction déclarée', recheck_requested: 'Nouveau contrôle demandé', resolved_confirmed: 'Levée confirmée', reopened: 'Rouverte', withdrawn: 'Retirée' };
+export const categories: Record<string, string> = { workmanship: 'Mise en œuvre', materials: 'Matériaux', completeness: 'Ouvrage incomplet', safety: 'Sécurité', other: 'Autre' };
+export const severities: Record<string, string> = { minor: 'Mineure', moderate: 'Modérée', major: 'Majeure' };
 const roles: Record<string, string> = { client: 'Client', contractor: 'Artisan', manager: 'Gestionnaire' };
 const pretty = (raw: string) => new Date(raw.length === 10 ? raw + 'T00:00:00Z' : raw).toLocaleDateString('fr-TN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const emptyReserve = { title: '', description: '', category: 'workmanship', severity: 'minor', location: '', target: '', dueDate: '', inspectionId: '' };
 
 /** Contrôles techniques et réserves via les API JWT DEV 3 (#434) : ni réception juridique, ni acceptation, ni paiement. */
-async function qualityApi<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: Record<string, unknown>): Promise<T> {
+export async function qualityApi<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: Record<string, unknown>): Promise<T> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
   const response = await qualityRequest('/api/projects/native-execution/' + path, {

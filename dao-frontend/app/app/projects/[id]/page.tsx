@@ -33,6 +33,7 @@ import LotWorksPanel from '../../../../components/work-items/LotWorksPanel';
 import { Trade, RequestView, typeLabels, formatTnd, formatDate, moneyToMillimes, labelClass, lotLabels, iconButton, dangerIconButton, DecisionRow, BudgetRow } from '../../../../components/project-tabs/shared';
 import type { ProjectDetailContext } from '../../../../components/project-tabs/context';
 import TodayTab from '../../../../components/project-tabs/TodayTab';
+import PaymentsSummary from '../../../../components/payments/PaymentsSummary';
 import TodaySynthesis from '../../../../components/project-tabs/TodaySynthesis';
 import { useProjectToday } from '../../../../components/project-tabs/use-project-today';
 import { synthesisHeadline } from '../../../../../dao-backend/src/project-journey/today';
@@ -388,7 +389,7 @@ export default function ProjectDetail() {
       <div aria-hidden="true" className="mt-2.5 flex items-center justify-center gap-1.5 md:hidden">{PRIMARY_PROJECT_TABS.map(tab => <span key={tab.id} className={`h-1.5 rounded-full transition-all ${activeTab === tab.id ? 'w-5 bg-teal' : 'w-1.5 bg-ink/20'}`} />)}</div>
     </div>
     <div ref={tabPanel} className="space-y-6" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd} onTouchCancel={() => { swipeStart.current = null; }}>
-    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis data={synth.data} delays={synth.delays} decisions={decisionCount} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} />}
+    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis data={synth.data} delays={synth.delays} decisions={decisionCount} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} money={cardClass => <PaymentsSummary projectId={id} className={cardClass} />} />}
     {activeTab === 'today' && !awarded && <TodayTab ctx={ctx} />}
     {activeTab === 'today' && <details ref={dossierRef} data-testid="project-dossier" className="group rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink [&::-webkit-details-marker]:hidden"><span>Dossier<span className="ml-2 text-sm font-medium text-ink/60">Description, préparation et publication, offres et attribution</span></span><ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink/50 transition group-open:rotate-180" /></summary>
