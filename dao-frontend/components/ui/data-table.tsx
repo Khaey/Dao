@@ -19,6 +19,8 @@ export type DataColumn<T> = {
   align?: 'left' | 'right' | 'center';
   /** Largeur CSS facultative (ex. '8rem'). */
   width?: string;
+  /** Libellé court devant la valeur dans la ligne empilée mobile (variante `deck`). */
+  stackLabel?: string;
   /** Colonne secondaire masquée sous ce point de rupture. */
   hideBelow?: 'sm' | 'md' | 'lg';
 };
@@ -46,6 +48,10 @@ export type DataTableProps<T> = {
   virtualizeAbove?: number;
   rowHeight?: number;
   maxHeight?: number;
+  /** Présentation exacte de la maquette 5 : en-tête transparent, lignes de 55 px, lots à barre orange, lignes empilées sous 701 px. */
+  deck?: boolean;
+  /** Nom des lignes d'un groupe, au singulier et au pluriel (variante `deck`). */
+  groupNoun?: [string, string];
   className?: string;
 };
 
@@ -73,7 +79,7 @@ export function filterAndSort<T>(rows: T[], columns: DataColumn<T>[], opts: { qu
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { label, rows, columns, rowKey, searchText, query, groupBy, onRowActivate, rowActionLabel, selectedKey, empty, loading,
-    virtualizeAbove = 200, rowHeight = 52, maxHeight = 640, className } = props;
+    virtualizeAbove = 200, rowHeight = 52, maxHeight = 640, deck = false, groupNoun = ['ligne', 'lignes'], className } = props;
   const [sort, setSort] = useState(props.initialSort ?? null);
   const [focus, setFocus] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
@@ -118,29 +124,33 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const rowIndexOf = new Map(rowLines.map((line, i) => [line, i]));
 
   return <div className={cn('overflow-hidden rounded-field border border-deck-line bg-transparent', className)}>
-    <div ref={frame} className="overflow-auto" style={{ maxHeight }} onScroll={virtual ? e => setScrollTop(e.currentTarget.scrollTop) : undefined}>
-      <table role="grid" aria-label={label} aria-rowcount={visible.length + 1} aria-busy={loading || undefined} className="w-full border-separate border-spacing-0 text-sm">
-        <thead className="sticky top-0 z-10 bg-sand">
+    <div ref={frame} className="overflow-auto" style={deck && !virtual ? undefined : { maxHeight }} onScroll={virtual ? e => setScrollTop(e.currentTarget.scrollTop) : undefined}>
+      <table role="grid" aria-label={label} aria-rowcount={visible.length + 1} aria-busy={loading || undefined} className={cn('w-full border-separate border-spacing-0 text-sm', deck && 'max-[700px]:block')}>
+        <thead className={deck ? 'max-[700px]:sr-only' : 'sticky top-0 z-10 bg-sand'}>
           <tr>{columns.map(column => <th key={column.id} scope="col" aria-sort={ariaSort(column)} style={column.width ? { width: column.width } : undefined}
-            className={cn('border-b border-black/10 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-black/55', alignClass[column.align ?? 'left'], column.hideBelow && hide[column.hideBelow])}>
+            className={cn(deck ? 'border-b border-deck-line px-3 py-[11px] text-[12.5px] font-normal text-[#5E584F]' : 'border-b border-black/10 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-black/55', alignClass[column.align ?? 'left'], column.hideBelow && hide[column.hideBelow])}>
             {column.sortValue ? <button type="button" onClick={() => toggleSort(column)} className="inline-flex items-center gap-1 rounded-control hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">
               {column.header}{sort?.columnId === column.id ? (sort.direction === 'asc' ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />) : <ChevronsUpDown size={14} aria-hidden className="opacity-40" />}
             </button> : column.header}
           </th>)}</tr>
         </thead>
-        <tbody>
+        <tbody className={deck ? 'max-[700px]:block' : undefined}>
           {virtual && start > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: start * rowHeight, padding: 0 }} /></tr>}
           {lines.slice(start, end).map((line, offset) => {
+            if (line.kind === 'group' && deck) return <tr key={line.key} role="row" className="max-[700px]:block" style={virtual ? { height: rowHeight } : undefined}>
+              <th scope="rowgroup" colSpan={columns.length} className="border-l-4 border-vif bg-deck-open px-3 py-[13px] text-left text-[15px] font-bold text-ink max-[700px]:block">
+                <span className="flex flex-wrap items-center gap-2.5">{line.label}<span className="rounded-full border border-[#d9c9b6] px-2.5 py-0.5 text-xs font-medium text-[#5E584F]">{line.count} {groupNoun[line.count > 1 ? 1 : 0]}</span></span></th>
+            </tr>;
             if (line.kind === 'group') return <tr key={line.key} className="bg-sand/70" style={virtual ? { height: rowHeight } : undefined}>
               <th scope="rowgroup" colSpan={columns.length} className="border-b border-black/5 px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-ink/70">{line.label} <span className="font-semibold text-black/45">· {line.count}</span></th>
             </tr>;
             const index = rowIndexOf.get(start + offset) ?? 0; const key = line.key; const selected = selectedKey === key;
-            return <tr key={key} data-row-index={index} tabIndex={index === focus ? 0 : -1} aria-selected={selectedKey !== undefined ? selected : undefined}
+            return <tr key={key} role={deck ? 'row' : undefined} data-row-index={index} tabIndex={index === focus ? 0 : -1} aria-selected={selectedKey !== undefined ? selected : undefined}
               aria-label={rowActionLabel ? rowActionLabel(line.row) : undefined}
               onKeyDown={e => onKey(e, index, line.row)} onFocus={() => setFocus(index)} onClick={onRowActivate ? () => onRowActivate(line.row) : undefined}
               style={virtual ? { height: rowHeight } : undefined}
-              className={cn('group outline-none focus-visible:bg-teal/5 focus-visible:shadow-[inset_3px_0_0_theme(colors.teal)]', onRowActivate && 'cursor-pointer hover:bg-sand/60', selected && 'bg-teal/5 shadow-[inset_3px_0_0_theme(colors.teal)]')}>
-              {columns.map(column => <td key={column.id} className={cn('border-b border-black/5 px-3 py-2.5 align-middle text-ink', alignClass[column.align ?? 'left'], column.align === 'right' && 'tabular-nums', column.hideBelow && hide[column.hideBelow])}>{column.cell(line.row)}</td>)}
+              className={cn(deck && 'max-[700px]:flex max-[700px]:flex-wrap max-[700px]:items-center max-[700px]:gap-x-4 max-[700px]:gap-y-1.5 max-[700px]:border-b max-[700px]:border-deck-line max-[700px]:px-3 max-[700px]:py-3', 'group outline-none focus-visible:bg-teal/5 focus-visible:shadow-[inset_3px_0_0_theme(colors.teal)]', onRowActivate && 'cursor-pointer hover:bg-sand/60', selected && 'bg-teal/5 shadow-[inset_3px_0_0_theme(colors.teal)]')}>
+              {columns.map((column, i) => <td key={column.id} role={deck ? 'gridcell' : undefined} className={cn(deck ? 'h-[55px] border-b border-deck-line px-3 py-2 align-middle text-ink max-[700px]:h-auto max-[700px]:border-0 max-[700px]:p-0' : 'border-b border-black/5 px-3 py-2.5 align-middle text-ink', deck && i === 0 && 'font-semibold max-[700px]:basis-full', alignClass[column.align ?? 'left'], column.align === 'right' && 'tabular-nums', column.hideBelow && hide[column.hideBelow])}>{deck && column.stackLabel && <span aria-hidden="true" className="mr-1 text-[13px] text-[#6f675d] min-[701px]:hidden">{column.stackLabel}</span>}{column.cell(line.row)}</td>)}
             </tr>;
           })}
           {virtual && end < lines.length && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: (lines.length - end) * rowHeight, padding: 0 }} /></tr>}

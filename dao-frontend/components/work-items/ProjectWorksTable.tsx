@@ -7,7 +7,8 @@
 // Aucune règle n'est dupliquée ici : droits, verrous (lot publié/attribué) et immuabilité sont appliqués en base.
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppWindow, BrickWall, Check, ChevronDown, Download, Droplet, List, Paintbrush, Pencil, Search, Zap, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, PieChart, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Download, List, Pencil, Search, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, Plus, Ruler, Trash2, X } from 'lucide-react';
+import { lotIcon } from '../ui/lot-icon';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
@@ -36,16 +37,6 @@ const PAGE = 200;
 const STATUS_LABELS: Record<string, [string, string]> = {
   validated: ['Métré validé', 'bg-[#1f7a4d] text-white'], measuring: ['Métré en cours', 'bg-[#FDDCC4] text-[#8a3b07]'],
   confirm: ['À confirmer', 'bg-[#FFF0C9] text-[#7a5a00]'], quantify: ['À quantifier', 'bg-[#E9E3DA] text-[#555]'],
-};
-/** Icône du lot selon son corps d'état (maquette 5) ; icône générique sinon. */
-const lotIcon = (title: string) => {
-  const t = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (/electric|courant|eclairage/.test(t)) return [Zap, '#D97706'] as const;
-  if (/plomb|sanitaire|eau/.test(t)) return [Droplet, '#2563EB'] as const;
-  if (/menuis|alu|fenetre|vitr/.test(t)) return [AppWindow, '#14211F'] as const;
-  if (/gros|maconn|structure|beton|fondation/.test(t)) return [BrickWall, '#C1400B'] as const;
-  if (/revet|peinture|carrel|enduit|finition/.test(t)) return [Paintbrush, '#7C3AED'] as const;
-  return [Layers, '#F26B1D'] as const;
 };
 const statusKey = (r: WorkItem) => r.validatedTakeoffs > 0 ? 'validated' : r.takeoffs > 0 ? 'measuring' : r.confirmation === 'to_confirm' ? 'confirm' : 'quantify';
 const statusOf = (r: WorkItem) => STATUS_LABELS[statusKey(r)];

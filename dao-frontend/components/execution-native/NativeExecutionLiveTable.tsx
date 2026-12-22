@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { supabaseBrowser } from '../../lib/supabase-browser';
-import { Badge, Card, SectionHeading } from '../ui';
+import { Card, SectionHeading } from '../ui';
+import { lotIcon } from '../ui/lot-icon';
 import { adaptNativeExecutionPlan, workspaceLabels, type ExecutionTableNode, type ExecutionTableLot } from './native-plan-adapter';
 import { readNativeExecutionPlan, NativePlanReadError } from './read-native-plan';
 import NativeActivityPanel from './NativeActivityPanel';
@@ -16,7 +17,7 @@ import NativeMilestones from './NativeMilestones';
 import NativeTechnicalQuality from './NativeTechnicalQuality';
 import NativeWorkSituations from './NativeWorkSituations';
 
-const outline = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
+const outline = 'inline-flex min-h-10 items-center justify-center rounded-field border border-deck-line bg-transparent px-3.5 py-2.5 text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
 
 function prettyDate(raw: string) {
   const value = new Date(raw.slice(0, 10) + 'T00:00:00Z');
@@ -45,15 +46,15 @@ function displayDates(node: ExecutionTableNode) {
   return <span>{rangeText(dates!)}<span className="block text-xs text-black/45">{dateSource}</span>{observedLine}</span>;
 }
 function Progress({ node }: { node: ExecutionTableNode }) {
-  return <span>{node.progress === null ? 'Non renseignée' : node.progress + ' % déclaré'}
+  return <span>{node.progress === null ? 'Non renseignée' : <><span aria-hidden="true" className="mb-1 block h-2 max-w-[9rem] overflow-hidden rounded-full bg-[#e6dccf]"><i className="block h-full rounded-full bg-vif" style={{ width: `${Math.max(0, Math.min(100, node.progress))}%` }} /></span>{node.progress} % déclaré</>}
     {node.progressAt && <span className="block text-xs text-black/45">Déclaration du {prettyDate(node.progressAt)}</span>}
   </span>;
 }
 function stateLabel(lot: ExecutionTableLot) {
-  if (!lot.awardId) return { tone: 'neutral' as const, text: 'Sans attribution active' };
-  if (lot.progressStatus === 'completed') return { tone: 'teal' as const, text: 'Terminé (déclaré)' };
-  if (lot.progressStatus === 'in_progress') return { tone: 'teal' as const, text: 'En cours (déclaré)' };
-  return { tone: 'neutral' as const, text: 'Lot attribué' };
+  if (!lot.awardId) return { tone: 'bg-[#FFF0C9] text-[#7a5a00]', text: 'Sans attribution active' };
+  if (lot.progressStatus === 'completed') return { tone: 'bg-[#1f7a4d] text-white', text: 'Terminé (déclaré)' };
+  if (lot.progressStatus === 'in_progress') return { tone: 'bg-vif text-white', text: 'En cours (déclaré)' };
+  return { tone: 'bg-[#1f7a4d] text-white', text: 'Lot attribué' };
 }
 function Row({ node, lot, expanded, onToggle, onOptions, subLot = false }: {
   node: ExecutionTableNode;
@@ -64,15 +65,16 @@ function Row({ node, lot, expanded, onToggle, onOptions, subLot = false }: {
   subLot?: boolean;
 }) {
   const badge = stateLabel(lot);
+  const [LotIcon, iconColor] = lotIcon(lot.title);
   const hasChildren = !subLot && lot.subLots.length > 0;
-  return <div className={(subLot ? 'ml-3 border-l-4 border-l-teal/20 lg:ml-7 ' : '') + 'rounded-xl border border-black/10 bg-white'}>
-    <div className="grid gap-3 p-4 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_auto] lg:items-center">
+  return <div className={'rounded-sm border-l-4 border-vif ' + (subLot ? 'ml-3 border-y border-r border-y-deck-line border-r-deck-line lg:ml-7' : expanded ? 'bg-deck-open' : 'bg-deck-closed')}>
+    <div className="grid gap-3 p-4 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_9.5rem] lg:items-center">
       <div className="min-w-0">
         {hasChildren && <button className="mr-2 inline-flex size-8 items-center justify-center rounded-lg border border-black/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"
           type="button" onClick={onToggle} aria-expanded={Boolean(expanded)} aria-label={(expanded ? 'Masquer' : 'Afficher') + ' les sous-lots de ' + lot.title}>
           {expanded ? '−' : '+'}
         </button>}
-        <span className="font-semibold text-ink">{subLot ? '↳ ' : ''}{node.title}</span>
+        {!subLot && <LotIcon size={18} aria-hidden="true" className="mr-2 inline-block align-[-3px]" style={{ color: iconColor }} />}<span className={subLot ? 'font-semibold text-ink' : 'text-[15px] font-bold text-ink'}>{subLot ? '↳ ' : ''}{node.title}</span>
         <span className="block text-xs text-black/50">{subLot ? 'Sous-lot de l’offre retenue' : hasChildren ? 'Détaillé en sous-lots' : 'Suivi au niveau du lot'}</span>
       </div>
       <div className="text-ink/75"><span className="block text-xs text-black/45 lg:hidden">Titulaire</span>{subLot ? 'Même attributaire' : lot.awardId ? lot.contractor || 'Attributaire (nom non communiqué)' : 'Non attribué'}</div>
@@ -80,10 +82,10 @@ function Row({ node, lot, expanded, onToggle, onOptions, subLot = false }: {
       <div className="text-ink/75"><span className="block text-xs text-black/45 lg:hidden">Avancement déclaré</span><Progress node={node} /></div>
       <div><span className="block text-xs text-black/45 lg:hidden">Statut</span>{subLot
         ? <span className="text-xs text-black/65">Détail d’exécution</span>
-        : <Badge tone={badge.tone}>{badge.text}</Badge>}</div>
+        : <span className={'inline-block whitespace-nowrap rounded-pill px-[9px] py-[2px] text-xs font-bold ' + badge.tone}>{badge.text}</span>}</div>
       <div>{!subLot && <button type="button" onClick={onOptions} className={outline + ' w-full lg:w-auto'}>Détails / options</button>}</div>
     </div>
-    {hasChildren && expanded && <div className="space-y-2 border-t border-black/5 bg-sand/30 p-2">
+    {hasChildren && expanded && <div className="space-y-2 border-t border-deck-line bg-deck-card p-2">
       {lot.subLots.map(sub => <Row key={sub.id} node={sub} lot={lot} subLot />)}
     </div>}
   </div>;
@@ -143,9 +145,9 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-black/60">{role && <>Vue <strong>{workspaceLabels[role]}</strong> · </>}Lecture de vos lots autorisés</div>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Vue du suivi" className="inline-flex rounded-xl border border-black/10 bg-white p-1">
+          <div role="group" aria-label="Vue du suivi" className="inline-flex overflow-hidden rounded-field border border-deck-line bg-transparent">
             {(['table', 'gantt'] as const).map(item => <button key={item} type="button" aria-pressed={view === item} onClick={() => changeView(item)}
-              className={'min-h-9 rounded-lg px-3 text-sm font-semibold ' + (view === item ? 'bg-ink text-white' : 'text-ink/70 hover:bg-sand')}>{item === 'table' ? 'Tableau' : 'Gantt'}</button>)}
+              className={'min-h-10 px-4 text-sm font-semibold ' + (view === item ? 'bg-deck-open text-teal' : 'text-ink/70 hover:bg-sand')}>{item === 'table' ? 'Tableau' : 'Gantt'}</button>)}
           </div>
           <button type="button" className={outline} onClick={reload}>Actualiser</button>
         </div>
@@ -163,7 +165,7 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
       {state.phase === 'ready' && lots.length === 0 && <p role="status" className="rounded-xl bg-sand p-5 text-sm">Aucun lot accessible dans ce chantier. Aucun avancement n’a été inventé.</p>}
       {state.phase === 'ready' && view === 'gantt' && dto && lots.length > 0 && <NativeGantt plan={dto} />}
       {state.phase === 'ready' && view === 'table' && lots.length > 0 && <>
-        <div className="hidden px-4 text-xs font-semibold uppercase tracking-wide text-black/45 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_auto]">
+        <div className="hidden gap-3 border-l-4 border-transparent px-4 text-[12.5px] text-[#5E584F] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_9.5rem]">
           <span>Intitulé</span><span>Titulaire</span><span>Dates</span><span>Progression</span><span>Statut</span><span>Action</span>
         </div>
         <div className="space-y-2">{lots.map(lot => <Row key={lot.id} node={lot} lot={lot}
