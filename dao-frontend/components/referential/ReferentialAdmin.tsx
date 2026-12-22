@@ -303,11 +303,11 @@ function WorkDetail({ ctx, work, parent }: { ctx: Ctx; work: BtpWork; parent: { 
 
 const unitColumns: DataColumn<AdminCatalog['units'][number]>[] = [
   { id: 'unit', header: 'Unité', sortValue: u => u.label, cell: u => <span className="font-semibold">{u.label} <code className="text-xs text-black/45">{u.code}</code> <ActiveBadge active={u.active} /></span> },
-  { id: 'symbol', header: 'Symbole', sortValue: u => u.symbol, cell: u => u.symbol, hideBelow: 'sm' },
-  { id: 'dimension', header: 'Dimension', sortValue: u => dimensionLabels[u.dimension] ?? u.dimension, cell: u => dimensionLabels[u.dimension] ?? u.dimension, hideBelow: 'md' },
-  { id: 'scale', header: 'Décimales', align: 'right', sortValue: u => u.decimalScale, cell: u => u.decimalScale, hideBelow: 'md' },
-  { id: 'works', header: 'Ouvrages', align: 'right', sortValue: u => u.workCount, cell: u => u.workCount },
-  { id: 'templates', header: 'Métrés', align: 'right', sortValue: u => u.templateCount, cell: u => u.templateCount },
+  { id: 'symbol', header: 'Symbole', stackLabel: 'Symbole', sortValue: u => u.symbol, cell: u => u.symbol },
+  { id: 'dimension', header: 'Dimension', stackLabel: 'Dimension', sortValue: u => dimensionLabels[u.dimension] ?? u.dimension, cell: u => dimensionLabels[u.dimension] ?? u.dimension },
+  { id: 'scale', header: 'Décimales', stackLabel: 'Décimales', align: 'right', sortValue: u => u.decimalScale, cell: u => u.decimalScale },
+  { id: 'works', header: 'Ouvrages', stackLabel: 'Ouvrages', align: 'right', sortValue: u => u.workCount, cell: u => u.workCount },
+  { id: 'templates', header: 'Métrés', stackLabel: 'Métrés', align: 'right', sortValue: u => u.templateCount, cell: u => u.templateCount },
 ];
 
 // ---- 4. Unités & métrés
@@ -316,7 +316,7 @@ function UnitsTab({ ctx }: { ctx: Ctx }) {
   return <div className="space-y-4">
     <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 font-bold">Unités ({catalog.units.length})</h2>
       <p className="px-5 pt-3 text-sm text-black/60">Les unités sont communes à toutes les versions ; elles ne portent ni quantité ni prix. Leur modification n’est pas proposée ici.</p>
-      <div className="p-5 pt-3"><DataTable label="Unités" rows={catalog.units} rowKey={u => u.code} columns={unitColumns} initialSort={{ columnId: 'unit', direction: 'asc' }} empty="Aucune unité." /></div></Card>
+      <div className="p-5 pt-3"><DataTable deck label="Unités" rows={catalog.units} rowKey={u => u.code} columns={unitColumns} initialSort={{ columnId: 'unit', direction: 'asc' }} empty="Aucune unité." /></div></Card>
     <Card className="space-y-3"><h2 className="font-bold">Modèles de métrés ({catalog.measurementTemplates.length})</h2>
       <p className="text-sm text-black/60">Rattachés à un ouvrage. Formules déterministes : toutes les dimensions sont saisies ou confirmées, aucune valeur par défaut ni ratio.</p>
       <ul className="divide-y divide-black/5">{catalog.measurementTemplates.map(m => { const w = work(m.workId); return <li key={m.id} className="space-y-2 py-3 text-sm">

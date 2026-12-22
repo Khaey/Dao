@@ -5,6 +5,7 @@ import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tra
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
 import { Card, DataTable, SectionHeading, type DataColumn } from '../ui';
+import { lotIcon } from '../ui/lot-icon';
 import QuantityEvidencePanel from './QuantityEvidencePanel';
 import { attachableInterventions, fromMilli, situationActions, situationEvent, situationStatus, sumMilli, toMilli, type JournalIntervention, type SituationAction, type SituationStatus } from './work-situation-model';
 
@@ -25,9 +26,9 @@ type Links = { events: JournalIntervention[]; documents: EvidenceDocument[]; tru
 type Editor = { mode: 'create' | 'save_draft'; situation: Detail | null; periodStart: string; periodEnd: string; lines: DraftLine[]; key: string };
 type Pending = { action: SituationAction; key: string; note: string; quantities: Record<string, string> };
 
-const field = 'mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm text-ink';
-const button = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
-const primary = cn(button, 'border-teal bg-teal text-white hover:bg-teal/90');
+const field = 'mt-1 w-full rounded-field border border-deck-line bg-transparent px-3 py-2.5 text-sm text-ink';
+const button = 'inline-flex min-h-10 items-center justify-center rounded-field border border-deck-line bg-transparent px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
+const primary = cn(button, 'border-vif bg-vif font-bold text-white hover:bg-teal');
 const roles: Record<string, string> = { client: 'Client', contractor: 'Artisan', manager: 'Gestionnaire' };
 const labels: Record<SituationAction, string> = {
   save_draft: 'Modifier le brouillon', submit: 'Soumettre au Client', start_review: 'Démarrer la revue', request_revision: 'Demander une correction',
@@ -308,19 +309,20 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
       { id: 'label', header: 'Intitulé', sortValue: line => line.label, cell: line => <span className="break-words">{line.label}{(line.sourceEventIds?.length || line.evidenceDocumentIds?.length) ? <span className="block text-xs text-black/50">{[
         line.sourceEventIds?.length ? `${line.sourceEventIds.length} intervention${line.sourceEventIds.length > 1 ? 's' : ''} du carnet` : '',
         line.evidenceDocumentIds?.length ? `${line.evidenceDocumentIds.length} justificatif${line.evidenceDocumentIds.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span> : null}</span> },
-      { id: 'reported', header: 'Déclaré', align: 'right', sortValue: line => milliSort(line.quantityReportedMilli), cell: line => fromMilli(line.quantityReportedMilli) },
+      { id: 'reported', header: 'Déclaré', stackLabel: 'Déclaré', align: 'right', sortValue: line => milliSort(line.quantityReportedMilli), cell: line => fromMilli(line.quantityReportedMilli) },
       // Champ placé juste après le déclaré pour rester visible sur mobile. Les flèches, Début et Fin restent au champ de saisie, pas à la navigation du tableau.
-      ...(withQuantities ? [{ id: 'quantity', header: <span className="normal-case tracking-normal">{pending!.action === 'manager_suggestion' ? 'Suggestion' : 'Quantité validée'}</span>, align: 'right', cell: line => <input aria-label={`Quantité pour ${line.label}`} inputMode="decimal"
+      ...(withQuantities ? [{ id: 'quantity', header: pending!.action === 'manager_suggestion' ? 'Suggestion' : 'Quantité validée', stackLabel: pending!.action === 'manager_suggestion' ? 'Suggestion' : 'À valider', align: 'right', cell: line => <input aria-label={`Quantité pour ${line.label}`} inputMode="decimal"
         className="w-20 rounded-field border border-deck-line bg-transparent px-2 py-1.5 text-right" value={pending!.quantities[line.lineId] ?? ''} disabled={busy} onKeyDown={e => e.stopPropagation()}
         aria-invalid={Boolean(pending!.quantities[line.lineId]) && toMilli(pending!.quantities[line.lineId], true) === null}
         onChange={e => setPending({ ...pending!, quantities: { ...pending!.quantities, [line.lineId]: e.target.value } })} placeholder={pending!.action === 'manager_suggestion' ? '—' : '0'} /> } satisfies DataColumn<Line>] : []),
-      { id: 'unit', header: 'Unité', sortValue: line => line.quantityUnit, cell: line => line.quantityUnit },
-      { id: 'validated', header: 'Validé', align: 'right', sortValue: line => milliSort(line.quantityValidatedMilli), cell: line => fromMilli(line.quantityValidatedMilli) },
-      { id: 'previous', header: 'Validé avant', align: 'right', sortValue: line => milliSort(statement.get(line.lineId)?.previouslyValidatedMilli), cell: line => fromMilli(statement.get(line.lineId)?.previouslyValidatedMilli) },
-      { id: 'cumulative', header: 'Cumul validé', align: 'right', sortValue: line => milliSort(statement.get(line.lineId)?.cumulativeValidatedMilli), cell: line => fromMilli(statement.get(line.lineId)?.cumulativeValidatedMilli) },
+      { id: 'unit', header: 'Unité', stackLabel: 'Unité', sortValue: line => line.quantityUnit, cell: line => line.quantityUnit },
+      { id: 'validated', header: 'Validé', stackLabel: 'Validé', align: 'right', sortValue: line => milliSort(line.quantityValidatedMilli), cell: line => fromMilli(line.quantityValidatedMilli) },
+      { id: 'previous', header: 'Validé avant', stackLabel: 'Validé avant', align: 'right', sortValue: line => milliSort(statement.get(line.lineId)?.previouslyValidatedMilli), cell: line => fromMilli(statement.get(line.lineId)?.previouslyValidatedMilli) },
+      { id: 'cumulative', header: 'Cumul validé', stackLabel: 'Cumul', align: 'right', sortValue: line => milliSort(statement.get(line.lineId)?.cumulativeValidatedMilli), cell: line => fromMilli(statement.get(line.lineId)?.cumulativeValidatedMilli) },
     ];
     return <div className="space-y-3 border-t border-black/5 pt-3">
-      <DataTable label="Lignes de la situation" rows={situation.lines} rowKey={line => line.lineId} columns={columns} groupBy={line => ({ key: line.awardItemId, label: lotTitle(line.awardItemId) })} />
+      <DataTable label="Lignes de la situation" rows={situation.lines} rowKey={line => line.lineId} columns={columns} deck
+        groupBy={line => { const title = lotTitle(line.awardItemId); const [LotIcon, color] = lotIcon(title); return { key: line.awardItemId, label: <><LotIcon size={18} aria-hidden="true" className="flex-none" style={{ color }} />{title}</> }; }} />
       {/* #634: explicit read-only evidence for Client; Manager may attest via
           the existing secure RPC. Contractor never receives this private UI.
           Revision-key remount avoids showing stale evidence after a decision. */}
@@ -330,7 +332,7 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
       )}
       {actions.length > 0 && !pending && !editor && <div className="flex flex-wrap gap-2">{actions.map(action => <button key={action} type="button" className={action === 'submit' || action === 'validate_technical' ? primary : button} disabled={busy} onClick={() => prepare(action, situation)}>{labels[action]}</button>)}</div>}
       {editor?.situation?.id === situation.id && editorForm}
-      {pending && <form onSubmit={event => submitPending(event, situation)} className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs" aria-label={labels[pending.action]}>
+      {pending && <form onSubmit={event => submitPending(event, situation)} className="space-y-2 rounded-field border border-deck-line border-l-4 border-l-vif bg-deck-card p-3 text-sm" aria-label={labels[pending.action]}>
         <p className="font-semibold">{labels[pending.action]}</p>
         {confirmText[pending.action] && <p>{confirmText[pending.action]}</p>}
         {pending.action === 'manager_suggestion' && <p>Renseignez seulement les lignes à suggérer. Votre suggestion est tracée et ne remplace pas la décision du Client.</p>}
@@ -371,11 +373,11 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
         ? 'préparez un décompte technique de la période quand vous le souhaitez, en y rattachant au besoin vos interventions.' : 'l’Artisan attributaire peut préparer un décompte technique de la période.'}</p>}
       {groups.map(group => <div key={group.id} className="space-y-2">
         <h4 className="text-sm font-bold text-ink">{contractorName(group.id)}</h4>
-        <ul className="space-y-2">{group.items.map(item => <li key={item.id} className="rounded-xl border border-black/10 bg-white p-3 text-sm">
+        <ul className="space-y-2">{group.items.map(item => <li key={item.id} className="rounded-field border border-deck-line bg-transparent p-3 text-sm">
           <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-left" aria-expanded={openId === item.id} onClick={() => void open(item.id)}>
             <span className="font-semibold">Du {pretty(item.periodStart)} au {pretty(item.periodEnd)}</span>
             <span className="flex flex-wrap items-center gap-2 text-xs text-black/60"><span>{item.lineCount} ligne{item.lineCount > 1 ? 's' : ''}</span>
-              <span className={'rounded-full px-2.5 py-1 font-semibold ' + (item.status === 'validated_technical' ? 'bg-teal/10 text-teal' : item.status === 'contested' || item.status === 'revision_requested' ? 'bg-clay/10 text-clay' : 'bg-sand text-ink')}>{situationStatus[item.status] ?? item.status}</span></span>
+              <span className={'rounded-pill px-[9px] py-[2px] font-bold ' + (item.status === 'validated_technical' ? 'bg-[#1f7a4d] text-white' : item.status === 'contested' || item.status === 'revision_requested' ? 'bg-[#FDDCC4] text-[#8a3b07]' : item.status === 'submitted' || item.status === 'under_review' ? 'bg-[#FFF0C9] text-[#7a5a00]' : 'bg-[#E9E3DA] text-[#555]')}>{situationStatus[item.status] ?? item.status}</span></span>
           </button>
           {openId === item.id && (detail?.id === item.id ? detailBlock(detail) : <p role="status" className="mt-2 text-xs text-black/55">Chargement…</p>)}
         </li>)}</ul>

@@ -10,6 +10,8 @@ import AgreementLinks from '../../../../components/precontract/AgreementLinks';
 import ProjectTakeoffs from '../../../../components/takeoffs/ProjectTakeoffs';
 import LotScopeChanges from '../../../../components/execution-native/LotScopeChanges';
 import { Card, SectionHeading } from '../../../../components/ui';
+import ProjectHero from '../../../../components/project-tabs/ProjectHero';
+import { defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
 import { useLiveJournals } from '../../../../components/artisan/AwardedWork';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { isDaoStaff, type AppRole } from '../../../../lib/roles';
@@ -72,13 +74,10 @@ export default function ProjectFollowUpPage() {
     <Link href={fromDao ? '/app/dao/tracking' : '/app/projects'} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal">
       {fromDao ? '← Suivi terrain' : '← Mes chantiers'}
     </Link>
-    <div>
-      <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Suivi du chantier</h1>
-      <p className="mt-1 max-w-3xl text-sm text-black/60">Lots attribués, dates, avancement, documents et conditions au même endroit. Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</p>
-    </div>
-    {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="flex min-w-max gap-1 rounded-xl border border-black/10 bg-white p-1">{available.map(item => <button key={item} type="button" aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
-        className={'min-h-10 rounded-lg px-3.5 text-sm font-semibold ' + (current === item ? 'bg-ink text-white' : 'text-ink/70 hover:bg-sand')}>{sectionLabels[item]}</button>)}</div>
+    <ProjectHero dense photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Lots attribués, dates, avancement, documents et conditions au même endroit. Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</ProjectHero>
+    {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex min-w-max gap-2">{available.map(item => <button key={item} type="button" aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
+        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}</div>
     </nav>}
     {current === 'planning' && <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />}
     {current === 'journal' && viewer && <>
