@@ -18,7 +18,7 @@ const columns: DataColumn<Publication>[] = [
   { id: 'visibility', header: 'Visibilité', hideBelow: 'md', sortValue: p => publicationVisibilityLabel[p.visibility] ?? p.visibility, cell: p => <span className="text-black/65">{publicationVisibilityLabel[p.visibility] ?? p.visibility}</span> },
   { id: 'published', header: 'Publiée le', hideBelow: 'lg', sortValue: p => p.published_at, cell: p => <span className="whitespace-nowrap tabular-nums text-black/65">{formatDate(p.published_at)}</span> },
   { id: 'deadline', header: 'Limite des offres', hideBelow: 'md', sortValue: p => p.submission_deadline, cell: p => <span className="whitespace-nowrap tabular-nums text-black/65">{formatDate(p.submission_deadline)}</span> },
-  { id: 'status', header: 'Statut', sortValue: p => publicationStatusLabel[p.status] ?? p.status, cell: p => <Badge tone={p.status === 'published' ? 'teal' : 'neutral'}>{publicationStatusLabel[p.status] ?? p.status}</Badge> },
+  { id: 'status', header: 'Statut', sortValue: p => publicationStatusLabel[p.status] ?? p.status, cell: p => <Badge vivid tone={p.status === 'published' ? 'success' : 'neutral'}>{publicationStatusLabel[p.status] ?? p.status}</Badge> },
 ];
 function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : '—'; }
 
@@ -64,7 +64,7 @@ export default function DaoPublications() {
     {error ? <Card className="space-y-3"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></Card>
       : rows === null ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map(key => <div key={key} className="h-16 animate-pulse rounded-2xl bg-black/5" />)}</div>
       : filtered.length === 0 ? <Card className="flex items-start gap-3 border-dashed"><Megaphone aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-black/35" /><div><p className="text-sm font-semibold text-ink">{active ? 'Aucune publication ne correspond à ces critères.' : 'Aucune publication pour le moment.'}</p>{active && <button type="button" onClick={reset} className="mt-1 min-h-11 text-sm font-semibold text-teal hover:underline">Réinitialiser les filtres</button>}</div></Card>
-      : <DataTable label="Publications" rows={filtered} rowKey={publication => publication.id} columns={columns} initialSort={{ columnId: 'published', direction: 'desc' }}
+      : <DataTable deck className="bg-deck-card" label="Publications" rows={filtered} rowKey={publication => publication.id} columns={columns} initialSort={{ columnId: 'published', direction: 'desc' }}
         onRowActivate={publication => router.push(`/app/publications/${publication.id}`)} rowActionLabel={publication => `Ouvrir ${publication.safe_title}`} />}
   </section>;
 }

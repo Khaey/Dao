@@ -1,5 +1,6 @@
 'use client';
 
+import { StaffHeader } from '../backoffice/PageChrome';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
@@ -78,10 +79,10 @@ const PAGE = 30;
 const statusTones: Record<ModerationItem['status'], StatusTone> = { published: 'success', hidden: 'waiting', withdrawn: 'neutral' };
 const openReportCount = (item: ModerationItem) => item.reports.filter(report => report.status === 'open').length;
 const columns: DataColumn<ModerationItem>[] = [
-  { id: 'contractor', header: 'Professionnel', sortValue: i => i.contractor_name, cell: i => <><span className="block break-words font-semibold text-ink group-hover:text-teal">{i.contractor_name}</span><span className="block text-xs text-black/50">Par {i.author_name || i.author}{i.edited ? ' · modifié' : ''}</span>{i.edited_since_hidden && <span className="mt-1 block"><StatusBadge tone="waiting">Modifié depuis le masquage</StatusBadge></span>}</> },
+  { id: 'contractor', header: 'Professionnel', sortValue: i => i.contractor_name, cell: i => <><span className="block break-words font-semibold text-ink group-hover:text-teal">{i.contractor_name}</span><span className="block text-xs text-black/50">Par {i.author_name || i.author}{i.edited ? ' · modifié' : ''}</span>{i.edited_since_hidden && <span className="mt-1 block"><StatusBadge vivid tone="waiting">Modifié depuis le masquage</StatusBadge></span>}</> },
   { id: 'rating', header: 'Note', hideBelow: 'sm', sortValue: i => i.rating, cell: i => <Stars value={i.rating} /> },
-  { id: 'status', header: 'État', sortValue: i => statusNames[i.status], cell: i => <StatusBadge tone={statusTones[i.status]}>{statusNames[i.status]}</StatusBadge> },
-  { id: 'reports', header: 'Signalements', align: 'right', hideBelow: 'md', sortValue: openReportCount, cell: i => openReportCount(i) > 0 ? <StatusBadge tone="problem">{openReportCount(i)} ouvert{openReportCount(i) > 1 ? 's' : ''}</StatusBadge> : <span className="text-black/45">—</span> },
+  { id: 'status', header: 'État', sortValue: i => statusNames[i.status], cell: i => <StatusBadge vivid tone={statusTones[i.status]}>{statusNames[i.status]}</StatusBadge> },
+  { id: 'reports', header: 'Signalements', align: 'right', hideBelow: 'md', sortValue: openReportCount, cell: i => openReportCount(i) > 0 ? <StatusBadge vivid tone="problem">{openReportCount(i)} ouvert{openReportCount(i) > 1 ? 's' : ''}</StatusBadge> : <span className="text-black/45">—</span> },
   { id: 'month', header: 'Période', hideBelow: 'lg', sortValue: i => i.month, cell: i => <span className="text-black/60">{[i.governorate, formatReviewMonth(i.month)].filter(Boolean).join(' · ')}</span> },
 ];
 
@@ -109,21 +110,17 @@ export default function ModerationQueue() {
   const close = useCallback(() => setSelectedId(null), []);
 
   return <section className="mx-auto w-full max-w-5xl space-y-6">
-    <div className="space-y-2">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Relations</p>
-      <h1 className="text-3xl font-bold tracking-tight text-ink">Modération des avis</h1>
-      <p className="max-w-2xl text-sm text-black/55">Un avis n’est masqué que s’il enfreint les règles, avec un motif visible par son auteur. Toutes les décisions sont journalisées.</p>
-    </div>
+    <StaffHeader group="Relations" title="Modération des avis" crumb="Avis" description="Un avis n’est masqué que s’il enfreint les règles, avec un motif visible par son auteur. Toutes les décisions sont journalisées." />
     <div className="flex flex-wrap gap-2" role="group" aria-label="Filtre">
       {filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
-        className={`min-h-11 rounded-xl px-4 text-sm font-semibold transition ${filter === value ? 'bg-ink text-white' : 'border border-black/10 bg-white text-ink hover:border-teal'}`}>{label}</button>)}
+        className={`min-h-10 rounded-chip border px-3.5 text-sm font-semibold transition ${filter === value ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand'}`}>{label}</button>)}
     </div>
     {error && <Card><p role="alert" className="text-sm text-red-700">{error}</p></Card>}
     {!items && <Card><p role="status" className="text-sm text-black/55">Chargement…</p></Card>}
     {items && items.length === 0 && !error && <Card className="flex items-center gap-3 text-sm text-black/60"><ShieldCheck aria-hidden="true" size={20} className="text-teal" />Aucun avis dans cette file.</Card>}
     {items && items.length > 0 && <div className="space-y-3">
       <p className="text-sm text-black/55" aria-live="polite">{items.length} sur {total}</p>
-      <DataTable label="Avis à modérer" rows={items} rowKey={item => item.id} columns={columns} selectedKey={selected?.id ?? null}
+      <DataTable deck className="bg-deck-card" label="Avis à modérer" rows={items} rowKey={item => item.id} columns={columns} selectedKey={selected?.id ?? null}
         onRowActivate={item => setSelectedId(item.id)} rowActionLabel={item => `Examiner l’avis sur ${item.contractor_name}`} />
       {items.length < total && <ToolButton disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'Chargement…' : 'Charger plus'}</ToolButton>}
     </div>}

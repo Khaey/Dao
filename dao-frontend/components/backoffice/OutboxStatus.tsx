@@ -8,7 +8,7 @@ const tones: Record<string, StatusTone> = { failed: 'problem', sent: 'success', 
 const formatDate = (value: string) => new Date(value).toLocaleString('fr-TN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const columns: DataColumn<any>[] = [
   { id: 'kind', header: 'Email', sortValue: r => actionLabels[r.kind] || r.kind, cell: r => <><span className="block font-medium">{actionLabels[r.kind] || r.kind}</span>{r.error_code && <span className="block break-all text-xs text-red-700 sm:hidden">{r.error_code}</span>}</> },
-  { id: 'status', header: 'État', sortValue: r => noticeStatusLabels[r.status] || r.status, cell: r => <StatusBadge tone={tones[r.status] ?? 'neutral'}>{noticeStatusLabels[r.status] || r.status}</StatusBadge> },
+  { id: 'status', header: 'État', sortValue: r => noticeStatusLabels[r.status] || r.status, cell: r => <StatusBadge vivid tone={tones[r.status] ?? 'neutral'}>{noticeStatusLabels[r.status] || r.status}</StatusBadge> },
   { id: 'attempts', header: 'Tentatives', align: 'right', hideBelow: 'md', width: '7rem', sortValue: r => Number(r.attempts), cell: r => r.attempts },
   { id: 'created', header: 'Créé le', hideBelow: 'md', sortValue: r => r.created_at, cell: r => <span className="whitespace-nowrap tabular-nums">{formatDate(r.created_at)}</span> },
   { id: 'error', header: 'Erreur', hideBelow: 'sm', sortValue: r => r.error_code || '', cell: r => r.error_code ? <span className="break-all text-red-700">{r.error_code}</span> : <span className="text-black/45">—</span> },
@@ -26,6 +26,6 @@ export default function OutboxStatus() {
       <ToolButton onClick={() => void load()} disabled={refreshing}>Actualiser les emails</ToolButton>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    <DataTable label="Emails de suivi" rows={rows} rowKey={r => r.id} columns={columns} loading={refreshing} initialSort={{ columnId: 'created', direction: 'desc' }} empty="Aucun email en file." />
+    <DataTable deck className="bg-deck-card" label="Emails de suivi" rows={rows} rowKey={r => r.id} columns={columns} loading={refreshing} initialSort={{ columnId: 'created', direction: 'desc' }} empty="Aucun email en file." />
   </section>;
 }

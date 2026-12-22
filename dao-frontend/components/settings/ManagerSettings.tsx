@@ -1,4 +1,5 @@
 'use client';
+import { StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Input } from '../ui';
 import {
@@ -11,7 +12,7 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 // Gestionnaire with an Admin mandate: restrict (never open) within its portfolio or
 // assigned chantiers, at most 90 days, and lift only its own restrictions.
-export default function ManagerSettings() {
+export default function ManagerSettings({ tabs }: { tabs?: React.ReactNode }) {
   const [data, setData] = useState<MyDelegation | null>(null), [error, setError] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ key: '', scope: 'account', target: '', workspace: '', until: isoDay(new Date(Date.now() + 30 * 86400000)), modes: [] as string[], reason: '' });
   const [lift, setLift] = useState<SettingOverride | null>(null), [liftReason, setLiftReason] = useState('');
@@ -34,9 +35,9 @@ export default function ManagerSettings() {
     catch (e: any) { setError(e.message || 'Action refusée.'); return false; } finally { setBusy(false); }
   }
   const targetName = (scope === 'account' ? accounts : projects).find(t => t.id === form.target)?.name ?? '';
-  return <section className="space-y-6" aria-labelledby="manager-settings-title">
-    <div><p className="text-xs font-bold uppercase tracking-[.16em] text-teal">Espace Gestionnaire</p><h1 id="manager-settings-title" className="mt-2 text-3xl font-bold">Mes délégations</h1>
-      <p className="mt-2 max-w-3xl text-sm text-black/60">Vous pouvez restreindre temporairement certaines fonctions pour les comptes de votre portefeuille ou vos chantiers affectés. Vous ne pouvez rien ouvrir ni modifier une décision de l’administration.</p></div>
+  return <section className="space-y-6" aria-labelledby="staff-page-title">
+    <StaffHeader group="Gouvernance" title="Mes délégations" description="Vous pouvez restreindre temporairement certaines fonctions pour les comptes de votre portefeuille ou vos chantiers affectés. Vous ne pouvez rien ouvrir ni modifier une décision de l’administration." />
+    {tabs}
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     <p role="status" aria-live="polite" className={status ? 'rounded-xl bg-teal/10 p-3 text-sm text-teal' : 'sr-only'}>{status}</p>
     <Card><h2 className="font-bold">Mandats</h2><ul className="mt-2 space-y-1 text-sm">{data.mandates.map(m => <li key={m.id}>{m.keys.map(settingLabel).join(', ')} · {m.scopes.map(s => scopeLabels[s]).join(', ')} · jusqu’au {new Date(m.valid_until).toLocaleDateString('fr-FR')}</li>)}</ul></Card>

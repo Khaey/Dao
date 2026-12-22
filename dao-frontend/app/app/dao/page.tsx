@@ -1,5 +1,6 @@
 'use client';
 
+import { StaffHeader } from '../../../components/backoffice/PageChrome';
 import { readAllBackoffice, readBackoffice } from '../../../lib/backoffice';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -119,9 +120,9 @@ export default function DaoManagerDashboard() {
 
   if (allowed === false) return <Card><h1 className="text-xl font-bold">Accès réservé</h1><p className="mt-2 text-sm text-black/60">Le back-office Gestionnaire est réservé aux rôles D.A.O autorisés.</p></Card>;
   return <section className="space-y-8">
-    <div><p className={`text-xs font-bold uppercase tracking-[0.18em] ${admin ? 'text-ink' : 'text-teal'}`}>{admin ? 'Espace Admin DAO · Pilotage plateforme' : 'Espace Gestionnaire · Ma file'}</p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Pilotage D.A.O</h1><p className="mt-2 max-w-2xl text-sm text-black/55">{admin
+    <StaffHeader home group="Pilotage" title="Pilotage D.A.O" description={admin
       ? 'Surveillez la santé de la plateforme, gouvernez paramètres, comptes et rôles, et intervenez sur la file de revue si nécessaire.'
-      : 'Commencez par vos revues en cours, puis prenez en charge les nouveaux dossiers. Les dossiers suivis par un autre gestionnaire restent consultables en lecture seule.'}</p></div>
+      : 'Commencez par vos revues en cours, puis prenez en charge les nouveaux dossiers. Les dossiers suivis par un autre gestionnaire restent consultables en lecture seule.'} />
     {error && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 px-4 py-3"><p role="alert" className="min-w-0 flex-1 text-sm text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => void load()}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></div>}
 
     {projects === null ? <div aria-busy="true" className="space-y-4"><p role="status" className="sr-only">Chargement du back-office…</p><div className="grid gap-3 sm:grid-cols-3">{[0, 1, 2].map(key => <div key={key} className="h-32 animate-pulse rounded-2xl bg-black/5" />)}</div><div className="h-64 animate-pulse rounded-2xl bg-black/5" /></div> : <>
@@ -144,7 +145,7 @@ export default function DaoManagerDashboard() {
           </Link></li>)}</ul>}
           {reviews.length > 6 && <p className="mt-3 text-sm text-black/50">+ {reviews.length - 6} autre{reviews.length - 6 > 1 ? 's' : ''} dans la file.</p>}
         </Card>
-        <Card><SectionHeading title="À publier" description="Chantiers approuvés ayant des lots prêts à publier." />{ready.length === 0 ? <p className="mt-5 text-sm text-black/55">Aucun projet en attente de publication.</p> : <ul className="mt-5 space-y-2">{ready.slice(0, 6).map(project => <li key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sand/70 p-4"><span className="min-w-0"><span className="block truncate font-semibold">{project.version.title}</span><span className="mt-1 block text-xs text-black/45">Version approuvée {project.version.version_no}</span></span><Link href={`/app/dao/publications/new?project_id=${project.id}`} className="inline-flex min-h-11 items-center rounded-xl bg-teal px-3 py-2 text-sm font-semibold text-white hover:bg-tealdark">Préparer la publication</Link></li>)}</ul>}</Card>
+        <Card><SectionHeading title="À publier" description="Chantiers approuvés ayant des lots prêts à publier." />{ready.length === 0 ? <p className="mt-5 text-sm text-black/55">Aucun projet en attente de publication.</p> : <ul className="mt-5 space-y-2">{ready.slice(0, 6).map(project => <li key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sand/70 p-4"><span className="min-w-0"><span className="block truncate font-semibold">{project.version.title}</span><span className="mt-1 block text-xs text-black/45">Version approuvée {project.version.version_no}</span></span><Link href={`/app/dao/publications/new?project_id=${project.id}`} className="inline-flex min-h-10 items-center rounded-field bg-vif px-3 py-2 text-sm font-bold text-white hover:bg-teal">Préparer la publication</Link></li>)}</ul>}</Card>
       </div>
     </>}
   </section>;
