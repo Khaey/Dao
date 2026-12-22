@@ -37,12 +37,12 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'pool', l: 'Piscine', d: 'Béton ou coque', i: 'piscine' },
     { v: 'hangar', l: 'Hangar ou garage', d: 'Stockage, atelier, local', i: 'garage' },
     { v: 'fence', l: 'Clôture ou mur', d: 'Grillage, mur enduit, pierre', i: 'jardin' }] },
-  extLevels: { t: 'Sur combien de niveaux ?', s: '', cols: 'sm:grid-cols-2', opts: [
+  extLevels: { t: 'Sur combien de niveaux ?', s: 'Extension au sol, hors surélévation d’un bâtiment existant.', cols: 'sm:grid-cols-2', opts: [
     { v: '1', l: 'Un niveau', d: 'De plain-pied' }, { v: '2', l: 'Deux niveaux', d: 'Rez-de-chaussée et étage' }] },
   poolType: { t: 'Quel type de piscine ?', s: '', cols: 'sm:grid-cols-2', opts: [
-    { v: 'concrete', l: 'Béton', d: 'Sur mesure, durable' }, { v: 'shell', l: 'Coque polyester', d: 'Pose rapide' }] },
+    { v: 'concrete', l: 'Béton', d: 'Béton armé avec équipements de base' }, { v: 'shell', l: 'Coque polyester', d: 'Pose rapide' }] },
   hangarType: { t: 'Quelle structure ?', s: '', cols: 'sm:grid-cols-2', opts: [
-    { v: 'metal', l: 'Charpente métallique', d: 'Bardage, rapide à monter' }, { v: 'precast', l: 'Béton préfabriqué', d: 'Plus robuste, plus cher' }] },
+    { v: 'metal', l: 'Charpente métallique', d: 'Hangar simple avec couverture' }, { v: 'precast', l: 'Béton préfabriqué', d: 'Plus robuste, plus cher' }] },
   fenceType: { t: 'Quel type de clôture ?', s: '', cols: 'sm:grid-cols-3', opts: [
     { v: 'mesh', l: 'Grillage', d: 'Poteaux et treillis' }, { v: 'wall', l: 'Mur en parpaings enduit', d: 'Le plus courant' }, { v: 'stone', l: 'Pierre ou béton décoratif', d: 'Soigné' }] },
   fenceHeight: { t: 'Quelle hauteur ?', s: '', cols: 'sm:grid-cols-3', opts: [
