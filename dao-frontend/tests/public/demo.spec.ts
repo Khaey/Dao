@@ -11,7 +11,8 @@ test('Villa Jasmin · écrans partagés, deux rôles et deux sessions isolées',
   };
   const capture = async (label: string) => {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior:'instant' }));
-    await expect(page.getByText('Mode démonstration')).toBeInViewport();
+    // Repère de démo : barre noire sur PC ; sur mobile, « Mode démonstration » au choix du rôle puis « Démo · » dans la barre épinglée.
+    await expect(page.locator('text=/Mode démonstration|Démo ·/ >> visible=true').first()).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(label + '.png'), fullPage:true });
   };

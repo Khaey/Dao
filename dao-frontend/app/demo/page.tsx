@@ -65,6 +65,7 @@ function Session({ restart }: { restart: () => void }) {
   useEffect(() => { window.scrollTo(0, 0); }, [role, screen]);
 
   if (!role) return <main className="mx-auto max-w-5xl space-y-7 px-5 py-7">
+    <p className="flex items-center gap-2 text-xs font-semibold text-ink/70 sm:hidden"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-vif" />Mode démonstration</p>
     <a href="/" className="text-2xl font-bold">D.A.O<span className="text-vif">.</span></a>
     <PageHeader eyebrow="Villa Jasmin · Sousse · R+1 · 180 m²" title="Quel rôle voulez-vous essayer ?"
       description="Explorez le même chantier fictif des deux côtés. Les montants sont illustratifs. Tout s’efface après 15 minutes ou au rechargement." />
