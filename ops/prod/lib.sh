@@ -10,6 +10,8 @@ if [ "${DAO_REHEARSAL:-0}" = 1 ]; then
 else
   service() { sudo -n /usr/bin/systemctl "$1" dao-prod.service; }
 fi
+# Outils de la même version majeure que Supabase, même si le serveur en possède déjà une plus ancienne.
+if [ -d /usr/lib/postgresql/17/bin ]; then PATH="/usr/lib/postgresql/17/bin:$PATH"; fi
 ENV_FILE="$ETC_ROOT/dao-prod.env"
 TARGET_FILE="$ETC_ROOT/target.json"
 if [ "${DAO_REHEARSAL:-0}" = 1 ] && ! grep -Eq '"rehearsal": *true' "$TARGET_FILE"; then
