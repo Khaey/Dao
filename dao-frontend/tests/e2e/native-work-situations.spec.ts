@@ -140,7 +140,7 @@ test('Situations de travaux : le Client démarre la revue, gère le conflit puis
   const situations = panel(page);
   await expect(situations.getByRole('button', { name: 'Nouvelle situation de travaux' })).toHaveCount(0);
   await situations.getByRole('button', { name: /Du .* au .*/ }).click();
-  await expect(situations.getByRole('cell', { name: '12,5' })).toBeVisible();
+  await expect(situations.getByRole('gridcell', { name: '12,5' })).toBeVisible();
   await situations.getByRole('button', { name: 'Démarrer la revue' }).click();
   await situations.getByRole('form', { name: 'Démarrer la revue' }).getByRole('button', { name: 'Confirmer' }).click();
   await expect.poll(() => state.posts[0]).toMatchObject({ action: 'start_review', situation_id: SITUATION, expected_revision: 2 });
@@ -161,7 +161,7 @@ test('Situations de travaux : le Client démarre la revue, gère le conflit puis
   const [, conflicted, validated] = state.posts;
   expect(conflicted.idempotency_key).not.toBe(validated.idempotency_key);
   expect(validated).toMatchObject({ action: 'validate_technical', expected_revision: 3, validated_lines: [{ line_id: LINE_A, quantity_milli: '12500' }, { line_id: LINE_B, quantity_milli: '0' }] });
-  await expect(situations.getByRole('cell', { name: '16,5' })).toBeVisible();
+  await expect(situations.getByRole('gridcell', { name: '16,5' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Payer|Facturer|Signer/ })).toHaveCount(0);
 });
 

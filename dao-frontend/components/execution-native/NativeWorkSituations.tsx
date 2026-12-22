@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
-import { Card, SectionHeading } from '../ui';
+import { Card, DataTable, SectionHeading, type DataColumn } from '../ui';
 import QuantityEvidencePanel from './QuantityEvidencePanel';
 import { attachableInterventions, fromMilli, situationActions, situationEvent, situationStatus, sumMilli, toMilli, type JournalIntervention, type SituationAction, type SituationStatus } from './work-situation-model';
 
@@ -16,6 +16,7 @@ type Line = { lineId: string; awardItemId: string; quoteLineId: string | null; l
 type Statement = { lineId: string; previouslyValidatedMilli: string; currentValidatedMilli: string | null; cumulativeValidatedMilli: string | null };
 type Detail = Summary & { lines: Line[]; technicalStatement: Statement[] };
 type HistoryEvent = { id: string; createdAt: string; actorRole: string; revision: number; kind: string; statusAfter: SituationStatus; note: string | null; payload?: { suggestedLines?: Array<{ line_id?: string; lineId?: string; quantity_milli?: string; quantityValidatedMilli?: string }> } };
+const milliSort = (value: string | null | undefined) => value == null ? null : Number(value);
 type Page<T> = { items: T[]; hasMore: boolean; nextCursor: string | null };
 type DraftLine = { lineId: string; awardItemId: string; quoteLineId: string; label: string; unit: string; quantity: string; sources: string[]; documents: string[] };
 type EvidenceDocument = { id: string; original_name: string };
@@ -303,23 +304,23 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
     const statement = new Map(situation.technicalStatement.map(row => [row.lineId, row]));
     const actions = situationActions(workspace, situation.status, { ownContractor: situation.contractorId === ownContractorId, canComment });
     const withQuantities = pending && (pending.action === 'validate_technical' || pending.action === 'manager_suggestion');
+    const columns: DataColumn<Line>[] = [
+      { id: 'label', header: 'Intitulé', sortValue: line => line.label, cell: line => <span className="break-words">{line.label}{(line.sourceEventIds?.length || line.evidenceDocumentIds?.length) ? <span className="block text-xs text-black/50">{[
+        line.sourceEventIds?.length ? `${line.sourceEventIds.length} intervention${line.sourceEventIds.length > 1 ? 's' : ''} du carnet` : '',
+        line.evidenceDocumentIds?.length ? `${line.evidenceDocumentIds.length} justificatif${line.evidenceDocumentIds.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span> : null}</span> },
+      { id: 'reported', header: 'Déclaré', align: 'right', sortValue: line => milliSort(line.quantityReportedMilli), cell: line => fromMilli(line.quantityReportedMilli) },
+      // Champ placé juste après le déclaré pour rester visible sur mobile. Les flèches, Début et Fin restent au champ de saisie, pas à la navigation du tableau.
+      ...(withQuantities ? [{ id: 'quantity', header: <span className="normal-case tracking-normal">{pending!.action === 'manager_suggestion' ? 'Suggestion' : 'Quantité validée'}</span>, align: 'right', cell: line => <input aria-label={`Quantité pour ${line.label}`} inputMode="decimal"
+        className="w-20 rounded-field border border-deck-line bg-transparent px-2 py-1.5 text-right" value={pending!.quantities[line.lineId] ?? ''} disabled={busy} onKeyDown={e => e.stopPropagation()}
+        aria-invalid={Boolean(pending!.quantities[line.lineId]) && toMilli(pending!.quantities[line.lineId], true) === null}
+        onChange={e => setPending({ ...pending!, quantities: { ...pending!.quantities, [line.lineId]: e.target.value } })} placeholder={pending!.action === 'manager_suggestion' ? '—' : '0'} /> } satisfies DataColumn<Line>] : []),
+      { id: 'unit', header: 'Unité', sortValue: line => line.quantityUnit, cell: line => line.quantityUnit },
+      { id: 'validated', header: 'Validé', align: 'right', sortValue: line => milliSort(line.quantityValidatedMilli), cell: line => fromMilli(line.quantityValidatedMilli) },
+      { id: 'previous', header: 'Validé avant', align: 'right', sortValue: line => milliSort(statement.get(line.lineId)?.previouslyValidatedMilli), cell: line => fromMilli(statement.get(line.lineId)?.previouslyValidatedMilli) },
+      { id: 'cumulative', header: 'Cumul validé', align: 'right', sortValue: line => milliSort(statement.get(line.lineId)?.cumulativeValidatedMilli), cell: line => fromMilli(statement.get(line.lineId)?.cumulativeValidatedMilli) },
+    ];
     return <div className="space-y-3 border-t border-black/5 pt-3">
-      <div className="overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-xs">
-        <thead className="text-black/50"><tr><th className="py-1 pr-2 font-semibold">Lot</th><th className="py-1 pr-2 font-semibold">Intitulé</th><th className="py-1 pr-2 font-semibold">Unité</th>
-          <th className="py-1 pr-2 text-right font-semibold">Déclaré</th><th className="py-1 pr-2 text-right font-semibold">Validé</th><th className="py-1 pr-2 text-right font-semibold">Validé avant</th><th className="py-1 text-right font-semibold">Cumul validé</th>
-          {withQuantities && <th className="py-1 pl-2 font-semibold">{pending!.action === 'manager_suggestion' ? 'Suggestion' : 'Quantité validée'}</th>}</tr></thead>
-        <tbody className="divide-y divide-black/5">{situation.lines.map(line => {
-          const row = statement.get(line.lineId);
-          return <tr key={line.lineId}><td className="py-1.5 pr-2">{lotTitle(line.awardItemId)}</td><td className="break-words py-1.5 pr-2">{line.label}{(line.sourceEventIds?.length || line.evidenceDocumentIds?.length) ? <span className="block text-black/50">{[
-              line.sourceEventIds?.length ? `${line.sourceEventIds.length} intervention${line.sourceEventIds.length > 1 ? 's' : ''} du carnet` : '',
-              line.evidenceDocumentIds?.length ? `${line.evidenceDocumentIds.length} justificatif${line.evidenceDocumentIds.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</span> : null}</td><td className="py-1.5 pr-2">{line.quantityUnit}</td>
-            <td className="py-1.5 pr-2 text-right tabular-nums">{fromMilli(line.quantityReportedMilli)}</td><td className="py-1.5 pr-2 text-right tabular-nums">{fromMilli(line.quantityValidatedMilli)}</td>
-            <td className="py-1.5 pr-2 text-right tabular-nums">{fromMilli(row?.previouslyValidatedMilli)}</td><td className="py-1.5 text-right tabular-nums">{fromMilli(row?.cumulativeValidatedMilli)}</td>
-            {withQuantities && <td className="py-1.5 pl-2"><input aria-label={`Quantité pour ${line.label}`} inputMode="decimal" className="w-24 rounded-lg border border-black/15 px-2 py-1.5 text-right" value={pending!.quantities[line.lineId] ?? ''} disabled={busy}
-              aria-invalid={Boolean(pending!.quantities[line.lineId]) && toMilli(pending!.quantities[line.lineId], true) === null}
-              onChange={e => setPending({ ...pending!, quantities: { ...pending!.quantities, [line.lineId]: e.target.value } })} placeholder={pending!.action === 'manager_suggestion' ? '—' : '0'} /></td>}
-          </tr>;
-        })}</tbody></table></div>
+      <DataTable label="Lignes de la situation" rows={situation.lines} rowKey={line => line.lineId} columns={columns} groupBy={line => ({ key: line.awardItemId, label: lotTitle(line.awardItemId) })} />
       {/* #634: explicit read-only evidence for Client; Manager may attest via
           the existing secure RPC. Contractor never receives this private UI.
           Revision-key remount avoids showing stale evidence after a decision. */}
