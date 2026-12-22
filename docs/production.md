@@ -1,7 +1,7 @@
 # D.A.O. — Mise en production de dao.tn (#848)
 
 Guide unique de la future PROD : ce qui existe, comment l'activer, l'exploiter et revenir en arrière.
-**Tant qu'Ahmed n'a pas donné son accord, rien ici n'est activé** : aucun projet créé, aucun DNS changé, aucune dépense.
+**Tant qu'Ahmed n'a pas donné son accord, rien n'est public** : seul le projet Supabase gratuit DAO-PROD existe ; aucun DNS changé, aucune dépense.
 Tout est répété sur des ressources jetables par `ops/prod/rehearsal.sh` (workflow « DAO répétition de mise en production »).
 
 ## 1. Inventaire (relevé le 22/12/2026)
@@ -9,7 +9,7 @@ Tout est répété sur des ressources jetables par `ops/prod/rehearsal.sh` (work
 | Élément | DEV aujourd'hui | dao.tn |
 | --- | --- | --- |
 | Application | `dao-dev.logiclab.fr`, VPS OVH 2 vCPU, 3,8 Go, service `dao-dev` port 3000, compte `dao` | même VPS au départ, service `dao-prod` port 3100, compte `dao-prod` |
-| Base, comptes, fichiers | projet Supabase `nmbpjdltirotoifwuzat` (offre gratuite, Irlande) | nouveau projet DAO-PROD, à créer |
+| Base, comptes, fichiers | projet Supabase `nmbpjdltirotoifwuzat` (offre gratuite, Irlande) | projet DAO-PROD `rdmlyminyyddaggzgbsf` (offre gratuite, Paris), vide |
 | DNS | zone `logiclab.fr` | zone `dao.tn` chez OVH (`dns1.tn.ovh.net`, `ns1.tn.ovh.net`), TTL 3600 ; `@` et `www` → page OVH « en construction » |
 | E-mail | Resend, domaine de DEV | Resend, domaine `dao.tn` à vérifier |
 | OCE | sur le VPS, facultatif | exclu de la PROD |
@@ -40,7 +40,7 @@ Mesure du 22/12/2026 (`perf-snapshot`, lecture seule) : processeur 2,4 %, charge
 
 Nos sauvegardes quotidiennes chiffrées couvrent la base **et** les fichiers quelle que soit l'offre.
 Avec l'offre gratuite, la supervision toutes les 30 minutes évite la mise en pause, sans garantie de Supabase.
-Recommandation : offre gratuite pour la bêta fermée, Pro avant l'ouverture publique.
+**Décision d'Ahmed (22/12/2026) : rester dans le gratuit.** L'offre gratuite Supabase compte deux projets (DEV et PROD), 500 Mo de base et 1 Go de fichiers par projet.
 
 ## 4. Démarches légales : à lancer en premier
 
@@ -52,22 +52,24 @@ La loi organique n° 2004-63 ([texte](https://legislation-securite.tn/wp-content
 - l'information des personnes (art. 31) : page `/confidentialite`. L'article prévoit une notification **un mois avant** le traitement : à faire confirmer par un juriste pour une inscription en ligne.
 
 La loi n° 2000-83 (art. 25) impose d'afficher identité, adresse et téléphone du prestataire : page `/mentions-legales`.
-Les trois pages sont prêtes ; les valeurs manquantes sont dans `dao-frontend/lib/legal.ts`. **Le paquet PROD est refusé tant qu'elles sont incomplètes.**
+Les trois pages sont prêtes ; les valeurs manquantes sont dans `dao-frontend/lib/legal.ts`. **L'ouverture publique est refusée tant qu'elles sont incomplètes** ; aucun tiers ne doit être invité avant.
 Ces textes sont des projets : relecture par un juriste tunisien recommandée. Je n'ai pas trouvé de preuve qu'une réforme de la loi de 2004 soit promulguée ; à revérifier au moment du dépôt.
 
 ## 5. Activation, dans l'ordre
 
-Chaque étape marquée **[Ahmed]** demande son accord : elle touche la PROD, le DNS, des données réelles ou une dépense.
+Chaque étape marquée **[Ahmed]** lui est réservée. Rien n'est public avant l'étape 7.
 
-1. **[Ahmed]** Compléter `lib/legal.ts`, déposer les démarches du § 4.
-2. **[Ahmed]** Créer le projet Supabase DAO-PROD (Postgres 17, région européenne, organisation distincte conseillée). Reporter sa référence dans `ops/prod/target.json` par PR.
-3. Réglages Auth de DAO-PROD : site `https://dao.tn` ; redirections `https://dao.tn/**` seulement ; confirmation d'e-mail **active** ; mot de passe 8 caractères ; mots de passe compromis refusés (Pro) ; modèles d'e-mail de `dao-backend/supabase/templates/` (voir [emails.md](product/emails.md)) ; SMTP Resend.
-4. **[Ahmed]** Resend : ajouter `dao.tn`, publier DKIM et DMARC. Garder un seul SPF. Voir § 6.
-5. **[Ahmed]** VPS : `DAO_DEPLOY_PUBLIC_KEY='…' bash ops/prod/bootstrap-prod.sh --with-dev`, puis remplir `/etc/dao-prod/dao-prod.env` et `backup.env` (connexion directe ou session, `sslmode=require`). Copier `backup.passphrase` **hors du serveur** : sans elle, aucune sauvegarde n'est lisible.
-6. **[Ahmed]** GitHub : environnement `production` avec approbation d'Ahmed ; secrets `PROD_SSH_KEY`, `PROD_SSH_HOST_FINGERPRINT`, `DAO_PROD_BETA_CODE` ; variables `DAO_PROD_SSH_HOST`, `DAO_PROD_SUPABASE_URL`, `DAO_PROD_PUBLISHABLE_KEY`.
-7. **[Ahmed]** Variable de dépôt `DAO_PROD_ENABLED=true`. Lancer « DAO promotion vers dao.tn » en `plan`, puis `deploy`.
-8. Données de lancement, une fois, dans l'ordre : `data/territories.sql` ; `data/check-clean.sql` (`phase=schema`) ; compte Auth de l'Admin ; `data/first-admin.sql` ; `data/launch-reference.sql` ; `data/check-clean.sql` (`phase=launch`).
-9. **[Ahmed]** DNS (§ 6), puis bêta privée (§ 9).
+1. **Fait le 22/12/2026** : projet Supabase DAO-PROD créé (offre gratuite, Paris), référence dans `ops/prod/target.json`. Il est vide jusqu'à l'étape 3.
+2. **[Ahmed]** Resend : ajouter le domaine `dao.tn` (l'offre gratuite en accepte trois), publier les enregistrements affichés dans la zone OVH (§ 6), puis créer une clé d'envoi. Supabase : créer un jeton d'accès temporaire (*Account → Access Tokens*).
+3. **[Ahmed]** VPS, en root, une seule commande :
+   `git clone --depth 1 https://github.com/Khaey/Dao.git /root/dao-install && bash /root/dao-install/ops/prod/mise-en-service.sh`
+   Elle demande quatre réponses, prépare le serveur à côté de DEV, règle Supabase (mot de passe de base, connexion, e-mails), applique les migrations, charge territoires et prix, crée le premier Admin. Elle affiche une seule fois ce qu'il faut conserver. Relançable après une coupure. **Supprimer ensuite le jeton Supabase.**
+4. **[Ahmed]** GitHub : environnement `production` avec son approbation ; secrets `PROD_SSH_KEY` et `PROD_SSH_HOST_FINGERPRINT` affichés à l'étape 3 ; variable de dépôt `DAO_PROD_ENABLED=true`. Pour la supervision : secret `DAO_PROD_BETA_CODE`.
+5. **[Ahmed]** « DAO promotion vers dao.tn » en `plan`, puis `deploy`.
+6. **[Ahmed]** DNS (§ 6), puis `bash /root/dao-install/ops/prod/acces.sh certificat`. Le site affiche « Bientôt en ligne » ; seul le lien d'essai l'ouvre.
+7. **[Ahmed]** Compléter `lib/legal.ts` et les démarches du § 4 **avant d'inviter toute autre personne**. Ouverture : `acces.sh public`, refusée tant que les pages légales sont incomplètes.
+
+Limite connue du serveur partagé : pendant une migration ou une sauvegarde, l'adresse de la base figure dans la liste des processus, lisible par les autres comptes du VPS, dont celui de DEV. Un serveur dédié la supprime.
 
 ## 6. DNS et e-mail
 
@@ -82,12 +84,12 @@ Avant bascule, noter la zone et baisser le TTL à 300 au moins une heure avant. 
 
 **Ne pas toucher** `MX` (mx1, mx2, mx3.mail.ovh.net) ni le SPF `v=spf1 include:mx.ovh.com -all`.
 Resend utilise un sous-domaine d'envoi (`send`) pour son SPF et son MX : copier exactement les valeurs affichées par Resend. Ajouter `_dmarc` : `v=DMARC1; p=none; rua=mailto:…`, à durcir après deux semaines sans rejet.
-Après la bascule, supprimer la ligne `DAO_TLS="tls internal"` de `/etc/dao-prod/caddy.env` et relancer Caddy : il obtient alors le certificat public. **Retour arrière DNS** : remettre les valeurs « Avant » (effet en 5 minutes avec TTL 300).
+Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, puis demande le certificat public. **Retour arrière DNS** : remettre les valeurs « Avant » (effet en 5 minutes avec TTL 300).
 
 ## 7. Promotion et retour arrière
 
 - Workflow manuel, réservé à Ahmed, depuis `main`. `admit-sha.sh` exige les trois contrôles CI **et** `deploy-dev` verts pour le SHA.
-- Le paquet est construit avec les variables PROD, puis contrôlé (aucune référence DEV, aucune clé secrète, pages légales complètes).
+- Le paquet est construit avec les variables PROD, puis contrôlé (aucune référence DEV, aucune clé secrète).
 - Sur le serveur, `promote.sh` : contrôle → plan des migrations → sauvegarde vérifiée si la base existe → migrations → mise en ligne → contrôle HTTP. **Échec : l'ancienne version est remise automatiquement.**
 - **Retour arrière applicatif** : opération `rollback`, moins d'une minute, sans toucher à la base.
 - **Retour arrière SQL** : les migrations doivent rester compatibles avec la version précédente. Une migration en erreur est annulée en entier. En cas de donnée abîmée : correctif par une nouvelle migration, ou restauration.
@@ -106,7 +108,7 @@ Après la bascule, supprimer la ligne `DAO_TLS="tls internal"` de `/etc/dao-prod
 ## 9. Bêta privée puis ouverture
 
 - `DAO_ACCESS=beta` (défaut) : tout visiteur voit « Bientôt en ligne ». `https://dao.tn/beta/<code>` ouvre le site pendant 90 jours sur ce navigateur. Envoyer ce lien **avant** toute invitation de chantier ou rapport partagé.
-- Changer `DAO_BETA_CODE` retire tous les accès. `DAO_ACCESS=public` ouvre le site. Après chaque changement : `systemctl restart caddy`.
+- Changer `DAO_BETA_CODE` retire tous les accès. `acces.sh public` ouvre le site, `acces.sh beta` le referme.
 - Déroulé conseillé : 5 à 10 personnes pendant deux semaines, puis ouverture si aucun incident de données, aucune restauration imprévue et tous les e-mails reçus.
 
 ## 10. DAO-DEV

@@ -77,10 +77,12 @@ jobs:
         id: build
         env:
           SHA: ${{ inputs.sha }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.DAO_PROD_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.DAO_PROD_PUBLISHABLE_KEY }}
         run: |
           set -Eeuo pipefail
+          # Valeurs publiques, versionnées avec la cible.
+          NEXT_PUBLIC_SUPABASE_URL="https://$(jq -er .supabaseRef ops/prod/target.json).supabase.co"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$(jq -er .publishableKey ops/prod/target.json)"
+          export NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
           bash ops/prod/package.sh "$SHA" ops/prod/target.json "$RUNNER_TEMP/dao-prod.tar.gz"
           echo "sha256=$(sha256sum "$RUNNER_TEMP/dao-prod.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -114,9 +116,8 @@ jobs:
       - name: Vérifier l'identité du serveur
         env:
           PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
-          PROD_SSH_HOST: ${{ vars.DAO_PROD_SSH_HOST }}
           PROD_SSH_HOST_FINGERPRINT: ${{ secrets.PROD_SSH_HOST_FINGERPRINT }}
-        run: bash ops/prod/prepare-ssh.sh
+        run: PROD_SSH_HOST="$(jq -er .sshHost ops/prod/target.json)" bash ops/prod/prepare-ssh.sh
       - uses: actions/download-artifact@v4
         if: inputs.operation != 'rollback'
         with:

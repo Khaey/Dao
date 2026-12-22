@@ -14,6 +14,7 @@
 | **Coordinateur Mission 1** | #543 assistant et #551 estimation CLOSED ; revue contractuelle de #577 sans devenir co-owner |
 | **OPT 4** | #555 réconciliation Supabase DEV et #476 VPS/OCE CLOSED |
 | **CLAUDE Coordinateur** (22/12/2026) | [#848](https://github.com/Khaey/Dao/issues/848) : préparation technique de dao.tn, responsable unique ; guide [production.md](production.md). Activation réservée à Ahmed |
+| **CLAUDE Coordinateur** (22/12/2026) | [#861](https://github.com/Khaey/Dao/issues/861) : mise en service de dao.tn, même serveur et base neuve à 0 € ; étapes d'Ahmed dans [production.md](production.md) §5 |
 | **CLAUDE Coordinateur** (22/12/2026) | [#850](https://github.com/Khaey/Dao/issues/850) : suivi déclaratif de l'argent d'un chantier, du devis au solde et au bilan technique ; responsable unique |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 
