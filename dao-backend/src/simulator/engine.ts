@@ -201,7 +201,17 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
     main(find('extension', tier), area, q => `${q} m² construits × prix au m² de la gamme`, true);
   } else if (a.other === 'pool') main(a.poolType ? find('pool', a.poolType) : undefined, a.sizes?.pool, q => `${q} m² de bassin × prix au m²`);
   else if (a.other === 'hangar') main(a.hangarType ? find('hangar', a.hangarType) : undefined, a.sizes?.hangar, q => `${q} m² couverts × prix au m²`);
-  else if (a.other === 'fence') main(a.fenceType && a.fenceHeight ? find(`fence_${a.fenceType}`, a.fenceHeight) : undefined, a.sizes?.fence, q => `${q} m de clôture × prix au mètre linéaire`);
+  else if (a.other === 'fence') {
+    const rate = a.fenceType && a.fenceHeight ? find(`fence_${a.fenceType}`, a.fenceHeight) : undefined;
+    main(rate, a.sizes?.fence, q => rate
+      ? `${q} m × ${rate.min / 1000} à ${rate.max / 1000} TND/m`
+      : 'Prix au mètre linéaire');
+    if (rate?.sourceCode === DEMO_SOURCE_CODE && lines.length) {
+      notes.push(a.fenceType === 'stone'
+        ? 'Hypothèse : une face décorative sur mur enduit, hors portail et fondations neuves.'
+        : 'Hypothèse hors portail et fondations neuves.');
+    }
+  }
   else { notes.push('Type de construction non précisé : le coût n’est pas calculé.'); incomplete = true; }
   if (lines.length && (a.kind === 'building' || a.other === 'extension') && !tierApplies) notes.push('La gamme ne modifie pas cette fourchette.');
   const demo = lines.some(l => l.demo);

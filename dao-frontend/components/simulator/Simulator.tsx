@@ -37,12 +37,12 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'pool', l: 'Piscine', d: 'Béton ou coque', i: 'piscine' },
     { v: 'hangar', l: 'Hangar ou garage', d: 'Stockage, atelier, local', i: 'garage' },
     { v: 'fence', l: 'Clôture ou mur', d: 'Grillage, mur enduit, pierre', i: 'jardin' }] },
-  extLevels: { t: 'Sur combien de niveaux ?', s: '', cols: 'sm:grid-cols-2', opts: [
+  extLevels: { t: 'Sur combien de niveaux ?', s: 'Extension au sol, hors surélévation d’un bâtiment existant.', cols: 'sm:grid-cols-2', opts: [
     { v: '1', l: 'Un niveau', d: 'De plain-pied' }, { v: '2', l: 'Deux niveaux', d: 'Rez-de-chaussée et étage' }] },
   poolType: { t: 'Quel type de piscine ?', s: '', cols: 'sm:grid-cols-2', opts: [
-    { v: 'concrete', l: 'Béton', d: 'Sur mesure, durable' }, { v: 'shell', l: 'Coque polyester', d: 'Pose rapide' }] },
+    { v: 'concrete', l: 'Béton', d: 'Béton armé avec équipements de base' }, { v: 'shell', l: 'Coque polyester', d: 'Pose rapide' }] },
   hangarType: { t: 'Quelle structure ?', s: '', cols: 'sm:grid-cols-2', opts: [
-    { v: 'metal', l: 'Charpente métallique', d: 'Bardage, rapide à monter' }, { v: 'precast', l: 'Béton préfabriqué', d: 'Plus robuste, plus cher' }] },
+    { v: 'metal', l: 'Charpente métallique', d: 'Hangar simple avec couverture' }, { v: 'precast', l: 'Béton préfabriqué', d: 'Plus robuste, plus cher' }] },
   fenceType: { t: 'Quel type de clôture ?', s: '', cols: 'sm:grid-cols-3', opts: [
     { v: 'mesh', l: 'Grillage', d: 'Poteaux et treillis' }, { v: 'wall', l: 'Mur en parpaings enduit', d: 'Le plus courant' }, { v: 'stone', l: 'Pierre ou béton décoratif', d: 'Soigné' }] },
   fenceHeight: { t: 'Quelle hauteur ?', s: '', cols: 'sm:grid-cols-3', opts: [
@@ -311,6 +311,7 @@ export default function Simulator() {
   const selectedLots = report.lots.filter(l => l.selected);
   const hasLots = report.lots.length > 0;
   const selectedWorks = selectedLots.reduce((n, l) => n + l.works.filter(w => w.selected).length, 0);
+  const fenceScenario = answers.other === 'fence' && report.cost.demo;
   const costValue = report.cost.status === 'unavailable' ? 'Non chiffré' : `${kt(report.cost.totalMin)} – ${kt(report.cost.totalMax)}`;
   const duration = report.schedule.status === 'unavailable' ? 'À venir' : durationLabel(report.schedule.totalMinDays, report.schedule.totalMaxDays);
   const missingSizes = sizeKeys(answers).filter(k => !answers.sizes?.[k]);
@@ -376,7 +377,7 @@ export default function Simulator() {
           <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-          {kpi('cost', 'Coût indicatif', `${costValue}${report.cost.status !== 'unavailable' ? ' TND' : ''}`, report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
+          {kpi('cost', 'Coût indicatif', `${costValue}${report.cost.status !== 'unavailable' ? ' TND' : ''}`, fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
           {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
           {hasLots ? kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`) : null}
@@ -400,6 +401,7 @@ export default function Simulator() {
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
             </div>
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
+            {fenceScenario && <p className="mt-4 text-sm text-ink/80">{report.cost.notes[0]}</p>}
             {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Valeurs factices de démonstration.</b> Ces fourchettes ne viennent pas encore d’une source vérifiée : elles seront remplacées par D.A.O.</p> : null}
             {report.cost.status === 'unavailable' ? <p className="mt-6 rounded-card border border-ink/10 bg-white p-4 text-ink/75"><b>Estimation indisponible pour l’instant.</b> Aucun prix vérifié par D.A.O. ne couvre encore ce projet et nous ne publions pas d’estimation non sourcée. Recevez le rapport complet par e-mail : les professionnels vous répondront par devis, lot par lot.</p>
               : <CostBars report={report} />}
