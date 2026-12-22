@@ -82,7 +82,7 @@ pass "$step"
 step='refus avant toute écriture : paquet altéré, projet DEV, base inconnue'
 refused 'altéré' prod bash "$SCRIPTS/promote.sh" "$IN/good.tar.gz" "$(printf '0%.0s' {1..64})" "$SHA" 1
 refused 'référence DEV' env DAO_PROD_DB_URL='postgresql://postgres.nmbpjdltirotoifwuzat:x@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require' node "$HERE/guard-target.mjs" db "$WORK/target-a.json"
-refused 'non déclaré' node "$HERE/guard-target.mjs" env "$HERE/target.json" "$WORK/env-a"
+refused 'ne vise pas le projet déclaré' node "$HERE/guard-target.mjs" env "$HERE/target.json" "$WORK/env-a"
 sed 's#127.0.0.1:55321#nmbpjdltirotoifwuzat.supabase.co#' "$WORK/env-a" > "$WORK/env-dev"
 refused 'NEXT_PUBLIC_SUPABASE_URL référence DEV' node "$HERE/guard-target.mjs" env "$WORK/target-a.json" "$WORK/env-dev"
 [ "$(query a -c "select to_regclass('public.projects') is null")" = t ]

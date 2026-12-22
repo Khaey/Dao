@@ -3,7 +3,9 @@
   "rehearsal": false,
   "publicUrl": "https://dao.tn",
   "emailDomain": "dao.tn",
-  "supabaseRef": null,
+  "sshHost": "137.74.168.122",
+  "supabaseRef": "rdmlyminyyddaggzgbsf",
+  "publishableKey": "sb_publishable_HxvB2hflgqnH2zf7d2Lp3g_U2O88hcv",
   "supabaseUrl": null,
   "forbidden": ["nmbpjdltirotoifwuzat", "logiclab.fr", "logiclab.invalid", "dao-dev"]
 }

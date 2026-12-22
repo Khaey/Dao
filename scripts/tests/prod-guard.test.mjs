@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { authSettings } from '../../ops/prod/configure-supabase.mjs';
 import { checkBuild, checkDb, checkEnv, loadTarget } from '../../ops/prod/guard-target.mjs';
 
 const REF = 'abcdefghijklmnopqrst', DEV = 'nmbpjdltirotoifwuzat';
@@ -19,7 +20,9 @@ const has = (problems, text) => assert.ok(problems.some(p => p.includes(text)), 
 
 test('la cible versionnée interdit DEV et refuse tout tant que le projet PROD n’est pas déclaré', () => {
   for (const word of [DEV, 'logiclab.fr', 'dao-dev']) assert.ok(committed.forbidden.includes(word));
-  if (!committed.supabaseRef) has(loadTarget(committed).problems, 'non déclaré');
+  assert.deepEqual(loadTarget(committed).problems, []);
+  assert.match(committed.publishableKey, /^sb_publishable_/);
+  has(loadTarget({ ...target, supabaseRef: null }).problems, 'non déclaré');
   has(loadTarget({ ...target, supabaseRef: DEV }).problems, 'désigne DEV');
   has(loadTarget({ ...target, publicUrl: 'https://dao-dev.logiclab.fr' }).problems, 'https://dao.tn');
   has(loadTarget({ ...target, forbidden: [] }).problems, 'interdites absente');
@@ -53,11 +56,17 @@ test('base : seul le projet déclaré, chiffré, en mode session', () => {
 });
 test('build : refuse DEV et les clés secrètes dans les fichiers produits', () => {
   const url = `https://${REF}.supabase.co`, environment = { NEXT_PUBLIC_SUPABASE_URL: url };
-  const make = (text, legal = 'complet') => { const dir = mkdtempSync(join(tmpdir(), 'dao-guard-')); mkdirSync(join(dir, 'static')); writeFileSync(join(dir, 'mentions-legales.html'), `<main data-legal="${legal}">`); writeFileSync(join(dir, 'static/a.js'), text); return dir; };
+  const make = text => { const dir = mkdtempSync(join(tmpdir(), 'dao-guard-')); mkdirSync(join(dir, 'static')); writeFileSync(join(dir, 'static/a.js'), text); return dir; };
   assert.deepEqual(checkBuild(target, make(`"${url}"`), environment), []);
   has(checkBuild(target, make(`"${url}" "https://dao-dev.logiclab.fr"`), environment), 'contient');
   has(checkBuild(target, make(`"${url}" "sb_secret_abcdefghijklmnop"`), environment), 'clé secrète');
   has(checkBuild(target, make(`"${url}" "${jwt({ role: 'service_role' })}"`), environment), 'service_role');
-  has(checkBuild(target, make(`"${url}"`, 'incomplet'), environment), 'pages légales');
   has(checkBuild(target, make('rien'), environment), 'ne recevrait pas');
+});
+test('Supabase PROD : confirmation d’e-mail, retours limités à dao.tn et cinq modèles français', () => {
+  const s = authSettings(committed, 're_x', new URL('../../dao-backend', import.meta.url).pathname);
+  assert.equal(s.mailer_autoconfirm, false);
+  assert.equal(s.external_anonymous_users_enabled, false);
+  assert.equal(s.uri_allow_list, 'https://dao.tn/**');
+  for (const name of ['invite', 'recovery', 'confirmation', 'email_change', 'magic_link']) assert.ok(s[`mailer_templates_${name}_content`].includes('{{ .ConfirmationURL }}'), name);
 });

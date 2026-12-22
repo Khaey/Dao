@@ -60,3 +60,19 @@ jobs:
             ${{ runner.temp }}/repetition/captures
           if-no-files-found: ignore
           retention-days: 14
+
+  service:
+    name: Mise en service en une commande
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1.7.3
+        with:
+          version: 2.118.0
+      - run: bash ops/prod/rehearsal-service.sh "$RUNNER_TEMP/service"
