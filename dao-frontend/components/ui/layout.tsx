@@ -50,9 +50,13 @@ const statusTones = {
   success: 'bg-emerald-50 text-emerald-800', problem: 'bg-red-50 text-red-700',
 } as const;
 export type StatusTone = keyof typeof statusTones;
+const vividTones: Record<StatusTone, string> = {
+  neutral: 'bg-[#E9E3DA] text-[#555]', action: 'bg-vif text-white', waiting: 'bg-[#FFF0C9] text-[#7a5a00]',
+  success: 'bg-[#1f7a4d] text-white', problem: 'bg-red-700 text-white',
+};
 /** Pastille d'état : un point et un libellé, jamais la couleur seule. */
-export function StatusBadge({ tone = 'neutral', children }: { tone?: StatusTone; children: ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold', statusTones[tone])}>
+export function StatusBadge({ tone = 'neutral', vivid = false, children }: { tone?: StatusTone; /** Pastille pleine de la maquette 5 (tableaux `deck`). */ vivid?: boolean; children: ReactNode }) {
+  return <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 text-xs font-semibold', vivid ? cn('rounded-pill', vividTones[tone]) : cn('rounded-full', statusTones[tone]))}>
     <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />{children}
   </span>;
 }

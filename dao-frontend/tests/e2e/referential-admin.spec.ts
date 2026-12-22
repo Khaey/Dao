@@ -53,7 +53,7 @@ test('Référentiel : plus d’onglet dans Paramètres, ancien lien redirigé', 
   expect(e2eAdmin).toBeTruthy();
   await login(page, e2eAdmin!);
   await page.goto('/app/dao/settings');
-  await expect(page.getByRole('heading', { name: 'Paramètres D.A.O.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Paramètres D.A.O' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Rubriques des paramètres' }).getByRole('button', { name: /Référentiel/ })).toHaveCount(0);
   await page.goto('/app/dao/settings?tab=catalog');
   await expect(page).toHaveURL(/\/app\/dao\/referential\?tab=metiers/);

@@ -49,6 +49,7 @@ import { createBtpTakeoffHandler } from './btpTakeoffHandler.js';
 import { createProjectWorkItemsHandler } from './projectWorkItemsHandler.js';
 import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
+import { createLotPaymentsHandler } from './lotPaymentsHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
 import { createProjectReportPublicHandler, createProjectReportShareHandler } from './projectReportShareHandler.js';
@@ -125,6 +126,10 @@ export function createProjectLocationsApi(request:Request) {
 export function createLotScopeChangesApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createLotScopeChangesHandler(db as any,resolveActor);
+}
+export function createLotPaymentsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createLotPaymentsHandler(db as any,resolveActor);
 }
 
 /** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */

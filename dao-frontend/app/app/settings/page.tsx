@@ -41,7 +41,7 @@ export default function SettingsPage() {
 
   if (!ready) return error ? <p role="alert">{error}</p> : <p role="status">Chargement des paramètres…</p>;
 
-  return <><SettingsTabs platform={platform} current="/app/settings" /><section className="mx-auto max-w-5xl space-y-6" aria-labelledby="settings-title">
+  return <>{platform && <div className="mx-auto mb-5 max-w-5xl"><SettingsTabs platform={platform} current="/app/settings" /></div>}<section className="mx-auto max-w-5xl space-y-6" aria-labelledby="settings-title">
     <div>
       <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Mon espace</p>
       <h1 id="settings-title" className="mt-2 text-3xl font-bold tracking-tight">Paramètres</h1>

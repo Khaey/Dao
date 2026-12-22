@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
+import { signUpErrorMessage, type SignUpAnswers } from '../../../lib/account-setup';
 import { readPendingSimulation } from '../../../components/simulator/storage';
 
 type InvitationRegistration = {
@@ -31,6 +32,8 @@ export default function Register() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [fromSimulation, setFromSimulation] = useState(false);
+  const [awaiting, setAwaiting] = useState(false);
+  const [resent, setResent] = useState('');
 
   useEffect(() => {
     const target = invitationReturn(window.location.search);
@@ -81,13 +84,19 @@ export default function Register() {
     }
     setError(''); setSaving(true);
     const supabase = supabaseBrowser();
+    const answers: SignUpAnswers = {
+      display_name: name,
+      phone_e164: guided ? null : (phone || null),
+      account_type: accountType,
+      business_name: accountType === 'contractor' ? effectiveBusinessName : null,
+    };
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { display_name: name } },
+      options: { data: answers, emailRedirectTo: confirmationUrl() },
     });
     if (signUpError) {
-      setError(signUpError.message);
+      setError(signUpErrorMessage(signUpError));
       setSaving(false);
       return;
     }
@@ -95,12 +104,7 @@ export default function Register() {
       const profileResponse = await fetch('/api/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token },
-        body: JSON.stringify({
-          display_name: name,
-          phone_e164: guided ? null : (phone || null),
-          account_type: accountType,
-          business_name: accountType === 'contractor' ? effectiveBusinessName : null,
-        }),
+        body: JSON.stringify(answers),
       });
       const profileResult = await profileResponse.json().catch(() => ({}));
       if (!profileResponse.ok) {
@@ -110,9 +114,20 @@ export default function Register() {
       }
       router.push(returnTo || (accountType === 'contractor' ? '/app/artisan' : '/app/projects'));
     } else {
-      setError('Votre inscription est enregistrée. Vérifiez votre email pour continuer.');
+      setAwaiting(true);
       setSaving(false);
     }
+  }
+
+  function confirmationUrl() {
+    return `${window.location.origin}/auth/login?confirmation=1${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ''}`;
+  }
+
+  async function resend() {
+    setSaving(true); setResent('');
+    const { error: resendError } = await supabaseBrowser().auth.resend({ type: 'signup', email, options: { emailRedirectTo: confirmationUrl() } });
+    setResent(resendError ? 'L’envoi a échoué. Patientez une minute, puis réessayez.' : 'Un nouveau lien vient d’être envoyé.');
+    setSaving(false);
   }
 
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
@@ -143,9 +158,15 @@ export default function Register() {
         <div className="w-full max-w-[460px]">
           <Link href="/" className={`inline-flex min-h-11 items-center gap-2 rounded-md text-sm text-ink/65 hover:text-ink ${focus}`}><span aria-hidden="true">←</span>Retour à l’accueil</Link>
           <p className="mt-5 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Inscription</p>
-          <h1 id="register-title" className="mt-4 text-4xl font-bold leading-[1.1] tracking-tight sm:text-[2.75rem]">Créer votre espace</h1>
+          <h1 id="register-title" className="mt-4 text-4xl font-bold leading-[1.1] tracking-tight sm:text-[2.75rem]">{awaiting ? 'Confirmez votre adresse' : 'Créer votre espace'}</h1>
+          {awaiting && <div className="mt-6 space-y-5">
+            <p role="status" className="rounded-xl border border-teal/30 bg-teal/5 p-4 leading-7 text-ink/80">Nous avons envoyé un lien à <b className="break-words">{email}</b>. Ouvrez-le pour activer votre espace.</p>
+            <p className="text-sm leading-6 text-ink/65">Rien reçu ? Regardez vos indésirables. Si vous avez déjà un compte avec cette adresse, connectez-vous.</p>
+            <Button type="button" className="min-h-12 w-full text-base" disabled={saving} onClick={() => void resend()}>{saving ? 'Envoi…' : 'Renvoyer le lien'}</Button>
+            {resent && <p role="status" className="text-sm text-ink/80">{resent}</p>}
+          </div>}
           {fromSimulation && <p className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-sm text-ink/80">Votre simulation sera reprise en brouillon de chantier dès votre compte créé.</p>}
-          {checkingInvitation ? <p className="mt-8 text-sm text-ink/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-7 space-y-5">
+          {awaiting ? null : checkingInvitation ? <p className="mt-8 text-sm text-ink/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-7 space-y-5">
             <div>
               <label htmlFor="dao-register-name" className={labelClass}>Nom complet</label>
               <Input id="dao-register-name" name="name" autoComplete="name" placeholder="Nom complet" value={name} onChange={event => setName(event.target.value)} required maxLength={160} className="min-h-12" />
@@ -184,6 +205,7 @@ export default function Register() {
             {guided && <p className="text-xs text-ink/50">Votre nom est prérempli par l’invitant et reste modifiable avant validation.</p>}
             {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
             <Button className="min-h-12 w-full text-base" disabled={saving || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName)}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
+            <p className="text-xs leading-5 text-ink/60">En créant votre compte, vous acceptez les <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/conditions">conditions d’utilisation</Link>. La page <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/confidentialite">Confidentialité</Link> explique l’usage de vos données.</p>
           </form>}
           <p className="mt-7 text-center text-sm text-ink/65">Déjà inscrit ? <Link className={`font-bold text-teal hover:underline ${focus}`} href={loginHref}>Se connecter</Link></p>
         </div>

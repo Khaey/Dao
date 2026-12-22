@@ -57,9 +57,9 @@ export default function Demo() {
   },[session]);
   return <div className="flex h-dvh flex-col bg-sand text-ink">
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 bg-ink px-3 py-1 text-xs font-semibold text-white sm:px-6 sm:text-sm">
-      <span className="flex min-h-9 items-center gap-2"><span className="h-2 w-2 rounded-full bg-vif"/>Mode démonstration</span>
-      <button className="flex min-h-10 items-center gap-2" onClick={restart}><RotateCcw size={14}/>Recommencer</button>
-      {doc && <button className="min-h-10 underline underline-offset-4" onClick={()=>setDoc('')}>Changer de rôle</button>}
+      <span className="flex min-h-9 items-center gap-2"><span className="h-2 w-2 rounded-full bg-vif"/><span className="sm:hidden">Démo</span><span className="hidden sm:inline">Mode démonstration</span></span>
+      <button className="flex min-h-10 items-center gap-2" aria-label="Recommencer" onClick={restart}><RotateCcw size={14}/><span className="hidden sm:inline">Recommencer</span></button>
+      {doc && <button className="min-h-10 underline underline-offset-4" aria-label="Changer de rôle" onClick={()=>setDoc('')}><span className="sm:hidden">Rôle</span><span className="hidden sm:inline">Changer de rôle</span></button>}
       <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="/auth/register">Créer mon vrai projet</a>
     </div>
     {doc ? <iframe key={session} ref={frame} title="Application D.A.O." sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={doc} className="min-h-0 w-full flex-1 border-0"/> :

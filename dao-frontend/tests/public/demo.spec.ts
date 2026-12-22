@@ -17,7 +17,7 @@ function monitor(page:Page,info:TestInfo) {
   });
   return async (label:string)=>{
     const app=page.frameLocator('iframe');
-    await expect(page.getByText('Mode démonstration')).toBeVisible();
+    await expect(page.getByText(info.project.name==='mobile'?'Démo':'Mode démonstration',{exact:true})).toBeVisible();
     expect(await app.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     await page.screenshot({path:info.outputPath(label+'.png')});
     expect(effects).toEqual([]);
@@ -45,7 +45,7 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await form.getByRole('button',{name:'Ajouter l’avancement'}).click();
   await expect(a.getByText(/Avancement du lot ajouté/)).toBeVisible();
   await capture('journal');
-  await page.getByText('Changer de rôle').click();
+  await page.getByRole('button',{name:'Changer de rôle'}).click();
   const c=await enter(page,'Client');
   await c.locator('a[href^="/app/projects/"]').filter({hasText:'Villa Jasmin'}).first().click();
   await expect(c.getByTestId('today-synthesis')).toContainText('80 %');
@@ -105,7 +105,7 @@ test('Isolation, redémarrage et expiration',async({page,browser,baseURL})=>{
   await expect(a.getByRole('region',{name:'Mes chantiers attribués'})).toBeVisible();
   await expect(c.getByTestId('dashboard-counters')).toBeVisible();
   await expect(page.locator('iframe')).toHaveAttribute('sandbox','allow-scripts allow-forms');
-  await page.getByText('Recommencer').click();
+  await page.getByRole('button',{name:'Recommencer'}).click();
   await expect(page.locator('iframe')).toHaveCount(0);
   await enter(page,'Client');
   await page.clock.fastForward(901000);

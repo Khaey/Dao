@@ -16,7 +16,7 @@ type Filters = { q: string; status: string; mine: boolean; ready: boolean };
 // « Publié » et « Publication clôturée » existaient comme états affichés sans filtre correspondant (#568).
 const statuses = ['draft', 'client_review', 'dao_review', 'approved', 'rejected', 'published', 'closed', 'archived'];
 const filterLabel: Record<string, string> = { published: 'Publié', closed: 'Publication clôturée' };
-const tone = (status: string): 'red' | 'teal' | 'clay' | 'neutral' => status === 'rejected' ? 'red' : status === 'approved' ? 'teal' : pendingReview(status) ? 'clay' : 'neutral';
+const tone = (status: string): 'red' | 'success' | 'clay' | 'neutral' => status === 'rejected' ? 'red' : status === 'approved' ? 'success' : pendingReview(status) ? 'clay' : 'neutral';
 const selectClass = 'min-h-11 w-full rounded-xl border border-black/10 bg-white px-3 text-sm text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
 const check = 'flex min-h-11 items-center gap-2 rounded-xl border border-black/10 bg-white px-3 text-sm font-medium text-ink has-[:checked]:border-teal has-[:checked]:bg-teal/[0.06]';
 
@@ -79,7 +79,7 @@ export default function Projects() {
   // sont triables ; les colonnes secondaires se masquent sur petit écran, sans défilement horizontal de la page.
   const columns: DataColumn<any>[] = [
     { id: 'title', header: 'Chantier', sortValue: p => p.version.title, cell: p => <><Link href={`/app/dao/projects/${p.id}`} onClick={e => e.stopPropagation()} className="block break-words font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{p.version.title}</Link><span className="block truncate text-xs text-black/55 md:hidden">{p.client_name || 'Client non affecté'}</span></> },
-    { id: 'state', header: 'État', sortValue: p => stateOf(p).label, cell: p => { const s = stateOf(p); return <Badge tone={s.tone}>{s.label}</Badge>; } },
+    { id: 'state', header: 'État', sortValue: p => stateOf(p).label, cell: p => { const s = stateOf(p); return <Badge vivid tone={s.tone}>{s.label}</Badge>; } },
     { id: 'client', header: 'Client', hideBelow: 'md', sortValue: p => p.client_name || '', cell: p => <span className="break-words">{p.client_name || 'Non affecté'}</span> },
     { id: 'version', header: 'Version', hideBelow: 'lg', align: 'right', width: '6rem', sortValue: p => Number(p.version.version_no), cell: p => p.version.version_no },
     { id: 'reviewer', header: 'Prise en charge', hideBelow: 'sm', sortValue: p => p.reviewer_name || '', cell: p => p.reviewer_id || pendingReview(p.version.status) ? <AssignmentBadge state={assignmentOf(p.reviewer_id, viewerId)} name={p.reviewer_name} /> : <span className="text-black/45">—</span> },
@@ -107,7 +107,7 @@ export default function Projects() {
     {error && <Card className="space-y-3"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => setAttempt(n => n + 1)}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></Card>}
     {loading && !rows ? <div aria-busy="true" className="h-64 animate-pulse rounded-panel bg-black/5" />
       : !error && filtered.length === 0 ? <Card className="flex items-start gap-3 border-dashed"><FolderSearch aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-black/35" /><div><p className="text-sm font-semibold text-ink">{filters.mine ? 'Aucun chantier ne vous est attribué avec ces filtres.' : active ? 'Aucun chantier ne correspond à ces filtres.' : 'Aucun chantier.'}</p>{active && <button type="button" onClick={reset} className="mt-1 min-h-11 text-sm font-semibold text-teal hover:underline">Réinitialiser les filtres</button>}</div></Card>
-      : !error && <DataTable label="Chantiers" rows={filtered} rowKey={(p: any) => p.id} loading={loading} className={loading ? 'opacity-60' : undefined}
+      : !error && <DataTable deck label="Chantiers" rows={filtered} rowKey={(p: any) => p.id} loading={loading} className={loading ? 'bg-deck-card opacity-60' : 'bg-deck-card'}
         columns={columns} onRowActivate={(p: any) => router.push(`/app/dao/projects/${p.id}`)} rowActionLabel={(p: any) => `Ouvrir le dossier ${p.version.title}`} />}
   </section>;
 }

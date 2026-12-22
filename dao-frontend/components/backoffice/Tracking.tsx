@@ -39,7 +39,7 @@ export default function Tracking() {
   const columns: DataColumn<any>[] = [
     { id: 'title', header: 'Chantier', sortValue: p => p.version?.title, cell: p => <><Link href={href(p)} onClick={e => e.stopPropagation()} className="block break-words font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{p.version?.title}</Link><span className="block truncate text-xs text-black/55 sm:hidden">{p.client_name || 'Client non affecté'}</span></> },
     { id: 'client', header: 'Client', hideBelow: 'sm', sortValue: p => p.client_name || '', cell: p => p.client_name || 'Non affecté' },
-    { id: 'state', header: 'État', sortValue: p => p.status, cell: p => <Badge tone={p.status === 'open' ? 'teal' : 'neutral'}>{statusLabel[displayProjectStatus(p.status)] || p.status}</Badge> },
+    { id: 'state', header: 'État', sortValue: p => p.status, cell: p => <Badge vivid tone={p.status === 'open' ? 'teal' : 'neutral'}>{statusLabel[displayProjectStatus(p.status)] || p.status}</Badge> },
     { id: 'open', header: <span className="sr-only">Action</span>, hideBelow: 'md', align: 'right', cell: () => <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal">Suivi et réserves<ArrowRight aria-hidden="true" size={15} /></span> },
   ];
   return <section className="space-y-5">
@@ -55,7 +55,7 @@ export default function Tracking() {
     {error && <Card className="space-y-3"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><Button type="button" className="gap-2 bg-white text-ink ring-1 ring-black/10 hover:bg-sand" onClick={() => setAttempt(n => n + 1)}><RefreshCw aria-hidden="true" size={16} />Réessayer</Button></Card>}
     {loading && !rows ? <div aria-busy="true" className="h-48 animate-pulse rounded-panel bg-black/5" />
       : !error && visible.length === 0 ? <Card className="flex items-start gap-3 border-dashed"><Activity aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-black/35" /><div><p className="text-sm font-semibold text-ink">{query ? 'Aucun chantier suivi ne correspond à cette recherche.' : 'Aucun chantier publié ne vous est attribué.'}</p><p className="mt-1 text-sm text-black/55">Un chantier apparaît ici une fois publié, si vous avez pris en charge sa revue.</p></div></Card>
-      : !error && <DataTable label="Chantiers suivis" rows={visible} rowKey={(p: any) => p.id} columns={columns} initialSort={{ columnId: 'title', direction: 'asc' }}
+      : !error && <DataTable deck className="bg-deck-card" label="Chantiers suivis" rows={visible} rowKey={(p: any) => p.id} columns={columns} initialSort={{ columnId: 'title', direction: 'asc' }}
         onRowActivate={(p: any) => router.push(href(p))} rowActionLabel={(p: any) => `Ouvrir le suivi de ${p.version?.title ?? 'ce chantier'}`} />}
   </section>;
 }

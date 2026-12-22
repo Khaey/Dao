@@ -1,0 +1,22 @@
+[Unit]
+Description=Sauvegarde chiffrée D.A.O. PROD
+After=network-online.target
+Wants=network-online.target
+# Rien à sauvegarder tant que rien n'est en ligne.
+ConditionPathExists=/opt/dao-prod/current
+
+[Service]
+Type=oneshot
+User=dao-prod
+Group=dao-prod
+EnvironmentFile=/etc/dao-prod/backup.env
+Environment=DAO_BACKUP_PASSPHRASE_FILE=/etc/dao-prod/backup.passphrase
+ExecStart=/bin/bash /opt/dao-prod/current/ops/prod/backup.sh /var/lib/dao-prod/backups
+TimeoutStartSec=1h
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/dao-prod
+InaccessiblePaths=-/opt/dao -/etc/dao
