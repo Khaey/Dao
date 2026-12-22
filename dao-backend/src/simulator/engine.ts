@@ -201,7 +201,12 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
     main(find('extension', tier), area, q => `${q} m² construits × prix au m² de la gamme`, true);
   } else if (a.other === 'pool') main(a.poolType ? find('pool', a.poolType) : undefined, a.sizes?.pool, q => `${q} m² de bassin × prix au m²`);
   else if (a.other === 'hangar') main(a.hangarType ? find('hangar', a.hangarType) : undefined, a.sizes?.hangar, q => `${q} m² couverts × prix au m²`);
-  else if (a.other === 'fence') main(a.fenceType && a.fenceHeight ? find(`fence_${a.fenceType}`, a.fenceHeight) : undefined, a.sizes?.fence, q => `${q} m de clôture × prix au mètre linéaire`);
+  else if (a.other === 'fence') {
+    // Demo rows can carry a verification date. Height is already priced per linear metre.
+    const rate = rates.find(r => r.scope === `fence_${a.fenceType}` && r.variant === a.fenceHeight
+      && r.basis === 'unit' && r.verifiedAt && r.sourceCode && r.sourceCode !== DEMO_SOURCE_CODE);
+    main(rate, a.sizes?.fence, q => `${q} m de clôture × prix au mètre linéaire`);
+  }
   else { notes.push('Type de construction non précisé : le coût n’est pas calculé.'); incomplete = true; }
   if (lines.length && (a.kind === 'building' || a.other === 'extension') && !tierApplies) notes.push('La gamme ne modifie pas cette fourchette.');
   const demo = lines.some(l => l.demo);
