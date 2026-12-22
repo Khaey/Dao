@@ -183,7 +183,7 @@ test('simulateur : l’écran 1 propose 4 cartes photo et chaque parcours se ter
   await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
 });
 
-test('simulateur : clôture chiffrée au mètre linéaire', async ({ page }) => {
+test('simulateur : clôture sans tarif réel, aucun montant de démonstration', async ({ page }) => {
   await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: demoCatalog } }));
   await page.goto('/simulateur');
   await page.getByRole('button', { name: /Autre construction/ }).click();
@@ -194,7 +194,8 @@ test('simulateur : clôture chiffrée au mètre linéaire', async ({ page }) => 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /^Nabeul/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('tabpanel').getByText('21 000 TND à 33 500 TND').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText(/Estimation indisponible pour l’instant/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('body')).not.toContainText(/\d TND/);
 });
 
 test('simulateur : piscine sans prix vérifié : estimation indisponible, jamais un montant inventé', async ({ page }) => {
