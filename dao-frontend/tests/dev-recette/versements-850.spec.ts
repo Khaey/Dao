@@ -120,7 +120,8 @@ test("Versements : rapprochement dans Budget et Synthèse, bilan de réception, 
   await client.goto(`/app/native-execution/${projectId}/reception`);
   await waitForContent(client);
   await expect(client.getByRole("grid", { name: "Bilan technique par lot" })).toBeVisible({ timeout: 30_000 });
-  await expect(client.getByRole("alert")).toHaveCount(0);
+  // Limité au contenu : Next.js garde un annonceur de page role=alert, vide, hors de <main>.
+  await expect(client.locator("main").getByRole("alert")).toHaveCount(0);
   await snap(client, "bilan-reception");
   await expectNoHorizontalOverflow(client);
 
