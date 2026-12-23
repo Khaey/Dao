@@ -1,11 +1,12 @@
+import { key, ids, workLabels, ledger, chronology, exchanges } from './details';
 import { dossier, proposal, scope } from './records';
 import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
-import { scenario, title, envelope, artisan, illustrations } from '../app/demo/chantier';
+import { scenario, gallery, title, envelope, artisan, illustrations } from '../app/demo/chantier';
 import type { NativeExecutionPlanDTO } from '../../dao-backend/src/native-tracking/contract';
 
 // This module is bundled only inside the opaque demo window. All IDs are synthetic.
-const key = (n:number) => '00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+
 const projectId=key(1), owner=key(2), worker=key(3), company=key(4), publication=key(5), invitation=key(6);
 const root=document.getElementById('root')!;
 const client=root.dataset.role==='client';
@@ -13,9 +14,10 @@ const role=client?'client':'contractor';
 const user={id:client?owner:worker,email:role+'@example.invalid',user_metadata:{display_name:client?'Inès':'Yassine'}};
 const session={user,access_token:'demo-local-only'};
 const created_at='2026-04-15T10:00:00Z';
-const ids = (id:string) => 100*(1+['terrassement','structure','toiture','eau','electricite','alu','sol','peinture','bois','terrasse'].indexOf(id));
+
 let scopeState=root.dataset.scope ?? 'pending';
 const messages=[
+  ...exchanges.map(([date,who,body],i)=>({id:key(6000+i),created_at:'2026-'+date+'T'+(10+i%6)+':00:00Z',author_id:who==='client'?owner:worker,body})),
   {id:key(93),created_at:'2026-12-20T08:30:00Z',author_id:owner,body:'Les carreaux de la terrasse sont livrés. Pouvez-vous vérifier le calepinage ?'},
   {id:key(94),created_at:'2026-12-21T11:00:00Z',author_id:worker,body:'Plan de pose vérifié. Je propose aussi les plinthes du couloir dans les modifications de périmètre.'},
 ];
@@ -24,10 +26,10 @@ type Row=Record<string,unknown>;
 const events:Row[]=[];
 const draft:Row={publication_id:invitation,id:key(50),bid_id:key(51),version_no:1,validity:'current',created_at:new Date().toISOString()};
 let item:Row|undefined;
-const documents = Object.entries(illustrations).filter(([id])=>client || ['terrasse','plans'].includes(id)).map(([id,path],i)=>({
-  id:key(70+i),path,slug:id,project_id:projectId,owner_id:owner,original_name:id+'.webp',mime_type:'image/webp',
-  size_bytes:64500,status:'available',share_scope:'project',created_at,
-}));
+const documents = gallery.map(({id,lot,date},i)=>({
+  id:key(70+i),path:illustrations[id],slug:id,lot,project_id:projectId,owner_id:owner,original_name:id+'.webp',mime_type:'image/webp',
+  size_bytes:64500,status:'available',share_scope:'project',created_at:date,
+})).filter(d=>client || d.lot==='sol');
 
 function snapshot(){
   const {data,delays,budget,rows}=scenario(client,progress,'');
@@ -50,6 +52,12 @@ function snapshot(){
     l.requestId=key(n);
     if(l.awarded)l.awarded.awardItemId=key(n+1);
   }
+  const payments=ledger(data,client).lots;
+  budget.lots.forEach((lot,i)=>{lot.payments=payments[i].summary;});
+  budget.payments={lots:payments.length,completeLots:payments.length,confirmedMillimes:String(budget.paidMillimes),
+    advanceMillimes:String(payments.reduce((sum,l)=>sum+Number(l.summary.advanceMillimes),0)),
+    pendingMillimes:'0',pendingCount:0,disputedMillimes:'0',disputedCount:0,
+    maxBalanceMillimes:String(budget.balanceMillimes),cancelledAwardsMillimes:'0'};
   return {data,delays,budget,rows};
 }
 
@@ -113,7 +121,8 @@ function plan():NativeExecutionPlanDTO {
         dates:{proposed:null,agreed:null,plan:{start,end,state:'planned',revision:1,source:'dao_lot_plan'},observed:null},
         progress:l.progress_at?{eventId:key(n+11),percent:l.percent,status:l.status,at:l.progress_at,observation:null}:null,
         quantities:id==='sol'?[{quoteLineId:null,unit:'m²',executedMilli:String(progress*1500),referenceMilli:'150000'}]:[],
-        officialSubLots:[],executionSubLots:[],milestones:[],dependencies:[],modalities:null};
+        officialSubLots:[],executionSubLots:[],milestones:[{key:'finish-'+id,eventId:key(n+17),
+          title:workLabels(id)[2],targetDate:end,status:l.percent===100?'completed':'planned',at:l.percent===100?(l.progress_at??end):created_at}],dependencies:[],modalities:null};
     })};
 }
 
@@ -121,9 +130,9 @@ function journal(){
   const {data}=snapshot();
   return {project_id:projectId,can_observe:client,next_cursor:null,
     lots:data.lots.map(l=>({...l,can_write:!client,sub_lots:[],quantities:[],latest_progress:{status:l.status,percent:l.percent}})),
-    events:[...events,...data.lots.filter(l=>l.progress_at).map((l,i)=>({id:key(2100+i),award_item_id:l.award_item_id,
-      actor_id:worker,kind:'progress',created_at:l.progress_at,status:l.status,percent:l.award_item_id===key(701)?60:l.percent,
-      note:l.title,observations:[],evidence:data.latest_proofs.filter(p=>p.award_item_id===l.award_item_id)}))]};
+    events:[...events,...chronology(client),...data.lots.filter(l=>l.progress_at).map((l,i)=>({id:key(2100+i),award_item_id:l.award_item_id,
+      actor_id:l.award_item_id===key(701)?worker:key(Number(l.request_id.slice(-12))+12),kind:'progress',created_at:l.progress_at,status:l.status,percent:l.award_item_id===key(701)?60:l.percent,
+      note:l.award_item_id===key(701)?'90 m² posés sur 150 m²':l.title,observations:[],evidence:data.latest_proofs.filter(p=>p.award_item_id===l.award_item_id)}))].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))};
 }
 
 const reply=(data:unknown,status=200)=>Response.json(data,{status});
@@ -166,10 +175,10 @@ function works(search:URLSearchParams){
   const {data,rows}=snapshot();
   const lots=data.lots.map((l,i)=>({requestId:l.request_id,requestVersionId:key(ids(rows[i][0])+2),requestVersion:1,
     title:l.title,tradeId:key(ids(rows[i][0])+3),status:'awarded',lockReason:'awarded',awarded:true,
-    itemCount:1,toConfirmCount:0,customCount:1,measuredCount:0,validatedCount:0,withoutSubLotCount:1,subLots:[]}));
-  const items=lots.map((l,i)=>({id:key(3000+i),requestId:l.requestId,label:rows[i][8],unitCode:i===6?'m2':'forfait',
+    itemCount:3,toConfirmCount:0,customCount:3,measuredCount:0,validatedCount:0,withoutSubLotCount:3,subLots:[]}));
+  const items=lots.flatMap((l,i)=>workLabels(rows[i][0]).map((label,j)=>({id:key(3000+ids(rows[i][0])+j),requestId:l.requestId,label,unitCode:rows[i][0]==='sol'&&j===1?'m2':'forfait',
     subLotId:null,workId:null,workCode:null,catalogPath:null,custom:true,confirmation:'selected',origin:'manual',
-    ordinal:1,status:'active',revision:1,measurable:false,takeoffs:0,validatedTakeoffs:0,subLotCurrent:true}));
+    ordinal:j+1,status:'active',revision:1,measurable:false,takeoffs:0,validatedTakeoffs:0,subLotCurrent:true})));
   return ok({projectId,canEdit:false,catalogVersion:null,lots,removedCount:0,totals:{items:items.length,toConfirm:0,custom:items.length,measured:0,validated:0},
     total:items.length,items:items.filter(i=>!search.get('request_id')||i.requestId===search.get('request_id')),nextCursor:null});
 }
@@ -218,6 +227,7 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   switch(path){
     case '/api/projects/execution':return ok(journal());
     case '/api/projects/native-execution':return ok(plan());
+    case '/api/projects/payments':return ok(ledger(snapshot().data,client));
     case '/api/projects/budget':return client?ok(snapshot().budget):unavailable();
     case '/api/projects/work-items':return works(url.searchParams);
     case '/api/projects/team':return ok({members:[{id:key(90),user_id:owner,participation_role:'client',status:'active',display_name:'Inès'}],
