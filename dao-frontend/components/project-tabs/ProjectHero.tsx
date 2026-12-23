@@ -16,6 +16,6 @@ export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2',
 }
 
 /** Anneau d'avancement de la maquette : 128 px sur PC, 62 px sur mobile, trait de 10 px (5 px sur mobile). */
-export function ProgressRing({ percent }: { percent: number }) {
-  return <div className="flex h-[62px] w-[62px] items-center justify-center rounded-full text-base font-extrabold tabular-nums min-[701px]:h-[72px] min-[701px]:w-[72px] min-[701px]:text-lg lg:h-32 lg:w-32 lg:text-[30px]" style={{ background: `conic-gradient(#f26b1d ${percent}%, rgba(255,255,255,.2) 0)` }} role="img" aria-label={`Avancement global ${percent} %`}><span className="flex h-[calc(100%-10px)] w-[calc(100%-10px)] items-center justify-center rounded-full bg-[#1a2523] lg:h-[calc(100%-20px)] lg:w-[calc(100%-20px)]">{percent} %</span></div>;
+export function ProgressRing({ percent, light = false }: { percent: number; light?: boolean }) {
+  return <div className="flex h-[62px] w-[62px] items-center justify-center rounded-full text-base font-extrabold tabular-nums min-[701px]:h-[72px] min-[701px]:w-[72px] min-[701px]:text-lg lg:h-32 lg:w-32 lg:text-[30px]" style={{ background: `conic-gradient(#f26b1d ${percent}%, ${light ? '#f0e6da' : 'rgba(255,255,255,.2)'} 0)` }} role="img" aria-label={`Avancement global ${percent} %`}><span className={`flex h-[calc(100%-10px)] w-[calc(100%-10px)] items-center justify-center rounded-full ${light ? 'bg-white text-ink' : 'bg-[#1a2523]'} lg:h-[calc(100%-20px)] lg:w-[calc(100%-20px)]`}>{percent} %</span></div>;
 }
