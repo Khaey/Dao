@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ouvre ou ferme dao.tn (#848). En root sur le serveur.
 #   acces.sh certificat : après le changement DNS, demande le certificat public
+#   acces.sh page       : installe la page d'attente et la configuration web de ce dossier
 #   acces.sh beta       : page d'attente, entrée par le lien d'invitation
 #   acces.sh public     : site ouvert ; refusé tant que les pages légales sont incomplètes
 set -Eeuo pipefail
@@ -8,6 +9,12 @@ set -Eeuo pipefail
 FILE=/etc/dao-prod/caddy.env
 apply() { ( set -a; . "$FILE"; caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 ) || { cp "$FILE.avant" "$FILE"; echo 'Configuration refusée, inchangée' >&2; exit 1; }; chown -R caddy:caddy /var/log/caddy; systemctl restart caddy; rm -f "$FILE.avant"; }
 case "${1:-}" in
+  page)
+    HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; SITE=/etc/caddy/dao-prod.caddy
+    install -d -m 0755 /etc/caddy/dao-public/attente; install -m 0644 "$HERE"/attente/* /etc/caddy/dao-public/attente/
+    cp -p "$SITE" "$SITE.avant"; install -m 0644 "$HERE/Caddyfile" "$SITE"
+    ( set -a; . "$FILE"; caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 ) || { mv "$SITE.avant" "$SITE"; echo 'Configuration refusée, inchangée' >&2; exit 1; }
+    rm -f "$SITE.avant"; chown -R caddy:caddy /var/log/caddy; systemctl restart caddy; echo 'ACCES page d’attente installée' ;;
   certificat)
     mine=" $(hostname -I) "
     for name in dao.tn www.dao.tn; do
@@ -21,5 +28,5 @@ case "${1:-}" in
       grep -q 'data-legal="complet"' /opt/dao-prod/current/dao-frontend/.next/server/app/mentions-legales.html 2>/dev/null || { echo 'Refus : pages légales incomplètes (dao-frontend/lib/legal.ts)' >&2; exit 1; }
     fi
     cp -p "$FILE" "$FILE.avant"; sed -i "s/^DAO_ACCESS=.*/DAO_ACCESS=$1/" "$FILE"; apply; echo "ACCES $1" ;;
-  *) echo 'Usage : acces.sh certificat|beta|public' >&2; exit 2 ;;
+  *) echo 'Usage : acces.sh certificat|page|beta|public' >&2; exit 2 ;;
 esac
