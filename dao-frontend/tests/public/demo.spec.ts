@@ -40,6 +40,7 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await a.getByRole('button',{name:'Carnet de chantier'}).click();
   await a.getByText('Déclarer un avancement',{exact:true}).click();
   const form=a.locator('details[open]').filter({hasText:'Déclarer un avancement'}).last();
+  await expect(form.getByLabel('Progression déclarée')).toHaveValue('60');
   await form.getByLabel('Progression déclarée').fill('80');
   await form.getByLabel('Justification').fill('120 m² posés sur 150 m²');
   await capture('declaration');
