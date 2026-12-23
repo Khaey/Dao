@@ -7,12 +7,29 @@ import type { DelaysSnapshot } from '../../components/execution-native/ScheduleD
 export const title = 'Villa Jasmin · Sousse';
 export const today = '2026-12-22';
 export const artisan = 'Atelier Mosaïque';
-export const envelope = 320000000;
-export const illustrations: Record<string, string> = {
-  structure: '/simulateur/chantier.webp', visite: '/simulateur/analyse.webp',
-  terrasse: '/simulateur/terrasse.webp', plans: '/simulateur/plans.webp',
-};
-const stages = [
+export const envelope = 350000000;
+// Illustrations locales, jamais présentées comme des prises de vue du chantier réel.
+export const gallery = [
+  ['terrasse','sol','Terrasse · finition proposée','12-21'],
+  ['sejour','sol','Séjour · sens de pose retenu','12-19'],
+  ['cuisine','alu','Cuisine · emplacement du vitrage','12-18'],
+  ['chambre','sol','Chambre · choix du sol mat','12-16'],
+  ['sdb','eau','Salle de bains · implantation des appareils','12-15'],
+  ['piece','platre','Plafond du salon · inspiration','12-13'],
+  ['plans','sol','Plans de pose · Indice B','12-07'],
+  ['refaire','enduits','Murs intérieurs · finition de référence','12-03'],
+  ['facade','alu','Façade · teinte des châssis','11-22'],
+  ['etage','electricite','Étage · points lumineux à prévoir','11-14'],
+  ['r1','structure','Volume du R+1 · référence','10-10'],
+  ['visite','structure','Visite de chantier','10-10'],
+  ['garage','structure','Garage · ouverture à réserver','09-03'],
+  ['structure','structure','Gros œuvre en cours','08-05'],
+  ['terrain','etudes','Terrain · implantation initiale','04-22'],
+].map(([id,lot,name,day])=>({id,lot,name,date:'2026-'+day}));
+export const illustrations: Record<string,string> = Object.fromEntries(gallery.map(({id})=>
+  [id,'/simulateur/'+(id==='structure'?'chantier':id==='visite'?'analyse':id)+'.webp']));
+
+export const stages = [
   ['terrassement','Terrassement et fondations','Sahel Bâtiment',42500,100,42500,'2026-05-04','2026-06-02','Fouilles, semelles et dalle du rez-de-chaussée'],
   ['structure','Gros œuvre R+1','Sahel Bâtiment',114000,100,108000,'2026-06-03','2026-10-10','Poteaux, planchers, escalier et maçonnerie'],
   ['toiture','Étanchéité de la toiture','Cap Étanche',12500,100,12500,'2026-10-12','2026-10-27','Test de mise en eau effectué'],
@@ -22,17 +39,19 @@ const stages = [
   ['sol','Carrelage intérieur','Atelier Mosaïque',16200,60,8100,'2026-12-07','2027-01-12','Grès cérame mat 60 × 60, fourniture et pose sur 150 m²'],
   ['peinture','Peinture intérieure','Couleur Jasmin',14900,0,0,'2027-01-13','2027-02-10','Préparation des murs et deux couches'],
   ['bois','Cuisine et portes','Bois & Cuisine',25400,0,0,'2027-02-11','2027-03-08','Cuisine équipée hors électroménager et huit portes'],
+  ['etudes','Études et implantation','Bureau Atlas',5600,100,5600,'2026-04-20','2026-05-02','Relevé et implantation de la villa'],
+  ['enduits','Enduits intérieurs','Sahel Finitions',7400,100,7400,'2026-11-02','2026-12-05','Dressage et finition avant peinture'],
+  ['platre','Faux plafonds','Staff du Sahel',6800,65,3400,'2026-12-02','2027-01-08','Séjour et dégagements de l’étage'],
+  ['clim','Climatisation','Air du Sud',9600,40,2400,'2026-11-05','2027-02-05','Préinstallation et pose des unités'],
+  ['metal','Ferronnerie','Fer & Ligne',5200,0,0,'2027-01-15','2027-02-04','Garde-corps et main courante'],
+  ['jardin','Jardin et arrosage','Jardins du Sahel',3400,0,0,'2027-03-09','2027-03-19','Massifs, olivier et réseau goutte à goutte'],
 ] as const;
 export type Quote = { amount: number; status: 'pending' | 'accepted' | 'declined' };
 export function scenario(isClient: boolean, progress: number, decision: string, quote?: Quote) {
   const rows: (readonly [string,string,string,number,number,number,string,string,string])[] =
-    stages.filter(row => isClient || row[2] === artisan);
+    stages.filter(row => isClient || row[2] === artisan).sort((a,b)=>a[6].localeCompare(b[6]));
   if (quote?.status === 'accepted') rows.push(['terrasse','Pose sur terrasse',artisan,quote.amount / 1000,0,0,'2027-01-13','2027-01-19','40 m² de carrelage antidérapant, pose seule']);
-  const photos = [
-    { id: 'terrasse', lot: 'sol', name: 'Terrasse · finition proposée', date: '2026-12-21' },
-    { id: 'visite', lot: 'structure', name: 'Visite de chantier', date: '2026-10-10' },
-    { id: 'structure', lot: 'structure', name: 'Gros œuvre en cours', date: '2026-08-05' },
-  ].filter(p => rows.some(r => r[0] === p.lot));
+  const photos = gallery.filter(p => p.id !== 'plans' && rows.some(r => r[0] === p.lot));
   const lots: TodayLot[] = rows.map(([id, name, company, amount, initial,,,_end]) => {
     const percent = id === 'sol' ? progress : initial;
     return { award_item_id:id, request_id:id, title:name, contractor_name:company,
@@ -57,17 +76,17 @@ export function scenario(isClient: boolean, progress: number, decision: string, 
   }] : [], summary:isClient ? [{cause:'materials_supply',count:1,days:4}] : [] };
   const gantt: GanttRow[] = rows.map(([id,name,company,,,,start,end],i) => ({
     id, kind:'lot', level:0, requestId:id, title:name, contractor:company,
-    bar:{start,end:id === 'alu' ? '2026-12-24' : end,source:'recorded',sourceLabel:'Dates prévues'}, baseline:{start,end:id === 'alu' ? '2026-12-24' : end},
+    bar:{start,end,source:'recorded',sourceLabel:'Dates prévues'}, baseline:{start,end:id === 'alu' ? '2026-12-24' : end},
     observed:null, progress:{percent:lots[i].percent,at:lots[i].progress_at ?? today},
     critical:false,floatDays:null,finishVarianceDays:id === 'alu' ? 4 : 0,incomplete:false,inCycle:false,milestones:[],
   }));
   const budget: BudgetSnapshot = {
     projectId:'jasmin',nonContractual:true,planned:{available:true,approved:true,mode:'reference',referenceDate:'2026-04-15',
-      coverage:{status:'complete',pricedLines:9,totalLines:9},totals:{htMinMinor:null,htMaxMinor:null,ttcMinMinor:285000000,ttcMaxMinor:315000000}},
+      coverage:{status:'complete',pricedLines:rows.length*3,totalLines:rows.length*3},totals:{htMinMinor:null,htMaxMinor:null,ttcMinMinor:315000000,ttcMaxMinor:345000000}},
     awarded:{count:lots.length,amountMillimes:String(total)},acceptedChanges:{acceptedCount:0,netMillimes:'0',plusMillimes:'0',minusMillimes:'0'},
     paidMillimes:paid,balanceMillimes:total-paid,revisedAwardedMillimes:String(total),situations:{byStatus:{},quantityOnly:true},
     lots:lots.map(l => ({requestId:l.request_id,title:l.title,status:l.status,clientBudgetMillimes:null,
-      coverage:{totalItems:1,pricedItems:1,status:'complete'},awarded:{awardItemId:l.award_item_id,contractorName:l.contractor_name,
+      coverage:{totalItems:3,pricedItems:3,status:'complete'},awarded:{awardItemId:l.award_item_id,contractorName:l.contractor_name,
         amountMillimes:String(l.agreed_millimes),netChangesMillimes:'0',acceptedPriceChanges:0,pendingScopeChanges:0,revisedMillimes:String(l.agreed_millimes)}})),
   };
   return { rows, data, delays, photos, gantt, budget, total };
