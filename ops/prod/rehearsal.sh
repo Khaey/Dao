@@ -214,6 +214,7 @@ if [ "$MODE" = system ]; then
   code() { "${site[@]}" -o /dev/null -w '%{http_code}' "$@"; }
   [ "$(code https://dao.tn/)" = 503 ]; [ "$(code https://dao.tn/api/public/simulator)" = 503 ]; [ "$(code https://dao.tn/beta/mauvais)" = 404 ]
   [ "$(code -H 'Cookie: dao_beta=mauvais' https://dao.tn/)" = 503 ]; [ "$(code -H "Cookie: dao_beta=x$CODE" https://dao.tn/)" = 503 ]
+  "${site[@]}" https://dao.tn/nimporte/quoi | grep -q 'class="compte"'; [ "$(code https://dao.tn/attente/photo.webp)" = 200 ]
   "${site[@]}" -D "$WORK/join.txt" -o /dev/null "https://dao.tn/beta/$CODE"; grep -qi "^set-cookie: dao_beta=$CODE;.*Secure.*HttpOnly" "$WORK/join.txt"; rm -f "$WORK/join.txt"
   DAO_SMOKE_CURL_OPTS="-k --resolve dao.tn:443:127.0.0.1 -H Cookie:dao_beta=$CODE" bash "$HERE/smoke.sh" https://dao.tn >/dev/null
   "${site[@]}" -H "Cookie: dao_beta=$CODE" "https://dao.tn/invite/jeton-secret-1?token=jeton-secret-2" -H 'Referer: https://dao.tn/rapport/jeton-secret-3' -o /dev/null

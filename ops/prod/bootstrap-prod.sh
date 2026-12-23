@@ -68,6 +68,8 @@ install -m 0644 "$HERE/dao-prod.service" "$HERE/dao-prod-backup.service" "$HERE/
 visudo -cqf "$HERE/dao-prod.sudoers"
 install -m 0440 "$HERE/dao-prod.sudoers" /etc/sudoers.d/dao-prod
 install -m 0644 "$HERE/Caddyfile" /etc/caddy/dao-prod.caddy
+install -d -m 0755 /etc/caddy/dao-public/attente
+install -m 0644 "$HERE"/attente/* /etc/caddy/dao-public/attente/
 if [ "$SHARED" = 0 ]; then echo 'import /etc/caddy/dao-prod.caddy' > /etc/caddy/Caddyfile
 elif ! grep -qx 'import /etc/caddy/dao-prod.caddy' /etc/caddy/Caddyfile; then
   cp -p /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.before-dao-prod"

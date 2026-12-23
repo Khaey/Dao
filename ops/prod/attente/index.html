@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D.A.O. — Bientôt en ligne</title>
+<meta name="description" content="D.A.O., la plateforme tunisienne pour préparer, comparer et suivre vos travaux. Bientôt en ligne.">
+<style>
+@font-face{font-family:Outfit;src:url(/attente/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:24px;padding:clamp(16px,3.4vw,48px);background:#14211f url(/attente/photo.webp) 38% center/cover no-repeat;color:#101b1a;font-family:Outfit,system-ui,sans-serif}
+.logo{align-self:flex-start;background:#fff;border-radius:12px;padding:9px 18px;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.logo i,.sur i{color:#f26b1d;font-style:normal}
+main{width:100%;max-width:600px;background:#fff;border-radius:20px;padding:clamp(22px,3vw,38px);box-shadow:0 24px 60px rgba(16,27,26,.28)}
+.sur{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+h1{margin-top:12px;font-size:clamp(32px,4.4vw,52px);line-height:1.04;letter-spacing:-.03em;font-weight:700}
+.txt{margin-top:12px;font-size:17px;line-height:1.5;color:#4a5553}
+.compte{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:24px}
+.compte div{border-radius:14px;padding:14px 4px 12px;text-align:center;background:#fdeadd}
+.compte div:nth-child(2){background:#e2f3ea}.compte div:nth-child(3){background:#fdf1d8}.compte div:nth-child(4){background:#e4eef7}
+.compte b{display:block;font-size:clamp(30px,4.6vw,46px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.compte span{display:block;margin-top:6px;font-size:13px;font-weight:600;color:#4a5553}
+.date{margin-top:16px;font-size:15px;font-weight:600}
+[hidden]{display:none!important}
+</style>
+<p class="logo">D.A.O<i>.</i></p>
+<main>
+  <p class="sur"><i>●</i> Construire et rénover en Tunisie</p>
+  <h1>Bientôt en ligne</h1>
+  <p class="txt">Préparez vos travaux, comparez les offres et suivez votre chantier, où que vous soyez.</p>
+  <div class="compte" role="timer" aria-label="Temps restant avant l’ouverture" hidden>
+    <div><b id="j">0</b><span>jours</span></div>
+    <div><b id="h">00</b><span>heures</span></div>
+    <div><b id="m">00</b><span>minutes</span></div>
+    <div><b id="s">00</b><span>secondes</span></div>
+  </div>
+  <p class="date" id="date">Ouverture dimanche 27 décembre à minuit, heure de Tunis.</p>
+</main>
+<script>
+// Fin du compte à rebours : dimanche 27 décembre 2026 à minuit, heure de Tunis. À zéro, rien ne s'ouvre tout seul.
+const fin = Date.parse('2026-12-28T00:00:00+01:00'), $ = id => document.getElementById(id), deux = n => String(n).padStart(2, '0');
+const compte = document.querySelector('.compte');
+function maj() {
+  const s = Math.floor((fin - Date.now()) / 1000);
+  compte.hidden = s <= 0;
+  if (s <= 0) { $('date').textContent = 'Encore un peu de patience, nous mettons la dernière main.'; return clearInterval(minuterie); }
+  $('j').textContent = Math.floor(s / 86400); $('h').textContent = deux(Math.floor(s / 3600) % 24);
+  $('m').textContent = deux(Math.floor(s / 60) % 60); $('s').textContent = deux(s % 60);
+}
+const minuterie = setInterval(maj, 1000); maj();
+</script>
+</html>
