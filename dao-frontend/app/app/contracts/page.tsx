@@ -24,12 +24,12 @@ export default function ContractsPage() {
   const [error, setError] = useState('');
   useEffect(() => { listContracts().then(setRows).catch(error => setError(error.message)).finally(() => setLoading(false)); }, []);
   return <section className="space-y-6">
-    <WorkspaceHeader photo="/simulateur/analyse.webp" title="Mes contrats" titleId="contracts-title">Les dossiers contractuels auxquels vous êtes partie, en consultation seule.</WorkspaceHeader>
+    <WorkspaceHeader photo="/simulateur/analyse.webp" title="Mes contrats" titleId="contracts-title" stats={loading || error ? [] : [{ value: rows.length, label: rows.length > 1 ? 'dossiers' : 'dossier' }]}>Les dossiers contractuels auxquels vous êtes partie, en consultation seule.</WorkspaceHeader>
     <div className="rounded-panel border border-deck-line bg-deck-open p-4 text-sm text-ink" role="note"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 shrink-0 text-clay" size={20}/><div><p className="font-bold">Non signé — aucun effet juridique</p><p className="mt-1 text-black/60">Les accords et contrôles affichés sont des preuves techniques de préparation. Ils ne rendent pas le contrat exécutoire.</p></div></div></div>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     {loading ? <div aria-label="Chargement des contrats" className="h-40 animate-pulse rounded-2xl bg-black/5"/> : rows.length === 0 ?
       <Card className="border-dashed py-14 text-center"><FileText className="mx-auto text-black/25"/><h2 className="mt-3 font-bold">Aucun dossier contractuel</h2><p className="mt-2 text-sm text-black/55">Un contrat préparé après une attribution apparaîtra ici pour ses parties autorisées.</p></Card> :
-      <DataTable deck className="bg-deck-card" label="Contrats" rows={rows} rowKey={row => row.id} columns={columns} initialSort={{ columnId: 'created', direction: 'desc' }}
+      <DataTable deck className="rounded-none border-0" label="Contrats" rows={rows} rowKey={row => row.id} columns={columns} initialSort={{ columnId: 'created', direction: 'desc' }}
         onRowActivate={row => router.push(`/app/contracts/${row.id}`)} rowActionLabel={row => `Consulter le dossier contractuel du ${formatDate(row.created_at)}`} />}
   </section>;
 }

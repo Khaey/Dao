@@ -1,7 +1,7 @@
 'use client';
 
 import { StaffHeader, StaffTabs, professionalTabs } from './backoffice/PageChrome';
-import { WorkspaceHeader } from './WorkspaceChrome';
+import { TradePill, WorkspaceHeader } from './WorkspaceChrome';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, MapPin, Search, SlidersHorizontal, Users, X } from 'lucide-react';
@@ -159,7 +159,7 @@ function ProfessionalCard({ row, href, review }: { row: DirectoryRow; href: stri
       </div>
 
       {trades.length > 0 && <ul aria-label="Métiers" className="flex flex-wrap gap-1.5">
-        {trades.slice(0, 3).map((trade) => <li key={trade} className="rounded-chip bg-sand px-2 py-1 text-xs font-medium text-ink">{trade}</li>)}
+        {trades.slice(0, 3).map((trade) => <li key={trade}><TradePill name={trade} /></li>)}
         {trades.length > 3 && <li className="rounded-lg px-1.5 py-1 text-xs font-medium text-black/50">+{trades.length - 3}</li>}
       </ul>}
 
@@ -289,7 +289,7 @@ export default function ProfessionalDirectory({ review = false }: { review?: boo
   const total = rows?.length ?? 0;
 
   return <section className="w-full space-y-6">
-    {review ? <><StaffHeader group="Relations" title="Dossiers professionnels à contrôler" crumb="Fiches et médias" description="Contrôlez les informations déclarées, la visibilité et les médias avant publication." /><StaffTabs label="Vues des professionnels" tabs={professionalTabs} current="/app/dao/professionals/dossiers" /></> : <WorkspaceHeader photo="/simulateur/maison.webp" title="Professionnels vérifiés" titleId="directory-title">{rows ? `${total} professionnel${total > 1 ? 's' : ''} : c` : 'C'}omparez leurs métiers, zones d’intervention, expérience et réalisations publiées.</WorkspaceHeader>}
+    {review ? <><StaffHeader group="Relations" title="Dossiers professionnels à contrôler" crumb="Fiches et médias" description="Contrôlez les informations déclarées, la visibilité et les médias avant publication." /><StaffTabs label="Vues des professionnels" tabs={professionalTabs} current="/app/dao/professionals/dossiers" /></> : <WorkspaceHeader photo="/simulateur/chantier.webp" title="Professionnels vérifiés" titleId="directory-title" stats={rows ? [{ value: total, label: total > 1 ? 'professionnels' : 'professionnel' }] : []}>Comparez leurs métiers, zones d’intervention, expérience et réalisations publiées.</WorkspaceHeader>}
 
     {context && <Card className="border-teal/10 bg-teal/5">
       <p className="text-sm text-teal">Sélectionnez une fiche pour ce lot. L’invitation se prépare depuis l’équipe du chantier après votre choix.</p>

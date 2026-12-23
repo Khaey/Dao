@@ -19,7 +19,7 @@ export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDa
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
-function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+function ProjectTree({ pathname, onNavigate, dark = false }: { pathname: string; onNavigate: () => void; dark?: boolean }) {
   const tab = useSearchParams().get('tab');
   const match = CHANTIER_PATH.exec(pathname);
   const id = match?.[1] ?? '';
@@ -28,29 +28,30 @@ function ProjectTree({ pathname, onNavigate }: { pathname: string; onNavigate: (
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
-  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate }} />;
+  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark }} />;
 }
 
-export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible }: {
+export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible, dark = false }: {
   title?: string | null; current: ProjectTab | 'dashboard'; decisionCount: number | null;
   href: (entry: ProjectTab) => string; onNavigate: (event: React.MouseEvent<HTMLAnchorElement>, entry: ProjectTab) => void;
   visible?: readonly ProjectTab[];
+  dark?: boolean;
 }) {
-  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
+  const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : dark ? 'font-medium text-white/70 hover:bg-white/5 hover:text-white' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
   const dot = (on: boolean) => on ? <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" /> : null;
   const link = (entry: { id: ProjectTab; label: string }) => {
     if (visible && !visible.includes(entry.id)) return null;
     const Icon = projectTabIcons[entry.id]; const on = current === entry.id;
     return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={event => onNavigate(event, entry.id)} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
-      <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id !== 'decisions' && dot(on)}{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className="ml-auto rounded-full bg-ink/[0.06] px-1.5 py-0.5 text-xs font-bold tabular-nums" aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
+      <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id !== 'decisions' && dot(on)}{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className={`ml-auto rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${dark ? 'bg-white/15' : 'bg-ink/[0.06]'}`} aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
   };
   const primary = PRIMARY_PROJECT_TABS.filter(entry => entry.id !== 'today');
   const synthesis = current === 'today';
-  return <div role="group" aria-label="Ce chantier" className="ml-3 border-l border-black/10 pl-2">
+  return <div role="group" aria-label="Ce chantier" className={`ml-3 border-l pl-2 ${dark ? 'border-white/15' : 'border-black/10'}`}>
     <Link href={href('today')} scroll={false} onClick={event => onNavigate(event, 'today')} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
       <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
     <div className="space-y-1 pl-2">{primary.map(link)}</div>
-    <div className="mt-1 space-y-1 border-t border-black/5 pl-2 pt-1">{SECONDARY_PROJECT_TABS.map(link)}</div>
+    <div className={`mt-1 space-y-1 border-t pl-2 pt-1 ${dark ? 'border-white/10' : 'border-black/5'}`}>{SECONDARY_PROJECT_TABS.map(link)}</div>
   </div>;
 }
 
@@ -251,10 +252,12 @@ export default function RoleNav() {
   ];
 
   const workspaceLabel = staff ? (admin ? 'Espace Admin DAO' : 'Espace Gestionnaire DAO') : 'Espace de travail';
+  // Menu encre pour l'Admin et les espaces Client et Artisan (style « grandes photos ») ; Gestionnaire inchangé.
+  const darkMenu = admin || !staff;
   const workspacePurpose = staff ? (admin ? 'Gouvernance de la plateforme' : 'Suivi opérationnel des dossiers') : '';
-  const workspaceSwitch = has('client') && has('contractor') && <div className="mb-3 grid grid-cols-2 rounded-xl bg-sand p-1 text-xs font-semibold">
-    <button disabled={switching} onClick={() => void switchWorkspace('client')} className={['min-h-11 rounded-lg px-2 py-2', workspace === 'client' ? 'bg-white text-teal shadow-sm' : 'text-black/50'].join(' ')}>Client</button>
-    <button disabled={switching} onClick={() => void switchWorkspace('contractor')} className={['min-h-11 rounded-lg px-2 py-2', workspace === 'contractor' ? 'bg-white text-teal shadow-sm' : 'text-black/50'].join(' ')}>Artisan</button>
+  const workspaceSwitch = (dark = false) => has('client') && has('contractor') && <div className={['mb-3 grid grid-cols-2 rounded-xl p-1 text-xs font-semibold', dark ? 'bg-white/10' : 'bg-sand'].join(' ')}>
+    <button disabled={switching} onClick={() => void switchWorkspace('client')} className={['min-h-11 rounded-lg px-2 py-2', workspace === 'client' ? 'bg-white text-teal shadow-sm' : dark ? 'text-white/70' : 'text-black/50'].join(' ')}>Client</button>
+    <button disabled={switching} onClick={() => void switchWorkspace('contractor')} className={['min-h-11 rounded-lg px-2 py-2', workspace === 'contractor' ? 'bg-white text-teal shadow-sm' : dark ? 'text-white/70' : 'text-black/50'].join(' ')}>Artisan</button>
   </div>;
   const renderLink = (item: typeof links[number], dark = false) => {
     const Icon = item.icon;
@@ -268,8 +271,8 @@ export default function RoleNav() {
   const visibleLinks = links.filter(item => item.show);
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
   const navigationLinks = (dark = false, desktop = false) => <>
-    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
-    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
+    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree dark={dark} pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree dark={dark} pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
       <div className="space-y-1">{visibleLinks.filter(item => item.group === group).map(item => renderLink(item, dark))}</div>
@@ -305,7 +308,7 @@ export default function RoleNav() {
       </div>
     </header>}
     <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
-    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', admin ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card/80 backdrop-blur-md'].join(' ')}>
+    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card/80 backdrop-blur-md'].join(' ')}>
       <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
        <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
@@ -313,7 +316,7 @@ export default function RoleNav() {
           <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch}{navigationLinks(admin, true)}</nav>
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch(darkMenu)}{navigationLinks(darkMenu, true)}</nav>
        </div>
        {!staff && <div className="mt-auto pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
       </div>
@@ -326,7 +329,7 @@ export default function RoleNav() {
           <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black/45">{workspaceLabel}</p>
           {workspacePurpose && <p className="mt-0.5 text-xs text-black/45">{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">{workspaceSwitch}{!staff && <div className="space-y-1 border-b border-black/5 pb-3">
+        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">{workspaceSwitch()}{!staff && <div className="space-y-1 border-b border-black/5 pb-3">
           <Link href="/app/notifications" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink"><Bell size={18} className="shrink-0" aria-hidden="true" /><span>Mes notifications</span>{unread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{unread > 99 ? '99+' : unread}<span className="sr-only"> non lue{unread > 1 ? 's' : ''}</span></span>}</Link>
           <Link href="/app/profile" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink"><UserRound size={18} className="shrink-0" aria-hidden="true" /><span>Mon compte</span></Link>
         </div>}{navigationLinks()}</nav>

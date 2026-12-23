@@ -9,3 +9,6 @@
 /* #619 mobile : espacements de la maquette validée (en-tête 51 px, marges 12 px, 8 px sous l'en-tête). */
 @media (max-width:1023px){html[data-chrome="tabbar"] [data-app-content]{padding-top:51px}html[data-chrome="tabbar"] main{padding-top:8px}}
 @media (max-width:639px){html[data-chrome="tabbar"] main{padding-left:12px;padding-right:12px}}
+
+/* #619 style « grandes photos » : fond blanc et uni derrière les pages à grand bandeau photo. */
+[data-app-content]:has([data-vivid]),[data-app-content]:has([data-vivid]) :is(.bg-deck-card,[data-top-bar]){background-color:#fff}
