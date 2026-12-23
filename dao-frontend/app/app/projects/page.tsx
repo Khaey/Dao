@@ -29,8 +29,8 @@ const adminStatuses = ['draft', 'client_review', 'dao_review', 'rejected', 'appr
 const businessStatuses: Record<string, string> = { awarded: 'Attribué', partially_awarded: 'Partiellement attribué', works_in_progress: 'Travaux en cours', works_done: 'Travaux terminés' };
 
 // The list renders only after the client-side fetch, so choosing one layout here never causes a hydration mismatch:
-// only the table (lg and up) or the cards are built, instead of both with one hidden by CSS.
-const wideQuery = '(min-width: 1024px)';
+// only the table (xl and up, where every column fits) or the cards are built, instead of both with one hidden by CSS.
+const wideQuery = '(min-width: 1280px)';
 const subscribeWide = (notify: () => void) => { const media = window.matchMedia(wideQuery); media.addEventListener('change', notify); return () => media.removeEventListener('change', notify); };
 const useWideLayout = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(wideQuery).matches, () => true);
 
@@ -212,33 +212,33 @@ export default function Projects() {
         <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-teal ring-1 ring-inset ring-teal/25 transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><X size={15} aria-hidden="true" />Effacer les filtres</button>
       </div>
       : filtered.length > 0 && <>
-        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-deck-line bg-deck-card lg:block">
+        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-deck-line bg-deck-card xl:block">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Liste de mes chantiers</caption>
             <thead className="border-b border-deck-line text-xs font-semibold text-ink/65">
-              <tr><th scope="col" className="px-5 py-3.5 font-semibold">Chantier</th><th scope="col" className="px-3 py-3.5 font-semibold">Statut</th><th scope="col" className="px-3 py-3.5 font-semibold">Avancement</th><th scope="col" className="px-3 py-3.5 font-semibold">Travaux et lots</th><th scope="col" className="px-3 py-3.5 text-right font-semibold">Montant</th><th scope="col" className="px-3 py-3.5 font-semibold">Fin souhaitée</th><th scope="col" className="px-3 py-3.5 text-right font-semibold">Actions</th></tr>
+              <tr><th scope="col" className="py-3.5 pl-4 pr-3 font-semibold">Chantier</th><th scope="col" className="px-3 py-3.5 font-semibold">Statut</th><th scope="col" className="px-3 py-3.5 font-semibold">Avancement</th><th scope="col" className="px-3 py-3.5 font-semibold">Travaux et lots</th><th scope="col" className="px-3 py-3.5 text-right font-semibold">Montant</th><th scope="col" className="hidden px-3 py-3.5 font-semibold min-[1400px]:table-cell">Fin souhaitée</th><th scope="col" className="px-3 py-3.5 text-right font-semibold">Actions</th></tr>
             </thead>
             <tbody className="divide-y divide-deck-line">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`align-top transition-colors hover:bg-sand/50 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
-              <td className="max-w-[30rem] px-5 py-4"><div className="flex items-start gap-4">
+              <td className="py-4 pl-4 pr-3"><div className="flex items-start gap-3 min-[1400px]:gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={workspacePhoto(project?.project_type, line.id)} alt="" loading="lazy" decoding="async" className="h-20 w-28 shrink-0 rounded-2xl object-cover" /><div className="min-w-0">
-                {titleCell(line, 'block truncate text-[15px] font-semibold text-ink hover:text-teal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal')}
-                {project ? <><p className="mt-1 flex items-center gap-1.5 truncate text-xs text-ink/65"><MapPin size={13} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span></p>
+                <img src={workspacePhoto(project?.project_type, line.id)} alt="" loading="lazy" decoding="async" className="h-[68px] w-24 shrink-0 min-[1400px]:h-20 min-[1400px]:w-28 rounded-2xl object-cover" /><div className="min-w-0">
+                {titleCell(line, 'line-clamp-2 break-words text-[15px] font-semibold text-ink hover:text-teal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal')}
+                {project ? <><p className="mt-1 flex items-center gap-1.5 text-xs text-ink/65"><MapPin size={13} aria-hidden="true" className="shrink-0" /><span className="break-words">{project.location}</span></p>
                   <p className="mt-1 text-xs text-ink/65">{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}{project.myRole && <> · <span className="font-medium text-ink/80">{roleLabel(project.myRole)}</span></>}</p>
                   <ProjectProfileBadge usage={project.usage_code} scale={project.scale_code} /></>
                   : <p className="mt-1 text-xs text-ink/65">Mon rôle : Artisan attributaire</p>}
-                {line.award && <ul className="mt-1.5 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="truncate">Lot retenu : {lot.title}</li>)}</ul>}
+                {line.award && <ul className="mt-1.5 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
               </div></div></td>
               <td className="px-3 py-4">{statusCell(line)}</td>
-              <td className="min-w-[8.5rem] px-3 py-4">{progress[line.id] && progress[line.id].lots > 0 ? <div className="flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress[line.id].percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${progress[line.id].percent}%` }} /></div><span className="w-10 shrink-0 text-right font-bold tabular-nums text-ink">{progress[line.id].percent} %</span></div> : <span className="text-xs text-ink/55">Pas encore de lot attribué</span>}</td>
+              <td className="min-w-[8.5rem] px-3 py-4">{progress[line.id] && progress[line.id].lots > 0 ? <div className="flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress[line.id].percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${progress[line.id].percent}%` }} /></div><span className="w-12 shrink-0 whitespace-nowrap text-right font-bold tabular-nums text-ink">{progress[line.id].percent} %</span></div> : <span className="text-xs text-ink/55">Pas encore de lot attribué</span>}</td>
               <td className="px-3 py-4"><p className="text-sm text-ink/80">{project ? stageLabels[project.project_stage] ?? 'À préciser' : 'Non renseigné'}</p><p className="mt-1 whitespace-nowrap text-xs tabular-nums text-ink/65">{lotsCell(line)}</p>{project && !project.client_id && <Pill tone="clay" className="mt-2">Client à confirmer</Pill>}</td>
-              <td className="whitespace-nowrap px-3 py-4 text-right"><span className="block font-medium tabular-nums text-ink">{money.value}</span><span className="text-xs text-ink/55">{money.label}</span></td>
-              <td className="whitespace-nowrap px-3 py-4 text-ink/70">{project ? formatDate(project.desired_end_date) : 'Non renseignée'}</td>
+              <td className="whitespace-nowrap px-3 py-4 text-right"><span className="block font-medium tabular-nums text-ink">{money.value}</span><span className="text-xs text-ink/55">{money.label}</span>{project?.desired_end_date && <span className="mt-1 block text-xs text-ink/65 min-[1400px]:hidden">Fin {formatDate(project.desired_end_date)}</span>}</td>
+              <td className="hidden whitespace-nowrap px-3 py-4 text-ink/70 min-[1400px]:table-cell">{project ? formatDate(project.desired_end_date) : 'Non renseignée'}</td>
               <td className="px-3 py-3"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></td>
             </tr>; })}</tbody>
           </table>
         </div>
-        : <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary), prog = progress[line.id]; return <li key={line.id} className="min-w-0">
+        : <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary), prog = progress[line.id]; return <li key={line.id} className="min-w-0">
           <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-deck-line bg-white transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={workspacePhoto(project?.project_type, line.id)} alt="" loading="lazy" decoding="async" className="h-36 w-full object-cover" />
