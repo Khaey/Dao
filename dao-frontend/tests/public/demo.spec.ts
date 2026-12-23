@@ -38,6 +38,7 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await expect(a.getByText('Carrelage intérieur',{exact:true}).first()).toBeVisible();
   await capture('suivi');
   await a.getByRole('button',{name:'Carnet de chantier'}).click();
+  await expect(a.getByText("30 m² posés sur 150 m²",{exact:true})).toBeVisible();
   await a.getByText('Déclarer un avancement',{exact:true}).click();
   const form=a.locator('details[open]').filter({hasText:'Déclarer un avancement'}).last();
   await expect(form.getByLabel('Progression déclarée')).toHaveValue('60');
@@ -69,7 +70,8 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
     await app.getByRole('group',{name:'Ce chantier'}).getByRole('link',{name}).click();
   };
   await go('Budget');
-  await expect(app.getByTestId('budget-payments').locator('dd')).toHaveText(['209 100 TND','84 400 TND']);
+  await expect(app.getByTestId('budget-payments').locator('dd')).toHaveText(['227 900 TND','103 600 TND']);
+  await expect(app.locator('main')).toContainText('Études et implantation');
   await capture('budget');
   await go('Planning');
   await expect(app.getByTestId('planning-gantt')).toBeVisible();
@@ -79,6 +81,7 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   await capture('preuves');
   await go('Documents');
   await expect(app.getByText('Plans de pose · Indice B').first()).toBeVisible();
+  await expect(app.getByText('Terrain · implantation initiale').first()).toBeVisible();
   await capture('documents');
   await go('Décisions');
   await app.locator('a[href*="section=perimetre"]').first().click();
