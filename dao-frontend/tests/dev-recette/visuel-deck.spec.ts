@@ -10,6 +10,10 @@ import { hasSession, type Role } from "./roles";
 const AWARDED = "a5aed924-00b0-4a5c-b976-314bea21a514";
 const PARTIAL = "96888ef1-fa4e-4f66-bfb3-8a8154699eae";
 
+// Chantier synthétique approuvé, jamais publié, et professionnel de test : aucune donnée réelle capturée.
+const TO_PUBLISH = "5eed0301-0000-4000-8000-0000000000a1";
+const TEST_PRO = "397284a2-505b-41cb-8f10-7856426365e2";
+
 type Screen = { name: string; path: string };
 
 const PUBLIC: Screen[] = [
@@ -49,6 +53,8 @@ const CONNECTED: Partial<Record<Role, Screen[]>> = {
   admin: [
     { name: "admin-chantiers", path: "/app/dao/projects" },
     { name: "admin-dossier-attribue", path: `/app/dao/projects/${AWARDED}` },
+    { name: "admin-preparer-publication", path: `/app/dao/publications/new?project_id=${TO_PUBLISH}` },
+    { name: "admin-dossier-professionnel", path: `/app/dao/professionals/${TEST_PRO}/dossier` },
     { name: "admin-utilisateurs", path: "/app/dao/users" },
     { name: "admin-referentiel", path: "/app/dao/referential" },
     { name: "admin-simulateur", path: "/app/dao/simulator" },
