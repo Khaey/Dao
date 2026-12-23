@@ -75,7 +75,7 @@ export default function Dashboard() {
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (contractor) return <section className="space-y-8">
-    <WorkspaceHeader photo="/simulateur/chantier.webp" title={`Bonjour ${name}`} titleId="dashboard-title" stats={[...(awarded.ready && !awarded.failed ? [{ value: awarded.projects.length, label: awarded.projects.length > 1 ? 'attribués' : 'attribué' }] : []), ...(!loading && !failed ? [{ value: rows.length, label: rows.length > 1 ? 'chantiers clients' : 'chantier client' }] : [])]} actions={<HeaderLink main href="/app/artisan">DAO disponibles<ArrowRight aria-hidden="true" size={15} /></HeaderLink>}><strong className="font-semibold">Tableau de bord artisan</strong> · vos chantiers, invitations et offres.</WorkspaceHeader>
+    <WorkspaceHeader photo="/simulateur/chantier.webp" title={`Bonjour ${name}`} titleId="dashboard-title" stats={[...(awarded.ready && !awarded.failed ? [{ value: awarded.projects.length, label: awarded.projects.length > 1 ? 'attribués' : 'attribué' }] : []), ...(!loading && !failed ? [{ value: rows.length, label: rows.length > 1 ? 'chantiers clients' : 'chantier client' }] : [])]}><strong className="font-semibold">Tableau de bord artisan</strong> · vos chantiers, invitations et offres.</WorkspaceHeader>
     {!awarded.ready
       ? <Card aria-busy="true" className="p-5"><p className="text-sm text-black/60">Chargement de vos attributions…</p></Card>
       : awarded.failed
