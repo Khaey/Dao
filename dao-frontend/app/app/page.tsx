@@ -8,10 +8,12 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Badge, Card } from '../../components/ui';
 import { stageLabels } from '../../lib/collaboration';
 import { effectiveProjectStatus, displayProjectStatus } from '../../lib/utils';
-import { primaryAction, secondaryAction, StatusPill } from './projects/_components/ProjectUi';
+import { primaryAction, StatusPill } from './projects/_components/ProjectUi';
 import { useClientOffers } from '../../components/projects/offer-signals';
 import { readAgreement } from '../../lib/precontract';
 import ReviewInvitation from './_components/ReviewInvitation';
+import { HeaderLink, WorkspaceHeader } from '../../components/WorkspaceChrome';
+import { workspacePhoto } from '../../lib/workspace-photo';
 import DashboardOverview from '../../components/dashboard/DashboardOverview';
 import { AwardedProjects, useAwardedWork } from '../../components/artisan/AwardedWork';
 import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/presentation';
@@ -73,9 +75,7 @@ export default function Dashboard() {
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (contractor) return <section className="space-y-8">
-    <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-      <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Tableau de bord artisan</p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {name}</h1><p className="mt-2 max-w-xl text-sm text-black/55">Retrouvez vos chantiers clients, invitations et offres.</p></div>
-    </div>
+    <WorkspaceHeader photo="/simulateur/chantier.webp" title={`Bonjour ${name}`} titleId="dashboard-title" stats={[...(awarded.ready && !awarded.failed ? [{ value: awarded.projects.length, label: awarded.projects.length > 1 ? 'attribués' : 'attribué' }] : []), ...(!loading && !failed ? [{ value: rows.length, label: rows.length > 1 ? 'chantiers clients' : 'chantier client' }] : [])]}><strong className="font-semibold">Tableau de bord artisan</strong> · vos chantiers, invitations et offres.</WorkspaceHeader>
     {!awarded.ready
       ? <Card aria-busy="true" className="p-5"><p className="text-sm text-black/60">Chargement de vos attributions…</p></Card>
       : awarded.failed
@@ -87,9 +87,11 @@ export default function Dashboard() {
         <Link href="/app/projects/new" className={primaryAction}><Plus aria-hidden="true" size={17} />Ajouter un chantier client</Link>
       </div>
       {failed ? retry : loading ? <p role="status">Chargement des chantiers…</p> : rows.length === 0 ? <p className="mt-5 rounded-xl bg-sand/70 p-4 text-sm text-black/55">Aucun chantier pour le moment.</p>
-        : <div className="mt-5 grid gap-3 sm:grid-cols-2">{rows.slice(0, 6).map(row => <Link key={row.id} href={`/app/projects/${row.id}`} className="group rounded-2xl border border-black/[0.08] p-4 transition hover:border-teal/40 hover:shadow-sm">
-          <div className="flex items-start justify-between gap-3"><h3 className="min-w-0 truncate font-bold text-ink group-hover:text-teal">{row.title || 'Chantier'}</h3>{!row.client_id && <Badge tone="clay">Client à confirmer</Badge>}</div>
-          <p className="mt-2 text-sm text-black/55">{stageLabels[row.project_stage]}</p>
+        : <div className="mt-5 grid gap-3 sm:grid-cols-2">{rows.slice(0, 6).map(row => <Link key={row.id} href={`/app/projects/${row.id}`} className="group overflow-hidden rounded-3xl border border-deck-line bg-white transition hover:border-teal/40 hover:shadow-md">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={workspacePhoto(row.project_type, row.id)} alt="" loading="lazy" decoding="async" className="h-36 w-full object-cover" />
+          <div className="p-4"><div className="flex items-start justify-between gap-3"><h3 className="min-w-0 truncate font-bold text-ink group-hover:text-teal">{row.title || 'Chantier'}</h3>{!row.client_id && <Badge tone="clay">Client à confirmer</Badge>}</div>
+          <p className="mt-2 text-sm text-black/55">{stageLabels[row.project_stage]}</p></div>
         </Link>)}</div>}
       <Link href="/app/projects" className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal">Voir mes chantiers<ArrowRight aria-hidden="true" size={15} /></Link>
     </Card>
@@ -145,10 +147,9 @@ export default function Dashboard() {
     return ['Préparé', 'Publié', 'Offres', 'Artisan', 'Travaux'].map((label, index) => ({ label, state: done[index] ? 'done' : index === current ? 'current' : 'todo' }));
   };
   const pillTone: Record<string, string> = { teal: 'bg-teal/10 text-teal', clay: 'bg-clay/15 text-clay', neutral: 'bg-ink/[0.06] text-ink/75' };
-  const newProject = <Link href="/app/projects/new" className={`${secondaryAction} w-full sm:w-auto`}><Plus aria-hidden="true" size={17} />Nouveau chantier</Link>;
 
   if (!rows.length) return <section className="space-y-8">
-    <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Tableau de bord · <span className="normal-case tracking-normal">{today}</span></p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {name}</h1></div>
+    <WorkspaceHeader photo="/simulateur/hero.webp" title={`Bonjour ${name}`} titleId="dashboard-title">Tableau de bord · {today}</WorkspaceHeader>
     <Card className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
       <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sand"><FolderPlus size={22} className="text-teal" /></span>
       <div><h2 className="font-bold text-ink">Votre espace est prêt</h2><p className="mt-1 text-sm text-black/60">Créez votre premier chantier et structurez vos travaux lot par lot.</p></div>
@@ -196,14 +197,9 @@ export default function Dashboard() {
   if (awardedRows.length > 0) return <section className="space-y-7"><DashboardOverview projects={awardedRows} aside={todoBlocks} /><ReviewInvitation /></section>;
 
   return <section className="space-y-7">
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal">Tableau de bord · <span className="normal-case tracking-normal">{today}</span></p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {name}</h1>
-        <p className="mt-1.5 text-sm text-black/60"><span data-testid="dashboard-stat-total">{rows.length} chantier{rows.length > 1 ? 's' : ''}</span>{offersReady && <> · {actions ? `${actions} action${actions > 1 ? 's' : ''} vous attend${actions > 1 ? 'ent' : ''}` : 'aucune action en attente'}</>}</p>
-      </div>
-      {newProject}
-    </div>
+    <WorkspaceHeader photo="/simulateur/hero.webp" title={`Bonjour ${name}`} titleId="dashboard-title" stats={[{ value: rows.length, label: rows.length > 1 ? 'chantiers' : 'chantier' }, { value: actions, label: 'à faire' }]} actions={<HeaderLink main href="/app/projects/new"><Plus aria-hidden="true" size={17} />Nouveau chantier</HeaderLink>}>
+        <span className="block">Tableau de bord · {today}</span><span data-testid="dashboard-stat-total">{rows.length} chantier{rows.length > 1 ? 's' : ''}</span>{offersReady && <> · {actions ? `${actions} action${actions > 1 ? 's' : ''} vous attend${actions > 1 ? 'ent' : ''}` : 'aucune action en attente'}</>}
+    </WorkspaceHeader>
 
     {todoBlocks}
 
@@ -212,7 +208,10 @@ export default function Dashboard() {
     <section aria-labelledby="sites-title" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2"><h2 id="sites-title" className="text-xl font-bold text-ink">Mes chantiers</h2><Link href="/app/projects" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal">Voir tous les chantiers<ArrowRight aria-hidden="true" size={15} /></Link></div>
       <ul aria-label="État de mes chantiers" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">{pills.map(pill => { const on = statusFilter === pill.key; return <li key={pill.key} data-testid={`dashboard-stat-${pill.key}`} className="shrink-0"><button type="button" aria-pressed={on} disabled={!pill.count && !on} onClick={() => setStatusFilter(on ? null : pill.key)} className={`min-h-11 rounded-full border px-3.5 py-2 text-xs transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:text-sm ${on ? 'border-teal bg-teal font-semibold text-white' : pill.count ? 'border-teal/25 bg-teal/[0.08] font-semibold text-teal hover:border-teal/50' : 'border-black/[0.08] bg-white text-black/55'}`}>{pill.label} <strong className={on ? '' : pill.count ? '' : 'text-ink'}>{pill.count}</strong></button></li>; })}{statusFilter && <li className="shrink-0"><button type="button" onClick={() => setStatusFilter(null)} className="min-h-11 rounded-full px-3 py-2 text-xs font-semibold text-teal underline-offset-2 hover:underline sm:text-sm">Tout afficher</button></li>}</ul>
-      <ul className="space-y-2.5">{visibleRows.slice(0, 6).map(row => { const pill = rowPill(row); return <li key={row.id}><Link href={`/app/projects/${row.id}`} className="group grid gap-3 rounded-2xl border border-black/[0.07] bg-white p-4 transition hover:border-teal/35 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal sm:p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,2.4fr)_auto] md:items-center md:gap-6">
+      <ul className="space-y-2.5">{visibleRows.slice(0, 6).map(row => { const pill = rowPill(row); return <li key={row.id}><Link href={`/app/projects/${row.id}`} className="group block overflow-hidden rounded-3xl border border-deck-line bg-white transition hover:border-teal/35 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal md:grid md:grid-cols-[200px_minmax(0,1fr)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={workspacePhoto(row.project_type, row.id)} alt="" loading="lazy" decoding="async" className="h-36 w-full object-cover md:h-full md:max-h-40" />
+        <div className="grid gap-3 p-4 sm:p-5 md:grid-cols-[minmax(0,2fr)_minmax(0,2.4fr)_auto] md:items-center md:gap-6">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-teal">{typeLabels[row.project_type] ?? 'Projet'} · {row.lots ?? 0} lot{(row.lots ?? 0) > 1 ? 's' : ''}</p>
           <h3 className="mt-0.5 line-clamp-2 font-bold text-ink group-hover:text-teal">{row.title || 'Projet sans titre'}</h3>
@@ -220,6 +219,7 @@ export default function Dashboard() {
         </div>
         <ol aria-label="Avancement du chantier" className="grid grid-cols-5 gap-1.5">{steps(row).map(step => <li key={step.label} className={`flex flex-col gap-1.5 text-[11px] font-semibold ${step.state === 'done' ? 'text-teal' : step.state === 'current' ? 'text-clay' : 'text-black/50'}`}><span aria-hidden="true" className={`h-1.5 rounded-full ${step.state === 'done' ? 'bg-teal' : step.state === 'current' ? 'bg-clay' : 'bg-black/[0.08]'}`} />{step.label}<span className="sr-only">{step.state === 'done' ? ' : fait' : step.state === 'current' ? ' : en cours' : ' : à venir'}</span></li>)}</ol>
         <div className="flex items-center justify-between gap-3 border-t border-black/5 pt-3 md:border-0 md:pt-0"><span className="text-sm font-bold tabular-nums text-ink">{formatTnd(row.indicative_budget_millimes)}</span><ChevronRight aria-hidden="true" size={18} className="text-black/40 group-hover:text-teal" /></div>
+        </div>
       </Link></li>; })}</ul>
     </section>
 
