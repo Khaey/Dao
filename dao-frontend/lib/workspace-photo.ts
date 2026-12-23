@@ -5,7 +5,7 @@ const PHOTOS: Record<string, readonly string[]> = {
   renovation: ['renover', 'cuisine', 'sejour', 'maison'],
   extension: ['agrandir', 'etage', 'veranda'],
   repair: ['sdb', 'moderniser'],
-  other: ['chantier', 'analyse'],
+  other: ['chantier', 'analyse', 'construire', 'renover', 'agrandir'],
 };
 
 export function workspacePhoto(projectType: string | null | undefined, id: string): string {

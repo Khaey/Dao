@@ -2,13 +2,14 @@ import Link from 'next/link';
 import { lotIcon } from './ui/lot-icon';
 
 /** Grand bandeau photo des espaces Client et Artisan (style « grandes photos ») : photo nette, chiffres clés, titre dans un cartouche blanc. */
-export function WorkspaceHeader({ photo, title, titleId, stats = [], actions, children }: { photo: string; title: string; titleId: string; stats?: Array<{ value: React.ReactNode; label: string }>; actions?: React.ReactNode; children?: React.ReactNode }) {
+export function WorkspaceHeader({ photo, title, titleId, stats = [], badge, actions, children }: { photo: string; title: string; titleId: string; stats?: Array<{ value: React.ReactNode; label: string }>; badge?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
   return <section data-testid="workspace-hero" data-vivid aria-labelledby={titleId} className="relative pb-7 lg:pb-9">
     <div className="relative h-[240px] overflow-hidden rounded-3xl bg-ink lg:h-[320px] lg:rounded-[30px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photo} alt="" loading="eager" decoding="async" className="h-full w-full object-cover" />
-      {stats.length > 0 && <dl className="absolute inset-x-3 top-3 flex gap-2 lg:inset-x-auto lg:right-6 lg:top-6 lg:gap-2.5">{stats.map(stat => <div key={stat.label} className="flex min-w-0 flex-1 flex-col-reverse only:min-w-[104px] only:flex-none justify-end rounded-2xl bg-ink/90 px-3 py-2 text-white lg:min-w-[104px] lg:px-5 lg:py-3">
-        <dt className="whitespace-nowrap text-xs font-medium lg:text-sm">{stat.label}</dt><dd className="text-[22px] font-extrabold leading-tight tabular-nums text-[#FF9A57] lg:text-[30px]">{stat.value}</dd></div>)}</dl>}
+      {stats.length > 0 && <dl className="absolute inset-x-3 top-3 flex gap-2 lg:inset-x-auto lg:right-6 lg:top-6 lg:gap-2.5">{stats.map(stat => <div key={stat.label} className={`flex min-w-0 flex-1 flex-col-reverse only:min-w-[104px] only:flex-none justify-end rounded-2xl bg-ink/90 py-2 text-white ${stats.length > 3 ? 'px-1.5 min-[420px]:px-3' : 'px-3'} lg:min-w-[104px] lg:px-5 lg:py-3`}>
+        <dt className={`whitespace-nowrap font-medium lg:text-sm ${stats.length > 3 ? 'text-[11px] min-[420px]:text-xs' : 'text-xs'}`}>{stat.label}</dt><dd className="text-[22px] font-extrabold leading-tight tabular-nums text-[#FF9A57] lg:text-[30px]">{stat.value}</dd></div>)}</dl>}
+      {badge && <div className="absolute right-3 top-3 rounded-full bg-ink/90 p-1.5 text-white lg:right-6 lg:top-6 lg:p-2">{badge}</div>}
     </div>
     <div className="relative mx-3 -mt-[84px] rounded-3xl bg-white p-5 shadow-[0_24px_50px_-24px_rgba(20,33,31,.4)] lg:mx-7 lg:-mt-[92px] lg:inline-block lg:max-w-[720px] lg:px-8 lg:py-6">
       <h1 id={titleId} className="break-words text-[28px] font-extrabold leading-[1.05] tracking-[-0.025em] text-ink lg:text-[46px]">{title}<span aria-hidden="true" className="text-vif">.</span></h1>
@@ -40,7 +41,7 @@ const stepDot = { done: 'border-vif bg-white', won: 'border-[#2E9E6B] bg-[#2E9E6
 /** Étapes d'une offre : le dernier point atteint porte son état réel, en toutes lettres. */
 export function OfferSteps({ steps }: { steps: Step[] }) {
   const current = steps.reduce((last, step, index) => step.tone === 'todo' ? last : index, 0);
-  return <ol aria-label="Étapes de l’offre" className="flex w-full min-w-[230px]">{steps.map((step, index) => <li key={index} aria-current={index === current ? 'step' : undefined} className={`relative min-w-0 flex-1 pt-6 text-right text-xs font-semibold leading-tight ${step.tone === 'todo' ? 'text-ink/60' : 'text-ink'}`}>
+  return <ol aria-label="Étapes de l’offre" className="flex w-full min-w-[230px]">{steps.map((step, index) => <li key={index} aria-current={index === current ? 'step' : undefined} className={`relative min-w-0 flex-1 pl-2 pt-6 last:flex-[1.35] text-right text-xs font-semibold leading-tight ${step.tone === 'todo' ? 'text-ink/60' : 'text-ink'}`}>
     <span aria-hidden="true" className={`absolute inset-x-0 top-[6px] h-[5px] ${index === 0 ? 'rounded-l-full' : ''} ${stepBar[step.tone]}`} />
     <span aria-hidden="true" className={`absolute right-0 top-0 h-[17px] w-[17px] rounded-full border-4 ${stepDot[step.tone]}`} />{step.label}</li>)}</ol>;
 }

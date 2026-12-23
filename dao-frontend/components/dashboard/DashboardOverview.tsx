@@ -7,11 +7,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Card } from '../ui';
 import ProofThumb from './ProofThumb';
-import ProjectHero, { ProgressRing } from '../project-tabs/ProjectHero';
+import { ProgressRing } from '../project-tabs/ProjectHero';
+import { WorkspaceHeader } from '../WorkspaceChrome';
+import { workspacePhoto } from '../../lib/workspace-photo';
 import { DELAY_CAUSE_LABELS, type DelaysSnapshot } from '../execution-native/ScheduleDelays';
 import { aggregateDashboard, type DashboardInput } from '../../../dao-backend/src/project-journey/dashboard';
 import { todayProofLabel, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
-import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
 
 export type DashboardProject = { id: string; title: string; projectType?: string };
 type Loaded = { id: string; title: string; projectType?: string; today: ProjectToday | null; delays: DelaysSnapshot | null };
@@ -62,45 +63,44 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
   // Retard maximal : « — » tant qu'aucun report de date n'est enregistré ou lu (jamais « 0 j »), « +N j » sinon.
   const delayLabel = overview.maxDelayDays && overview.maxDelayDays > 0 ? `+${overview.maxDelayDays} j` : '—';
   const tiles: [string | number, string, string][] = [
-    [overview.lotsRunning, overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours', 'text-vif'],
-    [overview.lotsDone, overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé', 'text-vif'],
-    [delayLabel, 'retard maximal', overview.maxDelayDays ? 'text-red-700' : 'text-vif'],
-    [overview.decisions, overview.decisions > 1 ? 'décisions en attente' : 'décision en attente', 'text-vif'],
+    [overview.lotsRunning, overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours', 'text-[#FF9A57]'],
+    [overview.lotsDone, overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé', 'text-[#FF9A57]'],
+    [delayLabel, 'retard maximal', overview.maxDelayDays ? 'text-[#FF8F8F]' : 'text-[#FF9A57]'],
+    [overview.decisions, overview.decisions > 1 ? 'décisions en attente' : 'décision en attente', 'text-[#FF9A57]'],
   ];
   const firstId = overview.rows[0]?.projectId;
   const isOpen = (id: string) => openIds ? openIds.has(id) : id === firstId && typeof window !== 'undefined' && window.innerWidth > 700;
   const toggle = (id: string) => setOpenIds(() => { const next = new Set(openIds ?? (firstId && window.innerWidth > 700 ? [firstId] : [])); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const proofBadge = (label: string | null) => { const text = label ?? 'Non démarré'; return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${proofTone[text]}`}>{text}</span>; };
   const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
-  const rowGrid = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] md:gap-x-4';
   return <div className="space-y-3 lg:space-y-[14px]">
-    <ProjectHero photo={defaultProjectPhoto('construction')} title="Tableau de bord" titleId="dashboard-title" as="h1" row large aside={<ProgressRing percent={overview.percent} />}>
-      <p className="line-clamp-2 sm:line-clamp-3">{overview.headline}</p>
-    </ProjectHero>
+    <WorkspaceHeader photo="/simulateur/hero.webp" title="Tableau de bord" titleId="dashboard-title" badge={<ProgressRing percent={overview.percent} />}>{overview.headline}</WorkspaceHeader>
     {failed > 0 && <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{failed} chantier{failed > 1 ? 's' : ''} sans synthèse pour le moment : {failed > 1 ? 'ils sont exclus' : 'il est exclu'} des totaux.</p>}
     <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="dashboard-counters">
-      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-deck-line bg-deck-card px-2 py-[10px] text-center min-[701px]:px-[18px] min-[701px]:py-4 min-[701px]:text-left">
-        <p className={`text-2xl font-bold leading-[1.1] tabular-nums lg:text-[42px] ${tone}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-black/65 min-[701px]:text-base min-[701px]:leading-normal">{label}</p>
+      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-2xl bg-ink px-1.5 py-3 text-center text-white lg:rounded-3xl min-[701px]:px-6 min-[701px]:py-5 min-[701px]:text-left">
+        <p className={`text-2xl font-bold leading-[1.1] tabular-nums lg:text-[42px] ${tone}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-white/80 min-[701px]:text-base min-[701px]:leading-normal">{label}</p>
       </div>)}
     </div>
     <div className="grid gap-3 lg:gap-[14px] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
           <h2 id="progress-title" className="text-xl font-bold text-ink">Avancement par chantier</h2>
-          <div className="mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid"><span>Chantier</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
-          <ul className="mt-2">{overview.rows.map(row => <li key={row.projectId} className="mb-1.5 rounded-field border border-deck-line bg-transparent px-3">
-            <div className={rowGrid}>
-              <div className="flex min-w-0 items-center gap-3">
-                <img src={defaultProjectPhoto(row.projectType)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-[34px] w-11 shrink-0 rounded-md object-cover" />
-                <div className="min-w-0">
-                  {open ? <button onClick={() => open('today')} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</button> : <Link href={`/app/projects/${row.projectId}`} className="block truncate font-bold text-ink hover:text-teal hover:underline">{row.title}</Link>}
-                  <p className="truncate text-xs text-black/60">{typeLabels[row.projectType ?? ''] ?? 'Chantier'} · <button type="button" aria-expanded={isOpen(row.projectId)} onClick={() => toggle(row.projectId)} className="font-semibold text-teal hover:underline">{row.lots.length} lot{row.lots.length > 1 ? 's' : ''} {isOpen(row.projectId) ? '▴' : '▾'}</button></p>
+          <ul className="mt-3 space-y-3">{overview.rows.map(row => <li key={row.projectId} className="overflow-hidden rounded-3xl border border-deck-line bg-white">
+            <div className="md:grid md:grid-cols-[220px_minmax(0,1fr)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={workspacePhoto(row.projectType, row.projectId)} alt="" aria-hidden="true" loading="eager" decoding="async" className="h-36 w-full object-cover md:h-full md:max-h-44" />
+              <div className="min-w-0 space-y-3 p-4 md:px-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    {open ? <button onClick={() => open('today')} className="block max-w-full truncate text-left text-lg font-extrabold text-ink hover:text-teal hover:underline">{row.title}</button> : <Link href={`/app/projects/${row.projectId}`} className="block truncate text-lg font-extrabold text-ink hover:text-teal hover:underline">{row.title}</Link>}
+                    <p className="truncate text-sm text-black/60">{typeLabels[row.projectType ?? ''] ?? 'Chantier'} · <button type="button" aria-expanded={isOpen(row.projectId)} onClick={() => toggle(row.projectId)} className="font-semibold text-teal hover:underline">{row.lots.length} lot{row.lots.length > 1 ? 's' : ''} {isOpen(row.projectId) ? '▴' : '▾'}</button></p>
+                  </div>
+                  <p className="shrink-0 text-2xl font-extrabold tabular-nums text-ink">{row.percent} %</p>
                 </div>
+                <Bar value={row.percent} label={`Avancement ${row.title}`} />
+                <div className="flex flex-wrap items-center gap-2">{proofBadge(row.proof)}{row.delayDays ? <span className="text-xs font-semibold text-red-700">+{row.delayDays} j</span> : null}</div>
               </div>
-              <p className="text-right text-base font-bold tabular-nums text-ink md:order-3">{row.percent} %</p>
-              <div className="col-span-2 md:order-2 md:col-span-1"><Bar value={row.percent} label={`Avancement ${row.title}`} /></div>
-              <div className="col-span-2 flex flex-wrap items-center gap-2 md:order-4 md:col-span-1">{proofBadge(row.proof)}{row.delayDays ? <span className="text-xs font-semibold text-red-700">+{row.delayDays} j</span> : null}</div>
             </div>
-            {isOpen(row.projectId) && <ul className="mb-3 ml-3 space-y-0 border-l-2 border-black/[0.06] pl-3 md:ml-14">{row.lots.map(lot => <li key={lot.award_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 text-sm md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] md:gap-x-4">
+            {isOpen(row.projectId) && <ul className="divide-y divide-deck-line border-t border-deck-line px-4 py-1 md:px-5">{row.lots.map(lot => <li key={lot.award_item_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 text-sm md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] md:gap-x-4">
               <div className="min-w-0"><p className="truncate font-semibold text-ink">{lot.title}</p><p className="truncate text-xs text-black/60">{lot.contractor_name}</p></div>
               <p className="text-right text-base font-semibold tabular-nums text-ink md:order-3">{lot.percent} %</p>
               <div className="col-span-2 md:order-2 md:col-span-1"><Bar value={lot.percent} label={`Avancement ${lot.title}`} /></div>
