@@ -1,6 +1,7 @@
 'use client';
 
 import { StaffHeader, StaffTabs, professionalTabs } from './backoffice/PageChrome';
+import { TradePill, WorkspaceHeader } from './WorkspaceChrome';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, MapPin, Search, SlidersHorizontal, Users, X } from 'lucide-react';
@@ -48,7 +49,7 @@ const sortNames: Record<SortKey, string> = {
   portfolio: 'Plus de réalisations',
   name: 'Nom (A → Z)',
 };
-const selectBase = 'min-h-11 rounded-xl border border-black/10 bg-white px-3 text-sm font-normal normal-case tracking-normal text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
+const selectBase = 'min-h-11 rounded-field border border-deck-line bg-transparent px-3 text-sm font-normal normal-case tracking-normal text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
 const filterLabelClass = 'space-y-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-black/50';
 const collator = new Intl.Collator('fr', { sensitivity: 'base' });
 
@@ -158,7 +159,7 @@ function ProfessionalCard({ row, href, review }: { row: DirectoryRow; href: stri
       </div>
 
       {trades.length > 0 && <ul aria-label="Métiers" className="flex flex-wrap gap-1.5">
-        {trades.slice(0, 3).map((trade) => <li key={trade} className="rounded-lg bg-sand px-2 py-1 text-xs font-medium text-ink">{trade}</li>)}
+        {trades.slice(0, 3).map((trade) => <li key={trade}><TradePill name={trade} /></li>)}
         {trades.length > 3 && <li className="rounded-lg px-1.5 py-1 text-xs font-medium text-black/50">+{trades.length - 3}</li>}
       </ul>}
 
@@ -287,21 +288,8 @@ export default function ProfessionalDirectory({ review = false }: { review?: boo
   const sortKeys = (Object.keys(sortNames) as SortKey[]).filter((key) => key !== 'rating' || hasRatings);
   const total = rows?.length ?? 0;
 
-  return <section className="mx-auto w-full max-w-6xl space-y-6">
-    {review ? <><StaffHeader group="Relations" title="Dossiers professionnels à contrôler" crumb="Fiches et médias" description="Contrôlez les informations déclarées, la visibilité et les médias avant publication." /><StaffTabs label="Vues des professionnels" tabs={professionalTabs} current="/app/dao/professionals/dossiers" /></> : <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">
-          Annuaire D.A.O
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight text-ink">
-          Professionnels vérifiés
-        </h1>
-        <p className="max-w-2xl text-sm text-black/55">
-          Comparez les professionnels vérifiés par D.A.O. : métiers, zones d’intervention, expérience et réalisations publiées.
-        </p>
-      </div>
-      {rows && <span className="hidden sm:block"><Badge tone="neutral">{total} professionnel{total > 1 ? 's' : ''}</Badge></span>}
-    </div>}
+  return <section className="w-full space-y-6">
+    {review ? <><StaffHeader group="Relations" title="Dossiers professionnels à contrôler" crumb="Fiches et médias" description="Contrôlez les informations déclarées, la visibilité et les médias avant publication." /><StaffTabs label="Vues des professionnels" tabs={professionalTabs} current="/app/dao/professionals/dossiers" /></> : <WorkspaceHeader photo="/simulateur/chantier.webp" title="Professionnels vérifiés" titleId="directory-title" stats={rows ? [{ value: total, label: total > 1 ? 'professionnels' : 'professionnel' }] : []}>Comparez leurs métiers, zones d’intervention, expérience et réalisations publiées.</WorkspaceHeader>}
 
     {context && <Card className="border-teal/10 bg-teal/5">
       <p className="text-sm text-teal">Sélectionnez une fiche pour ce lot. L’invitation se prépare depuis l’équipe du chantier après votre choix.</p>
@@ -316,7 +304,7 @@ export default function ProfessionalDirectory({ review = false }: { review?: boo
             <Input id="professional-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} className="min-h-11 pl-11" placeholder="Nom ou ville…" />
           </div>
           <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-controls="directory-filters"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-black/10 bg-white px-3.5 text-sm font-semibold text-ink transition hover:border-teal hover:text-teal focus:outline-none focus:ring-4 focus:ring-teal/20 sm:hidden">
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-field border border-deck-line bg-transparent px-3.5 text-sm font-semibold text-ink transition hover:border-teal hover:text-teal focus:outline-none focus:ring-4 focus:ring-teal/20 sm:hidden">
             <SlidersHorizontal aria-hidden="true" size={17} />Filtres{activeFilters.length > 0 && <span className="rounded-full bg-teal px-1.5 text-xs text-white">{activeFilters.length}</span>}
           </button>
         </div>
@@ -383,7 +371,7 @@ export default function ProfessionalDirectory({ review = false }: { review?: boo
       <p className="max-w-md text-sm text-black/55">{searching
         ? 'Essayez un autre nom ou une autre ville, ou retirez un filtre.'
         : review ? 'Les nouveaux dossiers apparaîtront ici dès leur soumission.' : 'Revenez prochainement pour découvrir les professionnels référencés sur D.A.O.'}</p>
-      {searching && <button type="button" onClick={resetAll} className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-white transition hover:bg-tealdark focus:outline-none focus:ring-4 focus:ring-teal/20">Réinitialiser la recherche</button>}
+      {searching && <button type="button" onClick={resetAll} className="mt-2 inline-flex min-h-11 items-center rounded-field bg-vif px-4 text-sm font-semibold text-white transition hover:bg-teal focus:outline-none focus:ring-4 focus:ring-teal/20">Réinitialiser la recherche</button>}
       {!searching && !review && <Link href="/app/projects" className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:border-teal hover:text-teal">Retour à mes chantiers</Link>}
     </Card>}
 
