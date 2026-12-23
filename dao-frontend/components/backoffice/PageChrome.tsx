@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import ProjectHero from '../project-tabs/ProjectHero';
 import { Button } from '../ui';
@@ -11,10 +12,10 @@ const groupPhoto: Record<StaffGroup, string> = {
 };
 
 // Shared chrome of the staff pages: breadcrumb, then the photo banner of mockup 5.
-export function StaffHeader({ group, title, crumb, description, action, home = false }: { group: StaffGroup; title: string; crumb?: string; description?: React.ReactNode; action?: React.ReactNode; /** Tableau de bord : racine du fil d’Ariane, donc sans fil. */ home?: boolean }) {
+export function StaffHeader({ group, title, crumb, description, action, home = false, parents = [], photo }: { group: StaffGroup; title: string; crumb?: string; description?: React.ReactNode; action?: React.ReactNode; /** Tableau de bord : racine du fil d’Ariane, donc sans fil. */ home?: boolean; /** Étapes entre le tableau de bord et la page de détail. */ parents?: Array<{ href: string; label: string }>; /** Photo propre au dossier affiché, sinon celle du groupe. */ photo?: string }) {
   return <>
-    {!home && <nav aria-label="Fil d’Ariane" className="text-sm text-black/50"><Link href="/app/dao" className="font-semibold hover:text-teal">Tableau de bord</Link><span aria-hidden="true" className="mx-2">/</span><span aria-current="page">{crumb ?? title}</span></nav>}
-    <ProjectHero dense photo={groupPhoto[group]} title={title} titleId="staff-page-title" as="h1" row aside={action}>{description}</ProjectHero>
+    {!home && <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-black/50"><Link href="/app/dao" className="font-semibold hover:text-teal">Tableau de bord</Link>{parents.map(parent => <Fragment key={parent.href}><span aria-hidden="true">/</span><Link href={parent.href} className="font-semibold hover:text-teal">{parent.label}</Link></Fragment>)}<span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 max-w-full truncate">{crumb ?? title}</span></nav>}
+    <ProjectHero dense photo={photo ?? groupPhoto[group]} title={title} titleId="staff-page-title" as="h1" row aside={action}>{description}</ProjectHero>
   </>;
 }
 
