@@ -14,7 +14,7 @@ const badge = (text: string) => <span className={`inline-block whitespace-nowrap
 const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
 const cols = 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)]';
 
-export default function TodaySynthesis({ illustrations, data, delays, decisions, onOpenDecisions, onOpenProofs, children }: { illustrations?: Record<string, string>; data: ProjectToday; delays: DelaysSnapshot | null; decisions: number | null; onOpenDecisions: () => void; onOpenProofs: () => void; children?: ReactNode }) {
+export default function TodaySynthesis({ illustrations, data, delays, decisions, onOpenDecisions, onOpenProofs, money, children }: { illustrations?: Record<string, string>; data: ProjectToday; delays: DelaysSnapshot | null; decisions: number | null; onOpenDecisions: () => void; onOpenProofs: () => void; /** Bloc « Argent du chantier » (#850), rendu par la page selon les droits. */ money?: (cardClass: string) => ReactNode; children?: ReactNode }) {
   const lotNames = new Map(data.lots.map(l => [l.award_item_id, l.title]));
   const contractorOf = new Map(data.lots.map(l => [l.award_item_id, l.contractor_name]));
   const delayItems = [...(delays?.items ?? [])].sort((a, b) => b.daysLate - a.daysLate);
@@ -33,7 +33,7 @@ export default function TodaySynthesis({ illustrations, data, delays, decisions,
         <p className={`text-2xl font-bold leading-[1.1] tabular-nums lg:text-[42px] ${tone}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-black/65 min-[701px]:text-base min-[701px]:leading-normal">{label}</p>
       </div>)}
     </div>
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-[14px]">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-[14px]">
       <section aria-labelledby="lots-title" className={`${card} lg:col-start-1 lg:row-start-1`}>
         <h2 id="lots-title" className="text-xl font-bold text-ink">Avancement par lot</h2>
         <div className={`mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid`}><span>Lot</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
@@ -67,6 +67,7 @@ export default function TodaySynthesis({ illustrations, data, delays, decisions,
           </li>)}</ul>}
           <p className="mt-3 text-xs text-black/55">Reports de date et leur cause ; informatif, sans effet contractuel ni financier.</p>
         </section>
+        {money?.(card)}
       </div>
       <section aria-labelledby="proofs-title" className={`${card} lg:col-start-1 lg:row-start-2`}>
         <div className="flex items-baseline justify-between gap-3"><h2 id="proofs-title" className="text-xl font-bold text-ink">Dernières preuves</h2><button type="button" onClick={onOpenProofs} className="shrink-0 text-sm font-semibold text-teal hover:underline">Toutes les preuves →</button></div>

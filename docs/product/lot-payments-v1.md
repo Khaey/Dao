@@ -50,3 +50,25 @@ champs de l'action : `declare`, `correct`, `attach`, `withdraw`, `confirm`, `dis
 `cancel_accept`, `cancel_refuse`, `history_state`, `history_confirm`, `history_reject`. RPC `lot_payments_snapshot_v1`
 et `lot_payment_command_v1`. Le lot attribué est verrouillé à chaque commande ; un rejeu n'écrit rien.
 `project_budget_v1` gagne `payments`, `paidMillimes`, `balanceMillimes` et `lots[].payments`.
+
+## Écrans
+
+- **Suivi du chantier › Versements** (`?section=versements`) : montants par lot, rapprochement devis → solde, déclaration,
+  réponse, justificatifs, échéances convenues et liens vers conditions, périmètre et documents. Chaque rôle lit en une
+  phrase ce qu'il peut faire ; seules les actions autorisées par la base sont affichées.
+- **Budget** et **Synthèse** (« Argent du chantier ») reprennent les mêmes montants. « À préciser » remplace un montant inconnu.
+- **Décisions** liste les versements, annulations et historiques qui attendent une réponse.
+- **Bilan technique de réception** (`/app/native-execution/<id>/reception`) : contrôles, réserves, corrections et levées par
+  lot, imprimable en PDF. Lecture des contrôles existants (#434) ; aucun montant, aucun effet juridique.
+
+## Arbitrages à rendre avant tout effet financier ou juridique
+
+Rien de ce qui suit n'est développé. Chaque point demande une décision du propriétaire, après avis juridique tunisien.
+
+| Sujet | Question | Proposition |
+| --- | --- | --- |
+| Montant exigible | Quand une somme devient-elle due : échéance autorisée, situation validée, ou les deux ? | Garder le seul solde du contrat ; plus tard, afficher « échéances autorisées non versées » à titre indicatif |
+| Réception juridique | Qui signe le procès-verbal, à quelle date, avec ou sans réserves, et pour quels lots ? | Garder le bilan technique ; traiter la signature avec #383 |
+| Retenue de garantie | Un taux est-il convenu, sur quelle base, et quand est-elle libérée ? | La saisir d'abord comme condition convenue entre les parties, sans calcul automatique |
+| Délais de garantie | Quel événement les fait courir ? | Aucun départ automatique depuis une levée de réserve ou un bilan technique |
+| Trop-versé | Faut-il un remboursement ou un avoir ? | L'afficher seulement ; les parties règlent hors de D.A.O. |
