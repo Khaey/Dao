@@ -1,19 +1,19 @@
 import Link from 'next/link';
 import { lotIcon } from './ui/lot-icon';
 
-/** Grand bandeau photo des espaces Client et Artisan (style « grandes photos ») : photo nette, chiffres clés, titre dans un cartouche blanc. */
-export function WorkspaceHeader({ photo, title, titleId, stats = [], badge, actions, children }: { photo: string; title: string; titleId: string; stats?: Array<{ value: React.ReactNode; label: string }>; badge?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
-  return <section data-testid="workspace-hero" data-vivid aria-labelledby={titleId} className="relative pb-7 lg:pb-9">
-    <div className="relative h-[240px] overflow-hidden rounded-3xl bg-ink lg:h-[320px] lg:rounded-[30px]">
+/** Grand bandeau photo des espaces Client et Artisan (style « grandes photos ») : photo nette, chiffres clés, titre dans un cartouche blanc. `compact` : pages intérieures d'un chantier, photo moins haute. */
+export function WorkspaceHeader({ photo, title, titleId, as: Heading = 'h1', compact = false, stats = [], badge, actions, children }: { photo: string; title: string; titleId: string; as?: 'h1' | 'h2'; compact?: boolean; stats?: Array<{ value: React.ReactNode; label: string }>; badge?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
+  return <section data-testid="workspace-hero" data-vivid aria-labelledby={titleId} className={`relative ${compact ? '' : 'pb-7 lg:pb-9'}`}>
+    <div className={`relative overflow-hidden rounded-3xl bg-ink lg:rounded-[30px] ${compact ? 'h-[150px] lg:h-[230px]' : 'h-[240px] lg:h-[320px]'}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={photo} alt="" loading="eager" decoding="async" className="h-full w-full object-cover" />
       {stats.length > 0 && <dl className="absolute inset-x-3 top-3 flex gap-2 lg:inset-x-auto lg:right-6 lg:top-6 lg:gap-2.5">{stats.map(stat => <div key={stat.label} className={`flex min-w-0 flex-1 flex-col-reverse only:min-w-[104px] only:flex-none justify-end rounded-2xl bg-white/95 py-2 text-ink shadow-[0_10px_24px_-12px_rgba(20,33,31,.45)] ${stats.length > 3 ? 'px-1.5 min-[420px]:px-3' : 'px-3'} lg:min-w-[104px] lg:px-5 lg:py-3`}>
         <dt className={`whitespace-nowrap font-medium lg:text-sm ${stats.length > 3 ? 'text-[11px] min-[420px]:text-xs' : 'text-xs'}`}>{stat.label}</dt><dd className="text-[22px] font-extrabold leading-tight tabular-nums text-teal lg:text-[30px]">{stat.value}</dd></div>)}</dl>}
       {badge && <div className="absolute right-3 top-3 rounded-full bg-white/95 p-1.5 shadow-[0_10px_24px_-12px_rgba(20,33,31,.45)] lg:right-6 lg:top-6 lg:p-2">{badge}</div>}
     </div>
-    <div className="relative mx-3 -mt-[84px] rounded-3xl bg-white p-5 shadow-[0_24px_50px_-24px_rgba(20,33,31,.4)] lg:mx-7 lg:-mt-[92px] lg:inline-block lg:max-w-[720px] lg:px-8 lg:py-6">
-      <h1 id={titleId} className="break-words text-[28px] font-extrabold leading-[1.05] tracking-[-0.025em] text-ink lg:text-[46px]">{title}<span aria-hidden="true" className="text-vif">.</span></h1>
-      {children && <p className="mt-1.5 text-[14.5px] leading-snug text-ink/65 lg:mt-2.5 lg:text-[17px]">{children}</p>}
+    <div className={`relative mx-3 rounded-3xl bg-white shadow-[0_24px_50px_-24px_rgba(20,33,31,.4)] lg:mx-7 lg:inline-block lg:max-w-[720px] lg:px-8 ${compact ? '-mt-[64px] px-5 py-4 lg:-mt-[84px] lg:py-5' : '-mt-[84px] p-5 lg:-mt-[92px] lg:py-6'}`}>
+      <Heading id={titleId} className={`break-words font-extrabold leading-[1.05] tracking-[-0.025em] text-ink ${compact ? 'text-[24px] lg:text-[36px]' : 'text-[28px] lg:text-[46px]'}`}>{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
+      {children && <div className={`mt-1.5 text-[14.5px] leading-snug text-ink/65 ${compact ? 'line-clamp-2 min-[701px]:line-clamp-none lg:mt-2 lg:text-[15.5px]' : 'lg:mt-2.5 lg:text-[17px]'}`}>{children}</div>}
       {actions && <div className="mt-3.5 flex flex-wrap gap-2">{actions}</div>}
     </div>
   </section>;
@@ -21,7 +21,7 @@ export function WorkspaceHeader({ photo, title, titleId, stats = [], badge, acti
 
 /** Action du bandeau : orange vif pour la principale, contour pour les autres. */
 export function HeaderLink({ href, main = false, children }: { href: string; main?: boolean; children: React.ReactNode }) {
-  return <Link href={href} className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition ${main ? 'bg-vif text-white hover:bg-teal' : 'border border-line text-ink hover:border-vif'}`}>{children}</Link>;
+  return <Link href={href} className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-bold transition [&>svg]:shrink-0 ${main ? 'bg-vif text-white hover:bg-teal' : 'border border-line text-ink hover:border-vif'}`}>{children}</Link>;
 }
 
 /** Vue ou section : active en encre, dans une barre blanche commune. */

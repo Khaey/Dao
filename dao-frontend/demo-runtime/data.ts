@@ -73,7 +73,7 @@ function tables():Record<string,Row[]> {
     user_roles:[{user_id:user.id,role}], profiles:[{user_id:user.id,id:user.id,last_workspace:role,display_name:user.user_metadata.display_name}],
     contractor_profiles:client?[]:[{id:company,user_id:worker,business_name:artisan,public_trade_name:artisan,verification_status:'verified',governorate_id:key(9)}],
     projects:client?[project]:[],
-    project_versions:client?[{id:key(10),project_id:projectId,title,description:pub.safe_description,version_no:1,status:'approved',governorate_id:key(9),created_at}]:[],
+    project_versions:client?[{id:key(10),project_id:projectId,title,project_type:project.project_type,description:pub.safe_description,version_no:1,status:'approved',governorate_id:key(9),created_at}]:[],
     governorates:[{id:key(9),name_fr:'Sousse',active:true}],
     project_requests:offers.map(({n})=>({id:key(n),project_id:projectId,created_at,status:'awarded'})),
     project_request_versions:offers.map(({n,l},i)=>({id:key(n+2),request_id:key(n),project_id:projectId,title:l.title,scope:rows[i][8],version_no:1,trade_id:key(n+3),budget_millimes:l.agreed_millimes,created_at})),
