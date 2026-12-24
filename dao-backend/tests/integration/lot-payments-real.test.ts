@@ -116,6 +116,10 @@ test('#850 lot payments: real JWT recipe, access refusals, replay and concurrenc
   assert.ifError((await situation('client', 'validate_technical', { ...at, p_expected_revision: 3, p_validated_lines: [{ lineId, quantityValidatedMilli: '4000' }] })).error);
   assert.equal((await summary()).works.valuedMillimes, '4000000');
   await expect('10600000', '2100000', '8500000', 'situation validée');
+  for (const [who, kind] of [['client', 'situation_to_check'], ['pro', 'situation_answered']]) {
+    const box = await rpc(who, 'my_notifications_s2', { p_limit: 50, p_before: null, p_before_id: null, p_unread: false, p_action: false }); assert.ifError(box.error);
+    assert.equal(box.data.rows.filter((n: any) => n.kind === kind).length, 1, kind);
+  }
 
   // Gestionnaire affecté : lecture seule. L'attribution reste intacte et l'historique append-only.
   await insert('review_assignments', { project_id: p.id, reviewer_id: users.manager.id, assigned_at: new Date().toISOString() });
