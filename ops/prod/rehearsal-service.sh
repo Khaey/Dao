@@ -63,9 +63,9 @@ grep -q 'déjà donnée' "$WORK/sortie-2.txt"; login
 pass
 
 step='renouvellement des clés'
-old_auth="$(sudo cat /home/dao-prod/.ssh/authorized_keys)"; old_env="$(sudo cat /etc/dao-prod/caddy.env)"; old_pass="$(sudo sha256sum < /etc/dao-prod/backup.passphrase)"
+old_auth="$(sudo cat /home/dao-prod/.ssh/authorized_keys)"; old_env="$(sudo cat /etc/dao-prod/caddy.env)"; old_pass="$(sudo sha256sum /etc/dao-prod/backup.passphrase)"
 sudo bash "$HERE/renouveler-cles.sh" > "$WORK/cles.txt"; grep -q CLES_RENOUVELEES "$WORK/cles.txt"
-[ "$old_auth" != "$(sudo cat /home/dao-prod/.ssh/authorized_keys)" ]; [ "$old_env" != "$(sudo cat /etc/dao-prod/caddy.env)" ]; [ "$old_pass" != "$(sudo sha256sum < /etc/dao-prod/backup.passphrase)" ]
+[ "$old_auth" != "$(sudo cat /home/dao-prod/.ssh/authorized_keys)" ]; [ "$old_env" != "$(sudo cat /etc/dao-prod/caddy.env)" ]; [ "$old_pass" != "$(sudo sha256sum /etc/dao-prod/backup.passphrase)" ]
 sudo -u dao-prod test -r /etc/dao-prod/backup.passphrase
 sed -n '/BEGIN OPENSSH/,/END OPENSSH/p' "$WORK/cles.txt" > "$WORK/deploy"; chmod 0600 "$WORK/deploy"
 sudo grep -Fqx "restrict $(ssh-keygen -yf "$WORK/deploy" | cut -d' ' -f1,2)" /home/dao-prod/.ssh/authorized_keys
