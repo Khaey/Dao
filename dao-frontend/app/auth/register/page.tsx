@@ -147,7 +147,7 @@ export default function Register() {
 
     <div className="flex w-full flex-1 flex-col lg:grid lg:grid-cols-2">
       {/* Photo bord à bord : le texte reste en haut pour ne jamais couvrir l'équipe de chantier. */}
-      <section aria-label="Votre futur espace de chantier" className="relative min-h-12 flex-1 overflow-hidden bg-ink text-white">
+      <section aria-label="Votre futur espace de chantier" className="relative min-h-12 flex-1 overflow-hidden short:min-h-10 bg-ink text-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/simulateur/chantier.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[55%_78%]" />
         <div aria-hidden="true" className="absolute inset-0 hidden bg-gradient-to-b from-[#101b1ae6] via-[#101b1a80] via-35% to-transparent to-60% lg:block" />
@@ -158,11 +158,11 @@ export default function Register() {
         </div>
       </section>
 
-      <section aria-labelledby="register-title" className="flex items-center justify-center px-5 pb-3 pt-2 sm:px-10 lg:py-5 lg:short:py-2">
+      <section aria-labelledby="register-title" className="flex items-center justify-center px-5 pb-3 pt-2 short:pb-2 short:pt-1.5 sm:px-10 lg:py-5 lg:short:py-2">
         <div className="w-full max-w-[460px] lg:max-w-[540px]">
           <Link href="/" className={`hidden min-h-8 items-center lg:inline-flex lg:short:min-h-7 gap-2 rounded-md text-sm text-ink/65 hover:text-ink ${focus}`}><span aria-hidden="true">←</span>Retour à l’accueil</Link>
           <p className="sr-only">Inscription</p>
-          <h1 id="register-title" className="text-2xl font-bold leading-[1.1] tracking-tight lg:mt-1 lg:text-4xl lg:short:mt-0 lg:short:text-3xl">{awaiting ? 'Confirmez votre adresse' : 'Créer votre espace'}</h1>
+          <h1 id="register-title" className="text-2xl font-bold leading-[1.1] tracking-tight short:text-xl lg:mt-1 lg:text-4xl lg:short:mt-0 lg:short:text-3xl">{awaiting ? 'Confirmez votre adresse' : 'Créer votre espace'}</h1>
           {awaiting && <div className="mt-6 space-y-5">
             <p role="status" className="rounded-xl border border-teal/30 bg-teal/5 p-4 leading-7 text-ink/80">Nous avons envoyé un lien à <b className="break-words">{email}</b>. Ouvrez-le pour activer votre espace.</p>
             <p className="text-sm leading-6 text-ink/65">Rien reçu ? Regardez vos indésirables. Si vous avez déjà un compte avec cette adresse, connectez-vous.</p>
