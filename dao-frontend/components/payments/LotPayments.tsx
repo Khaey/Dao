@@ -12,7 +12,7 @@ import { tndToMillimes } from '../../lib/bid-sub-lots';
 import { projectApi } from '../../lib/collaboration';
 import { Button, Card, DataTable, SectionHeading, SidePanel, StatusBadge, ToolButton, type DataColumn } from '../ui';
 import { lotIcon } from '../ui/lot-icon';
-import SummaryTile from '../project-tabs/SummaryTile';
+import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedProjectFile } from '../documents/dossier-model';
 import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workItemsApi';
 import { historyState, installmentStatus, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentsSnapshot } from './model';
@@ -72,11 +72,11 @@ export default function LotPayments({ projectId }: { projectId: string }) {
     {state === 'forbidden' && <Card><p className="text-sm text-ink/70">Les versements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.</p></Card>}
     {state === 'error' && <Card className="space-y-3"><p role="alert" className="text-sm text-red-700">{error}</p><ToolButton onClick={() => { setError(''); setState('loading'); void reload(); }}>Réessayer</ToolButton></Card>}
     {state === 'ready' && snapshot && <>
-      {lots.length > 0 && <div className="grid grid-cols-4 gap-1.5 min-[701px]:grid-cols-2 min-[701px]:gap-[14px] lg:grid-cols-4" data-testid="payment-tiles">
-        <SummaryTile icon={<Scale size={20} />} band="ink" testId="payments-engaged" value={formatMillimes(totals.revisedMillimes)} label="Engagé" hint="Devis attribués et modifications acceptées" compact />
-        <SummaryTile icon={<CheckCircle2 size={20} />} band="green" testId="payments-paid" value={totals.known || totals.confirmedMillimes !== '0' ? formatMillimes(totals.confirmedMillimes) : 'À préciser'} label={totals.known ? 'Payé et confirmé' : 'Payé et confirmé à ce jour'} mobileLabel="Payé" hint={totals.known ? 'Historique complet' : `Historique complet : ${totals.complete}/${totals.lots} lot${totals.lots > 1 ? 's' : ''}`} compact />
-        <SummaryTile icon={<Clock3 size={20} />} band="amber" testId="payments-pending" value={formatMillimes(totals.pendingMillimes)} label="Déclaré, à confirmer" mobileLabel="À confirmer" hint={totals.disputedCount ? `${formatMillimes(totals.disputedMillimes)} contesté` : null} compact />
-        <SummaryTile icon={<Coins size={20} />} band="orange" testId="payments-balance" value={balance(totals.balanceMillimes)} label="Solde des contrats" mobileLabel="Solde" hint={totals.known ? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} compact />
+      {lots.length > 0 && <div className={summaryGrid} data-testid="payment-tiles">
+        <SummaryTile icon={<Scale size={20} />} band="ink" testId="payments-engaged" value={formatMillimes(totals.revisedMillimes)} label="Engagé" hint="Devis attribués et modifications acceptées" />
+        <SummaryTile icon={<CheckCircle2 size={20} />} band="green" testId="payments-paid" value={totals.known || totals.confirmedMillimes !== '0' ? formatMillimes(totals.confirmedMillimes) : 'À préciser'} label={totals.known ? 'Payé et confirmé' : 'Payé et confirmé à ce jour'} mobileLabel="Payé" hint={totals.known ? 'Historique complet' : `Historique complet : ${totals.complete}/${totals.lots} lot${totals.lots > 1 ? 's' : ''}`} />
+        <SummaryTile icon={<Clock3 size={20} />} band="amber" testId="payments-pending" value={formatMillimes(totals.pendingMillimes)} label="Déclaré, à confirmer" mobileLabel="À confirmer" hint={totals.disputedCount ? `${formatMillimes(totals.disputedMillimes)} contesté` : null} />
+        <SummaryTile icon={<Coins size={20} />} band="orange" testId="payments-balance" value={balance(totals.balanceMillimes)} label="Solde des contrats" mobileLabel="Solde" hint={totals.known ? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
       </div>}
       <Card className="space-y-4 p-3.5 sm:p-6">
         <SectionHeading title="Versements par lot" description="Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent. Le solde du contrat n’est pas une somme exigible aujourd’hui." />

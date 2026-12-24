@@ -4,7 +4,8 @@
 // Aucune valeur inventée : un retard non lu reste « — », jamais 0. Les chantiers sans lot attribué n'y figurent pas.
 import Link from 'next/link';
 import { CalendarClock, CircleCheck, Hammer, Inbox } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
+import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Card } from '../ui';
 import ProofThumb from './ProofThumb';
@@ -64,11 +65,11 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
   // Retard maximal : « — » tant qu'aucun report de date n'est enregistré ou lu (jamais « 0 j »), « +N j » sinon.
   const delayLabel = overview.maxDelayDays && overview.maxDelayDays > 0 ? `+${overview.maxDelayDays} j` : '—';
   // Tuiles claires, une couleur et une icône par sujet (pas de carré noir : retour du propriétaire, 23/12/2026).
-  const tiles = [
-    { value: overview.lotsRunning, label: overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours', Icon: Hammer, tone: 'bg-[#FFE7D8]', accent: 'text-[#A8410A]' },
-    { value: overview.lotsDone, label: overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé', Icon: CircleCheck, tone: 'bg-[#D8F2E5]', accent: 'text-[#17653F]' },
-    { value: delayLabel, label: 'retard maximal', Icon: CalendarClock, ...(overview.maxDelayDays ? { tone: 'bg-[#FFE1DF]', accent: 'text-[#B3261E]' } : { tone: 'bg-sand', accent: 'text-ink' }) },
-    { value: overview.decisions, label: overview.decisions > 1 ? 'décisions en attente' : 'décision en attente', Icon: Inbox, tone: 'bg-[#DCE9FF]', accent: 'text-[#1D4ED8]' },
+  const tiles: Array<ComponentProps<typeof SummaryTile>> = [
+    { value: String(overview.lotsRunning), label: overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours', icon: <Hammer size={22} />, band: 'orange' },
+    { value: String(overview.lotsDone), label: overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé', icon: <CircleCheck size={22} />, band: 'green' },
+    { value: delayLabel, label: 'retard maximal', icon: <CalendarClock size={22} />, band: overview.maxDelayDays ? 'red' : 'neutral' },
+    { value: String(overview.decisions), label: overview.decisions > 1 ? 'décisions en attente' : 'décision en attente', icon: <Inbox size={22} />, band: 'ink' },
   ];
   const firstId = overview.rows[0]?.projectId;
   const isOpen = (id: string) => openIds ? openIds.has(id) : id === firstId && typeof window !== 'undefined' && window.innerWidth > 700;
@@ -76,13 +77,10 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
   const proofBadge = (label: string | null) => { const text = label ?? 'Non démarré'; return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${proofTone[text]}`}>{text}</span>; };
   const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
   return <div className="space-y-3 lg:space-y-[14px]">
-    <WorkspaceHeader photo="/simulateur/hero.webp" title="Tableau de bord" titleId="dashboard-title" badge={<ProgressRing light percent={overview.percent} />}>{overview.headline}</WorkspaceHeader>
+    <div className="-mb-4 lg:-mb-[26px]"><WorkspaceHeader photo="/simulateur/hero.webp" title="Tableau de bord" titleId="dashboard-title" badge={<ProgressRing light percent={overview.percent} />}>{overview.headline}</WorkspaceHeader></div>
     {failed > 0 && <p role="status" className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">{failed} chantier{failed > 1 ? 's' : ''} sans synthèse pour le moment : {failed > 1 ? 'ils sont exclus' : 'il est exclu'} des totaux.</p>}
-    <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="dashboard-counters">
-      {tiles.map(({ value, label, Icon, tone, accent }) => <div key={label} className={`rounded-2xl px-1.5 py-3 text-center lg:rounded-3xl min-[701px]:flex min-[701px]:items-center min-[701px]:gap-4 min-[701px]:px-5 min-[701px]:py-5 min-[701px]:text-left ${tone}`}>
-        <span aria-hidden="true" className={`mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-xl bg-white min-[701px]:mx-0 min-[701px]:mb-0 min-[701px]:h-12 min-[701px]:w-12 min-[701px]:shrink-0 min-[701px]:rounded-2xl ${accent}`}><Icon size={20} /></span>
-        <div className="min-w-0"><p className={`text-2xl font-extrabold leading-[1.1] tabular-nums lg:text-[38px] ${accent}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-ink/80 min-[701px]:text-[15px]">{label}</p></div>
-      </div>)}
+    <div className={summaryGrid} data-testid="dashboard-counters">
+      {tiles.map(tile => <SummaryTile key={tile.label} {...tile} />)}
     </div>
     <div className="grid gap-3 lg:gap-[14px] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <section aria-labelledby="progress-title" className="lg:col-start-1 lg:row-start-1 rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
