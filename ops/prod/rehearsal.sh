@@ -46,7 +46,9 @@ if [ "$MODE" = system ]; then
   [ "$code_before" = "$(sudo sha256sum /etc/dao-prod/caddy.env /etc/dao-prod/backup.passphrase)" ]
   ETC=/etc/dao-prod; STATE=/var/lib/dao-prod
   dev_ok() { curl -fsSk --resolve dao-dev.test:443:127.0.0.1 https://dao-dev.test/ | grep -q 'instance DEV'; }
-  for _ in 1 2 3 4 5 6; do dev_ok && break; sleep 2; done; dev_ok
+  # Le premier certificat interne peut tarder sur un serveur jetable : une minute au plus, journal affiché en cas d'échec.
+  for _ in $(seq 30); do dev_ok 2>/dev/null && break; sleep 2; done
+  dev_ok || { sudo journalctl -u caddy.service --no-pager -n 40 >&2; false; }
   [ "$(grep -v '^import /etc/caddy/dao-prod.caddy$' /etc/caddy/Caddyfile | sha256sum)" = "$dev_config" ]
   sudo cp -r "$HERE" /var/lib/dao-prod/scripts; sudo cp "$WORK/good.tar.gz" /var/lib/dao-prod/incoming/good.tar.gz
   sudo chown -R dao-prod:dao-prod /var/lib/dao-prod/scripts /var/lib/dao-prod/incoming
@@ -219,6 +221,8 @@ if [ "$MODE" = system ]; then
   code() { "${site[@]}" -o /dev/null -w '%{http_code}' "$@"; }
   [ "$(code https://dao.tn/)" = 503 ]; [ "$(code https://dao.tn/api/public/simulator)" = 503 ]; [ "$(code https://dao.tn/beta/mauvais)" = 404 ]
   [ "$(code -H 'Cookie: dao_beta=mauvais' https://dao.tn/)" = 503 ]; [ "$(code -H "Cookie: dao_beta=x$CODE" https://dao.tn/)" = 503 ]
+  # Après l'arrêt forcé ci-dessus, Caddy ne renvoie vers l'application qu'à son contrôle suivant (toutes les 5 s).
+  for _ in $(seq 15); do [ "$(code https://dao.tn/demo/runtime)" = 200 ] && break; sleep 1; done
   # Le cadre isolé de la démonstration n'envoie pas le cookie : ses fichiers passent, jamais les pages ni l'API.
   "${site[@]}" -D - -o /dev/null https://dao.tn/demo/runtime | grep -qi '^content-type:.*javascript'; [ "$(code https://dao.tn/simulateur/chantier.webp)" = 200 ]
   for path in /demo /demo/runtime/x /simulateur /simulateur/x /app /api/public/simulator; do [ "$(code "https://dao.tn$path")" = 503 ]; done

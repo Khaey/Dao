@@ -84,7 +84,7 @@ test('artisan : lien ouvert sur un autre appareil, puis connexion par mot de pas
   await expect(other.getByText('Votre adresse e-mail est confirmée')).toBeVisible();
   await login(page, email, word);
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByText('Tableau de bord artisan')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mes chantiers clients', level: 2 })).toBeVisible();
   await capture(page, 'artisan-accueil');
 });
 
