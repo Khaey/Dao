@@ -49,37 +49,20 @@ export function HeroStages() {
   );
 }
 
-const types = [['maison', 'Maison'], ['appart', 'Appartement'], ['autre', 'Autre bâtiment']] as const;
-const natures = [['construction', 'Construction'], ['renovation', 'Rénovation']] as const;
-const subjects = { maison: 'd’une maison', appart: 'd’un appartement', autre: 'd’un bâtiment' } as const;
-const items = {
-  construction: ['Études et préparation', 'Structure et enveloppe', 'Réseaux et finitions'],
-  renovation: ['État existant et préparation', 'Travaux à définir', 'Équipements et finitions'],
-} as const;
+const projects = [['construction', 'Construire ma maison'], ['renovation', 'Rénover mon logement'], ['building', 'Construire un bâtiment'], ['other', 'Autre construction']] as const;
 
-export function SimTeaser() {
-  const [type, setType] = useState<(typeof types)[number][0]>('maison');
-  const [nature, setNature] = useState<(typeof natures)[number][0]>('construction');
-  const chip = (on: boolean) => `rounded-lg border px-3.5 py-2.5 text-[13px] font-semibold ${focus} ${on ? 'border-ink bg-ink text-white' : 'border-line bg-transparent text-ink hover:border-ink/40'}`;
+/** Première question du simulateur, posée dès l'accueil. */
+export function StartProject() {
+  const [kind, setKind] = useState<(typeof projects)[number][0]>('construction');
   return (
-    <div className="grid gap-5 rounded-xl border border-line bg-[#fffdf9] p-5 sm:p-8 md:grid-cols-2">
-      <div>
-        <h3 className="text-2xl font-semibold">Commençons simplement.</h3>
-        <p className="mt-3 text-sm text-ink/65">Choisissez le type de projet.</p>
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Type de projet">
-          {types.map(([key, label]) => <button key={key} type="button" aria-pressed={type === key} onClick={() => setType(key)} className={chip(type === key)}>{label}</button>)}
-        </div>
-        <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Nature des travaux">
-          {natures.map(([key, label]) => <button key={key} type="button" aria-pressed={nature === key} onClick={() => setNature(key)} className={chip(nature === key)}>{label}</button>)}
-        </div>
-        <Link href="/simulateur" className={`mt-5 inline-flex items-center justify-center rounded-xl bg-teal px-6 py-3.5 text-sm font-semibold text-white hover:bg-tealdark ${focus}`}>Ouvrir le simulateur <span aria-hidden="true" className="ml-3">→</span></Link>
-        <p className="mt-3 text-xs text-ink/55">Gratuit, sans compte. Vous précisez votre projet dans le simulateur.</p>
+    <div className="mt-5 rounded-tile border border-line bg-deck-card p-4 sm:mt-7 sm:p-5">
+      <p id="titre-projet" className="text-base font-semibold">Que voulez-vous faire ?</p>
+      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-labelledby="titre-projet">
+        {projects.map(([key, label]) => <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)} className={`min-h-11 rounded-control border px-3 py-2 text-left text-[13px] font-semibold leading-tight sm:text-sm ${focus} ${kind === key ? 'border-vif bg-deck-open' : 'border-line hover:border-ink/40'}`}>{label}</button>)}
       </div>
-      <div aria-live="polite" className="flex flex-col justify-center rounded-xl bg-[#edf0e7] p-5">
-        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Aperçu illustratif</p>
-        <h3 className="mt-2.5 text-xl font-semibold">{nature === 'construction' ? 'Construction' : 'Rénovation'} {subjects[type]}</h3>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-7">{items[nature].map(item => <li key={item}>{item}</li>)}</ul>
-        <p className="text-xs leading-5 text-ink/60">Le périmètre se précise dans le simulateur.</p>
+      <div className="mt-3 flex flex-col gap-x-4 gap-y-2 sm:flex-row sm:items-center">
+        <Link href={`/simulateur?projet=${kind}`} className={`inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-control bg-vif px-6 py-3 text-sm font-semibold text-white hover:bg-teal ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-3">→</span></Link>
+        <p className="text-center text-xs text-ink/65 sm:text-left">Prix et durée en 2 minutes, sans compte.</p>
       </div>
     </div>
   );

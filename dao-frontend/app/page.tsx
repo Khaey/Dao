@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import StaffInviteRedirect from '../components/StaffInviteRedirect';
-import { HeroStages, SimTeaser } from '../components/HomeDemos';
+import { HeroStages, StartProject } from '../components/HomeDemos';
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
 const focusDark = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
@@ -12,7 +12,24 @@ const steps = [
   { n: '03', label: 'Suivre', title: 'Gardez la maîtrise.', text: 'Consultez l’avancement, les documents et les constats. Vos décisions restent les vôtres.', image: '/simulateur/maison.webp', alt: 'Intérieur lumineux aménagé' },
 ];
 
-const distancePoints = ['Suivi des intervenants et travaux', 'Photos, documents et preuves', 'Décisions, planning et budget'];
+// Exemple calculé par le simulateur public : villa R+1 de 200 m², gamme Confort, Nabeul.
+const example = [
+  { label: 'Coût indicatif', value: '240 000 – 320 000 TND', tone: 'bg-[#fdeadd]' },
+  { label: 'Durée estimée', value: '8 à 16 mois', tone: 'bg-[#e2f3ea]' },
+  { label: 'Travaux', value: '9 lots', tone: 'bg-[#fdf1d8]' },
+  { label: 'À vérifier', value: '11 points', tone: 'bg-[#e4eef7]' },
+];
+const compare = [
+  ['Un prix global, difficile à vérifier', 'Des offres comparées lot par lot'],
+  ['Des nouvelles par téléphone', 'L’avancement, les photos et les constats au même endroit'],
+  ['Des accords oubliés ou contestés', 'Vos décisions datées et conservées'],
+];
+const questions = [
+  ['Est-ce gratuit ?', 'Le simulateur et la démonstration sont gratuits, sans compte et sans engagement.'],
+  ['Le prix affiché est-il un devis ?', 'Non. C’est une estimation indicative, calculée à partir de repères de prix. Seule l’offre d’un professionnel l’engage.'],
+  ['Puis-je suivre mon chantier depuis l’étranger ?', 'Oui. Vous retrouvez l’avancement, les photos, les documents et le budget dans votre espace, depuis un téléphone ou un ordinateur.'],
+  ['Qui choisit les professionnels ?', 'Vous. D.A.O. présente les offres côte à côte, la décision reste la vôtre, lot par lot.'],
+];
 
 export default function Home() {
   return (
@@ -27,6 +44,7 @@ export default function Home() {
             <a className={`rounded-md hover:text-teal ${focus}`} href="#comment-ca-marche">Comment ça marche</a>
             <a className={`rounded-md hover:text-teal ${focus}`} href="#distance">Suivre à distance</a>
             <a className={`rounded-md hover:text-teal ${focus}`} href="#professionnels">Pour les pros</a>
+            <a className={`rounded-md hover:text-teal ${focus}`} href="#questions">Questions</a>
           </nav>
           <div className="flex items-center gap-4 text-sm font-semibold sm:gap-5">
             <Link className={`rounded-md py-2 hover:text-teal ${focus}`} href="/auth/login">Se connecter</Link>
@@ -42,14 +60,26 @@ export default function Home() {
             <h1 id="titre-hero" className="mt-4 text-[2.15rem] font-bold leading-[1.04] tracking-[-.03em] sm:text-6xl lg:text-[4.4rem]">Votre chantier.<br />Vos décisions.<br /><span className="text-teal">Où que vous soyez.</span></h1>
             <p className="mt-3 text-base leading-6 text-ink/70 sm:hidden">Préparez, comparez, suivez vos travaux.</p>
             <p className="mt-5 hidden max-w-[480px] text-lg leading-7 text-ink/70 sm:block">Préparez vos travaux, comparez les offres et suivez votre chantier à distance. Un seul espace pour vous et vos professionnels.</p>
-            <div className="mt-5 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:items-center">
-              <Link href="/simulateur" className={`inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-xl bg-teal px-6 py-3 text-sm font-semibold text-white hover:bg-tealdark ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-1.5 sm:ml-3">→</span></Link>
-              <Link href="/auth/register" className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-semibold underline decoration-ink/30 underline-offset-4 hover:decoration-ink sm:min-h-12 sm:border sm:border-ink/25 sm:px-6 sm:py-3 sm:no-underline sm:hover:border-ink ${focus}`}>Je suis professionnel</Link>
-            </div>
-            <Link href="/demo" className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-bold text-teal underline underline-offset-4 hover:text-tealdark ${focus}`}>Découvrir la démo <span aria-hidden="true">→</span></Link>
-            <p className="mt-2 hidden items-center gap-2 text-xs text-ink/60 sm:mt-4 sm:flex"><span aria-hidden="true" className="font-bold text-teal">✓</span>Simulation sans compte · Sans engagement</p>
+            <StartProject />
+            <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-semibold">
+              <Link href="/auth/register" className={`inline-flex min-h-11 items-center underline decoration-ink/30 underline-offset-4 hover:decoration-ink ${focus}`}>Je suis professionnel</Link>
+              <Link href="/demo" className={`inline-flex min-h-11 items-center gap-2 text-teal underline underline-offset-4 hover:text-tealdark ${focus}`}>Découvrir la démo <span aria-hidden="true">→</span></Link>
+            </p>
           </div>
           <div className="order-first lg:order-last"><HeroStages /></div>
+        </section>
+
+        <section aria-labelledby="titre-exemple" className="mt-8 rounded-tile border border-line bg-deck-card p-5 md:mt-14 md:p-8">
+          <div className="flex flex-col justify-between gap-2 md:flex-row md:items-end">
+            <div>
+              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Exemple de résultat</p>
+              <h2 id="titre-exemple" className="mt-2 text-2xl font-bold tracking-tight md:text-3xl">Villa R+1 de 200 m², à Nabeul</h2>
+            </div>
+            <p className="text-sm text-ink/65">Estimation indicative, non contractuelle.</p>
+          </div>
+          <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {example.map(item => <div key={item.label} className={`rounded-xl p-4 ${item.tone}`}><dt className="text-xs font-semibold text-ink/70">{item.label}</dt><dd className="mt-1.5 text-lg font-bold leading-tight md:text-xl">{item.value}</dd></div>)}
+          </dl>
         </section>
 
         <section id="comment-ca-marche" aria-labelledby="titre-parcours" className="scroll-mt-24 py-10 md:py-20">
@@ -75,27 +105,27 @@ export default function Home() {
           </ol>
         </section>
 
-        <section id="distance" aria-labelledby="titre-distance" className="grid scroll-mt-24 items-center gap-6 rounded-tile bg-ink p-5 text-[#fffdf9] sm:p-8 md:grid-cols-2 md:gap-12 md:p-10">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/simulateur/terrasse.webp" alt="Villa avec terrasse et piscine, illustration" loading="lazy" className="h-56 w-full rounded-xl object-cover md:order-2 md:h-[365px]" />
+        <section id="distance" aria-labelledby="titre-distance" className="grid scroll-mt-24 items-center gap-6 rounded-tile bg-deck-closed p-5 sm:p-8 md:gap-10 md:p-10 lg:grid-cols-[.8fr_1.2fr]">
           <div>
-            <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Près de votre chantier, même de loin</p>
-            <h2 id="titre-distance" className="mt-3 text-3xl font-bold leading-tight tracking-tight md:text-5xl">La distance ne doit pas vous faire perdre le fil.</h2>
-            <p className="mt-4 hidden leading-7 text-[#d0d9ce] sm:block">Depuis la Tunisie ou l’étranger, retrouvez les informations utiles dans le dossier du chantier.</p>
-            <ul className="my-6 space-y-3 text-sm">{distancePoints.map(point => <li key={point} className="flex items-center gap-2.5"><span aria-hidden="true" className="font-bold text-[#ffb27b]">✓</span>{point}</li>)}</ul>
-            <Link href="/auth/login" className={`inline-flex min-h-12 items-center justify-center rounded-xl bg-[#fffdf9] px-6 py-3 text-sm font-semibold text-ink hover:bg-sand ${focusDark}`}>Accéder à mon espace <span aria-hidden="true" className="ml-3">→</span></Link>
+            <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Près de votre chantier, même de loin</p>
+            <h2 id="titre-distance" className="mt-3 text-3xl font-bold leading-tight tracking-tight md:text-[2.6rem]">Voyez où en est votre chantier, lot par lot.</h2>
+            <p className="mt-4 hidden leading-7 text-ink/70 sm:block">Avancement, preuves, retards et budget : depuis la Tunisie ou l’étranger, vous gardez la vue d’ensemble.</p>
+            <Link href="/demo" className={`mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-teal underline underline-offset-4 hover:text-tealdark ${focus}`}>Découvrir la démo <span aria-hidden="true">→</span></Link>
           </div>
+          <figure>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/accueil/suivi.webp" width={1500} height={690} alt="Écran de suivi d’un chantier dans D.A.O. : avancement par lot, preuves, retards et budget" loading="lazy" className="h-52 w-full rounded-xl border border-line object-cover object-left-top shadow-[0_14px_40px_rgba(21,43,41,.14)] sm:h-auto" />
+            <figcaption className="mt-2 text-xs text-ink/60">Écran réel de D.A.O., données fictives.</figcaption>
+          </figure>
         </section>
 
-        <section id="simulation" aria-labelledby="titre-simulation" className="scroll-mt-24 py-14 md:py-20">
-          <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Essayez avant de vous inscrire</p>
-              <h2 id="titre-simulation" className="mt-3 text-4xl font-bold leading-tight tracking-tight md:text-5xl">Quel est votre projet ?</h2>
-            </div>
-            <p className="hidden max-w-sm text-[15px] leading-7 text-ink/65 md:block">Un premier aperçu de votre périmètre, avant de préciser les ouvrages et quantités.</p>
+        <section aria-labelledby="titre-comparer" className="py-10 md:py-20">
+          <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Ce qui change</p>
+          <h2 id="titre-comparer" className="mb-6 mt-3 text-4xl font-bold leading-tight tracking-tight md:text-5xl">Un chantier plus clair.</h2>
+          <div className="overflow-hidden rounded-tile border border-line bg-deck-card">
+            <div aria-hidden="true" className="grid grid-cols-2 border-b border-line text-sm font-bold"><p className="p-4 text-ink/60 md:px-7">Sans D.A.O.</p><p className="bg-deck-open p-4 md:px-7">Avec D.A.O.</p></div>
+            <ul>{compare.map(([without, withDao]) => <li key={without} className="grid grid-cols-2 border-b border-line text-sm last:border-0 md:text-base"><p className="p-4 text-ink/65 md:px-7"><span className="sr-only">Sans D.A.O. : </span>{without}</p><p className="flex gap-2.5 bg-deck-open/50 p-4 font-semibold md:px-7"><span aria-hidden="true" className="font-bold text-[#1f8a5b]">✓</span><span><span className="sr-only">Avec D.A.O. : </span>{withDao}</span></p></li>)}</ul>
           </div>
-          <SimTeaser />
         </section>
 
         <section id="professionnels" aria-labelledby="titre-roles" className="scroll-mt-24 pb-14 md:pb-16">
@@ -120,9 +150,16 @@ export default function Home() {
           </div>
         </section>
 
+        <section id="questions" aria-labelledby="titre-questions" className="grid scroll-mt-24 gap-6 pb-14 md:pb-16 lg:grid-cols-[.8fr_1.2fr] lg:gap-12">
+          <h2 id="titre-questions" className="text-4xl font-bold leading-tight tracking-tight md:text-5xl">Vos questions.</h2>
+          <div className="divide-y divide-line border-y border-line">
+            {questions.map(([question, answer], index) => <details key={question} open={index === 0} className="group py-4"><summary className={`flex cursor-pointer list-none items-center justify-between gap-4 rounded-md text-base font-semibold [&::-webkit-details-marker]:hidden ${focus}`}>{question}<span aria-hidden="true" className="text-xl text-teal group-open:rotate-45">+</span></summary><p className="mt-2 max-w-xl text-[15px] leading-7 text-ink/70">{answer}</p></details>)}
+          </div>
+        </section>
+
         <section aria-labelledby="titre-final" className="flex flex-col items-start justify-between gap-6 border-t border-line py-12 md:flex-row md:items-center">
           <h2 id="titre-final" className="max-w-xl text-3xl font-bold leading-tight tracking-tight md:text-5xl">Construisez avec plus de clarté.</h2>
-          <Link href="/auth/register" className={`inline-flex min-h-12 items-center justify-center rounded-xl bg-teal px-6 py-3 text-sm font-semibold text-white hover:bg-tealdark ${focus}`}>Commencer mon projet <span aria-hidden="true" className="ml-3">→</span></Link>
+          <Link href="/simulateur" className={`inline-flex min-h-12 items-center justify-center rounded-control bg-vif px-6 py-3 text-sm font-semibold text-white hover:bg-teal ${focus}`}>Simuler mon projet <span aria-hidden="true" className="ml-3">→</span></Link>
         </section>
       </main>
 

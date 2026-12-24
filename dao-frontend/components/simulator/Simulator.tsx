@@ -111,6 +111,8 @@ const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'building' ? ['t
   : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as SizeKey] : [])
   : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
   : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as SizeKey] : [])] : (a.rooms ?? []) as SizeKey[];
+/** Ouverture limitée de dao.tn : témoin posé par le serveur web, qui refuse lui-même tout envoi. */
+const isLimited = () => document.cookie.split('; ').includes('dao_vitrine=1');
 const flowFirst = (kind: string): StepId => kind === 'construction' ? 'model' : kind === 'renovation' ? 'dwelling' : kind === 'building' ? 'use' : 'other';
 const kt = (millimes: number) => tnd(millimes).replace(' TND', '');
 
@@ -133,12 +135,24 @@ export default function Simulator() {
   const [formError, setFormError] = useState('');
   const [sent, setSent] = useState<{ reference: string; email: string } | null>(null);
   const [analyseStep, setAnalyseStep] = useState(0);
+  const [limited, setLimited] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    setLimited(isLimited());
+    // Projet choisi sur l'accueil : la première question est déjà répondue.
+    const kind = new URLSearchParams(window.location.search).get('projet');
+    if (kind && OPTIONS.kind.opts.some(option => option.v === kind)) {
+      window.history.replaceState(window.history.state, '', '/simulateur');
+      const fresh = { kind: kind as Answers['kind'], tier: 'confort' as const, sizes: {}, wishes: [], rooms: [] };
+      const first = flow(fresh)[1] ?? flowFirst(kind);
+      try { sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ answers: fresh, screen: first })); } catch { /* stockage indisponible */ }
+      setAnswers(fresh); setHistory(['kind']); setScreen(first);
+      return;
+    }
     try {
       const saved = JSON.parse(sessionStorage.getItem('dao-simulateur-session') ?? 'null');
-      if (saved?.answers?.kind) { setAnswers(saved.answers); setScreen(saved.screen === 'sent' || saved.screen === 'analyse' ? 'report' : saved.screen ?? 'kind'); }
+      if (saved?.answers?.kind) { setAnswers(saved.answers); setScreen(saved.screen === 'sent' || saved.screen === 'analyse' || (saved.screen === 'contact' && isLimited()) ? 'report' : saved.screen ?? 'kind'); }
     } catch { /* session vide */ }
   }, []);
   useEffect(() => {
@@ -376,7 +390,7 @@ export default function Simulator() {
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
             {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
-          <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>
+          {limited ? <p className="shrink-0 rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : report.cost.guide ? 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
@@ -434,12 +448,12 @@ export default function Simulator() {
         <h2 className="text-xl font-bold">Votre rapport complet</h2>
         <p className="mt-1 text-sm text-ink/65">Un PDF à garder et à montrer aux professionnels.</p>
         <ul className="mt-4 space-y-2 text-sm">{['Coût par poste et ses sources', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
-        <button onClick={() => go('contact')} className={`mt-5 w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir mon rapport PDF</button>
-        <p className="mt-2 text-center text-xs text-ink/60">Gratuit, par e-mail</p>
+        {limited ? <p className="mt-5 w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`mt-5 w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir mon rapport PDF</button>}
+        {limited ? null : <p className="mt-2 text-center text-xs text-ink/60">Gratuit, par e-mail</p>}
         <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
       </aside>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 backdrop-blur lg:hidden"><button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button></div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button>}</div>
   </div>;
 }
 
