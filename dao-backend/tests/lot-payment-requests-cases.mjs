@@ -129,6 +129,20 @@ export async function lotPaymentRequestsCases(db, test, { U, as }) {
       for (const [role, who] of [['client', U.clientA], ['contractor', U.proA]]) await db.query('insert into public.precontract_agreement_acceptances(agreement_id,agreement_version_id,party_role,accepted_by) values($1,$2,$3,$4)', [agreement, version, role, who]);
       await db.query(`insert into public.precontract_installment_events(agreement_id,agreement_version_id,installment_no,event_type,actor_id,actor_role) values($1,$2,1,'authorized',$3,'client')`, [agreement, version, U.clientA]);
       await db.exec('set local session_replication_role = origin');
+      // Conditions, échéance et situation : seule l'autre partie est prévenue, une fois, et elle seule voit l'avis.
+      const event = (table, columns, values) => db.query(`insert into public.${table}(${columns}) values(${values.map((_, i) => '$' + (i + 1))}) returning id`, values);
+      const agreed = (type, who, role) => event('precontract_agreement_events', 'agreement_id,agreement_version_id,actor_id,actor_role,event_type,reason', [agreement, version, who, role, type, type === 'rejected' ? 'Motif' : null]);
+      await db.query('update public.precontract_agreements set current_version_id=$2 where id=$1', [agreement, version]);
+      await agreed('proposed', U.clientA, 'client'); await agreed('accepted', U.proA, 'contractor'); await agreed('agreed', U.proA, 'contractor');
+      for (const [type, who, role] of [['declared', U.proA, 'contractor'], ['verified', U.clientA, 'client'], ['authorized', U.clientA, 'client']])
+        await event('precontract_installment_events', 'agreement_id,agreement_version_id,installment_no,event_type,actor_id,actor_role', [agreement, version, 1, type, who, role]);
+      const path = (await db.query(`select kind, user_id, id from public.notifications where payload->>'project_id'=$1 and kind ~ '^(agreement|installment)_' and created_at >= now() order by kind`, [award.project_id])).rows;
+      eq(path.map(n => n.kind).join(), 'agreement_answered,agreement_to_answer,installment_answered,installment_to_check');
+      for (const n of path) {
+        const owner = ['agreement_answered', 'installment_to_check'].includes(n.kind) ? 'clientA' : 'proA';
+        eq(n.user_id, U[owner], n.kind + ' ');
+        eq(await as(owner, async () => (await one('select public.my_notifications_s2(50,null,null,false,false)')).rows.some(r => r.id === n.id)), true, n.kind + ' visible ');
+      }
       const input = { ...base, installmentNo: 1, amountMillimes: '500' };
       // Un refus annule la transaction : chaque essai refusé est isolé par un point de reprise.
       const refused = (change, code, hint) => as('proA', async () => {

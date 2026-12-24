@@ -55,6 +55,9 @@ ni le versé ni le solde.
   réserve ouverte. C'est un repère : il ne bloque rien et ne vaut pas réception juridique.
 - Le Client est notifié de la demande, l'Artisan d'un refus.
 
+Les étapes qui mènent au paiement préviennent l'autre partie : conditions proposées, acceptées ou refusées ; échéance
+déclarée, autorisée ou contestée ; situation de travaux soumise, validée, à corriger ou contestée.
+
 Actions `request`, `request_withdraw`, `request_refuse` de `POST /api/projects/payments` (RPC
 `lot_payment_request_command_v1`) ; `declare` accepte `requestId`.
 
