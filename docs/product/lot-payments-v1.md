@@ -51,6 +51,8 @@ ni le versé ni le solde.
 - Le RIB (20 chiffres, clé vérifiée) est lisible par les deux parties tant que la demande est en cours ; ensuite, seuls
   les 4 derniers chiffres restent affichés. Un Gestionnaire ne voit aucun compte.
 - Un RIB différent de celui de la demande précédente est signalé au Client avant son virement.
+- « Lot validé » ou « Lot pas encore validé » s'affiche avec la demande : dernier contrôle technique terminé et aucune
+  réserve ouverte. C'est un repère : il ne bloque rien et ne vaut pas réception juridique.
 - Le Client est notifié de la demande, l'Artisan d'un refus.
 
 Actions `request`, `request_withdraw`, `request_refuse` de `POST /api/projects/payments` (RPC

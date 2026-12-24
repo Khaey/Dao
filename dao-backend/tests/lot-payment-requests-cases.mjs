@@ -57,6 +57,30 @@ export async function lotPaymentRequestsCases(db, test, { U, as }) {
     await as('clientB', () => rejects(() => ask('request_refuse', { requestId: request.id, reason: 'Autre client' }), '42501'));
   });
 
+  await test('payment requests: the lot validation shown to the Client follows the checks and reserves', async () => {
+    const shown = async () => { const v = (await read('clientA')).validation; return `${v.validated}/${v.openReserves}`; };
+    await db.exec('begin');
+    try {
+      await db.exec('set local session_replication_role = replica');
+      await db.query('delete from public.site_technical_reserves where award_item_id=$1', [award.id]);
+      await db.query('delete from public.site_technical_inspections where award_item_id=$1', [award.id]);
+      eq(await shown(), 'false/0');
+      const lot = (await db.query('select request_id, contractor_id from public.award_items where id=$1', [award.id])).rows[0];
+      const inspect = (status, at) => db.query(`insert into public.site_technical_inspections(project_id,award_item_id,request_id,requested_by,status,idempotency_key,command_payload,created_at)
+        values($1,$2,$3,$4,$5,$6,'{}',$7)`, [award.project_id, award.id, lot.request_id, U.clientA, status, key(), at]);
+      await inspect('technical_check_complete', '2026-01-01');
+      eq(await shown(), 'true/0');
+      await db.query(`insert into public.site_technical_reserves(project_id,award_item_id,request_id,created_by,responsible_contractor_id,title,description,category,severity,status,idempotency_key,command_payload)
+        values($1,$2,$3,$4,$5,'Joint','Joint à reprendre','workmanship','minor','open',$6,'{}')`, [award.project_id, award.id, lot.request_id, U.clientA, lot.contractor_id, key()]);
+      eq(await shown(), 'false/1');
+      await db.query(`update public.site_technical_reserves set status='resolved_confirmed' where award_item_id=$1`, [award.id]);
+      await inspect('withdrawn', '2026-01-03');
+      eq(await shown(), 'true/0');
+      await inspect('requested', '2026-01-04');
+      eq(await shown(), 'false/0');
+    } finally { await db.exec('rollback'); await db.exec('reset role'); }
+  });
+
   await test('payment requests: partial then full transfer settles it, and a cancelled transfer reopens it', async () => {
     const declare = amountMillimes => as('clientA', () => pay('declare', { ...transfer, amountMillimes, requestId: request.id }));
     const first = await declare('400');

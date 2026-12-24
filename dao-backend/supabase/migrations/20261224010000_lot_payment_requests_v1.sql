@@ -98,6 +98,16 @@ language sql stable security definer set search_path='' as $$
         where q.award_item_id = p_award_item_id and dao_private.lot_payment_request_state(q.id) in ('open','partial','paying')), 0))::bigint;
 $$;
 
+-- Repère pour le Client, sans effet sur le paiement : dernier contrôle technique terminé par le Client et aucune réserve ouverte.
+create function dao_private.lot_validation_json(p_award_item_id uuid) returns jsonb
+language sql stable security definer set search_path='' as $$
+  select jsonb_build_object('validated', coalesce(i.status = 'technical_check_complete', false) and r.n = 0, 'openReserves', r.n)
+  from (select count(*)::int n from public.site_technical_reserves x
+      where x.award_item_id = p_award_item_id and x.status not in ('resolved_confirmed','withdrawn')) r
+    left join lateral (select x.status from public.site_technical_inspections x
+      where x.award_item_id = p_award_item_id and x.status <> 'withdrawn' order by x.created_at desc, x.id desc limit 1) i on true;
+$$;
+
 create function dao_private.lot_payment_requests_json(p_award_item_id uuid, p_party text, p_open boolean) returns jsonb
 language sql stable security definer set search_path='' as $$
   with rows as (
@@ -173,6 +183,7 @@ begin
       'canStateHistory', v_open and i.party is not null and h.h->>'state' = 'unknown',
       'canAnswerHistory', v_open and i.party is not null and h.h->>'state' = 'stated' and h.h->>'role' <> i.party,
       'installments', case when i.party is not null then dao_private.lot_payment_installments(i.award_id) end,
+      'validation', dao_private.lot_validation_json(i.id),
       'requests', dao_private.lot_payment_requests_json(i.id, i.party, v_open and i.active),
       'canRequest', v_open and i.active and i.party is not distinct from 'contractor',
       'requestableMillimes', case when i.party is not distinct from 'contractor' then greatest(dao_private.lot_payment_requestable(i.id), 0)::text end,
@@ -473,7 +484,7 @@ begin
   return dao_private.lot_payments_snapshot_v1(v_item.project_id) || jsonb_build_object('replayed', false);
 end; $$;
 
-revoke all on function dao_private.valid_tunisian_rib(text), dao_private.lot_payment_request_state(uuid), dao_private.lot_payment_requestable(uuid),
+revoke all on function dao_private.valid_tunisian_rib(text), dao_private.lot_payment_request_state(uuid), dao_private.lot_payment_requestable(uuid), dao_private.lot_validation_json(uuid),
   dao_private.lot_payment_requests_json(uuid, text, boolean), dao_private.lot_payment_request_command_v1(text, jsonb, text) from public, anon, authenticated;
 grant execute on function dao_private.valid_tunisian_rib(text) to service_role;
 grant execute on function dao_private.lot_payment_request_command_v1(text, jsonb, text) to authenticated, service_role;

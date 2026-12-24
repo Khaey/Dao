@@ -27,7 +27,7 @@ export default function PaymentRequests({ lot, busy, run, onPay }: { lot: Paymen
     </div>
     {asking && canAsk && <RequestForm lot={lot} busy={busy} onCancel={() => setAsking(false)}
       onSubmit={async body => { if (await run(body, 'Demande envoyée au Client. Vous serez prévenu quand il aura déclaré son virement.')) setAsking(false); }} />}
-    {requests.filter(running).map(request => <RequestCard key={request.id} request={request} viewer={lot.viewerRole} busy={busy} run={run} onPay={onPay} />)}
+    {requests.filter(running).map(request => <RequestCard key={request.id} request={request} validation={lot.validation} viewer={lot.viewerRole} busy={busy} run={run} onPay={onPay} />)}
     {closed.length > 0 && <details className="text-sm"><summary className="inline-flex min-h-10 cursor-pointer items-center font-semibold text-teal">Demandes terminées ({closed.length})</summary>
       <ul className="divide-y divide-deck-line">{closed.map(r => { const end = r.history.find(e => e.event !== 'requested');
         return <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"><span className="min-w-0 text-ink"><strong>{r.label}</strong> <span className="text-ink/65">· {day(r.requestedAt)} · {r.reference}</span>{end?.reason && <span className="block break-words text-ink/70">Motif : {end.reason}</span>}</span>
@@ -45,7 +45,7 @@ function CopyLine({ name, value, copy }: { name: string; value: string; copy: st
     <button type="button" onClick={() => void run()} aria-label={`Copier : ${name}`} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-sm font-semibold text-teal hover:underline">{state === 'done' ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}<span aria-live="polite">{state === 'done' ? 'Copié' : state === 'failed' ? 'Copie impossible' : 'Copier'}</span></button></div>;
 }
 
-function RequestCard({ request, viewer, busy, run, onPay }: { request: PaymentRequest; viewer: PaymentLot['viewerRole']; busy: boolean; run: Run; onPay: (request: PaymentRequest) => void }) {
+function RequestCard({ request, validation, viewer, busy, run, onPay }: { request: PaymentRequest; validation: PaymentLot['validation']; viewer: PaymentLot['viewerRole']; busy: boolean; run: Run; onPay: (request: PaymentRequest) => void }) {
   const [asking, setAsking] = useState<'request_refuse' | 'request_withdraw' | null>(null);
   const status = requestState[request.state];
   const partial = request.state === 'partial';
@@ -54,6 +54,9 @@ function RequestCard({ request, viewer, busy, run, onPay }: { request: PaymentRe
       <p className="break-words text-sm text-ink/75">{request.label}{request.installmentNo ? ` · échéance ${request.installmentNo}` : ''} · demandé le {day(request.requestedAt)}</p>
       {partial && <p className="text-sm text-ink/75">Reste à payer sur {formatMillimes(request.amountMillimes)}.</p>}</div>
       <StatusBadge vivid tone={status.tone}>{viewer === 'contractor' && request.state === 'open' ? 'Envoyée au Client' : status.label}</StatusBadge></div>
+    {validation && request.state !== 'paying' && <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink/75" data-testid="lot-validation">
+      <StatusBadge tone={validation.validated ? 'success' : 'waiting'}>{validation.validated ? 'Lot validé' : 'Lot pas encore validé'}</StatusBadge>
+      {validation.validated ? 'Contrôle terminé, aucune réserve ouverte.' : validation.openReserves > 0 ? `${validation.openReserves} réserve${validation.openReserves > 1 ? 's' : ''} ouverte${validation.openReserves > 1 ? 's' : ''}.` : request.kind === 'advance' ? 'Normal pour une avance.' : 'Contrôle du lot non terminé.'}</p>}
     {request.canPay && request.accountChanged && <p role="alert" className="flex items-start gap-2 rounded-field border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"><AlertTriangle size={17} aria-hidden="true" className="mt-0.5 flex-none" /><span>Ce RIB est différent de la demande précédente. Appelez l’Artisan pour le vérifier avant de virer.</span></p>}
     {request.account?.rib && viewer === 'client' && request.state !== 'paying' && <dl className="divide-y divide-deck-line border-y border-deck-line text-sm">
       <CopyLine name="Titulaire du compte" value={request.account.holder} copy={request.account.holder} />

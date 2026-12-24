@@ -33,6 +33,8 @@ export type PaymentRequest = {
 export type PaymentLot = {
   awardItemId: string; awardId: string; requestId: string; title: string | null; contractorName: string; active: boolean; viewerRole: PaymentRole | 'observer';
   summary: MoneySummary; canDeclare: boolean; canStateHistory: boolean; canAnswerHistory: boolean; installments: Installment[] | null; payments: LotPayment[];
+  /** Dernier contrôle technique terminé et aucune réserve ouverte : un repère, sans effet sur le paiement. */
+  validation?: { validated: boolean; openReserves: number };
   requests?: PaymentRequest[]; canRequest?: boolean; requestableMillimes?: string | null; lastAccount?: { holder: string; rib: string } | null;
 };
 export type PaymentsSnapshot = { projectId: string; declarativeOnly: true; moneyMoved: false; debtCreated: false; lots: PaymentLot[]; paymentId?: string; replayed?: boolean };
