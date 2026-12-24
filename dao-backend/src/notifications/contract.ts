@@ -4,7 +4,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'engineering_study_submitted' | 'engineering_study_correction_requested'
   | 'engineering_question_received' | 'engineering_question_answered'
   | 'engineering_inspection_scheduled' | 'engineering_report_available' | 'decision_expected'
-  | 'payment_to_answer' | 'payment_answered';
+  | 'payment_to_answer' | 'payment_answered' | 'payment_request_received' | 'payment_request_refused';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
 export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
@@ -25,6 +25,7 @@ const titles: Record<NotificationKind, string> = {
   engineering_question_answered: 'Réponse technique disponible', engineering_inspection_scheduled: 'Visite technique programmée',
   engineering_report_available: 'Rapport technique disponible', decision_expected: 'Décision attendue',
   payment_to_answer: 'Versement : votre réponse est attendue', payment_answered: 'Versement : réponse reçue',
+  payment_request_received: 'Demande de paiement reçue', payment_request_refused: 'Demande de paiement refusée',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -67,7 +68,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
   if (kind === 'bid_result') return '/app/artisan/offers';
-  if (kind === 'payment_to_answer' || kind === 'payment_answered') return `/app/native-execution/${targetId}?section=versements`;
+  if (kind.startsWith('payment_')) return `/app/native-execution/${targetId}?section=versements`;
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);
     if (kind === 'decision_expected') return workspace === 'contractor'
