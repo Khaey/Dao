@@ -221,6 +221,8 @@ if [ "$MODE" = system ]; then
   code() { "${site[@]}" -o /dev/null -w '%{http_code}' "$@"; }
   [ "$(code https://dao.tn/)" = 503 ]; [ "$(code https://dao.tn/api/public/simulator)" = 503 ]; [ "$(code https://dao.tn/beta/mauvais)" = 404 ]
   [ "$(code -H 'Cookie: dao_beta=mauvais' https://dao.tn/)" = 503 ]; [ "$(code -H "Cookie: dao_beta=x$CODE" https://dao.tn/)" = 503 ]
+  # Après l'arrêt forcé ci-dessus, Caddy ne renvoie vers l'application qu'à son contrôle suivant (toutes les 5 s).
+  for _ in $(seq 15); do [ "$(code https://dao.tn/demo/runtime)" = 200 ] && break; sleep 1; done
   # Le cadre isolé de la démonstration n'envoie pas le cookie : ses fichiers passent, jamais les pages ni l'API.
   "${site[@]}" -D - -o /dev/null https://dao.tn/demo/runtime | grep -qi '^content-type:.*javascript'; [ "$(code https://dao.tn/simulateur/chantier.webp)" = 200 ]
   for path in /demo /demo/runtime/x /simulateur /simulateur/x /app /api/public/simulator; do [ "$(code "https://dao.tn$path")" = 503 ]; done
