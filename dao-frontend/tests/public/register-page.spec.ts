@@ -24,3 +24,17 @@ test('inscription : mobile sans défilement horizontal', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+// 1520×737 : écran 1920×1080 avec l'échelle Windows à 125 % ; 1366×650 : petit portable.
+for (const viewport of [{ width: 1520, height: 737 }, { width: 1366, height: 650 }]) {
+  test(`inscription : tient sur un écran PC ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/auth/register');
+    for (const type of [/^Client/, /Artisan \/ Entreprise/]) {
+      await page.getByRole('radio', { name: type }).check();
+      await expect(page.getByRole('link', { name: 'Se connecter' })).toBeInViewport({ ratio: 1 });
+      const overflow = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
+}
