@@ -19,13 +19,13 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('168 Git migrations map to audited 186 DEV rows; historical blobs pinned',()=>{
+test('170 Git migrations map to audited 190 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,168);
-  assert.equal(result.devCount,186);
+  assert.equal(result.gitCount,170);
+  assert.equal(result.devCount,190);
   assert.equal(manifest.ledgerOnly.length,3);
-  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,8);
+  assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,10);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
   const b=manifest.entries.find(e=>e.file.startsWith('20261213030000_'));
   assert.equal(a.dev[0].version,'20261213025923');
