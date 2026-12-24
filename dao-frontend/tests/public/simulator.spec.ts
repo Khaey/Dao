@@ -95,6 +95,38 @@ test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail
   expect(pending.answers.kind).toBe('construction');
 });
 
+test('accueil : le projet choisi répond à la première question du simulateur', async ({ page }) => {
+  await mockApi(page, []);
+  await page.goto('/');
+  const choices = page.getByRole('group', { name: 'Que voulez-vous faire ?' });
+  await choices.getByRole('button', { name: 'Rénover mon logement' }).click();
+  await expect(choices.getByRole('button', { name: 'Rénover mon logement' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Simuler mon projet', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/simulateur$/);
+  await expect(page.getByRole('button', { name: /Un appartement/ })).toBeVisible();
+  await page.getByRole('button', { name: '← Retour' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Que voulez-vous faire ?' })).toBeVisible();
+});
+
+test('simulateur : ouverture limitée, le prix s’affiche sans demander de coordonnées', async ({ page, context, baseURL }) => {
+  const posts: any[] = [];
+  await mockApi(page, posts);
+  await context.addCookies([{ name: 'dao_vitrine', value: '1', url: baseURL! }]);
+  await page.goto('/simulateur?projet=construction');
+  await page.getByRole('button', { name: /Villa avec étage/ }).click();
+  await page.getByRole('button', { name: /J’ai le terrain/ }).click();
+  await page.getByRole('button', { name: '200 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
+  await expect(page.getByRole('tabpanel').getByText('108 000 – 135 000')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Rapport PDF : bientôt disponible').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /PDF/ })).toHaveCount(0);
+  expect(posts).toHaveLength(0);
+});
+
 test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }) => {
   await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } }));
   await page.goto('/simulateur');

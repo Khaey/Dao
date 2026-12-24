@@ -67,7 +67,7 @@ Chaque étape marquée **[Ahmed]** lui est réservée. Rien n'est public avant l
 4. **[Ahmed]** GitHub : environnement `production` avec son approbation ; secrets `PROD_SSH_KEY` et `PROD_SSH_HOST_FINGERPRINT` affichés à l'étape 3 ; variable de dépôt `DAO_PROD_ENABLED=true`. Pour la supervision : secret `DAO_PROD_BETA_CODE`.
 5. **[Ahmed]** « DAO promotion vers dao.tn » en `plan`, puis `deploy`.
 6. **[Ahmed]** DNS (§ 6), puis `bash /root/dao-install/ops/prod/acces.sh certificat`. Page d'attente avec compte à rebours : `ops/prod/attente/` ; après une modification, `git -C /root/dao-install pull` puis `acces.sh page`. À zéro, rien ne s'ouvre seul. Le site affiche « Bientôt en ligne » ; seul le lien d'essai l'ouvre.
-7. **[Ahmed]** Compléter `lib/legal.ts` et les démarches du § 4 **avant d'inviter toute autre personne**. Ouverture : `acces.sh public`, refusée tant que les pages légales sont incomplètes.
+7. **[Ahmed]** Compléter `lib/legal.ts` et les démarches du § 4 **avant d'inviter toute autre personne**. Ouverture : `acces.sh public`, refusée tant que les pages légales sont incomplètes. **Ouverture limitée** : `acces.sh vitrine` montre l'accueil, le simulateur, la démonstration et les pages légales en lecture seule ; comptes, envois et application répondent « bientôt », et le lien d'invitation garde l'accès complet. Refusée sans éditeur dans les mentions légales. À lancer par Ahmed seulement, après `acces.sh page`.
 
 Limite connue du serveur partagé : pendant une migration ou une sauvegarde, l'adresse de la base figure dans la liste des processus, lisible par les autres comptes du VPS, dont celui de DEV. Un serveur dédié la supprime.
 

@@ -62,9 +62,11 @@ pass
 step='ouverture refusée sans pages légales ni DNS'
 refused 'pages légales incomplètes' sudo bash "$HERE/acces.sh" public
 refused 'pas ce serveur\|ne répond pas' sudo bash "$HERE/acces.sh" certificat
+refused 'mentions légales incomplètes' sudo bash "$HERE/acces.sh" vitrine
 sudo mkdir -p /opt/dao-prod/current/dao-frontend/.next/server/app
 echo '<main data-legal="complet">' | sudo tee /opt/dao-prod/current/dao-frontend/.next/server/app/mentions-legales.html >/dev/null
 sudo bash "$HERE/acces.sh" page
+sudo bash "$HERE/acces.sh" vitrine; sudo grep -qx 'DAO_ACCESS=vitrine' /etc/dao-prod/caddy.env
 sudo bash "$HERE/acces.sh" public; sudo grep -qx 'DAO_ACCESS=public' /etc/dao-prod/caddy.env
 sudo bash "$HERE/acces.sh" beta; sleep 2
 [ "$(curl -sk --resolve dao.tn:443:127.0.0.1 -o /dev/null -w '%{http_code}' https://dao.tn/)" = 503 ]

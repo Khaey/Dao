@@ -7,7 +7,7 @@ test('accueil : simulateur pour les clients et inscription existante pour les pr
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const project = page.getByRole('link', { name: 'Simuler mon projet', exact: true }).first();
   const professional = page.getByRole('link', { name: 'Je suis professionnel', exact: true });
-  await expect(project).toHaveAttribute('href', '/simulateur');
+  await expect(project).toHaveAttribute('href', '/simulateur?projet=construction');
   await expect(professional).toHaveAttribute('href', '/auth/register');
   // Pas de présélection de rôle : le choix reste dans le formulaire d’inscription.
   expect(await project.getAttribute('href')).not.toContain('role');

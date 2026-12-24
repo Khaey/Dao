@@ -62,7 +62,7 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
 
 test('Client · synthèse, budget, planning et preuves du dossier',async({page},info)=>{
   await page.goto('/');
-  await page.getByRole('link',{name:'Découvrir la démo'}).click();
+  await page.getByRole('link',{name:'Découvrir la démo'}).first().click();
   const capture=monitor(page,info);
   const app=await enter(page,'Client');
   await expect(app.getByTestId('dashboard-counters')).toBeVisible();

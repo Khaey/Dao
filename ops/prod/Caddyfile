@@ -1,6 +1,7 @@
 # D.A.O. PROD (#848 T2). Installé en /etc/caddy/dao-prod.caddy et importé par /etc/caddy/Caddyfile.
 # Variables de Caddy (/etc/dao-prod/caddy.env, root 0600) :
-#   DAO_ACCESS     beta (défaut) : page d'attente sans le cookie d'invitation ; public : site ouvert
+#   DAO_ACCESS     beta (défaut) : page d'attente sans le cookie d'invitation ; public : site ouvert ;
+#                  vitrine : accueil, simulateur, démonstration et pages légales en lecture seule, le reste « bientôt »
 #   DAO_BETA_CODE  code long et aléatoire du lien d'invitation https://dao.tn/beta/<code>
 (dao_prod_headers) {
 	header {
@@ -39,6 +40,7 @@
 	}
 	handle @join {
 		header Set-Cookie "dao_beta={$DAO_BETA_CODE:fermee}; Path=/; Max-Age=7776000; Secure; HttpOnly; SameSite=Lax"
+		header +Set-Cookie "dao_vitrine=; Path=/; Max-Age=0; Secure; SameSite=Lax"
 		redir * / 302
 	}
 	handle /beta/* {
@@ -51,6 +53,32 @@
 		header Cache-Control "public, max-age=3600"
 		file_server
 	}
+	# Ouverture limitée : ces pages en lecture seule, aucun compte ni envoi. Le témoin dao_vitrine masque le rapport PDF.
+	@vitrine {
+		method GET HEAD
+		path / /simulateur /simulateur/*.webp /accueil/*.webp /demo /demo/runtime /mentions-legales /conditions /confidentialite /api/public/simulator /_next/static/*
+		expression `"{$DAO_ACCESS:beta}" == "vitrine" && ("{$DAO_BETA_CODE:fermee}" == "fermee" || !header_regexp('Cookie', '(^|; )dao_beta={$DAO_BETA_CODE:fermee}(;|$)'))`
+	}
+	handle @vitrine {
+		header +Set-Cookie "dao_vitrine=1; Path=/; Max-Age=600; Secure; SameSite=Lax"
+		reverse_proxy {$DAO_UPSTREAM:127.0.0.1:3100}
+	}
+	@vitrine_fermee expression `"{$DAO_ACCESS:beta}" == "vitrine" && ("{$DAO_BETA_CODE:fermee}" == "fermee" || !header_regexp('Cookie', '(^|; )dao_beta={$DAO_BETA_CODE:fermee}(;|$)'))`
+	handle @vitrine_fermee {
+		header X-Robots-Tag "noindex, nofollow"
+		header Cache-Control no-store
+		@envoi not method GET HEAD
+		route {
+			respond @envoi "Bientôt disponible." 403
+			respond /api/* "Bientôt disponible." 403
+			rewrite * /attente/bientot.html
+		}
+		root * {$DAO_WAITING_ROOT:/etc/caddy/dao-public}
+		file_server {
+			disable_canonical_uris
+		}
+	}
+
 	# La démonstration tourne dans un cadre isolé qui n'envoie pas le cookie : ses fichiers publics passent sans invitation.
 	@waiting {
 		not path /demo/runtime /simulateur/*.webp /_next/static/*

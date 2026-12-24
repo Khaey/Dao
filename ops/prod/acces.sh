@@ -3,6 +3,7 @@
 #   acces.sh certificat : après le changement DNS, demande le certificat public
 #   acces.sh page       : installe la page d'attente et la configuration web de ce dossier
 #   acces.sh beta       : page d'attente, entrée par le lien d'invitation
+#   acces.sh vitrine    : accueil, simulateur, démo et pages légales ouverts ; ni compte ni envoi ; refusé sans éditeur
 #   acces.sh public     : site ouvert ; refusé tant que les pages légales sont incomplètes
 set -Eeuo pipefail
 [ "$(id -u)" = 0 ] || { echo 'À lancer en root' >&2; exit 1; }
@@ -23,10 +24,15 @@ case "${1:-}" in
       while read -r ip; do [[ "$mine" == *" $ip "* ]] || { echo "$name vise encore $ip, pas ce serveur : attendre la propagation DNS" >&2; exit 1; }; done <<<"$found"
     done
     cp -p "$FILE" "$FILE.avant"; sed -i '/^DAO_TLS=/d' "$FILE"; apply; echo 'ACCES certificat public demandé' ;;
-  beta|public)
+  beta|vitrine|public)
     if [ "$1" = public ]; then
       grep -q 'data-legal="complet"' /opt/dao-prod/current/dao-frontend/.next/server/app/mentions-legales.html 2>/dev/null || { echo 'Refus : pages légales incomplètes (dao-frontend/lib/legal.ts)' >&2; exit 1; }
     fi
+    if [ "$1" = vitrine ]; then
+      page=/opt/dao-prod/current/dao-frontend/.next/server/app/mentions-legales.html
+      [ -s "$page" ] && ! grep -q 'à compléter' "$page" || { echo 'Refus : mentions légales incomplètes (dao-frontend/lib/legal.ts)' >&2; exit 1; }
+      [ -s /etc/caddy/dao-public/attente/bientot.html ] && grep -q '@vitrine' /etc/caddy/dao-prod.caddy || { echo 'Refus : lancer d’abord « acces.sh page »' >&2; exit 1; }
+    fi
     cp -p "$FILE" "$FILE.avant"; sed -i "s/^DAO_ACCESS=.*/DAO_ACCESS=$1/" "$FILE"; apply; echo "ACCES $1" ;;
-  *) echo 'Usage : acces.sh certificat|page|beta|public' >&2; exit 2 ;;
+  *) echo 'Usage : acces.sh certificat|page|beta|vitrine|public' >&2; exit 2 ;;
 esac

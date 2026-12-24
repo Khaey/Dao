@@ -230,6 +230,13 @@ if [ "$MODE" = system ]; then
   [ "$("${site[@]}" -o /dev/null -w '%{http_code} %{redirect_url}' https://www.dao.tn/demo)" = '301 https://dao.tn/demo' ]
   "${site[@]}" -I -H "Cookie: dao_beta=$CODE" https://dao.tn/ | grep -qi '^strict-transport-security'
   "${site[@]}" https://dao.tn/.well-known/dao-status.json | grep -q "$SHA"
+  # Ouverture limitée : lecture seule des pages prévues ; ni compte, ni envoi, ni application. L'invitation garde tout.
+  sudo sed -i 's/^DAO_ACCESS=.*/DAO_ACCESS=vitrine/' $ETC/caddy.env; sudo systemctl restart caddy; sleep 3
+  for path in / /simulateur /demo /demo/runtime /mentions-legales /conditions /confidentialite /api/public/simulator /accueil/suivi.webp; do [ "$(code "https://dao.tn$path")" = 200 ]; done
+  "${site[@]}" -D - -o /dev/null https://dao.tn/ | grep -qi '^set-cookie: dao_vitrine=1'
+  for path in /auth/register /auth/login /app /app/projects /invite/x /simulateur/reprendre; do "${site[@]}" "https://dao.tn$path" | grep -q 'inscriptions ouvrent bientôt'; done
+  [ "$(code -X POST -H 'content-type: application/json' -d '{}' https://dao.tn/api/public/simulator)" = 403 ]; [ "$(code https://dao.tn/api/projects)" = 403 ]; [ "$(code -X POST https://dao.tn/)" = 403 ]
+  if "${site[@]}" -H "Cookie: dao_beta=$CODE" https://dao.tn/auth/register | grep -q 'inscriptions ouvrent bientôt'; then false; fi; [ "$(code -H "Cookie: dao_beta=$CODE" https://dao.tn/api/public/simulator)" = 200 ]
   sudo sed -i 's/^DAO_ACCESS=.*/DAO_ACCESS=public/' $ETC/caddy.env; sudo systemctl restart caddy; sleep 3
   DAO_SMOKE_CURL_OPTS='-k --resolve dao.tn:443:127.0.0.1' bash "$HERE/smoke.sh" https://dao.tn >/dev/null
   sudo test -s /var/log/caddy/dao-prod.log
