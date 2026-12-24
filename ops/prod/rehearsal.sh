@@ -219,6 +219,9 @@ if [ "$MODE" = system ]; then
   code() { "${site[@]}" -o /dev/null -w '%{http_code}' "$@"; }
   [ "$(code https://dao.tn/)" = 503 ]; [ "$(code https://dao.tn/api/public/simulator)" = 503 ]; [ "$(code https://dao.tn/beta/mauvais)" = 404 ]
   [ "$(code -H 'Cookie: dao_beta=mauvais' https://dao.tn/)" = 503 ]; [ "$(code -H "Cookie: dao_beta=x$CODE" https://dao.tn/)" = 503 ]
+  # Le cadre isolé de la démonstration n'envoie pas le cookie : ses fichiers passent, jamais les pages ni l'API.
+  "${site[@]}" -D - -o /dev/null https://dao.tn/demo/runtime | grep -qi '^content-type:.*javascript'; [ "$(code https://dao.tn/simulateur/chantier.webp)" = 200 ]
+  for path in /demo /demo/runtime/x /simulateur /simulateur/x /app /api/public/simulator; do [ "$(code "https://dao.tn$path")" = 503 ]; done
   "${site[@]}" https://dao.tn/nimporte/quoi | grep -q 'class="compte"'; [ "$(code https://dao.tn/attente/photo.webp)" = 200 ]
   "${site[@]}" -D "$WORK/join.txt" -o /dev/null "https://dao.tn/beta/$CODE"; grep -qi "^set-cookie: dao_beta=$CODE;.*Secure.*HttpOnly" "$WORK/join.txt"; rm -f "$WORK/join.txt"
   DAO_SMOKE_CURL_OPTS="-k --resolve dao.tn:443:127.0.0.1 -H Cookie:dao_beta=$CODE" bash "$HERE/smoke.sh" https://dao.tn >/dev/null

@@ -51,7 +51,11 @@
 		header Cache-Control "public, max-age=3600"
 		file_server
 	}
-	@waiting expression `"{$DAO_ACCESS:beta}" != "public" && ("{$DAO_BETA_CODE:fermee}" == "fermee" || !header_regexp('Cookie', '(^|; )dao_beta={$DAO_BETA_CODE:fermee}(;|$)'))`
+	# La démonstration tourne dans un cadre isolé qui n'envoie pas le cookie : ses fichiers publics passent sans invitation.
+	@waiting {
+		not path /demo/runtime /simulateur/*.webp /_next/static/*
+		expression `"{$DAO_ACCESS:beta}" != "public" && ("{$DAO_BETA_CODE:fermee}" == "fermee" || !header_regexp('Cookie', '(^|; )dao_beta={$DAO_BETA_CODE:fermee}(;|$)'))`
+	}
 	handle @waiting {
 		header X-Robots-Tag "noindex, nofollow"
 		header Cache-Control no-store
