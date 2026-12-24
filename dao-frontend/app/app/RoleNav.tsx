@@ -252,8 +252,8 @@ export default function RoleNav() {
   ];
 
   const workspaceLabel = staff ? (admin ? 'Espace Admin DAO' : 'Espace Gestionnaire DAO') : 'Espace de travail';
-  // Menu encre pour l'Admin et les espaces Client et Artisan (style « grandes photos ») ; Gestionnaire inchangé.
-  const darkMenu = admin || !staff;
+  // Règle du propriétaire (24/12/2026) : menu noir pour le Gestionnaire et l'Admin seulement ; menu clair de la maquette pour le Client et l'Artisan.
+  const darkMenu = staff;
   const workspacePurpose = staff ? (admin ? 'Gouvernance de la plateforme' : 'Suivi opérationnel des dossiers') : '';
   const workspaceSwitch = (dark = false) => has('client') && has('contractor') && <div className={['mb-3 grid grid-cols-2 rounded-xl p-1 text-xs font-semibold', dark ? 'bg-white/10' : 'bg-sand'].join(' ')}>
     <button disabled={switching} onClick={() => void switchWorkspace('client')} className={['min-h-11 rounded-lg px-2 py-2', workspace === 'client' ? 'bg-white text-teal shadow-sm' : dark ? 'text-white/70' : 'text-black/50'].join(' ')}>Client</button>
@@ -308,13 +308,13 @@ export default function RoleNav() {
       </div>
     </header>}
     <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
-    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card/80 backdrop-blur-md'].join(' ')}>
+    <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card'].join(' ')}>
       <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
        <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
         <div className={['shrink-0 px-3', staff ? 'pb-3' : 'pb-1'].join(' ')}>
-          <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? (admin ? 'bg-white/10 text-white' : 'bg-teal/10 text-teal') : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
-          {workspacePurpose && <p className={['mt-1.5 text-xs', admin ? 'text-white/55' : 'text-black/45'].join(' ')}>{workspacePurpose}</p>}
+          <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? 'bg-white/10 text-white' : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
+          {workspacePurpose && <p className="mt-1.5 text-xs text-white/55">{workspacePurpose}</p>}
         </div>
         <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch(darkMenu)}{navigationLinks(darkMenu, true)}</nav>
        </div>
