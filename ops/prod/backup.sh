@@ -20,8 +20,9 @@ open() { gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-fil
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; DEST="$PARENT/$STAMP"
 WORK="$(mktemp -d)"; done=0
 trap 'rm -rf -- "$WORK"; [ "$done" = 1 ] || rm -rf -- "$DEST"' EXIT
-# Trousseau jetable : le service n'a pas accès au dossier personnel.
-export GNUPGHOME="$WORK/gnupg"; mkdir -m 0700 "$GNUPGHOME"
+# Le service n'a pas accès au dossier personnel : trousseau jetable, et dossier vide pour pg_dump,
+# qui échoue en TLS dès qu'il ne peut pas lire ~/.postgresql.
+export HOME="$WORK" GNUPGHOME="$WORK/gnupg"; mkdir -m 0700 "$GNUPGHOME"
 mkdir -p "$PARENT"; mkdir "$DEST"
 pg_dump "$DAO_PROD_DB_URL" -Fc --data-only --no-owner --no-privileges \
   -t 'public.*' -t 'dao_private.*' -t auth.users -t auth.identities -t storage.objects > "$WORK/database.dump" 2> "$WORK/dump.log" || { cat "$WORK/dump.log" >&2; exit 1; }
