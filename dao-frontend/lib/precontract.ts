@@ -1,3 +1,4 @@
+import { timedFetch } from './timed-fetch';
 import { supabaseBrowser } from './supabase-browser';
 
 // Pre-contract agreement (« Conditions et calendrier ») — UI client for #346.
@@ -53,7 +54,7 @@ async function call<T>(init: { method: 'GET'; query: string } | { method: 'POST'
   if (!data.session) throw new PrecontractError(messages.unauthenticated, 'other');
   let response: Response;
   try {
-    response = await fetch(`/api/contracts/agreements${init.method === 'GET' ? init.query : ''}`, {
+    response = await timedFetch(`/api/contracts/agreements${init.method === 'GET' ? init.query : ''}`, {
       method: init.method, cache: 'no-store',
       headers: { Authorization: `Bearer ${data.session.access_token}`, ...(init.method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
       body: init.method === 'POST' ? JSON.stringify(init.body) : undefined,

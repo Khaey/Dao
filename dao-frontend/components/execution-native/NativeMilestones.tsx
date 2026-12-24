@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { cn } from '../../lib/utils';
 import { useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -19,7 +20,7 @@ const empty = { title: '', targetDate: '', status: 'planned', note: '' };
 async function siteMilestone(method: 'POST' | 'PATCH', body: Record<string, unknown>) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch('/api/projects/execution', {
+  const response = await timedFetch('/api/projects/execution', {
     method, cache: 'no-store',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token },
     body: JSON.stringify({ ...body, idempotency_key: crypto.randomUUID() }),

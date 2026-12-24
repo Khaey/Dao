@@ -1,3 +1,4 @@
+import { timedFetch } from './timed-fetch';
 import { projectApi } from './collaboration';
 import { supabaseBrowser } from './supabase-browser';
 export const professionalApi=(action:string,input:Record<string,unknown>)=>projectApi('/api/professionals',{action,input});
@@ -31,7 +32,7 @@ export async function uploadProfessional(file:File,input:Record<string,unknown>)
 }
 export async function professionalBlob(kind:string,id:string) {
   const {data}=await supabaseBrowser().auth.getSession(); if(!data.session) throw new Error('Session expirée.');
-  const response=await fetch('/api/professionals',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'download',input:{kind,id}}),cache:'no-store'});
+  const response=await timedFetch('/api/professionals',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'download',input:{kind,id}}),cache:'no-store'});
   if(!response.ok) throw new Error((await response.json()).error||'Fichier inaccessible.');
   return response.blob();
 }

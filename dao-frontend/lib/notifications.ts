@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from './timed-fetch';
 import { notificationPage, type NotificationPage } from '../../dao-backend/src/notifications/contract';
 import { supabaseBrowser } from './supabase-browser';
 import { notifyUnreadChanged } from './unread-events';
@@ -14,7 +15,7 @@ export class NotificationApiError extends Error {
 async function request(method: 'GET' | 'PATCH', query: string, signal: AbortSignal, body?: object) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new NotificationApiError(401);
-  const response = await fetch('/api/notifications'+query, { method, cache: 'no-store', signal,
+  const response = await timedFetch('/api/notifications'+query, { method, cache: 'no-store', signal,
     headers: { Authorization: 'Bearer '+data.session.access_token, 'Content-Type':'application/json' },
     ...(method === 'PATCH' ? { body: JSON.stringify(body) } : {}) });
   if (!response.ok) throw new NotificationApiError(response.status);

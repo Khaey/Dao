@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
@@ -54,8 +54,17 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  // L'ouverture de l'espace peut elle aussi attendre un serveur saturé : le bouton doit redevenir utilisable.
+  const opening = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (opening.current) clearTimeout(opening.current); }, []);
+
   async function enter(user: User, accessToken: string, target: string | null) {
     const roles = await ensureAccount(supabaseBrowser(), user, accessToken);
+    if (opening.current) clearTimeout(opening.current);
+    opening.current = setTimeout(() => {
+      setError('Votre espace met trop de temps à s’ouvrir. Réessayez.');
+      setSubmitting(false);
+    }, 15_000);
     r.push(target ?? (isStaffOnly(roles) ? '/app/dao' : '/app'));
   }
 

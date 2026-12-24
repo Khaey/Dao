@@ -10,7 +10,7 @@ import { useProjectTitle } from '../../lib/use-project-title';
 import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
-import { onUnreadChanged } from '../../lib/unread-events';
+import { useUnreadCounts } from '../../lib/unread-store';
 import { useUnreadTotal } from './NotificationShortcut';
 import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
@@ -115,7 +115,6 @@ export default function RoleNav() {
   const [ready, setReady] = useState(false);
   const [workspace, setWorkspace] = useState<'client'|'contractor'>('client');
   const [switching, setSwitching] = useState(false);
-  const [supportUnread, setSupportUnread] = useState(0);
 
   useEffect(() => {
     const supabase = supabaseBrowser();
@@ -133,14 +132,19 @@ export default function RoleNav() {
       }
       if (!data.session) { setRoles([]);setEmail('');setReady(false);router.replace(wasDeliberateSignOut() ? '/auth/login' : expiredSessionLoginUrl(window.location.pathname + window.location.search));return; }
       const userId=data.session.user.id;
-      setReady(false);setRoles([]);setEmail(data.session.user.email ?? '');setSupportUnread(0);
-      const [{ data: roleRows }, { data: profile }] = await Promise.all([
+      setReady(false);setRoles([]);setEmail(data.session.user.email ?? '');
+      const [{ data: roleRows, error: rolesError }, { data: profile, error: profileError }] = await Promise.all([
         supabase.from('user_roles').select('role').eq('user_id', userId),
         supabase.from('profiles').select('last_workspace').eq('user_id', userId).maybeSingle(),
       ]);
       if (!active) return;
       const current=(await supabase.auth.getSession()).data.session?.user.id;
       if(current!==userId)return;
+      if (rolesError || profileError) {
+        // Serveur lent ou injoignable : un menu sans rôle serait faux. On relit plus tard.
+        authReloadTimer ??= setTimeout(() => { authReloadTimer = null; void load(); }, 10_000);
+        return;
+      }
       setRoles((roleRows ?? []).map((row: { role: AppRole }) => row.role));
       setWorkspace(profile?.last_workspace === 'contractor' ? 'contractor' : 'client');
       setReady(true);
@@ -165,15 +169,8 @@ export default function RoleNav() {
   useEffect(() => { setOpen(false); }, [pathname]);
   // Unread D.A.O. support replies (Client/Artisan). Silent when the support API is not deployed or fails.
   const supportUser = ready && !roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor'));
-  useEffect(() => {
-    if (!supportUser) return;
-    let active = true;
-    const refresh = () => void import('../../lib/support-client').then(({ supportAvailability }) => supportAvailability())
-      .then(result => { if (active) setSupportUnread(result.state === 'available' ? result.summary.unread : 0); }).catch(() => undefined);
-    refresh();
-    const stopUnread = onUnreadChanged(refresh);
-    return () => { active = false; stopUnread(); };
-  }, [supportUser, pathname]);
+  const { support } = useUnreadCounts();
+  const supportUnread = supportUser ? support : 0;
 
 
   useLayoutEffect(() => {

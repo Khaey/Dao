@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, ListTree, Plus, Trash2 } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
@@ -38,7 +39,7 @@ const formatBudget = (value: string | null) => {
 async function subLotApi(method: 'GET' | 'PUT', requestId: string, body?: unknown): Promise<ApiSnapshot> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch(method === 'GET' ? `/api/projects/requests/sub-lots?request_id=${requestId}` : '/api/projects/requests/sub-lots', {
+  const response = await timedFetch(method === 'GET' ? `/api/projects/requests/sub-lots?request_id=${requestId}` : '/api/projects/requests/sub-lots', {
     method, cache: 'no-store',
     headers: { Authorization: 'Bearer ' + data.session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),

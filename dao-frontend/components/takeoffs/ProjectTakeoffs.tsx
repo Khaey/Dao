@@ -4,6 +4,7 @@
 // Écran seulement : formulaires pilotés par les modèles publiés du référentiel (#541/#547),
 // calcul, révisions et droits par l'API du moteur #548, budget par l'API d'estimation #551.
 // Aucune quantité, valeur par défaut ni prix n'est créé ici.
+import { timedFetch } from '../../lib/timed-fetch';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Calculator, Check, ChevronDown, ClipboardCheck, History, Link2, Plus, Ruler, Send, ShieldCheck } from 'lucide-react';
@@ -53,7 +54,7 @@ class ApiError extends Error { constructor(message: string, readonly status: num
 async function api(path: string, body?: unknown) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new ApiError('Session expirée. Reconnectez-vous.', 401);
-  const response = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: body ? JSON.stringify(body) : undefined });
+  const response = await timedFetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: body ? JSON.stringify(body) : undefined });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(response.status === 401 ? 'Session expirée. Reconnectez-vous.' : payload.error ?? 'Opération refusée.', response.status);
   return payload.data;

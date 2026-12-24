@@ -1,3 +1,4 @@
+import { timedFetch } from '../../lib/timed-fetch';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 
@@ -41,7 +42,7 @@ export async function readNativeExecutionPlan(projectId: string, signal?: AbortS
   for (let page = 0; page < 20; page++) {
     const query = new URLSearchParams({ project_id: projectId, limit: '50' });
     if (cursor) query.set('cursor', cursor);
-    const response = await fetch('/api/projects/native-execution?' + query.toString(), {
+    const response = await timedFetch('/api/projects/native-execution?' + query.toString(), {
       method: 'GET',
       headers: { Authorization: 'Bearer ' + token },
       cache: 'no-store',

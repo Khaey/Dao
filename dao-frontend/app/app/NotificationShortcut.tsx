@@ -2,69 +2,12 @@
 
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
-import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { supportAvailability } from '../../lib/support-client';
-import { fetchUnreadNotificationCount } from '../../lib/notifications';
-import { supabaseBrowser } from '../../lib/supabase-browser';
-import { onUnreadChanged } from '../../lib/unread-events';
+import { useUnreadCounts } from '../../lib/unread-store';
 
-/** Total badge = JWT-scoped in-app events + authorized Support replies.
- * Never fetch message or question bodies for the global notification badge.
- */
+/** Total badge = JWT-scoped in-app events + authorized Support replies (one shared reading per session). */
 export function useUnreadTotal() {
-  const pathname = usePathname();
-  const [unread, setUnread] = useState(0);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    const supabase = supabaseBrowser();
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) setSessionId(data.session?.user.id ?? null);
-    }).catch(() => { if (active) setSessionId(null); });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      setSessionId(session?.user.id ?? null);
-      setUnread(0);
-    });
-    return () => { active = false; data.subscription.unsubscribe(); };
-  }, []);
-
-  useEffect(() => {
-    if (!sessionId) { setUnread(0); return; }
-    let active = true;
-    let generation = 0;
-    const controller = new AbortController();
-    const refresh = async () => {
-      const current = ++generation;
-      const [internal, support] = await Promise.allSettled([
-        fetchUnreadNotificationCount(controller.signal),
-        supportAvailability(),
-      ]);
-      if (!active || current !== generation) return;
-      const internalCount = internal.status === 'fulfilled' ? internal.value : 0;
-      const supportCount = support.status === 'fulfilled' && support.value.state === 'available'
-        ? Math.max(0, support.value.summary.unread) : 0;
-      setUnread(internalCount + supportCount);
-    };
-    void refresh();
-    const onFocus = () => { if (document.visibilityState === 'visible') void refresh(); };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
-    const timer = window.setInterval(onFocus, 30_000);
-    const stopUnread = onUnreadChanged(() => void refresh());
-    return () => {
-      active = false;
-      stopUnread();
-      controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
-    };
-  }, [pathname, sessionId]);
-
-  return unread;
+  const { internal, support } = useUnreadCounts();
+  return internal + support;
 }
 
 export default function NotificationShortcut() {

@@ -161,3 +161,11 @@ estimations (`btp_estimates` + révisions immuables) en lecture RLS, écrits seu
 Routes `GET|POST /api/btp/prices` et `/api/btp/estimates`. Les métrés #548 sont lus par contrat
 (`to_regclass('public.btp_takeoffs')`), sans dépendance de migration. Voir
 [product/btp-estimates.md](product/btp-estimates.md).
+
+### Délai maximal des requêtes et badge non lu (#891)
+
+Une base saturée laisse les requêtes en attente. Côté navigateur, toute lecture passe par
+`lib/timed-fetch.ts` (15 s en lecture, 30 s en écriture, sans limite pour les fichiers) : le client
+Supabase l'utilise par défaut, les appels `/api` l'importent. L'erreur alimente les panneaux « Réessayer »
+existants. Le compteur non lu est lu une seule fois par session dans `lib/unread-store.ts` ; ne pas ajouter
+d'autre lecture périodique du même compteur.

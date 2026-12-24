@@ -1,3 +1,4 @@
+import { timedFetch } from './timed-fetch';
 import { supabaseBrowser } from './supabase-browser';
 import { notifyUnreadChanged } from './unread-events';
 
@@ -48,7 +49,7 @@ async function call<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unk
   if (!data.session) throw new SupportError(errorMessages.unauthenticated, 'unauthenticated');
   let response: Response;
   try {
-    response = await fetch(`/api/support/${path}`, {
+    response = await timedFetch(`/api/support/${path}`, {
       method: init.method ?? 'GET', cache: 'no-store',
       headers: { Authorization: `Bearer ${data.session.access_token}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) },
       body: init.body ? JSON.stringify(init.body) : undefined,

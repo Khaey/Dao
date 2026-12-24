@@ -1,3 +1,4 @@
+import { timedFetch } from './timed-fetch';
 import { supabaseBrowser } from './supabase-browser';
 
 // P9-B3 / #346: informational installment tracking, exact DTO from DEV 2 #345 (A3).
@@ -24,7 +25,7 @@ async function request<T>(method: 'GET' | 'POST', awardId: string, data?: Record
   if (!auth.session) throw new InstallmentError('Session expirée. Reconnectez-vous.');
   let response: Response;
   try {
-    response = await fetch('/api/contracts/installments' + (method === 'GET' ? '?award_id=' + encodeURIComponent(awardId) : ''), {
+    response = await timedFetch('/api/contracts/installments' + (method === 'GET' ? '?award_id=' + encodeURIComponent(awardId) : ''), {
       method, cache: 'no-store',
       headers: { Authorization: 'Bearer ' + auth.session.access_token, ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
       body: method === 'POST' ? JSON.stringify(data) : undefined,

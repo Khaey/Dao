@@ -1,4 +1,5 @@
 'use client';
+import { timedFetch } from '../../lib/timed-fetch';
 import { formatMillimes } from '../../lib/money';
 
 // #551 — Budget prévisionnel indicatif d'un chantier (Client propriétaire, Gestionnaire affecté, Admin).
@@ -51,7 +52,7 @@ const idem = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.ra
 async function api(path: string, init?: { method?: string; body?: unknown }) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch(path, { method: init?.method ?? 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: init?.body ? JSON.stringify(init.body) : undefined });
+  const response = await timedFetch(path, { method: init?.method ?? 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: init?.body ? JSON.stringify(init.body) : undefined });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(payload.error ?? 'Opération refusée.'), { status: response.status });
   return payload.data;

@@ -1,4 +1,5 @@
 'use client';
+import { timedFetch } from '../../lib/timed-fetch';
 import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
@@ -28,6 +29,7 @@ export function useAwardedWork(enabled = true) {
     void (async () => {
       const supabase = supabaseBrowser();
       const profile = await supabase.from('contractor_profiles').select('id').eq('user_id', userId).maybeSingle();
+      if (profile.error) { if (active) setState(current => current.userId===userId?{ ...current, ready: true, failed: true }:current); return; }
       if (!profile.data) { if (active) setState(emptyAwarded(userId, true)); return; }
       // Every award line of this Artisan (active or not): inactive ones are cancellations kept for the history.
       const items = await supabase.from('award_items').select('id,award_id,project_id,bid_item_id,agreed_millimes,active').eq('contractor_id', profile.data.id);
@@ -151,7 +153,7 @@ export function useLiveJournals(projectIds: string[]) {
     void (async () => {
       const { data } = await supabaseBrowser().auth.getSession();
       if (!data.session) return;
-      const rows = await Promise.all(projectIds.map(id => fetch(`/api/projects/execution?project_id=${encodeURIComponent(id)}&limit=1`, { headers: { Authorization: `Bearer ${data.session!.access_token}` }, cache: 'no-store' }).then(response => response.ok ? id : null).catch(() => null)));
+      const rows = await Promise.all(projectIds.map(id => timedFetch(`/api/projects/execution?project_id=${encodeURIComponent(id)}&limit=1`, { headers: { Authorization: `Bearer ${data.session!.access_token}` }, cache: 'no-store' }).then(response => response.ok ? id : null).catch(() => null)));
       if (active) setLive(rows.filter((id): id is string => Boolean(id)));
     })();
     return () => { active = false; };

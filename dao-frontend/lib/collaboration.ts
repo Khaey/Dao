@@ -1,3 +1,4 @@
+import { timedFetch } from './timed-fetch';
 import { supabaseBrowser } from './supabase-browser';
 
 export const stageLabels: Record<string, string> = {
@@ -19,7 +20,7 @@ export async function projectApi<T = any>(path: string, body?: Record<string, un
     if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
     headers.Authorization = 'Bearer ' + data.session.access_token;
   }
-  const response = await fetch(path, { method: body ? 'POST' : 'GET', headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const response = await timedFetch(path, { method: body ? 'POST' : 'GET', headers, ...(body ? { body: JSON.stringify(body) } : {}) });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || 'Opération refusée.');
   return payload.data;

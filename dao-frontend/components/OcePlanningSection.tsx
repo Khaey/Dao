@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../lib/timed-fetch';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import ProjectGlobalPlan from './ProjectGlobalPlan';
@@ -8,7 +9,7 @@ import OceLotPlanning from './OceLotPlanning';
 let status: Promise<boolean> | null = null;
 /** One request per browser session: is the optional OpenConstructionERP integration switched on? */
 export function oceEnabled() {
-  status ??= fetch('/api/oce/status', { cache: 'no-store' })
+  status ??= timedFetch('/api/oce/status', { cache: 'no-store' })
     .then(response => response.ok ? response.json() : null)
     .then(payload => payload?.data?.enabled === true)
     .catch(() => { status = null; return false; });
