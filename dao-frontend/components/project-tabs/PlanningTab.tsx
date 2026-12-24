@@ -10,7 +10,7 @@ import { buildGanttModel, type GanttRow } from '../execution-native/gantt-model'
 import { readNativeExecutionPlan } from '../execution-native/read-native-plan';
 import type { ProjectDetailContext } from './context';
 import PlanningGantt, { dayMonth } from './PlanningGantt';
-import SummaryTile from './SummaryTile';
+import SummaryTile, { summaryGrid } from './SummaryTile';
 
 const card = 'rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
 const link = 'whitespace-nowrap text-sm font-bold text-teal hover:underline';
@@ -29,7 +29,7 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
   const done = (rows ?? []).filter(row => (row.progress?.percent ?? 0) >= 100).length;
   const loading = publishedLike && rows === null;
   return <>
-    <div className="grid grid-cols-4 gap-1.5 min-[701px]:gap-[14px] min-[1001px]:grid-cols-4" data-testid="planning-tiles">
+    <div className={summaryGrid} data-testid="planning-tiles">
       <SummaryTile icon={<CalendarDays size={20} />} value={loading ? '…' : String(dated.length)} label={dated.length === 1 ? 'lot planifié' : 'lots planifiés'} />
       <SummaryTile icon={<AlertTriangle size={20} />} value={maxDelay === null ? '—' : maxDelay > 0 ? `+${maxDelay} j` : '0 j'} label="retard maximal" band={maxDelay ? 'red' : 'neutral'} />
       <SummaryTile icon={<Clock size={20} />} value={next ? dayMonth(next.bar!.start) : '—'} label="prochain démarrage" hint={next?.title} band="amber" />

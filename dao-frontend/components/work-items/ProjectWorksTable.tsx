@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Download, List, Pencil, Search, Coins, Copy, FolderInput, Layers, Lock, MoreHorizontal, Network, Plus, Ruler, Trash2, X } from 'lucide-react';
+import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { lotIcon } from '../ui/lot-icon';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
@@ -184,13 +185,11 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   if (state === 'forbidden') return <p role="alert" className="rounded-panel border border-black/10 bg-white p-5 text-sm text-ink/80">Les ouvrages et quantités sont réservés au Client propriétaire, au gestionnaire affecté et à l’administration.</p>;
   return <div className="space-y-5" data-testid="works-table">
     {!embedded && <PageHeader eyebrow="Chantier · Travaux" title="Ouvrages et quantités" description="Lots, sous-lots, ouvrages et métrés au même endroit. Les dimensions, métrés et prix restent privés : seuls les ouvrages retenus figurent dans la version publiée du lot." />}
-    {embedded && view !== 'metres' && <div className="grid grid-cols-4 gap-1.5 lg:grid-cols-4 lg:gap-[14px]" data-testid="works-tiles">
-        {([
-          ['bg-[#FFE7D8]', 'text-[#A8410A]', <Layers key="i" size={18} />, String(summary?.totals.items ?? '—'), 'Ouvrages', null, 'Ouvrages'],
-          ['bg-[#DCE9FF]', 'text-[#1D4ED8]', <Network key="i" size={18} />, String(lots.length), 'Lots', null, 'Lots'],
-          ['bg-[#FFF0C9]', 'text-[#7A5200]', <Coins key="i" size={18} />, awardedMillimes > 0 ? formatTnd(awardedMillimes) : lotBudgetMillimes > 0 ? formatTnd(lotBudgetMillimes) : '—', awardedMillimes > 0 ? 'Montant attribué' : 'Montant des lots', 'top', awardedMillimes > 0 ? 'Attribué' : 'Montant lots'],
-          ['bg-[#D8F2E5]', 'text-[#17653F]', null, globalPercent === null ? '—' : `${globalPercent} %`, 'Avancement global, pondéré par les montants', null, 'Avancement'],
-        ] as const).map(([tone, accent, icon, value, label, labelTop, short], i) => <div key={i} className={cn('flex min-w-0 flex-col items-start gap-1 rounded-2xl px-2 py-3 lg:rounded-3xl min-[701px]:flex-row min-[701px]:items-center min-[701px]:gap-3.5 min-[701px]:px-[18px] min-[701px]:py-5', tone)}>{icon ? <span aria-hidden="true" className={cn('hidden h-[42px] w-[42px] shrink-0 items-center justify-center rounded-2xl bg-white xl:flex', accent)}>{icon}</span> : <span aria-hidden="true" className="hidden h-10 w-10 shrink-0 place-items-center rounded-full xl:grid min-[701px]:h-[46px] min-[701px]:w-[46px]" style={{ background: `conic-gradient(#17653F ${globalPercent ?? 0}%, #fff 0)` }}><span className="h-[68%] w-[68%] rounded-full bg-[#D8F2E5]" /></span>}<div className="min-w-0">{labelTop && <p className="hidden text-[12.5px] text-ink/75 min-[701px]:block">{label}</p>}<p className={cn('text-[14px] font-extrabold leading-tight tabular-nums min-[701px]:whitespace-nowrap min-[701px]:text-[19px] xl:text-[26px]', accent)}>{/\sTND$/.test(String(value)) ? <>{String(value).replace(/\sTND$/, '')} <small className="text-[10px] font-semibold min-[701px]:text-sm">TND</small></> : value}</p><p className="mt-0.5 truncate text-[10.5px] text-ink/75 min-[701px]:hidden">{short}</p>{!labelTop && <p className="mt-0.5 hidden text-[12.5px] text-ink/75 min-[701px]:block">{label}</p>}</div></div>)}
+    {embedded && view !== 'metres' && <div className={summaryGrid} data-testid="works-tiles">
+        <SummaryTile icon={<Layers size={20} />} value={String(summary?.totals.items ?? '—')} label="ouvrages" />
+        <SummaryTile icon={<Network size={20} />} value={String(lots.length)} label="lots" band="ink" />
+        <SummaryTile icon={<Coins size={20} />} value={awardedMillimes > 0 ? formatTnd(awardedMillimes) : lotBudgetMillimes > 0 ? formatTnd(lotBudgetMillimes) : '—'} label={awardedMillimes > 0 ? 'Montant attribué' : 'Montant des lots'} mobileLabel={awardedMillimes > 0 ? 'Attribué' : 'Montant'} band="amber" />
+        <SummaryTile icon={<span className="grid h-7 w-7 place-items-center rounded-full" style={{ background: `conic-gradient(#17653F ${globalPercent ?? 0}%, #D8F2E5 0)` }}><span className="h-4 w-4 rounded-full bg-white" /></span>} value={globalPercent === null ? '—' : `${globalPercent} %`} label="avancement pondéré par les montants" mobileLabel="avancement" band="green" />
       </div>}
     {!embedded && <div role="tablist" aria-label="Vue" className="flex gap-2">
       {([['ouvrages', 'Ouvrages'], ['metres', 'Métrés et budget']] as const).map(([id, label]) =>

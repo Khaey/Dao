@@ -3,7 +3,7 @@
 // Lecture seule (project_today_v1, schedule_delays_v1) ; aucune valeur inventée : un retard non lu reste « — ».
 import type { ReactNode } from 'react';
 import { CalendarClock, CircleCheck, Hammer, Inbox } from 'lucide-react';
-import SummaryTile, { type TileBand } from './SummaryTile';
+import SummaryTile, { summaryGrid, type TileBand } from './SummaryTile';
 import { DELAY_CAUSE_LABELS } from '../execution-native/ScheduleDelays';
 import ProofThumb from '../dashboard/ProofThumb';
 import { todayProofLabel, todayStatusLabel, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
@@ -30,7 +30,7 @@ export default function TodaySynthesis({ illustrations, data, delays, decisions,
     [decisions ?? '—', decisions !== null && decisions > 1 ? 'décisions en attente' : 'décision en attente', <Inbox key="i" size={20} />, 'ink'],
   ];
   return <div className="space-y-3 lg:space-y-[14px]" data-testid="today-synthesis">
-    <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="today-counters">
+    <div className={summaryGrid} data-testid="today-counters">
       {tiles.map(([value, label, icon, band]) => <SummaryTile key={label} icon={icon} value={String(value)} label={label} band={band} />)}
     </div>
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-[14px]">
