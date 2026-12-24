@@ -64,7 +64,7 @@ Chaque étape marquée **[Ahmed]** lui est réservée. Rien n'est public avant l
 3. **[Ahmed]** VPS, en root, une seule commande :
    `git clone --depth 1 https://github.com/Khaey/Dao.git /root/dao-install && bash /root/dao-install/ops/prod/mise-en-service.sh`
    Elle demande quatre réponses, prépare le serveur à côté de DEV, règle Supabase (mot de passe de base, connexion, e-mails), applique les migrations, charge territoires et prix, crée le premier Admin. Elle affiche une seule fois ce qu'il faut conserver. Relançable après une coupure. **Supprimer ensuite le jeton Supabase.**
-4. **[Ahmed]** GitHub : environnement `production` avec son approbation ; secrets `PROD_SSH_KEY` et `PROD_SSH_HOST_FINGERPRINT` affichés à l'étape 3 ; variable de dépôt `DAO_PROD_ENABLED=true`. Pour la supervision : secret `DAO_PROD_BETA_CODE`.
+4. **[Ahmed]** GitHub : environnement `production` limité à la branche `main`, sans relecteur obligatoire depuis le 24/12/2026 ; secrets `PROD_SSH_KEY` et `PROD_SSH_HOST_FINGERPRINT` affichés à l'étape 3 ; variable de dépôt `DAO_PROD_ENABLED=true`. Pour la supervision : secret `DAO_PROD_BETA_CODE`.
 5. **[Ahmed]** « DAO promotion vers dao.tn » en `plan`, puis `deploy`.
 6. **[Ahmed]** DNS (§ 6), puis `bash /root/dao-install/ops/prod/acces.sh certificat`. Page d'attente avec compte à rebours : `ops/prod/attente/` ; après une modification, `git -C /root/dao-install pull` puis `acces.sh page`. À zéro, rien ne s'ouvre seul. Le site affiche « Bientôt en ligne » ; seul le lien d'essai l'ouvre.
 7. **[Ahmed]** Compléter `lib/legal.ts` et les démarches du § 4 **avant d'inviter toute autre personne**. Ouverture : `acces.sh public`, refusée tant que les pages légales sont incomplètes. **Ouverture limitée** : `acces.sh vitrine` montre l'accueil, le simulateur, la démonstration et les pages légales en lecture seule ; comptes, envois et application répondent « bientôt », et le lien d'invitation garde l'accès complet. Refusée sans éditeur dans les mentions légales. À lancer par Ahmed seulement, après `acces.sh page`.
@@ -88,7 +88,8 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 
 ## 7. Promotion et retour arrière
 
-- Workflow manuel, réservé à Ahmed, depuis `main`. `admit-sha.sh` exige les trois contrôles CI **et** `deploy-dev` verts pour le SHA.
+- **Automatique** (Ahmed, 24/12/2026) : chaque version de `main` part vers dao.tn dès que `deploy-dev` est vert, sans formulaire ni approbation. Pause : variable `DAO_PROD_ENABLED` à `false`. Le lancement manuel reste réservé à Ahmed (`plan`, `deploy` d'un SHA précis, `rollback`). Après un `rollback`, mettre en pause, sinon la prochaine fusion redéploie. La configuration web (Caddyfile, page d'attente) et le mode d'accès ne suivent pas : `acces.sh`, en root.
+- Dans les deux cas, `admit-sha.sh` exige les trois contrôles CI **et** `deploy-dev` verts pour le SHA.
 - Le paquet est construit avec les variables PROD, puis contrôlé (aucune référence DEV, aucune clé secrète).
 - Sur le serveur, `promote.sh` : contrôle → plan des migrations → sauvegarde vérifiée si la base existe → migrations → mise en ligne → contrôle HTTP. **Échec : l'ancienne version est remise automatiquement.**
 - **Retour arrière applicatif** : opération `rollback`, moins d'une minute, sans toucher à la base.

@@ -1,8 +1,13 @@
 name: DAO promotion vers dao.tn
 
-# #848 T5 : promotion MANUELLE d'un SHA déjà validé par la CI et déployé sur DEV.
-# Refuse tant que le propriétaire n'a pas créé la variable de dépôt DAO_PROD_ENABLED=true. Voir docs/production.md.
+# Décision d'Ahmed (24/12/2026) : chaque version de main validée par la CI et déployée sur DEV part seule vers dao.tn.
+# Lancement manuel conservé pour rejouer un SHA, contrôler (plan) ou revenir en arrière (rollback).
+# Pause : variable de dépôt DAO_PROD_ENABLED différente de true. Voir docs/production.md §7.
 on:
+  workflow_run:
+    workflows: ["DAO CI and DEV deploy"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       operation:
@@ -30,6 +35,15 @@ concurrency:
 jobs:
   admission:
     name: Admission du SHA
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.DAO_PROD_ENABLED == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    outputs:
+      go: ${{ steps.admit.outputs.go }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -37,8 +51,8 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      SHA: ${{ inputs.sha }}
-      OPERATION: ${{ inputs.operation }}
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+      OPERATION: ${{ inputs.operation || 'deploy' }}
       CONFIRMATION: ${{ inputs.confirmation }}
       ENABLED: ${{ vars.DAO_PROD_ENABLED }}
     steps:
@@ -47,28 +61,34 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - name: Refuser tout ce qui n'est pas une demande validée du propriétaire
+      - name: N'admettre que main validé, ou une demande du propriétaire
+        id: admit
         run: |
           set -Eeuo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            # main a avancé : la version suivante, plus récente, fera sa propre mise en ligne.
+            if [ "$(git rev-parse origin/main)" != "$SHA" ]; then echo "PROMOTION_SKIPPED reason=main_advanced sha=$SHA" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            bash ops/prod/admit-sha.sh "$SHA"
+            echo go=true >> "$GITHUB_OUTPUT"; exit 0
+          fi
           [ "$ENABLED" = true ] || { echo '::error::dao.tn n’est pas activé (variable DAO_PROD_ENABLED).'; exit 1; }
           [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_ACTOR" = Khaey ] || { echo '::error::Promotion réservée au propriétaire, depuis main.'; exit 1; }
           [ "$OPERATION" = plan ] || [ "$CONFIRMATION" = dao.tn ] || { echo '::error::Confirmation dao.tn attendue.'; exit 1; }
-          [ "$OPERATION" != rollback ] || exit 0
-          bash ops/prod/admit-sha.sh "$SHA"
+          [ "$OPERATION" = rollback ] || bash ops/prod/admit-sha.sh "$SHA"
+          echo go=true >> "$GITHUB_OUTPUT"
 
   package:
     name: Construction du paquet
     needs: admission
-    if: inputs.operation != 'rollback'
+    if: needs.admission.outputs.go == 'true' && inputs.operation != 'rollback'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: production
     outputs:
       sha256: ${{ steps.build.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.sha }}
+          ref: ${{ inputs.sha || github.event.workflow_run.head_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -76,7 +96,7 @@ jobs:
       - name: Construire et contrôler
         id: build
         env:
-          SHA: ${{ inputs.sha }}
+          SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
         run: |
           set -Eeuo pipefail
           # Valeurs publiques, versionnées avec la cible.
@@ -96,19 +116,19 @@ jobs:
   promote:
     name: Serveur dao.tn
     needs: [admission, package]
-    if: ${{ !cancelled() && needs.admission.result == 'success' && (inputs.operation == 'rollback' || needs.package.result == 'success') }}
+    if: ${{ !cancelled() && needs.admission.outputs.go == 'true' && (inputs.operation == 'rollback' || needs.package.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
     env:
-      SHA: ${{ inputs.sha }}
-      OPERATION: ${{ inputs.operation }}
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+      OPERATION: ${{ inputs.operation || 'deploy' }}
       PACKAGE_SHA256: ${{ needs.package.outputs.sha256 }}
       RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.operation == 'rollback' && 'main' || inputs.sha }}
+          ref: ${{ inputs.operation == 'rollback' && 'main' || inputs.sha || github.event.workflow_run.head_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
