@@ -7,6 +7,7 @@ import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./supp
 // les montants du lot reviennent à leur valeur de départ et l'historique reste. Aucun mouvement d'argent.
 
 const millimes = (text: string) => { const m = /([\d\s\u00a0\u202f]+(?:,\d{1,3})?)\s*TND/.exec(text); return m ? Math.round(Number(m[1].replace(/\s/g, "").replace(",", ".")) * 1000) : null; };
+const LEFTOVER = /^RECETTE .*Versement .*\(test, ne pas traiter\)$/;
 async function openPayments(page: Page, projectId: string) {
   await page.goto(`/app/native-execution/${projectId}?section=versements`);
   await waitForContent(page);
@@ -49,6 +50,36 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
     await own.getByRole("row", { name: `Voir les versements : ${lotTitle}`, exact: true }).click();
     return own.getByTestId("payment-lot");
   };
+
+  // Un passage interrompu laisse ses versements fictifs ouverts : les solder d'abord, par les mêmes gestes.
+  const openLeftover = async (page: Page, state: string) => {
+    const lot = await openLot(page);
+    const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le versement/ }).filter({ hasText: state });
+    for (let i = 0; i < await rows.count(); i++) {
+      await rows.nth(i).click();
+      const panel = page.getByRole("dialog", { name: "Détail du versement" });
+      if (await panel.getByText(LEFTOVER).count()) return panel;
+      await panel.getByRole("button", { name: "Fermer" }).click();
+    }
+    return null;
+  };
+  const cancelLabel = "Pourquoi annuler ce versement confirmé ?";
+  for (let left; (left = await openLeftover(client, "À confirmer"));) {
+    await left.getByRole("button", { name: "Retirer" }).click();
+    await left.getByLabel("Pourquoi retirez-vous cette déclaration ?").fill("Reste d'une recette interrompue (test)");
+    await left.getByRole("button", { name: "Retirer", exact: true }).click();
+    await expect(client.getByTestId("payment-message")).toContainText("Déclaration retirée");
+  }
+  for (let left; (left = await openLeftover(client, "Confirmé"));) {
+    await left.getByRole("button", { name: "Demander l’annulation" }).click();
+    await left.getByLabel(cancelLabel).fill("Reste d'une recette interrompue (test)");
+    await left.getByRole("button", { name: "Demander l’annulation" }).click();
+    await expect(client.getByTestId("payment-message")).toContainText("Demande envoyée");
+    const answer = await openLeftover(artisan, "Annulation demandée");
+    await answer!.getByRole("button", { name: "Accepter l’annulation" }).click();
+    await expect(artisan.getByTestId("payment-message")).toContainText("annulé d’un commun accord");
+  }
+  detail = await openLot(client);
 
   const before = millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0;
   const engaged = millimes(await figure(detail, "Engagé").innerText())!;
@@ -109,7 +140,7 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
   // Annulation d'un commun accord : retour aux montants de départ.
   panel = await openPayment(client, detail, "Confirmé");
   await panel.getByRole("button", { name: "Demander l’annulation" }).click();
-  await panel.getByLabel("Pourquoi annuler ce versement confirmé ?").fill("Fin de recette #850 (test, ne pas traiter)");
+  await panel.getByLabel(cancelLabel).fill("Fin de recette #850 (test, ne pas traiter)");
   await panel.getByRole("button", { name: "Demander l’annulation" }).click();
   await expect(client.getByTestId("payment-message")).toContainText("Demande envoyée");
   own = await openLot(artisan);
