@@ -15,6 +15,14 @@ async function openPayments(page: Page, projectId: string) {
   await expect(section.getByText("Chargement des versements…")).toHaveCount(0, { timeout: 20_000 });
   return section;
 }
+// #880 : situation du paiement du chantier, calculée d'après les versements (Planning › Suivi déclaratif).
+async function openTracking(page: Page, projectId: string) {
+  await page.goto(`/app/projects/${projectId}?tab=planning`);
+  await waitForContent(page);
+  await page.locator("summary").filter({ hasText: "Suivi déclaratif du chantier" }).click();
+  await expect(page.locator("#planning-tracking")).not.toContainText("Chargement…", { timeout: 20_000 });
+  return page.locator("#planning-tracking");
+}
 const figure = (detail: Locator, name: string) => detail.getByTestId("payment-reconciliation").locator("div").filter({ has: detail.page().getByText(name, { exact: true }) }).locator("dd");
 
 test("Versements : déclaration en attente, confirmation, solde, rechargement et annulation", async ({ as, snap }, testInfo) => {
@@ -55,6 +63,7 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
   expect(millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0).toBe(before);
   await snap(client, "versement-declare-client");
   await expectNoHorizontalOverflow(client);
+  await expect((await openTracking(client, projectId)).getByTestId("payment-status-auto")).toContainText(before ? "Partiellement payé" : "Non payé");
 
   // La ligne la plus récente à confirmer est ouverte et vérifiée par sa note unique.
   const openPayment = async (page: Page, lot: Locator, state: string) => {
@@ -89,6 +98,13 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
     expect(millimes(await figure(detail, "Solde du contrat").innerText())).toBe(Math.abs(engaged - before - 2_100_000));
   }
   await snap(client, "versement-confirme-client");
+  await expect((await openTracking(client, projectId)).getByTestId("payment-status-auto")).toContainText("Partiellement payé");
+  await snap(client, "situation-paiement-client");
+  await expectNoHorizontalOverflow(client);
+  const seen = (await openTracking(artisan, projectId)).getByTestId("payment-status-auto");
+  await expect(seen).toContainText("Suivie par versement");
+  await expect(seen).not.toContainText("Partiellement payé");
+  detail = await openLot(client);
 
   // Annulation d'un commun accord : retour aux montants de départ.
   panel = await openPayment(client, detail, "Confirmé");
