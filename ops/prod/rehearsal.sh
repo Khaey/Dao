@@ -262,6 +262,15 @@ if [ "$MODE" = system ]; then
   sudo systemctl start dao-prod.service
   for _ in $(seq 15); do health >/dev/null 2>&1 && break; sleep 2; done; health
   pass "$step"
+
+  step='renouvellement des clés : nouvelle sauvegarde, anciennes toujours lisibles'
+  former="$(sudo find $STATE/backups -name VERIFIED -printf '%h\n' | sort | tail -1)"; sleep 1
+  sudo bash "$HERE/renouveler-cles.sh" > "$WORK/cles.txt"; grep -q 'sauvegarde refaite et relue' "$WORK/cles.txt"
+  latest="$(sudo find $STATE/backups -name VERIFIED -printf '%h\n' | sort | tail -1)"; [ "$latest" != "$former" ]
+  reads() { sudo sh -c 'export GNUPGHOME=$(mktemp -d); gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-file "$1" "$2/database.dump.gpg" >/dev/null 2>&1' sh "$1" "$2"; }
+  reads $ETC/backup.passphrase "$latest"; reads "$(sudo find $ETC -name 'backup.passphrase.2*' | sort | tail -1)" "$former"
+  if reads $ETC/backup.passphrase "$former"; then false; fi
+  pass "$step"
 fi
 if [ "${DAO_REHEARSAL_KEEP:-0}" != 1 ]; then for s in a b; do "$HERE/rehearsal-stack.sh" stop "$WORK/$s"; done; fi
 echo "REHEARSAL_PASS mode=$MODE sha=$SHA"

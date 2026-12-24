@@ -62,6 +62,18 @@ service sbp_repetition > "$WORK/sortie-2.txt" 2>&1 || { tail -30 "$WORK/sortie-2
 grep -q 'déjà donnée' "$WORK/sortie-2.txt"; login
 pass
 
+step='renouvellement des clés'
+old_auth="$(sudo cat /home/dao-prod/.ssh/authorized_keys)"; old_env="$(sudo cat /etc/dao-prod/caddy.env)"; old_pass="$(sudo sha256sum < /etc/dao-prod/backup.passphrase)"
+sudo bash "$HERE/renouveler-cles.sh" > "$WORK/cles.txt"; grep -q CLES_RENOUVELEES "$WORK/cles.txt"
+[ "$old_auth" != "$(sudo cat /home/dao-prod/.ssh/authorized_keys)" ]; [ "$old_env" != "$(sudo cat /etc/dao-prod/caddy.env)" ]; [ "$old_pass" != "$(sudo sha256sum < /etc/dao-prod/backup.passphrase)" ]
+sudo -u dao-prod test -r /etc/dao-prod/backup.passphrase
+sed -n '/BEGIN OPENSSH/,/END OPENSSH/p' "$WORK/cles.txt" > "$WORK/deploy"; chmod 0600 "$WORK/deploy"
+sudo grep -Fqx "restrict $(ssh-keygen -yf "$WORK/deploy" | cut -d' ' -f1,2)" /home/dao-prod/.ssh/authorized_keys
+new_code="$(sudo sed -n 's/^DAO_BETA_CODE=//p' /etc/dao-prod/caddy.env)"; old_code="$(sed -n 's/^DAO_BETA_CODE=//p' <<<"$old_env")"
+join() { curl -sk --resolve dao.tn:443:127.0.0.1 -o /dev/null -w '%{http_code}' "https://dao.tn/beta/$1"; }
+[ "$(join "$new_code")" = 302 ]; [ "$(join "$old_code")" = 404 ]
+pass
+
 step='ouverture refusée sans pages légales ni DNS'
 refused 'pages légales incomplètes' sudo bash "$HERE/acces.sh" public
 refused 'pas ce serveur\|ne répond pas' sudo bash "$HERE/acces.sh" certificat
