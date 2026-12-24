@@ -12,7 +12,7 @@ export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2',
     <div className="relative flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-7 lg:py-4">
       <div className="min-w-0 flex-[1_1_190px]"><Heading id={titleId ?? 'project-hero-title'} className="break-words text-[22px] font-extrabold leading-tight tracking-tight lg:text-[30px]">{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
         {children && <div className="mt-0.5 text-[13px] leading-snug text-white/85 lg:text-[15px]">{children}</div>}</div>
-      {aside && <div className="shrink-0">{aside}</div>}
+      {aside && <div className="max-w-full shrink-0">{aside}</div>}
     </div>
   </section>;
   return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className={`relative overflow-hidden rounded-panel bg-ink text-white ${large ? '' : '-mb-3 min-[701px]:-mb-2.5'}`}>
