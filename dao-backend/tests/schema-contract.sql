@@ -95,7 +95,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222063500','20261222074500'];
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
-  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000'];
+  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
   expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
@@ -469,6 +469,7 @@ BEGIN
     'public.lot_payments_snapshot_v1(uuid)',
     'public.lot_payment_command_v1(text,jsonb,text)',
     'public.lot_payment_request_command_v1(text,jsonb,text)',
+    'public.project_payment_status_v1(uuid)',
     'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)',
     'public.project_report_share_command_v1(jsonb)'

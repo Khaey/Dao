@@ -201,6 +201,11 @@ function rpc(name:string,args:Row):unknown {
       settings:Object.fromEntries(SETTINGS_CATALOG.filter(s=>s.workspaces.includes(role)).map(s=>[s.key,{value:s.default,state:s.default===false?'unavailable':'available',source:'default'}]))};
     case 'project_today_v1':return snapshot(site).data;
     case 'schedule_delays_v1':return snapshot(site).delays;
+    case 'project_payment_status_v1':{
+      // Même règle que la base : lots attribués, versements confirmés.
+      const {data,rows}=snapshot(site), lots=ledger(site,rows,data,client).lots.map(l=>l.summary), paid=lots.filter(l=>Number(l.confirmedMillimes)>0).length;
+      return {projectId:projectIdOf(site),automatic:paid>0,canOpenPayments:lots.length>0,
+        status:!client||!paid?null:lots.every(l=>Number(l.confirmedMillimes)>=Number(l.revisedMillimes))?'paid':'partial'};}
     case 'engineering_followup_v1':return {version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
     case 'project_decisions_v1':{

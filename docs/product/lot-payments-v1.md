@@ -61,6 +61,14 @@ déclarée, autorisée ou contestée ; situation de travaux soumise, validée, �
 Actions `request`, `request_withdraw`, `request_refuse` de `POST /api/projects/payments` (RPC
 `lot_payment_request_command_v1`) ; `declare` accepte `requestId`.
 
+## Situation du paiement du chantier (#880)
+
+Décision d'Ahmed (24/12/2026) : elle est **automatique** dès qu'un versement est déclaré sur un lot attribué.
+« Non payé » : aucun versement confirmé ; « Payé » : chaque lot attribué est couvert par ses versements confirmés,
+avenants compris ; « Partiellement payé » : le reste. Le trop-versé d'un lot n'en compense pas un autre. Sans versement
+en cours, la valeur choisie à la main s'applique. Le Client et le Gestionnaire affecté lisent le statut ; un Artisan est renvoyé
+vers ses versements. Calcul à la lecture (`project_payment_status_v1`), sans effet juridique ni financier.
+
 ## Situations : pas de double comptage
 
 Chaque ligne du devis est cumulée sur les situations validées puis plafonnée à sa quantité prévue ; une intervention
