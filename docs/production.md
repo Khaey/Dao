@@ -103,6 +103,8 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 - **Restaurer** : créer un projet, appliquer les migrations au même niveau, pointer `target.json` et `dao-prod.env` dessus, `restore.sh <sauvegarde>`. `--replace-existing-data` **efface** la cible : accord d'Ahmed obligatoire. Les mots de passe sont conservés, les sessions non.
 - « DAO supervision dao.tn » contrôle toutes les 30 minutes pages, base, HTTPS, redirection et âge de sauvegarde (< 36 h). Deux échecs ouvrent une issue assignée à Ahmed, fermée au retour à la normale.
 
+- Caddy se relance seul après un démarrage manqué (`caddy-dropin.conf`, installé par `bootstrap-prod.sh` et `acces.sh page`).
+
 ### Incident
 1. Lire l'issue d'alerte. 2. `systemctl status dao-prod`, puis `journalctl -u dao-prod -n 100`. 3. Régression après mise en ligne : `rollback`. 4. Base injoignable : état Supabase. 5. Fuite suspectée : `DAO_ACCESS=beta` et nouveau `DAO_BETA_CODE`, rotation des clés, sauvegarde conservée. 6. Restauration seulement si les données sont atteintes.
 
