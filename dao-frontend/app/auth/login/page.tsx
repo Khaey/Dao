@@ -80,9 +80,9 @@ export default function Login() {
   }
 
   return (
-    <main className="min-h-screen bg-sand text-ink">
+    <main className="flex min-h-dvh flex-col bg-sand text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-5 py-4 md:px-8">
+        <div className="flex items-center justify-between gap-4 px-5 py-4 md:px-8">
           <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-2xl font-extrabold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
           <div className="flex items-center gap-4">
             <Link href="/" className={`rounded-md py-2 text-sm text-ink/65 hover:text-ink sm:hidden ${focus}`}>← Accueil</Link>
@@ -91,19 +91,19 @@ export default function Login() {
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1600px] lg:min-h-[calc(100vh-73px)] lg:grid-cols-2">
-        <section aria-label="Votre espace de chantier" className="relative mx-5 mt-3 h-24 overflow-hidden sm:h-52 rounded-xl bg-ink text-white md:mx-8 lg:m-5 lg:h-auto lg:min-h-[640px] lg:rounded-2xl">
+      <div className="w-full lg:grid lg:flex-1 lg:grid-cols-2">
+        <section aria-label="Votre espace de chantier" className="relative h-28 overflow-hidden bg-ink text-white sm:h-52 lg:h-auto">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/simulateur/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#101b1a99] via-[#101b1a1a] via-35% to-[#101b1ae6]" />
-          <div className="absolute inset-x-5 bottom-4 hidden sm:block lg:inset-x-10 lg:bottom-11">
+          <div className="absolute inset-x-5 bottom-4 hidden sm:block lg:inset-x-8 lg:bottom-10">
             <p className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b] lg:text-[11px]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Votre espace de chantier</p>
             <p className="mt-2 max-w-xl text-3xl font-bold leading-[1.05] tracking-tight [text-shadow:0_1px_8px_#0008] lg:mt-4 lg:text-6xl">Votre projet vous attend.</p>
             <p className="mt-4 hidden max-w-sm text-base leading-7 text-white/90 lg:block">Retrouvez vos chantiers, vos interlocuteurs et vos décisions, au même endroit.</p>
           </div>
         </section>
 
-        <section aria-labelledby="login-title" className="flex items-center justify-center px-6 py-5 sm:px-10 sm:py-8 lg:py-12">
+        <section aria-labelledby="login-title" className="flex items-center justify-center px-6 py-5 sm:px-10 sm:py-8 lg:py-6 lg:short:py-3">
           <div className="w-full max-w-[420px]">
             <Link href="/" className={`hidden min-h-11 items-center gap-2 rounded-md text-sm text-ink/65 sm:inline-flex hover:text-ink ${focus}`}><span aria-hidden="true">←</span>Retour à l’accueil</Link>
             <p className="sm:mt-5 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Connexion sécurisée</p>
