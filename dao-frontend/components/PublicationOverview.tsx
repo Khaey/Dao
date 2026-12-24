@@ -4,7 +4,7 @@ import type { PublicationSummary } from './publication-state';
 
 function Tile({ title, ok, value, hint }: { title: string; ok: boolean; value: string; hint: string }) {
   const Icon = ok ? Eye : EyeOff;
-  return <div className="min-w-0 rounded-tile border border-deck-line bg-deck-card p-4">
+  return <div className="min-w-0 rounded-2xl border border-black/[0.06] bg-white p-4">
     <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-black/45"><Icon aria-hidden="true" size={14} className={ok ? 'text-teal' : 'text-clay'} />{title}</p>
     <p className={`mt-1.5 text-base font-bold ${ok ? 'text-teal' : 'text-ink'}`}>{value}</p>
     <p className="mt-1 text-xs leading-relaxed text-black/55">{hint}</p>
@@ -32,6 +32,6 @@ export default function PublicationOverview({ summary, onOpen }: { summary: Publ
         <button type="button" onClick={() => onOpen(item.section)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-teal hover:bg-teal/5">Ouvrir<ArrowRight aria-hidden="true" size={14} /><span className="sr-only"> la section concernée</span></button>
       </li>)}</ul>
       {todo.length > 5 && <p className="mt-2 text-xs text-black/50">+ {todo.length - 5} autre{todo.length - 5 > 1 ? 's' : ''} élément{todo.length - 5 > 1 ? 's' : ''} à compléter dans les sections ci-dessous.</p>}
-    </div> : <p className="flex items-center gap-2 rounded-field bg-deck-open px-4 py-3 text-sm font-medium text-teal"><CheckCircle2 aria-hidden="true" size={16} />Tout ce que vous avez préparé est visible par les clients.</p>}
+    </div> : <p className="flex items-center gap-2 rounded-2xl bg-teal/[0.06] px-4 py-3 text-sm font-medium text-teal"><CheckCircle2 aria-hidden="true" size={16} />Tout ce que vous avez préparé est visible par les clients.</p>}
   </Card>;
 }

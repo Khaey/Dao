@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, ChevronRight, Hammer, Trophy } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { readAgreement } from '../../lib/precontract';
-import { workspacePhoto } from '../../lib/workspace-photo';
 import { useAuthenticatedUser } from '../../lib/use-authenticated-user';
 
 // #356: what the awarded Artisan really won, from rows their JWT may read (award_items/awards of their own
@@ -82,20 +81,16 @@ export function AwardedProjectsView({ projects, compact = false, states, onFollo
   projects: AwardedProject[]; compact?: boolean; states: Record<string, AgreementState>; onFollow?: () => void;
 }) {
   if (!projects.length) return null;
-  return <section aria-labelledby="awarded-title" className="rounded-3xl border border-deck-line bg-white p-4 sm:p-6">
+  return <section aria-labelledby="awarded-title" className="rounded-2xl border border-teal/20 bg-teal/[0.03] p-5 sm:p-6">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="awarded-title" className="flex items-center gap-2 text-xl font-bold text-ink"><Trophy aria-hidden="true" size={19} className="text-teal" />Mes chantiers attribués</h2><p className="text-sm text-black/55">{projects.length} chantier{projects.length > 1 ? 's' : ''} · {projects.reduce((sum, project) => sum + project.lots.length, 0)} lot{projects.reduce((sum, project) => sum + project.lots.length, 0) > 1 ? 's' : ''} retenu{projects.reduce((sum, project) => sum + project.lots.length, 0) > 1 ? 's' : ''}</p></div>
     <p className="mt-1 text-sm text-black/60">Le Client vous a choisi pour ces lots. Convenir des conditions est facultatif et ne signe aucun contrat.</p>
-    <ul className={`mt-4 grid gap-3 ${compact ? '' : 'lg:grid-cols-2'}`}>{projects.map(project => <li key={project.projectId} className="min-w-0 overflow-hidden rounded-3xl border border-deck-line bg-white">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={workspacePhoto(null, project.projectId)} alt="" loading="lazy" decoding="async" className="h-36 w-full object-cover" />
-      <div className="p-4">
-      <h3 className="break-words text-lg font-extrabold text-ink">{project.title}</h3>
+    <ul className={`mt-4 grid gap-3 ${compact ? '' : 'lg:grid-cols-2'}`}>{projects.map(project => <li key={project.projectId} className="min-w-0 rounded-2xl border border-black/[0.06] bg-white p-4">
+      <h3 className="break-words font-bold text-ink">{project.title}</h3>
       <ul className="mt-2 divide-y divide-black/5 text-sm">{project.lots.map(lot => <li key={lot.awardItemId} className="py-2"><span className="flex flex-wrap items-baseline justify-between gap-2"><span className="min-w-0 break-words text-ink">{lot.title}</span><span className="tabular-nums text-black/60">{money(lot.agreedMillimes)}</span></span><span className="mt-0.5 block text-xs text-black/55">Lot retenu{states[lot.awardId] ? ` · ${agreementStateLabel[states[lot.awardId]]}` : ''}</span></li>)}</ul>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {project.awardIds.filter(id => states[id]).map(id => <Link key={id} href={`/app/awards/${id}/conditions`} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${states[id] === 'agreed' ? 'border border-black/10 bg-white text-ink hover:border-teal' : 'bg-vif text-white hover:bg-teal'}`}><CalendarClock aria-hidden="true" size={16} />{conditionsLinkLabel(project.lots, id)}</Link>)}
+        {project.awardIds.filter(id => states[id]).map(id => <Link key={id} href={`/app/awards/${id}/conditions`} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${states[id] === 'agreed' ? 'border border-black/10 bg-white text-ink hover:border-teal' : 'bg-teal text-white hover:bg-tealdark'}`}><CalendarClock aria-hidden="true" size={16} />{conditionsLinkLabel(project.lots, id)}</Link>)}
         {onFollow ? <button onClick={onFollow} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Hammer aria-hidden="true" size={16} />Suivi du chantier</button> : <Link href={`/app/native-execution/${project.projectId}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Hammer aria-hidden="true" size={16} />Suivi du chantier</Link>}
         {project.publicationId && <Link href={`/app/artisan/publications/${project.publicationId}`} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-teal/5">Voir le DAO<ChevronRight aria-hidden="true" size={15} /></Link>}
-      </div>
       </div>
     </li>)}</ul>
   </section>;

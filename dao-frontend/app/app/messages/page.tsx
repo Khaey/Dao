@@ -1,10 +1,10 @@
 'use client';
 
+import ProjectHero from '../../../components/project-tabs/ProjectHero';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { HelpCircle, LifeBuoy, MessageCircle, Search } from 'lucide-react';
 import { Card, Input } from '../../../components/ui';
-import { WorkspaceHeader } from '../../../components/WorkspaceChrome';
 import { projectApi } from '../../../lib/collaboration';
 import SupportPanel from '../../../components/support/SupportPanel';
 import { originRoute, type SupportOrigin } from '../../../lib/support-client';
@@ -72,12 +72,12 @@ export default function MessagesPage() {
     return needle ? sorted.filter((row) => normalize(`${row.participant_name} ${row.project_title}`).includes(needle)) : sorted;
   }, [rows, query]);
 
-  return <section className="w-full space-y-6">
-    <WorkspaceHeader photo="/simulateur/sejour.webp" title="Messages & Assistance" titleId="messages-title" stats={loading || error ? [] : [{ value: rows.length, label: rows.length > 1 ? 'conversations' : 'conversation' }, { value: unread, label: unread > 1 ? 'non lus' : 'non lu' }]}>Vos échanges de chantier et votre lien avec l’équipe D.A.O.</WorkspaceHeader>
-    <div role="tablist" aria-label="Type de messages" onKeyDown={onTabKey} className="flex gap-1 rounded-2xl border border-line bg-white p-1">
+  return <section className="space-y-4">
+    <ProjectHero slim photo="/simulateur/maison.webp" title="Messages & Assistance" titleId="messages-title" as="h1">Vos échanges de chantier et votre lien avec l’équipe D.A.O.</ProjectHero>
+    <div role="tablist" aria-label="Type de messages" onKeyDown={onTabKey} className="flex gap-1 rounded-2xl border border-black/[0.06] bg-white p-1">
       {([['chantiers', 'Chantiers', MessageCircle], ['assistance', 'Assistance D.A.O.', LifeBuoy], ['rfi','Questions techniques',HelpCircle]] as const).map(([key, label, Icon]) => <button key={key} ref={tabRefs[key]} type="button" role="tab" id={`tab-${key}`}
         aria-selected={tab === key} aria-controls={`panel-${key}`} tabIndex={tab === key ? 0 : -1} onClick={() => selectTab(key)}
-        className={`inline-flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${tab === key ? 'bg-ink text-white' : 'text-black/60 hover:bg-sand hover:text-ink'}`}>
+        className={`inline-flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${tab === key ? 'bg-vif text-white' : 'text-black/60 hover:bg-sand hover:text-ink'}`}>
         <Icon aria-hidden="true" size={16} />{label}
         {key === 'chantiers' && unread > 0 && <span className={`rounded-full px-1.5 text-xs font-bold ${tab === key ? 'bg-white text-ink' : 'bg-clay text-white'}`} aria-label={`${unread} non lu${unread > 1 ? 's' : ''}`}>{unread}</span>}
       </button>)}

@@ -7,7 +7,7 @@ import ProofThumb from '../dashboard/ProofThumb';
 import { Card } from '../ui';
 import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import type { ProjectDetailContext } from './context';
-import SummaryTile, { summaryGrid, type TileBand } from './SummaryTile';
+import SummaryTile, { summaryGrid } from './SummaryTile';
 
 // #619 maquette Preuves : quatre compteurs, filtres, grille de justificatifs, puis « Contrôles, réserves et situations ».
 // Le carnet, l'historique d'exécution et les documents (fonctions historiques) restent accessibles, en bas de page.
@@ -50,14 +50,14 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
   const situations = ready ? trackedDecisions.view!.byKind.situation?.total ?? 0 : null;
   const follow = (trackedDecisions.view?.items ?? []).filter(item => item.kind === 'reserve' || item.kind === 'situation');
   const pills: [Filter, string, number][] = [['all', 'Tous', cards.length], ['attached', 'Justificatif joint', attached], ['declared', 'Déclaré', declared]];
-  const tile = (icon: ReactNode, value: string, label: string, band: TileBand, testId = 'proof-tile-value') => <SummaryTile icon={icon} value={value} label={label} band={band} testId={testId} />;
+  const tile = (icon: ReactNode, value: string, label: string, testId = 'proof-tile-value') => <SummaryTile icon={icon} value={value} label={label} testId={testId} />;
   return (
     <div className="space-y-3 lg:space-y-[14px]">
       <div className={summaryGrid} data-testid="proof-tiles">
-        {tile(<Camera size={20} />, String(attached), plural(attached, 'justificatif joint', 'justificatifs joints'), 'orange')}
-        {tile(<AlertTriangle size={20} />, String(declared), plural(declared, 'déclaré sans justificatif', 'déclarés sans justificatif'), 'amber')}
-        {tile(<ClipboardCheck size={20} />, reserves === null ? '—' : String(reserves), plural(reserves ?? 0, 'réserve ouverte', 'réserves ouvertes'), 'ink')}
-        {tile(<Layers size={20} />, situations === null ? '—' : String(situations), plural(situations ?? 0, 'situation de travaux', 'situations de travaux'), 'green')}
+        {tile(<Camera size={20} />, String(attached), plural(attached, 'justificatif joint', 'justificatifs joints'))}
+        {tile(<AlertTriangle size={20} />, String(declared), plural(declared, 'déclaré sans justificatif', 'déclarés sans justificatif'))}
+        {tile(<ClipboardCheck size={20} />, reserves === null ? '—' : String(reserves), plural(reserves ?? 0, 'réserve ouverte', 'réserves ouvertes'))}
+        {tile(<Layers size={20} />, situations === null ? '—' : String(situations), plural(situations ?? 0, 'situation de travaux', 'situations de travaux'))}
       </div>
       <section aria-label="Justificatifs" data-testid="proof-gallery" className="rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
         <div className="flex flex-wrap gap-2">{pills.map(([key, label, count]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-chip border px-3 py-1.5 text-[12.5px] ${filter === key ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent font-medium text-ink'}`}>{label} <span className={filter === key ? 'text-white/90' : 'text-ink/60'}>{count}</span></button>)}</div>

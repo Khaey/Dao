@@ -5,15 +5,15 @@ import { formatMillimes } from '../../../lib/money';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
-import { Building2, CalendarDays, Filter, MapPin, Plus, Search, Tag, X } from 'lucide-react';
+import { Building2, Plus, Search, X } from 'lucide-react';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { stageLabels } from '../../../lib/collaboration';
 import { effectiveProjectStatus, displayProjectStatus, approvedVersionLabel, statusLabel } from '../../../lib/utils';
-import { DossierMeter, dossierStepText, dossierSummary, ErrorPanel, fieldClass, Pill, primaryAction, StatusPill } from './_components/ProjectUi';
+import { dossierSummary, ErrorPanel, fieldClass, Pill, primaryAction, StatusPill } from './_components/ProjectUi';
 import { agreementSummary, conditionsLinkLabel, useAgreementStates, useAwardedWork, type AgreementState, type AwardedProject } from '../../../components/artisan/AwardedWork';
 import RowActions, { type RowAction } from '../../../components/projects/RowActions';
 import { clientOfferLabels, myOfferLabels, useClientOffers, useMyOffers, type ClientOffers, type MyOfferState } from '../../../components/projects/offer-signals';
-import { HeaderLink, WorkspaceHeader } from '../../../components/WorkspaceChrome';
+import ProjectHero from '../../../components/project-tabs/ProjectHero';
 import { workspacePhoto } from '../../../lib/workspace-photo';
 import { awardedLotsLabel } from '../../../../dao-backend/src/project-journey/presentation';
 
@@ -52,6 +52,16 @@ function businessStatus(line: Line) {
   return statuses;
 }
 
+type Bucket = 'all' | 'preparation' | 'awarded' | 'works';
+/** Pastilles de la maquette : même règle pour le nombre affiché et pour le filtre. */
+function inBucket(line: Line, bucket: Bucket) {
+  if (bucket === 'preparation') return ['draft', 'rejected', 'client_review', 'dao_review'].includes(line.project?.status ?? '');
+  if (bucket === 'awarded') return businessStatus(line).has('awarded') || businessStatus(line).has('partially_awarded');
+  if (bucket === 'works') return line.project?.project_stage === 'in_progress';
+  return true;
+}
+const buckets: Array<[Bucket, string]> = [['all', 'Tous'], ['preparation', 'En préparation'], ['awarded', 'Attribués'], ['works', 'Travaux en cours']];
+
 export default function Projects() {
   const router = useRouter();
   const wide = useWideLayout();
@@ -59,7 +69,7 @@ export default function Projects() {
   const awarded = useAwardedWork(contractor);
   const [rows, setRows] = useState<ProjectRow[]>([]); const [requestRows, setRequestRows] = useState<{ id: string; project_id: string }[]>([]);
   const [progress, setProgress] = useState<Record<string, { percent: number; lots: number; decisions: number }>>({});
-  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [query, setQuery] = useState(''); const [status, setStatus] = useState(''); const [offerFilter, setOfferFilter] = useState('');
+  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [query, setQuery] = useState(''); const [status, setStatus] = useState(''); const [offerFilter, setOfferFilter] = useState(''); const [bucket, setBucket] = useState<Bucket>('all');
   async function load() { setLoading(true); setError(''); const supabase = supabaseBrowser(); const { data: session } = await supabase.auth.getSession(); const userId = session.session?.user.id ?? null; if (userId) { const [{ data: roles }, { data: profile }] = await Promise.all([supabase.from('user_roles').select('role').eq('user_id', userId), supabase.from('profiles').select('last_workspace').eq('user_id', userId).maybeSingle()]); const hasContractor = Boolean(roles?.some(row => row.role === 'contractor')); const hasClient = Boolean(roles?.some(row => row.role === 'client')); setContractor(hasContractor && (!hasClient || profile?.last_workspace === 'contractor')); } const [projects, versions, requests, governors, delegations, memberships] = await Promise.all([supabase.from('projects').select('id,project_type,usage_code,scale_code,status,desired_end_date,indicative_budget_millimes,surface_m2,created_at,client_id,project_stage').order('created_at', { ascending: false }), supabase.from('project_versions').select('project_id,title,status,governorate_id,delegation_id,locality_id,version_no').order('version_no', { ascending: false }), supabase.from('project_requests').select('id,project_id,status').neq('status', 'withdrawn'), supabase.from('governorates').select('id,name_fr'), supabase.from('delegations').select('id,name_fr'), userId ? supabase.from('project_members').select('project_id,participation_role').eq('user_id', userId).eq('status', 'accepted') : Promise.resolve({ data: [] as { project_id: string; participation_role: string }[] })]); if (projects.error) { setError('Impossible de charger vos projets.'); setLoading(false); return; }
     const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version);
     // 2 084 localités : seules celles des chantiers affichés sont lues (l’API plafonne une lecture à 1 000 lignes).
@@ -101,21 +111,15 @@ export default function Projects() {
     const matchesStatus = !status || (status in businessStatuses ? businessStatus(line).has(status) : project ? displayProjectStatus(project.status) === status : false);
     const matchesOffers = !offerFilter || (contractor ? line.myOffers === offerFilter : line.offers?.state === offerFilter);
     const text = [line.title, project?.location, project ? typeLabels[project.project_type] : '', project ? statusLabel[displayProjectStatus(project.status)] : '', commercial(line, agreementStates)?.text, ...(line.award?.lots.map(lot => lot.title) ?? [])].join(' ').toLocaleLowerCase('fr');
-    return matchesStatus && matchesOffers && (!normalized || text.includes(normalized)); }); }, [query, lines, status, offerFilter, contractor, agreementStates]);
-  const filtersActive = Boolean(query || status || offerFilter);
-  const clearFilters = () => { setQuery(''); setStatus(''); setOfferFilter(''); };
+    return inBucket(line, bucket) && matchesStatus && matchesOffers && (!normalized || text.includes(normalized)); }); }, [query, lines, status, offerFilter, bucket, contractor, agreementStates]);
+  const filtersActive = Boolean(query || status || offerFilter || bucket !== 'all');
+  const clearFilters = () => { setQuery(''); setStatus(''); setOfferFilter(''); setBucket('all'); };
   const createLabel = contractor ? 'Ajouter un chantier client' : 'Nouveau chantier';
   // Do not claim « Aucune candidature » or zero awarded lots while the Artisan's award/offer reads are unknown.
   const commercialFailed = contractor && (awarded.failed || myOffers.failed);
   const commercialLoading = contractor && !commercialFailed && (!awarded.ready || !myOffers.ready);
   const busy = loading || commercialLoading;
   const isEmpty = !busy && !error && !commercialFailed && lines.length === 0;
-  const counters = [
-    { label: 'chantiers', value: lines.length },
-    { label: 'préparation', value: rows.filter(row => ['draft', 'rejected', 'client_review', 'dao_review'].includes(row.status)).length },
-    { label: 'attribués', value: lines.filter(line => businessStatus(line).has('awarded') || businessStatus(line).has('partially_awarded')).length },
-    { label: 'en travaux', value: rows.filter(row => row.project_stage === 'in_progress').length },
-  ];
 
   // #387 phase 2: one « Suivi du chantier » destination per chantier. Awarded lots open the native follow-up (lots,
   // planning, journal, documents, conditions); a chantier followed only by its own team keeps its project tab.
@@ -157,42 +161,61 @@ export default function Projects() {
     router.push(href);
   };
 
-  const statusCell = (line: Line) => { const business = commercial(line, agreementStates), project = line.project; return <>
-    {business ? <Pill tone={business.tone}>{business.text}</Pill> : project ? <StatusPill status={displayProjectStatus(project.status)} /> : null}
-    {business?.sub && <p className="mt-1.5 text-xs font-medium text-ink/70">{business.sub}</p>}
-    {project && business && <p className="mt-1.5 text-xs text-ink/65">Dossier : {statusLabel[displayProjectStatus(project.status)] ?? 'à préciser'}</p>}
-    {project && !business && <><div className="mt-2 flex items-center gap-2"><DossierMeter status={project.status} /><span className="sr-only">{dossierStepText(project.status)}</span></div><p className="mt-1.5 text-xs text-ink/65">{dossierSummary(project.status)}</p></>}
-    {project && ['open', 'published', 'closed'].includes(project.projectStatus) && approvedVersionLabel(project.versionStatus, project.versionNo) && <p className="mt-1 text-xs text-ink/65">{approvedVersionLabel(project.versionStatus, project.versionNo)}</p>}
-    {line.offers && line.offers.state !== 'none' && !business && <p className={`mt-1 text-xs font-semibold ${line.offers.state === 'unknown' ? 'text-red-700' : 'text-clay'}`}>{line.offers.state === 'unknown' ? 'Offres indisponibles — réessayez' : `${line.offers.offers} offre${line.offers.offers > 1 ? 's' : ''} reçue${line.offers.offers > 1 ? 's' : ''}`}</p>}
-    {line.myOffers && line.myOffers !== 'none' && !line.award && <p className="mt-1 text-xs text-ink/65">Mon offre : {myOfferLabels[line.myOffers]}</p>}
-  </>; };
+  const statusCell = (line: Line) => {
+    const business = commercial(line, agreementStates), project = line.project, version = project && ['open', 'published', 'closed'].includes(project.projectStatus) ? approvedVersionLabel(project.versionStatus, project.versionNo) : null;
+    const notes = [
+      business?.sub,
+      project && (business ? `Dossier : ${statusLabel[displayProjectStatus(project.status)] ?? 'à préciser'}` : dossierSummary(project.status)),
+      version,
+      line.offers && line.offers.state !== 'none' && !business ? line.offers.state === 'unknown' ? 'Offres indisponibles, réessayez' : `${line.offers.offers} offre${line.offers.offers > 1 ? 's' : ''} reçue${line.offers.offers > 1 ? 's' : ''}` : null,
+      line.myOffers && line.myOffers !== 'none' && !line.award ? `Mon offre : ${myOfferLabels[line.myOffers]}` : null,
+      project && !project.client_id ? 'Client à confirmer' : null,
+    ].filter(Boolean) as string[];
+    return <>
+      {business ? <Pill tone={business.tone}>{business.text}</Pill> : project ? <StatusPill status={displayProjectStatus(project.status)} /> : null}
+      {notes.length > 0 && <p className="mt-1 text-xs leading-[1.35] text-[#5E584F]">{notes.map((note, index) => <span key={note}>{index > 0 && ' · '}<span className={note.startsWith('Offres indisponibles') ? 'text-red-700' : note.includes('reçue') ? 'font-semibold text-teal' : undefined}>{note}</span></span>)}</p>}
+    </>;
+  };
   const amount = (line: Line) => line.award && !line.project ? { label: 'Montant attribué', value: formatTnd(line.award.lots.reduce((sum, lot) => sum + lot.agreedMillimes, 0)) } : { label: 'Budget indicatif', value: formatTnd(line.project?.indicative_budget_millimes) };
   const lotsCell = (line: Line) => line.project ? lotsLabel(line.project.lotCount) : `${lotsLabel(line.award!.lots.length)} attribué${line.award!.lots.length > 1 ? 's' : ''}`;
   const titleCell = (line: Line, className: string) => line.project ? <Link href={`/app/projects/${line.id}`} className={className}>{line.title}</Link> : <span className={className}>{line.title}</span>;
 
-  return <section className="space-y-6" aria-labelledby="projects-title">
-    <WorkspaceHeader photo="/simulateur/r1loc.webp" title="Mes chantiers" titleId="projects-title" stats={!busy && !commercialFailed && lines.length > 0 ? counters : []} actions={!busy && !commercialFailed && !isEmpty ? <HeaderLink main href="/app/projects/new"><Plus size={17} aria-hidden="true" />{createLabel}</HeaderLink> : undefined}>{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués, dans une seule liste.' : 'Tous vos chantiers, leur avancement et ce qui attend votre réponse.'}</WorkspaceHeader>
+  // Photo, titre, lieu et lots retenus : même bloc dans le tableau et dans la liste mobile.
+  const identity = (line: Line) => { const project = line.project; return <div className="flex min-w-0 items-center gap-3">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={workspacePhoto(project?.project_type, line.id)} alt="" loading="lazy" decoding="async" className="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
+    <div className="min-w-0">
+      {titleCell(line, 'line-clamp-2 break-words text-[15px] font-bold leading-tight text-ink hover:text-teal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal')}
+      <p className="mt-0.5 text-xs leading-[1.35] text-[#5E584F]">{project ? [project.location, `${typeLabels[project.project_type] ?? 'Projet'}${project.surface_m2 ? ` ${project.surface_m2} m²` : ''}`, roleLabel(project.myRole)].filter(Boolean).join(' · ') : 'Mon rôle : Artisan attributaire'}{project && <> <ProjectProfileBadge usage={project.usage_code} scale={project.scale_code} /></>}</p>
+      {line.award && <ul className="mt-0.5 text-xs leading-[1.35] text-ink/80">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
+    </div></div>; };
+  const progressCell = (line: Line) => { const value = progress[line.id]; return value && value.lots > 0
+    ? <div className="flex items-center gap-2.5"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${value.percent}%` }} /></div><span className="w-11 shrink-0 whitespace-nowrap text-right tabular-nums text-ink">{value.percent} %</span></div>
+    : <span className="text-xs text-[#5E584F]">{line.award ? '—' : 'Aucun lot attribué'}</span>; };
+  const decisions = (line: Line) => progress[line.id]?.decisions ?? 0;
+  const showCreate = !busy && !commercialFailed && !isEmpty;
 
-    {(busy || (!commercialFailed && lines.length > 0)) && <div className="rounded-2xl border border-deck-line bg-deck-card p-3 sm:p-4">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_15rem_auto] lg:items-center">
-        <div className="relative">
+  return <section className="space-y-3" aria-labelledby="projects-title">
+    <ProjectHero slim photo="/simulateur/r1loc.webp" title="Mes chantiers" titleId="projects-title" as="h1" aside={showCreate ? <Link href="/app/projects/new" aria-label={createLabel} className="inline-flex min-h-10 items-center gap-2 rounded-field bg-vif px-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal min-[701px]:px-4"><Plus size={17} aria-hidden="true" /><span className="max-[700px]:sr-only">{createLabel}</span></Link> : undefined}>{contractor ? 'Vos chantiers clients et les lots qui vous sont attribués.' : 'Tous vos chantiers, leur avancement et ce qui vous attend.'}</ProjectHero>
+
+    <div className={busy || (!commercialFailed && !isEmpty && !error) ? 'rounded-panel border border-deck-line bg-deck-card px-3 pb-1 pt-3 lg:px-5 lg:pt-4' : 'contents'}>
+    {(busy || (!commercialFailed && lines.length > 0)) && <div className="space-y-2.5">
+      {!busy && <div className="flex items-center justify-between gap-4">
+        <div role="group" aria-label="Répartition des chantiers" className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{buckets.map(([value, label]) => <button key={value} type="button" aria-pressed={bucket === value} onClick={() => setBucket(value)} className={`min-h-9 shrink-0 rounded-full border px-3.5 text-[13px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal ${bucket === value ? 'border-vif bg-vif font-bold text-white' : 'border-deck-line bg-white text-ink hover:border-vif'}`}>{label} <span className={bucket === value ? '' : 'text-[#5E584F]'}>{lines.filter(line => inBucket(line, value)).length}</span></button>)}</div>
+        <p role="status" className="shrink-0 text-xs text-[#5E584F] max-[700px]:sr-only">{filtered.length} chantier{filtered.length > 1 ? 's' : ''} affiché{filtered.length > 1 ? 's' : ''} sur {lines.length}</p>
+      </div>}
+      <div className="grid gap-2.5 lg:flex lg:items-center">
+        <div className="relative min-w-0 flex-1">
           <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45" />
-          <input aria-label="Rechercher un projet" type="search" className={`${fieldClass} pl-10 placeholder:text-ink/45`} placeholder="Rechercher par projet, lot, lieu ou statut…" value={query} onChange={event => setQuery(event.target.value)} />
+          <input aria-label="Rechercher un projet" type="search" className={`${fieldClass} pl-10 placeholder:text-[#5E584F]`} placeholder="Rechercher un chantier, un lot ou une ville" value={query} onChange={event => setQuery(event.target.value)} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:contents">
-          <div className="relative">
-            <Filter size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45" />
-            <select aria-label="Filtrer par statut" className={`${fieldClass} pl-9`} value={status} onChange={event => setStatus(event.target.value)}><option value="">Tous les statuts</option><optgroup label="Dossier D.A.O.">{adminStatuses.map(value => <option key={value} value={value}>{statusLabel[value]}</option>)}</optgroup><optgroup label="Attribution et travaux">{Object.entries(businessStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</optgroup></select>
-          </div>
-          <div className="relative">
-            <Tag size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45" />
-            <select aria-label={contractor ? 'Filtrer par mes offres' : 'Filtrer par offres'} className={`${fieldClass} pl-9`} value={offerFilter} onChange={event => setOfferFilter(event.target.value)}><option value="">{contractor ? 'Toutes mes offres' : 'Toutes les offres'}</option>{(contractor ? Object.entries(myOfferLabels) : Object.entries(clientOfferLabels).filter(([value]) => value !== 'unknown')).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:contents">
+          <select aria-label="Filtrer par statut" className={`${fieldClass} lg:!w-52`} value={status} onChange={event => setStatus(event.target.value)}><option value="">Tous les statuts</option><optgroup label="Dossier D.A.O.">{adminStatuses.map(value => <option key={value} value={value}>{statusLabel[value]}</option>)}</optgroup><optgroup label="Attribution et travaux">{Object.entries(businessStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</optgroup></select>
+          <select aria-label={contractor ? 'Filtrer par mes offres' : 'Filtrer par offres'} className={`${fieldClass} lg:!w-52`} value={offerFilter} onChange={event => setOfferFilter(event.target.value)}><option value="">{contractor ? 'Toutes mes offres' : 'Toutes les offres'}</option>{(contractor ? Object.entries(myOfferLabels) : Object.entries(clientOfferLabels).filter(([value]) => value !== 'unknown')).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </div>
-        {filtersActive && <button type="button" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-teal transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal" onClick={clearFilters}><X size={15} aria-hidden="true" />Effacer les filtres</button>}
+        {filtersActive && <button type="button" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-field px-3 text-sm font-semibold text-teal transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal" onClick={clearFilters}><X size={15} aria-hidden="true" />Effacer les filtres</button>}
       </div>
-      {lines.length > 0 && <p role="status" className="mt-3 px-1 text-xs text-ink/65">{filtered.length} chantier{filtered.length > 1 ? 's' : ''} affiché{filtered.length > 1 ? 's' : ''} sur {lines.length}</p>}
-      {clientOffers.failed && <p role="alert" className="mt-2 px-1 text-xs text-red-700">Les offres reçues n’ont pas pu être vérifiées : le filtre « Offres » peut être incomplet. Rechargez la page pour réessayer.</p>}
+      {clientOffers.failed && <p role="alert" className="text-xs text-red-700">Les offres reçues n’ont pas pu être vérifiées : le filtre « Offres » peut être incomplet. Rechargez la page pour réessayer.</p>}
     </div>}
 
     {error && <ErrorPanel title="Vos chantiers n’ont pas pu être chargés" message={error} onRetry={() => void load()} />}
@@ -212,47 +235,28 @@ export default function Projects() {
         <button type="button" onClick={clearFilters} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-teal ring-1 ring-inset ring-teal/25 transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><X size={15} aria-hidden="true" />Effacer les filtres</button>
       </div>
       : filtered.length > 0 && <>
-        {wide ? <div className="hidden overflow-x-auto rounded-2xl border border-deck-line bg-deck-card xl:block">
-          <table className="w-full text-left text-sm">
+        {wide ? <table className="mt-1 w-full text-left text-sm">
             <caption className="sr-only">Liste de mes chantiers</caption>
-            <thead className="border-b border-deck-line text-xs font-semibold text-ink/65">
-              <tr><th scope="col" className="py-3.5 pl-4 pr-3 font-semibold">Chantier</th><th scope="col" className="px-3 py-3.5 font-semibold">Statut</th><th scope="col" className="px-3 py-3.5 font-semibold">Avancement</th><th scope="col" className="px-3 py-3.5 font-semibold">Travaux et lots</th><th scope="col" className="px-3 py-3.5 text-right font-semibold">Montant</th><th scope="col" className="hidden px-3 py-3.5 font-semibold min-[1400px]:table-cell">Fin souhaitée</th><th scope="col" className="px-3 py-3.5 text-right font-semibold">Actions</th></tr>
-            </thead>
-            <tbody className="divide-y divide-deck-line">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`align-top transition-colors hover:bg-sand/50 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
-              <td className="py-4 pl-4 pr-3"><div className="flex items-start gap-3 min-[1400px]:gap-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={workspacePhoto(project?.project_type, line.id)} alt="" loading="lazy" decoding="async" className="h-[68px] w-24 shrink-0 min-[1400px]:h-20 min-[1400px]:w-28 rounded-2xl object-cover" /><div className="min-w-0">
-                {titleCell(line, 'line-clamp-2 break-words text-[15px] font-semibold text-ink hover:text-teal focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal')}
-                {project ? <><p className="mt-1 flex items-center gap-1.5 text-xs text-ink/65"><MapPin size={13} aria-hidden="true" className="shrink-0" /><span className="break-words">{project.location}</span></p>
-                  <p className="mt-1 text-xs text-ink/65">{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}{project.myRole && <> · <span className="font-medium text-ink/80">{roleLabel(project.myRole)}</span></>}</p>
-                  <ProjectProfileBadge usage={project.usage_code} scale={project.scale_code} /></>
-                  : <p className="mt-1 text-xs text-ink/65">Mon rôle : Artisan attributaire</p>}
-                {line.award && <ul className="mt-1.5 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
-              </div></div></td>
-              <td className="px-3 py-4">{statusCell(line)}</td>
-              <td className="min-w-[8.5rem] px-3 py-4">{progress[line.id] && progress[line.id].lots > 0 ? <div className="flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress[line.id].percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${progress[line.id].percent}%` }} /></div><span className="w-12 shrink-0 whitespace-nowrap text-right font-bold tabular-nums text-ink">{progress[line.id].percent} %</span></div> : <span className="text-xs text-ink/55">Pas encore de lot attribué</span>}</td>
-              <td className="px-3 py-4"><p className="text-sm text-ink/80">{project ? stageLabels[project.project_stage] ?? 'À préciser' : 'Non renseigné'}</p><p className="mt-1 whitespace-nowrap text-xs tabular-nums text-ink/65">{lotsCell(line)}</p>{project && !project.client_id && <Pill tone="clay" className="mt-2">Client à confirmer</Pill>}</td>
-              <td className="whitespace-nowrap px-3 py-4 text-right"><span className="block font-medium tabular-nums text-ink">{money.value}</span><span className="text-xs text-ink/55">{money.label}</span>{project?.desired_end_date && <span className="mt-1 block text-xs text-ink/65 min-[1400px]:hidden">Fin {formatDate(project.desired_end_date)}</span>}</td>
-              <td className="hidden whitespace-nowrap px-3 py-4 text-ink/70 min-[1400px]:table-cell">{project ? formatDate(project.desired_end_date) : 'Non renseignée'}</td>
-              <td className="px-3 py-3"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></td>
+            <thead className="text-[12.5px] text-[#5E584F]"><tr className="border-b border-deck-line [&>th]:px-2.5 [&>th]:py-2.5 [&>th]:font-normal"><th scope="col" className="!pl-0">Chantier</th><th scope="col">Statut</th><th scope="col">Avancement</th><th scope="col">Décisions</th><th scope="col" className="text-right">Montant</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`border-b border-deck-line align-middle transition-colors last:border-0 hover:bg-deck-open/50 [&>td]:px-2.5 [&>td]:py-2 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
+              <td className="!pl-0">{identity(line)}</td>
+              <td className="min-w-[11rem]">{statusCell(line)}</td>
+              <td className="w-[13rem] min-w-[8.5rem]">{progressCell(line)}<p className="mt-1 text-xs text-[#5E584F]">{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)}</p></td>
+              <td className="whitespace-nowrap">{decisions(line) > 0 ? <span className="font-semibold text-ink">{decisions(line)} à traiter</span> : <span className="text-[#5E584F]">—</span>}</td>
+              <td className="whitespace-nowrap text-right"><span className="block tabular-nums text-ink">{money.value}</span><span className="text-xs text-[#5E584F]">{money.label}</span>{project?.desired_end_date && <span className="block text-xs text-[#5E584F]">Fin {formatDate(project.desired_end_date)}</span>}</td>
+              <td className="!pr-0"><div className="flex items-center justify-end">{href && <span aria-hidden="true" className="whitespace-nowrap text-sm font-bold text-teal">Ouvrir →</span>}<RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div></td>
             </tr>; })}</tbody>
           </table>
-        </div>
-        : <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:hidden" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary), prog = progress[line.id]; return <li key={line.id} className="min-w-0">
-          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`flex h-full min-w-0 flex-col overflow-hidden rounded-3xl border border-deck-line bg-white transition focus-within:ring-2 focus-within:ring-teal hover:border-black/15 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={workspacePhoto(project?.project_type, line.id)} alt="" loading="lazy" decoding="async" className="h-36 w-full object-cover" />
-            <div className="flex flex-1 flex-col p-4">
-            <h2 className="text-lg font-extrabold leading-snug text-ink">{titleCell(line, 'line-clamp-2 break-words')}</h2>
-            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink/65">{project ? <><MapPin size={12} aria-hidden="true" className="shrink-0" /><span className="truncate">{project.location}</span><span aria-hidden="true">·</span><span className="shrink-0">{roleLabel(project.myRole)}</span></> : <span>Mon rôle : Artisan attributaire</span>}</p>
-            {line.award && <ul className="mt-1 space-y-0.5 text-xs text-ink/75">{line.award.lots.map(lot => <li key={lot.awardItemId} className="break-words">Lot retenu : {lot.title}</li>)}</ul>}
-            <div className="mt-2">{statusCell(line)}{project && !project.client_id && <Pill tone="clay" className="mt-1.5">Client à confirmer</Pill>}</div>
-            {prog && prog.lots > 0 && <div className="mt-2 flex items-center gap-3"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${prog.percent}%` }} /></div><span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums text-ink">{prog.percent} %</span></div>}
-            <p className="mt-2 text-xs text-ink/65">{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)} · {money.label} <span className="font-semibold text-ink">{money.value}</span>{project?.desired_end_date && <> · Fin {formatDate(project.desired_end_date)}</>}</p>
-            <div className="mt-1.5 flex justify-end border-t border-deck-line pt-1.5"><RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div>
-            </div>
+        : <ul className="mt-1" aria-label="Liste de mes chantiers">{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <li key={line.id} className="border-b border-deck-line last:border-0">
+          <article data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`min-w-0 space-y-2 py-3 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
+            {identity(line)}
+            <div>{statusCell(line)}</div>
+            {progress[line.id]?.lots > 0 && progressCell(line)}
+            <div className="flex items-center justify-between gap-2"><p className="text-xs leading-[1.5] text-[#5E584F]">{decisions(line) > 0 && <><span className="font-semibold text-ink">{decisions(line)} à traiter</span> · </>}{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)} · {money.label} <span className="font-semibold text-ink">{money.value}</span>{project?.desired_end_date && <> · Fin {formatDate(project.desired_end_date)}</>}</p>
+              <div className="flex shrink-0 items-center">{href && <span aria-hidden="true" className="whitespace-nowrap text-sm font-bold text-teal">Ouvrir →</span>}<RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div></div>
           </article>
         </li>; })}</ul>}
       </>}
+    </div>
   </section>;
 }

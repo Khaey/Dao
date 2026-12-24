@@ -11,8 +11,8 @@ import ProjectTakeoffs from '../../../../components/takeoffs/ProjectTakeoffs';
 import LotPayments from '../../../../components/payments/LotPayments';
 import LotScopeChanges from '../../../../components/execution-native/LotScopeChanges';
 import { Card, SectionHeading } from '../../../../components/ui';
-import { WorkspaceHeader, segmentBar, segmentClass } from '../../../../components/WorkspaceChrome';
-import { workspacePhoto } from '../../../../lib/workspace-photo';
+import ProjectHero from '../../../../components/project-tabs/ProjectHero';
+import { defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
 import { useLiveJournals } from '../../../../components/artisan/AwardedWork';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { isDaoStaff, type AppRole } from '../../../../lib/roles';
@@ -77,10 +77,10 @@ export default function ProjectFollowUpPage() {
     <Link href={fromDao ? '/app/dao/tracking' : '/app/projects'} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal">
       {fromDao ? '← Suivi terrain' : '← Mes chantiers'}
     </Link>
-    <WorkspaceHeader compact photo={workspacePhoto('construction', projectId)} title="Suivi du chantier" titleId="follow-up-title">Lots attribués, dates, avancement, documents et conditions au même endroit. Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</WorkspaceHeader>
+    <ProjectHero slim photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Lots attribués, dates, avancement, documents et conditions au même endroit. Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</ProjectHero>
     {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className={`${segmentBar} min-w-max`}>{available.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
-        className={segmentClass(current === item)}>{sectionLabels[item]}</button>)}</div>
+      <div className="flex min-w-max gap-2">{available.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
+        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}</div>
     </nav>}
     {current === 'planning' && <>
       <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />
