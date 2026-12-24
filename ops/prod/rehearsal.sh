@@ -46,7 +46,9 @@ if [ "$MODE" = system ]; then
   [ "$code_before" = "$(sudo sha256sum /etc/dao-prod/caddy.env /etc/dao-prod/backup.passphrase)" ]
   ETC=/etc/dao-prod; STATE=/var/lib/dao-prod
   dev_ok() { curl -fsSk --resolve dao-dev.test:443:127.0.0.1 https://dao-dev.test/ | grep -q 'instance DEV'; }
-  for _ in 1 2 3 4 5 6; do dev_ok && break; sleep 2; done; dev_ok
+  # Le premier certificat interne peut tarder sur un serveur jetable : une minute au plus, journal affiché en cas d'échec.
+  for _ in $(seq 30); do dev_ok 2>/dev/null && break; sleep 2; done
+  dev_ok || { sudo journalctl -u caddy.service --no-pager -n 40 >&2; false; }
   [ "$(grep -v '^import /etc/caddy/dao-prod.caddy$' /etc/caddy/Caddyfile | sha256sum)" = "$dev_config" ]
   sudo cp -r "$HERE" /var/lib/dao-prod/scripts; sudo cp "$WORK/good.tar.gz" /var/lib/dao-prod/incoming/good.tar.gz
   sudo chown -R dao-prod:dao-prod /var/lib/dao-prod/scripts /var/lib/dao-prod/incoming
