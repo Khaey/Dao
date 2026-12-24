@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../lib/timed-fetch';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, Hammer, History, Milestone, RefreshCw } from 'lucide-react';
 import { supabaseBrowser } from '../lib/supabase-browser';
@@ -37,7 +38,7 @@ const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('f
 async function siteApi<T>(path: string, method = 'GET', body?: Record<string, unknown>): Promise<T> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch(path, {
+  const response = await timedFetch(path, {
     method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
     ...(body ? { body: JSON.stringify(body) } : {}),

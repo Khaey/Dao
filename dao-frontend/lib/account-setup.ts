@@ -1,3 +1,4 @@
+import { timedFetch } from './timed-fetch';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { AppRole } from './roles';
 
@@ -11,7 +12,7 @@ export async function ensureAccount(supabase: SupabaseClient, user: User, access
   const roles = (data ?? []).map(row => row.role as AppRole);
   const answers = user.user_metadata as Partial<SignUpAnswers>;
   if (error || roles.length || (answers.account_type !== 'client' && answers.account_type !== 'contractor')) return roles;
-  const create = (phone: string | null) => fetch('/api/profile', {
+  const create = (phone: string | null) => timedFetch('/api/profile', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
     body: JSON.stringify({ display_name: answers.display_name, phone_e164: phone, account_type: answers.account_type, business_name: answers.business_name ?? null }),

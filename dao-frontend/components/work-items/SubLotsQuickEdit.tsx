@@ -4,6 +4,7 @@
 // Au-dessus de la commande existante `replace_client_request_sub_lots_v1` (conservée, via PUT /api/projects/requests/sub-lots) :
 // chaque action envoie la liste complète avec la version attendue du lot ; description et budget existants sont conservés tels quels.
 // Retirer un sous-lot et modifier sa description restent dans l'éditeur de lot. Refus serveur après publication ou attribution.
+import { timedFetch } from '../../lib/timed-fetch';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
@@ -17,7 +18,7 @@ export type SubLotsSnapshot = { requestVersionId: string; canEdit: boolean; item
 export async function subLotsApi(method: 'GET' | 'PUT', requestId: string, body?: unknown): Promise<SubLotsSnapshot> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch(method === 'GET' ? `/api/projects/requests/sub-lots?request_id=${requestId}` : '/api/projects/requests/sub-lots', {
+  const response = await timedFetch(method === 'GET' ? `/api/projects/requests/sub-lots?request_id=${requestId}` : '/api/projects/requests/sub-lots', {
     method, cache: 'no-store', headers: { Authorization: 'Bearer ' + data.session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const payload = await response.json().catch(() => ({})) as { data?: SubLotsSnapshot; error?: string };

@@ -1,6 +1,7 @@
 'use client';
 // E3 (#619) : quantité saisie directement, sans métré détaillé. Même moteur de métrés (btp_takeoffs),
 // provenance « saisie », aucun prix créé. La base revérifie droits, unité, gel après attribution.
+import { timedFetch } from '../../lib/timed-fetch';
 import { useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { fieldClass, primaryAction } from '../../app/app/projects/_components/ProjectUi';
@@ -16,7 +17,7 @@ export default function QuantityEntry({ projectId, item, onSaved }: { projectId:
     try {
       const { data } = await supabaseBrowser().auth.getSession();
       if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-      const res = await fetch('/api/btp/takeoffs', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token },
+      const res = await timedFetch('/api/btp/takeoffs', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token },
         body: JSON.stringify({ action: 'enter_quantity', project_id: projectId, work_item_id: item.id, label: item.label.slice(0, 160), quantity: { value: value.replace(',', '.').trim(), unit: item.unitCode }, reference: reference.trim() || undefined, idempotency_key: workItemKey('quantity') }) });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload.error ?? 'Quantité refusée.');

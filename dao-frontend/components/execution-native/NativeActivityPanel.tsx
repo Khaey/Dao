@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { cn } from '../../lib/utils';
 import { useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -17,7 +18,7 @@ type Decision = 'accepted' | 'rejected';
 async function postNativeActivity(body: Record<string, unknown>) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch('/api/projects/native-execution/activities', {
+  const response = await timedFetch('/api/projects/native-execution/activities', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token },
     body: JSON.stringify(body), cache: 'no-store',

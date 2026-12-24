@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { cn } from '../../lib/utils';
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
@@ -13,7 +14,7 @@ type LotPlan = { status: string; planned_start?: string | null; planned_end?: st
 async function lotDatesApi(method: 'GET' | 'PUT', projectId: string, lotId: string, body?: unknown) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch(method === 'GET'
+  const response = await timedFetch(method === 'GET'
     ? `/api/projects/native-execution/dates?project_id=${encodeURIComponent(projectId)}&lot_id=${encodeURIComponent(lotId)}`
     : '/api/projects/native-execution/dates', {
     method, cache: 'no-store',

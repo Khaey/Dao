@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { cn } from '../../lib/utils';
 import { useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -22,7 +23,7 @@ const pretty = (raw: string) => new Date(raw.slice(0, 10) + 'T00:00:00Z').toLoca
 async function postScope(body: Record<string, unknown>) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await fetch('/api/projects/native-execution/installment-scopes', {
+  const response = await timedFetch('/api/projects/native-execution/installment-scopes', {
     method: 'POST', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token },
     body: JSON.stringify(body),

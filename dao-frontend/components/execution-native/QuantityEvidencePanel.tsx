@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { fromMilli } from './work-situation-model';
@@ -61,7 +62,7 @@ const exactQuantity = (v: string | null) => v === null ? '—' : fromMilli(v);
 async function call<T>(url: string, method: 'GET' | 'POST', payload?: Record<string, unknown>) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée : reconnectez-vous.');
-  const response = await fetch(url, {
+  const response = await timedFetch(url, {
     method, cache: 'no-store',
     headers: {
       Authorization: 'Bearer ' + data.session.access_token,

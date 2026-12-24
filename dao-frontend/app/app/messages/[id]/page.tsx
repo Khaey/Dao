@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../../../lib/timed-fetch';
 import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -12,7 +13,7 @@ type Message = { id: string; created_at: string; author_id: string; body: string
 type Conversation = { id: string; project_title: string; participant_name: string };
 async function api(path: string, init?: RequestInit) {
   const { data } = await supabaseBrowser().auth.getSession(); if (!data.session) throw new Error('Session expirée.');
-  const response = await fetch(path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, ...(init?.headers || {}) } });
+  const response = await timedFetch(path, { ...init, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}`, ...(init?.headers || {}) } });
   const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.error || 'Opération refusée.'); return payload.data;
 }
 const dayLabel = (value: string) => {

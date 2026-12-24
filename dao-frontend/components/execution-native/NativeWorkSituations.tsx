@@ -1,5 +1,6 @@
 'use client';
 
+import { timedFetch } from '../../lib/timed-fetch';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { supabaseBrowser } from '../../lib/supabase-browser';
@@ -50,7 +51,7 @@ async function loadLinks(projectId: string): Promise<Links> {
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new Error('session');
   const [journal, documents] = await Promise.all([
-    fetch(`/api/projects/execution?project_id=${encodeURIComponent(projectId)}&limit=50`, { cache: 'no-store', headers: { Authorization: 'Bearer ' + data.session.access_token } })
+    timedFetch(`/api/projects/execution?project_id=${encodeURIComponent(projectId)}&limit=50`, { cache: 'no-store', headers: { Authorization: 'Bearer ' + data.session.access_token } })
       .then(async response => response.ok ? ((await response.json()) as { data?: { events?: JournalIntervention[]; next_cursor?: string | null } }).data ?? null : null).catch(() => null),
     supabase.from('documents').select('id,original_name').eq('project_id', projectId).eq('owner_id', data.session.user.id)
       .eq('status', 'approved').eq('share_scope', 'project_members').order('created_at', { ascending: false }),
@@ -64,7 +65,7 @@ class SituationError extends Error { constructor(public readonly status: number,
 async function situationApi<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new SituationError(401, 'Session expirée. Reconnectez-vous.');
-  const response = await fetch('/api/projects/native-execution/work-situations' + path, {
+  const response = await timedFetch('/api/projects/native-execution/work-situations' + path, {
     method: body ? 'POST' : 'GET', cache: 'no-store',
     headers: { Authorization: 'Bearer ' + data.session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),

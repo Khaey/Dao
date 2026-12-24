@@ -2,6 +2,7 @@
 
 // #577 — Client de l'API des ouvrages du chantier (liste commune Lot › Sous-lot facultatif › Ouvrage).
 // Toutes les règles (droits, verrou après publication, référentiel) sont vérifiées par la base.
+import { timedFetch } from '../../lib/timed-fetch';
 import { useCallback, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import type { GuidedCatalog } from '../../../dao-backend/src/btp-reference/guided-selection';
@@ -37,7 +38,7 @@ export const workItemKey = (prefix: string) => `${prefix}-${Date.now().toString(
 export async function workItemsApi<T = any>(path: string, body?: unknown): Promise<T> {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new WorkItemsError('Session expirée. Reconnectez-vous.', 401);
-  const response = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: body ? JSON.stringify(body) : undefined });
+  const response = await timedFetch(path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: body ? JSON.stringify(body) : undefined });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new WorkItemsError(response.status === 401 ? 'Session expirée. Reconnectez-vous.' : payload.error ?? 'Opération refusée.', response.status, payload.code);
   return payload.data as T;
