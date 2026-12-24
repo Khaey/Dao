@@ -157,4 +157,46 @@ export async function lotPaymentRequestsCases(db, test, { U, as }) {
       eq(lotOf(paid).payments.find(p => p.id === paid.paymentId).installmentNo, 1, 'installment follows the request ');
     } finally { await db.exec('rollback'); await db.exec('reset role'); }
   });
+
+  await test('payment status: follows confirmed payments, never overwrites the manual value, stays private to the Client', async () => {
+    const project = award.project_id;
+    const status = who => as(who, async () => { const s = await one('select public.project_payment_status_v1($1)', [project]); return `${s.automatic}/${s.status}`; });
+    const track = value => as('clientA', () => one('select payment_status from public.update_project_tracking($1,$2,$3)', [project, 'in_progress', value]));
+    const event = (payment, type, who, role) => db.query(`insert into public.lot_payment_events(project_id,award_item_id,payment_id,event_type,actor_id,actor_role,reason)
+      select project_id,award_item_id,id,$2,$3,$4,$5 from public.lot_payments where id=$1`, [payment, type, who, role, 'Motif de test']);
+    await db.exec('begin');
+    try {
+      await db.exec('set local session_replication_role = replica');
+      for (const table of ['lot_payment_documents', 'lot_payment_events', 'lot_payments'])
+        await db.query(`delete from public.${table}` + (table === 'lot_payment_documents' ? '' : ' where project_id=$1'), table === 'lot_payment_documents' ? [] : [project]);
+      await db.exec('set local session_replication_role = origin');
+      eq(await status('clientA'), 'false/null', 'none '); eq(await track('paid'), 'paid', 'manual ');
+
+      const small = (await as('clientA', () => pay('declare', { ...transfer, amountMillimes: '1000' }))).paymentId;
+      eq(await status('clientA'), 'true/unpaid', 'declared '); eq(await track('partial'), 'paid', 'kept ');
+      eq(await status('proA'), 'true/null', 'holder ');
+      // proB : membre du chantier sans lot attribué. Il ne lit ni le statut ni les versements.
+      eq(await as('proB', async () => { const s = await one('select public.project_payment_status_v1($1)', [project]); return `${s.automatic}/${s.status}/${s.canOpenPayments}`; }), 'true/null/false', 'member ');
+      await as('clientB', async () => {
+        await db.exec('savepoint s'); await rejects(() => one('select public.project_payment_status_v1($1)', [project]), '42501'); await db.exec('rollback to savepoint s');
+      });
+      await as('proA', () => pay('confirm', { paymentId: small }));
+      eq(await status('clientA'), 'true/partial', 'confirmed ');
+
+      // Tous les lots attribués doivent être couverts : le dernier lot seul fait passer à « Payé ».
+      const items = (await db.query(`select ai.id, cp.user_id, dao_private.lot_money_summary(ai.id)->>'maxBalanceMillimes' rest from public.award_items ai
+        join public.contractor_profiles cp on cp.id=ai.contractor_id where ai.project_id=$1 and dao_private.lot_award_active(ai.id)`, [project])).rows;
+      const paid = [];
+      for (const item of items) {
+        eq(await status('clientA'), 'true/partial', 'remaining lots ');
+        const id = await one(`insert into public.lot_payments(project_id,award_item_id,kind,amount_millimes,paid_on,method,declared_by) values($1,$2,'settlement',$3,'2026-02-02','transfer',$4) returning id`, [project, item.id, item.rest, U.clientA]);
+        await event(id, 'declared', U.clientA, 'client'); await event(id, 'confirmed', item.user_id, 'contractor'); paid.push(id);
+      }
+      eq(await status('clientA'), 'true/paid', 'all lots ');
+      await event(paid[0], 'cancelled', U.clientA, 'client');
+      eq(await status('clientA'), 'true/partial', 'cancelled ');
+      await event(small, 'cancelled', U.clientA, 'client'); for (const id of paid.slice(1)) await event(id, 'cancelled', U.clientA, 'client');
+      eq(await status('clientA'), 'false/null', 'back to manual '); eq(await track('partial'), 'partial', 'manual again ');
+    } finally { await db.exec('rollback'); await db.exec('reset role'); }
+  });
 }
