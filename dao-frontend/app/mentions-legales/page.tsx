@@ -9,11 +9,10 @@ export default function LegalNotice() {
       <ul>
         <li>Nom ou raison sociale : <Fill value={legal.publisher} /></li>
         <li>Forme juridique : <Fill value={legal.legalForm} /></li>
-        <li>Identifiant unique au registre national des entreprises : <Fill value={legal.registration} /></li>
+        <li>Matricule fiscal : <Fill value={legal.registration} /></li>
         <li>Adresse : <Fill value={legal.address} /></li>
         <li>Téléphone : <Fill value={legal.phone} /></li>
         <li>E-mail : <Fill value={legal.email} /></li>
-        <li>Responsable de la publication : <Fill value={legal.director} /></li>
       </ul>
     </LegalSection>
     <LegalSection title="Hébergement">
