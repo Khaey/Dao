@@ -163,6 +163,11 @@ fi
 
 step='sauvegarde chiffrée vérifiée'
 if [ "$MODE" = system ]; then
+  # Connexion chiffrée comme chez Supabase : en clair, pg_dump ne cherche pas ~/.postgresql et le défaut reste invisible.
+  openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=repetition -days 2 -keyout "$WORK/tls.key" -out "$WORK/tls.crt" 2>/dev/null
+  for f in key crt; do docker exec -i -u postgres supabase_db_dao-prod-a sh -c "umask 077; cat > /tmp/tls.$f" < "$WORK/tls.$f"; done
+  docker exec supabase_db_dao-prod-a psql -U supabase_admin -d postgres -qv ON_ERROR_STOP=1 -c "alter system set ssl_cert_file='/tmp/tls.crt'" -c "alter system set ssl_key_file='/tmp/tls.key'" -c 'alter system set ssl=on' -c 'select pg_reload_conf()' >/dev/null
+  sudo sed -i 's/sslmode=disable/sslmode=require/' $ETC/backup.env; sleep 2
   sudo systemctl start dao-prod-backup.service
   systemctl is-active -q dao-prod-backup.timer
   BACKUP="$(sudo find $STATE/backups -name VERIFIED -printf '%h\n' | sort | tail -1)"
