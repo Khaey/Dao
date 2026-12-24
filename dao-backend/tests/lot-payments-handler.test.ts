@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLotPaymentsHandler, lotPaymentErrorMessage, normalizeLotPaymentCommand } from '../src/server/lotPaymentsHandler.js';
+import { createLotPaymentsHandler, lotPaymentErrorMessage, normalizeLotPaymentCommand, validTunisianRib } from '../src/server/lotPaymentsHandler.js';
 
 const P = '0f9fd432-1111-4222-8333-444455556666';
 const A = '1a2b3c4d-1111-4222-8333-444455556666';
@@ -24,6 +24,20 @@ test('payment commands (#850): whole positive millimes, real date, known fields 
   ]) assert.equal(normalizeLotPaymentCommand(bad), null, JSON.stringify(bad));
 });
 
+const RIB = '10006035183598478831';
+const request = { action: 'request', idempotencyKey: 'pay-key-0010', awardItemId: A, kind: 'settlement', label: ' Fin de la dalle ', amountMillimes: '4000000', accountHolder: 'Sami Ben Ali', rib: '10 006 0351835984788 31' };
+test('payment requests (#880): label, holder and RIB are checked, transfer is linked to its request', () => {
+  assert.equal(validTunisianRib(RIB), true);
+  for (const bad of ['10006035183598478832', '0'.repeat(20), '1000603518359847883', 'TN5910006035183598478831']) assert.equal(validTunisianRib(bad), false, bad);
+  assert.deepEqual(normalizeLotPaymentCommand({ ...request, installmentNo: 1 }),
+    { action: 'request', key: 'pay-key-0010', input: { awardItemId: A, kind: 'settlement', amountMillimes: '4000000', installmentNo: 1, label: 'Fin de la dalle', accountHolder: 'Sami Ben Ali', rib: RIB } });
+  assert.equal(normalizeLotPaymentCommand({ ...declare, requestId: V })?.input.requestId, V);
+  for (const bad of [{ ...request, label: 'x' }, { ...request, accountHolder: '' }, { ...request, rib: 1 }, { ...request, amountMillimes: '0' }, { ...request, paidOn: '2026-12-01' }, { ...request, installmentNo: 0 },
+    { ...declare, requestId: 'x' }, { action: 'request_refuse', idempotencyKey: 'pay-key-0011', requestId: V }, { action: 'request_withdraw', idempotencyKey: 'pay-key-0011', paymentId: V }])
+    assert.equal(normalizeLotPaymentCommand(bad), null, JSON.stringify(bad));
+  assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_request_over' }).status, 409);
+});
+
 test('payment errors (#850): readable, no SQL leak', () => {
   assert.equal(lotPaymentErrorMessage({ code: '42501', hint: 'payment_other_party' }).code, 'OTHER_PARTY');
   assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_closed' }).status, 409);
@@ -42,6 +56,7 @@ test('payment handler (#850): JWT required, allowlisted RPCs, private no-store r
   assert.equal((await api(new Request(`${url}?project_id=${P}&x=1`, { headers: auth }))).status, 400);
   assert.equal((await api(new Request(url, { method: 'POST', headers: auth, body: JSON.stringify(declare) }))).status, 200);
   assert.equal((await api(new Request(url, { method: 'POST', headers: auth, body: '{' }))).status, 400);
-  assert.deepEqual(calls.map(c => c.name), ['lot_payments_snapshot_v1', 'lot_payment_command_v1']);
+  assert.equal((await api(new Request(url, { method: 'POST', headers: auth, body: JSON.stringify(request) }))).status, 200);
+  assert.deepEqual(calls.map(c => c.name), ['lot_payments_snapshot_v1', 'lot_payment_command_v1', 'lot_payment_request_command_v1']);
   assert.equal((await api(new Request(url, { method: 'DELETE', headers: auth }))).status, 405);
 });

@@ -1,0 +1,122 @@
+// #880 — Demande de paiement : l'Artisan titulaire demande avec son RIB, le Client vire hors de D.A.O. puis déclare,
+// l'Artisan confirme. RIB réservé aux parties et masqué à la clôture ; aucun montant au-delà de l'engagement du lot.
+import { randomUUID } from 'node:crypto';
+
+export async function lotPaymentRequestsCases(db, test, { U, as }) {
+  const eq = (a, b, label = '') => { if (a !== b) throw Error(`${label}Expected ${JSON.stringify(b)}, received ${JSON.stringify(a)}`); };
+  const rejects = async (fn, code, hint) => { try { await fn(); } catch (e) { eq(e.code, code, `[${e.message}] `); if (hint) eq(e.hint, hint, `[${e.message}] `); return; } throw Error('Unexpected success'); };
+  const one = async (sql, args = []) => Object.values((await db.query(sql, args)).rows[0])[0];
+  const key = () => `req-${randomUUID()}`;
+  const ask = (action, input, k = key()) => one('select public.lot_payment_request_command_v1($1,$2::jsonb,$3)', [action, JSON.stringify(input), k]);
+  const pay = (action, input) => one('select public.lot_payment_command_v1($1,$2::jsonb,$3)', [action, JSON.stringify(input), key()]);
+  const award = (await db.query(`select ai.id, ai.project_id, ai.award_id from public.award_items ai
+    join public.awards a on a.id=ai.award_id and a.status<>'cancelled' join public.contractor_profiles cp on cp.id=ai.contractor_id
+    join public.projects p on p.id=ai.project_id where ai.active and cp.user_id=$1 and p.client_id=$2 order by ai.created_at limit 1`, [U.proA, U.clientA])).rows[0];
+  const lotOf = snap => snap.lots.find(l => l.awardItemId === award.id);
+  const read = who => as(who, async () => lotOf(await one('select public.lot_payments_snapshot_v1($1)', [award.project_id])));
+  const RIB = '10006035183598478831';
+  const base = { awardItemId: award.id, kind: 'settlement', label: 'Fin de la dalle', amountMillimes: '1000', accountHolder: 'Sami Ben Ali', rib: RIB };
+  const transfer = { awardItemId: award.id, kind: 'settlement', paidOn: '2026-02-01', method: 'transfer' };
+  const before = (await read('clientA')).summary;
+  let request;
+
+  await test('payment requests: only the lot holder asks, with a valid RIB and within the committed balance', async () => {
+    for (const who of ['clientB', 'proB']) await as(who, () => rejects(() => ask('request', base), '42501'));
+    await as('clientA', () => rejects(() => ask('request', base), '42501', 'payment_request_contractor_only'));
+    await db.exec('set role anon');
+    try { await rejects(() => ask('request', base), '42501'); } finally { await db.exec('reset role'); }
+    const max = BigInt((await read('proA')).requestableMillimes);
+    await as('proA', async () => {
+      for (const bad of [{ rib: '10006035183598478832' }, { rib: null }, { rib: '0'.repeat(20) }]) await rejects(() => ask('request', { ...base, ...bad }), '22023', 'payment_request_rib');
+      for (const bad of [{ amountMillimes: '0' }, { amountMillimes: '1.5' }, { label: 'x' }, { accountHolder: null }, { kind: 'refund' }, { state: 'settled' }]) await rejects(() => ask('request', { ...base, ...bad }), '22023');
+      await rejects(() => ask('request', { ...base, installmentNo: 99 }), '22023', 'payment_installment');
+      await rejects(() => ask('request', { ...base, amountMillimes: String(max + 1n) }), '23514', 'payment_request_over');
+      await rejects(() => db.query('select rib from public.lot_payment_requests'), '42501');
+    });
+    eq(await one('select count(*)::int from public.lot_payment_requests'), 0);
+    const k = key();
+    request = lotOf(await as('proA', () => ask('request', base, k))).requests[0];
+    const replay = await as('proA', () => ask('request', base, k));
+    eq(replay.replayed, true); eq(lotOf(replay).requests.length, 1);
+    await as('proA', () => rejects(() => ask('request', { ...base, amountMillimes: '2' }, k), '22023'));
+    eq(/^DAO-[0-9A-F]{8}$/.test(request.reference), true); eq(request.state, 'open');
+    eq(lotOf(replay).requestableMillimes, String(max - 1000n), 'reserved '); eq(lotOf(replay).lastAccount.rib, RIB);
+    await as('proA', () => rejects(() => ask('request', { ...base, amountMillimes: String(max) }), '23514', 'payment_request_over'));
+  });
+
+  await test('payment requests: a request changes neither paid nor balance and reaches only the Client', async () => {
+    const lot = await read('clientA'); const r = lot.requests[0];
+    eq(JSON.stringify(lot.summary), JSON.stringify(before));
+    eq(r.account.rib, RIB); eq(r.canPay, true); eq(r.canRefuse, true); eq(r.canWithdraw, false); eq(lot.canRequest, false); eq(lot.lastAccount, null);
+    for (const who of ['clientB', 'proB']) await as(who, () => rejects(() => one('select public.lot_payments_snapshot_v1($1)', [award.project_id]), '42501'));
+    eq(await one('select (dao_private.lot_payment_requests_json($1,null,true)->0->>\'account\') is null', [award.id]), true, 'observer ');
+    const decisions = await as('clientA', () => one('select public.project_decisions_v1($1,200)', [award.project_id]));
+    const item = decisions.items.find(i => i.id === request.id); eq(item.mine, true); eq(item.amountMillimes, '1000'); eq(item.target, 'payments');
+    eq((await db.query(`select user_id from public.notifications where kind='payment_request_received'`)).rows.map(r => r.user_id).join(), U.clientA);
+    await as('proA', () => rejects(() => ask('request_refuse', { requestId: request.id, reason: 'Pas le bon rôle' }), '42501', 'payment_other_party'));
+    await as('clientB', () => rejects(() => ask('request_refuse', { requestId: request.id, reason: 'Autre client' }), '42501'));
+  });
+
+  await test('payment requests: partial then full transfer settles it, and a cancelled transfer reopens it', async () => {
+    const declare = amountMillimes => as('clientA', () => pay('declare', { ...transfer, amountMillimes, requestId: request.id }));
+    const first = await declare('400');
+    eq(lotOf(first).requests[0].state, 'paying'); eq(lotOf(first).payments.find(p => p.id === first.paymentId).requestId, request.id);
+    await as('clientA', () => rejects(() => pay('declare', { ...transfer, amountMillimes: '600', requestId: request.id }), '23514', 'payment_request_closed'));
+    await as('proA', () => rejects(() => ask('request_withdraw', { requestId: request.id }), '23514', 'payment_request_closed'));
+    const fixed = await as('clientA', () => pay('correct', { paymentId: first.paymentId, kind: 'settlement', amountMillimes: '300', paidOn: '2026-02-01', method: 'transfer', reason: 'Montant corrigé' }));
+    eq(lotOf(fixed).payments.find(p => p.id === fixed.paymentId).requestId, request.id, 'correction keeps the link ');
+    let r = lotOf(await as('proA', () => pay('confirm', { paymentId: fixed.paymentId }))).requests[0];
+    eq(r.state, 'partial'); eq(r.remainingMillimes, '700');
+    const second = await declare('700');
+    r = lotOf(await as('proA', () => pay('confirm', { paymentId: second.paymentId }))).requests[0];
+    eq(r.state, 'settled'); eq(r.account.rib, null, 'masked '); eq(r.account.ribEnd, '8831');
+    eq((await read('clientA')).summary.confirmedMillimes, String(BigInt(before.confirmedMillimes) + 1000n));
+    await as('proA', () => pay('cancel_request', { paymentId: second.paymentId, reason: 'Virement rejeté par la banque' }));
+    r = lotOf(await as('clientA', () => pay('cancel_accept', { paymentId: second.paymentId }))).requests[0];
+    eq(r.state, 'partial'); eq(r.account.rib, RIB);
+  });
+
+  await test('payment requests: refusal needs a reason, a closed request cannot be paid, a new RIB is flagged', async () => {
+    await as('clientA', () => rejects(() => ask('request_refuse', { requestId: request.id }), '22023'));
+    const refused = lotOf(await as('clientA', () => ask('request_refuse', { requestId: request.id, reason: 'Étape non terminée' }))).requests[0];
+    eq(refused.state, 'refused'); eq(refused.account.rib, null); eq(refused.history.at(-1).reason, 'Étape non terminée');
+    await as('clientA', () => rejects(() => pay('declare', { ...transfer, amountMillimes: '1', requestId: request.id }), '23514', 'payment_request_closed'));
+    const other = lotOf(await as('proA', () => ask('request', { ...base, rib: '10006035183598478928' }))).requests[0];
+    eq(other.accountChanged, true); eq(refused.accountChanged, false);
+    const gone = lotOf(await as('proA', () => ask('request_withdraw', { requestId: other.id }))).requests[0];
+    eq(gone.state, 'withdrawn');
+    await as('proA', () => rejects(() => ask('request_withdraw', { requestId: other.id }), '23514', 'payment_request_closed'));
+    await rejects(() => db.query('update public.lot_payment_requests set amount_millimes=1'), '23514');
+    await rejects(() => db.query('delete from public.lot_payment_request_events'), '23514');
+    eq((await db.query(`select user_id from public.notifications where kind='payment_request_refused'`)).rows.map(r => r.user_id).join(), U.proA);
+  });
+
+  await test('payment requests: an installment is requested only once authorized, and never beyond its amount', async () => {
+    await db.exec('begin');
+    try {
+      await db.exec('set local session_replication_role = replica');
+      const agreement = randomUUID(), version = randomUUID();
+      const a = (await db.query('select contractor_id from public.awards where id=$1', [award.award_id])).rows[0];
+      await db.query('delete from public.precontract_agreements where award_id=$1', [award.award_id]);
+      await db.query(`insert into public.precontract_agreements(id,award_id,project_id,contractor_id,client_id,contractor_user_id) values($1,$2,$3,$4,$5,$6)`,
+        [agreement, award.award_id, award.project_id, a.contractor_id, U.clientA, U.proA]);
+      await db.query(`insert into public.precontract_agreement_versions(id,agreement_id,version_no,content,content_hash,proposed_by,proposed_role) values($1,$2,1,$3::jsonb,$4,$5,'client')`,
+        [version, agreement, JSON.stringify({ terms: { installments: [{ label: 'Dalle', amount_millimes: 500 }, { label: 'Finitions', amount_millimes: 300 }] } }), 'a'.repeat(64), U.clientA]);
+      for (const [role, who] of [['client', U.clientA], ['contractor', U.proA]]) await db.query('insert into public.precontract_agreement_acceptances(agreement_id,agreement_version_id,party_role,accepted_by) values($1,$2,$3,$4)', [agreement, version, role, who]);
+      await db.query(`insert into public.precontract_installment_events(agreement_id,agreement_version_id,installment_no,event_type,actor_id,actor_role) values($1,$2,1,'authorized',$3,'client')`, [agreement, version, U.clientA]);
+      await db.exec('set local session_replication_role = origin');
+      const input = { ...base, installmentNo: 1, amountMillimes: '500' };
+      // Un refus annule la transaction : chaque essai refusé est isolé par un point de reprise.
+      const refused = (change, code, hint) => as('proA', async () => {
+        await db.exec('savepoint s'); await rejects(() => ask('request', { ...input, ...change }), code, hint); await db.exec('rollback to savepoint s');
+      });
+      await refused({ installmentNo: 2, amountMillimes: '300' }, '23514', 'payment_request_installment');
+      await refused({ amountMillimes: '501' }, '23514', 'payment_request_installment_over');
+      const r = lotOf(await as('proA', () => ask('request', input))).requests[0];
+      eq(r.installmentNo, 1);
+      await refused({ amountMillimes: '1' }, '23514', 'payment_request_installment_over');
+      const paid = await as('clientA', () => pay('declare', { ...transfer, amountMillimes: '500', requestId: r.id }));
+      eq(lotOf(paid).payments.find(p => p.id === paid.paymentId).installmentNo, 1, 'installment follows the request ');
+    } finally { await db.exec('rollback'); await db.exec('reset role'); }
+  });
+}

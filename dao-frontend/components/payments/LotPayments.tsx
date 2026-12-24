@@ -10,30 +10,26 @@ import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
 import { tndToMillimes } from '../../lib/bid-sub-lots';
 import { projectApi } from '../../lib/collaboration';
-import { Button, Card, DataTable, SectionHeading, SidePanel, StatusBadge, ToolButton, type DataColumn } from '../ui';
+import { Card, DataTable, SectionHeading, SidePanel, StatusBadge, ToolButton, type DataColumn } from '../ui';
 import { lotIcon } from '../ui/lot-icon';
 import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedProjectFile } from '../documents/dossier-model';
 import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workItemsApi';
-import { historyState, installmentStatus, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentsSnapshot } from './model';
+import { day, field, label, Primary, ReasonForm, type Run } from './parts';
+import PaymentRequests from './PaymentRequests';
+import { historyState, installmentStatus, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot } from './model';
 
 const API = '/api/projects/payments';
-const field = 'mt-1 min-h-11 w-full rounded-field border border-deck-line bg-transparent px-3 py-2.5 text-sm text-ink focus:border-teal focus:outline-none focus:ring-4 focus:ring-teal/10';
-const label = 'block text-xs font-semibold text-ink/75';
-const Primary = ({ className, ...props }: React.ComponentProps<typeof Button>) => <Button className={cn('gap-2 rounded-field bg-vif font-bold hover:bg-teal', className)} {...props} />;
-const day = (value: string | null) => value ? new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
 const tnd = (value: string | null) => value === null ? 'À préciser' : formatMillimes(value);
 const signed = (value: string) => { const n = BigInt(value); return n === BigInt(0) ? '0 TND' : `${n < BigInt(0) ? '−' : '+'} ${formatMillimes(String(n < BigInt(0) ? -n : n))}`; };
 /** L'historique complet peut dépasser l'engagement : le trop-versé est nommé, jamais affiché en solde négatif. */
 const balance = (value: string | null) => value !== null && BigInt(value) < BigInt(0) ? `${formatMillimes(String(-BigInt(value)))} versés en plus` : tnd(value);
 const roleHelp: Record<PaymentLot['viewerRole'], string> = {
-  client: 'Vous déclarez les versements faits hors de D.A.O. et vous joignez leur justificatif. L’Artisan confirme ce qu’il a reçu.',
-  contractor: 'Le Client déclare ses versements. Vous confirmez ce que vous avez reçu, ou vous contestez en donnant le motif.',
+  client: 'Vous payez l’Artisan depuis votre banque, puis vous déclarez le versement et joignez sa preuve. L’Artisan confirme ce qu’il a reçu.',
+  contractor: 'Vous demandez un paiement avec votre RIB. Le Client vire l’argent depuis sa banque et le déclare. Vous confirmez ce que vous avez reçu.',
   observer: 'Vous consultez ce suivi. Seuls le Client et l’Artisan du lot déclarent, confirment ou contestent.',
 };
-
-type Run = (body: Record<string, unknown>, done: string) => Promise<boolean>;
 
 export default function LotPayments({ projectId }: { projectId: string }) {
   const [snapshot, setSnapshot] = useState<PaymentsSnapshot | null>(null);
@@ -91,7 +87,7 @@ export default function LotPayments({ projectId }: { projectId: string }) {
 }
 
 function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: PaymentLot; scroll: boolean; projectId: string; busy: boolean; run: Run; onError: (text: string) => void }) {
-  const [form, setForm] = useState<null | { correct: LotPayment | null }>(null);
+  const [form, setForm] = useState<null | { correct: LotPayment | null; request?: PaymentRequest }>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   // Sur mobile, le détail est sous la liste : le lot choisi vient sous les yeux.
@@ -128,6 +124,8 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
       {s.works.situations > 0 && <li>Travaux validés techniquement : {s.works.valuedMillimes === null ? 'non chiffrables avec les postes du devis' : `environ ${formatMillimes(s.works.valuedMillimes)} aux prix du devis`}{s.works.unpricedLines ? ` (${s.works.unpricedLines} ligne${s.works.unpricedLines > 1 ? 's' : ''} sans prix)` : ''}. Repère indicatif, sans effet sur le payé ni sur le solde.</li>}
     </ul>}
 
+    <PaymentRequests lot={lot} busy={busy} run={run} onPay={request => { setForm({ correct: null, request }); }} />
+
     {history.state !== 'complete' && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm text-ink" data-testid="payment-history-state">
       {history.state === 'unknown'
         ? <p>Le payé et le solde seront annoncés quand le Client et l’Artisan auront indiqué que tous les versements de ce lot sont saisis.{history.reason ? ` Dernier refus : ${history.reason}` : ''}</p>
@@ -140,7 +138,7 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
         onSubmit={async reason => { if (await run({ action: 'history_reject', awardItemId: lot.awardItemId, reason }, 'Réponse envoyée à l’autre partie.')) setRejecting(false); }} />}
     </div>}
 
-    {form && <PaymentForm lot={lot} projectId={projectId} correct={form.correct} busy={busy} onError={onError} onCancel={() => setForm(null)}
+    {form && <PaymentForm key={form.correct?.id ?? form.request?.id ?? 'new'} request={form.request ?? null} lot={lot} projectId={projectId} correct={form.correct} busy={busy} onError={onError} onCancel={() => setForm(null)}
       onSubmit={async body => { if (await run(body, form.correct ? 'Correction envoyée : l’Artisan doit la confirmer. L’ancienne déclaration reste dans l’historique.' : 'Versement déclaré. Il comptera dans le payé après la confirmation de l’Artisan.')) setForm(null); }} />}
 
     <DataTable label={`Versements du lot ${lot.title ?? 'attribué'}`} rows={lot.payments} columns={columns} rowKey={p => p.id} deck onRowActivate={p => setOpenId(p.id)}
@@ -165,30 +163,23 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
   </div>;
 }
 
-function ReasonForm({ title, submit, busy, onSubmit, onCancel }: { title: string; submit: string; busy: boolean; onSubmit: (reason: string) => Promise<void>; onCancel: () => void }) {
-  const [reason, setReason] = useState('');
-  const ok = reason.trim().length >= 5;
-  return <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (ok && !busy) void onSubmit(reason.trim()); }}>
-    <label className={label}>{title}<textarea className={cn(field, 'min-h-20')} maxLength={2000} value={reason} onChange={e => setReason(e.target.value)} required /></label>
-    <p className="text-xs text-ink/60">5 caractères au minimum. Le motif reste dans l’historique.</p>
-    <div className="flex flex-wrap gap-2"><Primary type="submit" disabled={busy || !ok}>{submit}</Primary><ToolButton disabled={busy} onClick={onCancel}>Annuler</ToolButton></div>
-  </form>;
-}
-
 async function uploadEvidence(projectId: string, file: File) {
   const prepared = await projectApi<{ document: { id: string }; path: string; token: string }>('/api/documents/project', { project_id: projectId, original_name: file.name, mime_type: projectFileMime(file), size_bytes: file.size, share_scope: 'owner_only' });
   await uploadSignedProjectFile(prepared.path, prepared.token, file);
   return prepared.document.id;
 }
 
-function PaymentForm({ lot, projectId, correct, busy, onSubmit, onCancel, onError }: { lot: PaymentLot; projectId: string; correct: LotPayment | null; busy: boolean; onSubmit: (body: Record<string, unknown>) => Promise<void>; onCancel: () => void; onError: (text: string) => void }) {
-  const [kind, setKind] = useState(correct?.kind ?? 'advance');
-  const [amount, setAmount] = useState(correct ? String(Number(correct.amountMillimes) / 1000).replace('.', ',') : '');
+function PaymentForm({ lot, projectId, correct, request, busy, onSubmit, onCancel, onError }: { lot: PaymentLot; projectId: string; correct: LotPayment | null; request: PaymentRequest | null; busy: boolean; onSubmit: (body: Record<string, unknown>) => Promise<void>; onCancel: () => void; onError: (text: string) => void }) {
+  const [kind, setKind] = useState(correct?.kind ?? request?.kind ?? 'advance');
+  const [amount, setAmount] = useState(correct || request ? String(Number(correct?.amountMillimes ?? request!.remainingMillimes) / 1000).replace('.', ',') : '');
   const [paidOn, setPaidOn] = useState(correct?.paidOn ?? '');
   const [method, setMethod] = useState<LotPayment['method']>(correct?.method ?? 'transfer');
   const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : '');
-  const [note, setNote] = useState(correct?.note ?? '');
+  const [note, setNote] = useState(correct?.note ?? (request ? `Virement ${request.reference}` : ''));
   const [reason, setReason] = useState('');
+  const form = useRef<HTMLFormElement>(null);
+  // Ouvert depuis une demande : le formulaire vient sous les yeux.
+  useEffect(() => { if (request) { form.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); form.current?.querySelector('input')?.focus({ preventScroll: true }); } }, [request]);
   const [complete, setComplete] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<{ file: File; id: string } | null>(null);
@@ -206,20 +197,20 @@ function PaymentForm({ lot, projectId, correct, busy, onSubmit, onCancel, onErro
       let documentId = file && uploaded?.file === file ? uploaded.id : null;
       if (file && !documentId) { documentId = await uploadEvidence(projectId, file); setUploaded({ file, id: documentId }); }
       await onSubmit({ action: correct ? 'correct' : 'declare', ...(correct ? { paymentId: correct.id, reason: reason.trim() } : { awardItemId: lot.awardItemId }),
-        kind, amountMillimes: String(millimes), paidOn, method, ...(note.trim() ? { note: note.trim() } : {}), ...(installment ? { installmentNo: Number(installment) } : {}),
+        kind, amountMillimes: String(millimes), paidOn, method, ...(note.trim() ? { note: note.trim() } : {}), ...(installment && !request ? { installmentNo: Number(installment) } : {}), ...(request ? { requestId: request.id } : {}),
         ...(documentId ? { documentIds: [documentId] } : {}), ...(complete && !correct ? { historyComplete: true } : {}) });
     } catch (e: any) { onError(e?.message ?? 'Le justificatif n’a pas pu être envoyé. Aucun versement n’a été déclaré.'); }
     finally { setSending(false); }
   }
   const locked = busy || sending;
-  return <form onSubmit={submit} className="space-y-3.5 rounded-field border border-deck-line border-l-4 border-l-vif p-3.5" aria-label={correct ? 'Corriger le versement' : 'Déclarer un versement'} data-testid="payment-form">
-    <p className="font-bold text-ink">{correct ? 'Corriger ce versement' : 'Déclarer un versement déjà fait'}</p>
+  return <form ref={form} onSubmit={submit} className="space-y-3.5 rounded-field border border-deck-line border-l-4 border-l-vif p-3.5" aria-label={correct ? 'Corriger le versement' : 'Déclarer un versement'} data-testid="payment-form">
+    <p className="font-bold text-ink">{correct ? 'Corriger ce versement' : request ? `J’ai payé la demande « ${request.label} »` : 'Déclarer un versement déjà fait'}</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label className={label}>Montant versé (TND)<input className={field} inputMode="decimal" required value={amount} disabled={locked} aria-invalid={amount !== '' && !amountOk} onChange={e => setAmount(e.target.value)} placeholder="2 100" /></label>
       <label className={label}>Date du versement<input className={field} type="date" required max={today()} value={paidOn} disabled={locked} onChange={e => setPaidOn(e.target.value)} /></label>
       <label className={label}>Nature<select className={field} value={kind} disabled={locked} onChange={e => setKind(e.target.value as LotPayment['kind'])}><option value="advance">Avance</option><option value="settlement">Règlement de travaux</option></select></label>
       <label className={label}>Moyen<select className={field} value={method} disabled={locked} onChange={e => setMethod(e.target.value as LotPayment['method'])}>{Object.entries(paymentMethod).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
-      {(lot.installments?.length ?? 0) > 0 && <label className={cn(label, 'sm:col-span-2')}>Échéance concernée (facultatif)<select className={field} value={installment} disabled={locked} onChange={e => setInstallment(e.target.value)}><option value="">Aucune</option>{lot.installments!.map(i => <option key={i.no} value={i.no}>{i.no}. {i.label ?? 'Échéance'}{i.amountMillimes ? ` · ${formatMillimes(i.amountMillimes)}` : ''}</option>)}</select></label>}
+      {!request && (lot.installments?.length ?? 0) > 0 && <label className={cn(label, 'sm:col-span-2')}>Échéance concernée (facultatif)<select className={field} value={installment} disabled={locked} onChange={e => setInstallment(e.target.value)}><option value="">Aucune</option>{lot.installments!.map(i => <option key={i.no} value={i.no}>{i.no}. {i.label ?? 'Échéance'}{i.amountMillimes ? ` · ${formatMillimes(i.amountMillimes)}` : ''}</option>)}</select></label>}
       <label className={cn(label, 'sm:col-span-2')}>Note (facultative)<input className={field} maxLength={500} value={note} disabled={locked} onChange={e => setNote(e.target.value)} placeholder="Référence du virement, numéro du chèque…" /></label>
     </div>
     {amount !== '' && !amountOk && <p className="text-xs text-red-700">Montant invalide : positif, avec 3 décimales au maximum.</p>}

@@ -8,19 +8,27 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const MILLIMES = /^[1-9][0-9]{0,14}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const RIB = /^\d{20}$/;
 const KINDS = ['advance', 'settlement'];
 const METHODS = ['cash', 'transfer', 'cheque', 'other'];
 const UNAVAILABLE = 'Suivi des versements temporairement indisponible.';
 
 const DETAILS = ['kind', 'amountMillimes', 'paidOn', 'method', 'note', 'installmentNo', 'documentIds'];
 const FIELDS = {
-  declare: ['awardItemId', ...DETAILS, 'historyComplete'], correct: ['paymentId', ...DETAILS, 'reason'],
+  declare: ['awardItemId', ...DETAILS, 'historyComplete', 'requestId'], correct: ['paymentId', ...DETAILS, 'reason'],
   attach: ['paymentId', 'documentIds'], confirm: ['paymentId', 'historyComplete'], dispute: ['paymentId', 'reason'],
   withdraw: ['paymentId', 'reason'], cancel_request: ['paymentId', 'reason'], cancel_accept: ['paymentId'], cancel_refuse: ['paymentId', 'reason'],
+  // #880 : demande de paiement par l'Artisan titulaire, réglée par virement hors de D.A.O.
+  request: ['awardItemId', 'kind', 'label', 'amountMillimes', 'accountHolder', 'rib', 'installmentNo'],
+  request_withdraw: ['requestId', 'reason'], request_refuse: ['requestId', 'reason'],
   history_state: ['awardItemId'], history_confirm: ['awardItemId'], history_reject: ['awardItemId', 'reason'],
 } as const;
 export type LotPaymentAction = keyof typeof FIELDS;
-const REASON_REQUIRED: LotPaymentAction[] = ['correct', 'dispute', 'cancel_request', 'cancel_refuse', 'history_reject'];
+const REASON_REQUIRED: LotPaymentAction[] = ['correct', 'dispute', 'cancel_request', 'cancel_refuse', 'history_reject', 'request_refuse'];
+const isRequest = (action: LotPaymentAction) => action === 'request' || action === 'request_withdraw' || action === 'request_refuse';
+
+/** RIB tunisien : 20 chiffres, clé de contrôle modulo 97. */
+export const validTunisianRib = (rib: string) => RIB.test(rib) && BigInt(rib) > BigInt(0) && BigInt(rib) % BigInt(97) === BigInt(0);
 
 export function lotPaymentErrorMessage(error: any): { status: number; code: string; message: string } {
   const hint = String(error?.hint ?? '');
@@ -32,6 +40,12 @@ export function lotPaymentErrorMessage(error: any): { status: number; code: stri
   if (hint === 'payment_archived') return { status: 409, code: 'ARCHIVED', message: 'Ce chantier est archivé : son suivi des versements est en lecture seule.' };
   if (hint === 'payment_future_date') return { status: 400, code: 'BAD_REQUEST', message: 'La date du versement ne peut pas être dans le futur.' };
   if (hint === 'payment_installment') return { status: 400, code: 'BAD_REQUEST', message: 'Cette échéance ne figure pas dans les conditions convenues.' };
+  if (hint === 'payment_request_contractor_only') return { status: 403, code: 'CONTRACTOR_ONLY', message: 'Seul l’Artisan titulaire du lot demande un paiement.' };
+  if (hint === 'payment_request_closed') return { status: 409, code: 'CLOSED', message: 'Cette demande de paiement a déjà été traitée. La liste a été rechargée.' };
+  if (hint === 'payment_request_over') return { status: 409, code: 'OVER_BALANCE', message: 'Ce montant dépasse ce qui reste à demander sur ce lot. Pour des travaux en plus, faites d’abord accepter une modification.' };
+  if (hint === 'payment_request_rib') return { status: 400, code: 'BAD_REQUEST', message: 'RIB invalide : vérifiez les 20 chiffres.' };
+  if (hint === 'payment_request_installment') return { status: 409, code: 'INSTALLMENT', message: 'Le Client n’a pas encore autorisé cette échéance.' };
+  if (hint === 'payment_request_installment_over') return { status: 409, code: 'INSTALLMENT', message: 'Cette échéance a déjà été demandée. Le montant dépasse ce qui en reste.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Les versements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Lot attribué ou versement introuvable.' };
   if (error?.code === '23505') return { status: 409, code: 'CLOSED', message: 'Ce versement a déjà été traité. La liste a été rechargée.' };
@@ -54,20 +68,37 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
   if (!target) return null;
   const out: Record<string, unknown> = { [fields[0]]: target };
 
-  if (action === 'declare' || action === 'correct') {
+  if (action === 'declare' || action === 'correct' || action === 'request') {
     const amount = typeof input.amountMillimes === 'number' && Number.isSafeInteger(input.amountMillimes) ? String(input.amountMillimes) : input.amountMillimes;
     if (typeof amount !== 'string' || !MILLIMES.test(amount) || BigInt(amount) > BigInt('100000000000000')) return null;
-    if (!KINDS.includes(input.kind as string) || !METHODS.includes(input.method as string)) return null;
+    if (!KINDS.includes(input.kind as string)) return null;
+    Object.assign(out, { kind: input.kind, amountMillimes: amount });
+    if (input.installmentNo != null) {
+      if (!Number.isInteger(input.installmentNo) || (input.installmentNo as number) < 1 || (input.installmentNo as number) > 100) return null;
+      out.installmentNo = input.installmentNo;
+    }
+  }
+  if (action === 'request') {
+    const { label, accountHolder, rib } = input;
+    if (typeof label !== 'string' || label.trim().length < 3 || label.trim().length > 200) return null;
+    if (typeof accountHolder !== 'string' || accountHolder.trim().length < 2 || accountHolder.trim().length > 120) return null;
+    if (typeof rib !== 'string' || rib.length > 40) return null;
+    // Une clé fausse est refusée par la base avec un message précis.
+    Object.assign(out, { label: label.trim(), accountHolder: accountHolder.trim(), rib: rib.replace(/\s/g, '') });
+  }
+  if (action === 'declare' || action === 'correct') {
+    if (!METHODS.includes(input.method as string)) return null;
     if (typeof input.paidOn !== 'string' || !DATE.test(input.paidOn) || Number.isNaN(Date.parse(input.paidOn + 'T00:00:00Z'))
       || new Date(input.paidOn + 'T00:00:00Z').toISOString().slice(0, 10) !== input.paidOn) return null;
-    Object.assign(out, { kind: input.kind, amountMillimes: amount, paidOn: input.paidOn, method: input.method });
+    Object.assign(out, { paidOn: input.paidOn, method: input.method });
     if (input.note != null && input.note !== '') {
       if (typeof input.note !== 'string' || input.note.trim().length > 500) return null;
       if (input.note.trim()) out.note = input.note.trim();
     }
-    if (input.installmentNo != null) {
-      if (!Number.isInteger(input.installmentNo) || (input.installmentNo as number) < 1 || (input.installmentNo as number) > 100) return null;
-      out.installmentNo = input.installmentNo;
+    if (input.requestId != null) {
+      const requestId = id(input.requestId);
+      if (!requestId) return null;
+      out.requestId = requestId;
     }
   }
   if (input.documentIds != null || action === 'attach') {
@@ -112,7 +143,7 @@ export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
       const command = normalizeLotPaymentCommand(body);
       if (!command) return fail(400, 'BAD_REQUEST', 'Versement invalide : vérifiez le montant, la date et le motif.');
-      const { data, error } = await db.rpc('lot_payment_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
+      const { data, error } = await db.rpc(isRequest(command.action) ? 'lot_payment_request_command_v1' : 'lot_payment_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
       if (error) return rpcError(error);
       if (!data) return fail(503, 'UNAVAILABLE', UNAVAILABLE);
       return Response.json({ data }, { headers });

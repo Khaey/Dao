@@ -126,4 +126,33 @@ test('#850 lot payments: real JWT recipe, access refusals, replay and concurrenc
   assert.equal((await admin.from('award_items').select('agreed_millimes').eq('id', awardItemId).single()).data!.agreed_millimes, before);
   const notified = await rpc('client', 'my_notifications_s2', { p_limit: 50, p_before: null, p_before_id: null, p_unread: false, p_action: false }); assert.ifError(notified.error);
   assert.ok(notified.data.rows.some((n: any) => n.kind === 'payment_answered'));
+
+  // #880 — demande de paiement de 1 000 TND : deux envois simultanés n'en font qu'une, le RIB reste entre les parties,
+  // et deux virements déclarés en même temps ne peuvent pas dépasser la demande.
+  const ask = (who: string, action: string, i: any, k = 'req-' + randomUUID()) => rpc(who, 'lot_payment_request_command_v1', { p_action: action, p_input: i, p_idempotency_key: k });
+  const lotFor = async (who: string) => { const r = await rpc(who, 'lot_payments_snapshot_v1', { p_project_id: p.id }); assert.ifError(r.error); return r.data.lots.find((l: any) => l.awardItemId === awardItemId); };
+  const rib = '10006035183598478831';
+  const wanted = { awardItemId, kind: 'settlement', label: 'Fin des travaux', amountMillimes: '1000000', accountHolder: 'Titulaire fictif', rib };
+  for (const who of ['client', 'clientB', 'competitor', 'manager']) assert.equal((await ask(who, 'request', wanted)).error?.code, '42501', who);
+  assert.equal((await ask('pro', 'request', { ...wanted, amountMillimes: '8500001' })).error?.hint, 'payment_request_over');
+  assert.equal((await ask('pro', 'request', { ...wanted, rib: '10006035183598478832' })).error?.hint, 'payment_request_rib');
+  const askKey = 'req-' + randomUUID();
+  for (const r of await Promise.all([ask('pro', 'request', wanted, askKey), ask('pro', 'request', wanted, askKey)])) assert.ifError(r.error);
+  const seen = await lotFor('client');
+  assert.equal(seen.requests.length, 1);
+  const requestId = seen.requests[0].id as string;
+  assert.equal(seen.requests[0].account.rib, rib);
+  assert.ok(!JSON.stringify(await lotFor('manager')).includes(rib));
+  assert.ok((await users.client.db.from('lot_payment_requests').select('rib')).error);
+  await expect('10600000', '2100000', '8500000', 'demande envoyée');
+  const transfer = { awardItemId, requestId, kind: 'settlement', amountMillimes: '1000000', paidOn: '2026-12-10', method: 'transfer' };
+  const both = await Promise.all([pay('client', 'declare', transfer), pay('client', 'declare', transfer)]);
+  assert.equal(both.filter(r => !r.error).length, 1, JSON.stringify(both.map(r => r.error)));
+  assert.ifError((await pay('pro', 'confirm', { paymentId: both.find(r => !r.error)!.data.paymentId })).error);
+  await expect('10600000', '3100000', '7500000', 'demande réglée');
+  const settled = (await lotFor('client')).requests[0];
+  assert.equal(settled.state, 'settled');
+  assert.ok(!JSON.stringify(settled).includes(rib));
+  const inbox = await rpc('client', 'my_notifications_s2', { p_limit: 50, p_before: null, p_before_id: null, p_unread: false, p_action: false }); assert.ifError(inbox.error);
+  assert.ok(inbox.data.rows.some((n: any) => n.kind === 'payment_request_received'));
 });
