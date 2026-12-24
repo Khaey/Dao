@@ -33,7 +33,8 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   const awarded=a.getByRole('region',{name:'Mes chantiers attribués'});
   await expect(awarded).toContainText('Carrelage intérieur');
   await capture('artisan');
-  await awarded.getByRole('link',{name:'Suivi du chantier'}).click();
+  await expect(awarded).toContainText('Résidence El Yasmine');
+  await awarded.getByRole('link',{name:'Suivi du chantier'}).first().click();
   await expect(a.locator('#follow-up-title')).toContainText('Suivi du chantier');
   await expect(a.getByText('Carrelage intérieur',{exact:true}).first()).toBeVisible();
   await capture('suivi');
@@ -53,6 +54,10 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await c.locator('a[href^="/app/projects/"]').filter({hasText:'Villa Jasmin'}).first().click();
   await expect(c.getByTestId('today-synthesis')).toContainText('80 %');
   await capture('partage');
+  if(info.project.name==='mobile')await c.getByRole('button',{name:'Plus',exact:true}).click();
+  await c.getByRole('group',{name:'Ce chantier'}).getByRole('link',{name:'Historique'}).click();
+  await expect(c.getByRole('heading',{name:'Modifications et revues DAO'})).toBeVisible();
+  await capture('historique');
 });
 
 test('Client · synthèse, budget, planning et preuves du dossier',async({page},info)=>{
@@ -106,6 +111,33 @@ test('Artisan · formulaire de devis de la publication',async({page},info)=>{
   await app.getByRole('button',{name:'Soumettre l’offre'}).click();
   await expect(app.getByRole('heading',{name:'Offre envoyée'})).toBeVisible();
   await capture('offre-soumise');
+  // Le Client retrouve l'offre qui vient d'être envoyée et peut la retenir.
+  await page.getByRole('button',{name:'Changer de rôle'}).click();
+  const c=await enter(page,'Client');
+  await c.locator('a[href^="/app/publications/"]:visible').filter({hasText:'Comparer les offres'}).nth(1).click();
+  await expect(c.getByRole('heading',{name:'Terrasse · Villa Jasmin'})).toBeVisible();
+  const mine=c.getByTestId('offer-card').filter({hasText:'1 605 TND'});
+  await expect(mine).toContainText('Pose antidérapante et joints sur 40 m²');
+  await capture('offre-recue');
+});
+
+test('Aucun écran principal vide ou refusé',async({page},info)=>{
+  const capture=monitor(page,info);
+  await page.goto('/demo',{waitUntil:'networkidle'});
+  const screens={
+    Client:[['/app/projects','Local commercial · Sfax'],['/app/professionals','Carthage Carrelage'],['/app/messages','Aqua Maison'],['/app/notifications','Décision attendue'],['/app/contracts','114 000 TND'],['/app/reviews','Staff du Sahel'],['/app/invitations','Copropriété Les Pins']],
+    Artisan:[['/app/projects','Maison Corail · Djerba'],['/app/artisan','Restaurant de plage · Mahdia'],['/app/artisan/offers','Clinique dentaire · Sfax'],['/app/artisan/counter-proposals','Carrelage séjour et cuisine'],['/app/artisan/reviews','Karim B.'],['/app/messages','Résidence El Yasmine'],['/app/contracts','22 800 TND'],['/app/invitations','Maison d’hôtes · Tozeur']],
+  } as const;
+  for(const role of ['Client','Artisan'] as const){
+    const app=await enter(page,role);
+    for(const [path,text] of screens[role]){
+      await app.locator('body').evaluate((body,href)=>{const a=document.createElement('a');a.href=href;body.append(a);a.click();a.remove();},path);
+      await expect(app.getByText(text).filter({visible:true}).first()).toBeVisible();
+      await expect(app.getByText('indisponible en démonstration')).toHaveCount(0);
+    }
+    await capture('ecrans-'+role.toLowerCase());
+    await page.getByRole('button',{name:'Changer de rôle'}).click();
+  }
 });
 
 test('Isolation, redémarrage et expiration',async({page,browser,baseURL})=>{

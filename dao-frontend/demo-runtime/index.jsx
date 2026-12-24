@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Layout from '../app/app/layout';
 import { router, usePathname, useSearchParams, setParams } from './router';
@@ -10,6 +10,12 @@ const routes = pages.keys().map(key=>{
   const path='/app'+key.slice(1,-9).replace(/\[([^\]]+)\]/g,(_,name)=>{names.push(name);return '([^/]+)';});
   return {key,names,pattern:new RegExp('^'+path+'/?$')};
 }).sort((a,b)=>a.names.length-b.names.length);
+// Une page serveur asynchrone est résolue avant d'être affichée : il n'y a pas de serveur dans la démonstration.
+function ServerPage({page,params}){
+  const [content,show]=useState(null);
+  useEffect(()=>{let live=true;void page({params:Promise.resolve(params)}).then(value=>{if(live)show(value);});return()=>{live=false;};},[]);
+  return content;
+}
 function Application(){
   const path=usePathname();
   const search=useSearchParams();
@@ -18,6 +24,7 @@ function Application(){
   const params=Object.fromEntries(route.names.map((name,i)=>[name,match[i+1]]));
   setParams(params);
   const Page=pages(route.key).default;
+  if(Page.constructor.name==='AsyncFunction')return <Layout><ServerPage key={path} page={Page} params={params}/></Layout>;
   return <Layout><Page key={path} params={params} searchParams={Object.fromEntries(search)}/></Layout>;
 }
 if(window.parent!==window && window.origin==='null'){

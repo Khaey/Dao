@@ -1,4 +1,4 @@
-import { stages, today } from '../app/demo/chantier';
+import { artisan, stages, today, type Site, type StageRow } from '../app/demo/chantier';
 import type { PaymentsSnapshot, LotPayment } from '../components/payments/model';
 import type { ProjectToday } from '../../dao-backend/src/project-journey/today';
 
@@ -48,11 +48,11 @@ export const exchanges = [
   ['12-19','artisan','C’est noté. Je termine les chambres avant de passer au dégagement.'],
 ];
 
-export function chronology(client:boolean) {
-  return stages.flatMap(([id,,company,,pct,,start,end])=>{
-    if(!pct || (!client && id!=='sol'))return [];
-    const n=ids(id);
-    const actor_id=id==='sol'?key(3):key(n+12);
+export function chronology(site:Site,rows:readonly StageRow[]) {
+  return rows.flatMap(([id,,company,,pct,,start,end])=>{
+    if(!pct)return [];
+    const n=site.base+ids(id), floor=site.base===0&&id==='sol';
+    const actor_id=company===artisan?key(3):key(n+12);
     const until=pct===100?end:today;
     const common={award_item_id:key(n+1),actor_id,observations:[],evidence:[]};
     const at=(ratio:number)=>new Date(Date.parse(start)+(Date.parse(until)-Date.parse(start))*ratio).toISOString().slice(0,10);
@@ -63,7 +63,7 @@ export function chronology(client:boolean) {
         const date=at(step/3);
         const percent=Math.round(pct*step/3);
         return {...common,id:key(n+13+step),kind:'progress',created_at:date+'T16:00:00Z',
-          status:'in_progress',percent,note:id==='sol'?(percent*1.5)+' m² posés sur 150 m²':company+' · point d’étape sur le lot'};
+          status:'in_progress',percent,note:floor?(percent*1.5)+' m² posés sur 150 m²':company+' · point d’étape sur le lot'};
       }),
       {...common,id:key(n+16),kind:'intervention',created_at:at(.8)+'T10:00:00Z',work_date:at(.8),
         note:company+' · '+workLabels(id)[1]},
@@ -71,11 +71,11 @@ export function chronology(client:boolean) {
   });
 }
 
-export function ledger(data:ProjectToday,client:boolean):PaymentsSnapshot {
+export function ledger(site:Site,rows:readonly StageRow[],data:ProjectToday,client:boolean):PaymentsSnapshot {
   return {projectId:data.project_id,declarativeOnly:true,moneyMoved:false,debtCreated:false,
-    lots:data.lots.map(l=>{
-      const row=stages.find(r=>key(ids(r[0]))===l.request_id)!;
-      const n=ids(row[0]), paid=row[5]*1000, amount=l.agreed_millimes;
+    lots:data.lots.map((l,index)=>{
+      const row=rows[index];
+      const n=site.base+ids(row[0]), paid=row[5]*1000, amount=l.agreed_millimes;
       const advance=paid?Math.min(paid,Math.round(amount*.25/100000)*100000):0;
       const payments:LotPayment[]=[advance,paid-advance].flatMap((value,i)=>{
         if(!value)return [];

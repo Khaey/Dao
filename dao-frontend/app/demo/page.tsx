@@ -5,14 +5,15 @@ import { ArrowRight, HardHat, House, RotateCcw } from 'lucide-react';
 import { PageHeader } from '../../components/ui';
 
 const roles = [
-  { id:'client', title:'Client', Icon:House, photo:'r1', action:'Consultez votre chantier, vos lots, le planning et le budget.' },
-  { id:'contractor', title:'Artisan', Icon:HardHat, photo:'chantier', action:'Ouvrez votre chantier attribué et déclarez votre avancement.' },
+  { id:'client', title:'Client', Icon:House, photo:'r1', action:'Suivez vos chantiers, comparez les offres reçues et gardez le budget sous contrôle.' },
+  { id:'contractor', title:'Artisan', Icon:HardHat, photo:'chantier', action:'Répondez aux demandes, suivez vos offres et déclarez votre avancement.' },
 ] as const;
 type Role = typeof roles[number]['id'];
 
 // An opaque document never inherits access to our cookies, local storage or API.
-// Only the two public identities and a bounded synthetic progress value cross this boundary.
-async function workspace(role:Role, progress:number,scope:string) {
+// Only the two public identities and a bounded synthetic state (entries typed during this visit) cross this boundary.
+const escaped = (value:string) => value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+async function workspace(role:Role, state:string) {
   const origin = location.origin;
   let styles = [...document.styleSheets].map(sheet=>{
     try { return '<style>'+[...sheet.cssRules].map(rule=>rule.cssText).join('\n')+'</style>'; }
@@ -33,7 +34,7 @@ async function workspace(role:Role, progress:number,scope:string) {
   return `<!doctype html><html lang="fr" class="${document.documentElement.className}">
     <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${origin}/demo/runtime; style-src 'unsafe-inline' ${origin}/_next/; font-src data: ${origin}/_next/; img-src data: blob: ${origin}/simulateur/; connect-src 'none'; form-action 'none'; base-uri 'none'">
-    ${styles}</head><body><div id="root" data-role="${role}" data-progress="${progress}" data-scope="${scope}"></div>
+    ${styles}</head><body><div id="root" data-role="${role}" data-state="${escaped(state)}"></div>
     <script src="/demo/runtime"></script></body></html>`;
 }
 
@@ -42,12 +43,10 @@ export default function Demo() {
   const [doc, setDoc] = useState('');
   const generation=useRef(0);
   const frame = useRef<HTMLIFrameElement>(null);
-  const scope=useRef("pending");
-  const progress = useRef(60);
+  const state = useRef('');
   function restart() {
     generation.current++;
-    scope.current="pending";
-    progress.current=60;
+    state.current='';
     setDoc('');
     reset(n=>n+1);
   }
@@ -58,9 +57,8 @@ export default function Demo() {
     function receive(event:MessageEvent) {
       if (!frame.current || event.source!==frame.current.contentWindow || event.origin!=='null') return;
       if (event.data==='demo-exit') { restart(); return; }
-      if(event.data?.scope==="accepted"||event.data?.scope==="rejected")scope.current=event.data.scope;
-      const n = event.data?.progress;
-      if (Number.isInteger(n) && n>=0 && n<=100) progress.current=n;
+      const next = event.data?.state;
+      if (typeof next==='string' && next.length<100000) state.current=next;
     }
     window.addEventListener('message',receive);
     window.addEventListener('pageshow',check);
@@ -82,9 +80,9 @@ export default function Demo() {
     {doc ? <iframe key={session} ref={frame} title="Application D.A.O." sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={doc} className="min-h-0 w-full flex-1 border-0"/> :
       <main className="mx-auto w-full max-w-5xl space-y-7 px-5 py-7">
         <a href="/" className="text-2xl font-bold">D.A.O<span className="text-vif">.</span></a>
-        <PageHeader eyebrow="Villa Jasmin · Sousse · R+1 · 180 m²" title="Quel rôle voulez-vous essayer ?" description="Chantier fictif. L’avancement est partagé entre les deux rôles de cet onglet. Aucun envoi réel. Réinitialisation après 15 minutes ou au rechargement." />
+        <PageHeader eyebrow="Plusieurs chantiers, offres et professionnels fictifs" title="Quel rôle voulez-vous essayer ?" description="Données fictives. Ce que vous saisissez reste visible en changeant de rôle. Aucun envoi réel. Réinitialisation après 15 minutes ou au rechargement." />
         <div className="grid gap-5 md:grid-cols-2">{roles.map(({id,title,Icon,photo,action})=>
-          <button key={id} onClick={async()=>{const token=++generation.current;const html=await workspace(id,progress.current,scope.current);if(token===generation.current)setDoc(html);}} className="overflow-hidden rounded-panel border border-deck-line bg-deck-card text-left hover:border-teal">
+          <button key={id} onClick={async()=>{const token=++generation.current;const html=await workspace(id,state.current);if(token===generation.current)setDoc(html);}} className="overflow-hidden rounded-panel border border-deck-line bg-deck-card text-left hover:border-teal">
             <img className="h-32 w-full object-cover md:h-48" src={'/simulateur/'+photo+'.webp'} alt=""/>
             <span className="block p-5"><span className="flex items-center gap-2 text-xl font-bold"><Icon className="text-teal" size={21}/>{title}<ArrowRight className="ml-auto text-teal" size={20}/></span>
             <span className="mt-2 block text-sm text-ink/75">{action}</span></span>

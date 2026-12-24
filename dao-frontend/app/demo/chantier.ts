@@ -46,34 +46,39 @@ export const stages = [
   ['metal','Ferronnerie','Fer & Ligne',5200,0,0,'2027-01-15','2027-02-04','Garde-corps et main courante'],
   ['jardin','Jardin et arrosage','Jardins du Sahel',3400,0,0,'2027-03-09','2027-03-19','Massifs, olivier et réseau goutte à goutte'],
 ] as const;
-export type Quote = { amount: number; status: 'pending' | 'accepted' | 'declined' };
-export function scenario(isClient: boolean, progress: number, decision: string, quote?: Quote) {
-  const rows: (readonly [string,string,string,number,number,number,string,string,string])[] =
-    stages.filter(row => isClient || row[2] === artisan).sort((a,b)=>a[6].localeCompare(b[6]));
-  if (quote?.status === 'accepted') rows.push(['terrasse','Pose sur terrasse',artisan,quote.amount / 1000,0,0,'2027-01-13','2027-01-19','40 m² de carrelage antidérapant, pose seule']);
-  const photos = gallery.filter(p => p.id !== 'plans' && rows.some(r => r[0] === p.lot));
+export type StageRow = readonly [string,string,string,number,number,number,string,string,string];
+export type OfferRow = readonly [company:string,price:number,days:number,included:string,excluded:string];
+export type LotDraft = { slug:string; title:string; scope:string; budget:number|null; start:string; winner?:string; offers:readonly OfferRow[] };
+export type Site = { base:number; title:string; place:string; client:string; type:string; surface:number; stage:'not_started'|'in_progress'|'completed';
+  status:'draft'|'published'; review?:'dao_review'; createdAt:string; about:string; envelope:number|null; estimate:readonly [number,number];
+  stages:readonly StageRow[]; gallery:typeof gallery; lots?:LotDraft[]; deadline?:number; start?:string; closed?:boolean; projectId?:string; publicationId?:string };
+export function scenario(isClient: boolean, progress: number, site: Site, awarded: readonly StageRow[]) {
+  const jasmin = site.base === 0;
+  const rows: StageRow[] =
+    [...site.stages,...awarded].filter(row => isClient || row[2] === artisan).sort((a,b)=>a[6].localeCompare(b[6]));
+  const photos = site.gallery.filter(p => p.id !== 'plans' && rows.some(r => r[0] === p.lot));
   const lots: TodayLot[] = rows.map(([id, name, company, amount, initial,,,_end]) => {
-    const percent = id === 'sol' ? progress : initial;
+    const percent = jasmin && id === 'sol' ? progress : initial;
     return { award_item_id:id, request_id:id, title:name, contractor_name:company,
       agreed_millimes:Math.round(amount * 1000), percent,
       status:percent === 100 ? 'completed' : percent ? 'in_progress' : 'not_started',
-      progress_at:percent ? (percent === 100 && id !== 'sol' ? _end : today) : null,
+      progress_at:percent ? (percent === 100 && !(jasmin && id === 'sol') ? _end : today) : null,
       evidence_count:photos.filter(p => p.lot === id).length };
   });
   const total = lots.reduce((v,l) => v + l.agreed_millimes,0);
   const paid = rows.reduce((v,r) => v + r[5]*1000,0);
   const data: ProjectToday = {
     project_id:'jasmin', lots, lots_total:lots.length, weighted_by:'agreed_millimes',
-    global_percent:Math.round(lots.reduce((v,l) => v + l.agreed_millimes*l.percent,0)/total),
+    global_percent:Math.round(lots.reduce((v,l) => v + l.agreed_millimes*l.percent,0)/(total || 1)),
     lots_running:lots.filter(l => l.status === 'in_progress').length, lots_done:lots.filter(l => l.percent === 100).length,
-    decisions_pending:isClient ? Number(!decision) + Number(quote?.status === 'pending') : 0,
+    decisions_pending:0,
     latest_proofs:photos.map(p => ({ created_at:p.date, document_id:p.id, name:p.name, mime_type:'image/webp', award_item_id:p.lot })),
   };
-  const delays: DelaysSnapshot = { projectId:'jasmin', items:isClient ? [{
+  const delays: DelaysSnapshot = { projectId:'jasmin', items:isClient && jasmin ? [{
     subjectKind:'activity_revision', subjectId:'alu', awardItemId:'alu', title:'Vitrages de la cuisine',
     previousDate:'2026-12-24', newDate:'2026-12-28', daysLate:4, at:'2026-12-19', cause:'materials_supply',
     comment:'Livraison décalée', causeRole:'contractor', causeAt:'2026-12-19', history:[], canRecord:false,
-  }] : [], summary:isClient ? [{cause:'materials_supply',count:1,days:4}] : [] };
+  }] : [], summary:isClient && jasmin ? [{cause:'materials_supply',count:1,days:4}] : [] };
   const gantt: GanttRow[] = rows.map(([id,name,company,,,,start,end],i) => ({
     id, kind:'lot', level:0, requestId:id, title:name, contractor:company,
     bar:{start,end,source:'recorded',sourceLabel:'Dates prévues'}, baseline:{start,end:id === 'alu' ? '2026-12-24' : end},
@@ -81,8 +86,8 @@ export function scenario(isClient: boolean, progress: number, decision: string, 
     critical:false,floatDays:null,finishVarianceDays:id === 'alu' ? 4 : 0,incomplete:false,inCycle:false,milestones:[],
   }));
   const budget: BudgetSnapshot = {
-    projectId:'jasmin',nonContractual:true,planned:{available:true,approved:true,mode:'reference',referenceDate:'2026-04-15',
-      coverage:{status:'complete',pricedLines:rows.length*3,totalLines:rows.length*3},totals:{htMinMinor:null,htMaxMinor:null,ttcMinMinor:315000000,ttcMaxMinor:345000000}},
+    projectId:'jasmin',nonContractual:true,planned:{available:site.estimate[1] > 0,approved:site.estimate[1] > 0,mode:'reference',referenceDate:'2026-04-15',
+      coverage:{status:'complete',pricedLines:rows.length*3,totalLines:rows.length*3},totals:{htMinMinor:null,htMaxMinor:null,ttcMinMinor:site.estimate[0],ttcMaxMinor:site.estimate[1]}},
     awarded:{count:lots.length,amountMillimes:String(total)},acceptedChanges:{acceptedCount:0,netMillimes:'0',plusMillimes:'0',minusMillimes:'0'},
     paidMillimes:paid,balanceMillimes:total-paid,revisedAwardedMillimes:String(total),situations:{byStatus:{},quantityOnly:true},
     lots:lots.map(l => ({requestId:l.request_id,title:l.title,status:l.status,clientBudgetMillimes:null,
