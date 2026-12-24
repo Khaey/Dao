@@ -302,6 +302,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Inscription avec e-mail confirmé** : les réponses suivent le compte Auth et l'espace est créé à la première connexion. DEV (sans confirmation) inchangé. | Livré | #848 |
 | **Pages légales** `/mentions-legales`, `/conditions`, `/confidentialite` : projets de texte ; informations de l'éditeur dans `dao-frontend/lib/legal.ts`. L'ouverture publique (`acces.sh public`) est refusée tant qu'elles sont incomplètes. Déclaration et autorisation INPDP à obtenir avant toute vraie donnée. | À valider | #848 |
 | **Ouverture limitée** `acces.sh vitrine` : accueil, simulateur (prix sans coordonnées), démonstration et pages légales en lecture seule ; Caddy refuse comptes, envois et application. Activation réservée à Ahmed. | Outil prêt, non activé | #861 |
+| **Mise en ligne de dao.tn automatique** (Ahmed, 24/12/2026 : « auto comme en dev ») : chaque version de `main` verte et déployée sur DEV part vers dao.tn, sans formulaire ni approbation. Restent la sauvegarde avant migration, le retour automatique en cas d'échec et la pause par `DAO_PROD_ENABLED`. L'ouverture au public reste une décision d'Ahmed. | Livré | #861 |
 | **dao.tn : même serveur, base neuve, 0 €** (Ahmed, 22/12/2026). Projet Supabase gratuit DAO-PROD créé ; mise en service en une commande (`ops/prod/mise-en-service.sh`) ; aucune offre payante sans nouvelle décision. | En cours | #861 |
 
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
