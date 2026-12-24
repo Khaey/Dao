@@ -132,9 +132,10 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
   await expect((await openTracking(client, projectId)).getByTestId("payment-status-auto")).toContainText("Partiellement payé");
   await snap(client, "situation-paiement-client");
   await expectNoHorizontalOverflow(client);
-  const seen = (await openTracking(artisan, projectId)).getByTestId("payment-status-auto");
-  await expect(seen).toContainText("Suivie par versement");
-  await expect(seen).not.toContainText("Partiellement payé");
+  // Titulaire d'un lot mais pas membre du chantier : la page du chantier, donc sa situation globale, lui reste fermée.
+  await artisan.goto(`/app/projects/${projectId}?tab=planning`);
+  await expect(artisan.locator("main")).toContainText("Chantier indisponible", { timeout: 20_000 });
+  await expect(artisan.locator("main")).not.toContainText("Partiellement payé");
   detail = await openLot(client);
 
   // Annulation d'un commun accord : retour aux montants de départ.
