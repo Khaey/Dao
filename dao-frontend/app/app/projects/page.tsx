@@ -193,6 +193,8 @@ export default function Projects() {
     ? <div className="flex items-center gap-2.5"><div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${line.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${value.percent}%` }} /></div><span className="w-11 shrink-0 whitespace-nowrap text-right tabular-nums text-ink">{value.percent} %</span></div>
     : <span className="text-xs text-[#5E584F]">{line.award ? '—' : 'Aucun lot attribué'}</span>; };
   const decisions = (line: Line) => progress[line.id]?.decisions ?? 0;
+  // L'étape est saisie à la main : « Pas encore commencé » contredirait un avancement déjà déclaré.
+  const stagePrefix = (line: Line) => { const stage = line.project?.project_stage; if (!stage || (stage === 'not_started' && (progress[line.id]?.percent ?? 0) > 0)) return ''; return `${stageLabels[stage] ?? 'À préciser'} · `; };
   const showCreate = !busy && !commercialFailed && !isEmpty;
 
   return <section className="space-y-3" aria-labelledby="projects-title">
@@ -241,7 +243,7 @@ export default function Projects() {
             <tbody>{filtered.map(line => { const project = line.project, act = actions(line), money = amount(line), href = rowDestination(line, act.primary); return <tr key={line.id} data-testid={`project-row-${line.id}`} tabIndex={href ? 0 : undefined} aria-label={href ? `Ouvrir : ${line.title}` : undefined} onClick={event => openRow(event, href)} onKeyDown={event => openRowFromKeyboard(event, href)} className={`border-b border-deck-line align-middle transition-colors last:border-0 hover:bg-deck-open/50 [&>td]:px-2.5 [&>td]:py-2 ${href ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal' : ''}`}>
               <td className="!pl-0">{identity(line)}</td>
               <td className="min-w-[11rem]">{statusCell(line)}</td>
-              <td className="w-[13rem] min-w-[8.5rem]">{progressCell(line)}<p className="mt-1 text-xs text-[#5E584F]">{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)}</p></td>
+              <td className="w-[13rem] min-w-[8.5rem]">{progressCell(line)}<p className="mt-1 text-xs text-[#5E584F]">{stagePrefix(line)}{lotsCell(line)}</p></td>
               <td className="whitespace-nowrap">{decisions(line) > 0 ? <span className="font-semibold text-ink">{decisions(line)} à traiter</span> : <span className="text-[#5E584F]">—</span>}</td>
               <td className="whitespace-nowrap text-right"><span className="block tabular-nums text-ink">{money.value}</span><span className="text-xs text-[#5E584F]">{money.label}</span>{project?.desired_end_date && <span className="block text-xs text-[#5E584F]">Fin {formatDate(project.desired_end_date)}</span>}</td>
               <td className="!pr-0"><div className="flex items-center justify-end">{href && <span aria-hidden="true" className="whitespace-nowrap text-sm font-bold text-teal">Ouvrir →</span>}<RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div></td>
@@ -252,7 +254,7 @@ export default function Projects() {
             {identity(line)}
             <div>{statusCell(line)}</div>
             {progress[line.id]?.lots > 0 && progressCell(line)}
-            <div className="flex items-center justify-between gap-2"><p className="text-xs leading-[1.5] text-[#5E584F]">{decisions(line) > 0 && <><span className="font-semibold text-ink">{decisions(line)} à traiter</span> · </>}{project ? `${stageLabels[project.project_stage] ?? 'À préciser'} · ` : ''}{lotsCell(line)} · {money.label} <span className="font-semibold text-ink">{money.value}</span>{project?.desired_end_date && <> · Fin {formatDate(project.desired_end_date)}</>}</p>
+            <div className="flex items-center justify-between gap-2"><p className="text-xs leading-[1.5] text-[#5E584F]">{decisions(line) > 0 && <><span className="font-semibold text-ink">{decisions(line)} à traiter</span> · </>}{stagePrefix(line)}{lotsCell(line)} · {money.label} <span className="font-semibold text-ink">{money.value}</span>{project?.desired_end_date && <> · Fin {formatDate(project.desired_end_date)}</>}</p>
               <div className="flex shrink-0 items-center">{href && <span aria-hidden="true" className="whitespace-nowrap text-sm font-bold text-teal">Ouvrir →</span>}<RowActions title={line.title} primary={act.primary} more={act.more} menuOnly /></div></div>
           </article>
         </li>; })}</ul>}

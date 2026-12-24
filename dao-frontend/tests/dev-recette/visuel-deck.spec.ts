@@ -30,6 +30,7 @@ const CONNECTED: Partial<Record<Role, Screen[]>> = {
     { name: "client-fiche-attribuee", path: `/app/projects/${AWARDED}` },
     { name: "client-fiche-lots", path: `/app/projects/${PARTIAL}?tab=lots` },
     { name: "client-suivi-natif", path: `/app/native-execution/${AWARDED}` },
+    { name: "client-bilan-reception", path: `/app/native-execution/${AWARDED}/reception` },
     { name: "client-contrats", path: "/app/contracts" },
     { name: "client-messages", path: "/app/messages" },
     { name: "client-professionnels", path: "/app/professionals" },
