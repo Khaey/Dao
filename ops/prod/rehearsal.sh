@@ -40,6 +40,9 @@ if [ "$MODE" = system ]; then
   dev_config="$(sha256sum < /etc/caddy/Caddyfile)"
   sudo systemd-run -q --unit=faux-dev python3 -m http.server 3000 --bind 127.0.0.1 --directory /opt/dao/www
   refused 'héberge DEV' sudo env DAO_TARGET_FILE="$WORK/target-a.json" bash "$HERE/bootstrap-prod.sh"
+  # Démarrage raté constaté par intermittence (port 443 occupé) : noter qui le tient, sans changer le comportement.
+  sudo mkdir -p /etc/systemd/system/caddy.service.d
+  printf '[Service]\nExecStopPost=+-/bin/sh -c '"'"'[ "$$EXIT_STATUS" = 0 ] || ss -tanp "sport = :443"'"'"'\n' | sudo tee /etc/systemd/system/caddy.service.d/diagnostic.conf >/dev/null; sudo systemctl daemon-reload
   sudo env DAO_TARGET_FILE="$WORK/target-a.json" bash "$HERE/bootstrap-prod.sh" --with-dev > "$WORK/bootstrap.log" 2>&1 || { tail -30 "$WORK/bootstrap.log" >&2; false; }
   code_before="$(sudo sha256sum /etc/dao-prod/caddy.env /etc/dao-prod/backup.passphrase)"
   sudo env DAO_TARGET_FILE="$WORK/target-a.json" bash "$HERE/bootstrap-prod.sh" --with-dev > "$WORK/bootstrap-2.log" 2>&1
@@ -49,6 +52,7 @@ if [ "$MODE" = system ]; then
   # Le premier certificat interne peut tarder sur un serveur jetable : une minute au plus, journal affiché en cas d'échec.
   for _ in $(seq 30); do dev_ok 2>/dev/null && break; sleep 2; done
   dev_ok || { sudo journalctl -u caddy.service --no-pager -n 40 >&2; false; }
+  sudo journalctl -u caddy.service --no-pager | grep -A8 'address already in use' | cut -c1-300 >&2 || true
   [ "$(grep -v '^import /etc/caddy/dao-prod.caddy$' /etc/caddy/Caddyfile | sha256sum)" = "$dev_config" ]
   sudo cp -r "$HERE" /var/lib/dao-prod/scripts; sudo cp "$WORK/good.tar.gz" /var/lib/dao-prod/incoming/good.tar.gz
   sudo chown -R dao-prod:dao-prod /var/lib/dao-prod/scripts /var/lib/dao-prod/incoming

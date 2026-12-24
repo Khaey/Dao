@@ -8,14 +8,19 @@
 set -Eeuo pipefail
 [ "$(id -u)" = 0 ] || { echo 'À lancer en root' >&2; exit 1; }
 FILE=/etc/dao-prod/caddy.env
-apply() { ( set -a; . "$FILE"; caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 ) || { cp "$FILE.avant" "$FILE"; echo 'Configuration refusée, inchangée' >&2; exit 1; }; chown -R caddy:caddy /var/log/caddy; systemctl restart caddy; rm -f "$FILE.avant"; }
+# Un premier démarrage manqué est repris par systemd (caddy-dropin.conf) : confirmer que Caddy tient avant d'annoncer un succès.
+relancer() { systemctl restart caddy || true; for _ in $(seq 10); do sleep 1; systemctl is-active -q caddy && sleep 2 && systemctl is-active -q caddy && return 0; done; journalctl -u caddy --no-pager -n 20 >&2; return 1; }
+apply() { ( set -a; . "$FILE"; caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 ) || { cp "$FILE.avant" "$FILE"; echo 'Configuration refusée, inchangée' >&2; exit 1; }; chown -R caddy:caddy /var/log/caddy; relancer; rm -f "$FILE.avant"; }
 case "${1:-}" in
   page)
     HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; SITE=/etc/caddy/dao-prod.caddy
     install -d -m 0755 /etc/caddy/dao-public/attente; install -m 0644 "$HERE"/attente/* /etc/caddy/dao-public/attente/
     cp -p "$SITE" "$SITE.avant"; install -m 0644 "$HERE/Caddyfile" "$SITE"
     ( set -a; . "$FILE"; caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 ) || { mv "$SITE.avant" "$SITE"; echo 'Configuration refusée, inchangée' >&2; exit 1; }
-    rm -f "$SITE.avant"; chown -R caddy:caddy /var/log/caddy; systemctl restart caddy; echo 'ACCES page d’attente installée' ;;
+    rm -f "$SITE.avant"; chown -R caddy:caddy /var/log/caddy
+    install -m 0644 "$HERE/caddy-dropin.conf" /etc/systemd/system/caddy.service.d/dao-prod.conf; systemctl daemon-reload
+    relancer
+    echo 'ACCES page d’attente installée' ;;
   certificat)
     mine=" $(hostname -I) "
     for name in dao.tn www.dao.tn; do

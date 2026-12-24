@@ -76,7 +76,7 @@ elif ! grep -qx 'import /etc/caddy/dao-prod.caddy' /etc/caddy/Caddyfile; then
   echo 'import /etc/caddy/dao-prod.caddy' >> /etc/caddy/Caddyfile
 fi
 install -d /etc/systemd/system/caddy.service.d
-printf '[Service]\nEnvironmentFile=/etc/dao-prod/caddy.env\n' > /etc/systemd/system/caddy.service.d/dao-prod.conf
+install -m 0644 "$HERE/caddy-dropin.conf" /etc/systemd/system/caddy.service.d/dao-prod.conf
 ( set -a; . /etc/dao-prod/caddy.env; caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 ) || {
   # Une configuration refusée ne doit jamais rester en place à côté de DEV.
   [ "$SHARED" = 0 ] || sed -i '\#^import /etc/caddy/dao-prod.caddy$#d' /etc/caddy/Caddyfile
@@ -87,7 +87,7 @@ systemctl daemon-reload
 systemctl enable -q dao-prod.service caddy.service
 # Démarrée tout de suite : sans --now, aucune sauvegarde avant le prochain redémarrage.
 systemctl enable -q --now dao-prod-backup.timer
-systemctl restart caddy.service
+systemctl restart caddy.service || { sleep 10; systemctl is-active -q caddy.service; }
 
 # Seuls SSH et le web entrent. L'application n'écoute que sur la machine elle-même.
 if [ "$SHARED" = 0 ]; then
