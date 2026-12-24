@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useProjectTitle } from '../../lib/use-project-title';
-import { workspacePhoto } from '../../lib/workspace-photo';
+import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
 
-/** Maquette 5 : carte du chantier ouvert au bas du menu (même photo que dans Mes chantiers, nom, avancement global réel, accès à la liste). Rien n'est affiché si la donnée manque. */
+/** Maquette 5 : carte du chantier ouvert au bas du menu (photo par défaut du type, nom, avancement global réel, accès à la liste). Rien n'est affiché si la donnée manque. */
 export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
   const id = CHANTIER_PATH.exec(pathname)?.[1] ?? '';
   const title = useProjectTitle(id);
@@ -29,7 +29,7 @@ export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
   if (!id) return null;
   return <div data-testid="sidebar-project-card" className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-deck-line bg-white">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={workspacePhoto(type, id)} alt="" className="h-[110px] w-full object-cover" />
+    <img src={defaultProjectPhoto(type)} alt="" className="h-[110px] w-full object-cover" />
     <div className="space-y-2 p-3">
       <p className="truncate text-[15px] font-bold text-ink">{title || 'Ce chantier'}</p>
       {percent !== null && <div><div className="flex items-center justify-between text-xs text-[#5E584F]"><span>Avancement global</span><b className="text-ink">{percent} %</b></div>

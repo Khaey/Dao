@@ -2,8 +2,7 @@
 // #619 Synthèse du chantier, selon la maquette validée : 4 compteurs, avancement par lot, à faire / retards, dernières preuves.
 // Lecture seule (project_today_v1, schedule_delays_v1) ; aucune valeur inventée : un retard non lu reste « — ».
 import type { ReactNode } from 'react';
-import { CalendarClock, CircleCheck, Hammer, Inbox } from 'lucide-react';
-import SummaryTile, { summaryGrid, type TileBand } from './SummaryTile';
+import SummaryTile, { summaryGrid } from './SummaryTile';
 import { DELAY_CAUSE_LABELS } from '../execution-native/ScheduleDelays';
 import ProofThumb from '../dashboard/ProofThumb';
 import { todayProofLabel, todayStatusLabel, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
@@ -23,15 +22,15 @@ export default function TodaySynthesis({ illustrations, data, delays, decisions,
   const maxDelay = delayItems[0]?.daysLate ?? 0;
   const lotDelay = new Map<string, { days: number; cause: string | null }>();
   for (const d of delayItems) if (!lotDelay.has(d.awardItemId)) lotDelay.set(d.awardItemId, { days: d.daysLate, cause: d.cause ?? null });
-  const tiles: [string | number, string, ReactNode, TileBand][] = [
-    [data.lots_running, data.lots_running > 1 ? 'lots en cours' : 'lot en cours', <Hammer key="i" size={20} />, 'orange'],
-    [data.lots_done, data.lots_done > 1 ? 'lots terminés' : 'lot terminé', <CircleCheck key="i" size={20} />, 'green'],
-    [delays ? (maxDelay > 0 ? `+${maxDelay} j` : '—') : '—', 'retard maximal', <CalendarClock key="i" size={20} />, maxDelay > 0 ? 'red' : 'neutral'],
-    [decisions ?? '—', decisions !== null && decisions > 1 ? 'décisions en attente' : 'décision en attente', <Inbox key="i" size={20} />, 'ink'],
+  const tiles: [string | number, string, boolean?][] = [
+    [data.lots_running, data.lots_running > 1 ? 'lots en cours' : 'lot en cours'],
+    [data.lots_done, data.lots_done > 1 ? 'lots terminés' : 'lot terminé'],
+    [delays ? (maxDelay > 0 ? `+${maxDelay} j` : '—') : '—', 'retard maximal', maxDelay > 0],
+    [decisions ?? '—', decisions !== null && decisions > 1 ? 'décisions en attente' : 'décision en attente'],
   ];
   return <div className="space-y-3 lg:space-y-[14px]" data-testid="today-synthesis">
     <div className={summaryGrid} data-testid="today-counters">
-      {tiles.map(([value, label, icon, band]) => <SummaryTile key={label} icon={icon} value={String(value)} label={label} band={band} />)}
+      {tiles.map(([value, label, alert]) => <SummaryTile key={label} value={String(value)} label={label} alert={alert} />)}
     </div>
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-[14px]">
       <section aria-labelledby="lots-title" className={`${card} lg:col-start-1 lg:row-start-1`}>

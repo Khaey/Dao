@@ -26,13 +26,16 @@ test('Assistant : FAQ publique, recherche et clavier, puis aide contextuelle con
   // Signed-in area: questions for the section first, no fake "ticket created".
   await login(page, e2eClient!);
   await page.goto('/app/projects');
-  await fab.click();
+  // On a large screen the help opens from the top bar: no floating button over the tables.
+  const help = page.getByRole('button', { name: /^Aide( D\.A\.O\.)?$/ });
+  await expect(help).toHaveCount(1);
+  await help.click();
   await dialog.getByText('Comment créer un chantier ?', { exact: true }).click();
   await expect(dialog.getByText(/« Nouveau chantier »/)).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Écrire à D.A.O.', exact: true })).toHaveAttribute('href', '/app/messages?onglet=assistance&nouvelle=1&origine=%2Fapp%2Fprojects');
   await dialog.getByRole('button', { name: 'Fermer l’aide', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(fab).toBeFocused();
+  await expect(help).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
   // Messages & Assistance: deep link to the support tab. The "not deployed" state is simulated explicitly (404 without
@@ -43,11 +46,11 @@ test('Assistant : FAQ publique, recherche et clavier, puis aide contextuelle con
   const projectsTab = page.getByRole('tab', { name: /^Chantiers/ });
   await expect(assistanceTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText(/aucune demande ne peut être envoyée/)).toBeVisible();
-  const help = page.getByRole('button', { name: 'Consulter l’aide', exact: true });
-  await help.click();
+  const consult = page.getByRole('button', { name: 'Consulter l’aide', exact: true });
+  await consult.click();
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(help).toBeFocused();
+  await expect(consult).toBeFocused();
   await projectsTab.click();
   await expect(projectsTab).toHaveAttribute('aria-selected', 'true');
   await expect(page).not.toHaveURL(/onglet=/);

@@ -81,9 +81,9 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     {state === 'ready' && data && <>
       <div className={summaryGrid} data-testid="project-budget-tiles">
         <SummaryTile icon={<Calculator size={20} />} label="Prévu (estimation privée)" mobileLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : '—'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC` : 'Aucune estimation'} />
-        <SummaryTile icon={<Layers size={20} />} band="ink" label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : '—'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : 'Aucun lot attribué'} />
-        <SummaryTile icon={<FilePen size={20} />} band="amber" label="Modifications acceptées" mobileLabel="Modifications" value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : '—'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : 'Aucune'} />
-        <SummaryTile icon={<Coins size={20} />} band="green" label="Attribué révisé" mobileLabel="Révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" />
+        <SummaryTile icon={<Layers size={20} />} label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : '—'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : 'Aucun lot attribué'} />
+        <SummaryTile icon={<FilePen size={20} />} label="Modifications acceptées" mobileLabel="Modifications" value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : '—'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : 'Aucune'} />
+        <SummaryTile icon={<Coins size={20} />} label="Attribué révisé" mobileLabel="Révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" />
       </div>
       <div className="rounded-xl bg-sand p-3 text-sm text-ink" data-testid="budget-payments">
         <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">

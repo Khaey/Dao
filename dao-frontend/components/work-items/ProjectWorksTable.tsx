@@ -187,9 +187,9 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
     {!embedded && <PageHeader eyebrow="Chantier · Travaux" title="Ouvrages et quantités" description="Lots, sous-lots, ouvrages et métrés au même endroit. Les dimensions, métrés et prix restent privés : seuls les ouvrages retenus figurent dans la version publiée du lot." />}
     {embedded && view !== 'metres' && <div className={summaryGrid} data-testid="works-tiles">
         <SummaryTile icon={<Layers size={20} />} value={String(summary?.totals.items ?? '—')} label="ouvrages" />
-        <SummaryTile icon={<Network size={20} />} value={String(lots.length)} label="lots" band="ink" />
-        <SummaryTile icon={<Coins size={20} />} value={awardedMillimes > 0 ? formatTnd(awardedMillimes) : lotBudgetMillimes > 0 ? formatTnd(lotBudgetMillimes) : '—'} label={awardedMillimes > 0 ? 'Montant attribué' : 'Montant des lots'} mobileLabel={awardedMillimes > 0 ? 'Attribué' : 'Montant'} band="amber" />
-        <SummaryTile icon={<span className="grid h-7 w-7 place-items-center rounded-full" style={{ background: `conic-gradient(#17653F ${globalPercent ?? 0}%, #D8F2E5 0)` }}><span className="h-4 w-4 rounded-full bg-white" /></span>} value={globalPercent === null ? '—' : `${globalPercent} %`} label="avancement pondéré par les montants" mobileLabel="avancement" band="green" />
+        <SummaryTile icon={<Network size={20} />} value={String(lots.length)} label="lots" />
+        <SummaryTile icon={<Coins size={20} />} value={awardedMillimes > 0 ? formatTnd(awardedMillimes) : lotBudgetMillimes > 0 ? formatTnd(lotBudgetMillimes) : '—'} label={awardedMillimes > 0 ? 'Montant attribué' : 'Montant des lots'} mobileLabel={awardedMillimes > 0 ? 'Attribué' : 'Montant'} />
+        <SummaryTile icon={<span className="grid h-10 w-10 place-items-center rounded-full" style={{ background: `conic-gradient(#F26B1D ${globalPercent ?? 0}%, #e6ded3 0)` }}><span className="h-[26px] w-[26px] rounded-full bg-deck-card" /></span>} value={globalPercent === null ? '—' : `${globalPercent} %`} label="avancement pondéré par les montants" mobileLabel="avancement" />
       </div>}
     {!embedded && <div role="tablist" aria-label="Vue" className="flex gap-2">
       {([['ouvrages', 'Ouvrages'], ['metres', 'Métrés et budget']] as const).map(([id, label]) =>

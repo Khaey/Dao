@@ -14,7 +14,7 @@ const greetings: Record<AssistantContext, string> = {
   staff: 'Aide pour les revues, la modération et l’historique.',
 };
 
-/** Floating help assistant, present on every page. Static public FAQ only: no account data, no network call. */
+/** Floating help assistant, present on every page (in the app on large screens, the top bar « Aide » button opens it: nothing floats over the tables). Static public FAQ only: no account data, no network call. */
 export default function AssistantWidget() {
   return usePathname() === '/demo' ? null : <PublicHelp />;
 }
@@ -76,7 +76,7 @@ function PublicHelp() {
   return <div className="print:hidden">
     {!open && <button ref={trigger} type="button" onClick={() => { opener.current = null; setOpen(true); }} aria-haspopup="dialog" aria-expanded={false} aria-controls={panelId}
       aria-label="Aide D.A.O." title="Aide D.A.O."
-      className={`fixed ${pathname.startsWith('/app') ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-[max(1rem,env(safe-area-inset-bottom))]' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'} right-4 z-[45] inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal text-white shadow-[0_10px_30px_rgba(23,32,42,0.25)] transition hover:bg-tealdark focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/40 sm:right-6 sm:bottom-6 [body:has([data-dao-bottom-bar])_&]:bottom-28 sm:[body:has([data-dao-bottom-bar])_&]:bottom-28`}>
+      className={`fixed ${pathname.startsWith('/app') ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:hidden' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'} right-4 z-[45] inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal text-white shadow-[0_10px_30px_rgba(23,32,42,0.25)] transition hover:bg-tealdark focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/40 sm:right-6 sm:bottom-6 [body:has([data-dao-bottom-bar])_&]:bottom-28 sm:[body:has([data-dao-bottom-bar])_&]:bottom-28`}>
       <MessageCircleQuestion aria-hidden="true" size={22} />
     </button>}
 
