@@ -25,7 +25,7 @@ export async function compareDemo(client:Page, artisan:Page, projectId:string) {
     await demo.getByRole('button',{name:/Artisan/}).click();
     const awarded = view.getByRole('region',{name:'Mes chantiers attribués'});
     expect(await presentation(awarded)).toEqual(await presentation(artisan.getByRole('region',{name:'Mes chantiers attribués'})));
-    await Promise.all([live.goto('/app/native-execution/'+projectId),awarded.getByRole('link',{name:'Suivi du chantier'}).click()]);
+    await Promise.all([live.goto('/app/native-execution/'+projectId),awarded.getByRole('link',{name:'Suivi du chantier'}).first().click()]);
     expect(await presentation(view.locator('#follow-up-title'))).toEqual(await presentation(live.locator('#follow-up-title')));
     for (const surface of [view,live]) {
       await surface.getByRole('button',{name:'Carnet de chantier'}).click();
