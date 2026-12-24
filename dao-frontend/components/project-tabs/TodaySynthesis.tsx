@@ -2,6 +2,8 @@
 // #619 Synthèse du chantier, selon la maquette validée : 4 compteurs, avancement par lot, à faire / retards, dernières preuves.
 // Lecture seule (project_today_v1, schedule_delays_v1) ; aucune valeur inventée : un retard non lu reste « — ».
 import type { ReactNode } from 'react';
+import { CalendarClock, CircleCheck, Hammer, Inbox } from 'lucide-react';
+import SummaryTile, { type TileBand } from './SummaryTile';
 import { DELAY_CAUSE_LABELS } from '../execution-native/ScheduleDelays';
 import ProofThumb from '../dashboard/ProofThumb';
 import { todayProofLabel, todayStatusLabel, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
@@ -21,17 +23,15 @@ export default function TodaySynthesis({ illustrations, data, delays, decisions,
   const maxDelay = delayItems[0]?.daysLate ?? 0;
   const lotDelay = new Map<string, { days: number; cause: string | null }>();
   for (const d of delayItems) if (!lotDelay.has(d.awardItemId)) lotDelay.set(d.awardItemId, { days: d.daysLate, cause: d.cause ?? null });
-  const tiles: [string | number, string, string][] = [
-    [data.lots_running, data.lots_running > 1 ? 'lots en cours' : 'lot en cours', 'text-vif'],
-    [data.lots_done, data.lots_done > 1 ? 'lots terminés' : 'lot terminé', 'text-vif'],
-    [delays ? (maxDelay > 0 ? `+${maxDelay} j` : '—') : '—', 'retard maximal', 'text-vif'],
-    [decisions ?? '—', decisions !== null && decisions > 1 ? 'décisions en attente' : 'décision en attente', 'text-vif'],
+  const tiles: [string | number, string, ReactNode, TileBand][] = [
+    [data.lots_running, data.lots_running > 1 ? 'lots en cours' : 'lot en cours', <Hammer key="i" size={20} />, 'orange'],
+    [data.lots_done, data.lots_done > 1 ? 'lots terminés' : 'lot terminé', <CircleCheck key="i" size={20} />, 'green'],
+    [delays ? (maxDelay > 0 ? `+${maxDelay} j` : '—') : '—', 'retard maximal', <CalendarClock key="i" size={20} />, maxDelay > 0 ? 'red' : 'neutral'],
+    [decisions ?? '—', decisions !== null && decisions > 1 ? 'décisions en attente' : 'décision en attente', <Inbox key="i" size={20} />, 'ink'],
   ];
   return <div className="space-y-3 lg:space-y-[14px]" data-testid="today-synthesis">
     <div className="grid grid-cols-4 gap-2 lg:gap-[14px]" data-testid="today-counters">
-      {tiles.map(([value, label, tone]) => <div key={label} className="rounded-panel border border-deck-line bg-deck-card px-2 py-[10px] text-center min-[701px]:px-[18px] min-[701px]:py-4 min-[701px]:text-left">
-        <p className={`text-2xl font-bold leading-[1.1] tabular-nums lg:text-[42px] ${tone}`}>{value}</p><p className="text-[11.5px] leading-[1.2] text-black/65 min-[701px]:text-base min-[701px]:leading-normal">{label}</p>
-      </div>)}
+      {tiles.map(([value, label, icon, band]) => <SummaryTile key={label} icon={icon} value={String(value)} label={label} band={band} />)}
     </div>
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-[14px]">
       <section aria-labelledby="lots-title" className={`${card} lg:col-start-1 lg:row-start-1`}>

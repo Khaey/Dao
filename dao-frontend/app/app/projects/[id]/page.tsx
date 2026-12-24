@@ -25,8 +25,10 @@ import OfficialSubLotsPanel, { type OfficialSubLot } from '../../../../component
 import { CommercialPanel, commercialLabel, isReady, useCommercialProgress } from '../../../../components/client/CommercialProgress';
 import { nextStep } from '../../../../../dao-backend/src/project-journey/presentation';
 import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-backend/src/project-journey/budget';
-import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
-import ProjectHero, { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
+import { PROJECT_HERO } from '../../../../../dao-backend/src/project-journey/hero';
+import { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
+import { HeaderLink, WorkspaceHeader } from '../../../../components/WorkspaceChrome';
+import { workspacePhoto } from '../../../../lib/workspace-photo';
 import { adjacentPrimaryTab, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
 import LotWorksPanel from '../../../../components/work-items/LotWorksPanel';
@@ -330,7 +332,7 @@ export default function ProjectDetail() {
   const messagingActions = isClient ? (messageableContractors.length === 1 ? <button type="button" className={secondaryAction} onClick={() => void openConversation(messageableContractors[0].id)}><MessageCircle size={16} aria-hidden="true" />Écrire à {messageableContractors[0].name}</button> : messageableContractors.length > 1 ? <button type="button" className={secondaryAction} onClick={() => selectTab('team')}><MessageCircle size={16} aria-hidden="true" />Contacter l’équipe ({messageableContractors.length})</button> : null) : (canContactClient ? <button type="button" className={secondaryAction} onClick={() => void openConversation(myContractorMember!.id)}><MessageCircle size={16} aria-hidden="true" />Contacter le client</button> : null);
   const messageTarget = (member: { id: string; user_id: string | null; participation_role: string }) => member.user_id === userId ? null : isClient ? (member.participation_role === 'contractor' && messageableContractors.some(row => row.id === member.id) ? member.id : null) : (canContactClient && member.participation_role === 'client' ? myContractorMember!.id : null);
   const dossierAction = <>{isClient && effectiveStatus === 'draft' && activeRequests.length > 0 && (datesReady ? <Link href={`/app/projects/${id}/review`} className={primaryAction}>Revoir le DAO<ArrowRight size={16} aria-hidden="true" /></Link> : <button type="button" className={primaryAction} onClick={() => { setActiveTab('today'); setProjectEdit(true); }}>Compléter les dates</button>)}{isClient && effectiveStatus === 'rejected' && <button type="button" className={primaryAction} onClick={() => void correctProject()}>Corriger le DAO</button>}</>;
-  const tile = 'relative min-w-0 overflow-hidden rounded-tile border border-t-4 border-deck-line border-t-vif bg-deck-card p-4 sm:p-5';
+  const tile = 'min-w-0 rounded-2xl p-4 sm:p-5 lg:rounded-3xl';
   const secondaryActive = isPrimaryProjectTab(activeTab) ? null : SECONDARY_PROJECT_TABS.find(tab => tab.id === activeTab) ?? null;
   const lotName = (request: RequestView, index: number) => request.title || `Lot ${index + 1}`;
   const currentPublicationId = commercialReady ? commercial.publications[0]?.id : undefined;
@@ -346,6 +348,7 @@ export default function ProjectDetail() {
   const ctx: ProjectDetailContext = { lotProgress: synth.ready && !synth.error && synth.data ? Object.fromEntries(synth.data.lots.map(l => [l.request_id, { percent: l.percent, agreedMillimes: l.agreed_millimes }])) : undefined, globalPercent: synth.ready && !synth.error && synth.data && synth.data.lots_total > 0 ? synth.data.global_percent : null, trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
 
 
+  const photo = workspacePhoto(project.project_type, id);
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
   return <section className="space-y-6" aria-labelledby="project-title">
@@ -353,15 +356,15 @@ export default function ProjectDetail() {
     {!(activeTab === 'today' && awarded) && !['decisions', 'works', 'planning', 'budget', 'proofs'].includes(activeTab) && <div className="lg:hidden">{backLink}</div>}
     {activeTab === 'today'
       ? awarded && synth.data
-        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
-        : <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
-          {synth.ready && <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
-            <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-white/60" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
-            <li className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" className="shrink-0 text-white/60" />{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}</li>
-            <li className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" className="shrink-0 text-white/60" />{datesLabel}</li>
+        ? <div className="-mb-7 lg:-mb-9"><WorkspaceHeader photo={photo} title={projectTitle} titleId="project-title" badge={<ProgressRing light percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</WorkspaceHeader></div>
+        : <WorkspaceHeader photo={photo} title={projectTitle} titleId="project-title">
+          {synth.ready && <ul className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Informations du chantier">
+            <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-vif" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
+            <li className="flex items-center gap-1.5"><Building2 size={15} aria-hidden="true" className="shrink-0 text-vif" />{typeLabels[project.project_type] ?? 'Projet'}{project.surface_m2 ? ` · ${project.surface_m2} m²` : ''}</li>
+            <li className="flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" className="shrink-0 text-vif" />{datesLabel}</li>
           </ul>}
-        </ProjectHero>
-      : <><ProjectHero dense photo={defaultProjectPhoto(project.project_type)} title={PROJECT_HERO[activeTab].title ?? projectTitle} row={activeTab === 'works' && awarded} aside={activeTab === 'works' && awarded ? <Link href={`/app/native-execution/${id}?section=perimetre`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white underline-offset-2 hover:underline min-[701px]:rounded-lg min-[701px]:bg-vif min-[701px]:px-4 min-[701px]:py-2.5 min-[701px]:text-sm min-[701px]:font-bold min-[701px]:hover:bg-[#d95f18] min-[701px]:hover:no-underline lg:whitespace-nowrap"><Pencil size={14} aria-hidden="true" />Proposer une modification de périmètre</Link> : undefined}>{PROJECT_HERO[activeTab].subtitle}</ProjectHero><h1 id="project-title" className="sr-only">{projectTitle}</h1></>}
+        </WorkspaceHeader>
+      : <><WorkspaceHeader compact as="h2" photo={photo} title={PROJECT_HERO[activeTab].title ?? projectTitle} titleId="project-hero-title" actions={activeTab === 'works' && awarded ? <HeaderLink main href={`/app/native-execution/${id}?section=perimetre`}><Pencil size={14} aria-hidden="true" />Proposer une modification de périmètre</HeaderLink> : undefined}>{PROJECT_HERO[activeTab].subtitle}</WorkspaceHeader><h1 id="project-title" className="sr-only">{projectTitle}</h1></>}
     {activeTab === 'today' && !awarded && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
       <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
@@ -371,10 +374,10 @@ export default function ProjectDetail() {
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
     {rejectedReason && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-red-700">Corrections demandées</p><p className="mt-1.5 text-sm text-red-800">{rejectedReason}</p></div></div>}
     {activeTab !== 'decisions' && activeTab !== 'works' && activeTab !== 'planning' && activeTab !== 'proofs' && activeTab !== 'budget' && (activeTab !== 'today' || (synth.ready && !awarded)) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Budget projet</dt><dd className="mt-1.5 break-words text-lg font-bold tabular-nums tracking-tight text-ink">{formatTnd(project.indicative_budget_millimes)}</dd></div>
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Lots</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-ink">{requestCountLabel}</dd><dd className="mt-0.5 break-words text-xs text-ink/65">Total : {lotBudgetText}</dd></div>
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Avancement des travaux</dt><dd className="mt-1.5 text-base font-bold leading-snug text-ink">{stageLabels[project.project_stage] ?? 'À préciser'}</dd></div>
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Complétude du dossier</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-teal">{completion}%</dd><dd className="mt-2"><ProgressBar value={completion} label="Complétude du dossier" /></dd></div>
+      <div className={cn(tile, 'bg-[#FFE7D8]')}><dt className="text-xs font-medium text-ink/75">Budget projet</dt><dd className="mt-1.5 break-words text-lg font-bold tabular-nums tracking-tight text-ink">{formatTnd(project.indicative_budget_millimes)}</dd></div>
+      <div className={cn(tile, 'bg-[#DCE9FF]')}><dt className="text-xs font-medium text-ink/75">Lots</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-ink">{requestCountLabel}</dd><dd className="mt-0.5 break-words text-xs text-ink/65">Total : {lotBudgetText}</dd></div>
+      <div className={cn(tile, 'bg-[#FFF0C9]')}><dt className="text-xs font-medium text-ink/75">Avancement des travaux</dt><dd className="mt-1.5 text-base font-bold leading-snug text-ink">{stageLabels[project.project_stage] ?? 'À préciser'}</dd></div>
+      <div className={cn(tile, 'bg-[#D8F2E5]')}><dt className="text-xs font-medium text-ink/75">Complétude du dossier</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-teal">{completion}%</dd><dd className="mt-2"><ProgressBar value={completion} label="Complétude du dossier" /></dd></div>
     </dl>}
     <div className="hidden">
       {/* #619 C1 : six entrées principales qui défilent sur mobile, menu secondaire « Plus » toujours visible à droite. */}
