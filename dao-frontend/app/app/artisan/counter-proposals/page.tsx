@@ -3,7 +3,7 @@ import { formatMillimes } from '../../../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Badge, Button, Card, useConfirm } from '../../../../components/ui';
+import { Badge, Button, Card } from '../../../../components/ui';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 
 type Proposal = {
@@ -17,7 +17,6 @@ export default function CounterProposals() {
  const [loading,setLoading]=useState(true);
  const [busy,setBusy]=useState<string|null>(null);
  const [error,setError]=useState('');
- const [ask,confirmDialog]=useConfirm();
  async function load() {
    setError('');
    const {data,error}=await supabaseBrowser().rpc('my_artisan_counter_proposals');
@@ -27,13 +26,13 @@ export default function CounterProposals() {
  }
  useEffect(()=>{void load();},[]);
  async function respond(row:Proposal,accept:boolean) {
-   if(!await ask(accept?{title:`Accepter ${money(row.amount_millimes)} ?`,text:'Le Client verra votre réponse. Elle est définitive.',confirm:'Accepter ce prix',danger:false}:{title:'Refuser cette proposition ?',text:'Votre devis reste inchangé. Votre réponse est définitive.',confirm:'Refuser'}))return;
+   if(!window.confirm(accept?`Accepter le nouveau prix de ${money(row.amount_millimes)} pour ${row.lot_title} ?`:`Refuser la contre-proposition pour ${row.lot_title} ?`))return;
    setBusy(row.id);setError('');
    const {error}=await supabaseBrowser().rpc('respond_bid_counter',{p_id:row.id,p_accept:accept,p_key:crypto.randomUUID()});
    if(error)setError('Réponse refusée. Vérifiez que le lot est encore disponible, puis réessayez.');
    await load();setBusy(null);
  }
- return <section className="mx-auto max-w-4xl space-y-6">{confirmDialog}
+ return <section className="mx-auto max-w-4xl space-y-6">
    <header><p className="text-xs font-bold uppercase tracking-widest text-teal">Espace Artisan</p>
      <h1 className="mt-2 text-3xl font-bold text-ink">Mes contre-propositions</h1>
      <p className="mt-2 text-sm text-black/60">Acceptez ou refusez les propositions des Clients. Aucune réponse ne change rétroactivement votre devis soumis ni ne signe un contrat.</p>

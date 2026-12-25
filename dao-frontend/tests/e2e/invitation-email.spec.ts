@@ -88,8 +88,7 @@ test('Email artisan : absence d’adresse explicite, invitation depuis Équipe e
   await expect(page.getByRole('heading', { name: 'Équipe du chantier', exact: true })).toBeVisible();
   // An explicit existing revoke action precedes a new invitation with an email;
   // sending itself must not perform either mutation.
-  await page.getByRole('button', { name: 'Annuler l’invitation', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Annuler cette invitation ?' }).getByRole('button', { name: 'Annuler l’invitation' }).click();
+  await page.getByRole('button', { name: 'Révoquer l’invitation', exact: true }).click();
   await expect(page.getByLabel('Email du destinataire — optionnel')).toBeVisible();
   await page.getByLabel('Nom du destinataire').fill('Client E2E invité');
   await page.getByLabel('Email du destinataire — optionnel').fill(e2eClient!.email);

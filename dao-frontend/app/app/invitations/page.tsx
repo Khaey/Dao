@@ -11,7 +11,7 @@ type Invitation = {
   id: string; project_id: string; expected_role: 'client' | 'contractor'; recipient_name: string | null; status: string;
   created_at: string; expires_at: string; project_title: string; principal_request_id: string | null; lot_title: string | null;
 };
-const labels: Record<string, string> = { pending: 'À traiter', accepted: 'Acceptée', declined: 'Refusée', revoked: 'Annulée', expired: 'Expirée' };
+const labels: Record<string, string> = { pending: 'À traiter', accepted: 'Acceptée', declined: 'Refusée', revoked: 'Révoquée', expired: 'Expirée' };
 const tones: Record<string, 'neutral' | 'teal' | 'clay' | 'red'> = { pending: 'clay', accepted: 'teal', declined: 'neutral', revoked: 'red', expired: 'red' };
 const DAY = 86400000;
 const formatDay = (value: string) => new Date(value).toLocaleDateString('fr-TN', { day: 'numeric', month: 'long', year: 'numeric' });

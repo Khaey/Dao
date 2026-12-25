@@ -4,7 +4,6 @@ import { ChevronDown, Eye, FileText, FolderInput, History, Pencil, Search, Shiel
 import { cn } from '../../lib/utils';
 import { projectApi } from '../../lib/collaboration';
 import { ErrorPanel, fieldClass, Pill, primaryAction, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
-import { useConfirm } from '../ui';
 import DocumentPreview from './DocumentPreview';
 import {
   categoryLabels, currentRevision, Dossier, dossierCommand, DossierFamily, eventLabels, formatDateTime, loadDossier, mimeLabels,
@@ -35,7 +34,6 @@ export default function DocumentDossier({ projectId, userId, mode = 'project', l
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ id: string; originalName: string; mimeType: string } | null>(null);
   const [query, setQuery] = useState('');
-  const [ask, confirmDialog] = useConfirm();
   const [category, setCategory] = useState('');
   const [lot, setLot] = useState('');
   const [sort, setSort] = useState<'recent' | 'title'>('recent');
@@ -76,7 +74,7 @@ export default function DocumentDossier({ projectId, userId, mode = 'project', l
   if (!dossier) return <p className="mt-5 text-sm text-ink/65" role="status">Chargement du dossier documentaire…</p>;
 
   const nothing = dossier.families.length === 0 && unclassified.length === 0;
-  return <div className="mt-5 space-y-5">{confirmDialog}
+  return <div className="mt-5 space-y-5">
     {preview && <DocumentPreview document={preview} onClose={() => setPreview(null)} />}
     {loadError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
     {nothing ? <div className="rounded-xl border border-dashed border-black/15 px-6 py-10 text-center">
@@ -103,7 +101,7 @@ export default function DocumentDossier({ projectId, userId, mode = 'project', l
             {document.owner_id === userId && canUpload && document.status !== 'rejected' && <button type="button" onClick={() => setClassifying(document)} className={linkButton}><FolderInput size={15} aria-hidden="true" />Classer</button>}
             {dossier.actor.canControlFiles && document.status === 'quarantined' && <FileControl documentId={document.id} name={document.original_name} busy={busy} run={run} />}
             <button type="button" aria-label="Consulter" title="Consulter" onClick={() => void signedDocumentUrl(document.id).then(url => window.open(url, '_blank', 'noopener,noreferrer')).catch(exception => notify({ error: exception.message }))} className={cn(iconButton, 'text-teal')}><Eye size={16} aria-hidden="true" /></button>
-            {document.owner_id === userId && <button type="button" aria-label="Retirer" title="Retirer" onClick={async () => { if (await ask({ title: 'Retirer ce document ?', text: 'Il ne sera plus visible sur le chantier. Vous pourrez le déposer à nouveau.', confirm: 'Retirer' })) void run('delete-' + document.id, () => projectApi('/api/documents/project/delete', { document_id: document.id }), 'Document retiré.'); }} className={dangerIconButton}><Trash2 size={16} aria-hidden="true" /></button>}
+            {document.owner_id === userId && <button type="button" aria-label="Retirer" title="Retirer" onClick={() => { if (window.confirm('Retirer ce document ?')) void run('delete-' + document.id, () => projectApi('/api/documents/project/delete', { document_id: document.id }), 'Document retiré.'); }} className={dangerIconButton}><Trash2 size={16} aria-hidden="true" /></button>}
           </div>
           {classifying?.id === document.id && <ClassifyForm document={document} lots={lots} busy={busy === 'classify'} onCancel={() => setClassifying(null)} onSubmit={async draft => {
             const ok = await run('classify', () => dossierCommand({ action: 'create_family', project_id: projectId, document_id: document.id, title: draft.title, category: draft.category || null, visibility: draft.visibility, request_ids: draft.visibility === 'lots' ? draft.lots : [], note: draft.note || null }), 'Document classé : version V1 enregistrée.');

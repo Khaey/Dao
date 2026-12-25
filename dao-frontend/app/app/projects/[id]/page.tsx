@@ -8,7 +8,7 @@ import { FormEvent, TouchEvent as ReactTouchEvent, useEffect, useMemo, useRef, u
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, Archive, ArrowRight, Building2, Camera, CalendarDays, Check, ChevronDown, ChevronLeft, ClipboardCheck, FileText, Hammer, History, Inbox, LayoutDashboard, Lock, MapPin, MessageCircle, MoreHorizontal, Pencil, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Users, Wallet } from 'lucide-react';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
-import { Badge, Card, DataTable, Input, SectionHeading, StatCard, StatusBadge, LEAVE, UndoToast, useConfirm, useUnsavedChanges, type DataColumn } from '../../../../components/ui';
+import { Badge, Card, DataTable, Input, SectionHeading, StatCard, StatusBadge, type DataColumn } from '../../../../components/ui';
 import ProjectTeam from '../../../../components/ProjectTeam';
 import EngineeringTeam from '../../../../components/EngineeringTeam';
 import EngineeringFollowupPanel from '../../../../components/project-tabs/EngineeringFollowupPanel';
@@ -102,14 +102,6 @@ export default function ProjectDetail() {
   useEffect(() => { if (requests.length) void reloadWorkItems(); }, [requests, reloadWorkItems]);
   const [mainLotForm, setMainLotForm] = useState({ trade: '', title: '', scope: '', budget: '' });
   const [mainLotTouched, setMainLotTouched] = useState(false);
-  // #523 — « Annuler » juste après le retrait d'un lot, et rappel avant de perdre un lot en cours de saisie.
-  const [removedLot, setRemovedLot] = useState<{ id: string; title: string } | null>(null);
-  const [ask, confirmDialog] = useConfirm();
-  const editedLot = requests.find(request => request.id === editingRequestId);
-  const lotFormDirty = editedLot
-    ? trade !== (editedLot.trade_id ?? '') || title !== (editedLot.title ?? '') || scope !== (editedLot.scope ?? '') || budget !== (editedLot.budget_millimes == null ? '' : String(Number(editedLot.budget_millimes) / 1000))
-    : showLotForm && Boolean(trade || title || scope || budget);
-  useUnsavedChanges(lotFormDirty || mainLotTouched, ask);
   const mainLotPrefillVersion = useRef<string | null>(null);
   const tabNav = useRef<HTMLElement>(null); const projectEditRef = useRef<HTMLDivElement>(null);
   // Keep the active section visible in the horizontally scrollable tab bar (mobile).
@@ -305,11 +297,10 @@ export default function ProjectDetail() {
   async function submitRequest(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setSaving(true); setError(''); setSuccess(''); try { const editing = Boolean(editingRequestId); await call('/api/projects/requests', editing ? 'PATCH' : 'POST', editing ? { request_id: editingRequestId, trade_id: trade, title, scope, budget_millimes: moneyToMillimes(budget) } : { project_id: id, trade_id: trade, title, scope, budget_millimes: moneyToMillimes(budget) }); setTrade(''); setTitle(''); setScope(''); setBudget(''); setEditingRequestId(null); setSuccess(editing ? 'Lot modifié : une nouvelle version est conservée.' : 'Lot ajouté.'); await load(); } catch (exception: any) { setError(exception.message); } finally { setSaving(false); } }
   async function submitMainLot(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setSaving(true); setError(''); setSuccess(''); try { await call('/api/projects/requests', 'POST', { project_id: id, trade_id: mainLotForm.trade, title: mainLotForm.title, scope: mainLotForm.scope, budget_millimes: moneyToMillimes(mainLotForm.budget) }); setMainLotTouched(false); setSuccess('Lot principal créé.'); await load(); } catch (exception: any) { setError(exception.message); } finally { setSaving(false); } }
   function editRequest(request: RequestView) { setActiveTab('works'); setShowLotForm(true); setEditingRequestId(request.id); setTrade(request.trade_id ?? ''); setTitle(request.title ?? ''); setScope(request.scope ?? ''); setBudget(request.budget_millimes == null ? '' : String(Number(request.budget_millimes) / 1000)); setSuccess(''); setError(''); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  async function cancelEdit() { if (lotFormDirty && !await ask({ ...LEAVE, title: 'Annuler vos modifications ?', confirm: 'Annuler les modifications' })) return; setEditingRequestId(null); setShowLotForm(false); setTrade(''); setTitle(''); setScope(''); setBudget(''); }
+  function cancelEdit() { setEditingRequestId(null); setShowLotForm(false); setTrade(''); setTitle(''); setScope(''); setBudget(''); }
   function duplicateRequest(request: RequestView) { setActiveTab('works'); setEditingRequestId(null); setShowLotForm(true); setTrade(request.trade_id ?? ''); setTitle(request.title ? request.title + ' - copie' : ''); setScope(request.scope ?? ''); setBudget(request.budget_millimes == null ? '' : String(Number(request.budget_millimes) / 1000)); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  async function withdrawRequest(request: RequestView) { setSuccess(''); setError(''); setDeletingRequestId(request.id); try { await call('/api/projects/requests', 'DELETE', { request_id: request.id }); if (activeRequests.length === 1) { mainLotPrefillVersion.current = null; setMainLotTouched(false); } setRemovedLot({ id: request.id, title: request.title || 'Lot' }); await load(); } catch (exception: any) { setError(exception.message); } finally { setDeletingRequestId(null); } }
-  async function restoreRequest(requestId: string) { try { await call('/api/projects/requests/restore', 'POST', { request_id: requestId }); setRemovedLot(null); await load(); } catch (exception: any) { setRemovedLot(null); setError(exception.message); } }
-  async function archive() { if (!await ask({ title: 'Abandonner ce projet ?', text: 'Il sera archivé et restera consultable, mais vous ne pourrez plus le modifier.', confirm: 'Abandonner le projet' })) return; try { await call('/api/projects/archive', 'POST', { project_id: id }); setSuccess('Projet archivé.'); await load(); } catch (exception: any) { setError(exception.message); } }
+  async function withdrawRequest(request: RequestView) { if (!window.confirm('Retirer ce lot ? Son historique sera conservé.')) return; setDeletingRequestId(request.id); try { await call('/api/projects/requests', 'DELETE', { request_id: request.id }); if (activeRequests.length === 1) { mainLotPrefillVersion.current = null; setMainLotTouched(false); } setSuccess('Lot retiré.'); await load(); } catch (exception: any) { setError(exception.message); } finally { setDeletingRequestId(null); } }
+  async function archive() { if (!window.confirm('Archiver ce projet ? Il restera conservé dans votre historique.')) return; try { await call('/api/projects/archive', 'POST', { project_id: id }); setSuccess('Projet archivé.'); await load(); } catch (exception: any) { setError(exception.message); } }
   async function correctProject() { try { await call('/api/projects/correction', 'POST', { project_id: id }); setSuccess('Une nouvelle version brouillon est prête.'); setActiveTab('consultation'); await load(); } catch (exception: any) { setError(exception.message); } }
   async function generateAi(request: RequestView) { try { await call('/api/projects/ai', 'POST', { project_id: id, request_id: request.id, source_description: request.scope }); setSuccess('Proposition assistée générée.'); await load(); } catch (exception: any) { setError(exception.message); } }
   async function acceptAi(proposalId: string) { try { await call('/api/projects/ai/accept', 'POST', { proposal_id: proposalId }); setSuccess('La proposition a créé une nouvelle version du lot.'); await load(); } catch (exception: any) { setError(exception.message); } }
@@ -386,8 +377,6 @@ export default function ProjectDetail() {
     {(activeTab !== 'today' || awarded) && !project.client_id && <div className="flex flex-wrap items-center gap-2"><Pill tone="clay">Client à confirmer</Pill></div>}
     {error && <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
-    {confirmDialog}
-    {removedLot && <UndoToast key={removedLot.id} message="Lot retiré." onUndo={() => restoreRequest(removedLot.id)} onClose={() => setRemovedLot(null)} />}
     {rejectedReason && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-red-700">Corrections demandées</p><p className="mt-1.5 text-sm text-red-800">{rejectedReason}</p></div></div>}
     {activeTab !== 'decisions' && activeTab !== 'works' && activeTab !== 'planning' && activeTab !== 'proofs' && activeTab !== 'budget' && (activeTab !== 'today' || (synth.ready && !awarded)) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <div className={tile}><dt className="text-xs font-medium text-ink/65">Budget projet</dt><dd className="mt-1.5 break-words text-lg font-bold tabular-nums tracking-tight text-ink">{formatTnd(project.indicative_budget_millimes)}</dd></div>

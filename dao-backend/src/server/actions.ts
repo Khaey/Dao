@@ -54,10 +54,6 @@ export async function withdrawProjectRequest(s: BackendServices, actor: Authenti
   requireActor(actor);
   return s.projects.withdrawRequest(requestId);
 }
-export async function restoreProjectRequest(s: BackendServices, actor: AuthenticatedActor, requestId: string) {
-  requireActor(actor);
-  return s.projects.restoreRequest(requestId);
-}
 export async function submitProjectForReview(s: BackendServices, actor: AuthenticatedActor, id: string) {
   requireActor(actor);
   return s.projects.submitForReview(id);

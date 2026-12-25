@@ -58,14 +58,9 @@ test('Lots : version, duplication, retrait et historique', async ({ page, e2eCli
 
   const duplicateRow = lotsRegion.locator('tr').filter({ hasText: 'Lot électricité E2E' });
   await expect(duplicateRow).toHaveCount(1);
-  // #523 : retiré tout de suite, remis par « Annuler », puis retiré pour de bon.
-  const lotName = lotsRegion.getByText('Lot électricité E2E', { exact: true });
+  page.once('dialog', dialog => dialog.accept());
   await duplicateRow.getByTitle('Retirer').click();
-  await expect(lotName).not.toBeVisible();
-  await page.getByRole('status').filter({ hasText: 'Lot retiré.' }).getByRole('button', { name: 'Annuler' }).click();
-  await expect(lotName).toBeVisible();
-  await duplicateRow.getByTitle('Retirer').click();
-  await expect(lotName).not.toBeVisible();
+  await expect(lotsRegion.getByText('Lot électricité E2E', { exact: true })).not.toBeVisible();
 
   await openProjectTab(page, 'Historique');
   await page.getByRole('button', { name: /^Lot plomberie E2E version 2\s+\d+ versions?$/ }).click();

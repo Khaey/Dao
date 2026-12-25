@@ -104,11 +104,6 @@ Inventaire exhaustif des tables : [dao-backend/TABLES.md](../dao-backend/TABLES.
   `FilterBar` et `ToolButton` (contrôles compacts, jamais pleine largeur), `SidePanel`, `StatusBadge`,
   `StatCard`, `PageHeader`. Aucun composant concurrent : un écran qui liste des objets à gérer utilise
   `DataTable`. Montants affichés par `lib/money.ts` uniquement (« 3 230 TND »).
-- **Annuler une action** (#523) : tout passe par `components/ui/confirm.tsx`, jamais `window.confirm`. Trois formes :
-  `UndoToast` (bouton « Annuler » juste après une action réversible, branché sur une vraie commande serveur inverse),
-  `useConfirm` (question courte quand l'action ne se défait pas), `useUnsavedChanges` (saisie non enregistrée).
-  Une attribution avec contrat signé ou versement ne s'annule pas : le verrou est en base (`guard_award_item_engagement`),
-  l'écran ne fait que l'expliquer (`award_cancellation_preview_v1`).
 - **Entrées du chantier** (#619 C1) : chaque entrée de `projects/[id]` est son propre composant dans
   `components/project-tabs/` (`TodayTab`, `DecisionsTab`, `WorksTab`, `PlanningTab`, `BudgetTab`, `ProofsTab`).
   Elles reçoivent `ctx` (type `ProjectDetailContext`, `context.ts`) et n'en lisent que ce dont elles ont

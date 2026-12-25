@@ -43,12 +43,12 @@ test('Fiche Artisan : invitation contextualisée envoyée, reprise sur le même 
   const send = page.getByRole('button', { name: 'Envoyer une invitation à cet Artisan' });
   await expect(send).toBeVisible();
   expect(creates).toBe(0); expect(sends).toBe(0);
+  page.once('dialog', dialog => dialog.accept());
   await send.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Envoyer l’invitation', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: "L'invitation n'a pas pu être envoyée" })).toBeVisible();
   expect(creates).toBe(1); expect(sends).toBe(1);
+  page.once('dialog', dialog => dialog.accept());
   await send.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Envoyer l’invitation', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Invitation envoyée' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Invitation envoyée ✓' })).toBeDisabled();
   expect(creates).toBe(1); expect(sends).toBe(2);
