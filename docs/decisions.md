@@ -57,6 +57,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | --- | --- | --- |
 | `project` = chantier global ; `project_request` = **lot**, unité publiable, offrable et attribuable. Ne pas fusionner ces concepts. | Permanent | BUSINESS_RULES §1 |
 | Au moins **un lot réel** avant revue ; pas de lot implicite/virtuel « Projet complet ». | Livré | D-025, BUSINESS_RULES §12 |
+| **Premier lot créé avec le chantier** (Ahmed, 25/12/2026) : à la validation, les lots saisis par le Client sont gardés ; sans lot saisi, D.A.O. crée un vrai premier lot depuis les informations du projet (métier choisi, sinon « Entreprise générale », modifiable). Chantier et lots dans une seule transaction, sans doublon en cas de nouvelle tentative. | Livré | #915, migration `20261228090000_create_project_with_lots_v1` |
 | Workflow : brouillon → soumission → **revue D.A.O.** → approuvé/rejeté ; une version rejetée reste historique, correction = nouvelle version. Publication sur les snapshots approuvés. | Livré | BUSINESS_RULES §4–6 |
 | Modes de publication : publique, ciblée, sur invitation ; révocation immédiate. | Livré | BUSINESS_RULES §18 |
 | Budgets **indicatifs** ; un écart budget global / somme des lots avertit sans bloquer. | Livré | BUSINESS_RULES §13 |
@@ -294,6 +295,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 
 - Décision d'Ahmed (10/12/2026) : la fiche chantier s'ouvre sur six entrées, une question chacune : **Aujourd'hui, Décisions, Travaux, Planning, Budget, Preuves**. **Équipe, Documents, Historique et Consultation** (ex-onglet « DAO ») sont dans le menu secondaire « Plus ». Aucun objet technique supprimé.
 - **Budget est accessible avant attribution** (montants indicatifs, sans engagement ni paiement).
+- **Simple d'abord** (Ahmed, 25/12/2026, #915) : sur un chantier neuf, la Synthèse met en avant une seule prochaine étape et le menu du Client montre quatre entrées (Synthèse, Travaux, Équipe, Documents). Les autres apparaissent quand elles servent et restent toujours dans « Plus » ; quantités et estimation sont repliées dans « Plus d'options ». Rien n'est supprimé, et ce n'est pas un mode Simple/Avancé. Règles : `foldedProjectTabs` et `mobileBarTabs`.
 - Les anciens liens `?tab=` restent valides : `overview`→Aujourd'hui, `lots`→Travaux, `tracking`→Planning, `dao`→Consultation, `team`, `documents`, `history` inchangés. Table et tests dans `dao-backend/src/project-journey/navigation.ts`.
 - Le carnet de chantier (déclaré, avec justificatifs) vit dans **Preuves**. La boîte Décisions complète (C3), la vue Aujourd'hui en cartes (C2) et les niveaux de preuve (C4) suivent dans des PR isolées.
 
