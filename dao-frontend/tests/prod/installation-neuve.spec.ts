@@ -19,7 +19,7 @@ async function mailLink(to: string, subject: RegExp) {
     const message = found.messages?.find((m: any) => subject.test(m.Subject));
     if (!message) return false;
     const { HTML } = await (await fetch(`${mail}/api/v1/message/${message.ID}`)).json();
-    link = /href="([^"]*\/auth\/v1\/verify[^"]*)"/.exec(HTML)?.[1].replaceAll('&amp;', '&') ?? '';
+    link = /href="([^"]*\/auth\/confirm\?[^"]*)"/.exec(HTML)?.[1].replaceAll('&amp;', '&') ?? '';
     return Boolean(link);
   }, { timeout: 20_000 }).toBe(true);
   return link;

@@ -75,6 +75,14 @@ join() { curl -sk --resolve dao.tn:443:127.0.0.1 -o /dev/null -w '%{http_code}' 
 [ "$(join "$new_code")" = 302 ]; [ "$(join "$old_code")" = 404 ]
 pass
 
+step='modèles d’e-mail seuls'
+emails() { sudo env DAO_TARGET_FILE="$WORK/target.json" DAO_REHEARSAL_API=http://127.0.0.1:57399 DAO_UPSTREAM_URL="$1" SUPABASE_ACCESS_TOKEN="$2" bash "$HERE/appliquer-emails.sh"; }
+refused 'ne connaît pas encore' emails http://127.0.0.1:3100 sbp_repetition
+node -e "require('http').createServer((q, s) => { s.writeHead(302, { location: '/auth/login' }); s.end(); }).listen(57398, '127.0.0.1')" & app=$!; sleep 1
+refused 'jeton refusé' emails http://127.0.0.1:57398 sbp_faux
+emails http://127.0.0.1:57398 sbp_repetition | grep -q EMAILS_CONFIGURED; kill $app
+pass
+
 step='ouverture refusée sans pages légales ni DNS'
 refused 'pages légales incomplètes' sudo bash "$HERE/acces.sh" public
 refused 'pas ce serveur\|ne répond pas' sudo bash "$HERE/acces.sh" certificat
