@@ -74,7 +74,7 @@ export function SidePanel({ open, title, onClose, children, footer, label }: { o
     return () => { window.removeEventListener('keydown', onKey); previous?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null;
-  return <div className="fixed inset-0 z-50 flex justify-end bg-ink/30" onClick={onClose}>
+  return <div className="fixed inset-0 z-50 !mt-0 flex justify-end bg-ink/30" onClick={onClose}>
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} onClick={e => e.stopPropagation()}
       className="flex h-full w-full max-w-xl flex-col bg-deck-card shadow-2xl outline-none sm:rounded-l-panel">
       <div className="flex items-start justify-between gap-3 border-b border-black/10 p-5">

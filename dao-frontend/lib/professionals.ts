@@ -23,7 +23,27 @@ export function professionalClientVisibility(input: {
     : 'Dossier approuvé — visibilité sous réserve du compte actif';
 }
 
-export const purposeLabels:Record<string,string>={logo:'Logo',tax:'Justificatif fiscal',registration:'Immatriculation / RNE',insurance:'Assurance déclarée',diploma:'Diplôme / qualification',identity:'Identité du représentant'};
+export const purposeLabels:Record<string,string>={logo:'Logo',tax:'Patente / justificatif fiscal',registration:'Immatriculation / RNE',insurance:'Assurance déclarée',diploma:'Diplôme / qualification',identity:'Identité du représentant'};
+// Règle appliquée par la base (require_verification_pieces, réglage Admin moderation.badge_pieces) ; ici pour l'affichage.
+export type PieceState='approved'|'ready'|'rejected'|'missing';
+const badgePieces=[
+  {key:'identity',label:'Pièce d’identité du représentant',purposes:['identity']},
+  {key:'activity',label:'Preuve d’activité : RNE ou patente',purposes:['registration','tax']},
+  {key:'insurance',label:'Attestation d’assurance',purposes:['insurance']},
+];
+export function verificationPieces(dossier:{files?:any[];badge_required?:string[]}) {
+  const required=dossier.badge_required??['identity','activity'];
+  return badgePieces.map(piece=>{
+    const own=(dossier.files??[]).filter(f=>piece.purposes.includes(f.purpose));
+    const state=(['approved','ready','rejected'] as const).find(s=>own.some(f=>f.status===s))??'missing';
+    return {...piece,required:required.includes(piece.key),state:state as PieceState};
+  });
+}
+/** Raison du blocage du badge, ou null si toutes les pièces exigées sont approuvées. */
+export function badgeBlocker(dossier:{files?:any[];badge_required?:string[]}) {
+  const missing=verificationPieces(dossier).filter(p=>p.required&&p.state!=='approved').map(p=>p.label);
+  return missing.length?`Badge impossible pour l’instant. À approuver d’abord : ${missing.join(' ; ')}.`:null;
+}
 export async function uploadProfessional(file:File,input:Record<string,unknown>) {
   const prepared=await professionalApi('prepare_upload',{...input,original_name:file.name,mime_type:file.type,size_bytes:file.size});
   const {error}=await supabaseBrowser().storage.from('dao-private').uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:file.type,upsert:false});
@@ -36,3 +56,6 @@ export async function professionalBlob(kind:string,id:string) {
   if(!response.ok) throw new Error((await response.json()).error||'Fichier inaccessible.');
   return response.blob();
 }
+
+/** Le badge « Vérifié par D.A.O. » est facultatif : même règle que la base pour répondre aux chantiers. */
+export const canRespond=(status?:string|null)=>status==='verified'||status==='pending';

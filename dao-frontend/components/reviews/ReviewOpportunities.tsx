@@ -1,19 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { MessageSquarePlus, Star } from 'lucide-react';
-import { Card } from '../ui';
+import ProjectHero from '../project-tabs/ProjectHero';
+import { Card, DataTable, SidePanel, StatusBadge, type DataColumn } from '../ui';
 import ReviewForm from './ReviewForm';
 import { Stars } from './ReviewStars';
 import { myReviewOpportunities, withdrawReview, type ReviewOpportunity } from '../../lib/reviews';
 
 const stageNames: Record<string, string> = { started: 'Travaux démarrés', in_progress: 'Travaux en cours', completed: 'Chantier terminé' };
 
-function Opportunity({ item, showProject, onChanged }: { item: ReviewOpportunity; showProject: boolean; onChanged: () => Promise<void> }) {
+function Opportunity({ item, showProject, startEditing = false, onChanged }: { item: ReviewOpportunity; showProject: boolean; startEditing?: boolean; onChanged: () => Promise<void> }) {
   const review = item.review;
   const active = review && review.status !== 'withdrawn' ? review : null;
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -34,9 +35,7 @@ function Opportunity({ item, showProject, onChanged }: { item: ReviewOpportunity
       </div>
       {active && <div className="flex items-center gap-2">
         <Stars value={active.rating} />
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${active.status === 'hidden' ? 'bg-clay/10 text-clay' : 'bg-teal/10 text-teal'}`}>
-          {active.status === 'hidden' ? 'Masqué par D.A.O.' : 'Publié'}
-        </span>
+        <StatusBadge vivid tone={active.status === 'hidden' ? 'waiting' : 'success'}>{active.status === 'hidden' ? 'Masqué par D.A.O.' : 'Publié'}</StatusBadge>
       </div>}
     </div>
     {active?.status === 'hidden' && active.hidden_reason && <p className="rounded-xl bg-clay/10 px-3.5 py-2.5 text-sm text-clay">Motif : {active.hidden_reason}</p>}
@@ -48,7 +47,7 @@ function Opportunity({ item, showProject, onChanged }: { item: ReviewOpportunity
       onSaved={async (status) => { setEditing(false); setNotice(status === 'hidden' ? 'Avis enregistré. Il reste masqué jusqu’à la décision de D.A.O.' : 'Merci ! Votre avis est publié.'); await onChanged(); }} />
       : <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => { setEditing(true); setNotice(''); setConfirming(false); }}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-teal/20 ${active ? 'border border-black/10 bg-white text-ink hover:border-teal hover:text-teal' : 'bg-teal text-white hover:bg-tealdark'}`}>
+          className={`inline-flex min-h-11 items-center gap-2 rounded-field px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-teal/20 ${active ? 'border border-deck-line bg-transparent text-ink hover:border-teal hover:text-teal' : 'bg-vif text-white hover:bg-teal'}`}>
           {active ? 'Modifier mon avis' : <><Star aria-hidden="true" size={16} />Donner mon avis</>}
         </button>
         {active && !confirming && <button type="button" onClick={() => setConfirming(true)}
@@ -62,6 +61,17 @@ function Opportunity({ item, showProject, onChanged }: { item: ReviewOpportunity
   </li>;
 }
 
+const keyOf = (item: ReviewOpportunity) => `${item.project_id}-${item.contractor_id}`;
+const reviewed = (item: ReviewOpportunity) => Boolean(item.review && item.review.status !== 'withdrawn');
+const columns: DataColumn<ReviewOpportunity>[] = [
+  { id: 'contractor', header: 'Professionnel', sortValue: i => i.contractor_name, cell: i => <><span className="block break-words font-semibold text-ink group-hover:text-teal">{i.contractor_name}</span><span className="block text-xs text-black/50 sm:hidden">{i.project_title}</span></> },
+  { id: 'project', header: 'Chantier', hideBelow: 'sm', sortValue: i => i.project_title, cell: i => <span className="break-words">{i.project_title ?? '—'}</span> },
+  { id: 'stage', header: 'Avancement', hideBelow: 'md', sortValue: i => stageNames[i.project_stage] ?? '', cell: i => stageNames[i.project_stage] ?? '—' },
+  { id: 'rating', header: 'Votre note', sortValue: i => reviewed(i) ? i.review!.rating : 0, cell: i => reviewed(i) ? <Stars value={i.review!.rating} /> : <span className="text-black/50">Aucune note</span> },
+  { id: 'state', header: 'État', sortValue: i => reviewed(i) ? 1 : 0, cell: i => !reviewed(i) ? <StatusBadge vivid tone="action">À donner</StatusBadge>
+    : <StatusBadge vivid tone={i.review!.status === 'hidden' ? 'waiting' : 'success'}>{i.review!.status === 'hidden' ? 'Masqué' : 'Publié'}</StatusBadge> },
+];
+
 /** Client: chantiers × professionnels to review. With projectId, only that chantier (hidden when empty). */
 export default function ReviewOpportunities({ projectId }: { projectId?: string }) {
   const [items, setItems] = useState<ReviewOpportunity[] | null>(null);
@@ -72,6 +82,8 @@ export default function ReviewOpportunities({ projectId }: { projectId?: string 
     catch (exception) { setError((exception as Error).message); setItems([]); }
   }
   useEffect(() => { void load(); }, []);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const close = useCallback(() => setSelectedKey(null), []);
 
   const visible = (items ?? []).filter((item) => !projectId || item.project_id === projectId);
 
@@ -92,22 +104,24 @@ export default function ReviewOpportunities({ projectId }: { projectId?: string 
     </Card>;
   }
 
-  return <section className="mx-auto w-full max-w-4xl space-y-6">
-    <div className="space-y-2">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Avis clients</p>
-      <h1 className="text-3xl font-bold tracking-tight text-ink">Mes avis</h1>
-      <p className="max-w-2xl text-sm text-black/55">Notez les professionnels de vos chantiers démarrés. Seuls les clients D.A.O. ayant travaillé avec eux peuvent publier un avis.</p>
-    </div>
+  const pendingCount = visible.filter((item) => !reviewed(item)).length;
+  const selected = visible.find((item) => keyOf(item) === selectedKey) ?? null;
+  return <section className="mx-auto w-full max-w-5xl space-y-4">
+    <ProjectHero slim back={{ href: '/app', label: 'Tableau de bord' }} photo="/simulateur/chantier.webp" title="Mes avis" titleId="my-reviews-title" as="h1"
+      aside={pendingCount > 0 ? <span className="hidden rounded-field bg-white px-3 py-2 text-sm font-bold text-ink sm:inline-block">{pendingCount} à donner</span> : undefined}>Notez les professionnels qui travaillent sur vos chantiers.</ProjectHero>
     {error && <Card><p role="alert" className="text-sm text-red-700">{error}</p></Card>}
     {!items && <Card><p role="status" className="text-sm text-black/55">Chargement…</p></Card>}
     {items && visible.length === 0 && !error && <Card className="flex flex-col items-center gap-3 px-5 py-10 text-center">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600"><MessageSquarePlus aria-hidden="true" size={24} /></div>
       <h2 className="text-lg font-bold text-ink">Aucun avis à donner pour le moment</h2>
-      <p className="max-w-md text-sm text-black/55">Vous pourrez noter un professionnel dès que les travaux de votre chantier auront démarré.</p>
-      <Link href="/app/projects" className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal hover:text-teal">Retour à mes chantiers</Link>
+      <p className="max-w-md text-sm text-black/55">Vous pourrez noter un professionnel dès que ses travaux auront démarré sur votre chantier.</p>
+      <Link href="/app/projects" className="mt-2 inline-flex min-h-11 items-center rounded-field border border-deck-line bg-transparent px-4 text-sm font-semibold text-ink hover:border-teal hover:text-teal">Retour à mes chantiers</Link>
     </Card>}
-    {visible.length > 0 && <Card className="sm:p-7"><ul className="space-y-5">
-      {visible.map((item) => <Opportunity key={`${item.project_id}-${item.contractor_id}`} item={item} showProject onChanged={load} />)}
-    </ul></Card>}
+    {visible.length > 0 && <DataTable deck className="bg-deck-card" label="Mes avis" rows={visible} rowKey={keyOf} columns={columns} initialSort={{ columnId: 'state', direction: 'asc' }}
+      selectedKey={selected ? keyOf(selected) : null} onRowActivate={(item) => setSelectedKey(keyOf(item))} rowActionLabel={(item) => `${reviewed(item) ? 'Voir mon avis sur' : 'Donner mon avis sur'} ${item.contractor_name}`} />}
+    {visible.length > 0 && <p className="text-xs text-black/55">Seuls les clients ayant travaillé avec un professionnel sur D.A.O. peuvent le noter. Un avis ne certifie ni la fin des travaux ni un paiement.</p>}
+    <SidePanel open={Boolean(selected)} onClose={close} label="Mon avis" title={<h2 className="text-xl font-bold text-ink">Mon avis</h2>}>
+      {selected && <ul><Opportunity key={keyOf(selected)} item={selected} showProject startEditing={!reviewed(selected)} onChanged={load} /></ul>}
+    </SidePanel>
   </section>;
 }

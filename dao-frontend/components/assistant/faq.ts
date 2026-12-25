@@ -14,7 +14,7 @@ export const faq: FaqEntry[] = [
     answer: 'Sur la page de connexion, utilisez le lien « Mot de passe oublié ? ». Un lien de réinitialisation est envoyé à l’adresse de votre compte.',
     link: { href: '/auth/login', label: 'Aller à la connexion' } },
   { id: 'verified', audience: 'general', question: 'Les professionnels sont-ils vérifiés ?',
-    answer: 'Oui. Une fiche professionnelle n’apparaît dans l’annuaire qu’après vérification par D.A.O. Les avis ne peuvent être déposés que par des clients ayant un chantier démarré avec ce professionnel.' },
+    answer: 'Ceux de l’annuaire, oui : une fiche n’y apparaît qu’après vérification par D.A.O. Un professionnel non vérifié peut répondre à un chantier ; son offre porte alors la mention « Non vérifié par D.A.O. ». Les avis ne peuvent être déposés que par des clients ayant un chantier démarré avec ce professionnel.' },
   { id: 'privacy', audience: 'general', question: 'Qui voit mes coordonnées ?',
     answer: 'L’adresse exacte et les coordonnées privées d’un chantier ne sont visibles que par ses participants autorisés et par l’équipe D.A.O. habilitée.' },
 
