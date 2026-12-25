@@ -8,6 +8,8 @@ import type { WorkItemsSnapshot, WorkItemLot } from '../work-items/workItemsApi'
 
 /** Valeurs et actions de la page chantier partagées avec les entrées (#619). Les entrées ne lisent que ce dont elles ont besoin. */
 export type ProjectDetailContext = {
+  /** Faux pour une entreprise invitée : la base réserve la liste des ouvrages au Client et au personnel. */
+  worksReadable: boolean;
   acceptAi: (proposalId: string) => Promise<void>;
   activeRequests: RequestView[];
   aiProposals: any[];

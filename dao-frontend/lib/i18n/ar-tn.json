@@ -3515,6 +3515,8 @@
  "Aucun lot attribué : le planning apparaît dès la première attribution.": "ما تعطى حتّى قسم: الرزنامة تظهر أوّل ما تختار صنايعي.",
  "Chargement du planning…": "الرزنامة قاعدة تتحمّل…",
  "Le planning est momentanément indisponible. Le suivi du chantier reste accessible par le lien ci-dessus.": "الرزنامة موش متوفّرة توّة. متابعة المرمّة تلقاها باللينك اللي الفوق.",
+  "Le planning s’ouvre aux entreprises une fois un lot attribué.": "الرزنامة تتحلّ للشركات وقت اللي يتعطالهم قسم.",
+  "Le planning et les preuves s’ouvrent aux entreprises une fois un lot attribué.": "الرزنامة والإثباتات يتحلّو للشركات وقت اللي يتعطالهم قسم.",
  "Aucun lot attribué ne porte encore de dates.": "حتّى قسم معطي ما عندو تواريخ توّة.",
  "Ouvrir le suivi du chantier →": "حلّ متابعة المرمّة →",
  "Interventions, avancement déclaré et observations sont rangés dans Preuves.": "الخدمات، التقدّم المصرّح بيه والملاحظات تلقاهم في «الإثباتات».",
