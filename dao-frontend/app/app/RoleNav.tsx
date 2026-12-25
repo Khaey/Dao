@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, ChevronDown, Languages, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { Activity, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { announceWorkspaceChange } from '../../lib/workspace-events';
@@ -13,6 +13,7 @@ import { useClosedProjectTabs, useDecisionNavigationCount, useFoldedProjectTabs 
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { useUnreadCounts } from '../../lib/unread-store';
 import { useUnreadTotal } from './NotificationShortcut';
+import { isDemo, releasePhone } from '../../lib/phone';
 import LanguageSwitch from '../../components/i18n/LanguageSwitch';
 import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
@@ -20,6 +21,7 @@ import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } f
 export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
   const tab = useSearchParams().get('tab');
@@ -67,15 +69,17 @@ export function ProjectTreeView({ title, current, decisionCount, href, onNavigat
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
-function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: boolean; onMore: () => void }) {
+function MobileTabBar({ pathname, staff, client, onMore }: { pathname: string; staff: boolean; client: boolean; onMore: () => void }) {
   const tab = useSearchParams().get('tab');
-  const match = CHANTIER_PATH.exec(pathname);
+  // Le carnet du Client reste dans son chantier ; un Artisan titulaire n'est pas toujours membre du chantier.
+  const carnet = client ? CARNET_PATH.exec(pathname) : null;
+  const match = CHANTIER_PATH.exec(pathname) ?? carnet;
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
   const closed = useClosedProjectTabs(id);
   const folded = useFoldedProjectTabs(id);
   const unread = useUnreadTotal();
-  const current = resolveProjectTab(tab) ?? 'today';
+  const current = carnet ? 'proofs' : resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
   const items: Item[] = match
     ? mobileBarTabs([...closed, ...folded]).map(key => ({ key, label: key === 'today' ? 'Synthèse' : PROJECT_TABS.find(entry => entry.id === key)!.label, href: `/app/projects/${id}?tab=${projectTabSlug(key)}`, icon: projectTabIcons[key], on: current === key, badge: key === 'decisions' ? decisionCount : undefined }))
@@ -138,6 +142,8 @@ export default function RoleNav() {
         const retry = (await supabase.auth.getSession()).data;
         if (retry.session) { void load(retry.session); return; }
       }
+      // Sans réseau, une session à renouveler n'est pas perdue : le carnet reste ouvert et la lecture reprend au retour du réseau.
+      if (!data.session && !navigator.onLine) { window.addEventListener('online', () => { if (active) void load(); }, { once: true }); return; }
       if (!data.session) { setRoles([]);setEmail('');setReady(false);router.replace(wasDeliberateSignOut() ? '/auth/login' : expiredSessionLoginUrl(window.location.pathname + window.location.search));return; }
       const userId=data.session.user.id;
       setReady(false);setRoles([]);setEmail(data.session.user.email ?? '');
@@ -214,7 +220,7 @@ export default function RoleNav() {
     };
   }, [open]);
 
-  async function signOut() { noteDeliberateSignOut(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
+  async function signOut() { noteDeliberateSignOut(); await releasePhone(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
   async function switchWorkspace(next:'client'|'contractor') { setSwitching(true); const {error}=await supabaseBrowser().rpc('set_my_workspace',{p_workspace:next}); if(!error){setWorkspace(next);setOpen(false);announceWorkspaceChange();router.push('/app');router.refresh()} setSwitching(false); }
   const has = (role: AppRole) => roles.includes(role);
   const staff = isDaoStaff(roles);
@@ -291,6 +297,7 @@ export default function RoleNav() {
       className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
+    {!staff && !isDemo() && <Link href="/app/telephone" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink lg:hidden"><Smartphone size={18} className="shrink-0" aria-hidden="true" />Icône et alertes</Link>}
     {!staff && <LanguageSwitch icon={<Languages size={18} className="shrink-0" aria-hidden="true" />} className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink" />}
     <div className="hidden min-w-0 items-center gap-3 p-3 lg:flex">
       <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span>
@@ -314,7 +321,7 @@ export default function RoleNav() {
         <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
       </div>
     </header>}
-    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} onMore={() => setOpen(true)} /></Suspense>
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card'].join(' ')}>
       <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
        <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>

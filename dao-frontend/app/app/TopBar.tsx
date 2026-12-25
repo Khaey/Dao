@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { releasePhone } from '../../lib/phone';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChevronDown, ChevronRight, CircleHelp, Home, Languages, LogOut, Mail, MessageCircle, Settings, UserRound } from 'lucide-react';
@@ -69,7 +70,7 @@ function ProfileMenu() {
     document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
-  async function signOut() { noteDeliberateSignOut(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
+  async function signOut() { noteDeliberateSignOut(); await releasePhone(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
   const item = 'group flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14.5px] font-medium text-ink hover:bg-deck-closed';
   const chip = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFE3CF] text-vif';
   return <div ref={root} className="relative hidden lg:block">

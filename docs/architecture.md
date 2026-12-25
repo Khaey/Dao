@@ -184,3 +184,17 @@ français ; ce que saisissent les utilisateurs n'est jamais traduit.
   `postcss-rtlcss` produisent le sens inverse. Pour une position calculée en `style`, utiliser `insetInlineStart`,
   jamais `left`.
 - Contrôle : `tests/public/arabic.spec.ts`.
+
+### Carnet de chantier sur téléphone (#926)
+
+- **Écrans** : `/app/carnet/<chantier>` (`components/site-photos/`) et `/app/telephone`. Même carnet que
+  `site_log_events` ; `site_photo_entry_v1` crée l'entrée, ses justificatifs et l'accès du Client en une transaction.
+- **Photo** : réduite sur le téléphone (1 600 px, sans position GPS), déposée dans le bucket privé par URL signée, puis
+  contrôlée par le serveur (`sitePhotosHandler.ts`) avant d'entrer dans le carnet.
+- **Sans réseau** : chaque envoi est d'abord écrit dans IndexedDB (`lib/site-photos.ts`), avec une clé qui empêche le
+  doublon, puis transmis. Il repart à l'ouverture de D.A.O. ou au retour du réseau, pas quand D.A.O. est fermé.
+  `public/sw.js` garde l'écran du carnet et les photos déjà vues, jamais une réponse d'API. La déconnexion efface les
+  photos et les carnets gardés ; un envoi en attente reste lié à son compte.
+- **Alertes** : `services/webPush.ts` (RFC 8291/8292, `node:crypto`, adresses des seuls services connus). La paire de
+  clés est créée par le serveur au premier usage, dans `dao_private.push_identity`. Une alerte manquée ne bloque rien.
+- Contrôles : `tests/public/carnet.spec.ts`, `tests/site-photo-journal-cases.mjs`, `tests/site-photos-handler.test.ts`.

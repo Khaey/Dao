@@ -420,6 +420,12 @@
       "agent": "CLAUDE Matériaux",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 926,
+      "agent": "CLAUDE Carnet",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
