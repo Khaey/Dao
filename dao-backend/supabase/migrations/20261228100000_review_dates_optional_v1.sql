@@ -1,4 +1,4 @@
--- #915, décision d'Ahmed du 25/12/2026 : les dates souhaitées deviennent facultatives pour envoyer un dossier.
+-- #915, revue de simplicité : les dates souhaitées deviennent facultatives pour envoyer un dossier.
 -- Sans date, le Client souhaite les travaux dès que possible ; une date de début seule est acceptée.
 -- Remplace la seule règle « deux dates obligatoires » (20261015010000) ; propriété, lots et historique inchangés.
 begin;
