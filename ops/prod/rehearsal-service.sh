@@ -33,7 +33,8 @@ pass
 
 step='refus d’un mauvais jeton, sans rien laisser d’actif'
 sudo mkdir -p /opt/dao/www /etc/dao /etc/caddy; echo 'instance DEV' | sudo tee /opt/dao/www/index.html >/dev/null
-printf 'dao-dev.test {\n    tls internal\n    reverse_proxy 127.0.0.1:3000\n}\n' | sudo tee /etc/caddy/Caddyfile >/dev/null
+# Un agent des serveurs GitHub (outbound-proxy) occupe parfois 127.0.0.2:443 : Caddy écoute donc sur 127.0.0.1 seulement, ici.
+printf '{\n    default_bind 127.0.0.1\n}\ndao-dev.test {\n    tls internal\n    reverse_proxy 127.0.0.1:3000\n}\n' | sudo tee /etc/caddy/Caddyfile >/dev/null
 sudo systemd-run -q --unit=faux-dev python3 -m http.server 3000 --bind 127.0.0.1 --directory /opt/dao/www
 service() { sudo env PATH="$PATH" DAO_TARGET_FILE="$WORK/target.json" DAO_REHEARSAL_API=http://127.0.0.1:57399 SUPABASE_ACCESS_TOKEN="$1" RESEND_API_KEY=re_repetition DAO_ADMIN_EMAIL=Admin@dao.test DAO_ADMIN_NAME='Admin Répétition' bash "$HERE/mise-en-service.sh"; }
 refused 'jeton refusé' service sbp_faux
