@@ -51,6 +51,8 @@ import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
 import { createLotPaymentsHandler } from './lotPaymentsHandler.js';
 import { createWorkContractsHandler } from './workContractsHandler.js';
+import { createLotReceptionsHandler } from './lotReceptionsHandler.js';
+import { createMaterialChoicesHandler } from './materialChoicesHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
 import { createProjectReportPublicHandler, createProjectReportShareHandler } from './projectReportShareHandler.js';
@@ -134,11 +136,40 @@ export function createLotPaymentsApi(request:Request) {
   return createLotPaymentsHandler(db as any,resolveActor);
 }
 
+/** Private uploads of a document whose path was returned by the database; the browser never chooses a path. */
+const privateUploads=(service:()=>any)=>({
+  signUpload:async (path:string):Promise<string>=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path);if(error)throw error;return data.token;},
+  readUpload:async (path:string):Promise<Uint8Array|null>=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},
+});
+
 /** #900: optional Client–Artisan contract, signed on paper or tried online. The provider key never leaves the server. */
 export function createWorkContractsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
-  return createWorkContractsHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path);if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},transport:apiKey=>new DropboxSignTestTransport({apiKey,fetcher:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(20_000)})})});
+  return createWorkContractsHandler({db:db as any,service,resolveActor,...privateUploads(service),transport:apiKey=>new DropboxSignTestTransport({apiKey,fetcher:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(20_000)})})});
+}
+
+/** #911: reception report per awarded lot, agreed warranties and project closure. No legal or financial effect. */
+export function createLotReceptionsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
+  return createLotReceptionsHandler({db:db as any,service,resolveActor,...privateUploads(service)});
+}
+
+/** #936 : choix des matériaux. La base décide des droits sous le JWT de l'appelant ; le stockage ne sert que les photos qu'elle a rendues. */
+export function createMaterialChoicesApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
+  const files=()=>service().storage.from('dao-private');
+  return createMaterialChoicesHandler({db:db as any,service,resolveActor,
+    signUpload:async path=>{const {data,error}=await files().createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},
+    readUpload:async path=>{const {data,error}=await files().download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},
+    photoUrls:async ids=>{
+      const {data:rows}=await service().from('documents').select('id,object_path').in('id',ids);if(!rows?.length)return {};
+      const {data:links}=await files().createSignedUrls(rows.map((row:any)=>row.object_path),3600);
+      const byPath=new Map((links??[]).map((link:any)=>[link.path,link.signedUrl]));
+      return Object.fromEntries(rows.flatMap((row:any)=>byPath.get(row.object_path)?[[row.id,byPath.get(row.object_path)]]:[]));
+    }});
 }
 
 /** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */

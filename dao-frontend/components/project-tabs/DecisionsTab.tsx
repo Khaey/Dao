@@ -8,12 +8,14 @@ import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { DecisionRow, formatDate, formatTnd } from './shared';
 import { DirectOffersPanel } from '../private-offers/DirectOffersPanel';
 import type { ProjectDetailContext } from './context';
+import { ChosenFinishes } from '../material-choices/MaterialChoices';
+import { useMaterialChoices } from '../../lib/material-choices';
 import SummaryTile, { summaryGrid } from './SummaryTile';
 
 // #619 C3 : lecture agrégée `project_decisions_v1` (lecture seule ; la décision reste prise dans l'écran source).
-type TrackedDecision = { kind: 'scope_change' | 'scope_price' | 'direct_offer' | 'takeoff' | 'situation' | 'reserve' | 'payment'; id: string; title: string; detail: string | null; since: string; mine: boolean; target: string; effect?: 'plus_value' | 'moins_value' | null; amountMillimes?: string | null };
+type TrackedDecision = { kind: 'scope_change' | 'scope_price' | 'direct_offer' | 'takeoff' | 'situation' | 'reserve' | 'payment' | 'material_choice'; id: string; title: string; detail: string | null; since: string; mine: boolean; target: string; effect?: 'plus_value' | 'moins_value' | null; amountMillimes?: string | null };
 export type TrackedView = { projectId?: string; viewerRole?: 'client' | 'manager' | 'contractor'; total: number; mineCount: number; byKind: Record<string, { total: number; mine: number }>; truncated: boolean; items: TrackedDecision[] };
-const kindLabels: Record<TrackedDecision['kind'], string> = { scope_change: 'Périmètre', scope_price: 'Prix', direct_offer: 'Offres directes', takeoff: 'Métrés', situation: 'Situations', reserve: 'Réserves', payment: 'Versements' };
+const kindLabels: Record<TrackedDecision['kind'], string> = { scope_change: 'Périmètre', scope_price: 'Prix', direct_offer: 'Offres directes', takeoff: 'Métrés', situation: 'Situations', reserve: 'Réserves', payment: 'Versements', material_choice: 'Choix' };
 const targetSection: Record<string, string> = { offers: 'offers', scope: 'perimetre', takeoffs: 'metres', situations: 'planning', reserves: 'planning', payments: 'versements' };
 
 export type TrackedDecisionState = { status: 'loading' | 'ready' | 'error'; view: TrackedView | null; reload: () => void };
@@ -46,6 +48,8 @@ const daysSince = (iso: string): number | null => { const t = Date.parse(iso); r
 export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { canEdit, decisionRows, id, isClient, publishedLike, trackedDecisions } = ctx;
   const tracked = trackedDecisions.view;
+  const materials = useMaterialChoices(id).data;
+  const decisionsHome = { href: `/app/projects/${id}?tab=decisions`, label: 'Décisions' };
   // #619 maquette Décisions : une seule file (à traiter par vous, puis en attente de l'autre partie), deux compteurs, trois filtres.
   const [filter, setFilter] = useState<'all' | 'mine' | 'waiting'>('all');
   const rows: UnifiedRow[] = [
@@ -54,7 +58,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       key: `${row.kind}-${row.id}`, type: kindLabels[row.kind], subject: row.title, detail: row.detail,
       amount: row.amountMillimes ? `${row.effect === 'moins_value' ? 'Moins-value ' : row.effect === 'plus_value' ? 'Plus-value ' : 'Montant '}${formatTnd(Number(row.amountMillimes))}` : null,
       mine: row.mine, since: row.since,
-      action: <Link href={row.target === 'offers' ? '#direct-offers' : `/app/native-execution/${id}?section=${targetSection[row.target] ?? 'planning'}`} className="whitespace-nowrap text-sm font-bold text-teal hover:underline">{row.mine ? 'Traiter →' : 'Consulter →'}</Link>,
+      action: <Link href={row.target === 'choice' ? `${decisionsHome.href}&choix=${row.id}` : row.target === 'offers' ? '#direct-offers' : `/app/native-execution/${id}?section=${targetSection[row.target] ?? 'planning'}`} className="whitespace-nowrap text-sm font-bold text-teal hover:underline">{row.mine && row.target === 'choice' && isClient ? 'Choisir →' : row.mine ? 'Traiter →' : 'Consulter →'}</Link>,
     })),
   ];
   // Comme la pastille du menu, compter toute la file, même si la liste est limitée.
@@ -96,8 +100,9 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       </div>
       {tracked?.truncated && <p className="mt-3 text-xs text-ink/60">Seule une partie des décisions est affichée. Les compteurs incluent toute la file.</p>}
     </section>}
+    <ChosenFinishes data={materials} home={decisionsHome} />
     <div id="direct-offers"><DirectOffersPanel projectId={id} onChanged={trackedDecisions.reload} /></div>
-    {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications de périmètre, métrés d’exécution et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications de périmètre</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Métrés d’exécution</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link></div></Card>}
+    {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications de périmètre, métrés d’exécution et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications de périmètre</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Métrés d’exécution</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link>{materials?.canPropose && <Link href={`${decisionsHome.href}&choix=nouveau`} className={secondaryAction}>Faire choisir un matériau au Client</Link>}</div></Card>}
   </div>;
   return (
     decisionsPanel
