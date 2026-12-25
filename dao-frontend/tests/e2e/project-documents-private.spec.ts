@@ -39,8 +39,8 @@ test('Documents privés : dépôt, consultation, retrait et confidentialité', a
   expect(dwgPayload.data).toMatch(/[?&]download=/);
   await (await dwgPopup)?.close();
 
-  page.once('dialog', dialog => dialog.accept());
   await documentRow.getByRole('button', { name: 'Retirer' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retirer', exact: true }).click();
   await expect(page.getByText('plan-e2e.pdf', { exact: true })).not.toBeVisible();
 
   await openProjectTab(page, 'Aujourd’hui');

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarClock, CheckCircle2, CircleDashed, History, RefreshCw, ShieldAlert } from 'lucide-react';
-import { Badge, Button, Card } from '../ui';
+import { Badge, Button, Card, useConfirm } from '../ui';
 import InstallmentPanel from './InstallmentPanel';
 import { RESTRICTED_MESSAGE, settingAvailable, useMySettings } from '../../lib/settings';
 import { suggestInstallments } from '../../lib/installment-suggestion';
@@ -193,6 +193,7 @@ function parseMillimes(input: string): number | null {
 const tndInput = (millimes: number) => Math.trunc(millimes / 1000) + '.' + String(millimes % 1000).padStart(3, '0');
 
 function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { initial: Terms; subLots: ReferenceSubLot[]; totalMillimes?: number; onReview: (terms: Terms) => void; onCancel: () => void }) {
+  const [ask, confirmDialog] = useConfirm();
   const [terms, setTerms] = useState<Terms>(initial);
   const [advanced, setAdvanced] = useState((initial.sub_lot_schedule ?? []).length > 0);
   const [problem, setProblem] = useState('');
@@ -226,7 +227,7 @@ function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { in
     setProblem('');
     onReview(cleanTerms({ ...terms, installments, ...(!advanced ? { sub_lot_schedule: [] } : {}) }));
   }
-  return <Card className="p-5 sm:p-6"><form onSubmit={submit} className="space-y-4" aria-labelledby="terms-form-title" noValidate>
+  return <Card className="p-5 sm:p-6">{confirmDialog}<form onSubmit={submit} className="space-y-4" aria-labelledby="terms-form-title" noValidate>
     <div><h2 id="terms-form-title" className="text-lg font-bold text-ink">Votre proposition</h2><p className="mt-1 text-sm text-black/55">Tous les champs sont facultatifs. Le montant attribué ne change pas.</p></div>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="block text-sm font-semibold text-ink">Date de début souhaitée<input type="date" className={field} value={terms.planned_start_date ?? ''} onChange={event => set({ planned_start_date: event.target.value || null })} /></label>
@@ -237,10 +238,10 @@ function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { in
     </div>
     {terms.payment_mode !== 'none' && <div className="rounded-xl border border-black/[0.08] p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" aria-expanded={showInstallments} onClick={() => setShowInstallments(value => !value)} className="min-h-11 text-sm font-semibold text-teal hover:underline">Échéancier indicatif (optionnel)</button>
-      <button type="button" className="min-h-11 rounded-lg border border-teal/20 bg-white px-3 text-sm font-semibold text-teal hover:bg-teal/5" onClick={() => {
+      <button type="button" className="min-h-11 rounded-lg border border-teal/20 bg-white px-3 text-sm font-semibold text-teal hover:bg-teal/5" onClick={async () => {
         const rows = suggest();
         if (!rows.length) { setProblem('Indiquez une date de début, une durée et une modalité valide (maximum 100 échéances) pour proposer un échéancier.'); return; }
-        if (installmentInputs.length && !window.confirm('Remplacer les échéances actuelles par une nouvelle proposition modifiable ?')) return;
+        if (installmentInputs.length && !await ask({ title: 'Remplacer vos échéances ?', text: 'La nouvelle proposition remplace celles que vous avez saisies. Vous pourrez la modifier.', confirm: 'Remplacer', danger: false })) return;
         setManualInstallments(true); setProblem(''); setShowInstallments(true);
         setInstallmentInputs(rows.map(row => ({ label: row.label, due_date: row.due_date ?? '', amount_tnd: tndInput(row.amount_millimes) })));
       }}>Recalculer la proposition</button></div>

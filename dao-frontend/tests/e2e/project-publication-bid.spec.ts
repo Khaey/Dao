@@ -179,8 +179,8 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await secondArtisan.goto('/app/artisan/offers');
   const offerCard=secondArtisan.getByRole('grid',{name:'Mes offres'}).getByRole('row').filter({hasText:project.title});
   await expect(offerCard.getByText('Soumise',{exact:true})).toBeVisible();
-  secondArtisan.once('dialog',dialog=>dialog.accept());
   await offerCard.getByRole('button',{name:'Retirer l’offre'}).click();
+  await secondArtisan.getByRole('dialog').getByRole('button', { name: 'Retirer l’offre', exact: true }).click();
   await expect(secondArtisan.getByRole('status')).toContainText('Offre retirée');
   const withdrawnCard=secondArtisan.getByRole('grid',{name:'Mes offres'}).getByRole('row').filter({hasText:project.title});
   await expect(withdrawnCard.getByText('Retirée',{exact:true})).toBeVisible();
@@ -239,7 +239,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await artisanCheckContext.close();
 
   await comparison.getByRole('button', { name: 'Annuler l’attribution', exact: true }).click();
-  const cancellation = comparison.getByRole('group', { name: 'Annulation de l’attribution' });
+  const cancellation = page.getByRole('dialog', { name: 'Annuler l’attribution' });
   await expect(cancellation.getByRole('button', { name: 'Confirmer l’annulation' })).toBeDisabled();
   await cancellation.getByLabel('Motif d’annulation').selectOption('other');
   await expect(cancellation.getByRole('button', { name: 'Confirmer l’annulation' })).toBeDisabled();
@@ -247,7 +247,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   const cancelResponse = page.waitForResponse(response => response.url().endsWith('/api/awards/cancel') && response.request().method() === 'POST');
   await cancellation.getByRole('button', { name: 'Confirmer l’annulation' }).click();
   expect((await cancelResponse).ok()).toBeTruthy();
-  await expect(comparison.getByRole('status')).toContainText('de nouveau ouverts');
+  await expect(comparison.getByRole('status')).toContainText('Attribution annulée');
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(0);
   await expect(comparison.getByText(/Désaccord documenté E2E/)).toBeVisible();
   await nonSelected.getByRole('button', { name: 'Attribuer cette offre' }).click();
