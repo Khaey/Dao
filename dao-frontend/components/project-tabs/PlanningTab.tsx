@@ -7,7 +7,7 @@ import ProjectTracking from '../ProjectTracking';
 import OcePlanningSection from '../OcePlanningSection';
 import ScheduleDelays, { type DelaysSnapshot } from '../execution-native/ScheduleDelays';
 import { buildGanttModel, type GanttRow } from '../execution-native/gantt-model';
-import { readNativeExecutionPlan } from '../execution-native/read-native-plan';
+import { NativePlanReadError, readNativeExecutionPlan } from '../execution-native/read-native-plan';
 import type { ProjectDetailContext } from './context';
 import PlanningGantt, { dayMonth } from './PlanningGantt';
 import SummaryTile, { summaryGrid } from './SummaryTile';
@@ -23,7 +23,7 @@ function Fold({ id, title, hint, open, onToggle, children }: { id: string; title
 }
 
 /** Pastilles et diagramme de la maquette validée : composant d'affichage pur, sans accès réseau. */
-export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay, today }: { id: string; publishedLike: boolean; rows: GanttRow[] | null; planError: boolean; maxDelay: number | null; today: string }) {
+export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay, today }: { id: string; publishedLike: boolean; rows: GanttRow[] | null; planError: false | 'failed' | 'refused'; maxDelay: number | null; today: string }) {
   const dated = (rows ?? []).filter(row => row.bar);
   const next = dated.filter(row => row.bar!.start >= today).sort((a, b) => a.bar!.start.localeCompare(b.bar!.start))[0];
   const done = (rows ?? []).filter(row => (row.progress?.percent ?? 0) >= 100).length;
@@ -39,7 +39,8 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
       <h2 id="planning-lots-title" className="mb-3.5 text-[19px] font-bold leading-normal text-ink">Planning des lots attribués</h2>
       {!publishedLike && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué : le planning apparaît dès la première attribution.</p>}
       {loading && <p role="status" className="text-sm text-[#6b6f6e]">Chargement du planning…</p>}
-      {planError && <p role="alert" className="text-sm text-ink">Le planning est momentanément indisponible. Le suivi du chantier reste accessible par le lien ci-dessus.</p>}
+      {planError === 'refused' && <p className="text-sm text-ink">Le planning s’ouvre aux entreprises une fois un lot attribué.</p>}
+      {planError === 'failed' && <p role="alert" className="text-sm text-ink">Le planning est momentanément indisponible. Le suivi du chantier reste accessible par le lien ci-dessus.</p>}
       {rows && rows.length > 0 && <PlanningGantt rows={rows} today={today} />}
       {publishedLike && rows && rows.length === 0 && !planError && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué ne porte encore de dates.</p>}
       {publishedLike && <p className="mt-3 text-right"><Link href={`/app/native-execution/${id}?section=planning`} className={link}>Ouvrir le suivi du chantier →</Link></p>}
@@ -50,7 +51,7 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
 export default function PlanningTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { canEdit, id, project, publishedLike, requests, selectTab, setProject } = ctx;
   const [rows, setRows] = useState<GanttRow[] | null>(null);
-  const [planError, setPlanError] = useState(false);
+  const [planError, setPlanError] = useState<false | 'failed' | 'refused'>(false);
   const [delays, setDelays] = useState<DelaysSnapshot | null>(null);
   const [delaysOpen, setDelaysOpen] = useState(false);
   const [trackingOpen, setTrackingOpen] = useState(false);
@@ -63,7 +64,7 @@ export default function PlanningTab({ ctx }: { ctx: ProjectDetailContext }) {
     readNativeExecutionPlan(id, controller.signal).then(plan => {
       const awarded = new Set(plan.lots.filter(lot => lot.award).map(lot => lot.requestId));
       setRows(buildGanttModel(plan).rows.filter(row => row.kind === 'lot' && awarded.has(row.requestId)));
-    }, () => { if (!controller.signal.aborted) { setRows([]); setPlanError(true); } });
+    }, reason => { if (!controller.signal.aborted) { setRows([]); setPlanError(reason instanceof NativePlanReadError && reason.status === 403 ? 'refused' : 'failed'); } });
     supabaseBrowser().rpc('schedule_delays_v1', { p_project_id: id }).then(({ data, error }) => { if (!controller.signal.aborted) setDelays(error ? null : (data as DelaysSnapshot)); }, () => undefined);
     return () => controller.abort();
   }, [id, publishedLike]);
