@@ -1,12 +1,10 @@
 import { DomainError } from '../lib/errors.js';
+import { PDF_THEME, pdfTextWidth } from './pdfTheme.js';
 
 const PAGE_WIDTH=595;
 const PAGE_HEIGHT=842;
 const BOTTOM=58;
-const BRAND:[number,number,number]=[0.08,0.29,0.25];
-const INK:[number,number,number]=[0.12,0.16,0.18];
-const MUTED:[number,number,number]=[0.39,0.43,0.44];
-const LIGHT:[number,number,number]=[0.94,0.96,0.95];
+const {ink:INK,muted:MUTED,line:LINE,white:WHITE,sand:SAND,paper:PAPER,peach:PEACH,orange:ORANGE,orangeDark:ORANGE_DARK}=PDF_THEME;
 
 const winAnsi:Record<string,number>={
   '€':0x80,'‚':0x82,'ƒ':0x83,'„':0x84,'…':0x85,'†':0x86,'‡':0x87,'ˆ':0x88,'‰':0x89,
@@ -27,7 +25,11 @@ function pdfText(value:unknown) {
   return encoded.replace(/([\\()])/g,'\\$1').replace(/[\r\n\t]/g,' ');
 }
 
-const money=(millimes:number)=>`${(millimes/1000).toFixed(3)} TND`;
+/** « 12 500 TND », avec les millimes seulement s'il y en a, comme dans les écrans. */
+const money=(millimes:number)=>{
+  const [whole,rest]=(millimes/1000).toFixed(3).split('.');
+  return `${whole.replace(/\B(?=(\d{3})+$)/g,' ')}${rest==='000'?'':`,${rest}`} TND`;
+};
 const number=(milli:number)=>{
   const result=(milli/1000).toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
   return result||'0';
@@ -55,12 +57,12 @@ export class PdfLayout {
     if(stroke)this.command(`${rgb(stroke)} RG 0.6 w`);
     this.command(`${x} ${y} ${w} ${h} re ${fill&&stroke?'B':fill?'f':'S'}`);
   }
-  private line(x1:number,y1:number,x2:number,y2:number,color:[number,number,number]=[.78,.8,.79]){
+  private line(x1:number,y1:number,x2:number,y2:number,color:[number,number,number]=LINE){
     this.command(`${rgb(color)} RG 0.6 w ${x1} ${y1} m ${x2} ${y2} l S`);
   }
   private text(x:number,y:number,value:unknown,size=10,bold=false,color:[number,number,number]=INK,align:'left'|'right'='left'){
     const plain=String(value??'');
-    const position=align==='right'?x-width(plain,size):x;
+    const position=align==='right'?x-pdfTextWidth(plain,size,bold):x;
     this.command(`BT /${bold?'F2':'F1'} ${size} Tf ${rgb(color)} rg ${position.toFixed(1)} ${y.toFixed(1)} Td (${pdfText(plain)}) Tj ET`);
   }
   private wrap(value:unknown,maxWidth:number,size:number){
@@ -85,29 +87,32 @@ export class PdfLayout {
   }
   private addPage(){
     this.pages.push([]);
-    this.rect(0,PAGE_HEIGHT-82,PAGE_WIDTH,82,BRAND);
-    this.text(42,788,'D.A.O',24,true,[1,1,1]);
-    this.text(42,770,this.frame.kind,9,false,[.86,.94,.91]);
-    this.text(PAGE_WIDTH-42,788,this.frame.banner,9,true,[1,1,1],'right');
-    this.text(PAGE_WIDTH-42,770,`Réf. ${this.reference}`,8,false,[.86,.94,.91],'right');
+    this.rect(0,PAGE_HEIGHT-82,PAGE_WIDTH,82,SAND);
+    this.rect(0,PAGE_HEIGHT-85,PAGE_WIDTH,3,ORANGE);
+    this.text(42,788,'D.A.O',24,true);
+    this.text(42+pdfTextWidth('D.A.O',24,true),788,'.',24,true,ORANGE);
+    this.text(42,770,this.frame.kind,9,false,MUTED);
+    this.text(PAGE_WIDTH-42,788,this.frame.banner,9,true,INK,'right');
+    this.text(PAGE_WIDTH-42,770,`Réf. ${this.reference}`,8,false,MUTED,'right');
     this.y=735;
   }
   private ensure(height:number){if(this.y-height<BOTTOM)this.addPage();}
   heading(title:string,subtitle:string){
-    this.text(42,this.y,title,27,true,BRAND);this.y-=23;
+    this.y=Math.min(this.y,721); // Le titre ne touche jamais le bandeau.
+    this.text(42,this.y,title,27,true);this.y-=23;
     this.text(42,this.y,subtitle,10,false,MUTED);this.y-=25;
-    this.line(42,this.y,PAGE_WIDTH-42,this.y,BRAND);this.y-=18;
+    this.line(42,this.y,PAGE_WIDTH-42,this.y,ORANGE);this.y-=18;
   }
   metadata(rows:Array<[string,string]>){
     const h=rows.length*18+16;this.ensure(h);
-    this.rect(42,this.y-h+5,PAGE_WIDTH-84,h,LIGHT);
+    this.rect(42,this.y-h+5,PAGE_WIDTH-84,h,PAPER,LINE);
     let y=this.y-14;
     for(const [label,value] of rows){this.text(54,y,label.toUpperCase(),7,true,MUTED);this.text(175,y,value,10,true,INK);y-=18;}
     this.y-=h+10;
   }
   section(title:string){
-    this.ensure(34);this.rect(42,this.y-23,PAGE_WIDTH-84,27,[.89,.94,.92]);
-    this.text(52,this.y-14,title,12,true,BRAND);this.y-=38;
+    this.ensure(34);this.rect(42,this.y-23,PAGE_WIDTH-84,27,PEACH);this.rect(42,this.y-23,4,27,ORANGE);
+    this.text(54,this.y-14,title,12,true);this.y-=38;
   }
   paragraph(label:string,value:unknown){
     if(value===null||value===undefined||String(value).trim()==='')return;
@@ -118,22 +123,22 @@ export class PdfLayout {
   }
   keyValue(label:string,value:string,highlight=false){
     this.ensure(25);
-    if(highlight)this.rect(42,this.y-19,PAGE_WIDTH-84,25,[.91,.96,.94],BRAND);
-    this.text(highlight?52:46,this.y-11,label,9,highlight,MUTED);
-    this.text(PAGE_WIDTH-(highlight?52:46),this.y-11,value,10,true,highlight?BRAND:INK,'right');
+    if(highlight)this.rect(42,this.y-19,PAGE_WIDTH-84,25,PEACH,ORANGE);
+    this.text(highlight?52:46,this.y-11,label,9,highlight,highlight?INK:MUTED);
+    this.text(PAGE_WIDTH-(highlight?52:46),this.y-11,value,10,true,highlight?ORANGE_DARK:INK,'right');
     this.y-=highlight?34:24;
   }
   table(rows:Array<{designation:string;unit:string;quantity:string;unitPrice:string;total:string}>){
     const x=32;const widths=[246,50,55,90,90];
     const header=()=>{
-      this.ensure(28);const h=24;this.rect(x,this.y-h,531,h,BRAND);
+      this.ensure(28);const h=24;this.rect(x,this.y-h,531,h,INK);
       const labels=['Désignation','Unité','Qté','P.U. (TND)','Total (TND)'];let cursor=x;
-      labels.forEach((label,index)=>{this.text(index<3?cursor+5:cursor+widths[index]-5,this.y-15,label,7,true,[1,1,1],index<3?'left':'right');cursor+=widths[index];});
+      labels.forEach((label,index)=>{this.text(index<3?cursor+5:cursor+widths[index]-5,this.y-15,label,7,true,WHITE,index<3?'left':'right');cursor+=widths[index];});
       this.y-=h;
     };
     header();
     if(!rows.length){
-      this.rect(x,this.y-28,531,28,[.98,.98,.97],[.8,.82,.81]);this.text(x+7,this.y-18,'Aucun poste détaillé renseigné.',8,false,MUTED);this.y-=28;return;
+      this.rect(x,this.y-28,531,28,PAPER,LINE);this.text(x+7,this.y-18,'Aucun poste détaillé renseigné.',8,false,MUTED);this.y-=28;return;
     }
     rows.forEach((row,rowIndex)=>{
       let designation=this.wrap(row.designation,widths[0]-12,8);
@@ -143,7 +148,7 @@ export class PdfLayout {
         const capacity=Math.max(1,Math.floor((this.y-BOTTOM-8)/10));
         const chunk=designation.splice(0,capacity);
         const h=Math.max(24,chunk.length*10+8);
-        this.rect(x,this.y-h,531,h,rowIndex%2?[.97,.98,.97]:[1,1,1],[.8,.82,.81]);
+        this.rect(x,this.y-h,531,h,rowIndex%2?PAPER:WHITE,LINE);
         let cursor=x;for(const w of widths.slice(0,-1)){cursor+=w;this.line(cursor,this.y,cursor,this.y-h);}
         chunk.forEach((part,index)=>this.text(x+6,this.y-15-index*10,part,8));
         cursor=x+widths[0];this.text(cursor+5,this.y-15,firstChunk?row.unit:'suite',8);cursor+=widths[1];
@@ -160,7 +165,7 @@ export class PdfLayout {
   signatures(parties:readonly [string,string],note:string){
     const height=138;const boxWidth=(PAGE_WIDTH-84-14)/2;this.ensure(height+10);
     parties.forEach((title,index)=>{
-      const x=42+index*(boxWidth+14);this.rect(x,this.y-height,boxWidth,height,undefined,[.6,.64,.63]);
+      const x=42+index*(boxWidth+14);this.rect(x,this.y-height,boxWidth,height,undefined,MUTED);
       this.text(x+10,this.y-16,title,10,true);this.text(x+10,this.y-30,note,7,false,MUTED);
       this.text(x+10,this.y-52,'Nom :',9);this.text(x+10,this.y-70,'Fait à :',9);this.text(x+boxWidth/2,this.y-70,'Le :',9);this.text(x+10,this.y-88,'Signature :',9);
     });
@@ -175,9 +180,9 @@ export class PdfLayout {
     const kids:number[]=[];
     this.pages.forEach((commands,index)=>{
       const pageNo=objects.length+1;const contentNo=pageNo+1;kids.push(pageNo);
-      const footer=[`${rgb(MUTED)} RG 0.5 w 42 42 m 553 42 l S`,
+      const footer=[`${rgb(LINE)} RG 0.5 w 42 42 m 553 42 l S`,
         `BT /F1 7 Tf ${rgb(MUTED)} rg 42 27 Td (${pdfText(this.frame.notice)}) Tj ET`,
-        `BT /F2 7 Tf ${rgb(MUTED)} rg 525 27 Td (${pdfText(`Page ${index+1} / ${total}`)}) Tj ET`];
+        `BT /F2 7 Tf ${rgb(MUTED)} rg ${(553-pdfTextWidth(`Page ${index+1} / ${total}`,7,true)).toFixed(1)} 27 Td (${pdfText(`Page ${index+1} / ${total}`)}) Tj ET`];
       const content=[...commands,...footer].join('\n');
       objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentNo} 0 R >>`);
       objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
