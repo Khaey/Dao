@@ -437,6 +437,18 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   assert.equal(cost({ ...house, wishes: ['pool'], removed: ['btp_work_pool'] }).totalMin, base.totalMin);
   assert.deepEqual(cost({ ...house, wishes: ['pool'], sizes: { surface: 200 } }).unpriced.map(u => u.code), ['pool']);
 
+  // Décocher un travail retire son poste, le recocher rend le prix ; un travail ajouté hors prix est signalé.
+  const flat = { kind: 'renovation', dwelling: 'apartment', condition: 'full', rooms: ['whole'], sizes: { whole: 100, kitchen: 12 } };
+  const works = ['btp_work_painting', 'btp_work_tiling', 'btp_work_water_network', 'btp_work_electrical_network', 'btp_work_selective_demolition'];
+  for (const rooms of [['whole'], ['kitchen']]) for (const work of works)
+    assert.ok(cost({ ...flat, rooms, removed: [work] }).totalMin < cost({ ...flat, rooms }).totalMin, `${rooms[0]} sans ${work}`);
+  assert.equal(cost({ ...flat, added: ['btp_work_painting'] }).totalMin, cost(flat).totalMin);
+  assert.equal(cost({ ...flat, rooms: ['kitchen'], removed: [...works, 'btp_work_kitchen'] }).status, 'unavailable');
+  assert.deepEqual(cost({ ...flat, added: ['btp_work_terrace'] }).unpriced.map(u => u.code), ['btp_work_terrace']);
+  assert.ok(cost({ ...house, removed: ['btp_work_painting'] }).totalMin < base.totalMin);
+  const facade = simulate(own, validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['facade'], condition: 'full', sizes: { facade: 100 } }));
+  assert.ok(facade.lots.every(l => l.works.every(w => !w.selected || w.code === 'btp_work_facade_render')), 'une façade ne demande ni carrelage ni électricité');
+
   const building = (use: string, levels: number) => cost({ kind: 'building', use, levels, base: 'none', sizes: { total: 800 } }).totalMin;
   assert.equal(building('housing', 4), 960000000);
   assert.ok(building('housing', 8) > building('housing', 6));

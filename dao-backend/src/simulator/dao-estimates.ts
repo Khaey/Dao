@@ -5,41 +5,95 @@
  * Ils ne s'appliquent qu'aux repères de source « estimation-dao » : un prix sourcé et vérifié n'est jamais modifié.
  * Même méthode que scripts/btp_indicative_estimates.py : coût par poste, petits travaux +10 à 20 %, TVA de 19 %, fourchette.
  */
-import type { BuildingUse, Condition, HouseModel, Room, Wish } from './contract.js';
+import type { BuildingUse, Condition, Dwelling, HouseModel, Room, Tier, Wish } from './contract.js';
 
 const VAT = 1.19;
 const range = (cost: number, step: number, margin: number): [number, number] =>
   [1 - margin, 1 + margin].map(f => Math.round(cost * VAT * f / step) * step * 1000) as [number, number];
 
-/** Prix d'une pièce : part fixe (dépose, plomberie, électricité, appareils) et part au m² (sols, murs, meubles). */
-const FIXED_ROOMS: Record<'kitchen' | 'bathroom', { reference: number } & Record<Condition, { fixed: number; perM2: number }>> = {
-  kitchen: {
-    reference: 10,
-    refresh: { fixed: 950, perM2: 135 }, // robinetterie, électricité, réparations ; peinture, crédence, façades de meubles
-    full: { fixed: 4000, perM2: 410 }, // dépose, réseaux, base de mobilier ; meubles, carrelage, peinture. Hors électroménager
+/**
+ * Décomposition d'une pièce par ouvrage du référentiel : [part fixe, part au m²]. Un travail décoché retire son poste ;
+ * `rest` regroupe ce qui n'a pas d'ouvrage propre (réparations, portes, évacuation) et suit la pièce.
+ */
+type Posts = Record<string, [fixed: number, perM2: number]>;
+const PAINT = 'btp_work_painting', TILES = 'btp_work_tiling', WATER = 'btp_work_water_network', POWER = 'btp_work_electrical_network';
+const BATH = 'btp_work_bathroom_equipment', DEMOLITION = 'btp_work_selective_demolition', KITCHEN = 'btp_work_kitchen', RENDER = 'btp_work_facade_render';
+const ROOMS: Record<Room, Record<Condition, Posts>> = {
+  kitchen: { // hors électroménager
+    refresh: { [WATER]: [450, 0], [POWER]: [200, 0], [TILES]: [0, 35], [PAINT]: [0, 30], [KITCHEN]: [0, 70], rest: [300, 0] },
+    full: { [DEMOLITION]: [400, 0], [WATER]: [600, 0], [POWER]: [600, 0], [TILES]: [0, 100], [PAINT]: [0, 30], [KITCHEN]: [2400, 280] },
   },
   bathroom: {
-    reference: 5,
-    refresh: { fixed: 1200, perM2: 210 }, // robinetterie, meuble vasque, joints ; peinture et carrelage partiel
-    full: { fixed: 4400, perM2: 595 }, // dépose, plomberie, appareils, porte ; étanchéité, faïence, plafond
+    refresh: { [DEMOLITION]: [150, 0], [WATER]: [250, 0], [BATH]: [700, 0], [TILES]: [0, 120], [PAINT]: [0, 90], rest: [100, 0] },
+    full: { [DEMOLITION]: [300, 0], [WATER]: [900, 0], [BATH]: [2200, 0], [POWER]: [350, 0], [TILES]: [0, 510], [PAINT]: [0, 85], rest: [650, 0] },
+  },
+  living: {
+    refresh: { [PAINT]: [0, 51], [TILES]: [0, 90], rest: [0, 50] },
+    full: { [PAINT]: [0, 126], [TILES]: [0, 110], [POWER]: [0, 90], [DEMOLITION]: [0, 55], rest: [0, 130] },
+  },
+  bedrooms: {
+    refresh: { [PAINT]: [0, 51], [TILES]: [0, 65], rest: [0, 45] },
+    full: { [PAINT]: [0, 121], [TILES]: [0, 80], [POWER]: [0, 70], [DEMOLITION]: [0, 50], rest: [0, 150] },
+  },
+  facade: { refresh: { [RENDER]: [0, 31] }, full: { [RENDER]: [0, 66] } }, // nettoyage et peinture ; piquage, enduit et peinture
+  // Logement entier : même décomposition que scripts/btp_indicative_estimates.py, appliquée en proportion du repère.
+  whole: {
+    refresh: { [PAINT]: [0, 51], [TILES]: [0, 110], [POWER]: [0, 45], [WATER]: [0, 20], [BATH]: [0, 20], rest: [0, 45] },
+    full: { [PAINT]: [0, 126], [TILES]: [0, 110], [POWER]: [0, 105], [WATER]: [0, 100], [BATH]: [0, 90], [DEMOLITION]: [0, 60], rest: [0, 220] },
   },
 };
-/** Prix au m² propres aux pièces sèches et à la façade : ni cuisine ni sanitaires, contrairement au logement entier. */
-const M2_ROOMS: Record<'living' | 'bedrooms' | 'facade', Record<Condition, [cost: number, step: number, margin: number]>> = {
-  living: { refresh: [191 * 1.15, 10, .15], full: [511 * 1.2, 10, .15] },
-  bedrooms: { refresh: [161 * 1.15, 10, .15], full: [471 * 1.2, 5, .15] },
-  facade: { refresh: [31 * 1.1, 5, .2], full: [66 * 1.1, 5, .2] }, // nettoyage et peinture ; piquage, enduit et peinture
+const HOUSE_REST: Record<Condition, number> = { refresh: 50, full: 168 }; // façade, toiture et reprises d'une maison
+/** Maison neuve, coût HT par m² : gros œuvre, puis finitions (multipliées selon la gamme). */
+const HOUSE_SHELL: Record<string, number> = { btp_work_foundations: 90, btp_work_structure: 258, btp_work_masonry: 75, rest: 10 };
+const HOUSE_FINISHES: Record<string, number> = { [TILES]: 82, [PAINT]: 49, btp_work_external_joinery: 80, [POWER]: 62, [WATER]: 45, [BATH]: 40, btp_work_waterproofing: 14, btp_work_roof_waterproofing_surface: 14, rest: 174 };
+/** Travaux déjà compris dans le prix d'une maison neuve sans poste distinct : les cocher n'ajoute rien. */
+const HOUSE_INCLUDED = ['btp_work_earthworks', RENDER, 'btp_work_sanitary_fixture_count', 'btp_work_electrical_point_count', 'btp_work_opening_count', 'btp_work_floor_screed_surface'];
+
+const REFERENCE: Partial<Record<Room, number>> = { kitchen: 10, bathroom: 5 };
+const RANGES: Record<'living' | 'bedrooms' | 'facade', Record<Condition, [factor: number, step: number, margin: number]>> = {
+  living: { refresh: [1.15, 10, .15], full: [1.2, 10, .15] },
+  bedrooms: { refresh: [1.15, 10, .15], full: [1.2, 5, .15] },
+  facade: { refresh: [1.1, 5, .2], full: [1.1, 5, .2] },
 };
 
-export function roomEstimate(room: Room, condition: Condition | null | undefined, size: number | undefined): { basis: 'unit' | 'm2'; min: number; max: number; detail: string } | null {
+/** Coût des postes conservés ; zéro quand tous les travaux de la pièce sont décochés. */
+function kept(posts: Posts, area: number, removed: Set<string>) {
+  const works = Object.keys(posts).filter(code => code !== 'rest' && !removed.has(code));
+  if (!works.length) return 0;
+  return [...works, 'rest'].reduce((sum, code) => { const [fixed, perM2] = posts[code] ?? [0, 0]; return sum + fixed + perM2 * area; }, 0);
+}
+
+export function roomEstimate(room: Room, condition: Condition | null | undefined, size: number | undefined, removed: Set<string>): { basis: 'unit' | 'm2'; min: number; max: number; detail: string } | null {
   if (!condition || room === 'whole') return null;
+  const posts = ROOMS[room][condition];
   if (room === 'kitchen' || room === 'bathroom') {
-    const model = FIXED_ROOMS[room], area = size || model.reference, { fixed, perM2 } = model[condition];
-    const [min, max] = range((fixed + perM2 * area) * 1.1, 250, .25);
+    const area = size || REFERENCE[room]!;
+    const [min, max] = range(kept(posts, area, removed) * 1.1, 250, .25);
     return { basis: 'unit', min, max, detail: `${size ? '' : 'pour environ '}${area} m²` };
   }
-  const [min, max] = range(...M2_ROOMS[room][condition]);
+  const [factor, step, margin] = RANGES[room][condition];
+  const [min, max] = range(kept(posts, 1, removed) * factor, step, margin);
   return { basis: 'm2', min, max, detail: '' };
+}
+
+/** Part du repère « logement entier » conservée après les travaux décochés. */
+export function wholeShare(dwelling: Dwelling, condition: Condition, removed: Set<string>) {
+  const posts = { ...ROOMS.whole[condition] };
+  if (dwelling === 'house') posts.rest = [0, posts.rest[1] + HOUSE_REST[condition]];
+  return kept(posts, 1, removed) / kept(posts, 1, new Set());
+}
+/** Part du repère « maison neuve » conservée après les travaux décochés, selon la gamme. */
+export function houseShare(tier: Tier, removed: Set<string>) {
+  const factor = { standard: 1, confort: 1.35, premium: 2.3 }[tier];
+  const posts: Posts = {};
+  for (const [code, cost] of Object.entries(HOUSE_SHELL)) posts[code] = [0, cost];
+  for (const [code, cost] of Object.entries(HOUSE_FINISHES)) posts[code] = [0, (posts[code]?.[1] ?? 0) + cost * factor];
+  return kept(posts, 1, removed) / kept(posts, 1, new Set());
+}
+/** Vrai si le prix affiché comprend cet ouvrage ; sinon il reste à préciser sur devis. */
+export function includesWork(code: string, rooms: Room[] | null, condition: Condition | null | undefined) {
+  if (!rooms) return code in HOUSE_SHELL || code in HOUSE_FINISHES || HOUSE_INCLUDED.includes(code);
+  return !!condition && rooms.some(room => code in ROOMS[room][condition]);
 }
 
 /** Options d'une maison neuve, au forfait. La piscine utilise le prix au m² de bassin du barème. */

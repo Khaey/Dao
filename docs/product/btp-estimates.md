@@ -133,8 +133,8 @@ chantier et imprévus 7 %, TVA 19 %, fourchette de ±15 % en général) et port�
   ne sont pas encore relus par un professionnel ou qu'ils sont de démonstration.
 - **Compléments** : `dao-backend/src/simulator/dao-estimates.ts` précise les repères D.A.O. selon les réponses : « rafraîchir »
   ou « tout refaire » et surface pour chaque pièce, modèle et options d'une maison neuve, bâtiment de 7 niveaux et plus,
-  usage mixte. Il ne modifie jamais un prix sourcé et vérifié. Cocher ou décocher un travail d'une rénovation ne change pas
-  encore le prix, qui est estimé par pièce.
+  usage mixte. Il ne modifie jamais un prix sourcé et vérifié. Décocher un travail retire son poste du prix ;
+  un travail ajouté et non chiffré est annoncé « à préciser sur devis ».
 - **Hors registre** : aucune de ces valeurs n'entre dans `btp_price_*`. L'estimation par ouvrage d'un chantier et les plans
   architecturaux restent sans prix de référence.
 
