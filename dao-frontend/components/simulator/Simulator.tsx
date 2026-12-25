@@ -453,7 +453,7 @@ export default function Simulator() {
         <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
       </aside>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button>}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 pr-20 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button>}</div>
   </div>;
 }
 

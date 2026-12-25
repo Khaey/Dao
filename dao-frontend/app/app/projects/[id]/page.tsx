@@ -27,7 +27,7 @@ import { nextStep } from '../../../../../dao-backend/src/project-journey/present
 import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-backend/src/project-journey/budget';
 import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
 import ProjectHero, { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
-import { adjacentPrimaryTab, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
+import { adjacentPrimaryTab, closedProjectTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
 import LotWorksPanel from '../../../../components/work-items/LotWorksPanel';
 import { Trade, RequestView, typeLabels, formatTnd, formatDate, moneyToMillimes, labelClass, lotLabels, iconButton, dangerIconButton, DecisionRow, BudgetRow } from '../../../../components/project-tabs/shared';
@@ -92,7 +92,11 @@ export default function ProjectDetail() {
   const [showLotForm, setShowLotForm] = useState(false); const [trade, setTrade] = useState(''); const [title, setTitle] = useState(''); const [scope, setScope] = useState(''); const [budget, setBudget] = useState(''); const [editingRequestId, setEditingRequestId] = useState<string | null>(null); const [historyRequestId, setHistoryRequestId] = useState<string | null>(null); const [deletingRequestId, setDeletingRequestId] = useState<string | null>(null); const [projectEdit, setProjectEdit] = useState(false); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
   // #577 — liste commune des ouvrages (Client propriétaire, gestionnaire affecté, Admin ; refusée aux autres).
   const trackedDecisions = useTrackedDecisions(id, !loading && Boolean(project) && Boolean(userId), activeTab === 'decisions');
-  const workItems = useProjectWorkItems(id);
+  // Entreprise invitée : la base réserve les ouvrages au Client et au personnel, la lecture n'est donc pas demandée.
+  const viewerIsContractor = team.members.some(member => member.user_id === userId && member.participation_role === 'contractor' && member.status === 'accepted');
+  const closedTabs = closedProjectTabs({ isClient: team.is_client, canPrepare: team.can_prepare, isContractor: viewerIsContractor, followupRefused: synth.refused });
+  const worksReadable = team.is_client || team.can_prepare || !viewerIsContractor;
+  const workItems = useProjectWorkItems(id, !loading && worksReadable);
   const workLots = useMemo(() => new Map((workItems.snapshot?.lots ?? []).map(lot => [lot.requestId, lot])), [workItems.snapshot]);
   const reloadWorkItems = workItems.reload;
   useEffect(() => { if (requests.length) void reloadWorkItems(); }, [requests, reloadWorkItems]);
@@ -124,7 +128,7 @@ export default function ProjectDetail() {
     const touch = event.changedTouches[0]; const dx = touch.clientX - start.x; const dy = touch.clientY - start.y;
     if (Date.now() - start.t > 700 || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
     if (window.getSelection()?.toString()) return;
-    const next = adjacentPrimaryTab(activeTab, dx < 0 ? 1 : -1);
+    const next = adjacentPrimaryTab(activeTab, dx < 0 ? 1 : -1, closedTabs);
     if (!next) return;
     swipeDirection.current = dx < 0 ? 1 : -1; selectTab(next);
   }
@@ -347,13 +351,13 @@ export default function ProjectDetail() {
   const awardedTotal = commercialReady ? Object.values(commercial.byLot).reduce((sum, award) => sum + award.agreedMillimes, 0) : 0;
   const toneOf = { teal: 'action', clay: 'waiting', neutral: 'neutral' } as const;
   const decisionCount = trackedDecisions.status === 'ready' ? decisionRows.length + (trackedDecisions.view?.mineCount ?? 0) : null;
-  const ctx: ProjectDetailContext = { lotProgress: synth.ready && !synth.error && synth.data ? Object.fromEntries(synth.data.lots.map(l => [l.request_id, { percent: l.percent, agreedMillimes: l.agreed_millimes }])) : undefined, globalPercent: synth.ready && !synth.error && synth.data && synth.data.lots_total > 0 ? synth.data.global_percent : null, trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
+  const ctx: ProjectDetailContext = { worksReadable, lotProgress: synth.ready && !synth.error && synth.data ? Object.fromEntries(synth.data.lots.map(l => [l.request_id, { percent: l.percent, agreedMillimes: l.agreed_millimes }])) : undefined, globalPercent: synth.ready && !synth.error && synth.data && synth.data.lots_total > 0 ? synth.data.global_percent : null, trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
 
 
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
   return <section className="space-y-6" aria-labelledby="project-title">
-    <DecisionNavigationPublisher projectId={id} count={decisionCount} />
+    <DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} />
     {activeTab === 'today'
       ? awarded && synth.data
         ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
@@ -412,10 +416,11 @@ export default function ProjectDetail() {
     {activeTab === 'works' && <WorksTab ctx={ctx} />}
     {activeTab === 'decisions' && <DecisionsTab ctx={ctx} />}
     {activeTab === 'budget' && <BudgetTab ctx={ctx} />}
-    {activeTab === 'proofs' && <ProofsTab ctx={ctx} />}
+    {closedTabs.includes(activeTab) && <Card className="p-5 sm:p-6"><p className="text-sm text-ink/75">Le planning et les preuves s’ouvrent aux entreprises une fois un lot attribué.</p></Card>}
+    {activeTab === 'proofs' && !closedTabs.includes('proofs') && <ProofsTab ctx={ctx} />}
     {activeTab === 'team' && <ProjectTeam projectId={id} team={team} needsClient={!project.client_id} archived={project.status === 'archived'} lots={activeRequests.filter(request => !request.contractor_member_id).map(request => ({ id: request.id, title: request.title || 'Lot sans titre' }))} initialLotId={invitationLotId || undefined} messageTarget={messageTarget} onMessage={memberId => void openConversation(memberId)} onChange={setTeam} />}
     {activeTab === 'team' && <EngineeringTeam projectId={id} canManage={team.is_client} lots={activeRequests.map(request => ({ id: request.id, title: request.title || 'Lot' }))} />}
-    {activeTab === 'planning' && <PlanningTab ctx={ctx} />}
+    {activeTab === 'planning' && !closedTabs.includes('planning') && <PlanningTab ctx={ctx} />}
     {isClient && project.status !== 'archived' && isEngineeringTab(activeTab) && <EngineeringFollowupPanel projectId={id} tab={activeTab} lots={activeRequests.map(request => ({ id: request.id, title: request.title || 'Lot' }))} />}
     {activeTab === 'documents' && <ProjectDocumentsTab projectId={id} userId={userId} canUpload={canUpload} documents={documents} onRefresh={refreshDocuments} />}
     {activeTab === 'consultation' && <Card className="p-5 sm:p-6">{!isClient && <p className="mb-5 rounded-xl bg-sand p-3.5 text-sm text-ink/70">Le client décide de la recherche de professionnels et de la soumission du DAO. Rejoindre le chantier ne donne pas accès aux offres concurrentes.</p>}<SectionHeading eyebrow="Préparation du DAO" title="Votre dossier est-il prêt ?" description="Vérifiez les éléments essentiels avant de demander la revue DAO." /><ul className="mt-6 grid gap-3 sm:grid-cols-2">{[['Projet renseigné', Boolean(projectForm.title)], ['Localisation', Boolean(location)], ['Dates souhaitées', datesReady], [`${activeRequests.length} lot${activeRequests.length > 1 ? 's' : ''}`, activeRequests.length > 0]].map(([label, done]) => <li key={String(label)} className="flex items-center gap-3 rounded-xl bg-sand p-3.5 text-sm"><span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${done ? 'bg-teal text-white' : 'border border-dashed border-ink/30 bg-white'}`}>{done && <Check size={13} />}</span><span className={done ? 'text-ink/80' : 'font-semibold text-ink'}>{label}</span><span className="sr-only">{done ? ' — prêt' : ' — à compléter'}</span></li>)}</ul>{optionalList}{rejectedReason && <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4"><p className="font-bold text-red-700">Corrections demandées</p><p className="mt-2 text-sm text-red-800">{rejectedReason}</p>{isClient && effectiveStatus === 'rejected' && <button type="button" className={cn(primaryAction, 'mt-3')} onClick={() => void correctProject()}>Corriger le DAO</button>}</div>}{isClient && effectiveStatus === 'draft' && activeRequests.length > 0 && (datesReady ? <Link href={`/app/projects/${id}/review`} className={cn(primaryAction, 'mt-6')}>Revoir le DAO</Link> : <div className="mt-5 space-y-3"><p className="text-sm text-amber-800" role="status">Indiquez les dates de début et de fin souhaitées avant de demander la revue DAO.</p><button type="button" className={primaryAction} onClick={() => { setActiveTab('today'); setProjectEdit(true); }}>Compléter les dates</button></div>)}{effectiveStatus !== 'draft' && <p className="mt-6 text-sm text-ink/70">Statut actuel : <strong>{statusLabel[effectiveStatus] ?? effectiveStatus}</strong></p>}</Card>}

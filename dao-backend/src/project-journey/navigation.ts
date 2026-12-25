@@ -46,9 +46,19 @@ export function resolveProjectTab(value: string | null | undefined): ProjectTab 
 export const projectTabSlug = (tab: ProjectTab) => PROJECT_TABS.find(entry => entry.id === tab)?.slug ?? 'aujourdhui';
 export const isPrimaryProjectTab = (tab: ProjectTab) => PRIMARY_PROJECT_TABS.some(entry => entry.id === tab);
 
-/** Entrée voisine pour le balayage tactile : uniquement parmi les six entrées principales. */
-export function adjacentPrimaryTab(current: ProjectTab, direction: 1 | -1): ProjectTab | null {
-  const index = PRIMARY_PROJECT_TABS.findIndex(entry => entry.id === current);
+/** Entrées fermées à une entreprise sans lot attribué : la base refuse la lecture de tout leur contenu (#915). */
+export const TABS_CLOSED_WITHOUT_AWARD: readonly ProjectTab[] = ['planning', 'proofs'];
+const NO_CLOSED_TABS: readonly ProjectTab[] = [];
+
+/** `followupRefused` : la base a répondu « accès refusé » à la synthèse du suivi (jamais une panne ou une lenteur). */
+export function closedProjectTabs(viewer: { isClient: boolean; canPrepare: boolean; isContractor: boolean; followupRefused: boolean }): readonly ProjectTab[] {
+  return viewer.isContractor && !viewer.isClient && !viewer.canPrepare && viewer.followupRefused ? TABS_CLOSED_WITHOUT_AWARD : NO_CLOSED_TABS;
+}
+
+/** Entrée voisine pour le balayage tactile : uniquement parmi les entrées principales ouvertes. */
+export function adjacentPrimaryTab(current: ProjectTab, direction: 1 | -1, closed: readonly ProjectTab[] = NO_CLOSED_TABS): ProjectTab | null {
+  const open = PRIMARY_PROJECT_TABS.filter(entry => entry.id === current || !closed.includes(entry.id));
+  const index = open.findIndex(entry => entry.id === current);
   if (index < 0) return null;
-  return PRIMARY_PROJECT_TABS[index + direction]?.id ?? null;
+  return open[index + direction]?.id ?? null;
 }
