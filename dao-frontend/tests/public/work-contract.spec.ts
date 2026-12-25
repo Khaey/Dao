@@ -112,3 +112,22 @@ test('l’Artisan dépose le contrat signé, sans être membre du chantier', asy
   await expect(page.locator('main').getByRole('status')).toContainText('Document déposé');
   expect(commands).toMatchObject([{ action: 'upload', contractId, name: 'contrat-signe.pdf', mime: 'application/pdf', size: 8 }, { action: 'deposit', contractId, documentId: '20000000-0000-4000-8000-000000000004' }]);
 });
+
+test('en arabe tunisien, l’état et l’historique du contrat sont traduits', async ({ page }, info) => {
+  await open(page, 'client', 'to_confirm', true);
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  // Restent en français : les noms, les titres et les clauses saisis par les participants.
+  const typed = /La Marsa|Villa|Sousse|Leïla|Bâti Sahel|Gros œuvre|Immeuble|Jasmins|Électricité|Nettoyage|contrat-signe|CT-|D\.A\.O|PDF|Français/;
+  for (const path of ['/app/contracts', `/app/awards/${awardId}/contrat`]) {
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByTestId('project-hero')).toContainText(/[\u0600-\u06ff]/);
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+    await expect.poll(() => page.locator('main').evaluate(main => {
+      const found: string[] = [], walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) if (walker.currentNode.parentElement?.getClientRects().length && /[a-zà-ÿ]{3}/i.test(walker.currentNode.nodeValue!)) found.push(walker.currentNode.nodeValue!.trim());
+      return found;
+    }).then(texts => texts.filter(text => !typed.test(text))), { message: path }).toEqual([]);
+    await shot(page, `6-arabe-${path.includes('awards') ? 'contrat' : 'liste'}`, info.project.name);
+  }
+});
