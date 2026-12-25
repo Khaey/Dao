@@ -6,6 +6,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, ChevronDown, Languages, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { announceWorkspaceChange } from '../../lib/workspace-events';
 import { useProjectTitle } from '../../lib/use-project-title';
 import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { useClosedProjectTabs, useDecisionNavigationCount, useFoldedProjectTabs } from '../../components/project-tabs/decision-navigation';
@@ -214,7 +215,7 @@ export default function RoleNav() {
   }, [open]);
 
   async function signOut() { noteDeliberateSignOut(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
-  async function switchWorkspace(next:'client'|'contractor') { setSwitching(true); const {error}=await supabaseBrowser().rpc('set_my_workspace',{p_workspace:next}); if(!error){setWorkspace(next);setOpen(false);router.push('/app');router.refresh()} setSwitching(false); }
+  async function switchWorkspace(next:'client'|'contractor') { setSwitching(true); const {error}=await supabaseBrowser().rpc('set_my_workspace',{p_workspace:next}); if(!error){setWorkspace(next);setOpen(false);announceWorkspaceChange();router.push('/app');router.refresh()} setSwitching(false); }
   const has = (role: AppRole) => roles.includes(role);
   const staff = isDaoStaff(roles);
   const homeHref = staff ? '/app/dao' : '/app';

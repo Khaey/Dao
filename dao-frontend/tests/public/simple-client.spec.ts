@@ -195,3 +195,17 @@ test('localisation : position refusée, le nom du quartier suffit', async ({ pag
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeVisible();
 });
+
+test('compte Client et Artisan : la bascule change l’accueil déjà affiché', async ({ page, isMobile }) => {
+  await signIn(page, { lots: false, dates: false });
+  let workspace = 'client';
+  await page.route('**/rest/v1/user_roles**', route => route.fulfill({ json: [{ role: 'client' }, { role: 'contractor' }] }));
+  await page.route('**/rest/v1/profiles**', route => route.fulfill({ json: { display_name: 'Double', last_workspace: workspace } }));
+  await page.route('**/rest/v1/projects**', route => route.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/set_my_workspace', route => { workspace = route.request().postDataJSON().p_workspace; return route.fulfill({ json: null }); });
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: 'Votre espace est prêt' })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await page.getByRole('button', { name: 'Artisan', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mes chantiers clients' })).toBeVisible();
+});
