@@ -53,6 +53,7 @@ test("Métrés : chantier assistant sans gestionnaire, soumission sans auto-vali
   const assistantProject = await resolveOwnedFixture(page,FIXTURES.assistant);
   await page.goto(`/app/projects/${assistantProject}`);
   await waitForContent(page);
+  await page.getByText("Plus d’options : quantités et estimation").click();
   await page.getByRole("link", { name: "Saisir les métrés" }).click();
   await waitForContent(page);
   const policy = await validationPolicy(page, "Aucun gestionnaire n’est affecté");

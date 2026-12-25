@@ -1,5 +1,6 @@
 // État de la visite : saisies fictives gardées en mémoire par la page hôte, le temps de changer de rôle.
 // Rien n'est enregistré : « Recommencer », 15 minutes ou un rechargement remettent tout à zéro.
+import type { StoredChoice } from './materials';
 type Bid={status:'draft'|'submitted';createdAt:string;submittedAt:string|null;validUntil?:string|null;terms?:string|null;materials?:string|null;
   items:Record<string,{price:number;days:number;included:string;excluded:string}>};
 type State={
@@ -7,6 +8,7 @@ type State={
   messages:{id:string;talk:string;by:'client'|'artisan';body:string;at:string}[];events:Record<string,unknown>[];answers:Record<string,import('../lib/site-photos').JournalObservation[]>;read:string[];
   bids:Record<string,Bid>;awards:Record<string,string>;invitations:Record<string,string>;
   reviews:Record<string,{rating:number;comment:string;at:string}>;
+  choices?:StoredChoice[];photos?:Record<string,string>;
   tickets:{id:string;role:string;subject:string;category:string;bodies:string[];at:string}[];
 };
 const initial:State={progress:60,scope:'pending',counter:'pending',messages:[],events:[],answers:{},read:[],awards:{},invitations:{},reviews:{},tickets:[],

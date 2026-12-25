@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, Languages, Smartphone, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
-import { PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
+import { Activity, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useProjectTitle } from '../../lib/use-project-title';
 import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
-import { useClosedProjectTabs, useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
+import { useClosedProjectTabs, useDecisionNavigationCount, useFoldedProjectTabs } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { useUnreadCounts } from '../../lib/unread-store';
 import { useUnreadTotal } from './NotificationShortcut';
@@ -22,26 +22,30 @@ export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDa
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
 const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
-function ProjectTree({ pathname, onNavigate, dark = false }: { pathname: string; onNavigate: () => void; dark?: boolean }) {
+function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
   const tab = useSearchParams().get('tab');
   const match = CHANTIER_PATH.exec(pathname);
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
   const closed = useClosedProjectTabs(id);
+  const folded = useFoldedProjectTabs(id);
   const title = useProjectTitle(id);
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
   const visible = PROJECT_TABS.map(entry => entry.id).filter(entry => !closed.includes(entry));
-  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark, visible }} />;
+  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
 }
 
-export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible, dark = false }: {
+export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible, folded, dark = false }: {
   title?: string | null; current: ProjectTab | 'dashboard'; decisionCount: number | null;
   href: (entry: ProjectTab) => string; onNavigate: (event: React.MouseEvent<HTMLAnchorElement>, entry: ProjectTab) => void;
   visible?: readonly ProjectTab[];
+  /** Entrées rangées sous « Plus » ; celle qui est ouverte reste toujours affichée. */
+  folded?: readonly ProjectTab[];
   dark?: boolean;
 }) {
+  const [showAll, setShowAll] = useState(false);
   const cls = (on: boolean, nested: boolean) => ['flex min-h-11 items-center gap-3 rounded-control py-2.5 pr-3 text-[15px] transition', nested ? (on ? 'pl-3 lg:-ml-7 lg:pl-10' : 'pl-3') : 'px-3', on ? 'bg-vif font-semibold text-white lg:rounded-xl shadow-[0_8px_18px_rgba(242,107,29,.35)]' : dark ? 'font-medium text-white/70 hover:bg-white/5 hover:text-white' : 'font-medium text-ink/75 hover:bg-white hover:text-ink'].join(' ');
   const dot = (on: boolean) => on ? <span aria-hidden="true" className="ml-auto h-2 w-2 shrink-0 rounded-full bg-white" /> : null;
   const link = (entry: { id: ProjectTab; label: string }) => {
@@ -50,13 +54,16 @@ export function ProjectTreeView({ title, current, decisionCount, href, onNavigat
     return <Link key={entry.id} href={href(entry.id)} scroll={false} onClick={event => onNavigate(event, entry.id)} aria-current={on ? 'page' : undefined} className={cls(on, true)}>
       <Icon size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>{entry.label}</span>{entry.id !== 'decisions' && dot(on)}{entry.id === 'decisions' && (decisionCount === null || decisionCount > 0) && <span data-testid="decision-navigation-count" className={`ml-auto rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${dark ? 'bg-white/15' : 'bg-ink/[0.06]'}`} aria-label={decisionCount === null ? 'Nombre de décisions non confirmé' : undefined}>{decisionCount === null ? '—' : decisionCount}</span>}</Link>;
   };
-  const primary = PRIMARY_PROJECT_TABS.filter(entry => entry.id !== 'today');
+  const later = PROJECT_TABS.filter(entry => entry.id !== 'today' && entry.id !== current && folded?.includes(entry.id) && (!visible || visible.includes(entry.id)));
+  const now = (entry: { id: ProjectTab }) => entry.id !== 'today' && !later.some(item => item.id === entry.id);
   const synthesis = current === 'today';
   return <div role="group" aria-label="Ce chantier" className={`ml-3 border-l pl-2 ${dark ? 'border-white/15' : 'border-black/10'}`}>
     <Link href={href('today')} scroll={false} onClick={event => onNavigate(event, 'today')} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
       <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
-    <div className="space-y-1 pl-2">{primary.map(link)}</div>
-    <div className={`mt-1 space-y-1 border-t pl-2 pt-1 ${dark ? 'border-white/10' : 'border-black/5'}`}>{SECONDARY_PROJECT_TABS.map(link)}</div>
+    <div className="space-y-1 pl-2">{PRIMARY_PROJECT_TABS.filter(now).map(link)}</div>
+    <div className={`mt-1 space-y-1 border-t pl-2 pt-1 ${dark ? 'border-white/10' : 'border-black/5'}`}>{SECONDARY_PROJECT_TABS.filter(now).map(link)}
+      {showAll && later.map(link)}
+      {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className={cls(false, true) + ' w-full'}><ChevronDown size={19} strokeWidth={1.8} className={`shrink-0 transition ${showAll ? 'rotate-180' : ''}`} aria-hidden="true" /><span>{showAll ? 'Moins' : 'Plus'}</span></button>}</div>
   </div>;
 }
 
@@ -69,24 +76,20 @@ function MobileTabBar({ pathname, staff, client, onMore }: { pathname: string; s
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
   const closed = useClosedProjectTabs(id);
+  const folded = useFoldedProjectTabs(id);
   const unread = useUnreadTotal();
   const current = carnet ? 'proofs' : resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
   const items: Item[] = match
-    ? [
-      { key: 'today', label: 'Synthèse', href: `/app/projects/${id}?tab=${projectTabSlug('today')}`, icon: LayoutDashboard, on: current === 'today' },
-      { key: 'decisions', label: 'Décisions', href: `/app/projects/${id}?tab=${projectTabSlug('decisions')}`, icon: Inbox, on: current === 'decisions', badge: decisionCount === null ? null : decisionCount },
-      { key: 'works', label: 'Travaux', href: `/app/projects/${id}?tab=${projectTabSlug('works')}`, icon: Hammer, on: current === 'works' },
-      { key: 'planning', label: 'Planning', href: `/app/projects/${id}?tab=${projectTabSlug('planning')}`, icon: CalendarDays, on: current === 'planning' },
-    ]
+    ? mobileBarTabs([...closed, ...folded]).map(key => ({ key, label: key === 'today' ? 'Synthèse' : PROJECT_TABS.find(entry => entry.id === key)!.label, href: `/app/projects/${id}?tab=${projectTabSlug(key)}`, icon: projectTabIcons[key], on: current === key, badge: key === 'decisions' ? decisionCount : undefined }))
     : [
       { key: 'home', label: 'Accueil', href: '/app', icon: LayoutDashboard, on: pathname === '/app' },
       { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
     ];
   if (staff && !match) return null;
-  const more = match ? !['today', 'decisions', 'works', 'planning'].includes(current) : false;
-  return <MobileNavigation items={items.filter(item => !(closed as readonly string[]).includes(item.key))} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
+  const more = match ? !items.some(item => item.on) : false;
+  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
 }
 
 export function MobileNavigation({ items, more, unread, chantier, onMore, select }: {
@@ -279,8 +282,8 @@ export default function RoleNav() {
   const visibleLinks = links.filter(item => item.show);
   const groups = [...new Set(visibleLinks.map(item => item.group).filter((group): group is string => !!group))];
   const navigationLinks = (dark = false, desktop = false) => <>
-    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree dark={dark} pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
-    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree dark={dark} pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
+    {visibleLinks.filter(item => !item.group && !(desktop && (item.href === '/app/invitations' || item.href === '/app/messages'))).map(item => item.href === '/app/projects' ? <div key={item.href} className="space-y-1">{renderLink(item, dark)}<Suspense fallback={null}><ProjectTree dark={dark} unfolded={!desktop} pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense></div> : renderLink(item, dark))}
+    {!visibleLinks.some(item => item.href === '/app/projects') && <Suspense fallback={null}><ProjectTree dark={dark} unfolded={!desktop} pathname={pathname} onNavigate={() => setOpen(false)} /></Suspense>}
     {groups.map(group => <div key={group} role="group" aria-label={group} className="pt-3">
       <p aria-hidden="true" className={['px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em]', dark ? 'text-white/40' : 'text-black/35'].join(' ')}>{group}</p>
       <div className="space-y-1">{visibleLinks.filter(item => item.group === group).map(item => renderLink(item, dark))}</div>

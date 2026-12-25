@@ -35,6 +35,7 @@ et réserves
 | Suivi natif : Tableau, Gantt, options facultatives | [ux/410-tableau-natif.md](../ux/410-tableau-natif.md), spécification gelée [#408](https://github.com/Khaey/Dao/issues/408#issuecomment-6388003011) | #408, #409, #419 |
 | Dossier documentaire V2 (plans versionnés, lots, revue technique) | [document-dossier-v2.md](document-dossier-v2.md) | #456 |
 | Réception technique et réserves | Spécification dans [#425](https://github.com/Khaey/Dao/issues/425) ; résumé [decisions.md §9](../decisions.md#9-réception-technique-et-réserves-p11) | #425, #438 |
+| Réception des lots, garanties convenues, solde final et clôture | [lot-reception-v1.md](lot-reception-v1.md) | #911 |
 | Versements déclarés, rapprochement et solde par lot | [lot-payments-v1.md](lot-payments-v1.md) | #850 |
 | Assistant BTP (description libre → chantier) et contrat du référentiel | [assistant-btp.md](assistant-btp.md) | #543, #541 |
 | Base de prix BTP sourcés et estimation budgétaire justifiée (non contractuelle) | [btp-estimates.md](btp-estimates.md) | #551 |

@@ -100,7 +100,7 @@ test('Client : vue d’ensemble distingue statut DAO, travaux et accès privé',
   await login(page, e2eClient!);
   await createProjectWithMainLot(page, testInfo, 'stages', 'Travaux à préparer.');
   await openProjectTab(page, 'Aujourd’hui');
-  await expect(page.getByText('Dossier DAO', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Vérifier et envoyer mon dossier' })).toBeVisible();
   await expect(page.getByText('Avancement des travaux', { exact: true })).toBeVisible();
   const privateDetails = page.locator('details').filter({ hasText: 'Coordonnées privées / Accès chantier' });
   await expect(privateDetails).not.toHaveAttribute('open', '');

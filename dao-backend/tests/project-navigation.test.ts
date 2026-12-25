@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adjacentPrimaryTab, closedProjectTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS } from '../src/project-journey/navigation.js';
+import { adjacentPrimaryTab, closedProjectTabs, foldedProjectTabs, mobileBarTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS } from '../src/project-journey/navigation.js';
 
 test('#619 C1 : six entrées principales dans l’ordre validé, quatre entrées secondaires', () => {
   assert.deepEqual(PRIMARY_PROJECT_TABS.map(tab => tab.label), ['Aujourd’hui', 'Décisions', 'Travaux', 'Planning', 'Budget', 'Preuves']);
@@ -48,4 +48,17 @@ test('#915 : une entreprise sans lot attribué ne voit ni Planning ni Preuves, e
   assert.deepEqual(closedProjectTabs({ ...invited, isContractor: false }), []);
   assert.equal(adjacentPrimaryTab('works', 1, closedProjectTabs(invited)), 'budget');
   assert.equal(adjacentPrimaryTab('budget', 1, closedProjectTabs(invited)), null);
+});
+
+test('menu simple : quatre entrées au départ, les autres quand elles servent, jamais retirées', () => {
+  const at = (state: Partial<Parameters<typeof foldedProjectTabs>[0]>) => {
+    const folded = foldedProjectTabs({ started: false, pendingDecisions: false, submitted: false, ...state });
+    return PROJECT_TABS.map(tab => tab.id).filter(id => !folded.includes(id));
+  };
+  assert.deepEqual(at({}), ['today', 'works', 'team', 'documents']);
+  assert.deepEqual(at({ submitted: true, pendingDecisions: true }), ['today', 'decisions', 'works', 'team', 'documents', 'consultation']);
+  assert.equal(at({ started: true }).length, PROJECT_TABS.length);
+  assert.deepEqual(mobileBarTabs(foldedProjectTabs({ started: false, pendingDecisions: false, submitted: false })), ['today', 'works', 'documents', 'team']);
+  assert.deepEqual(mobileBarTabs([]), ['today', 'decisions', 'works', 'planning']);
+  assert.deepEqual(mobileBarTabs(['planning', 'proofs']), ['today', 'decisions', 'works', 'documents']);
 });

@@ -55,6 +55,21 @@ export function closedProjectTabs(viewer: { isClient: boolean; canPrepare: boole
   return viewer.isContractor && !viewer.isClient && !viewer.canPrepare && viewer.followupRefused ? TABS_CLOSED_WITHOUT_AWARD : NO_CLOSED_TABS;
 }
 
+/**
+ * Menu simple (Ahmed, 25/12/2026) : au départ, Synthèse, Travaux, Équipe et Documents. Les autres entrées
+ * apparaissent quand elles servent et restent toujours dans « Plus » : rien n'est retiré.
+ * `started` : travaux engagés, lot attribué, ou état non lisible (dans le doute, tout est montré).
+ */
+export function foldedProjectTabs(state: { started: boolean; pendingDecisions: boolean; submitted: boolean }): readonly ProjectTab[] {
+  if (state.started) return NO_CLOSED_TABS;
+  return [...(state.pendingDecisions ? [] : ['decisions' as const]), 'planning', 'budget', 'proofs', 'history', ...(state.submitted ? [] : ['consultation' as const])];
+}
+
+/** Barre du bas (mobile) : les quatre premières entrées utiles, « Plus » ouvre le menu complet. */
+export function mobileBarTabs(hidden: readonly ProjectTab[]): ProjectTab[] {
+  return (['today', 'decisions', 'works', 'planning', 'documents', 'team'] as const).filter(tab => !hidden.includes(tab)).slice(0, 4);
+}
+
 /** Entrée voisine pour le balayage tactile : uniquement parmi les entrées principales ouvertes. */
 export function adjacentPrimaryTab(current: ProjectTab, direction: 1 | -1, closed: readonly ProjectTab[] = NO_CLOSED_TABS): ProjectTab | null {
   const open = PRIMARY_PROJECT_TABS.filter(entry => entry.id === current || !closed.includes(entry.id));

@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, dateOffset, login, openProjectTab } from './support/flow';
+import { createDraftProject, dateOffset, expectMainLot, login, openProjectTab } from './support/flow';
 
 test('Projet autonome : création, édition, lot principal et soumission @fast', async ({ page, e2eClient }, testInfo) => {
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
@@ -72,7 +72,11 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   await projectLink.click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}$`));
 
-  await openProjectTab(page, 'Travaux');
+  // #915 : le premier lot est né avec le chantier, depuis ses informations. Le Client peut le retirer et recommencer.
+  const automaticLot = await expectMainLot(page, project.title, project.description);
+  await expect(automaticLot.getByRole('cell').first()).toContainText('150');
+  page.once('dialog', dialog => dialog.accept());
+  await automaticLot.getByRole('button', { name: 'Retirer le lot' }).click();
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter un lot' })).toHaveCount(0);
   await expect(page.getByLabel('Métier')).toHaveValue('');

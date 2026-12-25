@@ -4,15 +4,12 @@ import { save, state } from './state';
 
 type Row = Record<string, any>;
 type Source = { project_id: string; lots: Row[]; events: Row[] };
-const taken = new Map<string, string>(); // Photos prises pendant la visite : elles ne quittent jamais la page.
-export const storage = { from: () => ({ uploadToSignedUrl: async (path: string, _token: string, blob: Blob) => { taken.set(path, URL.createObjectURL(blob)); return { error: null }; } }) };
-
 export function photoJournal(source: Source, client: boolean, projectTitle: string, artisan: string, image: (documentId: string) => string | undefined, search: URLSearchParams): PhotoJournal {
   const lots = source.lots.filter(lot => client || lot.contractor_name === artisan || lot.can_write);
   const entries: JournalEntry[] = source.events.filter(event => event.evidence?.length && lots.some(lot => lot.award_item_id === event.award_item_id)).map(event => ({
     id: event.id, createdAt: event.created_at, awardItemId: event.award_item_id, note: event.note, place: event.place ?? null,
     percent: event.kind === 'progress' ? event.percent : null, previousPercent: event.previous ?? null, observations: state.answers[event.id] ?? [],
-    photos: event.evidence.map((proof: Row) => ({ documentId: proof.document_id, mime: 'image/webp', name: 'Photo', url: taken.get(proof.document_id) ?? image(proof.document_id) ?? '/simulateur/chantier.webp' })),
+    photos: event.evidence.map((proof: Row) => ({ documentId: proof.document_id, mime: 'image/webp', name: 'Photo', url: state.photos?.[proof.document_id] ?? image(proof.document_id) ?? '/simulateur/chantier.webp' })),
   }));
   const one = search.get('event_id');
   return { projectId: source.project_id, projectTitle, role: client ? 'client' : 'contractor', next: null, entries: one ? entries.filter(entry => entry.id === one) : entries,

@@ -53,13 +53,17 @@ test("Client A : chantier en six entrées, menu latéral et Aujourd'hui", async 
   for (const label of ENTRIES) {
     let entry;
     if (desktop) {
+      const more = group.getByRole("button", { name: "Plus", exact: true });
+      if (await more.isVisible()) await more.click();
       entry = label === "Aujourd’hui" ? group.getByTestId("project-synthesis-link") : group.getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) });
     } else {
       const bar = page.getByTestId("mobile-tab-bar");
       if (["Aujourd’hui", "Décisions", "Travaux", "Planning"].includes(label)) {
         // La pastille de décisions précède le libellé dans le nom accessible.
         entry = bar.getByRole("link", { name: new RegExp(label === "Aujourd’hui" ? "Synthèse" : label) });
-      } else {
+      }
+      // Menu simple : une entrée encore sans utilité est rangée sous « Plus ».
+      if (!entry || !(await entry.isVisible())) {
         await bar.getByRole("button", { name: /^Plus/ }).click();
         entry = page.getByRole("dialog", { name: "Menu de navigation" }).getByRole("group", { name: "Ce chantier" }).getByRole("link", { name: new RegExp(`^${label}( \\d+)?$`) });
       }
