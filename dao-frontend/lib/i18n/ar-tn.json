@@ -6582,5 +6582,18 @@
  "Vérifiez le texte et les options, puis réessayez.": "ثبّت في الكتيبة والاختيارات وعاود.",
  "Vous ne pouvez pas proposer de choix sur ce chantier.": "ما تنجّمش تقترح اختيار في هالمرمّة.",
  "Un matériau à choisir": "فمّا سلعة باش تختارها",
- "Choix du matériau : réponse du Client": "اختيار السلعة: جواب الكليون"
+ "Choix du matériau : réponse du Client": "اختيار السلعة: جواب الكليون",
+ "Je suis sur le chantier : utiliser ma position": "أنا في المرمّة: استعمل بلاصتي",
+ "Recherche de votre position…": "قاعدين نلوّجو على بلاصتك…",
+ "Votre position reste sur votre appareil.": "بلاصتك تبقى كان في جهازك.",
+ "Ville ou quartier": "المدينة ولا الحومة",
+ "Ex. Sahloul": "مثال: سهلول",
+ "Lieux proposés": "البلايص المقترحة",
+ "Aucun lieu trouvé. Choisissez dans les listes.": "ما لقينا حتّى بلاصة. اختار من القوايم.",
+ "Lieu choisi : {}.": "البلاصة اللي اخترتها: {0}.",
+ "Position trouvée : {}. Vérifiez, puis continuez.": "لقينا بلاصتك: {0}. ثبّت، ومن بعد كمّل.",
+ "Ce lieu n’est pas dans nos listes. Tapez le nom de la ville.": "البلاصة هاذي موش في القوايم متاعنا. اكتب إسم المدينة.",
+ "La localisation est bloquée sur cet appareil. Tapez le nom de la ville.": "تحديد البلاصة مسكّر في الجهاز هاذا. اكتب إسم المدينة.",
+ "Position introuvable. Tapez le nom de la ville.": "ما لقيناش بلاصتك. اكتب إسم المدينة.",
+ "La recherche de lieu est indisponible. Choisissez dans les listes.": "التلويج على البلايص موش متوفّر. اختار من القوايم."
 }

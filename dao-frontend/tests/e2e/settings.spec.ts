@@ -65,6 +65,8 @@ test('Paramètres double rôle : compte commun après bascule', async ({ page, e
   if (await menu.isVisible()) await menu.click(); else if (await profile.isVisible()) await profile.click();
   await page.getByRole('button', { name: 'Artisan', exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/app$/);
+  // La bascule recharge /app après l'enregistrement : attendre l'accueil Artisan avant de naviguer, sinon elle annule le clic suivant.
+  await expect(page.getByRole('heading', { name: 'Mes chantiers clients' })).toBeVisible({ timeout: 20_000 });
   await openSettings(page);
   await page.getByRole('main').getByRole('link', { name: /Mon compte et coordonnées/ }).click();
   await expect(page.locator('#identity')).toContainText(e2eDualRole!.email);

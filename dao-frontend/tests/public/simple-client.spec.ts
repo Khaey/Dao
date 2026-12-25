@@ -156,3 +156,42 @@ test('envoi du dossier sans date : « dès que possible », sans blocage', async
   await expect(page.getByRole('button', { name: 'Envoyer mon dossier' })).toBeEnabled();
   await shot(page, '8-envoi', false);
 });
+
+async function openLocation(page: Page) {
+  await signIn(page, { lots: false, dates: false });
+  await page.route('**/rest/v1/delegations**', route => route.fulfill({ json: [{ id: 'd1', name_fr: 'Sousse Médina', name_ar: 'سوسة المدينة', code: 'INS-3153', governorate_id: 'g1' }] }));
+  await page.route('**/rest/v1/localities**', route => route.fulfill({ json: [{ id: 'l1', name_fr: 'Sahloul', name_ar: 'سهلول', delegation_id: 'd1' }] }));
+  await fillFirstStep(page);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+}
+
+test('localisation : la position de l’appareil remplit les listes sans quitter l’appareil', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 35.8256, longitude: 10.608 });
+  const sent: string[] = [];
+  page.on('request', request => sent.push(request.url() + (request.postData() ?? '')));
+  await openLocation(page);
+  await page.getByRole('button', { name: /utiliser ma position/ }).click();
+  await expect(page.getByText('Position trouvée : Sousse Médina, Sousse. Vérifiez, puis continuez.')).toBeVisible();
+  await expect(page.getByLabel('Gouvernorat')).toHaveValue('g1');
+  await expect(page.getByLabel('Délégation')).toHaveValue('d1');
+  expect(sent.filter(entry => entry.includes('35.82') || entry.includes('10.608'))).toEqual([]);
+  await shot(page, '12-position', false);
+});
+
+test('localisation : position refusée, le nom du quartier suffit', async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_done, failed) => failed?.({ code: 1, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); });
+  await openLocation(page);
+  await page.getByRole('button', { name: /utiliser ma position/ }).click();
+  await expect(page.getByText(/La localisation est bloquée/)).toBeVisible();
+  const search = page.getByRole('combobox', { name: 'Ville ou quartier' });
+  await expect(search).toBeFocused();
+  await search.fill('sahl');
+  await expect(page.getByRole('option', { name: 'Sahloul, Sousse Médina, Sousse' })).toBeVisible();
+  await shot(page, '13-recherche', false);
+  await search.press('Enter');
+  await expect(page.getByLabel('Localité')).toHaveValue('l1');
+  await expect(page.getByLabel('Délégation')).toHaveValue('d1');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeVisible();
+});

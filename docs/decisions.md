@@ -55,6 +55,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 
 | Décision | État | Source |
 | --- | --- | --- |
+| **Aide à la localisation, facultative** (demande d'Ahmed, 25/12/2026, #915) : à la création d'un chantier, « utiliser ma position » (sur appui, avec l'accord de l'appareil) ou un nom de ville ou de quartier tapé en français ou en arabe remplit gouvernorat, délégation et localité. La position est comparée sur l'appareil aux contours `dao-frontend/public/geo/delegations-tn.json` et n'est jamais envoyée ni enregistrée ; aucun service extérieur. Contours : INS via OCHA/HDX `cod-ab-tun`, CC BY-IGO, version du 18/12/2026, simplifiés. La base DEV ne contient que 13 délégations : la liste complète est celle de dao.tn (`ops/prod/data/territories.sql`). | Livré avec #945 | #915 |
 | **Dates souhaitées facultatives** (proposé le 25/12/2026, #915) : un dossier s'envoie sans date ; l'écran affiche alors « Dès que possible » et les professionnels proposent leurs dates. Une fin antérieure au début reste refusée. Remplace l'obligation de renseigner début et fin avant l'envoi. | Livré avec `20261228100000_review_dates_optional_v1` | #915 |
 | `project` = chantier global ; `project_request` = **lot**, unité publiable, offrable et attribuable. Ne pas fusionner ces concepts. | Permanent | BUSINESS_RULES §1 |
 | Au moins **un lot réel** avant revue ; pas de lot implicite/virtuel « Projet complet ». | Livré | D-025, BUSINESS_RULES §12 |

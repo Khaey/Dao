@@ -13,6 +13,7 @@ import { ProjectProfileFields } from '../../../../components/project-profile/Pro
 import { ErrorPanel } from '../_components/ProjectUi';
 import { desiredDatesLabel } from '../../../../lib/desired-dates';
 import ClientTeamProjectForm from './_components/ClientTeamProjectForm';
+import { LocationAssist } from './_components/LocationAssist';
 import { controlClass, CreationHeader, describe, Field, FormAlert, formatDay, formatTnd, Panel, StepActions, Stepper, SummaryBlock } from './_components/CreationUi';
 
 type Territory = { id: string; name_fr: string; governorate_id?: string; delegation_id?: string };
@@ -186,6 +187,7 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
           </div>}
           {step === 2 && <>
             {territoryError && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">La liste des gouvernorats n’a pas pu être chargée. Rechargez la page pour réessayer.</p>}
+            <div className="mb-5"><LocationAssist onPick={place => { setForm(current => ({ ...current, governorate: place.governorateId, delegation: place.delegationId ?? '', locality: place.localityId ?? '' })); setFieldErrors(({ governorate: _, ...rest }) => rest); setError(''); }} /></div>
             <div className="grid gap-5 sm:grid-cols-3">
               <Field id="project-governorate" label="Gouvernorat" error={fieldErrors.governorate}><select {...describe('project-governorate', fieldErrors.governorate)} aria-label="Gouvernorat" required className={controlClass(fieldErrors.governorate)} value={form.governorate} onChange={event => update('governorate', event.target.value)}><option value="">Choisir…</option>{governorates.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select></Field>
               <Field id="project-delegation" label="Délégation" optional hint={!form.governorate ? 'Choisissez d’abord le gouvernorat.' : undefined}><select {...describe('project-delegation', undefined, !form.governorate ? 'x' : undefined)} aria-label="Délégation" className={controlClass()} disabled={!form.governorate} value={form.delegation} onChange={event => update('delegation', event.target.value)}><option value="">Choisir…</option>{delegations.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select></Field>
