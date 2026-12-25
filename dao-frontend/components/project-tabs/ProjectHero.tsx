@@ -9,10 +9,12 @@ type HeroBackProps = { href?: string; onClick?: () => void; label: string; /** G
 
 /** Flèche de retour du bandeau : un lien, ou un bouton quand le retour ne change pas de page. */
 export function HeroBack({ href, onClick, label, mobileOnly }: HeroBackProps) {
-  const look = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-field bg-white/15 text-white transition hover:bg-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${mobileOnly ? 'lg:hidden' : ''}`;
+  const look = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-field bg-white/15 text-white transition hover:bg-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white';
   const icon = <ArrowLeft aria-hidden="true" size={20} />;
-  return href ? <Link href={href} aria-label={label} title={label} data-print-hide className={look}>{icon}</Link>
+  const control = href ? <Link href={href} aria-label={label} title={label} data-print-hide className={look}>{icon}</Link>
     : <button type="button" onClick={onClick} aria-label={label} title={label} data-print-hide className={look}>{icon}</button>;
+  // Sur mobile, cette flèche tient lieu de fil d'Ariane.
+  return mobileOnly ? <nav aria-label="Fil d’Ariane" className="shrink-0 lg:hidden">{control}</nav> : control;
 }
 
 /** Bandeau compact de la maquette validée : photo par défaut du type de chantier, titre suivi d'un point orange, une phrase. */

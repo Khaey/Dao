@@ -49,5 +49,5 @@ test('sur mobile, le bandeau de l’équipe D.A.O. porte le retour', async ({ pa
   test.skip(info.project.name !== 'mobile', 'Le fil d’Ariane reste sur grand écran');
   await login(page, 'dao_admin');
   await sameTop(page, ['/app/dao/support', '/app/dao/publications', '/app/dao/publications/new'], 'staff', '/app/dao/tracking');
-  await expect(page.getByTestId('project-hero').getByRole('link', { name: 'Publications' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Publications', exact: true })).toBeVisible();
 });
