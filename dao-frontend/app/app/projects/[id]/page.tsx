@@ -27,7 +27,7 @@ import { nextStep } from '../../../../../dao-backend/src/project-journey/present
 import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-backend/src/project-journey/budget';
 import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
 import ProjectHero, { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
-import { adjacentPrimaryTab, closedProjectTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
+import { adjacentPrimaryTab, closedProjectTabs, foldedProjectTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
 import LotWorksPanel from '../../../../components/work-items/LotWorksPanel';
 import { Trade, RequestView, typeLabels, formatTnd, formatDate, moneyToMillimes, labelClass, lotLabels, iconButton, dangerIconButton, DecisionRow, BudgetRow } from '../../../../components/project-tabs/shared';
@@ -339,6 +339,17 @@ export default function ProjectDetail() {
   const messagingActions = isClient ? (messageableContractors.length === 1 ? <button type="button" className={secondaryAction} onClick={() => void openConversation(messageableContractors[0].id)}><MessageCircle size={16} aria-hidden="true" />Écrire à {messageableContractors[0].name}</button> : messageableContractors.length > 1 ? <button type="button" className={secondaryAction} onClick={() => selectTab('team')}><MessageCircle size={16} aria-hidden="true" />Contacter l’équipe ({messageableContractors.length})</button> : null) : (canContactClient ? <button type="button" className={secondaryAction} onClick={() => void openConversation(myContractorMember!.id)}><MessageCircle size={16} aria-hidden="true" />Contacter le client</button> : null);
   const messageTarget = (member: { id: string; user_id: string | null; participation_role: string }) => member.user_id === userId ? null : isClient ? (member.participation_role === 'contractor' && messageableContractors.some(row => row.id === member.id) ? member.id : null) : (canContactClient && member.participation_role === 'client' ? myContractorMember!.id : null);
   const dossierAction = <>{isClient && effectiveStatus === 'draft' && activeRequests.length > 0 && (datesReady ? <Link href={`/app/projects/${id}/review`} className={primaryAction}>Revoir le DAO<ArrowRight size={16} aria-hidden="true" /></Link> : <button type="button" className={primaryAction} onClick={() => { setActiveTab('today'); setProjectEdit(true); }}>Compléter les dates</button>)}{isClient && effectiveStatus === 'rejected' && <button type="button" className={primaryAction} onClick={() => void correctProject()}>Corriger le DAO</button>}</>;
+  const bigAction = cn(primaryAction, 'min-h-14 w-full shrink-0 px-6 text-base sm:w-auto');
+  const offersToCompare = isClient && commercialReady && activeRequests.some(request => commercial.offerLots?.includes(request.id) && !commercial.byLot[request.id]);
+  // Une seule action mise en avant : la prochaine étape du Client. Sans action de sa part, aucun bouton.
+  const nextStepAction = !isClient ? null
+    : effectiveStatus === 'rejected' ? <button type="button" className={bigAction} disabled={saving} onClick={() => void correctProject()}>Corriger mon dossier<ArrowRight size={18} aria-hidden="true" /></button>
+    : effectiveStatus === 'draft' && activeRequests.length === 0 ? <button type="button" className={bigAction} onClick={() => selectTab('works')}>Décrire les travaux<ArrowRight size={18} aria-hidden="true" /></button>
+    : effectiveStatus === 'draft' && !datesReady ? <button type="button" className={bigAction} onClick={() => { setActiveTab('today'); setProjectEdit(true); setTimeout(() => projectEditRef.current?.scrollIntoView({ behavior: 'smooth' }), 50); }}>Compléter les dates<ArrowRight size={18} aria-hidden="true" /></button>
+    : effectiveStatus === 'draft' ? <Link href={`/app/projects/${id}/review`} className={bigAction}>Vérifier et envoyer mon dossier<ArrowRight size={18} aria-hidden="true" /></Link>
+    : offersToCompare && commercial.publications[0] ? <Link href={`/app/publications/${commercial.publications[0].id}#offres`} className={bigAction}>Comparer les offres<ArrowRight size={18} aria-hidden="true" /></Link> : null;
+  const nextStepCard = <div className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p data-testid="journey-next-step" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{nextStepAction && effectiveStatus === 'draft' ? activeRequests.length === 0 ? 'Dites quels travaux vous voulez faire.' : !datesReady ? 'Indiquez quand vous souhaitez les travaux.' : 'Votre dossier est prêt : vérifiez-le, puis envoyez-le.' : nextStepShown}</p></div>{nextStepAction}</div>;
   const tile = 'relative min-w-0 overflow-hidden rounded-tile border border-t-4 border-deck-line border-t-vif bg-deck-card p-4 sm:p-5';
   const secondaryActive = isPrimaryProjectTab(activeTab) ? null : SECONDARY_PROJECT_TABS.find(tab => tab.id === activeTab) ?? null;
   const lotName = (request: RequestView, index: number) => request.title || `Lot ${index + 1}`;
@@ -357,8 +368,14 @@ export default function ProjectDetail() {
 
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
+  // Menu simple tant que rien n'est engagé ; le personnel D.A.O. garde toutes les entrées.
+  const folded = !isClient && !viewerIsContractor ? [] : foldedProjectTabs({
+    started: awarded || Boolean(synth.error) || project.project_stage !== 'not_started' || ['closed', 'archived'].includes(project.status),
+    pendingDecisions: trackedDecisions.status === 'error' || (trackedDecisions.view?.mineCount ?? 0) > 0 || decisionRows.some(row => row.kind !== 'Dossier'),
+    submitted: effectiveStatus !== 'draft',
+  });
   return <section className="space-y-6" aria-labelledby="project-title">
-    <DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} />
+    <DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} folded={folded} />
     {activeTab === 'today'
       ? awarded && synth.data
         ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
@@ -372,8 +389,9 @@ export default function ProjectDetail() {
       : <><ProjectHero slim back={['decisions', 'works', 'planning', 'budget', 'proofs'].includes(activeTab) ? undefined : { href: '/app/projects', label: 'Mes chantiers', mobileOnly: true }} photo={defaultProjectPhoto(project.project_type)} title={PROJECT_HERO[activeTab].title ?? projectTitle} row={activeTab === 'works' && awarded} aside={activeTab === 'works' && awarded ? <Link href={`/app/native-execution/${id}?section=perimetre`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white underline-offset-2 hover:underline min-[701px]:rounded-lg min-[701px]:bg-vif min-[701px]:px-4 min-[701px]:py-2.5 min-[701px]:text-sm min-[701px]:font-bold min-[701px]:hover:bg-[#d95f18] min-[701px]:hover:no-underline lg:whitespace-nowrap"><Pencil size={14} aria-hidden="true" />Proposer une modification de périmètre</Link> : undefined}>{PROJECT_HERO[activeTab].subtitle}</ProjectHero><h1 id="project-title" className="sr-only">{projectTitle}</h1></>}
     {activeTab === 'today' && !awarded && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
-      <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
+      <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}</div>
     </div>}
+    {activeTab === 'today' && !awarded && synth.ready && nextStepCard}
     {(activeTab !== 'today' || awarded) && !project.client_id && <div className="flex flex-wrap items-center gap-2"><Pill tone="clay">Client à confirmer</Pill></div>}
     {error && <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
@@ -406,7 +424,7 @@ export default function ProjectDetail() {
       <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
       <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}{dossierAction}</div>
     </div>}
-      {awarded && <div className="mt-5 border-t border-black/[0.06] pt-5"><TodayTab ctx={ctx} /></div>}
+      {awarded && <div className="mt-5 border-t border-black/[0.06] pt-5"><TodayTab ctx={ctx} withNextStep /></div>}
       <div className="mt-5 border-t border-black/[0.06] pt-5">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Préparation et publication</p>
         <div className="mt-3"><DossierSteps status={effectiveStatus} /></div>

@@ -53,7 +53,7 @@ test('Revue DAO : soumission, rejet, correction, resoumission et approbation', a
   await expect(correctionLabel).toHaveCount(1);
   await expect(correctionLabel).toBeVisible();
   await expect(page.getByText('À corriger : précisez le périmètre du lot.')).toBeVisible();
-  await page.getByRole('button', { name: 'Corriger le DAO' }).click();
+  await page.getByRole('button', { name: 'Corriger mon dossier' }).click();
   const readinessHeading = page.getByRole('heading', { name: 'Votre dossier est-il prêt ?', exact: true });
   const reviewLink = readinessHeading.locator('xpath=../../..').getByRole('link', { name: 'Revoir le DAO', exact: true });
   await expect(reviewLink).toHaveCount(1);

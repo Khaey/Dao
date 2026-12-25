@@ -2,6 +2,7 @@ import { backofficeCases } from './backoffice-cases.mjs';
 import { professionalCases } from './professional-cases.mjs';
 import { awardLifecycleCases } from './award-lifecycle-cases.mjs';
 import { projectAssistantCases, projectAssistantRealReferentialCases } from './project-assistant-cases.mjs';
+import { projectWithLotsCases } from './project-with-lots-cases.mjs';
 import { legacyAiCases } from './legacy-ai-cases.mjs';
 import { btpAdminCases } from './btp-admin-cases.mjs';
 import { btpEstimateCases } from './btp-estimate-cases.mjs';
@@ -515,6 +516,7 @@ await awardLifecycleCases(db,test);
 await backofficeCases(db,test);
 await professionalCases(db,test);
 await projectAssistantCases(db,test,{U,gov,as});
+await projectWithLotsCases(db,test,{U,gov,as});
 await projectAssistantRealReferentialCases(db,test,{as});
 await test('#599 villa, bathroom and leak against published V2 seed', async () => {
  const { buildGuidedCatalog } = await import('../dist/src/btp-reference/guided-selection.js');

@@ -48,6 +48,15 @@ test('legacy marketplace creation preserves the existing RPC contract',async()=>
   assert.equal(call.name,'create_project_draft');assert.equal(call.input.p_governorate_id,'territory');
   await assert.rejects(projects.create({project_origin:'internal'}),e=>(e as any).code==='BAD_REQUEST');
 });
+test('project creation with lots uses the single atomic command and never forwards an owner',async()=> {
+  let call:any;
+  const projects=new ProjectService({rpc:async(name:string,input:any)=>{call={name,input};return {data:{id:'p'},error:null};}});
+  await projects.create({creation_id:'p',title:'Salle de bain',governorate_id:'g',trade_id:'t',client_id:'other',lots:[]});
+  assert.equal(call.name,'create_project_with_lots_v1');assert.equal(call.input.p_project_id,'p');
+  assert.deepEqual(call.input.p_lots,[]);assert.equal(call.input.p_project.trade_id,'t');assert.equal('client_id' in call.input.p_project,false);
+  await projects.create({creation_id:'p',title:'T',governorate_id:'g',lots:[{trade_id:'t',budget_millimes:'5000'}]});
+  assert.deepEqual(call.input.p_lots,[{trade_id:'t',title:'',scope:'',budget_millimes:5000}]);
+});
 test('document sharing cannot become public or bypass the controlled RPC',async()=> {
   let calls=0;
   const documents=new DocumentService({rpc:async()=>{calls++;return {data:null,error:null};}},{});

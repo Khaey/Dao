@@ -1,6 +1,6 @@
 import { test, expect } from './support/fixtures';
 import { addLocalRole } from './support/collaboration';
-import { createDraftProject, createMainLot, login, openReview } from './support/flow';
+import { createDraftProject, login, openReview } from './support/flow';
 
 test('Tableau client : nom canonique, compteurs et prochaine action distinguent les deux revues', async ({ page, browser, e2eUxClient, e2eReviewer }, testInfo) => {
   test.skip(!e2eUxClient || !e2eReviewer, 'E2E Supabase credentials are not available');
@@ -23,7 +23,6 @@ test('Tableau client : nom canonique, compteurs et prochaine action distinguent 
   }
 
   const project = await createDraftProject(page, testInfo, 'dashboard-ux');
-  await createMainLot(page, project.title, 'Lot principal pour la recette des états du tableau.');
   await page.goto(`/app/projects/${project.projectId}/review`);
   await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
   await expect(page.getByText('En attente de validation D.A.O.', { exact: true })).toBeVisible();
