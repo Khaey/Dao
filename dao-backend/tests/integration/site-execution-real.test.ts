@@ -720,6 +720,16 @@ test('site execution: real JWT, awarded-lot isolation, evidence and immutable hi
     }),
   ]);
   assert.equal([raceProgress, raceCancel].filter(result => !result.error).length >= 1, true);
+  // #915 : les deux commandes verrouillent le chantier et le lot en ordre inverse. PostgreSQL peut donc interrompre
+  // l'annulation (40P01) sans rien modifier : le lot reste attribué et l'annulation doit aboutir une fois rejouée.
+  // Toute autre erreur est un échec ; les refus qui suivent restent exigés dans tous les cas.
+  if (raceCancel.error) {
+    assert.equal(raceCancel.error.code, '40P01', raceCancel.error.message);
+    const replayedCancel = await owner.db.rpc('cancel_award_item_atomic', {
+      p_idempotency_key: randomUUID(), p_award_item_id: awardItem.data!.id, p_reason: 'mutual_agreement', p_comment: null,
+    });
+    assert.ifError(replayedCancel.error);
+  }
   await denied(contractor.db, 'record_site_progress_v2', { ...progressArgs, p_idempotency_key: randomUUID(), p_percent: 55 });
   await denied(contractor.db, 'site_execution_snapshot', snapshotArgs);
   const retainedQuality = await owner.db.rpc('native_technical_reserves_v1', {
