@@ -59,11 +59,11 @@ function ReportControl({ reviewId }: { reviewId: string }) {
     className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-black/45 transition hover:text-red-700"><Flag aria-hidden="true" size={13} />Signaler cet avis</button>;
   return <div className="flex flex-wrap items-center gap-2">
     <select aria-label="Motif du signalement" value={reason} onChange={(event) => setReason(event.target.value)}
-      className="min-h-11 rounded-xl border border-black/10 bg-white px-3 text-sm text-ink outline-none focus:border-teal focus:ring-4 focus:ring-teal/10">
+      className="min-h-11 rounded-field border border-deck-line bg-transparent px-3 text-sm text-ink outline-none focus:border-teal focus:ring-4 focus:ring-teal/10">
       <option value="">Motif…</option>
       {Object.entries(reportReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select>
-    <button type="button" disabled={state === 'sending'} onClick={() => void send()} className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white hover:bg-tealdark disabled:opacity-60">{state === 'sending' ? 'Envoi…' : 'Signaler'}</button>
+    <button type="button" disabled={state === 'sending'} onClick={() => void send()} className="min-h-11 rounded-field bg-vif px-4 text-sm font-bold text-white hover:bg-teal disabled:opacity-60">{state === 'sending' ? 'Envoi…' : 'Signaler'}</button>
     <button type="button" onClick={() => { setOpen(false); setMessage(''); }} className="min-h-11 px-2 text-sm font-semibold text-black/55">Annuler</button>
     {message && <p role="alert" className="w-full text-xs text-red-700">{message}</p>}
   </div>;
@@ -135,7 +135,7 @@ export default function ProfessionalReviews({ contractorId, professionalName, ca
         {items.map((review) => <ReviewItem key={review.id} review={review} professionalName={professionalName} canReport={canReport} />)}
       </ul>
       {more && <button type="button" onClick={() => void loadMore()} disabled={loading}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink transition hover:border-teal hover:text-teal disabled:opacity-60">
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-field border border-deck-line bg-transparent px-4 text-sm font-semibold text-ink transition hover:border-teal hover:text-teal disabled:opacity-60">
         {loading ? 'Chargement…' : 'Voir plus d’avis'}
       </button>}
     </Card>}

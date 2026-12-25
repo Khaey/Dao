@@ -12,7 +12,7 @@ const outside = new RegExp([
   'components/(backoffice|referential|prices)/', 'components/(Oce|LegalPage|ProfessionalDossierReview|StaffInvite)',
   'components/settings/(Admin|Manager)', 'components/simulator/SimulatorRatesAdmin', 'components/reviews/ModerationQueue',
   'components/support/SupportQueue', 'components/contracts/SignatureReadiness', 'NativeExecutionTablePrototype', 'mock-data',
-  'lib/(backoffice|integrations|legal|work-contract|referential|i18n/)', 'demo-runtime/', 'app/demo/chantier',
+  'lib/(backoffice|integrations|legal|referential|i18n/)', 'demo-runtime/', 'app/demo/chantier',
 ].join('|'));
 
 const files = [];
@@ -24,8 +24,10 @@ function collect(dir) {
   }
 }
 for (const dir of ['app', 'components', 'lib']) collect(path.join(root, dir));
-// Textes fabriqués côté serveur et affichés tels quels.
-for (const file of ['simulator/engine', 'project-journey/engineering-followup', 'project-journey/budget', 'btp-reference/guided-selection', 'btp-takeoff-ui/presentation']) files.push(path.join(root, '../dao-backend/src', `${file}.ts`));
+// Modules partagés du serveur importés par ces écrans : libellés d'état, titres, messages.
+const shared = new Set(['simulator/engine']);
+for (const file of [...files]) for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(/dao-backend\/src\/([\w/-]+)/g)) if (!/^server\//.test(name)) shared.add(name);
+for (const name of shared) { const file = path.join(root, '../dao-backend/src', `${name}.ts`); if (fs.existsSync(file)) files.push(file); }
 
 const found = new Map();
 const letters = text => /[A-Za-zÀ-ÿ]{2}/.test(text.replace(/\{\}/g, ''));
@@ -33,7 +35,7 @@ function add(text, file) {
   const key = text.replace(/\s+/g, ' ').trim();
   if (letters(key) && !found.has(key)) found.set(key, path.relative(root, file));
 }
-const technical = /\b(flex|grid|block|hidden|absolute|relative|rounded|border|bg-|text-|px-|py-|p-|m[tblrxy]?-|gap-|w-|h-|min-|max-|space-|font-|hover:|sm:|md:|lg:)|[a-z]_[a-z]|^[a-z-]+$|^[\w$.]+[(=]|^(https?:|\/|#|\.)|[{}<>]=|^[MmLHVC][\d., -]|^[A-Za-z]+$(?<![A-ZÀ-Ý][a-zà-ÿ]+)/;
+const technical = /\b(flex|grid|block|hidden|absolute|relative|rounded|border|bg-|text-|px-|py-|p-|m[tblrxy]?-|gap-|w-|h-|min-|max-|space-|font-|hover:|sm:|md:|lg:)|[a-z]_[a-z]|^[a-z-]+$|^[\w$.]+[(=](?!s\))|^(https?:|\/(?! )|#|\.)|[{}<>]=|^[MmLHVC][\d., -]|^[A-Za-z]+$(?<![A-ZÀ-Ý][a-zà-ÿ]+)/;
 const sentence = text => /[A-Za-zÀ-ÿ]/.test(text) && !technical.test(text.trim());
 
 for (const file of files) {

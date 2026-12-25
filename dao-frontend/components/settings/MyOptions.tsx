@@ -16,7 +16,7 @@ export default function MyOptions({ settings }: { settings: EffectiveSettings | 
       {rows.map(([key, entry]) => <div key={key} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 text-sm">
         <dt className="min-w-0 text-ink">{settingLabel(key)}</dt>
         <dd className={entry.state === 'unavailable' ? 'font-semibold text-black/50' : 'font-semibold text-teal'}>
-          {definitionOf(key)?.family === 'value' ? formatSettingValue(key, entry.value) : entry.state === 'unavailable' ? 'Non disponible' : 'Disponible'}
+          {definitionOf(key)?.family === 'value' ? formatSettingValue(key, entry.value) : entry.state === 'unavailable' ? 'Non disponible' : key === 'moderation.badge_pieces' ? formatSettingValue(key, entry.value) : 'Disponible'}
         </dd>
       </div>)}
     </dl>

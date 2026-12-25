@@ -25,6 +25,10 @@ export async function adminPatch(table: string, query: string, body: Record<stri
   const response = await fetch(`${url}/rest/v1/${table}?${query}`, { method: 'PATCH', headers: { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error(`Collaboration fixture update failed (${response.status})`);
 }
+// #395 : pièces exigées avant « Vérifié par D.A.O. », déjà approuvées (le dépôt réel est couvert par professional-real).
+export async function approveBadgePieces(contractorId: string) {
+  await adminInsert('contractor_files', ['identity', 'registration'].map(purpose => ({ contractor_id: contractorId, purpose, original_name: `${purpose}.pdf`, object_path: `professional/${contractorId}/${randomUUID()}.pdf`, mime_type: 'application/pdf', size_bytes: 100, status: 'approved', content_sha256: 'e'.repeat(64) })));
+}
 export async function addLocalRole(userId: string, role: 'client' | 'contractor' | 'dao_reviewer' | 'dao_admin') {
   const { url, secret } = localConfig();
   const response = await fetch(`${url}/rest/v1/user_roles`, { method: 'POST', headers: { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, role }) });

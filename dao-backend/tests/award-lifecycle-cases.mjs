@@ -21,7 +21,19 @@ export async function awardLifecycleCases(db, check) {
     async function offer(role){const v=await rpc(role,'create_bid_draft',[pub.id]),items=[];for(const lot of lots)items.push(await rpc(role,'upsert_bid_item',[pub.id,v.id,lot.pr,1001,2,'original',null]));return {version:v.id,items};}
     return {project:p.id,pub:pub.id,lots,a:await offer('pro'),b:await offer('competitor')};
   }
-  const f=await fixture();await rpc('pro','submit_bid_version',[f.a.version]);await rpc('competitor','submit_bid_version',[f.b.version]);let award;
+  // Le badge est facultatif : un professionnel en attente répond ; refusé ou suspendu, il est bloqué.
+  const badge=(role,status)=>db.query('update public.contractor_profiles set verification_status=$2 where user_id=$1',[actors[role].id,status]);
+  await db.query("select set_config('request.jwt.claim.sub','',false)");
+  await badge('pro','pending');
+  const f=await fixture();await rpc('pro','submit_bid_version',[f.a.version]);
+  const proId=(await db.query('select id from public.contractor_profiles where user_id=$1',[actors.pro.id])).rows[0].id;
+  assert.equal((await rpc('client','publication_verified_contractors',[f.pub])).includes(proId),false);
+  await badge('pro','verified');
+  assert.equal((await rpc('client','publication_verified_contractors',[f.pub])).includes(proId),true);
+  assert.deepEqual(await rpc('competitor','publication_verified_contractors',[f.pub]),[]);
+  for(const status of ['rejected','suspended']){await badge('pro',status);await denied('pro','create_bid_draft',[f.pub],'42501');}
+  await badge('pro','verified');
+await rpc('competitor','submit_bid_version',[f.b.version]);let award;
   await check('P2.1 closes only the awarded lot; not_selected is per-line and commercial content remains immutable',async()=>{
     award=await rpc('client','award_bid_item_atomic',[randomUUID(),f.a.items[0].id]);
     assert.equal((await db.query('select status from public.bid_item_results where bid_item_id=$1 order by id desc limit 1',[f.b.items[0].id])).rows[0].status,'not_selected');

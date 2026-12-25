@@ -66,8 +66,12 @@ test('work contract API (#900): a failed trial is released, a finished one is on
   const failing = harness({ send: async () => { throw new Error('DROPBOX_TEST_REQUEST_FAILED'); } });
   assert.equal((await failing.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).status, 502);
   assert.equal(failing.calls.at(-1)![1].p_event, 'esign_cancelled');
-  const refused = harness({ send: async () => { throw new DropboxSignRefusal(402, 'payment_required'); } });
-  assert.match((await (await refused.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any).error, /refusé l’essai \(402 · payment_required\)/);
+  const refused = harness({ send: async () => { throw new DropboxSignRefusal(400, 'bad_request'); } });
+  assert.match((await (await refused.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any).error, /refusé l’essai \(400 · bad_request\)/);
+  const plan = harness({ send: async () => { throw new DropboxSignRefusal(403, 'forbidden : In test mode, you can only send emails to your own email address.'); } });
+  const limited = await (await plan.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any;
+  assert.equal(limited.code, 'ESIGN_PLAN'); assert.match(limited.error, /abonnement actuel de D\.A\.O\./); assert.doesNotMatch(limited.error, /forbidden/);
+  assert.equal(plan.calls.at(-1)![1].p_event, 'esign_cancelled');
   const pending = harness(); const waiting = await (await pending.post({ action: 'esign_refresh', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any;
   assert.equal(waiting.data.esignSigned, 1); assert.equal(pending.calls.some(c => c[1].p_event), false);
   const done = harness({ complete: true }); await done.post({ action: 'esign_refresh', idempotencyKey: key, contractId: C, viewAwardId: A });
