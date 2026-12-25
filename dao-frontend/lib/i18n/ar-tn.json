@@ -5222,6 +5222,8 @@
  "Demande refusée : vérifiez le texte, le motif ou le document.": "الطلب ترفض: ثبّت النصّ، السبب ولا الوثيقة.",
  "Le service de signature ne répond pas. Réessayez dans un instant.": "خدمة التصحيح ما تجاوبش. عاود جرّب بعد شويّة.",
  "Le nom ou l’adresse e-mail d’une des parties ne permet pas la signature en ligne. Signez sur papier.": "الاسم ولا الإيميل متاع طرف ما يخلّيش التصحيح على الموقع. صحّح على الورق.",
+ "Dropbox Sign a refusé l’essai ({}). Rien n’a changé ; la signature sur papier reste possible.": "Dropbox Sign رفض التجريبي ({0}). ما تبدّل شي؛ وتنجّم تصحّح على الورق.",
+ "Dropbox Sign a répondu de façon inattendue. Un e-mail d’essai a pu partir : ignorez-le, il n’a aucune valeur.": "Dropbox Sign جاوب بطريقة موش متوقّعة. ينجّم يكون تبعث إيميل تجريبي: انساه، ما عندو حتّى قيمة.",
  "L’essai n’a pas pu être envoyé. Rien n’a changé ; la signature sur papier reste possible.": "التجريبي ما نجّمش يتبعث. ما تبدّل شي؛ وتنجّم تصحّح على الورق.",
  "Aucun contrat n’est préparé.": "ما فمّا حتّى عقد حاضر.",
  "Fichier refusé : PDF, JPG, PNG ou WebP, 20 Mo au maximum.": "الملفّ ترفض: PDF، JPG، PNG ولا WebP، 20 ميغا بالكثير.",
