@@ -42,6 +42,7 @@ function harness(options: { send?: () => Promise<any>; complete?: boolean } = {}
       contractor: { userId: U2, name: 'Bâti Sahel', email: 'artisan@example.invalid' }, client: { userId: U1, name: 'Leïla', email: 'client@example.invalid' } } });
     return Promise.resolve({ error: null, data: name === 'work_contract_esign_record_v1' ? null : { awardId: A, contract: document } }); };
   const handler = createWorkContractsHandler({ db: { rpc: rpc('user') }, service: () => ({ rpc: rpc('service') }), resolveActor: async header => header === 'Bearer ok' ? { id: U1 } : null,
+    signUpload: async path => `jeton:${path}`,
     transport: () => ({ sendTestRequest: async input => { sent.push(input); return options.send ? options.send() : { signatureRequestId: 'a'.repeat(40), testMode: true as const }; },
       readTestStatus: async id => ({ signatureRequestId: id, isComplete: Boolean(options.complete), signedCount: options.complete ? 2 : 1, testMode: true as const, kind: 'test_only' as const }),
       cancelTestRequest: async id => { cancelled.push(id); } }) });
@@ -69,6 +70,14 @@ test('work contract API (#900): a failed trial is released, a finished one is on
   assert.equal(done.calls[1][1].p_event, 'esign_completed');
   const stop = harness(); assert.equal((await stop.post({ action: 'esign_cancel', idempotencyKey: key, contractId: C })).status, 200);
   assert.deepEqual(stop.cancelled, ['a'.repeat(40)]);
+});
+
+test('work contract API (#900): the signed copy is authorized by the contract, then gets one upload link', async () => {
+  const h = harness(); const file = { action: 'upload', contractId: C, name: 'contrat.pdf', mime: 'application/pdf', size: 1000 };
+  assert.equal((await h.post(file)).status, 200);
+  assert.deepEqual(h.calls, [['user:work_contract_document_v1', { p_contract_id: C, p_original_name: 'contrat.pdf', p_mime_type: 'application/pdf', p_size_bytes: 1000 }]]);
+  for (const bad of [{ ...file, contractId: 'x' }, { ...file, size: '1000' }, { ...file, path: 'project/x' }, { ...file, name: null }]) assert.equal((await h.post(bad)).status, 400);
+  assert.equal(h.calls.length, 1);
 });
 
 test('work contract API (#900): PDF only for a party, Arabic clauses explained instead of printed as question marks', async () => {

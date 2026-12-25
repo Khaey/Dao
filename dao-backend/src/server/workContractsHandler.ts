@@ -8,6 +8,8 @@ import { workContractPdf, type WorkContractDocument } from '../services/WorkCont
 type RpcDb = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: any; error: any }> };
 export type WorkContractsPorts = {
   db: RpcDb; service: () => RpcDb; resolveActor: (authorization: string | null) => Promise<{ id: string } | null>;
+  /** Lien d'envoi vers le stockage privé ; appelé seulement pour un chemin rendu par la base. */
+  signUpload: (path: string) => Promise<string>;
   transport: (apiKey: string) => Pick<DropboxSignTestTransport, 'sendTestRequest' | 'readTestStatus' | 'cancelTestRequest'>;
 };
 
@@ -56,7 +58,7 @@ export function normalizeWorkContractCommand(body: unknown): { action: WorkContr
   return { action: action as WorkContractAction, input: out, key: idempotencyKey };
 }
 
-export function createWorkContractsHandler({ db, service, resolveActor, transport }: WorkContractsPorts) {
+export function createWorkContractsHandler({ db, service, resolveActor, signUpload, transport }: WorkContractsPorts) {
   const fail = (status: number, code: string, error: string) => Response.json({ error, code }, { status, headers });
   const refused = (error: any) => { const m = workContractError(error); return fail(m.status, m.code, m.message); };
   const snapshot = async (awardId: string | null, extra: Record<string, unknown> = {}) => {
@@ -119,6 +121,16 @@ export function createWorkContractsHandler({ db, service, resolveActor, transpor
       if (raw.length > 32_000) return fail(413, 'PAYLOAD_TOO_LARGE', 'Commande trop volumineuse.');
       let body: any;
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
+      // L'Artisan titulaire n'est pas toujours membre du chantier : la base autorise le document d'après son contrat.
+      if (body?.action === 'upload') {
+        const { contractId, name, mime, size } = body;
+        if (Object.keys(body).length !== 5 || typeof contractId !== 'string' || !UUID.test(contractId) || typeof name !== 'string' || typeof mime !== 'string' || !Number.isSafeInteger(size))
+          return fail(400, 'BAD_REQUEST', 'Fichier refusé.');
+        const { data, error } = await db.rpc('work_contract_document_v1', { p_contract_id: contractId.toLowerCase(), p_original_name: name, p_mime_type: mime, p_size_bytes: size });
+        if (error?.code === '22023') return fail(400, 'FILE', 'Fichier refusé : PDF, JPG, PNG ou WebP, 20 Mo au maximum.');
+        if (error) return refused(error);
+        return Response.json({ data: { ...data, token: await signUpload(data.path) } }, { headers });
+      }
       // Les actions en ligne nomment aussi l'attribution affichée, pour rendre l'écran à jour.
       const { viewAwardId, ...rest } = body && typeof body === 'object' && !Array.isArray(body) ? body : {} as any;
       const command = normalizeWorkContractCommand(rest);

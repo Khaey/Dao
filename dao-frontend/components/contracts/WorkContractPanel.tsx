@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Download, FileSignature, Laptop, Printer, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
-import { projectApi } from '../../lib/collaboration';
 import { contractEvent, contractState, downloadContractPdf, roleName, WORK_CONTRACTS_API, type WorkContract, type WorkContractContent, type WorkContractSnapshot } from '../../lib/work-contract';
 import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedProjectFile } from '../documents/dossier-model';
 import { day, field, label, Primary, ReasonForm } from '../payments/parts';
@@ -102,9 +101,9 @@ function Signing({ data, contract, busy, run, guard }: { data: WorkContractSnaps
   async function deposit(file: File) {
     let documentId = '';
     const ok = await guard(async () => {
-      const prepared = await projectApi<{ document: { id: string }; path: string; token: string }>('/api/documents/project', { project_id: data.projectId, original_name: file.name, mime_type: projectFileMime(file), size_bytes: file.size, share_scope: 'owner_only' });
+      const prepared = await workItemsApi<{ documentId: string; path: string; token: string }>(WORK_CONTRACTS_API, { action: 'upload', contractId: contract.id, name: file.name, mime: projectFileMime(file), size: file.size });
       await uploadSignedProjectFile(prepared.path, prepared.token, file);
-      documentId = prepared.document.id;
+      documentId = prepared.documentId;
     });
     if (ok) await run({ action: 'deposit', contractId: contract.id, documentId }, `Document déposé. ${roleName[other]} doit maintenant le confirmer.`);
   }
