@@ -41,7 +41,7 @@ export async function btpSimulatorCases(db, test, { as }) {
     eq(pub.sources.length, 1);
     // #836 : dix repères maison et rénovation calculés par D.A.O., aucun montant repris d'un guide commercial.
     eq(pub.guides.length, 10);
-    eq(pub.guides.every(g => g.source.code === 'estimation-dao' && g.source.uri === null && g.min > 0 && g.max > g.min), true);
+    eq(pub.guides.every(g => g.source.code === 'estimation-dao' && g.source.kind === 'dao_rule' && g.source.uri === 'https://dao.tn/simulateur' && g.min > 0 && g.max > g.min), true);
     eq(JSON.stringify(pub).includes('medina') || JSON.stringify(pub).includes('protunisie') || JSON.stringify(pub).includes('limmobilier'), false);
     rate = list.rates.find(r => r.code === 'cost.construction.house.confort');
     eq(rate.min, 1200000);

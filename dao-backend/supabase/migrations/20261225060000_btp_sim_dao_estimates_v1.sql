@@ -61,7 +61,7 @@ CREATE OR REPLACE FUNCTION public.btp_sim_catalog_v1()
 AS $function$
 declare v_snapshot jsonb; v_lots jsonb; v_rates jsonb; v_sources jsonb; v_priced jsonb; v_guides jsonb;
   v_estimate constant jsonb:=jsonb_build_object('code','estimation-dao','title','Estimation indicative D.A.O., à ajuster par un professionnel',
-    'publisher','D.A.O.','kind','dao_rule','uri',null,'publishedOn','2026-12-25','accessedOn','2026-12-25');
+    'publisher','D.A.O.','kind','dao_rule','uri','https://dao.tn/simulateur','publishedOn','2026-12-25','accessedOn','2026-12-25');
 begin
   v_snapshot:=public.btp_catalog_snapshot(null,'TN');
   if v_snapshot->'catalogVersion' is null then
@@ -79,6 +79,7 @@ begin
     from public.btp_sim_sources s where exists(select 1 from public.btp_sim_rates r join public.btp_sim_rate_revisions v on v.rate_id=r.id and v.revision=r.verified_revision
       where r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other')) and v.source_id=s.id);
   -- Repères maison et rénovation : estimations D.A.O. calculées (#836), jamais reprises d'un guide commercial.
+  -- L'adresse du simulateur sert de lien : une version antérieure du site ignore un repère sans lien.
   -- Seuls les libellés et unités viennent du barème ; ses anciens montants cités ne sont plus publiés.
   select coalesce(jsonb_agg(jsonb_build_object(
     'code',r.code,'scope',r.scope,'projectKind',r.project_kind,'variant',r.variant,
