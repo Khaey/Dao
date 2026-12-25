@@ -68,5 +68,5 @@ test('Supabase PROD : confirmation d’e-mail, retours limités à dao.tn et cin
   assert.equal(s.mailer_autoconfirm, false);
   assert.equal(s.external_anonymous_users_enabled, false);
   assert.equal(s.uri_allow_list, 'https://dao.tn/**');
-  for (const name of ['invite', 'recovery', 'confirmation', 'email_change', 'magic_link']) assert.ok(s[`mailer_templates_${name}_content`].includes('{{ .ConfirmationURL }}'), name);
+  for (const name of ['invite', 'recovery', 'confirmation', 'email_change', 'magic_link']) assert.ok(s[`mailer_templates_${name}_content`].includes('{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}'), name);
 });

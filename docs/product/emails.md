@@ -41,7 +41,7 @@ Les modèles sont versionnés dans `dao-backend/supabase/templates/`. Ils sont g
 | `email_change` | Confirmez votre nouvelle adresse e-mail D.A.O | Non (aucun écran) |
 | `magic_link` | Votre lien de connexion D.A.O | Non (aucun écran) |
 
-Variables officielles Supabase : `{{ .ConfirmationURL }}`, `{{ .Email }}`, `{{ .NewEmail }}`. Chaque modèle contient un seul lien, `{{ .ConfirmationURL }}`, qui conserve les redirections déjà configurées.
+Variables officielles Supabase : `{{ .SiteURL }}`, `{{ .TokenHash }}`, `{{ .RedirectTo }}`, `{{ .Email }}`, `{{ .NewEmail }}`. Chaque modèle contient un seul lien, `{{ .SiteURL }}/auth/confirm?…` : il porte le même domaine que l'expéditeur (un lien vers `supabase.co` favorise le classement en indésirable), puis `/auth/confirm` renvoie vers la vérification Supabase, inchangée, avec les mêmes redirections. **Mettre l'application en ligne avant d'appliquer ces modèles à un projet hébergé.**
 
 **Stack locale et CI** : les modèles sont branchés dans `config.toml` (`[auth.email.template.*]`). Les E2E réels lisent la boîte locale ; ils couvrent l'invitation staff et le mot de passe oublié.
 

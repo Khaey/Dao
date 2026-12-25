@@ -88,7 +88,7 @@ test('Mon espace affiche le profil, permet de se déconnecter et de récupérer 
   const links = Array.from(message.HTML.matchAll(/href="([^"]+)"/g), match => match[1].replaceAll('&amp;', '&'));
   const recoveryLinks = links.filter(link => {
     const url = new URL(link);
-    return url.origin === 'http://127.0.0.1:54321' && url.pathname === '/auth/v1/verify' && url.searchParams.get('type') === 'recovery';
+    return url.origin === 'http://127.0.0.1:3000' && url.pathname === '/auth/confirm' && url.searchParams.get('type') === 'recovery';
   });
   expect(recoveryLinks).toHaveLength(1);
   await page.goto(recoveryLinks[0]);
