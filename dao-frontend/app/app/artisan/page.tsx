@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { ArrowRight, CalendarClock, Hammer, MapPin, Ruler, Search, ShieldAlert, X } from 'lucide-react';
 import { Badge, Card } from '../../../components/ui';
+import { canRespond } from '../../../lib/professionals';
 import { ErrorPanel } from '../projects/_components/ProjectUi';
 
 type Publication = {
@@ -140,16 +141,17 @@ export default function ArtisanDashboard() {
   }), [rows, query, tradeFilter, governorateFilter, typeFilter]);
 
   const filtersActive = Boolean(query || tradeFilter || governorateFilter || typeFilter);
-  const verified = professional?.verification_status === 'verified';
+  // Le badge est facultatif : seul un profil suspendu ou à corriger empêche de répondre.
+  const responds = canRespond(professional?.verification_status);
   if (loading) return <section aria-busy="true" className="space-y-6"><span className="sr-only">Chargement de votre espace artisan…</span><div className="h-20 w-2/3 animate-pulse rounded-2xl bg-black/5" /><div className="h-24 animate-pulse rounded-2xl bg-black/5" /><div className="grid gap-4 lg:grid-cols-2">{[0, 1, 2, 3].map(item => <div key={item} className="h-52 animate-pulse rounded-2xl bg-black/5" />)}</div></section>;
   if (allowed === false) return <Card><h1 className="text-xl font-semibold">Espace réservé aux artisans</h1><p className="mt-2 text-sm text-black/60">Votre compte ne dispose pas du rôle Artisan / Entreprise.</p></Card>;
   return <section className="space-y-4">
     <ProjectHero slim photo="/simulateur/construire.webp" title="DAO disponibles" titleId="dao-title" as="h1" aside={<Link href="/app/artisan/offers" className={heroAction}>Mes offres<ArrowRight aria-hidden="true" size={15} /></Link>}>{rows.length} DAO accessible{rows.length > 1 ? 's' : ''} aux offres, dans vos spécialités ou sur invitation.</ProjectHero>
     {/* #356 owner decision: no profile card on « DAO disponibles ». Only a compact notice when a restriction
-        actually applies (unverified, suspended or incomplete profile), with the way to fix it. */}
-    {!verified && <div role="note" className={`flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center ${professional?.verification_status === 'suspended' ? 'border-red-200 bg-red-50 text-red-800' : 'border-clay/25 bg-clay/[0.05] text-black/70'}`}>
+        actually applies (suspended profile or requested corrections), with the way to fix it. */}
+    {!responds && <div role="note" className={`flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center ${professional?.verification_status === 'suspended' ? 'border-red-200 bg-red-50 text-red-800' : 'border-clay/25 bg-clay/[0.05] text-black/70'}`}>
       <ShieldAlert aria-hidden="true" size={18} className="shrink-0 text-clay" />
-      <p className="min-w-0 flex-1"><strong className="text-ink">Mon profil professionnel</strong> · <Badge tone={professional?.verification_status === 'suspended' ? 'red' : 'clay'}>{verificationLabel[professional?.verification_status ?? ''] ?? 'Statut indisponible'}</Badge> <span className="block sm:inline">{professional?.verification_status === 'suspended' ? 'Votre profil est suspendu : vous pouvez consulter les DAO, mais pas soumettre d’offre. Contactez D.A.O. depuis l’assistance.' : 'Vous pouvez consulter les DAO publics, mais la soumission d’offres sera possible après vérification par D.A.O.'}</span></p>
+      <p className="min-w-0 flex-1"><strong className="text-ink">Mon profil professionnel</strong> · <Badge tone={professional?.verification_status === 'suspended' ? 'red' : 'clay'}>{verificationLabel[professional?.verification_status ?? ''] ?? 'Statut indisponible'}</Badge> <span className="block sm:inline">{professional?.verification_status === 'suspended' ? 'Votre profil est suspendu : vous pouvez consulter les DAO, mais pas soumettre d’offre. Contactez D.A.O. depuis l’assistance.' : 'Corrigez votre profil pour pouvoir envoyer des offres. Vous pouvez déjà consulter les DAO publics.'}</span></p>
       <Link href="/app/profile#professional-profile" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-teal px-4 text-sm font-semibold text-white transition hover:bg-tealdark">Voir mon profil</Link>
     </div>}
     {error ? <ErrorPanel title="Les DAO disponibles n’ont pas pu être chargés" message={error} onRetry={() => void load()} /> : <div className="space-y-3">
@@ -164,7 +166,7 @@ export default function ArtisanDashboard() {
     {!error && (filtered.length === 0 ? <Card className="flex flex-col items-center gap-2 border-dashed py-12 text-center"><Search aria-hidden="true" size={24} className="text-black/25" /><h2 className="font-semibold text-ink">Aucun DAO accessible</h2><p className="max-w-sm text-sm text-black/55">Aucun DAO encore ouvert aux offres ne correspond à vos accès et aux filtres. Les DAO fermés ou attribués n’apparaissent plus ici ; vos offres restent dans « Mes offres ».</p></Card>
     : <div className="grid gap-4 xl:grid-cols-2">{filtered.map((row) => { const open = row.status==='published' && row.acceptsOffers && (!row.submission_deadline || new Date(row.submission_deadline).getTime()>Date.now()); const deadline = open ? deadlineLabel(row.submission_deadline) : { label:'Fermé', tone:'bg-red-50 text-red-700' }; const bid = row.bidStatus ? offerStatus[row.bidStatus] ?? { label: row.bidStatus, tone: 'neutral' as const } : null;
       return <Link key={row.id} href={`/app/artisan/publications/${row.id}`} className="group block rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25"><Card className="flex h-full flex-col p-5 transition group-hover:-translate-y-0.5 group-hover:border-teal/25 group-hover:shadow-[0_12px_32px_rgba(23,32,42,0.08)] sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2"><Badge>{visibilityLabel[row.visibility]}</Badge><div className="flex flex-wrap gap-2"><Badge tone={bid?.tone ?? (open ? 'neutral' : 'red')}>{bid?.label ?? (!open ? 'Fermé' : verified ? 'À répondre' : 'Consultation uniquement')}</Badge>{bid && !open && <Badge tone="red">Fermé</Badge>}</div></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><Badge>{visibilityLabel[row.visibility]}</Badge><div className="flex flex-wrap gap-2"><Badge tone={bid?.tone ?? (open ? 'neutral' : 'red')}>{bid?.label ?? (!open ? 'Fermé' : responds ? 'À répondre' : 'Consultation uniquement')}</Badge>{bid && !open && <Badge tone="red">Fermé</Badge>}</div></div>
         <h2 className="mt-3 break-words text-lg font-bold tracking-tight text-ink group-hover:text-teal">{row.safe_title}</h2>
         {row.safe_description && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-black/60">{row.safe_description}</p>}
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-black/60"><span className="inline-flex items-center gap-1.5"><Hammer aria-hidden="true" size={14} />{projectTypeLabel[row.project_type] ?? 'Projet'}</span>{row.surface_m2 && <span className="inline-flex items-center gap-1.5"><Ruler aria-hidden="true" size={14} />{row.surface_m2} m²</span>}{row.governorateName && <span className="inline-flex items-center gap-1.5"><MapPin aria-hidden="true" size={14} />{row.governorateName}</span>}</div>
