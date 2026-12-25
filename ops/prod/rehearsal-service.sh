@@ -80,7 +80,7 @@ emails() { sudo env DAO_TARGET_FILE="$WORK/target.json" DAO_REHEARSAL_API=http:/
 refused 'ne connaît pas encore' emails http://127.0.0.1:3100 sbp_repetition
 node -e "require('http').createServer((q, s) => { s.writeHead(302, { location: '/auth/login' }); s.end(); }).listen(57398, '127.0.0.1')" & app=$!; sleep 1
 refused 'jeton refusé' emails http://127.0.0.1:57398 sbp_faux
-emails http://127.0.0.1:57398 sbp_repetition | grep -q EMAILS_CONFIGURED; kill $app
+emails http://127.0.0.1:57398 sbp_repetition > "$WORK/emails.txt"; grep -q EMAILS_CONFIGURED "$WORK/emails.txt"; kill $app
 pass
 
 step='ouverture refusée sans pages légales ni DNS'
