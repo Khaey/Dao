@@ -1,4 +1,4 @@
-// #587 — API JWT des modifications de périmètre d'un lot attribué (proposition, acceptation, refus, retrait).
+// #587 — API JWT des modifications des travaux d'un lot attribué (proposition, acceptation, refus, retrait).
 // Toute règle (parties au lot, une proposition en attente, versions append-only, référentiel publié) est appliquée
 // en base ; ce handler valide seulement la forme et traduit les erreurs. Une modification ne porte aucun montant ;
 // son incidence prix facultative (#619 C7) passe par les actions `price_*`, montants en millimes entiers, sans
@@ -14,7 +14,7 @@ type Action = typeof ACTIONS[number];
 type PriceAction = typeof PRICE_ACTIONS[number];
 const MILLIMES = /^[1-9][0-9]{0,14}$/;
 const EFFECTS = ['plus_value', 'moins_value'];
-const UNAVAILABLE = 'Modifications de périmètre temporairement indisponibles.';
+const UNAVAILABLE = 'Modifications des travaux temporairement indisponibles.';
 
 export function scopeChangeErrorMessage(error: any): { status: number; code: string; message: string } {
   const hint = String(error?.hint ?? '');
@@ -22,12 +22,12 @@ export function scopeChangeErrorMessage(error: any): { status: number; code: str
   if (hint === 'scope_price_pending') return { status: 409, code: 'PENDING', message: 'Une proposition de prix est déjà en attente sur cette modification.' };
   if (hint === 'scope_price_accepted') return { status: 409, code: 'CLOSED', message: 'Un prix a déjà été accepté pour cette modification.' };
   if (hint === 'scope_price_closed') return { status: 409, code: 'CLOSED', message: 'Cette proposition de prix a déjà été traitée.' };
-  if (hint === 'scope_price_scope_closed') return { status: 409, code: 'CLOSED', message: 'La modification de périmètre est refusée ou retirée : son prix ne peut plus évoluer.' };
+  if (hint === 'scope_price_scope_closed') return { status: 409, code: 'CLOSED', message: 'La modification des travaux est refusée ou retirée : son prix ne peut plus évoluer.' };
   if (hint === 'scope_change_other_party') return { status: 403, code: 'OTHER_PARTY', message: 'Votre proposition doit être validée par l’autre partie au lot.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Seuls le Client propriétaire et l’Artisan titulaire du lot peuvent agir sur son périmètre.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Lot attribué ou modification introuvable.' };
   if (error?.code === '40001') return { status: 409, code: 'CONFLICT', message: 'Le périmètre du lot a changé entre-temps. La liste a été rechargée.' };
-  if (hint === 'scope_change_pending') return { status: 409, code: 'PENDING', message: 'Une modification de périmètre est déjà en attente sur ce lot : elle doit être acceptée, refusée ou retirée d’abord.' };
+  if (hint === 'scope_change_pending') return { status: 409, code: 'PENDING', message: 'Une modification des travaux est déjà en attente sur ce lot : elle doit être acceptée, refusée ou retirée d’abord.' };
   if (hint === 'scope_change_closed') return { status: 409, code: 'CLOSED', message: 'Cette modification a déjà été traitée.' };
   if (['22023', '22P02', '23503', '23514'].includes(error?.code)) return { status: 400, code: 'BAD_REQUEST', message: 'Demande refusée : ouvrage, sous-lot ou motif invalide.' };
   return { status: 503, code: 'UNAVAILABLE', message: UNAVAILABLE };
@@ -114,7 +114,7 @@ export function createLotScopeChangesHandler(db: RpcDb, resolveActor: (authoriza
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
       const priceCommand = isObject(body) && String(body.action ?? '').startsWith('price_') ? normalizeScopePriceCommand(body) : null;
       const command = priceCommand ?? normalizeScopeChangeCommand(body);
-      if (!command) return fail(400, 'BAD_REQUEST', 'Modification de périmètre invalide.');
+      if (!command) return fail(400, 'BAD_REQUEST', 'Modification des travaux invalide.');
       const rpc = priceCommand ? 'lot_scope_change_price_command_v1' : 'lot_scope_change_command_v1';
       const { data, error } = await db.rpc(rpc, { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
       if (error) return rpcError(error);

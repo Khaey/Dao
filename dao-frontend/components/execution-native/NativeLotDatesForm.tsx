@@ -1,6 +1,7 @@
 'use client';
 
 import { timedFetch } from '../../lib/timed-fetch';
+import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
@@ -62,9 +63,7 @@ export default function NativeLotDatesForm({ projectId, lotId, onSaved }: { proj
     finally { setBusy(false); }
   }
 
-  return <div className="space-y-3 rounded-xl border border-black/10 bg-white p-4">
-    <div><h3 className="text-sm font-bold text-ink">Dates prévues du lot (facultatif)</h3>
-      <p className="mt-1 text-xs text-black/60">Plan de travail D.A.O., distinct des dates proposées au devis, des dates convenues dans les conditions et des dates observées au carnet.</p></div>
+  return <OptionSection title="Dates prévues du lot" used={Boolean(start || end)} help="Plan de travail D.A.O., distinct des dates proposées au devis, des dates convenues dans les conditions et des dates observées au carnet.">
     {phase === 'loading' && <p role="status" className="text-sm text-black/60">Chargement…</p>}
     {phase === 'forbidden' && <p role="status" className="text-sm text-black/60">Seuls le Client du chantier et le Gestionnaire habilité peuvent modifier ces dates.</p>}
     {phase === 'error' && <p role="alert" className="text-sm text-red-700">{message}</p>}
@@ -81,5 +80,5 @@ export default function NativeLotDatesForm({ projectId, lotId, onSaved }: { proj
         {(start || end) && <button type="button" className={button} disabled={busy} onClick={event => void save(event as unknown as FormEvent<HTMLFormElement>, true)}>Effacer les dates</button>}
       </div>
     </form>}
-  </div>;
+  </OptionSection>;
 }

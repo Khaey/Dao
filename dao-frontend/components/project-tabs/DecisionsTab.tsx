@@ -13,7 +13,7 @@ import SummaryTile, { summaryGrid } from './SummaryTile';
 // #619 C3 : lecture agrégée `project_decisions_v1` (lecture seule ; la décision reste prise dans l'écran source).
 type TrackedDecision = { kind: 'scope_change' | 'scope_price' | 'direct_offer' | 'takeoff' | 'situation' | 'reserve' | 'payment'; id: string; title: string; detail: string | null; since: string; mine: boolean; target: string; effect?: 'plus_value' | 'moins_value' | null; amountMillimes?: string | null };
 export type TrackedView = { projectId?: string; viewerRole?: 'client' | 'manager' | 'contractor'; total: number; mineCount: number; byKind: Record<string, { total: number; mine: number }>; truncated: boolean; items: TrackedDecision[] };
-const kindLabels: Record<TrackedDecision['kind'], string> = { scope_change: 'Périmètre', scope_price: 'Prix', direct_offer: 'Offres directes', takeoff: 'Métrés', situation: 'Situations', reserve: 'Réserves', payment: 'Versements' };
+const kindLabels: Record<TrackedDecision['kind'], string> = { scope_change: 'Travaux', scope_price: 'Prix', direct_offer: 'Offres directes', takeoff: 'Quantités', situation: 'Situations', reserve: 'Réserves', payment: 'Versements' };
 const targetSection: Record<string, string> = { offers: 'offers', scope: 'perimetre', takeoffs: 'metres', situations: 'planning', reserves: 'planning', payments: 'versements' };
 
 export type TrackedDecisionState = { status: 'loading' | 'ready' | 'error'; view: TrackedView | null; reload: () => void };
@@ -74,7 +74,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
   const decisionsPanel = <div className="space-y-3 lg:space-y-[14px]">
     {trackedDecisions.status === 'loading' && <p role="status" className="text-sm text-ink/65">Chargement des décisions du suivi…</p>}
     {trackedDecisions.status === 'error' && <Card className="p-5" data-testid="tracked-decisions-error"><p role="alert" className="text-sm text-ink">Les décisions du suivi sont indisponibles. Le nombre de décisions à traiter ne peut pas être confirmé.</p><button type="button" className={secondaryAction} onClick={trackedDecisions.reload}>Réessayer</button></Card>}
-    {trackedDecisions.status === 'ready' && tracked?.total === 0 && filter === 'all' && <p role="status" className="text-sm text-ink/65">Aucune décision de suivi (périmètre, métrés, conditions) en attente. Les actions du dossier restent listées plus bas.</p>}
+    {trackedDecisions.status === 'ready' && tracked?.total === 0 && filter === 'all' && <p role="status" className="text-sm text-ink/65">Aucune décision de suivi (travaux, quantités, conditions) en attente. Les actions du dossier restent listées plus bas.</p>}
     {trackedDecisions.status === 'ready' && <div className={summaryGrid} data-testid="decision-tiles">
       {tile(<ClipboardCheck size={20} />, String(mineCount), 'à traiter par vous')}
       {tile(<Hourglass size={20} />, String(waitingCount), 'en attente des autres')}
@@ -97,7 +97,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       {tracked?.truncated && <p className="mt-3 text-xs text-ink/60">Seule une partie des décisions est affichée. Les compteurs incluent toute la file.</p>}
     </section>}
     <div id="direct-offers"><DirectOffersPanel projectId={id} onChanged={trackedDecisions.reload} /></div>
-    {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications de périmètre, métrés d’exécution et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications de périmètre</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Métrés d’exécution</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link></div></Card>}
+    {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications des travaux, quantités réalisées et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications des travaux</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Quantités réalisées</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link></div></Card>}
   </div>;
   return (
     decisionsPanel

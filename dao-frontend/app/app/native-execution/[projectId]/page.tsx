@@ -20,7 +20,7 @@ import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 
 type Section = 'planning' | 'journal' | 'metres' | 'perimetre' | 'versements' | 'reception' | 'documents' | 'conditions';
 type ProjectDocument = { id: string; owner_id: string; original_name: string; status: string; share_scope: string };
-const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Métrés d’exécution', perimetre: 'Modifications de périmètre', versements: 'Versements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions' };
+const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Quantités réalisées', perimetre: 'Modifications des travaux', versements: 'Versements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions' };
 
 /**
  * « Suivi du chantier » (#387 phase 2): the single entry for following works. Every existing module stays, grouped in
@@ -64,9 +64,13 @@ export default function ProjectFollowUpPage() {
   }, [projectId]);
 
   // #577 (07/11/2026) : métrés d'exécution du Client propriétaire, du gestionnaire affecté et de l'Admin (la base décide).
-  // #587 : modifications de périmètre des lots attribués (Client, Artisan titulaire ; staff en lecture — la base décide).
+  // #587 : modifications des travaux des lots attribués (Client, Artisan titulaire ; staff en lecture — la base décide).
   const available: Section[] = ['planning', ...(journalLive ? ['journal' as const] : []), ...(viewer && (viewer.owner || viewer.staff) ? ['metres' as const] : []), ...(viewer ? ['perimetre' as const, 'versements' as const, 'reception' as const] : []), ...(viewer && !viewer.staff ? ['documents' as const, 'conditions' as const] : [])];
   const current = available.includes(section) ? section : 'planning';
+  // Quantités, modifications et conditions : options rangées sous « Plus » ; celle qui est ouverte reste affichée.
+  const [showAll, setShowAll] = useState(false);
+  const later = available.filter(item => ['metres', 'perimetre', 'conditions'].includes(item) && item !== current);
+  const shown = showAll ? available : available.filter(item => !later.includes(item));
   // Mobile : la pastille active reste visible dans la rangée défilante, sans déplacer la page.
   const showTab = useCallback((tab: HTMLButtonElement | null) => { const row = tab?.closest('nav'); if (tab && row) row.scrollLeft = tab.offsetLeft - row.offsetLeft - 16; }, []);
   const choose = (next: Section) => {
@@ -75,10 +79,11 @@ export default function ProjectFollowUpPage() {
   };
 
   return <section className="mx-auto w-full max-w-7xl space-y-4">
-    <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Lots attribués, dates, avancement, documents et conditions au même endroit.<span className="max-sm:hidden"> Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</span></ProjectHero>
+    <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Avancement, dates et documents de vos lots, au même endroit.</ProjectHero>
     {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="flex min-w-max gap-2">{available.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
-        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}</div>
+      <div className="flex min-w-max gap-2">{shown.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
+        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
+        {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="min-h-10 rounded-chip border border-deck-line bg-transparent px-3.5 text-sm font-semibold text-ink/70 hover:bg-sand">{showAll ? 'Moins' : 'Plus'}</button>}</div>
     </nav>}
     {current === 'planning' && <>
       <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />

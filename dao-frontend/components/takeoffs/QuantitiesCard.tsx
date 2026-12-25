@@ -29,9 +29,9 @@ export default function QuantitiesCard({ projectId, participant }: { projectId: 
   return <Card className="p-0" data-testid="quantities-card"><details className="group">
     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal [&::-webkit-details-marker]:hidden"><span>Plus d’options : quantités et estimation</span><ChevronDown size={16} aria-hidden="true" className="ml-auto shrink-0 text-ink/55 transition group-open:rotate-180" /></summary>
     <div className="px-5 pb-5">
-    <p className="text-sm text-ink/70">Saisissez les dimensions réelles, faites valider les métrés, puis consultez le budget prévisionnel justifié. Non contractuel ; incomplet tant qu’il manque des données.</p>
+    <p className="text-sm text-ink/70">Saisissez les dimensions réelles, faites valider les quantités, puis consultez le budget prévisionnel justifié. Non contractuel ; incomplet tant qu’il manque des données.</p>
     <div className="mt-4 flex flex-col gap-2">
-      <Link href={`/app/projects/${projectId}/metres`} className={cn(secondaryAction, 'w-full')}><Ruler size={15} aria-hidden="true" />Saisir les métrés</Link>
+      <Link href={`/app/projects/${projectId}/metres`} className={cn(secondaryAction, 'w-full')}><Ruler size={15} aria-hidden="true" />Saisir les quantités</Link>
       <Link href={`/app/projects/${projectId}/estimate`} className={cn(secondaryAction, 'w-full')}><Calculator size={15} aria-hidden="true" />Ouvrir le budget prévisionnel</Link>
     </div></div>
   </details></Card>;

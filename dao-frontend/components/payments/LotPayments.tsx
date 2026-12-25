@@ -155,7 +155,7 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
     {lot.viewerRole !== 'observer' && <nav aria-label="Pièces du lot" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-deck-line pt-3 text-sm font-semibold">
       <Link href={`/app/awards/${lot.awardId}/conditions`} className="inline-flex min-h-10 items-center text-teal hover:underline">Conditions et échéances</Link>
       <Link href={`/app/awards/${lot.awardId}/contrat`} className="inline-flex min-h-10 items-center text-teal hover:underline">Contrat (facultatif)</Link>
-      <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications de périmètre</Link>
+      <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications des travaux</Link>
       <Link href={`/app/native-execution/${projectId}?section=documents`} className="inline-flex min-h-10 items-center text-teal hover:underline">Documents</Link>
     </nav>}
 

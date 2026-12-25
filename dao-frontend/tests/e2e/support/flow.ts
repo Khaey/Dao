@@ -53,6 +53,7 @@ export async function createDraftProject(
   if (options.address) await page.getByLabel('Quartier ou adresse précise').fill(options.address);
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Budget indicatif (TND)').fill('150000');
+  await page.getByRole('radio', { name: /À des dates précises/ }).check();
   await page.getByLabel('Début souhaité').fill(startDate);
   await page.getByLabel('Fin souhaitée').fill(endDate);
   if (options.validateEndBeforeStart) {

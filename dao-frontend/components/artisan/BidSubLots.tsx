@@ -65,7 +65,7 @@ export function SubLotsEditor({ lotTitle, items, onChange, editable, officialOpt
                   )}
                 </div>
                 <label className={`${label} md:col-span-8`}>Périmètre
-                  <textarea className={`${area} min-h-16`} disabled={!editable} maxLength={4000} value={item.scope} onChange={(e) => update(item.key, { scope: e.target.value })} placeholder="Travaux couverts, hors périmètre, hypothèses…" />
+                  <textarea className={`${area} min-h-16`} disabled={!editable} maxLength={4000} value={item.scope} onChange={(e) => update(item.key, { scope: e.target.value })} placeholder="Travaux compris, non compris, hypothèses…" />
                 </label>
                 <label className={`${label} md:col-span-4`}>Correspond au sous-lot officiel
                   <select className={area} disabled={!editable || officialOptions.length === 0} value={item.officialId} onChange={(e) => update(item.key, { officialId: e.target.value })}>

@@ -17,7 +17,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'artisan-awarded', 'Carrelage de la salle d’eau.', lotTitle);
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');

@@ -8,7 +8,7 @@ dette ni montant exigible. Complète [le suivi des échéances](precontract-inst
 | Notion | Source | Effet sur le versé |
 | --- | --- | --- |
 | Devis attribué | `award_items.agreed_millimes` | aucun |
-| Avenant accepté | modification de périmètre **et** prix acceptés (#587, #619 C7) | aucun ; change l'engagement révisé |
+| Avenant accepté | modification des travaux **et** prix acceptés (#587, #619 C7) | aucun ; change l'engagement révisé |
 | Échéance autorisée | `precontract_installment_events` | aucun : une autorisation n'est pas un versement |
 | Travaux constatés | situations validées (P12) × prix unitaires du devis | aucun : valeur indicative |
 | Versement déclaré ou contesté | `lot_payments` | aucun : affiché à part |

@@ -177,7 +177,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         </div></div> },
     { id: 'unit', header: 'Unité', width: '5rem', hideBelow: 'sm', sortValue: r => r.unitCode, cell: r => sym(r.unitCode) },
     { id: 'sub', header: 'Sous-lot', hideBelow: 'md', sortValue: r => subTitle(r), cell: r => subTitle(r) },
-    { id: 'takeoffs', header: 'Métrés', align: 'right', width: '6rem', hideBelow: 'md', sortValue: r => r.takeoffs, cell: r => r.takeoffs ? `${r.takeoffs}${r.validatedTakeoffs ? ` · ${r.validatedTakeoffs} validé(s)` : ''}` : '—' },
+    { id: 'takeoffs', header: 'Quantités', align: 'right', width: '6rem', hideBelow: 'md', sortValue: r => r.takeoffs, cell: r => r.takeoffs ? `${r.takeoffs}${r.validatedTakeoffs ? ` · ${r.validatedTakeoffs} validé(s)` : ''}` : '—' },
   ];
   const current = rows.find(r => r.id === open) ?? null;
   const pickerLot = picker ? lotById.get(picker) : undefined;
@@ -191,7 +191,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <SummaryTile icon={<span className="grid h-10 w-10 place-items-center rounded-full" style={{ background: `conic-gradient(#F26B1D ${globalPercent ?? 0}%, #e6ded3 0)` }}><span className="h-[26px] w-[26px] rounded-full bg-deck-card" /></span>} value={globalPercent === null ? '—' : `${globalPercent} %`} label="avancement pondéré par les montants" mobileLabel="avancement" />
       </div>}
     {!embedded && <div role="tablist" aria-label="Vue" className="flex gap-2">
-      {([['ouvrages', 'Ouvrages'], ['metres', 'Métrés et budget']] as const).map(([id, label]) =>
+      {([['ouvrages', 'Ouvrages'], ['metres', 'Quantités et budget']] as const).map(([id, label]) =>
         <button key={id} role="tab" type="button" aria-selected={view === id} onClick={() => setView(id)}
           className={cn('min-h-10 rounded-control px-4 text-sm font-semibold', view === id ? 'bg-ink text-white' : 'border border-black/10 bg-white text-ink hover:bg-sand')}>{label}</button>)}
     </div>}
@@ -237,13 +237,13 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         : <div><ToolButton onClick={() => setNeed(true)}><Plus size={15} aria-hidden="true" />Ajouter par le besoin</ToolButton></div>)}
       {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
         onAdd={async (items, message) => { if (await run({ action: 'add_many', requestId: pickerLot.requestId, items }, () => message)) setPicker(null); }} />}
-      {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
+      {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification des travaux</Link>.</span></p>)}
       {notice && <p ref={noticeRef} role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       <DataTable label="Ouvrages du chantier" rows={rows} columns={columns} rowKey={r => r.id} loading={state === 'loading'} selectedKey={open}
         groupBy={r => ({ key: r.requestId, label: <span className="font-semibold text-ink">{lotById.get(r.requestId)?.title ?? 'Lot'} <span className="font-normal text-ink/60">· {lotById.get(r.requestId)?.itemCount ?? 0} ouvrage(s)</span></span> })}
         onRowActivate={r => setOpen(r.id)} rowActionLabel={r => `Ouvrir ${r.label}`}
-        empty={<p className="p-6 text-sm text-ink/70">{summary?.totals.items ? 'Aucun ouvrage ne correspond à ces filtres.' : 'Aucun ouvrage pour l’instant. Choisissez un lot, puis ajoutez des ouvrages depuis le référentiel D.A.O. ; les dimensions se renseignent ensuite dans « Métrés et budget ».'}</p>} />
+        empty={<p className="p-6 text-sm text-ink/70">{summary?.totals.items ? 'Aucun ouvrage ne correspond à ces filtres.' : 'Aucun ouvrage pour l’instant. Choisissez un lot, puis ajoutez des ouvrages depuis le référentiel D.A.O. ; les dimensions se renseignent ensuite dans « Quantités et budget ».'}</p>} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink/70" aria-live="polite">
         <span>{rows.length} affiché(s) sur {total}</span>
         {cursor && <ToolButton onClick={() => void load(true)}>Afficher les {PAGE} suivants</ToolButton>}
@@ -271,7 +271,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
           <div role="table" aria-label="Ouvrages du chantier" className="mt-4 overflow-hidden rounded-field border border-deck-line bg-transparent">
             <div role="row" className="hidden grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] items-center gap-2.5 border-b border-deck-line px-2.5 py-[11px] text-[12.5px] text-[#5E584F] min-[701px]:grid"><span><input type="checkbox" aria-label="Tout sélectionner" className="h-4 w-4 accent-teal" checked={shownRows.length > 0 && shownRows.filter(r => editableLot(r.requestId)).every(r => selected.has(r.id)) && shownRows.some(r => editableLot(r.requestId))} onChange={e => setSelected(e.target.checked ? new Set(shownRows.filter(r => editableLot(r.requestId)).map(r => r.id)) : new Set())} /></span><span role="columnheader">Ouvrage</span><span role="columnheader">Emplacement</span><span role="columnheader" className="text-right">Quantité</span><span role="columnheader" className="text-right">Prix unit.</span><span role="columnheader" className="text-right">Total (TND)</span><span role="columnheader">Avancement</span><span role="columnheader">Statut</span><span /></div>
             {state === 'loading' && <p className="py-6 text-center text-sm text-ink/60">Chargement des ouvrages…</p>}
-            {state !== 'loading' && groups.length === 0 && <p className="py-6 text-center text-sm text-ink/70">{summary?.totals.items ? 'Aucun ouvrage ne correspond à ces filtres.' : 'Aucun ouvrage pour l’instant. Ajoutez des ouvrages depuis le référentiel D.A.O. ; les dimensions se renseignent ensuite dans « Métrés et budget ».'}</p>}
+            {state !== 'loading' && groups.length === 0 && <p className="py-6 text-center text-sm text-ink/70">{summary?.totals.items ? 'Aucun ouvrage ne correspond à ces filtres.' : 'Aucun ouvrage pour l’instant. Ajoutez des ouvrages depuis le référentiel D.A.O. ; les dimensions se renseignent ensuite dans « Quantités et budget ».'}</p>}
             {(flat ? [{ lot: lots[0], index: 0, rows: groups.flatMap(g => g.rows) }] : groups).map(g => { const isOpen = flat || expandAll || Boolean(debounced) || (openLot === null ? g.index === 0 : openLot === g.lot.requestId); const pct = lotProgress?.[g.lot.requestId]; const lotEditable = editableLot(g.lot.requestId);
               return <div key={g.lot.requestId} role="rowgroup">
                 {!flat && <div role="row" tabIndex={0} aria-expanded={isOpen} onClick={e => { if ((e.target as HTMLElement).tagName !== 'INPUT') { setExpandAll(false); setOpenLot(isOpen ? '' : g.lot.requestId); } }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpandAll(false); setOpenLot(isOpen ? '' : g.lot.requestId); } }}
@@ -304,7 +304,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         <p className="text-xs text-[#6f675d]">Montants sans TVA : D.A.O. ne fait pas de calcul fiscal. Les prix et totaux ne s’affichent que lorsqu’ils sont vérifiés, sinon « — ».</p>
         <section className="space-y-3 rounded-panel border border-deck-line bg-transparent p-3 min-[701px]:p-5" aria-label="Ajouter ou importer des ouvrages">
           <h3 className="text-base font-bold text-ink">Ajouter ou importer des ouvrages</h3>
-          <div className="flex flex-wrap items-center gap-2"><ToolButton onClick={() => setView('metres')}><Ruler size={15} aria-hidden="true" />Métrés et budget</ToolButton></div>
+          <div className="flex flex-wrap items-center gap-2"><ToolButton onClick={() => setView('metres')}><Ruler size={15} aria-hidden="true" />Quantités et budget</ToolButton></div>
       {summary?.canEdit && lots.some(l => !l.lockReason) && <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/70"><label className="max-w-full min-w-0 text-xs font-semibold text-ink/70">Ajouter dans
           <select className={cn(fieldClass, 'mt-1 w-full min-w-0 max-w-full sm:w-auto sm:min-w-[10rem]')} value="" onChange={e => e.target.value && setPicker(e.target.value)} aria-label="Ajouter des ouvrages dans un lot">
             <option value="">Choisir un lot…</option>{lots.filter(l => !l.lockReason).map(l => <option key={l.requestId} value={l.requestId}>{l.title}</option>)}</select></label></div>}
@@ -326,7 +326,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         : <div><ToolButton onClick={() => setNeed(true)}><Plus size={15} aria-hidden="true" />Ajouter par le besoin</ToolButton></div>)}
       {pickerLot && <WorkPicker lot={{ ...pickerLot, items: [] } as WorkItemLot} projectType={projectType} busy={busy} onClose={() => setPicker(null)}
         onAdd={async (items, message) => { if (await run({ action: 'add_many', requestId: pickerLot.requestId, items }, () => message)) setPicker(null); }} />}
-      {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification de périmètre</Link>.</span></p>)}
+      {lots.filter(l => l.lockReason).map(l => <p key={l.requestId} className="flex items-start gap-2 text-xs text-ink/70"><Lock size={13} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{l.title}</strong> : {LOCK_LABELS[l.lockReason!]} Un nouvel ouvrage passe par une <Link className="font-semibold text-teal underline" href={`/app/projects/${projectId}`}>modification des travaux</Link>.</span></p>)}
         </section>
       </>}
       {picked.length > 0 && embedded && <div role="region" aria-label="Actions sur la sélection" className="sticky bottom-20 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[18px] border-2 border-vif bg-ink px-3.5 py-2.5 text-white shadow-xl min-[701px]:bottom-4 min-[701px]:rounded-full min-[701px]:px-4">
@@ -340,7 +340,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
           <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-white/25 px-3 text-[13px] font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || !target} onClick={() => void move(picked)}><FolderInput size={14} aria-hidden="true" />Déplacer</button>
           <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-white/25 px-3 text-[13px] font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => void duplicate(picked)}><Copy size={14} aria-hidden="true" />Dupliquer</button>
           <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-white/25 px-3 text-[13px] font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy} onClick={() => void remove(picked)}><Trash2 size={14} aria-hidden="true" />Retirer</button>
-        </> : <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-9 items-center gap-2 text-[14px] font-semibold text-white hover:underline"><Pencil size={15} aria-hidden="true" />Proposer une modification de périmètre</Link>}
+        </> : <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-9 items-center gap-2 text-[14px] font-semibold text-white hover:underline"><Pencil size={15} aria-hidden="true" />Proposer une modification des travaux</Link>}
         <button type="button" aria-label="Désélectionner" title="Désélectionner" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/10" onClick={() => setSelected(new Set())}><X size={16} aria-hidden="true" /></button>
       </div>}
       {picked.length > 0 && !embedded && <div role="region" aria-label="Actions sur la sélection" className={cn('sticky bottom-3 z-30 flex max-w-full flex-wrap items-center gap-2 overflow-hidden rounded-panel border px-4 py-3 shadow-xl', 'border-black/10 bg-ink text-white')}>

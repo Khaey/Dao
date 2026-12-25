@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Building2, CalendarDays, Info, MapPin, PenLine, Plus, Search, Trash2, Users, Wallet, Wand2 } from 'lucide-react';
+import { ArrowRight, Building2, CalendarDays, Info, MapPin, Plus, Search, Trash2, Users, Wallet, Wand2, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
@@ -11,6 +11,7 @@ import { cn } from '../../../../lib/utils';
 import { projectScaleLabel, projectUsageLabel } from '../../../../../dao-backend/src/project-profile/contract';
 import { ProjectProfileFields } from '../../../../components/project-profile/ProjectProfile';
 import { ErrorPanel } from '../_components/ProjectUi';
+import { desiredDatesLabel } from '../../../../lib/desired-dates';
 import ClientTeamProjectForm from './_components/ClientTeamProjectForm';
 import { controlClass, CreationHeader, describe, Field, FormAlert, formatDay, formatTnd, Panel, StepActions, Stepper, SummaryBlock } from './_components/CreationUi';
 
@@ -20,6 +21,15 @@ type LotDraft = { key: number; tradeId: string; title: string; scope: string; bu
 type FieldErrors = Record<string, string>;
 const moneyToMillimes = (value: string) => value ? Math.round(Number(value) * 1000) : null;
 const types = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
+
+const choiceCard = 'group flex h-full items-center gap-4 rounded-panel border border-deck-line bg-deck-card p-4 text-left transition hover:border-vif focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal md:flex-col md:items-start md:p-6';
+function ChoiceContent({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+  return <>
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal/10 text-teal"><Icon size={20} aria-hidden="true" /></span>
+    <span className="min-w-0 flex-1"><span className="block text-lg font-bold leading-snug text-ink">{title}</span><span className="mt-1 block text-sm text-ink/70">{text}</span></span>
+    <ArrowRight size={18} aria-hidden="true" className="shrink-0 text-teal transition group-hover:translate-x-0.5 motion-reduce:transition-none" />
+  </>;
+}
 
 export default function NewProject() {
   const [ready, setReady] = useState(false);
@@ -50,33 +60,15 @@ export default function NewProject() {
   if (mode === 'marketplace') return <MarketplaceProjectForm onCancel={() => setMode('')} />;
   if (mode === 'existing') return <ClientTeamProjectForm onCancel={() => setMode('')} />;
   const choices = [
-    { id: 'marketplace' as const, icon: Search, title: 'Je cherche des professionnels', text: 'Préparer un DAO pour recevoir des offres.', steps: ['Décrivez le chantier et sa localisation', 'Choisissez le métier recherché', 'D.A.O. relit le dossier avant publication'] },
-    { id: 'existing' as const, icon: Users, title: 'J’ai déjà mes artisans / entreprises', text: 'Inviter mon équipe et suivre mes travaux.', steps: ['Décrivez le chantier et son avancement', 'Un lot principal par artisan', 'Chaque artisan reçoit son lien d’invitation'] },
+    { id: 'marketplace' as const, icon: Search, title: 'Je cherche des professionnels', text: 'Décrivez vos travaux et recevez des offres.' },
+    { id: 'existing' as const, icon: Users, title: 'J’ai déjà mes artisans / entreprises', text: 'Invitez-les et suivez vos travaux ensemble.' },
   ];
   return <section className="mx-auto max-w-4xl space-y-4">
-    <CreationHeader backHref="/app/projects" title="Nouveau chantier" description="Comment souhaitez-vous démarrer ? Vous pourrez compléter le chantier à tout moment après sa création." />
-    <div className={cn('grid gap-4', assistantEnabled && 'md:grid-cols-2')}>
-      {assistantEnabled && <Link href="/app/projects/new/assistant" data-testid="entry-assistant" className="group flex flex-col gap-3 rounded-2xl border border-teal/30 bg-teal/5 p-5 transition hover:border-teal/60 hover:bg-teal/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal sm:p-6">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal text-white"><Wand2 size={20} aria-hidden="true" /></span>
-        <span className="block text-lg font-bold leading-snug text-ink">Avec l’assistant</span>
-        <span className="block text-sm text-ink/70">Quelques questions simples, une à la fois, ou votre description libre : l’assistant propose les lots et ouvrages, vous corrigez, puis vous créez le chantier.</span>
-        <span aria-hidden="true" className="mt-auto inline-flex items-center gap-1.5 pt-2 text-sm font-semibold text-teal">Commencer avec l’assistant<ArrowRight size={15} className="transition group-hover:translate-x-0.5 motion-reduce:transition-none" /></span>
-      </Link>}
-      <a href="#creer-manuellement" data-testid="entry-manual" className="group flex flex-col gap-3 rounded-2xl border border-black/[0.08] bg-white p-5 transition hover:border-teal/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal sm:p-6">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal/10 text-teal"><PenLine size={20} aria-hidden="true" /></span>
-        <span className="block text-lg font-bold leading-snug text-ink">Créer manuellement</span>
-        <span className="block text-sm text-ink/70">Vous saisissez vous-même le chantier, ses lots, sous-lots facultatifs et ouvrages. Toujours disponible.</span>
-        <span aria-hidden="true" className="mt-auto inline-flex items-center gap-1.5 pt-2 text-sm font-semibold text-teal">Choisir ci-dessous<ArrowRight size={15} className="rotate-90" /></span>
-      </a>
+    <CreationHeader backHref="/app/projects" title="Nouveau chantier" description="Comment voulez-vous démarrer ? Vous pourrez tout compléter ensuite." />
+    <div className={cn('grid gap-4', assistantEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
+      {assistantEnabled && <Link href="/app/projects/new/assistant" data-testid="entry-assistant" className={choiceCard}><ChoiceContent icon={Wand2} title="Avec l’assistant" text="Quelques questions simples, une à la fois." /></Link>}
+      {choices.map(choice => <button key={choice.id} type="button" data-testid={`entry-${choice.id}`} onClick={() => setMode(choice.id)} className={choiceCard}><ChoiceContent {...choice} /></button>)}
     </div>
-    <h2 id="creer-manuellement" className="scroll-mt-24 text-lg font-bold text-ink">Créer manuellement</h2>
-    <div className="grid gap-4 md:grid-cols-2">{choices.map(choice => { const Icon = choice.icon; return <button key={choice.id} type="button" onClick={() => setMode(choice.id)} className="group flex h-full flex-col rounded-2xl border border-black/[0.08] bg-white p-5 text-left shadow-[0_1px_2px_rgba(23,32,42,0.04)] transition hover:-translate-y-0.5 hover:border-teal/50 hover:shadow-[0_12px_30px_rgba(23,32,42,0.08)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:p-6">
-      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal/10 text-teal"><Icon size={20} aria-hidden="true" /></span>
-      <span className="mt-4 block text-lg font-bold leading-snug text-ink">{choice.title}</span>
-      <span className="mt-1.5 block text-sm text-ink/70">{choice.text}</span>
-      <span className="mt-5 block border-t border-black/[0.06] pt-4">{choice.steps.map((step, index) => <span key={step} className="mt-2 flex items-start gap-2.5 text-sm text-ink/80 first:mt-0"><span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sand text-[11px] font-bold text-ink/70">{index + 1}</span>{step}</span>)}</span>
-      <span aria-hidden="true" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-teal">Commencer<ArrowRight size={15} className="transition group-hover:translate-x-0.5 motion-reduce:transition-none" /></span>
-    </button>; })}</div>
   </section>;
 }
 
@@ -93,6 +85,7 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
   const [territoryError, setTerritoryError] = useState(false);
   const [error, setError] = useState(''); const [fieldErrors, setFieldErrors] = useState<FieldErrors>({}); const [saving, setSaving] = useState(false);
   // Règle d'Ahmed (25/12/2026) : lots saisis = ceux-là ; aucun lot saisi = D.A.O. crée le premier depuis le projet.
+  const [dated, setDated] = useState(false);
   const [trades, setTrades] = useState<Trade[]>([]); const [trade, setTrade] = useState('');
   const [lots, setLots] = useState<LotDraft[]>([]); const nextLotKey = useRef(1);
   const newLot = (tradeId = ''): LotDraft => ({ key: nextLotKey.current++, tradeId, title: '', scope: '', budget: '' });
@@ -200,17 +193,20 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
             </div>
             <div className="mt-5"><Field id="project-address" label="Quartier ou adresse précise" optional hint="Votre quartier n’est pas dans la liste (ex. Sahloul 3) ? Indiquez-le ici. Information privée : réservée aux participants autorisés, jamais affichée sur l’annonce publique."><input {...describe('project-address', undefined, 'x')} aria-label="Quartier ou adresse précise" className={controlClass()} maxLength={300} autoComplete="street-address" value={form.address} onChange={event => update('address', event.target.value)} placeholder="Ex. Sahloul 3, près de la mosquée" /></Field></div>
           </>}
-          {step === 3 && <div className="grid gap-5 sm:grid-cols-3">
+          {step === 3 && <div className="space-y-5">
             <Field id="project-budget" label="Budget indicatif (TND)" optional error={fieldErrors.budget} hint={budgetHint}><input {...describe('project-budget', fieldErrors.budget, budgetHint)} aria-label="Budget indicatif (TND)" className={controlClass(fieldErrors.budget)} type="number" inputMode="decimal" min="0" step="0.001" value={form.budget} onChange={event => update('budget', event.target.value)} placeholder="150000" /></Field>
-            <Field id="project-start" label="Début souhaité" hint="Nécessaire avant la revue du DAO."><input {...describe('project-start', undefined, 'x')} aria-label="Début souhaité" className={controlClass()} type="date" value={form.date} onChange={event => update('date', event.target.value)} /></Field>
-            <Field id="project-end" label="Fin souhaitée" error={fieldErrors.endDate} hint="Nécessaire avant la revue du DAO."><input {...describe('project-end', fieldErrors.endDate, 'x')} aria-label="Fin souhaitée" className={controlClass(fieldErrors.endDate)} type="date" min={form.date || undefined} value={form.endDate} onChange={event => update('endDate', event.target.value)} /></Field>
+            <fieldset><legend className="text-sm font-semibold text-ink">Quand souhaitez-vous les travaux ?</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">{([[false, 'Dès que possible', 'Les professionnels proposent leurs dates.'], [true, 'À des dates précises', 'Vous indiquez un début et, si vous voulez, une fin.']] as const).map(([value, label, text]) => <label key={label} className={cn('flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5', dated === value ? 'border-vif bg-deck-open' : 'border-black/[0.08]')}><input type="radio" name="project-when" className="mt-0.5 h-4 w-4 shrink-0 accent-vif" checked={dated === value} onChange={() => { setDated(value); if (!value) { setForm(current => ({ ...current, date: '', endDate: '' })); setFieldErrors(({ endDate: _, ...rest }) => rest); setError(''); } }} /><span><span className="block text-sm font-semibold text-ink">{label}</span><span className="mt-0.5 block text-xs text-ink/65">{text}</span></span></label>)}</div>
+            </fieldset>
+            {dated && <div className="grid gap-5 sm:grid-cols-2"><Field id="project-start" label="Début souhaité"><input {...describe('project-start')} aria-label="Début souhaité" className={controlClass()} type="date" value={form.date} onChange={event => update('date', event.target.value)} /></Field>
+            <Field id="project-end" label="Fin souhaitée" optional error={fieldErrors.endDate}><input {...describe('project-end', fieldErrors.endDate)} aria-label="Fin souhaitée" className={controlClass(fieldErrors.endDate)} type="date" min={form.date || undefined} value={form.endDate} onChange={event => update('endDate', event.target.value)} /></Field></div>}
           </div>}
           {step === 4 && <div className="grid gap-3 sm:grid-cols-2">
             <SummaryBlock title="Projet" onEdit={() => setStep(1)} editLabel="Modifier le projet"><p className="break-words font-semibold">{form.title}</p><p className="mt-0.5 text-ink/70">{types[form.type as keyof typeof types]}{form.surface ? ` · ${form.surface} m²` : ''}{form.usage !== 'unspecified' ? ` · ${projectUsageLabel(form.usage)}` : ''}{form.scale !== 'unspecified' ? ` · ${projectScaleLabel(form.scale)}` : ''}</p></SummaryBlock>
             <SummaryBlock title="Travaux" onEdit={() => setStep(1)} editLabel="Modifier les travaux">{lots.length ? <ul className="space-y-0.5">{lots.map(lot => <li key={lot.key} className="break-words font-semibold">{lot.title.trim() || tradeName(lot.tradeId)}{lot.budget ? ` · ${formatTnd(lot.budget)}` : ''}</li>)}</ul> : <p className="font-semibold">{tradeName(trade)}</p>}</SummaryBlock>
             <SummaryBlock title="Localisation" onEdit={() => setStep(2)} editLabel="Modifier la localisation"><p className="flex items-start gap-1.5 font-semibold"><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{location || 'À préciser'}</p>{form.address.trim() && <p className="mt-1 text-sm text-black/60">Précision privée : {form.address.trim()}</p>}</SummaryBlock>
             <SummaryBlock title="Budget" onEdit={() => setStep(3)} editLabel="Modifier le budget"><p className="font-semibold tabular-nums">{form.budget ? formatTnd(form.budget) : 'À préciser'}</p></SummaryBlock>
-            <SummaryBlock title="Calendrier" onEdit={() => setStep(3)} editLabel="Modifier le calendrier"><p className="flex items-start gap-1.5 font-semibold"><CalendarDays size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{form.date ? formatDay(form.date) : 'À préciser'}{form.endDate ? ` → ${formatDay(form.endDate)}` : ''}</p>{(!form.date || !form.endDate) && <p className="mt-1 text-xs text-amber-800">Les deux dates seront nécessaires avant la revue du DAO.</p>}</SummaryBlock>
+            <SummaryBlock title="Calendrier" onEdit={() => setStep(3)} editLabel="Modifier le calendrier"><p className="flex items-start gap-1.5 font-semibold"><CalendarDays size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{desiredDatesLabel(form.date, form.endDate)}</p></SummaryBlock>
             {form.description && <SummaryBlock title="Description" onEdit={() => setStep(1)} editLabel="Modifier la description"><p className="whitespace-pre-wrap text-ink/80">{form.description}</p></SummaryBlock>}
           </div>}
           {error && <FormAlert>{error}</FormAlert>}

@@ -35,6 +35,7 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
     if (name === 'project_versions') return route.fulfill({ json: [{ id: 'v1', project_id: id, version_no: 1, status: 'draft', title: 'Refaire la salle de bain', description: 'Carrelage et douche', project_type: 'renovation', governorate_id: 'g1', indicative_budget_millimes: 5000000, ...dates }] });
     if (name === 'project_requests') return route.fulfill({ json: state.lots ? [{ id: 'r1', status: 'open', created_at: '2026-01-01T00:00:00Z', contractor_member_id: null }] : [] });
     if (name === 'project_request_versions') return route.fulfill({ json: state.lots ? [{ id: 'rv1', request_id: 'r1', trade_id: 't2', version_no: 1, title: 'Refaire la salle de bain', scope: 'Carrelage et douche', budget_millimes: 5000000 }] : [] });
+    if (name === 'project_version_requests') return route.fulfill({ json: state.lots ? [{ request_version_id: 'rv1' }] : [] });
     if (name === 'project_decisions_v1') return route.fulfill({ json: { items: [], total: 0, mineCount: 0, byKind: {} } });
     return route.fulfill({ json: route.request().url().includes('/rpc/') ? null : [] });
   });
@@ -50,6 +51,8 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
 
 async function fillFirstStep(page: Page) {
   await page.goto('/app/projects/new');
+  await expect(page.getByTestId(/^entry-/)).toHaveCount(3);
+  await shot(page, '6-choix', false);
   await page.getByRole('button', { name: /Je cherche des professionnels/ }).click();
   await page.getByLabel('Titre du projet').fill('Refaire la salle de bain');
 }
@@ -57,6 +60,9 @@ async function finish(page: Page) {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Gouvernorat').selectOption({ label: 'Sousse' });
   await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeChecked();
+  await expect(page.getByLabel('Début souhaité')).toHaveCount(0);
+  await shot(page, '7-dates', false);
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByRole('heading', { name: 'Vérifiez les informations' })).toBeVisible();
 }
@@ -109,7 +115,7 @@ test('création avec des lots : ceux du Client, seul le métier est nécessaire'
 });
 
 for (const [name, state, action] of [
-  ['dates', { lots: true, dates: false }, 'Compléter les dates'],
+  ['sans-date', { lots: true, dates: false }, 'Vérifier et envoyer mon dossier'],
   ['pret', { lots: true, dates: true }, 'Vérifier et envoyer mon dossier'],
   ['sans-lot', { lots: false, dates: true }, 'Décrire les travaux'],
 ] as const) test(`Synthèse d'un chantier neuf : une seule action mise en avant (${name})`, async ({ page, isMobile }) => {
@@ -119,7 +125,7 @@ for (const [name, state, action] of [
   const button = page.getByRole('link', { name: action }).or(page.getByRole('button', { name: action }));
   await expect(button).toHaveCount(1);
   await expect(button).toBeInViewport();
-  await expect(page.getByRole('link', { name: 'Saisir les métrés' })).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Saisir les quantités' })).toBeHidden();
   await shot(page, `4-synthese-${name}`);
 
   // Menu court ; tout le reste demeure à un geste, dans « Plus ».
@@ -140,4 +146,13 @@ test('travaux engagés : le menu complet revient tout seul', async ({ page, isMo
   const menu = isMobile ? page.getByTestId('mobile-tab-bar') : page.getByRole('group', { name: 'Ce chantier' });
   await expect(menu.getByRole('link', { name: 'Planning' })).toBeVisible();
   await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 10);
+});
+
+test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false });
+  await page.goto(`/app/projects/${id}/review`);
+  await expect(page.getByRole('heading', { name: 'Avant d’envoyer' })).toBeVisible();
+  await expect(page.getByText('Dès que possible').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Envoyer mon dossier' })).toBeEnabled();
+  await shot(page, '8-envoi', false);
 });

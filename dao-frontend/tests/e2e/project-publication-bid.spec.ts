@@ -25,7 +25,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(page.getByRole('status')).toContainText('Coordonnées privées enregistrées.');
 
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
 
   const reviewerContext = await browser.newContext();
   const reviewer = await reviewerContext.newPage();
