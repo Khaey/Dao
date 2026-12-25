@@ -99,8 +99,8 @@ métrés #548 est contractuel ; sa recette réelle dépend de la fusion de #550.
 
 ## Recherche de prix réels et plans architecturaux (#836, contrôle du 25/12/2026)
 
-Aucune source publique trouvée ne permet de publier un prix par ouvrage. **Aucun prix n'est ajouté** et les
-valeurs indicatives ou de démonstration du simulateur restent signalées comme telles.
+Aucune source publique trouvée ne permet de publier un prix par ouvrage. **Aucun prix
+vérifié n'est ajouté** au registre par ouvrage.
 
 | Source publique | Constat | Décision |
 | --- | --- | --- |
@@ -118,7 +118,22 @@ pour des ouvrages non comparables à une maison. Le texte du décret 78-71 et un
 des architectes n'ont pas été trouvés en ligne. Un forfait ne sera saisi que pour un périmètre décrit (type et
 surface de maison, permis compris ou non, suivi compris ou non).
 
-**Suite** : relevé de 20 prix auprès de professionnels identifiés, avec autorisation écrite d'utilisation. Chaque
-relevé devient une source `real` (`human_entry`) datée et localisée, saisie puis vérifiée par **deux Admins
-différents**. La saisie d'un prix par ouvrage (`work_unit`) n'existe que par l'API : l'écran Admin des tarifs ne gère
-que les repères, forfaits et parts.
+### Estimations indicatives D.A.O. (décision d'Ahmed, 25/12/2026)
+
+En attendant l'architecte, le simulateur garde des prix d'estimation, « les plus réels possible », que l'architecte
+ajustera. Ils sont **calculés** par `scripts/btp_indicative_estimates.py` (prix unitaire moyen posé × quantité par m²,
+chantier et imprévus 7 %, TVA 19 %, fourchette de ±15 % en général) et portés par la migration
+`20261225060000_btp_sim_dao_estimates_v1` : 30 coûts « bâtiment » et « autre construction », 10 repères « maison » et
+« rénovation ». Les montants des guides commerciaux ne sont plus publiés ; leurs lignes historiques restent en base.
+
+- **Indices publics utilisés** : [La Presse, 2026](https://www.lapresse.tn/?p=4309132) (sac de ciment à plus de 16 DT, barre
+  d'acier proche de 35 DT, ouvrier spécialisé autour de 80 DT par jour, déclarations d'un représentant des promoteurs).
+- **Hypothèses D.A.O.** : quantités par m², autres prix unitaires, écarts entre gammes, marges et fourchettes.
+- **Statut** : jamais « prix vérifié ». Les écrans disent « indicative, non contractuelle » et précisent que les montants
+  ne sont pas encore relus par un professionnel ou qu'ils sont de démonstration.
+- **Hors registre** : aucune de ces valeurs n'entre dans `btp_price_*`. L'estimation par ouvrage d'un chantier et les plans
+  architecturaux restent sans prix de référence.
+
+**Suite** : l'architecte corrige une liste de 20 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections
+mettent à jour le script, puis une nouvelle migration. Pour le registre par ouvrage, chaque relevé devient une source
+`real` (`human_entry`) datée et localisée, vérifiée par **deux Admins différents** ; cette saisie n'existe que par l'API.
