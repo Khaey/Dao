@@ -17,6 +17,7 @@
 | **CLAUDE Coordinateur** (22/12/2026) | [#861](https://github.com/Khaey/Dao/issues/861) : mise en service de dao.tn, même serveur et base neuve à 0 € ; étapes d'Ahmed dans [production.md](production.md) §5 |
 | **CLAUDE Coordinateur** (22/12/2026) | [#850](https://github.com/Khaey/Dao/issues/850) : suivi déclaratif de l'argent d'un chantier, du devis au solde et au bilan technique ; responsable unique |
 | **CLAUDE Paiements** (24/12/2026) | [#880](https://github.com/Khaey/Dao/issues/880) : demande de paiement de l'Artisan, notifications de paiement manquantes ; responsable unique |
+| **CLAUDE Réception** (25/12/2026) | [#911](https://github.com/Khaey/Dao/issues/911) : procès-verbal de réception paramétrable, garanties convenues, solde final et clôture du chantier ; responsable unique |
 | **CLAUDE Arabe** (25/12/2026) | [#922](https://github.com/Khaey/Dao/issues/922) : D.A.O. en arabe tunisien, écrans Client et Artisan ; responsable unique |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 
