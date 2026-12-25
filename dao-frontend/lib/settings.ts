@@ -66,7 +66,7 @@ export const workspaceLabels: Record<string, string> = { client: 'Client', contr
 export const scopeLabels: Record<string, string> = { global: 'Plateforme', role: 'Espace', account: 'Compte', project: 'Chantier' };
 export const modeLabels: Record<string, string> = { public: 'Public', targeted: 'Ciblé', invite_only: 'Sur invitation' };
 export const engineLabels: Record<string, string> = { rules: 'Moteur à règles (sans IA)', 'claude-haiku-5-5': 'Claude Haiku 5.5 (le moins cher)', 'claude-sonnet-5-5': 'Claude Sonnet 5.5' };
-export const unitLabels: Record<string, string> = { day: 'jours', hour: 'heures', per_minute: 'par minute', megabyte: 'Mo' };
+export const unitLabels: Record<string, string> = { day: 'jours', hour: 'heures', per_minute: 'par minute', megabyte: 'Mo', option: 'options' };
 export const sourceLabels: Record<string, string> = { default: 'Valeur par défaut', global: 'Plateforme', global_locked: 'Plateforme (verrouillée)', role: 'Espace',
   account: 'Exception compte', project: 'Exception chantier', owner: 'Choix du titulaire', platform: 'Plateforme' };
 

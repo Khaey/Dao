@@ -96,6 +96,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
   expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000'];
+  expected_versions := expected_versions || ARRAY['20261229010000'];
+  expected_tables := expected_tables || ARRAY['material_choices','material_choice_options','material_choice_events'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -439,7 +441,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: takeoff writes must stay RPC-only and anonymous reads closed';
   END IF;
   -- #577 : occurrences d'ouvrage du chantier lues et écrites uniquement par RPC JWT.
-  FOR missing_name IN SELECT unnest(ARRAY['project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','lot_payments','lot_payment_events','lot_payment_documents','lot_payment_requests','lot_payment_request_events','work_contracts','work_contract_events','project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events','schedule_delay_causes']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['material_choices','material_choice_options','material_choice_events','project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','lot_payments','lot_payment_events','lot_payment_documents','lot_payment_requests','lot_payment_request_events','work_contracts','work_contract_events','project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events','schedule_delay_causes']) LOOP
     IF has_table_privilege('authenticated','public.'||missing_name,'SELECT')
        OR has_table_privilege('authenticated','public.'||missing_name,'INSERT')
        OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
@@ -474,6 +476,9 @@ BEGIN
     'public.work_contracts_v1(uuid)',
     'public.work_contract_command_v1(text,jsonb,text)',
     'public.work_contract_document_v1(uuid,text,text,bigint)',
+    'public.material_choices_v1(uuid)',
+    'public.material_choice_command_v1(text,jsonb,text)',
+    'public.material_photo_upload_v1(uuid,text,bigint,text)',
     'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)',
     'public.project_report_share_command_v1(jsonb)'
@@ -488,6 +493,12 @@ BEGIN
      OR has_function_privilege('authenticated','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: contract file check must stay server only';
+  END IF;
+  -- #936 : le contrôle d'une photo de matériau est réservé au serveur.
+  IF has_function_privilege('anon','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'schema contract: material photo check must stay server only';
   END IF;
   -- #619 S2 : usage et échelle du chantier modifiables uniquement par RPC JWT ; recopie interne.
   FOR missing_name IN SELECT unnest(ARRAY[

@@ -26,6 +26,7 @@ import { CommercialPanel, commercialLabel, isReady, useCommercialProgress } from
 import { nextStep } from '../../../../../dao-backend/src/project-journey/presentation';
 import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-backend/src/project-journey/budget';
 import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
+import { ChoicePage, NewChoice } from '../../../../components/material-choices/MaterialChoices';
 import ProjectHero, { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
 import { adjacentPrimaryTab, closedProjectTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
@@ -61,7 +62,7 @@ export default function ProjectDetail() {
   // Un clic garde l'entrée dans l'adresse (lien partageable, rechargement) sans recharger la page.
   function selectTab(next: Tab) {
     setActiveTab(next); setMoreOpen(false);
-    try { const url = new URL(window.location.href); url.searchParams.set('tab', projectTabSlug(next)); url.searchParams.delete('edit'); window.history.replaceState(null, '', url.pathname + url.search); } catch { /* historique indisponible */ }
+    try { const url = new URL(window.location.href); url.searchParams.set('tab', projectTabSlug(next)); url.searchParams.delete('edit'); url.searchParams.delete('choix'); url.searchParams.delete('de'); window.history.replaceState(null, '', url.pathname + url.search); } catch { /* historique indisponible */ }
   }
   useEffect(() => {
     if (!moreOpen) return;
@@ -72,7 +73,7 @@ export default function ProjectDetail() {
   }, [moreOpen]);
   const [invitationLotId, setInvitationLotId] = useState<string | null>(null);
   // Le menu latéral (grand écran) change d'entrée par l'adresse : la page suit `?tab=`.
-  const tabParam = useSearchParams().get('tab');
+  const search = useSearchParams(), tabParam = search.get('tab'), choiceParam = search.get('choix');
   const [seenTabParam, setSeenTabParam] = useState(tabParam);
   if (tabParam !== seenTabParam) { setSeenTabParam(tabParam); const wanted = tabParam === null ? 'today' : resolveProjectTab(tabParam); if (wanted) setActiveTab(wanted); } // même rendu : pas d'instant où l'ancienne entrée reste affichée
   useEffect(() => {
@@ -357,6 +358,10 @@ export default function ProjectDetail() {
 
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
+  if (activeTab === 'decisions' && choiceParam) {
+    const home = { href: `/app/projects/${id}?tab=decisions`, label: 'Décisions' };
+    return <><DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} />{choiceParam === 'nouveau' ? <NewChoice projectId={id} home={home} from={search.get('de')} onChanged={trackedDecisions.reload} /> : <ChoicePage key={choiceParam} projectId={id} choiceId={choiceParam} home={home} onChanged={trackedDecisions.reload} />}</>;
+  }
   return <section className="space-y-6" aria-labelledby="project-title">
     <DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} />
     {activeTab === 'today'

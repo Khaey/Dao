@@ -42,6 +42,8 @@ test('fixed copy and allowlisted routes ignore stored secrets and arbitrary URLs
   assert.equal(notificationHref('agreement_to_answer', id, 'contractor'), `/app/native-execution/${id}?section=conditions`);
   assert.equal(notificationHref('installment_answered', id, 'contractor'), `/app/native-execution/${id}?section=conditions`);
   assert.equal(notificationHref('situation_to_check', id, 'client'), `/app/native-execution/${id}`);
+  assert.equal(notificationHref('material_choice_to_answer', id, 'client', id), `/app/projects/${id}?tab=decisions&choix=${id}`);
+  assert.equal(notificationHref('material_choice_answered', id, 'contractor', id), `/app/native-execution/${id}?section=choix&choix=${id}`);
 });
 test('unknown kinds, external URLs, corrupted dates/counts and duplicate rows fail closed', () => {
   for (const value of [null, [], {}, { ...page(), workspace: 'admin' }, { ...page(), unread_count: -1 },

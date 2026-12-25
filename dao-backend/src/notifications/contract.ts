@@ -6,7 +6,8 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'engineering_inspection_scheduled' | 'engineering_report_available' | 'decision_expected'
   | 'payment_to_answer' | 'payment_answered' | 'payment_request_received' | 'payment_request_refused'
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
-  | 'contract_received' | 'contract_answered';
+  | 'contract_received' | 'contract_answered'
+  | 'material_choice_to_answer' | 'material_choice_answered';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
 export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
@@ -32,6 +33,7 @@ const titles: Record<NotificationKind, string> = {
   installment_to_check: 'Échéance à vérifier', installment_answered: 'Échéance : réponse du Client',
   situation_to_check: 'Situation de travaux à vérifier', situation_answered: 'Situation de travaux : réponse du Client',
   contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
+  material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -77,6 +79,10 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind.startsWith('payment_')) return `/app/native-execution/${targetId}?section=versements`;
   if (kind.startsWith('agreement_') || kind.startsWith('installment_')) return `/app/native-execution/${targetId}?section=conditions`;
   if (kind.startsWith('contract_')) return '/app/contracts';
+  if (kind.startsWith('material_choice_')) {
+    const choice = notificationId(sourceId);
+    return workspace === 'contractor' ? `/app/native-execution/${targetId}?section=choix&choix=${choice}` : `/app/projects/${targetId}?tab=decisions&choix=${choice}`;
+  }
   if (kind.startsWith('situation_')) return `/app/native-execution/${targetId}`;
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);
