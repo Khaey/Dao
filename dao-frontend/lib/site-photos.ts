@@ -34,6 +34,13 @@ export const isOffline = (error: unknown) => (typeof navigator !== 'undefined' &
 
 // --- Mémoire de l'appareil -------------------------------------------------------------------------------------------
 type Store = 'pending' | 'journals';
+// Démonstration ou stockage interdit par le navigateur : la mémoire de la page suffit tant que le réseau est là.
+const memory: Record<Store, Map<string, unknown>> = { pending: new Map(), journals: new Map() };
+function inMemory<T>(store: Store, action: (store: IDBObjectStore) => IDBRequest<T>): T {
+  const rows = memory[store];
+  const table = { getAll: () => ({ result: [...rows.values()] }), get: (key: string) => ({ result: rows.get(key) }), put: (row: { key: string }) => { rows.set(row.key, row); return {}; }, delete: (key: string) => { rows.delete(key); return {}; } };
+  return action(table as unknown as IDBObjectStore).result;
+}
 let opened: Promise<IDBDatabase> | null = null;
 function database() {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -45,7 +52,8 @@ function database() {
   return opened;
 }
 async function run<T>(store: Store, mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await database();
+  let db: IDBDatabase;
+  try { db = await database(); } catch (error) { if (!navigator.onLine) throw error; return inMemory(store, action); }
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(store, mode); const request = action(transaction.objectStore(store));
     transaction.oncomplete = () => resolve(request.result);
@@ -118,7 +126,7 @@ async function sendAll() {
 let sending: Promise<void> | null = null;
 /** Transmet les envois gardés. Un seul onglet à la fois ; rejouer un envoi ne crée jamais de doublon. */
 export function flushEntries(): Promise<void> {
-  sending ??= (navigator.locks ? navigator.locks.request('dao-carnet', { ifAvailable: true }, lock => lock ? sendAll() : undefined) as Promise<void> : sendAll())
+  sending ??= (navigator.locks && window.origin !== 'null' ? navigator.locks.request('dao-carnet', { ifAvailable: true }, lock => lock ? sendAll() : undefined) as Promise<void> : sendAll())
     .catch(() => undefined).finally(() => { sending = null; });
   return sending;
 }

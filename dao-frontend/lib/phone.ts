@@ -10,12 +10,15 @@ let installPrompt: InstallPrompt | null = null;
 export const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
+/** Démonstration : page isolée, sans mémoire ni alertes possibles. */
+export const isDemo = () => typeof window !== 'undefined' && window.origin === 'null';
+
 /** À lancer une fois par ouverture de l'espace de travail. */
 export function preparePhone() {
   const keep = (event: Event) => { event.preventDefault(); installPrompt = event as InstallPrompt; window.dispatchEvent(new Event('dao:installable')); };
   window.addEventListener('beforeinstallprompt', keep);
   // En développement, les fichiers gardés masqueraient les changements.
-  if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  if (process.env.NODE_ENV === 'production' && !isDemo() && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   return () => window.removeEventListener('beforeinstallprompt', keep);
 }
 export const canInstall = () => installPrompt !== null;
@@ -28,7 +31,7 @@ export async function install(): Promise<boolean> {
 }
 
 export type AlertState = 'on' | 'off' | 'blocked' | 'install-first' | 'unavailable';
-const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const supported = () => !isDemo() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 async function currentSubscription() { return (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription() ?? null; }
 export async function alertState(): Promise<AlertState> {
   if (!supported()) return isApple() && !isInstalled() ? 'install-first' : 'unavailable';

@@ -26,7 +26,7 @@ export function SitePhoto({ photo, alt, className }: { photo: JournalPhoto | und
   const [failed, setFailed] = useState(false);
   if (!photo?.url || failed) return <span className={cn('flex h-full w-full items-center justify-center bg-sand text-ink/45', className)}><ImageIcon size={24} aria-hidden="true" /><span className="sr-only">{alt}</span></span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={photo.url} alt={alt} crossOrigin="anonymous" loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('h-full w-full object-cover', className)} />;
+  return <img src={photo.url} alt={alt} crossOrigin={photo.url.startsWith('https:') ? 'anonymous' : undefined} loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn('h-full w-full object-cover', className)} />;
 }
 export function BlobPhoto({ blob, alt }: { blob: Blob; alt: string }) {
   const [url, setUrl] = useState('');

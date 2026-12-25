@@ -1,3 +1,4 @@
+import { changePhotos, photoJournal, storage } from './site-photos';
 import { key, ids, workLabels, ledger, chronology, exchanges } from './details';
 import { dossier, proposal, scope } from './records';
 import { at, governorateId, governorates, projectIdOf, publicationIdOf, siteById, sites, tradeId, trades } from './sites';
@@ -400,6 +401,7 @@ async function rest(input:RequestInfo|URL,init?:RequestInit) {
 const local=new PostgrestClient('https://demo.invalid/rest/v1',{fetch:rest});
 const identity={...session};
 const api={
+  storage,
   from:local.from.bind(local),rpc:local.rpc.bind(local),
   auth:{
     getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session:identity},error:null}),
@@ -505,6 +507,7 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     save();
     return ok({});
   }
+  if(path==='/api/projects/site-photos'){const done=changePhotos(body,client,key(701),worker);return done?ok(done):unavailable();}
   if(!client && path==='/api/projects/execution' && body.award_item_id===key(701)){
     if(body.kind==='progress'){
       const n=Number(body.percent);
@@ -557,6 +560,7 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   }
   switch(path){
     case '/api/projects/execution':return ok(journal(site));
+    case '/api/projects/site-photos':return ok(photoJournal(journal(site),client,site.title,artisan,id=>documentsOf(site).find(d=>d.id===id)?.path,search));
     case '/api/projects/native-execution':return ok(plan(site));
     case '/api/projects/payments':{const {data,rows}=snapshot(site);return ok(ledger(site,rows,data,client));}
     case '/api/projects/budget':return client?ok(snapshot(site).budget):unavailable();

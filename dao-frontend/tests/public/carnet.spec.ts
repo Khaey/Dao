@@ -129,7 +129,7 @@ test('en arabe : rien en français, aucun débordement', async ({ page }) => {
   await page.goto('/app/telephone'); await check('12-arabe-telephone');
 });
 
-test.describe('sans réseau, D.A.O. rouvert', () => {
+test.describe('comme sur un téléphone', () => {
   test.use({ serviceWorkers: 'allow' });
   test('le carnet déjà vu et l’envoi gardé sont toujours là', async ({ page, context }) => {
     const state = await open(page, 'contractor');
@@ -147,5 +147,23 @@ test.describe('sans réseau, D.A.O. rouvert', () => {
     state.offline = false; await context.setOffline(false);
     await expect(page.getByText('Photo envoyée. Le Client est prévenu.')).toBeVisible({ timeout: 20_000 });
     expect(state.posts.filter(post => post.action === 'send')).toMatchObject([{ note: 'Photo du chantier', place: null, percent: null }]);
+  });
+
+  test('la démonstration montre le même carnet et envoie une photo', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/demo');
+    await page.getByRole('button', { name: /Artisan/ }).first().click();
+    const frame = page.frameLocator('iframe');
+    await frame.locator('[data-app-content]').waitFor();
+    await frame.locator('body').evaluate(body => { const link = document.createElement('a'); link.href = '/app/carnet/visite'; body.append(link); link.click(); link.remove(); });
+    await expect(frame.getByTestId('carnet-entry').first()).toBeVisible();
+    const before = await frame.getByTestId('carnet-entry').count();
+    await frame.getByTestId('carnet-camera').setInputFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: image });
+    await frame.getByRole('button', { name: 'Envoyer' }).click();
+    await expect(frame.getByText('Photo envoyée. Le Client est prévenu.')).toBeVisible();
+    await expect(frame.getByTestId('carnet-entry')).toHaveCount(before + 1);
+    expect(errors).toEqual([]);
+    if (process.env.CARNET_SHOTS) await page.screenshot({ path: `${process.env.CARNET_SHOTS}/13-demo-${page.viewportSize()!.width}.png` });
   });
 });

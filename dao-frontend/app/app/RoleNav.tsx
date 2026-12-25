@@ -12,7 +12,7 @@ import { useClosedProjectTabs, useDecisionNavigationCount } from '../../componen
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { useUnreadCounts } from '../../lib/unread-store';
 import { useUnreadTotal } from './NotificationShortcut';
-import { releasePhone } from '../../lib/phone';
+import { isDemo, releasePhone } from '../../lib/phone';
 import LanguageSwitch from '../../components/i18n/LanguageSwitch';
 import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
@@ -293,7 +293,7 @@ export default function RoleNav() {
       className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
-    {!staff && <Link href="/app/telephone" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink lg:hidden"><Smartphone size={18} className="shrink-0" aria-hidden="true" />Icône et alertes</Link>}
+    {!staff && !isDemo() && <Link href="/app/telephone" onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink lg:hidden"><Smartphone size={18} className="shrink-0" aria-hidden="true" />Icône et alertes</Link>}
     {!staff && <LanguageSwitch icon={<Languages size={18} className="shrink-0" aria-hidden="true" />} className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink" />}
     <div className="hidden min-w-0 items-center gap-3 p-3 lg:flex">
       <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span>

@@ -7,6 +7,7 @@ import ProjectHero from '../project-tabs/ProjectHero';
 import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
 import { cn } from '../../lib/utils';
 import { flushEntries, forgetEntry, isOffline, JournalError, journalAccount, keepEntry, keepJournal, keptJournal, onJournalChanged, pendingEntries, readJournal, type JournalEntry, type PendingEntry, type PhotoJournal as Journal } from '../../lib/site-photos';
+import { isDemo } from '../../lib/phone';
 import { expiredSessionLoginUrl } from '../../lib/session-return';
 import AddPhotos, { type NewPhotos } from './AddPhotos';
 import EntryDetail from './EntryDetail';
@@ -98,7 +99,7 @@ export default function PhotoJournal({ projectId }: { projectId: string }) {
       : <div className={cn(panel, 'px-5 py-9 text-center')}><Camera size={28} aria-hidden="true" className="mx-auto text-ink/45" /><p className="mt-2 font-bold text-ink">Aucune photo pour le moment</p><p className="mx-auto mt-1 max-w-sm text-sm text-ink/70">{artisan ? 'Prenez une photo, envoyez : le Client est prévenu.' : 'Vous serez prévenu dès que l’Artisan ajoute une photo.'}</p></div>}
     {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
     {journal.next && <SideButton type="button" disabled={more} onClick={() => void loadMore()}>{more ? 'Chargement…' : 'Voir plus ancien'}</SideButton>}
-    <Link href="/app/telephone" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal lg:hidden"><Smartphone size={17} aria-hidden="true" />Icône et alertes sur ce téléphone</Link>
+    {!isDemo() && <Link href="/app/telephone" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal lg:hidden"><Smartphone size={17} aria-hidden="true" />Icône et alertes sur ce téléphone</Link>}
     {artisan && writable.length > 0 && <>
       <input ref={camera} type="file" accept="image/*" hidden data-testid="carnet-camera" {...(typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? { capture: 'environment' as const } : { multiple: true })} onChange={event => { const list = [...event.target.files ?? []]; event.target.value = ''; if (list.length) setFiles(list); }} />
       <MainButton type="button" onClick={() => camera.current?.click()} className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-3.5 z-30 min-h-[54px] rounded-tile shadow-[0_8px_22px_rgba(16,27,26,.28)] lg:hidden">{take}</MainButton>
