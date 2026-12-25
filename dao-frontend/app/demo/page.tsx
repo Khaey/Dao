@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, HardHat, House, RotateCcw } from 'lucide-react';
 import { PageHeader } from '../../components/ui';
+import { chooseLanguage } from '../../lib/i18n/language';
 
 const roles = [
   { id:'client', title:'Client', Icon:House, photo:'r1', action:'Suivez vos chantiers, comparez les offres reçues et gardez le budget sous contrôle.' },
@@ -31,7 +32,7 @@ async function workspace(role:Role, state:string) {
     for(const byte of bytes) binary+=String.fromCharCode(byte);
     styles=styles.replaceAll(src,'data:font/woff2;base64,'+btoa(binary));
   }));
-  return `<!doctype html><html lang="fr" class="${document.documentElement.className}">
+  return `<!doctype html><html lang="${document.documentElement.lang}" dir="${document.documentElement.dir || 'ltr'}" class="${document.documentElement.className}">
     <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${origin}/demo/runtime; style-src 'unsafe-inline' ${origin}/_next/; font-src data: ${origin}/_next/; img-src data: blob: ${origin}/simulateur/; connect-src 'none'; form-action 'none'; base-uri 'none'">
     ${styles}</head><body><div id="root" data-role="${role}" data-state="${escaped(state)}"></div>
@@ -57,6 +58,7 @@ export default function Demo() {
     function receive(event:MessageEvent) {
       if (!frame.current || event.source!==frame.current.contentWindow || event.origin!=='null') return;
       if (event.data==='demo-exit') { restart(); return; }
+      if (event.data?.language==='fr' || event.data?.language==='ar') { chooseLanguage(event.data.language); return; }
       const next = event.data?.state;
       if (typeof next==='string' && next.length<100000) state.current=next;
     }

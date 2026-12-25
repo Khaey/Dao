@@ -1,0 +1,79 @@
+import { test, expect, type Frame, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createTranslator } from '../../lib/i18n/translate';
+
+const dictionary = JSON.parse(readFileSync(join(__dirname, '../../lib/i18n/ar-tn.json'), 'utf8')) as Record<string, string>;
+test.setTimeout(100_000);
+const clean = (text: string | undefined | null) => (text ?? '').replace(/[\u200c\u200e\u200f\u2066-\u2069]/g, '');
+
+test('le moteur traduit les textes, les valeurs et les pluriels, et laisse les noms saisis', () => {
+  const translate = createTranslator(dictionary);
+  expect(clean(translate('Mes chantiers'))).toBe('مرمّاتي');
+  expect(clean(translate('  Mes chantiers  '))).toContain('مرمّاتي');
+  expect(translate('Atelier Mosaïque')).toBeFalsy();
+  expect(clean(translate('Villa de plain-pied à Tunis'))).toBe('فيلّا أرضي في تونس');
+  expect(clean(translate('120 m²'))).toBe('120 م²');
+  for (const label of ['Plans architecturaux', 'Terrassement et gros œuvre', 'Réseaux alimentation et évacuation']) expect(translate(label), label).toMatch(/[\u0600-\u06ff]/);
+  const plural = createTranslator({ '{} lots': '{0:قسم|أقسام|قسم}' });
+  expect(clean(plural('1 lots'))).toContain('قسم');
+  expect(clean(plural('5 lots'))).toContain('أقسام');
+});
+
+test('le français reste la langue par défaut et le lien change la langue dans les deux sens', async ({ page }) => {
+  const loaded: string[] = [];
+  page.on('response', response => { if (response.url().endsWith('.js')) loaded.push(response.url()); });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Votre chantier.');
+  const before = loaded.length;
+  await page.getByRole('button', { name: 'afficher en arabe tunisien' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('مرمّتك.');
+  expect(loaded.length).toBeGreaterThan(before);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('مرمّتك.');
+  await page.getByRole('button', { name: 'Français' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Votre chantier.');
+});
+
+/** Textes d'interface restés en français : le chrome (menus, titres, boutons, en-têtes), pas les noms ni les messages des participants. */
+async function frenchLeft(target: Page | Frame) {
+  return target.evaluate(() => [...document.querySelectorAll('nav a, h1, h2, button, th, label')]
+    .filter(element => element.getClientRects().length && !element.closest('[translate="no"]'))
+    .map(element => (element.textContent ?? '').trim())
+    .filter(text => /[a-zà-ÿ]{3}/i.test(text) && !/[\u0600-\u06ff]/.test(text)));
+}
+const fits = (target: Page | Frame) => target.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+
+test('accueil, connexion et inscription en arabe : rien en français, aucun débordement', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dao:langue', 'ar'));
+  for (const path of ['/', '/auth/login', '/auth/register']) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).not.toHaveAttribute('data-langue');
+    expect(await frenchLeft(page), path).toEqual([]);
+    expect(await fits(page), path).toBe(true);
+  }
+});
+
+for (const [role, name] of [['Client', /الكليون/], ['Artisan', /صنايعي/]] as const) {
+  test(`démonstration ${role} en arabe, de droite à gauche`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => { try { localStorage.setItem('dao:langue', 'ar'); } catch { /* cadre isolé */ } });
+    await page.goto('/demo', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name }).first().click();
+    const frame = (await (await page.waitForSelector('iframe')).contentFrame())!;
+    await frame.waitForSelector('[data-app-content]');
+    await expect.poll(() => frame.evaluate(() => document.documentElement.dir)).toBe('rtl');
+    for (const href of ['/app', '/app/projects', '/app/messages']) {
+      await frame.evaluate(target => [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].find(link => link.getAttribute('href') === target)?.click(), href);
+      await expect(frame.locator('h1').first()).toContainText(/[\u0600-\u06ff]/);
+      await expect.poll(() => frenchLeft(frame).then(texts => texts.filter(text => !/^(Aqua|Atelier|Couleur|Sahel|Villa|Maison|Résidence|Appartement|Karim|Inès|Leïla|Syndic)/.test(text))), { message: href }).toEqual([]);
+      expect(await fits(frame), href).toBe(true);
+    }
+    await page.screenshot({ path: info.outputPath(`arabe-${role}.png`) });
+    expect(errors).toEqual([]);
+  });
+}
