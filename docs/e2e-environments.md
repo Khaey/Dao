@@ -203,3 +203,13 @@ The manually selected `btp-takeoffs.spec.ts`, `perimetre-587.spec.ts` and `metre
 Le contrôle post-déploiement et les contrôles avant/après recette ne se limitent pas à la présence de migrations et au résultat de la fonction SQL sous le compte de contrôle : ils interrogent **sans jeton** la route HTTPS réellement servie `https://dao-dev.logiclab.fr/api/public/simulator` (sans suivre de redirection et avec cache interdit). Le contrat actuel, épinglé par `dev-migration-equivalences.json.publicCostPolicy = "t1_duration_only"`, exige des durées sourcées et **aucun prix public non qualifié**. Toute réponse indisponible, redirection, contenu cacheable, source manquante ou tarif de coût provoque un échec du déploiement/de la recette. Ce contrôle ne révèle aucun secret et ne publie aucune réponse utilisateur.
 
 **Transition T5 sous revue indépendante :** le registre tarifaire #629 pourra ultérieurement exposer des coûts **réels, vérifiés et éligibles**, mais uniquement après une PR coordonnée avec BIS 2 remplaçant *explicitement* cette politique versionnée et prouvant la provenance/licence, la couverture/inclusion, les champs publics et les droits. Le contrôle `0 coût` ne doit **jamais** être supprimé ou contourné sans contrat de remplacement et tests positifs/négatifs sur le même SHA. Le chemin Git ↔ DEV et le contrôle HTTP sont complémentaires ; aucun des deux ne démontre à lui seul la parité complète du schéma ni l'absence de cache sur les anciens onglets déjà ouverts.
+
+### Détecteur de bugs (25/12/2026)
+
+`tests/dev-recette/detecteur.spec.ts` parcourt, pour chaque compte de test, les écrans atteignables par les liens
+(45 au plus, deux exemplaires par modèle d'adresse) et relève erreurs JavaScript, réponses HTTP en échec, écrans
+vides ou figés, débordements, alertes, valeurs techniques visibles, images cassées et boutons sans nom.
+Il ne remplit ni n'envoie aucun formulaire et ouvre une page à la fois. Lancement manuel, un rôle à la fois pour
+ménager la base partagée : `specs=tests/dev-recette/detecteur.spec.ts`, `grep="Détecteur Client A"`.
+Les anomalies sont dans le journal, lignes `DETECTEUR` ; seules les graves font échouer la recette. Une anomalie
+relevée reste à vérifier avant d'être déclarée comme bug.

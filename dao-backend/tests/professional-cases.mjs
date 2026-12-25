@@ -137,6 +137,19 @@ export async function professionalCases(db, check) {
     assert.equal(await status(),'verified');
     await cmd('reviewer','review_file',{kind:'professional',id:identity.id,approve:false,reason:'Pièce expirée',revision:3});
     assert.equal(await status(),'pending'); await deny(()=>verify('admin'),'23514');
+    // L'Admin règle les pièces exigées ; jamais aucune, jamais par un autre rôle.
+    const pieces=(who,value)=>rpc(who,'admin_setting_command',['set',JSON.stringify({key:'moderation.badge_pieces',scope:'global',value,reason:'Règle de vérification',expected_override_id:current})]);
+    let current=null;
+    await deny(()=>pieces('reviewer',['activity']),'42501'); await deny(()=>pieces('admin',[]),'22023');
+    await pieces('admin',['activity']); assert.deepEqual((await dossier()).badge_required,['activity']);
+    await verify('reviewer'); assert.equal(await status(),'verified');
+    current=(await db.query("select id from dao_private.setting_overrides where key='moderation.badge_pieces' and superseded_at is null")).rows[0].id;
+    await pieces('admin',['activity','insurance']); assert.equal(await status(),'verified');
+    const paper=(await dossier()).files.find(f=>f.purpose==='insurance');
+    await cmd('reviewer','review_file',{kind:'professional',id:paper.id,approve:false,reason:'Expirée',revision:3});
+    assert.equal(await status(),'pending');
+    await assert.rejects(()=>verify('admin'),e=>e.code==='23514'&&/assurance/.test(e.message)&&!/identité/.test(e.message));
+    await db.query("update dao_private.setting_overrides set superseded_at=now() where key='moderation.badge_pieces'");
   });
   await check('PRO suspension survives legal edits and blocks publication; audit contains field names only',async()=>{
     await db.query("update public.contractor_profiles set verification_status='suspended' where id=$1",[cp]);

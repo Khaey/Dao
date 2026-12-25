@@ -52,3 +52,22 @@ test('l’Artisan voit ce qui manque et choisit la bonne pièce en un geste', as
   await list.getByRole('listitem').filter({ hasText: 'assurance' }).getByRole('button', { name: 'Ajouter' }).click();
   await expect(page.getByLabel('Type de justificatif')).toHaveValue('insurance');
 });
+
+test('l’Admin règle les pièces exigées dans Paramètres', async ({ page }, info) => {
+  const sent: any[] = [];
+  await open(page, 'dao_admin', '/app', { files: [] });
+  await page.route('**/rest/v1/rpc/admin_settings_overview', route => route.fulfill({ json: { catalog_version: 6, version: 1, overrides: [], trades: [], definitions: [] } }));
+  await page.route('**/rest/v1/rpc/admin_setting_command', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: {} }); });
+  await page.goto('/app/dao/settings');
+  const pieces = page.getByRole('group', { name: 'Pièces exigées pour « Vérifié par D.A.O. »' });
+  await expect(pieces.getByRole('checkbox', { name: 'Pièce d’identité' })).toBeChecked();
+  await expect(pieces.getByRole('checkbox', { name: 'RNE ou patente' })).toBeChecked();
+  await expect(pieces.getByRole('checkbox', { name: 'Assurance' })).not.toBeChecked();
+  await pieces.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await shot(page, '7-badge-parametres', info.project.name);
+  await pieces.getByRole('checkbox', { name: 'Assurance' }).click();
+  await page.getByLabel('Motif (obligatoire)').fill('Assurance exigée');
+  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Modification enregistrée' })).toBeVisible();
+  expect(sent[0].p_input).toMatchObject({ key: 'moderation.badge_pieces', scope: 'global', value: ['identity', 'activity', 'insurance'] });
+});

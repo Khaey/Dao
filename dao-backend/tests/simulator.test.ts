@@ -389,6 +389,13 @@ test('national guides: Tunis 280 m², renovation, missing dimensions and priorit
   assert.equal(report.cost.totalMax,448000000);
   assert.equal(report.sources[0].code,'guide');
   assert.equal(simulate({...catalog,guides}, a).cost.guide,undefined);
+  // #836 : une estimation D.A.O. sans lien est chiffrée et présentée comme telle, jamais comme un guide cité.
+  const own = { ...source, code:'estimation-dao', publisher:'D.A.O.', uri:null, kind:'dao_rule' };
+  const estimated = simulate({ ...sample, guides: guides.map(g => ({ ...g, source: own })) }, a);
+  assert.equal(estimated.cost.totalMin,336000000);
+  assert.match(estimated.cost.notes[0], /calculés par D\.A\.O\..*pas encore relus par un professionnel/);
+  assert.doesNotMatch(report.cost.notes[0], /calculés par D\.A\.O\./);
+  assert.equal(simulate({ ...sample, guides: guides.map(g => ({ ...g, source: { ...own, kind:'market_survey' } })) }, a).cost.status,'unavailable');
   assert.equal(simulate(sample,{...a,sizes:{}}).cost.perUnit,'m²');
   const flat = validateAnswers({kind:'renovation',dwelling:'apartment',condition:'full',rooms:['whole','bathroom'],sizes:{whole:80}});
   assert.equal(simulate(sample,flat).cost.totalMin,64000000);
