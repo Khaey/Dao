@@ -19,6 +19,7 @@
 | **CLAUDE Paiements** (24/12/2026) | [#880](https://github.com/Khaey/Dao/issues/880) : demande de paiement de l'Artisan, notifications de paiement manquantes ; responsable unique |
 | **CLAUDE Réception** (25/12/2026) | [#911](https://github.com/Khaey/Dao/issues/911) : procès-verbal de réception paramétrable, garanties convenues, solde final et clôture du chantier ; responsable unique |
 | **CLAUDE Arabe** (25/12/2026) | [#922](https://github.com/Khaey/Dao/issues/922) : D.A.O. en arabe tunisien, écrans Client et Artisan ; responsable unique |
+| **CLAUDE Matériaux** (25/12/2026) | [#936](https://github.com/Khaey/Dao/issues/936) : choix des matériaux par le Client, branché sur Décisions ; responsable unique |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 
 **Règle propriétaire** : création manuelle toujours disponible ; assistant BTP facultatif et paramétrable ; design PC et **mobile d'abord** ; sélection d'ouvrages persistante par lot/sous-lot facultatif ; coûts et quantités vérifiables uniquement. **Un chantier = un responsable**.
