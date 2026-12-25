@@ -27,11 +27,11 @@ export async function btpSimulatorCases(db, test, { as }) {
     eq(fences.length, 9);
     const decorative = fences.find(r => r.scope === 'fence_stone' && r.variant === 'medium');
     eq(decorative.basis, 'unit');
-    eq(150 * decorative.min / 1000, 37500);
-    eq(150 * decorative.max / 1000, 54000);
+    eq(150 * decorative.min / 1000, 56250);
+    eq(150 * decorative.max / 1000, 75750);
     for (const [scope, variant, low, high] of [
-      ['hangar','metal',180,400], ['pool','concrete',1600,2100],
-      ['extension','standard',1000,1550], ['extension','confort',1300,1800], ['extension','premium',1700,2000]
+      ['hangar','metal',375,525], ['pool','concrete',1525,2050],
+      ['extension','standard',1075,1450], ['extension','confort',1300,1750], ['extension','premium',1725,2325]
     ]) {
       const row = pub.rates.find(r => r.measure === 'cost' && r.scope === scope && r.variant === variant);
       eq(row.basis, 'm2');
@@ -39,8 +39,10 @@ export async function btpSimulatorCases(db, test, { as }) {
       eq(row.max, high * 1000);
     }
     eq(pub.sources.length, 1);
-    // Initial residential imports on a clean DB have never been verified.
-    eq(pub.guides.length, 0);
+    // #836 : dix repères maison et rénovation calculés par D.A.O., aucun montant repris d'un guide commercial.
+    eq(pub.guides.length, 10);
+    eq(pub.guides.every(g => g.source.code === 'estimation-dao' && g.source.kind === 'dao_rule' && g.source.uri === 'https://dao.tn/simulateur' && g.min > 0 && g.max > g.min), true);
+    eq(JSON.stringify(pub).includes('medina') || JSON.stringify(pub).includes('protunisie') || JSON.stringify(pub).includes('limmobilier'), false);
     rate = list.rates.find(r => r.code === 'cost.construction.house.confort');
     eq(rate.min, 1200000);
   });
@@ -84,11 +86,11 @@ export async function btpSimulatorCases(db, test, { as }) {
     const demo = list.rates.find(r => r.code === 'cost.building.housing.confort.factice');
     eq(demo.status, 'verified'); eq(demo.sourceCode, 'valeur-factice-dao');
     const source = list.sources.find(s => s.code === 'protunisie-construction-2026');
-    const revised = await as('admin', () => admin('record', { rateId: demo.id, expectedRevision: 1, min: 1150000, max: 1650000, sourceId: source.id, sourceLocator: 'Tableau 3, immeubles R+3', note: 'Valeur sourcée' }));
+    const revised = await as('admin', () => admin('record', { rateId: demo.id, expectedRevision: 2, min: 1150000, max: 1650000, sourceId: source.id, sourceLocator: 'Tableau 3, immeubles R+3', note: 'Valeur sourcée' }));
     eq(revised.rate.status, 'pending');
     let pub = await asAnon(catalog);
     eq(pub.rates.some(r => r.code === demo.code), false); // une révision non vérifiée n'est jamais servie
-    await as('admin', () => admin('verify', { rateId: demo.id, expectedRevision: 2 }));
+    await as('admin', () => admin('verify', { rateId: demo.id, expectedRevision: 3 }));
     pub = await asAnon(catalog);
     const served = pub.rates.find(r => r.code === demo.code);
     eq(served.sourceCode, 'protunisie-construction-2026'); eq(served.min, 1150000);

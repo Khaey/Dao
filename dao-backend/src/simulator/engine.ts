@@ -320,12 +320,13 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
   return { status, tier, tierApplies, lines, totalMin, totalMax, unpriced, notes };
 }
 
+// Guides are published references or D.A.O. estimates (kind dao_rule, #836).
 // Keep published guides distinct from approved benchmarks. Use the same
 // calculation rules, but never mix their totals or claim work-level coverage.
 function planningCost(catalog: SimCatalog, a: Answers, original: Report['cost']): Report['cost'] {
   if (original.status !== 'unavailable' || (a.kind !== 'construction' && a.kind !== 'renovation')) return original;
   const rates: SimRate[] = (catalog.guides ?? [])
-    .filter(g => g.projectKind === a.kind && g.source.uri && g.min > 0 && g.max >= g.min)
+    .filter(g => g.projectKind === a.kind && (g.source.uri || g.source.kind === 'dao_rule') && g.min > 0 && g.max >= g.min)
     .map((g, position) => ({ ...g, position, measure: 'cost', sourceCode: g.source.code,
       sourceLocator: g.source.uri ?? '', lotCodes: [], workCodes: [], revision: 1, verifiedAt: null }));
   if (!rates.length) return original;
@@ -351,6 +352,7 @@ function planningCost(catalog: SimCatalog, a: Answers, original: Report['cost'])
   cost.notes = [house
     ? 'Repère national sur la surface habitable totale, tous niveaux confondus. Terrain, études et options comme le jardin à prévoir séparément.'
     : 'Repère national de rénovation. Les pièces comprises dans le logement entier ne sont pas ajoutées une seconde fois.'];
+  if (cost.lines.some(l => (catalog.guides ?? []).some(g => g.source.kind === 'dao_rule' && l.sources.includes(g.source.code)))) cost.notes[0] += ' Montants calculés par D.A.O., toutes taxes comprises, pas encore relus par un professionnel.';
   if (cost.perUnit) cost.notes.push('Prix au m² du premier poste. Précisez les surfaces pour obtenir le total.');
   cost.notes.push(NOTE);
   return cost;
