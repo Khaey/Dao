@@ -1,3 +1,4 @@
+import { DropboxSignRefusal } from '../src/integrations/providers/dropboxSignTestTransport.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -65,6 +66,8 @@ test('work contract API (#900): a failed trial is released, a finished one is on
   const failing = harness({ send: async () => { throw new Error('DROPBOX_TEST_REQUEST_FAILED'); } });
   assert.equal((await failing.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).status, 502);
   assert.equal(failing.calls.at(-1)![1].p_event, 'esign_cancelled');
+  const refused = harness({ send: async () => { throw new DropboxSignRefusal(402, 'payment_required'); } });
+  assert.match((await (await refused.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any).error, /refusé l’essai \(402 · payment_required\)/);
   const pending = harness(); const waiting = await (await pending.post({ action: 'esign_refresh', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any;
   assert.equal(waiting.data.esignSigned, 1); assert.equal(pending.calls.some(c => c[1].p_event), false);
   const done = harness({ complete: true }); await done.post({ action: 'esign_refresh', idempotencyKey: key, contractId: C, viewAwardId: A });

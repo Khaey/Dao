@@ -42,6 +42,18 @@ export type DropboxSandboxStatus = Readonly<{
   kind: 'test_only';
 }>;
 
+/** Motif donné par Dropbox Sign, sans adresse e-mail ni clé : statut HTTP, code et phrase du service. */
+export class DropboxSignRefusal extends Error {
+  constructor(readonly status: number, readonly detail: string) { super('DROPBOX_TEST_REQUEST_FAILED'); }
+}
+async function refusal(response: Response, apiKey: string) {
+  const body = await response.json().catch(() => null) as { error?: { error_name?: unknown; error_msg?: unknown } } | null;
+  const text = (value: unknown) => typeof value === 'string' ? value : '';
+  const detail = [text(body?.error?.error_name), text(body?.error?.error_msg)].filter(Boolean).join(' : ')
+    .replaceAll(apiKey, '…').replace(/[^\s@]+@[^\s@]+/g, '…').replace(/\s+/g, ' ').slice(0, 240);
+  return new DropboxSignRefusal(response.status, detail);
+}
+
 /** Pass an explicit fetcher: no network calls without server integration. */
 export class DropboxSignTestTransport {
   private readonly apiKey: string;
@@ -105,7 +117,7 @@ export class DropboxSignTestTransport {
       headers: { Authorization: this.authorization() },
       body,
     });
-    if (!response.ok) throw new Error('DROPBOX_TEST_REQUEST_FAILED');
+    if (!response.ok) throw await refusal(response, this.apiKey);
     const data = await response.json() as { signature_request?: { signature_request_id?: unknown; test_mode?: unknown; signatures?: Array<{ order?: unknown }> } };
     const record = data?.signature_request;
     if (!record || record.test_mode !== true || typeof record.signature_request_id !== 'string'

@@ -1,7 +1,7 @@
 // #900 — API du contrat Client–Artisan facultatif : préparation, PDF, dépôt du document signé, confirmation, essai en ligne.
 // Droits, états et immuabilité sont appliqués en base. Un essai de signature en ligne n'est jamais un contrat signé.
 import { createHash } from 'node:crypto';
-import type { DropboxSignTestTransport } from '../integrations/providers/dropboxSignTestTransport.js';
+import { DropboxSignRefusal, type DropboxSignTestTransport } from '../integrations/providers/dropboxSignTestTransport.js';
 import { pdfPrintable } from '../services/QuotePdfService.js';
 import { workContractPdf, type WorkContractDocument } from '../services/WorkContractPdf.js';
 
@@ -103,9 +103,13 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
       })).signatureRequestId;
     } catch (cause) {
       await record('esign_cancelled');
-      return (cause as Error)?.message === 'DROPBOX_TEST_SIGNERS_INVALID'
-        ? fail(409, 'SIGNERS', 'Le nom ou l’adresse e-mail d’une des parties ne permet pas la signature en ligne. Signez sur papier.')
-        : fail(502, 'PROVIDER', 'L’essai n’a pas pu être envoyé. Rien n’a changé ; la signature sur papier reste possible.');
+      if ((cause as Error)?.message === 'DROPBOX_TEST_SIGNERS_INVALID')
+        return fail(409, 'SIGNERS', 'Le nom ou l’adresse e-mail d’une des parties ne permet pas la signature en ligne. Signez sur papier.');
+      if (cause instanceof DropboxSignRefusal)
+        return fail(502, 'PROVIDER', `Dropbox Sign a refusé l’essai (${[cause.status, cause.detail].filter(Boolean).join(' · ')}). Rien n’a changé ; la signature sur papier reste possible.`);
+      if ((cause as Error)?.message === 'DROPBOX_TEST_RESPONSE_UNEXPECTED')
+        return fail(502, 'PROVIDER', 'Dropbox Sign a répondu de façon inattendue. Un e-mail d’essai a pu partir : ignorez-le, il n’a aucune valeur.');
+      return fail(502, 'PROVIDER', 'L’essai n’a pas pu être envoyé. Rien n’a changé ; la signature sur papier reste possible.');
     }
     const sent = await record('esign_sent', ref);
     if (sent.error) return refused(sent.error);

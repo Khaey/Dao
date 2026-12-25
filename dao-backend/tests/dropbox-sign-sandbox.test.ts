@@ -95,3 +95,9 @@ test('missing server credential and bad provider status fail closed without disc
   const client = new DropboxSignTestTransport({ apiKey: 'unit-test-placeholder', fetcher: mock });
   await assert.rejects(client.sendTestRequest(req()), /REQUEST_FAILED/);
 });
+
+test('a refusal keeps the provider reason, without e-mail address or key', async () => {
+  const mock: typeof fetch = (async () => new Response(JSON.stringify({ error: { error_name: 'bad_request', error_msg: 'Invalid signer a@example.test for unit-test-placeholder' } }), { status: 400 })) as typeof fetch;
+  await assert.rejects(new DropboxSignTestTransport({ apiKey: 'unit-test-placeholder', fetcher: mock }).sendTestRequest(req()),
+    (error: any) => error.status === 400 && error.detail === 'bad_request : Invalid signer … for …');
+});
