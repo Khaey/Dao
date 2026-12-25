@@ -48,6 +48,7 @@ const QUOTE_FRAME:PdfFrame={kind:'Devis professionnel',banner:'OFFRE COMMERCIALE
 export class PdfLayout {
   private pages:string[][]=[];
   private y=0;
+  private images:string[]=[];
   constructor(private readonly reference:string,private readonly frame:PdfFrame=QUOTE_FRAME) { this.addPage(); }
 
   private page(){return this.pages[this.pages.length-1];}
@@ -129,16 +130,16 @@ export class PdfLayout {
     this.y-=highlight?34:24;
   }
   table(rows:Array<{designation:string;unit:string;quantity:string;unitPrice:string;total:string}>){
-    const x=32;const widths=[246,50,55,90,90];
+    const x=42;const total=PAGE_WIDTH-84;const widths=[226,50,55,90,90];
     const header=()=>{
-      this.ensure(28);const h=24;this.rect(x,this.y-h,531,h,INK);
+      this.ensure(28);const h=24;this.rect(x,this.y-h,total,h,PEACH,LINE);
       const labels=['Désignation','Unité','Qté','P.U. (TND)','Total (TND)'];let cursor=x;
-      labels.forEach((label,index)=>{this.text(index<3?cursor+5:cursor+widths[index]-5,this.y-15,label,7,true,WHITE,index<3?'left':'right');cursor+=widths[index];});
+      labels.forEach((label,index)=>{this.text(index<3?cursor+5:cursor+widths[index]-5,this.y-15,label,7,true,INK,index<3?'left':'right');cursor+=widths[index];});
       this.y-=h;
     };
     header();
     if(!rows.length){
-      this.rect(x,this.y-28,531,28,PAPER,LINE);this.text(x+7,this.y-18,'Aucun poste détaillé renseigné.',8,false,MUTED);this.y-=28;return;
+      this.rect(x,this.y-28,total,28,PAPER,LINE);this.text(x+7,this.y-18,'Aucun poste détaillé renseigné.',8,false,MUTED);this.y-=28;return;
     }
     rows.forEach((row,rowIndex)=>{
       let designation=this.wrap(row.designation,widths[0]-12,8);
@@ -148,7 +149,7 @@ export class PdfLayout {
         const capacity=Math.max(1,Math.floor((this.y-BOTTOM-8)/10));
         const chunk=designation.splice(0,capacity);
         const h=Math.max(24,chunk.length*10+8);
-        this.rect(x,this.y-h,531,h,rowIndex%2?PAPER:WHITE,LINE);
+        this.rect(x,this.y-h,total,h,rowIndex%2?PAPER:WHITE,LINE);
         let cursor=x;for(const w of widths.slice(0,-1)){cursor+=w;this.line(cursor,this.y,cursor,this.y-h);}
         chunk.forEach((part,index)=>this.text(x+6,this.y-15-index*10,part,8));
         cursor=x+widths[0];this.text(cursor+5,this.y-15,firstChunk?row.unit:'suite',8);cursor+=widths[1];
@@ -165,11 +166,19 @@ export class PdfLayout {
   signatures(parties:readonly [string,string],note:string){
     const height=138;const boxWidth=(PAGE_WIDTH-84-14)/2;this.ensure(height+10);
     parties.forEach((title,index)=>{
-      const x=42+index*(boxWidth+14);this.rect(x,this.y-height,boxWidth,height,undefined,MUTED);
+      const x=42+index*(boxWidth+14);this.rect(x,this.y-height,boxWidth,height,undefined,LINE);
       this.text(x+10,this.y-16,title,10,true);this.text(x+10,this.y-30,note,7,false,MUTED);
       this.text(x+10,this.y-52,'Nom :',9);this.text(x+10,this.y-70,'Fait à :',9);this.text(x+boxWidth/2,this.y-70,'Le :',9);this.text(x+10,this.y-88,'Signature :',9);
     });
     this.y-=height+10;
+  }
+  /** Une photo JPEG par page, à l'échelle de la page. */
+  photo(title:string,bytes:Uint8Array,size:{width:number;height:number;components:number}){
+    this.addPage();this.section(title);
+    const ratio=Math.min((PAGE_WIDTH-84)/size.width,(this.y-BOTTOM)/size.height);
+    const w=Math.round(size.width*ratio);const h=Math.round(size.height*ratio);
+    this.images.push(`<< /Type /XObject /Subtype /Image /Width ${size.width} /Height ${size.height} /ColorSpace /${size.components===1?'DeviceGray':'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n${Buffer.from(bytes).toString('latin1')}\nendstream`);
+    this.command(`q ${w} 0 0 ${h} 42 ${(this.y-h).toFixed(1)} cm /Im${this.images.length} Do Q`);this.y-=h+10;
   }
   spacer(height=8){this.y-=height;}
   finish(){
@@ -177,6 +186,8 @@ export class PdfLayout {
     const objects:string[]=['<< /Type /Catalog /Pages 2 0 R >>','',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+    const imageRefs=this.images.map((image,index)=>`/Im${index+1} ${objects.push(image)} 0 R`).join(' ');
+    const xObjects=imageRefs?` /XObject << ${imageRefs} >>`:'';
     const kids:number[]=[];
     this.pages.forEach((commands,index)=>{
       const pageNo=objects.length+1;const contentNo=pageNo+1;kids.push(pageNo);
@@ -184,7 +195,7 @@ export class PdfLayout {
         `BT /F1 7 Tf ${rgb(MUTED)} rg 42 27 Td (${pdfText(this.frame.notice)}) Tj ET`,
         `BT /F2 7 Tf ${rgb(MUTED)} rg ${(553-pdfTextWidth(`Page ${index+1} / ${total}`,7,true)).toFixed(1)} 27 Td (${pdfText(`Page ${index+1} / ${total}`)}) Tj ET`];
       const content=[...commands,...footer].join('\n');
-      objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentNo} 0 R >>`);
+      objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjects} >> /Contents ${contentNo} 0 R >>`);
       objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
     });
     objects[1]=`<< /Type /Pages /Kids [${kids.map(value=>`${value} 0 R`).join(' ')}] /Count ${kids.length} >>`;
@@ -192,7 +203,7 @@ export class PdfLayout {
     objects.forEach((object,index)=>{offsets.push(body.length);body+=`${index+1} 0 obj\n${object}\nendobj\n`;});
     const xref=body.length;
     body+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n${offsets.slice(1).map(value=>`${String(value).padStart(10,'0')} 00000 n `).join('\n')}\ntrailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-    return Uint8Array.from(body,character=>character.charCodeAt(0)&0xff);
+    return new Uint8Array(Buffer.from(body,'latin1'));
   }
 }
 
