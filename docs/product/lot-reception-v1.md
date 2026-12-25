@@ -12,9 +12,9 @@ Décision d'Ahmed (25/12/2026) : le procès-verbal est **paramétrable**. S'il e
 Le choix peut changer à tout moment ; un procès-verbal existant reste lisible et peut être terminé.
 
 ## Petit chantier : rien à remplir
-Règle d'Ahmed (25/12/2026) : un utilisateur simple garde toujours une utilisation simple. Tant qu'aucun procès-verbal, réserve ou versement
-n'est utilisé, l'écran du Client n'affiche que « Clôturer le chantier », en un clic et sans explication ; le procès-verbal reste proposé dans un
-volet facultatif. Un solde inconnu (versements non suivis dans D.A.O.) n'est jamais un point à régler.
+Règle d'Ahmed (25/12/2026) : un utilisateur simple garde toujours une utilisation simple. Sans procès-verbal demandé, réserve ouverte ni
+versement en attente, le Client clôture en un clic, sans explication. Un solde inconnu (versements non suivis dans D.A.O.) n'est jamais un
+point à régler. L'écran est le même pour tous les chantiers : Ahmed a préféré cet écran à une version réduite au seul bouton.
 
 ## Procès-verbal d'un lot
 - Le Client ou l'Artisan titulaire le prépare, l'autre l'accepte ou le conteste avec un motif. Un silence ne vaut jamais accord.

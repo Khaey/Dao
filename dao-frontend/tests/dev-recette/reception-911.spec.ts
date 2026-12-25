@@ -9,9 +9,6 @@ async function openReception(page: Page, projectId: string) {
   await page.goto(`/app/native-execution/${projectId}?section=reception`);
   await waitForContent(page);
   await expect(page.getByText("Chargement de la réception…")).toHaveCount(0, { timeout: 20_000 });
-  // Petit chantier : le choix du procès-verbal est dans un volet facultatif.
-  const option = page.getByText("Demander un procès-verbal de réception (facultatif)");
-  if (await option.count()) await option.click();
   return page.getByTestId("project-reception");
 }
 

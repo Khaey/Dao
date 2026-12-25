@@ -37,10 +37,6 @@ export const roleName: Record<Role, string> = { client: 'Le Client', contractor:
 
 export const warrantyActive = (warranty: Warranty, today: string) => warranty.endsOn >= today;
 
-/** Rien d'optionnel n'est utilisé (procès-verbal, réserve, versement) : l'écran se réduit à la clôture. */
-export const isSimple = (data: ReceptionSnapshot) => data.rule === 'none' && !data.closure.remaining?.pendingPayments
-  && data.lots.every(l => !l.reception && !l.previous.length && !l.reserveCount && l.money.balanceMillimes === null && BigInt(l.money.confirmedMillimes) === BigInt(0));
-
 export function lotStatus(lot: ReceptionLot, rule: Rule): { label: string; tone: StatusTone } {
   const r = lot.reception;
   if (!r) return rule === 'none' ? { label: 'Non demandée', tone: 'neutral' } : { label: 'À préparer', tone: 'waiting' };

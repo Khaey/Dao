@@ -81,29 +81,16 @@ const shot = async (page: Page, name: string, device: string) => {
   await page.setViewportSize(size);
 };
 
-test('petit chantier : le Client clôture en un clic, sans rien remplir', async ({ page }, info) => {
+test('petit chantier : le Client clôture en un clic, sans explication à écrire', async ({ page }, info) => {
   const commands = await open(page, 'client', { rule: 'none', simple: true });
-  await expect(page.getByLabel('Procès-verbal obligatoire')).toBeHidden();
-  await expect(page.getByTestId('project-reception').getByRole('grid')).toHaveCount(0);
-  await shot(page, '0-simple', info.project.name);
+  await expect(page.getByLabel('Procès-verbal obligatoire')).not.toBeChecked();
+  await expect(page.getByTestId('project-closure')).not.toContainText('Solde');
+  await shot(page, '0-petit', info.project.name);
   await page.getByRole('button', { name: 'Clôturer le chantier' }).click();
   await expect(page.getByTestId('project-closed')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Rouvrir le chantier' })).toBeVisible();
-  await shot(page, '0-simple-cloture', info.project.name);
   expect(commands).toHaveLength(1);
   expect(commands[0]).toMatchObject({ action: 'close', projectId }); expect(commands[0].reason).toBeUndefined();
-});
-
-test('petit chantier : le procès-verbal reste proposé au Client', async ({ page }) => {
-  await open(page, 'client', { rule: 'none', simple: true });
-  await page.getByText('Demander un procès-verbal de réception (facultatif)').click();
-  await page.getByLabel('Procès-verbal obligatoire').click();
-  await expect(page.getByTestId('lot-reception')).toBeVisible();
-});
-
-test('petit chantier : l’Artisan n’a rien à faire', async ({ page }) => {
-  await open(page, 'contractor', { rule: 'none', simple: true });
-  await expect(page.getByTestId('project-reception')).toHaveText('Le Client ne demande pas de procès-verbal sur ce chantier.');
 });
 
 test('par défaut rien n’est demandé ; le Client coche, prépare et envoie le procès-verbal', async ({ page }, info) => {
