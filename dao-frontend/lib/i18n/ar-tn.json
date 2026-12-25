@@ -6021,5 +6021,7 @@
  "Montants calculés par D.A.O.": "مبالغ حسبتهم D.A.O.",
  "Calculée à partir de vos réponses et de fourchettes calculées par D.A.O. Ce n’est pas un devis.": "محسوبة من أجوبتك ومن أسوام تقريبية حسبتهم D.A.O. هذا موش دوفي.",
  "m²": "م²",
- "ml": "م.ط"
+ "ml": "م.ط",
+ "Un contrat signé a été déposé pour cette attribution : elle ne peut plus être annulée ici.": "فمّا عقد مصحّح للاختيار هاذا: ما عادش ينجّم يتلغى من هنا.",
+ "Un versement est enregistré sur ce lot : l’attribution ne peut pas être annulée tant qu’il est en cours ou confirmé.": "فمّا دفعة مسجّلة على القسم هاذا: الاختيار ما ينجّمش يتلغى مادامها موجودة."
 }
