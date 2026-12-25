@@ -51,8 +51,8 @@ export default function NewProject() {
     { id: 'marketplace' as const, icon: Search, title: 'Je cherche des professionnels', text: 'Préparer un DAO pour recevoir des offres.', steps: ['Décrivez le chantier et sa localisation', 'Structurez-le en lots de travaux', 'D.A.O. relit le dossier avant publication'] },
     { id: 'existing' as const, icon: Users, title: 'J’ai déjà mes artisans / entreprises', text: 'Inviter mon équipe et suivre mes travaux.', steps: ['Décrivez le chantier et son avancement', 'Un lot principal par artisan', 'Chaque artisan reçoit son lien d’invitation'] },
   ];
-  return <section className="mx-auto max-w-4xl space-y-8">
-    <CreationHeader backHref="/app/projects" eyebrow="Espace de travail" title="Nouveau chantier" description="Comment souhaitez-vous démarrer ? Vous pourrez compléter le chantier à tout moment après sa création." />
+  return <section className="mx-auto max-w-4xl space-y-4">
+    <CreationHeader backHref="/app/projects" title="Nouveau chantier" description="Comment souhaitez-vous démarrer ? Vous pourrez compléter le chantier à tout moment après sa création." />
     <div className={cn('grid gap-4', assistantEnabled && 'md:grid-cols-2')}>
       {assistantEnabled && <Link href="/app/projects/new/assistant" data-testid="entry-assistant" className="group flex flex-col gap-3 rounded-2xl border border-teal/30 bg-teal/5 p-5 transition hover:border-teal/60 hover:bg-teal/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal sm:p-6">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal text-white"><Wand2 size={20} aria-hidden="true" /></span>
@@ -150,7 +150,7 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
   const StepIcon = icons[step - 1];
 
   return <section className="mx-auto max-w-3xl space-y-6">
-    <CreationHeader eyebrow="Nouveau projet" title="Préparons votre chantier" description="Quelques étapes simples pour créer un dossier clair, prêt à recevoir des offres." onBack={step === 1 ? onCancel : undefined} backLabel="Changer de parcours" />
+    <CreationHeader title="Préparons votre chantier" description="Quelques étapes simples pour créer un dossier clair, prêt à recevoir des offres." onBack={step === 1 ? onCancel : undefined} backLabel="Changer de parcours" />
     <Stepper steps={marketplaceSteps} current={step - 1} />
     <div ref={panelRef} className="scroll-mt-24">
       <form noValidate onSubmit={event => { if (step < 4) { event.preventDefault(); next(); return; } void submit(event); }}>

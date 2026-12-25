@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays, FileText, ShieldCheck } from 'lucide-react';
+import { CalendarDays, FileText, ShieldCheck } from 'lucide-react';
+import ProjectHero from '../../../../components/project-tabs/ProjectHero';
 import { Badge, Card, SectionHeading } from '../../../../components/ui';
 import { amendmentStatus, contractStatus, formatDate, formatTnd, readContract, roleLabel, type ContractDetail } from '../../../../lib/contracts';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
@@ -24,11 +24,11 @@ export default function ContractPage() {
   const [error, setError] = useState('');
   useEffect(() => { if (id) readContract(id).then(setData).catch(error => setError(error.message)).finally(() => setLoading(false)); }, [id]);
   if (loading) return <div aria-label="Chargement du dossier contractuel" className="h-64 animate-pulse rounded-2xl bg-black/5"/>;
-  if (error || !data) return <section className="space-y-5"><Link href="/app/contracts" className="inline-flex items-center gap-2 font-semibold text-teal"><ArrowLeft size={16}/>Mes contrats</Link><Card className="border-red-100"><h1 className="font-bold">Dossier indisponible</h1><p role="alert" className="mt-2 text-sm text-red-700">{error || 'Ce dossier est introuvable ou vous n’êtes pas autorisé à le consulter.'}</p></Card></section>;
+  if (error || !data) return <section className="space-y-5"><ProjectHero slim back={{ href: '/app/contracts', label: 'Mes contrats' }} photo="/simulateur/analyse.webp" title="Dossier indisponible" titleId="contract-title" as="h1" /><Card className="border-red-100"><p role="alert" className="text-sm text-red-700">{error || 'Ce dossier est introuvable ou vous n’êtes pas autorisé à le consulter.'}</p></Card></section>;
   const { contract } = data;
-  return <section className="space-y-6">
-    <Link href="/app/contracts" className="inline-flex items-center gap-2 text-sm font-semibold text-teal"><ArrowLeft size={16}/>Mes contrats</Link>
-    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-teal">Dossier privé en lecture seule</p><h1 className="mt-2 text-3xl font-bold">Dossier contractuel — en préparation</h1><p className="mt-2 text-sm text-black/50">Référence {contract.id.slice(0, 8).toUpperCase()} · version {data.version?.version_no ?? '—'}</p></div><div className="flex flex-wrap gap-2"><Badge tone={contract.status === 'ready' ? 'teal' : contract.status === 'cancelled' ? 'red' : 'clay'}>{contractStatus[contract.status] ?? contract.status}</Badge><Badge>Non signé</Badge></div></div>
+  return <section className="space-y-4">
+    <ProjectHero slim back={{ href: '/app/contracts', label: 'Mes contrats' }} photo="/simulateur/analyse.webp" title="Dossier contractuel — en préparation" titleId="contract-title" as="h1">Lecture seule · référence {contract.id.slice(0, 8).toUpperCase()} · version {data.version?.version_no ?? '—'}</ProjectHero>
+    <div className="flex flex-wrap gap-2"><Badge tone={contract.status === 'ready' ? 'teal' : contract.status === 'cancelled' ? 'red' : 'clay'}>{contractStatus[contract.status] ?? contract.status}</Badge><Badge>Non signé</Badge></div>
     <AgreementLinks awardId={contract.award_id} />
     <SignatureReadiness detail={data} />
     <Card className="border-clay/20 bg-clay/[0.06]"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 shrink-0 text-clay"/><div><h2 className="font-bold">Non signé — aucun effet juridique</h2><p className="mt-1 text-sm text-black/60">Ce dossier décrit une préparation technique. Il ne contient aucune action de signature, d’acceptation ou de modification.</p></div></div></Card>

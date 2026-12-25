@@ -13,10 +13,12 @@ const groupPhoto: Record<StaffGroup, string> = {
 
 // Shared chrome of the staff pages: breadcrumb, then the photo banner of mockup 5.
 export function StaffHeader({ group, title, crumb, description, action, home = false, parents = [], photo }: { group: StaffGroup; title: string; crumb?: string; description?: React.ReactNode; action?: React.ReactNode; /** Tableau de bord : racine du fil d’Ariane, donc sans fil. */ home?: boolean; /** Étapes entre le tableau de bord et la page de détail. */ parents?: Array<{ href: string; label: string }>; /** Photo propre au dossier affiché, sinon celle du groupe. */ photo?: string }) {
-  return <>
-    {!home && <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-black/50"><Link href="/app/dao" className="font-semibold hover:text-teal">Tableau de bord</Link>{parents.map(parent => <Fragment key={parent.href}><span aria-hidden="true">/</span><Link href={parent.href} className="font-semibold hover:text-teal">{parent.label}</Link></Fragment>)}<span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 max-w-full truncate">{crumb ?? title}</span></nav>}
-    <ProjectHero dense photo={photo ?? groupPhoto[group]} title={title} titleId="staff-page-title" as="h1" row aside={action}>{description}</ProjectHero>
-  </>;
+  // Mobile : le retour est dans le bandeau, qui commence en haut de l'écran ; le fil reste sur grand écran.
+  const back = parents[parents.length - 1] ?? { href: '/app/dao', label: 'Tableau de bord' };
+  return <div className="lg:space-y-5">
+    {!home && <nav aria-label="Fil d’Ariane" className="hidden min-w-0 flex-wrap items-center gap-x-2 text-sm text-black/50 lg:flex"><Link href="/app/dao" className="font-semibold hover:text-teal">Tableau de bord</Link>{parents.map(parent => <Fragment key={parent.href}><span aria-hidden="true">/</span><Link href={parent.href} className="font-semibold hover:text-teal">{parent.label}</Link></Fragment>)}<span aria-hidden="true">/</span><span aria-current="page" className="min-w-0 max-w-full truncate">{crumb ?? title}</span></nav>}
+    <ProjectHero dense photo={photo ?? groupPhoto[group]} title={title} titleId="staff-page-title" as="h1" row aside={action} back={home ? undefined : { ...back, mobileOnly: true }}>{description}</ProjectHero>
+  </div>;
 }
 
 // Bouton principal des pages Admin : orange vif de la maquette 5 (une classe fournie garde la main).

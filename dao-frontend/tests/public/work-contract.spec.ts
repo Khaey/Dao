@@ -35,6 +35,8 @@ async function open(page: Page, role: Role, start: 'none' | 'to_confirm' | 'draf
     if (route.request().method() === 'GET') return route.fulfill({ json: { data: route.request().url().includes('award_id') ? snapshot()
       : [row(awardId, 'Villa R+1 à Sousse', 'Gros œuvre', '43500000', contract?.state ?? 'none', start === 'to_confirm'), row('20000000-0000-4000-8000-000000000011', 'Immeuble Les Jasmins', 'Électricité', '68400000', 'confirmed'), row('20000000-0000-4000-8000-000000000012', 'Salle de bain · La Marsa', 'Plomberie', '4200000', 'none')] } });
     const body = route.request().postDataJSON(); commands.push(body);
+    if (body.action === 'upload') return route.fulfill({ json: { data: { documentId: '20000000-0000-4000-8000-000000000004', path: 'project/x/contrat.pdf', token: 'jeton' } } });
+    if (body.action === 'deposit') contract = { ...contract, ...none, canDeposit: true, canWithdraw: true, state: 'to_confirm', document: { id: body.documentId, status: 'quarantined', name: 'contrat-signe.pdf', role, at: '2026-12-25T10:00:00Z' }, events: [...contract.events, event('deposited', role)] };
     if (body.action === 'prepare') contract = draft(body.clauses ?? null);
     if (body.action === 'confirm') contract = { ...contract, ...none, state: 'confirmed', events: [...contract.events, event('confirmed', role)] };
     if (body.action === 'dispute') contract = { ...contract, ...free, state: 'disputed', events: [...contract.events, event('disputed', role, body.reason)] };
@@ -100,4 +102,13 @@ test('sans prestataire connecté, seul le papier est proposé', async ({ page })
   await page.getByRole('link', { name: 'Villa R+1 à Sousse' }).click();
   await expect(page.getByTestId('sign-online')).toContainText('Pas encore ouverte');
   await expect(page.getByRole('button', { name: /signature en ligne/ })).toHaveCount(0);
+});
+
+test('l’Artisan dépose le contrat signé, sans être membre du chantier', async ({ page }) => {
+  const commands = await open(page, 'contractor', 'draft');
+  await page.route('**/storage/v1/object/upload/sign/**', route => route.fulfill({ json: { Key: 'dao-private/project/x/contrat.pdf' } }));
+  await page.getByRole('link', { name: 'Villa R+1 à Sousse' }).click();
+  await page.getByLabel('Déposer le contrat signé').setInputFiles({ name: 'contrat-signe.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await expect(page.locator('main').getByRole('status')).toContainText('Document déposé');
+  expect(commands).toMatchObject([{ action: 'upload', contractId, name: 'contrat-signe.pdf', mime: 'application/pdf', size: 8 }, { action: 'deposit', contractId, documentId: '20000000-0000-4000-8000-000000000004' }]);
 });

@@ -74,10 +74,7 @@ export default function ProjectFollowUpPage() {
   };
 
   return <section className="mx-auto w-full max-w-7xl space-y-4">
-    <Link href={fromDao ? '/app/dao/tracking' : '/app/projects'} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal">
-      {fromDao ? '← Suivi terrain' : '← Mes chantiers'}
-    </Link>
-    <ProjectHero slim photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Lots attribués, dates, avancement, documents et conditions au même endroit. Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</ProjectHero>
+    <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Lots attribués, dates, avancement, documents et conditions au même endroit.<span className="max-sm:hidden"> Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</span></ProjectHero>
     {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex min-w-max gap-2">{available.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
         className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}</div>

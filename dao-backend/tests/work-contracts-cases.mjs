@@ -55,8 +55,24 @@ export async function workContractsCases(db, test, { U, as }) {
     await as('clientA', () => rejects(() => send('confirm', { contractId: contract.id }), '42501', 'contract_other_party'));
     await as('proA', () => rejects(() => send('confirm', { contractId: contract.id }), '23514', 'contract_document_pending'));
     await as('proA', () => rejects(() => send('dispute', { contractId: contract.id }), '22023'));
+    // L'Artisan retenu sur offre n'est pas forcément membre du chantier : son contrat suffit, et rien de plus.
+    const upload = (id = contract.id, mime = 'application/pdf', size = 1000) => one('select public.work_contract_document_v1($1,$2,$3,$4)', [id, 'contrat signé.pdf', mime, size]);
+    await as('proA', () => rejects(() => upload(), '23514', 'contract_closed'));
     snap = await as('proA', () => send('dispute', { contractId: contract.id, reason: 'Ma signature manque en page 2.' }));
     eq(snap.contract.state, 'disputed'); eq(snap.contract.canDeposit, true);
+    await db.exec('begin');
+    try {
+      await db.query("update public.project_members set status='revoked' where project_id=$1 and user_id=$2", [award.project_id, U.proA]);
+      const guarded = async (fn, code) => { await db.exec('savepoint s'); await rejects(fn, code); await db.exec('rollback to s'); };
+      for (const who of ['clientB', 'proB', 'admin']) await as(who, () => guarded(() => upload(), '42501'));
+      await as('proA', async () => {
+        await guarded(() => one('select public.create_project_document($1,$2,$3,$4,$5)', [award.project_id, `project/${award.project_id}/x`, 'x.pdf', 'application/pdf', 1000]), '42501');
+        for (const bad of [['image/vnd.dwg', 10], ['application/pdf', 0], ['application/pdf', 20971521]]) await guarded(() => upload(contract.id, ...bad), '22023');
+        await guarded(() => upload(randomUUID()), 'P0002');
+        const made = await upload(); eq(made.path.startsWith(`project/${award.project_id}/`), true);
+        eq((await send('deposit', { contractId: contract.id, documentId: made.documentId })).contract.document.status, 'quarantined');
+      });
+    } finally { await db.exec('rollback'); }
     const second = await doc('proA', 'approved');
     await as('proA', () => send('deposit', { contractId: contract.id, documentId: second }));
     eq((await read('clientA', null)).find(a => a.awardId === award.id).mine, true);
