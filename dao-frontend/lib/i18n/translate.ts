@@ -114,7 +114,7 @@ export function createTranslator(dictionary: Dictionary) {
       const done = sentences.map(sentence => find(sentence, depth + 1));
       if (done.every(sentence => sentence !== null)) return done.join(' ');
     }
-    const wrapped = /^([·:—–•↳(←+\s]*)(.*?)([\s·:;,.…→)]*)$/.exec(text);
+    const wrapped = /^((?:\d+[.)] )?[·:—–•↳(←+\s]*)(.*?)([\s·:;,.…→)]*)$/.exec(text);
     if (wrapped && (wrapped[1] || wrapped[3]) && wrapped[2] !== text) {
       const inner = find(wrapped[2], depth + 1);
       if (inner !== null) return `${wrapped[1]}${inner}${wrapped[3]}`;
