@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import LanguageSwitch from '../../../components/i18n/LanguageSwitch';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
@@ -141,7 +142,10 @@ export default function Register() {
     <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
       <div className="flex items-center justify-between gap-4 px-5 py-2 md:px-8 lg:py-4">
         <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-2xl font-extrabold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
-        <Link href={loginHref} className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`}>Connexion</Link>
+        <div className="flex items-center gap-3 whitespace-nowrap sm:gap-4">
+          <Link href={loginHref} className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`}>Connexion</Link>
+          <LanguageSwitch compact className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`} />
+        </div>
       </div>
     </header>
 

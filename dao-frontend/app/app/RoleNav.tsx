@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { Activity, Languages, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useProjectTitle } from '../../lib/use-project-title';
@@ -12,6 +12,7 @@ import { useClosedProjectTabs, useDecisionNavigationCount } from '../../componen
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { useUnreadCounts } from '../../lib/unread-store';
 import { useUnreadTotal } from './NotificationShortcut';
+import LanguageSwitch from '../../components/i18n/LanguageSwitch';
 import ProjectSidebarCard from './ProjectSidebarCard';
 import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } from '../../lib/session-return';
 
@@ -286,6 +287,7 @@ export default function RoleNav() {
       className={['flex min-h-11 items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold transition', settingsActive ? 'bg-vif text-white' : (dark ? 'text-white/65 hover:bg-white/5 hover:text-white' : 'text-black/60 hover:bg-sand hover:text-ink')].join(' ')}>
       <Settings size={18} className="shrink-0" aria-hidden="true" />Paramètres
     </Link>
+    {!staff && <LanguageSwitch icon={<Languages size={18} className="shrink-0" aria-hidden="true" />} className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-3 text-sm font-semibold text-black/60 hover:bg-sand hover:text-ink" />}
     <div className="hidden min-w-0 items-center gap-3 p-3 lg:flex">
       <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{email.slice(0, 1).toUpperCase() || 'D'}</span>
       <span className="min-w-0 flex-1"><span className="sr-only">Connecté en tant que </span><span className={['block truncate text-xs', dark ? 'text-white/55' : 'text-black/45'].join(' ')}>{email}</span></span>

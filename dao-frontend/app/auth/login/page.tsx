@@ -7,6 +7,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Input } from '../../../components/ui';
+import LanguageSwitch from '../../../components/i18n/LanguageSwitch';
 import { invitationReturn } from '../../../lib/collaboration';
 import { isStaffOnly } from '../../../lib/roles';
 import { ensureAccount } from '../../../lib/account-setup';
@@ -93,9 +94,10 @@ export default function Login() {
       <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
         <div className="flex items-center justify-between gap-4 px-5 py-4 md:px-8">
           <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-2xl font-extrabold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 whitespace-nowrap sm:gap-4">
             <Link href="/" className={`rounded-md py-2 text-sm text-ink/65 hover:text-ink sm:hidden ${focus}`}>← Accueil</Link>
             <Link href={returnTo ? `/auth/register?returnTo=${encodeURIComponent(returnTo)}` : '/auth/register'} className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`}>Créer mon compte</Link>
+            <LanguageSwitch compact className={`rounded-md py-2 text-sm font-semibold hover:text-teal ${focus}`} />
           </div>
         </div>
       </header>

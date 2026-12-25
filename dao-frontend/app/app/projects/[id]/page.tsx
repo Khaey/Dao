@@ -128,7 +128,8 @@ export default function ProjectDetail() {
     const touch = event.changedTouches[0]; const dx = touch.clientX - start.x; const dy = touch.clientY - start.y;
     if (Date.now() - start.t > 700 || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
     if (window.getSelection()?.toString()) return;
-    const next = adjacentPrimaryTab(activeTab, dx < 0 ? 1 : -1, closedTabs);
+    const towardsNext = document.documentElement.dir === 'rtl' ? dx > 0 : dx < 0; // en arabe, l'onglet suivant est à gauche
+    const next = adjacentPrimaryTab(activeTab, towardsNext ? 1 : -1, closedTabs);
     if (!next) return;
     swipeDirection.current = dx < 0 ? 1 : -1; selectTab(next);
   }
