@@ -1,10 +1,10 @@
 'use client';
 
 import { timedFetch } from '../../../../lib/timed-fetch';
-import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Lock, Send } from 'lucide-react';
+import { Lock, Send } from 'lucide-react';
+import ProjectHero from '../../../../components/project-tabs/ProjectHero';
 import { Card } from '../../../../components/ui';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { notifyUnreadChanged } from '../../../../lib/unread-events';
@@ -65,14 +65,10 @@ export default function ThreadPage() {
   }
 
   return <section className="mx-auto w-full max-w-4xl space-y-4">
-    <div>
-      <Link href="/app/messages" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-black/60 hover:text-teal"><ArrowLeft aria-hidden="true" size={16} />Messages &amp; Assistance</Link>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight">{conversation?.participant_name || 'Discussion du chantier'}</h1>
-      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-black/55">
-        {conversation?.project_title && <span className="font-semibold text-teal">{conversation.project_title}</span>}
-        <span className="inline-flex items-center gap-1"><Lock aria-hidden="true" size={13} />Messages privés, horodatés et conservés dans l’historique.</span>
-      </p>
-    </div>
+    <ProjectHero slim back={{ href: '/app/messages', label: 'Messages & Assistance' }} photo="/simulateur/maison.webp" title={conversation?.participant_name || 'Discussion du chantier'} titleId="conversation-title" as="h1">
+      {conversation?.project_title && <span className="mr-2 font-semibold">{conversation.project_title}</span>}
+      <span className="inline-flex items-center gap-1"><Lock aria-hidden="true" size={13} />Messages privés et conservés.</span>
+    </ProjectHero>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <Card className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col overflow-hidden p-0">
       <div aria-live="polite" className="flex-1 space-y-5 overflow-y-auto bg-[linear-gradient(180deg,rgba(242,236,228,0.55),transparent_120px)] p-4 sm:p-6">

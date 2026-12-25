@@ -155,7 +155,7 @@ export default function ProjectAssistantPage() {
   if (phase === 'loading') return <div aria-busy="true" className="mx-auto max-w-3xl space-y-4"><span className="sr-only">Chargement…</span><div className="h-9 w-2/3 animate-pulse rounded bg-ink/[0.08]" /><div className="h-48 animate-pulse rounded-2xl bg-white" /></div>;
 
   if (assistantOff) return <section className="mx-auto max-w-3xl space-y-6">
-    <CreationHeader backHref="/app/projects/new" backLabel="Changer de parcours" eyebrow="Assistant D.A.O." title="Assistant indisponible" description="L’assistant de création n’est pas activé pour votre compte. Vous pouvez créer votre chantier manuellement : lots, sous-lots et ouvrages restent disponibles." />
+    <CreationHeader backHref="/app/projects/new" backLabel="Changer de parcours" title="Assistant indisponible" description="L’assistant de création n’est pas activé pour votre compte. Vous pouvez créer votre chantier manuellement : lots, sous-lots et ouvrages restent disponibles." />
     <a href="/app/projects/new#creer-manuellement" className={cn(primaryAction, 'w-full sm:w-auto')}>Créer manuellement</a>
   </section>;
 
@@ -166,7 +166,7 @@ export default function ProjectAssistantPage() {
     const back = guideStep > 0 ? <button type="button" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-ink/70 hover:text-teal" onClick={() => setGuideStep(s => s - 1)}>Retour</button> : null;
     const answered = [SPACES.find(([v]) => v === guide.space)?.[1], NATURES.find(([v]) => v === guide.nature)?.[1], guide.surface ? `${guide.surface} m²` : ''].filter(Boolean);
     return <section className="mx-auto max-w-3xl space-y-6">
-    <CreationHeader backHref="/app/projects/new" backLabel="Changer de parcours" eyebrow="Assistant D.A.O." title="Décrivez votre projet" description="Une question à la fois, toutes facultatives. L’assistant propose ensuite les lots et ouvrages ; vous corrigez avant de créer le chantier." />
+    <CreationHeader backHref="/app/projects/new" backLabel="Changer de parcours" title="Décrivez votre projet" description="Une question à la fois, toutes facultatives. Vous corrigez avant de créer le chantier." />
     {resumable && <div role="status" className="flex flex-col gap-3 rounded-2xl border border-teal/30 bg-teal/5 p-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-ink"><span className="font-semibold">Brouillon en cours :</span> {resumable.title}</p>
       <div className="flex gap-2"><button type="button" className={primaryAction} onClick={() => { setDraft(resumable); setPhase('proposal'); }}>Reprendre</button><button type="button" className={secondaryAction} onClick={() => void restart()}>Recommencer</button></div>
@@ -235,7 +235,7 @@ function ProposalView({ draft, governorates, busy, error, status, headingRef, co
   const canCreate = Boolean(draft.governorateId) && selectedLots.length > 0;
 
   return <section className="mx-auto max-w-4xl space-y-6" aria-busy={busy || undefined}>
-    <CreationHeader onBack={onRestart} backLabel="Recommencer" eyebrow="Proposition de l’assistant" title={proposal.title} description={proposal.summary} />
+    <CreationHeader onBack={onRestart} backLabel="Recommencer" title={proposal.title} description={proposal.summary} />
     <h2 ref={headingRef} tabIndex={-1} className="sr-only">Proposition : {proposal.title}</h2>
     <p className="flex flex-wrap items-center gap-2 text-xs text-ink/70">
       <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-1"><Sparkles size={12} aria-hidden="true" />{proposal.engine.mode === 'llm_validated'

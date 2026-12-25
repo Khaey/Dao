@@ -92,8 +92,7 @@ export default function AgreementPanel({ awardId }: { awardId: string }) {
   return <div className="space-y-5">
     <Card className="space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-[0.14em] text-teal">Avant le contrat · facultatif</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Conditions et calendrier</h1>
-          <p className="mt-1 text-sm text-black/55">Vous êtes {me === 'client' ? 'le Client' : 'l’Artisan attributaire'}. L’accord n’est commun que si les deux parties acceptent exactement la même version.</p></div>
+        <div className="min-w-0 flex-1"><p className="text-sm text-black/55">Vous êtes {me === 'client' ? 'le Client' : 'l’Artisan attributaire'}. L’accord n’est commun que si les deux parties acceptent exactement la même version.</p></div>
         <Badge tone={headline.tone}>{headline.text}</Badge>
       </div>
       {items.length > 0 && <ul className="divide-y divide-black/5 rounded-xl bg-sand/60 px-4">{items.map(item => <li key={item.award_item_id} className="flex flex-wrap items-baseline justify-between gap-2 py-3"><span className="min-w-0 break-words font-semibold text-ink">{item.title}</span><span className="text-sm tabular-nums text-black/70">{formatTnd(item.agreed_millimes)}</span></li>)}</ul>}

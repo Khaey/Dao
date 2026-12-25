@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Flag, MessageSquareQuote, Reply } from 'lucide-react';
+import { Flag, MessageSquareQuote, Reply } from 'lucide-react';
+import ProjectHero from '../project-tabs/ProjectHero';
 import { Card } from '../ui';
 import { Stars } from './ReviewStars';
 import {
@@ -123,19 +123,9 @@ export default function ReceivedReviews() {
   const published = (items ?? []).filter((item) => item.status === 'published');
   const average = published.length ? published.reduce((sum, item) => sum + item.rating, 0) / published.length : null;
 
-  return <section className="mx-auto w-full max-w-4xl space-y-6">
-    <Link href="/app/artisan/profile" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-black/60 hover:text-teal"><ArrowLeft aria-hidden="true" size={16} />Mon dossier professionnel</Link>
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Espace professionnel</p>
-        <h1 className="text-3xl font-bold tracking-tight text-ink">Mes avis clients</h1>
-        <p className="max-w-2xl text-sm text-black/55">Avis publiés par les clients de vos chantiers D.A.O. Répondez publiquement ou signalez un avis qui enfreint les règles.</p>
-      </div>
-      {average != null && <div className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-sm">
-        <Stars value={average} size={18} /><span className="text-lg font-bold text-ink">{formatRating(average)}</span>
-        <span className="text-sm text-black/55">{published.length} avis</span>
-      </div>}
-    </div>
+  return <section className="mx-auto w-full max-w-4xl space-y-4">
+    <ProjectHero slim back={{ href: '/app/artisan/profile', label: 'Mon dossier professionnel' }} photo="/simulateur/chantier.webp" title="Mes avis clients" titleId="reviews-title" as="h1"
+      aside={average != null ? <div className="flex items-center gap-2 rounded-field bg-white px-3 py-2"><Stars value={average} size={16} /><span className="font-bold text-ink">{formatRating(average)}</span><span className="text-sm text-black/55">{published.length} avis</span></div> : undefined}>Répondez publiquement ou signalez un avis qui enfreint les règles.</ProjectHero>
     {error && <Card><p role="alert" className="text-sm text-red-700">{error}</p></Card>}
     {!items && <Card><p role="status" className="text-sm text-black/55">Chargement…</p></Card>}
     {items && items.length === 0 && !error && <Card className="flex flex-col items-center gap-3 px-5 py-10 text-center">

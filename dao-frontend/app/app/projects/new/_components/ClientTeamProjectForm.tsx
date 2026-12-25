@@ -135,7 +135,7 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
   const territoryName = territories.find(item => item.id === governorate)?.name_fr;
 
   if (teamInvitations.length > 0) return <section className="mx-auto max-w-3xl space-y-6">
-    <CreationHeader backHref="/app/projects" eyebrow="Nouveau chantier" title="Créer un chantier avec mon équipe" description="Votre chantier est prêt. Transmettez maintenant chaque invitation à son destinataire." />
+    <CreationHeader backHref="/app/projects" title="Créer un chantier avec mon équipe" description="Votre chantier est prêt. Transmettez maintenant chaque invitation à son destinataire." />
     <Panel title="Chantier et invitations prêts">
       <div className="flex items-start gap-3 rounded-xl border border-teal/20 bg-teal/[0.06] p-4"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal text-white"><Check size={17} aria-hidden="true" /></span><div className="min-w-0"><p role="status" className="font-semibold text-teal">{teamInvitations.length} artisan{teamInvitations.length > 1 ? 's' : ''} · {teamInvitations.length} lot{teamInvitations.length > 1 ? 's' : ''} principal{teamInvitations.length > 1 ? 'aux' : ''}</p><p className="mt-1 text-sm text-ink/70">Chaque artisan rejoindra automatiquement son lot principal après acceptation. Vous pourrez ensuite lui rattacher d’autres lots depuis le chantier.</p></div></div>
       <ul className="mt-5 space-y-4">{teamInvitations.map((item, index) => <li key={item.id} className="rounded-2xl border border-black/[0.08] p-4 sm:p-5">
@@ -149,7 +149,7 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
   </section>;
 
   return <section className="mx-auto max-w-3xl space-y-6">
-    <CreationHeader eyebrow="Nouveau chantier" title="Créer un chantier avec mon équipe" description="Préparez en une fois le chantier, les lots principaux et les invitations de votre équipe." onBack={step === 1 ? onCancel : undefined} backLabel="Changer de parcours" />
+    <CreationHeader title="Créer un chantier avec mon équipe" description="Préparez en une fois le chantier, les lots principaux et les invitations de votre équipe." onBack={step === 1 ? onCancel : undefined} backLabel="Changer de parcours" />
     <Stepper steps={steps} current={step - 1} />
     {referenceError && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Les listes de gouvernorats ou de métiers n’ont pas pu être chargées. Rechargez la page pour réessayer.</p>}
     <div ref={panelRef} className="scroll-mt-24">

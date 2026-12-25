@@ -1,12 +1,13 @@
 'use client';
 import { formatMillimes } from '../../../../../lib/money';
 
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { AlertCircle, CalendarDays, Check, ChevronLeft, Layers, Lock, Send } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, Layers, Lock, Send } from 'lucide-react';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
+import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
 import { Card } from '../../../../../components/ui';
+import { defaultProjectPhoto } from '../../../../../../dao-backend/src/project-journey/hero';
 import { cn } from '../../../../../lib/utils';
 import { DossierSteps, ErrorPanel, primaryAction, secondaryAction, StatusPill } from '../../_components/ProjectUi';
 
@@ -135,14 +136,12 @@ export default function ProjectReview() {
   ];
   const required = checks.filter(check => !check.optional);
   const canSubmit = requests.length > 0 && datesReady && version.status === 'draft';
-  return <section className="mx-auto max-w-4xl space-y-6 pb-4" aria-labelledby="review-title">
-    <Link href={'/app/projects/' + id} className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-teal transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><ChevronLeft size={16} aria-hidden="true" />Fiche du chantier</Link>
-    <header className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_1px_2px_rgba(23,32,42,0.04)] sm:p-7">
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Revue du DAO</p>
-      <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-2"><h1 id="review-title" className="min-w-0 break-words text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-3xl">{version.title}</h1><span className="mt-1.5"><StatusPill status={version.status} /></span></div>
-      <p className="mt-3 max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{version.description || 'Sans description'}</p>
+  return <section className="mx-auto max-w-4xl space-y-4 pb-4" aria-labelledby="review-title">
+    <ProjectHero slim back={{ href: '/app/projects/' + id, label: 'Fiche du chantier' }} photo={defaultProjectPhoto('construction')} title={version.title} titleId="review-title" as="h1" aside={<StatusPill status={version.status} />}>Revue du DAO</ProjectHero>
+    <div className="rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
+      <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{version.description || 'Sans description'}</p>
       <div className="mt-6 border-t border-black/[0.06] pt-5"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Parcours du dossier</p><div className="mt-3"><DossierSteps status={version.status} /></div></div>
-    </header>
+    </div>
     {rejected && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><h2 className="font-semibold text-red-800">Des corrections sont demandées</h2><p className="mt-1.5 text-sm text-red-800">Consultez le commentaire de revue sur la page du projet, corrigez les lots concernés puis soumettez une nouvelle version.</p></div></div>}
     {!datesReady && version.status === 'draft' && isClient && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-start gap-3"><CalendarDays size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" /><div className="min-w-0"><h2 className="font-semibold text-amber-900">Dates souhaitées à compléter avant la soumission.</h2><p className="mt-1.5 text-sm text-amber-900/90">Renseignez une date de début et une date de fin souhaitées pour que D.A.O. puisse préparer la revue du chantier.</p><button type="button" className={cn(primaryAction, 'mt-4')} onClick={() => router.push('/app/projects/' + id + '?tab=overview&edit=project')}>Renseigner les dates</button></div></div></div>}
     {requests.length === 0 && version.status === 'draft' && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-start gap-3"><Layers size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" /><div className="min-w-0"><h2 className="font-semibold text-amber-900">Un lot actif est nécessaire avant la soumission.</h2><p className="mt-1.5 text-sm text-amber-900/90">Créez le lot principal depuis la fiche projet. Aucun lot ne sera créé avant votre validation.</p><button type="button" className={cn(primaryAction, 'mt-4')} onClick={() => router.push('/app/projects/' + id + '?tab=lots')}>Créer le lot principal</button></div></div></div>}

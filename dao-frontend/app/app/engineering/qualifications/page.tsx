@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
+import ProjectHero from '../../../../components/project-tabs/ProjectHero';
 import { Badge, Card, Input, SectionHeading } from '../../../../components/ui';
 
 const specialties: Record<string,string> = {
@@ -69,7 +69,7 @@ export default function EngineeringQualifications() {
     setBusy(false);
   }
   return <section className="mx-auto max-w-4xl space-y-6">
-    <header><Link href="/app/profile" className="text-sm font-semibold text-teal">← Mon profil</Link><h1 className="mt-3 text-3xl font-bold">Qualifications techniques</h1><p className="mt-2 text-sm text-black/60">Déclarez vos compétences. La vérification est une décision distincte ; une pièce déposée ne vaut pas validation.</p></header>
+    <ProjectHero slim back={{ href: '/app/profile', label: 'Mon profil' }} photo="/simulateur/analyse.webp" title="Qualifications techniques" titleId="qualifications-title" as="h1">Déclarez vos compétences. Une pièce déposée ne vaut pas validation.</ProjectHero>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     <Card><SectionHeading title="Déclarer une compétence" /><form onSubmit={declare} className="mt-4 grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold">Spécialité<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" value={specialty} onChange={event=>setSpecialty(event.target.value)}>{Object.entries(specialties).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label><label className="text-sm font-semibold">Intitulé déclaré<Input className="mt-2" value={label} maxLength={200} required onChange={event=>setLabel(event.target.value)} /></label><button disabled={busy || !userId} className="min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50 sm:col-span-2">Enregistrer la déclaration</button></form></Card>
     {rows.some(row=>row.user_id===userId) && <Card><label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={visible} disabled={busy} onChange={event=>void changeVisibility(event.target.checked)} />Afficher mon profil dans l’annuaire technique</label><p className="mt-2 text-sm text-black/60">Seules les spécialités vérifiées et encore valides apparaissent aux Clients. Vous pouvez retirer votre profil à tout moment.</p></Card>}

@@ -13,7 +13,7 @@ import { lotIcon } from '../ui/lot-icon';
 import { cn } from '../../lib/utils';
 import { formatTnd } from '../project-tabs/shared';
 import { DataTable, type DataColumn } from '../ui/data-table';
-import { FilterBar, PageHeader, SidePanel, StatCard, StatusBadge, ToolButton } from '../ui/layout';
+import { FilterBar, SidePanel, StatCard, StatusBadge, ToolButton } from '../ui/layout';
 import { fieldClass, primaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
 import ProjectTakeoffs from '../takeoffs/ProjectTakeoffs';
@@ -184,7 +184,6 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
 
   if (state === 'forbidden') return <p role="alert" className="rounded-panel border border-black/10 bg-white p-5 text-sm text-ink/80">Les ouvrages et quantités sont réservés au Client propriétaire, au gestionnaire affecté et à l’administration.</p>;
   return <div className="space-y-5" data-testid="works-table">
-    {!embedded && <PageHeader eyebrow="Chantier · Travaux" title="Ouvrages et quantités" description="Lots, sous-lots, ouvrages et métrés au même endroit. Les dimensions, métrés et prix restent privés : seuls les ouvrages retenus figurent dans la version publiée du lot." />}
     {embedded && view !== 'metres' && <div className={summaryGrid} data-testid="works-tiles">
         <SummaryTile icon={<Layers size={20} />} value={String(summary?.totals.items ?? '—')} label="ouvrages" />
         <SummaryTile icon={<Network size={20} />} value={String(lots.length)} label="lots" />

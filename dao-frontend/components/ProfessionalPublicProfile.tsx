@@ -286,15 +286,14 @@ export default function ProfessionalPublicProfile({ id, previewOverride }: { id:
   const rating = profile.rating;
 
   return <section className="mx-auto w-full max-w-6xl space-y-6">
-    {!showPreview && <div className="-my-2">{backLink}</div>}
-
     {showPreview && <div role="status" className="flex items-start gap-2.5 rounded-2xl border border-clay/20 bg-clay/10 p-4 text-sm text-clay">
       <Info aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
       <div><strong className="block">APERÇU PRIVÉ — NON PUBLIÉ</strong>
         <span>Prévisualisation propriétaire / staff. Les médias en revue ne sont pas visibles par les clients tant que leur publication n’est pas approuvée et consentie.</span></div>
     </div>}
 
-    <Card className="overflow-hidden p-0">
+    <Card className="relative overflow-hidden p-0">
+      {!showPreview && <Link href={directoryContext} aria-label="Retour aux professionnels" title="Retour aux professionnels" className="absolute left-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-field bg-white/80 text-ink transition hover:bg-white hover:text-teal"><ArrowLeft aria-hidden="true" size={20} /></Link>}
       <div aria-hidden="true" className="h-24 bg-[linear-gradient(120deg,rgba(242,107,29,0.18),rgba(242,236,228,0.9)_55%,rgba(242,107,29,0.16))] sm:h-32" />
       <div className="px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="-mt-10 flex items-end justify-between gap-4 sm:-mt-12">

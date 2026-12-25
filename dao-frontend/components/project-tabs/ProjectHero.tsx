@@ -5,14 +5,24 @@ import { ArrowLeft } from 'lucide-react';
 /** Action secondaire posée sur un bandeau photo. */
 export const heroAction = 'inline-flex min-h-10 items-center gap-1.5 rounded-field bg-white px-3.5 text-sm font-semibold text-ink shadow-sm transition hover:text-teal';
 
+type HeroBackProps = { href?: string; onClick?: () => void; label: string; /** Grand écran : le fil d'Ariane suffit. */ mobileOnly?: boolean };
+
+/** Flèche de retour du bandeau : un lien, ou un bouton quand le retour ne change pas de page. */
+export function HeroBack({ href, onClick, label, mobileOnly }: HeroBackProps) {
+  const look = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-field bg-white/15 text-white transition hover:bg-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${mobileOnly ? 'lg:hidden' : ''}`;
+  const icon = <ArrowLeft aria-hidden="true" size={20} />;
+  return href ? <Link href={href} aria-label={label} title={label} data-print-hide className={look}>{icon}</Link>
+    : <button type="button" onClick={onClick} aria-label={label} title={label} data-print-hide className={look}>{icon}</button>;
+}
+
 /** Bandeau compact de la maquette validée : photo par défaut du type de chantier, titre suivi d'un point orange, une phrase. */
-export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false, dense = false, slim = false, back }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean; dense?: boolean; slim?: boolean; /** Retour posé dans le bandeau `slim`, pour qu'aucune ligne ne le décale vers le bas. */ back?: { href: string; label: string } }) {
+export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false, dense = false, slim = false, back }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean; dense?: boolean; slim?: boolean; /** Retour posé dans le bandeau : aucune ligne au-dessus ne doit le décaler vers le bas. */ back?: HeroBackProps }) {
   // `slim` : écrans de gestion, une seule bande pour laisser la place au tableau.
   if (slim) return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className="relative overflow-hidden rounded-panel bg-ink text-white">
     <img src={photo} alt="" aria-hidden="true" loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/65 to-ink/25" />
     <div className="relative flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-7 lg:py-4">
-      {back && <Link href={back.href} aria-label={back.label} title={back.label} className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-field bg-white/15 text-white transition hover:bg-white/30"><ArrowLeft aria-hidden="true" size={20} /></Link>}
+      {back && <HeroBack {...back} />}
       <div className="min-w-0 flex-[1_1_190px]"><Heading id={titleId ?? 'project-hero-title'} className="break-words text-[22px] font-extrabold leading-tight tracking-tight lg:text-[30px]">{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
         {children && <div className="mt-0.5 text-[13px] leading-snug text-white/85 lg:text-[15px]">{children}</div>}</div>
       {aside && <div className="max-w-full shrink-0">{aside}</div>}
@@ -22,10 +32,10 @@ export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2',
     <img src={photo} alt="" aria-hidden="true" loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/70 to-ink/35" />
     <div className={`relative flex gap-4 ${dense ? 'px-3.5 py-3 min-[701px]:px-[22px] min-[701px]:py-[22px] lg:px-11 lg:py-7' : large ? 'px-3.5 py-3 min-[701px]:px-[22px] min-[701px]:py-[22px] lg:px-7 lg:py-5 lg:gap-6' : 'px-[18px] py-[18px] min-[701px]:px-[22px] min-[701px]:py-[22px] lg:min-h-[190px] lg:px-11 lg:py-9 lg:gap-6'} ${row ? (large ? 'items-center justify-between' : 'flex-col items-start justify-between min-[761px]:flex-row min-[761px]:items-center') : 'flex-col md:flex-row md:items-end md:justify-between'}`}>
-      <div className="min-w-0 max-w-3xl">
+      <div className="flex min-w-0 max-w-3xl items-start gap-2.5">{back && <HeroBack {...back} />}<div className="min-w-0">
         <Heading id={titleId ?? 'project-hero-title'} className={`break-words font-extrabold tracking-tight ${dense ? 'text-[20px] leading-[1.25] min-[701px]:text-[30px]' : ''} ${large ? 'line-clamp-2 text-[18px] min-[701px]:line-clamp-none' : ''} ${large ? 'leading-[1.25] min-[701px]:leading-[1.5] min-[701px]:text-[30px] lg:text-[40px] lg:leading-[1.15] lg:tracking-[-0.02em]' : 'text-[28px] leading-[1.5] min-[701px]:text-[28px] lg:text-[46px] lg:tracking-[-0.02em]'}`}>{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
         {children && <div className={`${large ? 'mt-1.5 text-[14.5px] leading-normal lg:mt-1.5 lg:max-w-[760px] lg:text-[17px] lg:leading-[1.45]' : 'mt-1.5 line-clamp-2 text-[14.5px] leading-normal min-[701px]:line-clamp-none lg:mt-3 lg:max-w-[720px] lg:text-[19px] lg:leading-[1.5]'} text-white/85`}>{children}</div>}
-      </div>
+      </div></div>
       {aside && <div className="shrink-0">{aside}</div>}
     </div>
   </section>;

@@ -1,9 +1,9 @@
 'use client';
 import { formatTndUnits } from '../../../../../lib/money';
 
-import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Pencil } from 'lucide-react';
 import { cn } from '../../../../../lib/utils';
+import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
 import { primaryAction, secondaryAction } from '../../_components/ProjectUi';
 
 /*
@@ -13,16 +13,8 @@ import { primaryAction, secondaryAction } from '../../_components/ProjectUi';
  */
 
 /** Retour : `backHref` (lien) ou `onBack` (bouton). Sans l'un ni l'autre, pas de retour : on n'expose aucun lien qui perdrait la saisie en cours. */
-export function CreationHeader({ eyebrow, title, description, onBack, backHref, backLabel = 'Mes chantiers' }: { eyebrow: string; title: string; description: string; onBack?: () => void; backHref?: string; backLabel?: string }) {
-  const backClass = '-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-teal transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
-  return <header className="space-y-4">
-    {onBack ? <button type="button" onClick={onBack} className={backClass}><ChevronLeft size={16} aria-hidden="true" />{backLabel}</button> : backHref ? <Link href={backHref} className={backClass}><ChevronLeft size={16} aria-hidden="true" />{backLabel}</Link> : null}
-    <div>
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">{eyebrow}</p>
-      <h1 className="mt-2 text-[1.75rem] font-bold leading-tight tracking-tight text-ink sm:text-3xl">{title}</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/70">{description}</p>
-    </div>
-  </header>;
+export function CreationHeader({ title, description, onBack, backHref, backLabel = 'Mes chantiers' }: { title: string; description: string; onBack?: () => void; backHref?: string; backLabel?: string }) {
+  return <ProjectHero slim photo="/simulateur/chantier.webp" title={title} titleId="creation-title" as="h1" back={onBack ? { onClick: onBack, label: backLabel } : backHref ? { href: backHref, label: backLabel } : undefined}>{description}</ProjectHero>;
 }
 
 /** Progression : barres + libellés à partir de 640 px, légende unique sur mobile (pas de mots coupés). */
