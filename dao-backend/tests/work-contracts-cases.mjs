@@ -60,6 +60,7 @@ export async function workContractsCases(db, test, { U, as }) {
     await as('proA', () => rejects(() => upload(), '23514', 'contract_closed'));
     snap = await as('proA', () => send('dispute', { contractId: contract.id, reason: 'Ma signature manque en page 2.' }));
     eq(snap.contract.state, 'disputed'); eq(snap.contract.canDeposit, true);
+    let copy;
     await db.exec('begin');
     try {
       await db.query("update public.project_members set status='revoked' where project_id=$1 and user_id=$2", [award.project_id, U.proA]);
@@ -71,7 +72,19 @@ export async function workContractsCases(db, test, { U, as }) {
         await guarded(() => upload(randomUUID()), 'P0002');
         const made = await upload(); eq(made.path.startsWith(`project/${award.project_id}/`), true);
         eq((await send('deposit', { contractId: contract.id, documentId: made.documentId })).contract.document.status, 'quarantined');
+        await guarded(() => one('select public.work_contract_document_check_v1($1,$2,$3,$4)', [contract.id, made.documentId, U.proA, 'approve']), '42501');
+        copy = made.documentId;
       });
+      // Contrôle du fichier par le serveur seul : un document d'une partie, privé et non classé, tant que le contrat est ouvert.
+      const check = (step, who = U.proA, id = copy, on = contract.id) => one('select public.work_contract_document_check_v1($1,$2,$3,$4)', [on, id, who, step]);
+      for (const [step, who, id] of [['read', U.proB], ['read', U.clientA], ['approve', U.clientA], ['approve', U.proA, file]]) await guarded(() => check(step, who, id), '42501');
+      await guarded(() => check('refuse'), '22023'); await guarded(() => check('read', U.proA, copy, randomUUID()), 'P0002');
+      eq((await check('read')).status, 'quarantined'); eq((await check('approve')).status, 'approved'); eq((await check('approve')).status, 'approved', 'replay ');
+      eq((await read('clientA', award.id)).contract.canConfirm, true, 'the other party can answer without a manager ');
+      await as('clientA', () => send('dispute', { contractId: contract.id, reason: 'Signature à refaire' }));
+      await as('clientA', () => send('withdraw', { contractId: contract.id, reason: 'Fin du contrôle' }));
+      await db.query("update public.documents set status='quarantined' where id=$1", [copy]);
+      await guarded(() => check('approve'), '23514');
     } finally { await db.exec('rollback'); }
     const second = await doc('proA', 'approved');
     await as('proA', () => send('deposit', { contractId: contract.id, documentId: second }));

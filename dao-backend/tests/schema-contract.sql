@@ -95,7 +95,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222063500','20261222074500'];
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
-  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000'];
+  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -483,6 +483,12 @@ BEGIN
       RAISE EXCEPTION 'schema contract: work item RPC grant mismatch: %',missing_name;
     END IF;
   END LOOP;
+  -- #900 : le contrôle du fichier d'un contrat est réservé au serveur.
+  IF has_function_privilege('anon','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'schema contract: contract file check must stay server only';
+  END IF;
   -- #619 S2 : usage et échelle du chantier modifiables uniquement par RPC JWT ; recopie interne.
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.set_project_profile_v1(uuid,text,text)',

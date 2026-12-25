@@ -21,6 +21,12 @@ async function openContract(page: Page, url: string) {
   await panel.waitFor({ timeout: 20_000 });
   return panel;
 }
+async function dispute(page: Page) {
+  await page.getByRole("button", { name: "Contester" }).click();
+  await page.getByLabel("Qu’est-ce qui ne va pas dans ce document ?").fill("Fin de recette #900 (test, ne pas traiter)");
+  await page.getByRole("button", { name: "Contester" }).click();
+  await expect(page.locator("main").getByRole("status")).toContainText("Document contesté");
+}
 async function withdraw(page: Page) {
   await page.getByRole("button", { name: /^Retirer (ce|le) contrat$/ }).click();
   await page.getByRole("button", { name: "Retirer le contrat", exact: true }).click();
@@ -28,7 +34,7 @@ async function withdraw(page: Page) {
 }
 
 test("Contrat facultatif : préparation, PDF, dépôt, contestation et retrait", async ({ as, snap }, testInfo) => {
-  test.setTimeout(300_000); // Trois comptes et le contrôle antivirus du fichier.
+  test.setTimeout(300_000); // Trois comptes, dépôt et contrôle du fichier.
   const subject = syntheticLabel("Contrat", testInfo.project.name);
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
@@ -43,6 +49,7 @@ test("Contrat facultatif : préparation, PDF, dépôt, contestation et retrait",
 
   // Reste d'une recette interrompue : le retirer avant de commencer.
   await openContract(client, url);
+  if (await client.getByRole("button", { name: "Contester" }).count()) { await dispute(client); await openContract(client, url); }
   if (await client.getByRole("button", { name: /^Retirer (ce|le) contrat$/ }).count()) { await withdraw(client); await openContract(client, url); }
   await snap(client, "contrat-sans-contrat-client");
   await client.getByLabel("Conditions particulières (facultatif)").fill(subject);
@@ -85,10 +92,7 @@ test("Contrat facultatif : préparation, PDF, dépôt, contestation et retrait",
   }).toPass({ timeout: 90_000, intervals: [3_000, 10_000] });
   await expect(client.getByRole("button", { name: "Document signé" })).toBeVisible();
   await snap(client, "contrat-a-confirmer-client");
-  await client.getByRole("button", { name: "Contester" }).click();
-  await client.getByLabel("Qu’est-ce qui ne va pas dans ce document ?").fill("Fin de recette #900 (test, ne pas traiter)");
-  await client.getByRole("button", { name: "Contester" }).click();
-  await expect(client.locator("main").getByRole("status")).toContainText("Document contesté");
+  await dispute(client);
 
   await expect(await openContract(artisan, url)).toContainText("Fin de recette #900");
   await openContract(client, url);

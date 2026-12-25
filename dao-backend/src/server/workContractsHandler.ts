@@ -10,6 +10,8 @@ export type WorkContractsPorts = {
   db: RpcDb; service: () => RpcDb; resolveActor: (authorization: string | null) => Promise<{ id: string } | null>;
   /** Lien d'envoi vers le stockage privé ; appelé seulement pour un chemin rendu par la base. */
   signUpload: (path: string) => Promise<string>;
+  /** Contenu du fichier déposé ; `null` s'il n'est pas arrivé. Appelé seulement pour un chemin rendu par la base. */
+  readUpload: (path: string) => Promise<Uint8Array | null>;
   transport: (apiKey: string) => Pick<DropboxSignTestTransport, 'sendTestRequest' | 'readTestStatus' | 'cancelTestRequest'>;
 };
 
@@ -58,7 +60,17 @@ export function normalizeWorkContractCommand(body: unknown): { action: WorkContr
   return { action: action as WorkContractAction, input: out, key: idempotencyKey };
 }
 
-export function createWorkContractsHandler({ db, service, resolveActor, signUpload, transport }: WorkContractsPorts) {
+/** Taille annoncée et signature réelle du fichier : un fichier renommé ou tronqué est refusé. */
+export function contractFileMatches(bytes: Uint8Array, mime: string, size: number) {
+  const text = (start: number, end: number) => Buffer.from(bytes.subarray(start, end)).toString('latin1');
+  if (bytes.byteLength !== size) return false;
+  if (mime === 'application/pdf') return text(0, 5) === '%PDF-';
+  if (mime === 'image/jpeg') return text(0, 3) === '\xff\xd8\xff';
+  if (mime === 'image/png') return text(0, 8) === '\x89PNG\r\n\x1a\n';
+  return mime === 'image/webp' && text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP';
+}
+
+export function createWorkContractsHandler({ db, service, resolveActor, signUpload, readUpload, transport }: WorkContractsPorts) {
   const fail = (status: number, code: string, error: string) => Response.json({ error, code }, { status, headers });
   const refused = (error: any) => { const m = workContractError(error); return fail(m.status, m.code, m.message); };
   const snapshot = async (awardId: string | null, extra: Record<string, unknown> = {}) => {
@@ -140,6 +152,17 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
       if (command.action === 'esign_send' || command.action === 'esign_refresh') {
         if (typeof viewAwardId !== 'string' || !UUID.test(viewAwardId)) return fail(400, 'BAD_REQUEST', 'Demande invalide.');
         return await electronic(command.action, command.input.contractId, viewAwardId.toLowerCase(), actor.id);
+      }
+      if (command.action === 'deposit') {
+        const check = (step: 'read' | 'approve') => service().rpc('work_contract_document_check_v1', { p_contract_id: command.input.contractId, p_document_id: command.input.documentId, p_actor: actor.id, p_step: step });
+        const { data: file, error: unread } = await check('read');
+        if (unread) return refused(unread);
+        if (file.status === 'quarantined') {
+          const bytes = await readUpload(file.path);
+          if (!bytes || !contractFileMatches(bytes, file.mime, Number(file.size))) return fail(400, 'FILE', 'Ce fichier est illisible ou incomplet. Déposez de nouveau le contrat signé en PDF, JPG, PNG ou WebP.');
+          const approved = await check('approve');
+          if (approved.error) return refused(approved.error);
+        }
       }
       let pending: { ref: string; apiKey: string } | null = null;
       if (command.action === 'esign_cancel') {
