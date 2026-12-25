@@ -78,10 +78,10 @@ test('inscription artisan/entreprise : activité requise, statut pending et redi
   expect(await adminRows('contractor_trades', 'contractor_id', profiles[0].id)).toHaveLength(0);
   recordE2EValue(testInfo, 'contractorProfiles', profiles[0].id);
 
-  await expect(page.getByText('Mon profil professionnel', { exact: true })).toBeVisible();
-  await expect(page.getByText('En attente de vérification', { exact: true })).toBeVisible();
-  await expect(page.getByText(/soumission d’offres sera possible après vérification/)).toBeVisible();
-  await page.getByRole('link', { name: 'Voir mon profil' }).click();
+  // Le badge est facultatif : aucun avertissement ne bloque un nouvel Artisan.
+  await expect(page.getByRole('heading', { name: 'DAO disponibles' })).toBeVisible();
+  await expect(page.getByText('En attente de vérification', { exact: true })).toHaveCount(0);
+  await page.goto('/app/profile#professional-profile');
   await expect(page.getByRole('heading', { name: 'Profil professionnel', exact: true })).toBeVisible();
   await expect(page.getByText(`Atelier E2E ${suffix}`, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Modifier le profil professionnel' }).click();

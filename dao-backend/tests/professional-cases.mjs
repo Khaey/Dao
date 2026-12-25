@@ -115,6 +115,42 @@ export async function professionalCases(db, check) {
     assert.equal((await publicProfile()).portfolio[0].assets[0].asset_kind,'brochure');
     await deny(()=>rpc('client','professional_file_access',['professional',legal.id,false]),'42501');
   });
+  await check('PRO badge requires approved identity and activity proof; insurance never blocks; losing a piece restarts verification',async()=>{
+    const verify=who=>rpc(who,'backoffice_command',['professional',{contractor_id:cp,decision:'verify'},randomUUID()]);
+    const status=async()=>(await dossier()).profile.verification_status;
+    const piece=async(purpose,approve=true)=>{
+      const f=await cmd('pro','file_create',{kind:'professional',purpose,object_path:`professional/${cp}/${purpose}-${randomUUID()}.pdf`,original_name:purpose+'.pdf',mime_type:'application/pdf',size_bytes:100});
+      await rpc('service','professional_confirm_upload',['professional',f.id,users.pro,'f'.repeat(64)]);
+      if(approve)await cmd('reviewer','review_file',{kind:'professional',id:f.id,approve:true,revision:2});
+      return f;
+    };
+    // Seule la patente est approuvée ici : ni l'assurance, ni une identité non contrôlée ne suffisent, même pour l'Admin.
+    await piece('insurance'); const identity=await piece('identity',false);
+    for(const who of ['reviewer','admin'])await deny(()=>verify(who),'23514');
+    assert.equal(await status(),'pending');
+    await cmd('reviewer','review_file',{kind:'professional',id:identity.id,approve:true,revision:2});
+    await deny(()=>verify('pro'),'42501');
+    await verify('reviewer'); assert.equal(await status(),'verified');
+    // Une seconde preuve d'activité couvre la perte de la première ; la perte de l'identité relance la vérification.
+    const rne=await piece('registration'); await verify('reviewer');
+    await cmd('reviewer','review_file',{kind:'professional',id:rne.id,approve:false,reason:'Illisible',revision:3});
+    assert.equal(await status(),'verified');
+    await cmd('reviewer','review_file',{kind:'professional',id:identity.id,approve:false,reason:'Pièce expirée',revision:3});
+    assert.equal(await status(),'pending'); await deny(()=>verify('admin'),'23514');
+    // L'Admin règle les pièces exigées ; jamais aucune, jamais par un autre rôle.
+    const pieces=(who,value)=>rpc(who,'admin_setting_command',['set',JSON.stringify({key:'moderation.badge_pieces',scope:'global',value,reason:'Règle de vérification',expected_override_id:current})]);
+    let current=null;
+    await deny(()=>pieces('reviewer',['activity']),'42501'); await deny(()=>pieces('admin',[]),'22023');
+    await pieces('admin',['activity']); assert.deepEqual((await dossier()).badge_required,['activity']);
+    await verify('reviewer'); assert.equal(await status(),'verified');
+    current=(await db.query("select id from dao_private.setting_overrides where key='moderation.badge_pieces' and superseded_at is null")).rows[0].id;
+    await pieces('admin',['activity','insurance']); assert.equal(await status(),'verified');
+    const paper=(await dossier()).files.find(f=>f.purpose==='insurance');
+    await cmd('reviewer','review_file',{kind:'professional',id:paper.id,approve:false,reason:'Expirée',revision:3});
+    assert.equal(await status(),'pending');
+    await assert.rejects(()=>verify('admin'),e=>e.code==='23514'&&/assurance/.test(e.message)&&!/identité/.test(e.message));
+    await db.query("update dao_private.setting_overrides set superseded_at=now() where key='moderation.badge_pieces'");
+  });
   await check('PRO suspension survives legal edits and blocks publication; audit contains field names only',async()=>{
     await db.query("update public.contractor_profiles set verification_status='suspended' where id=$1",[cp]);
     await cmd('pro','details',{tax_identifier:'SECRET-TAX'}); assert.equal((await dossier()).profile.verification_status,'suspended');

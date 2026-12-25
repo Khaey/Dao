@@ -105,6 +105,8 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
       await record('esign_cancelled');
       if ((cause as Error)?.message === 'DROPBOX_TEST_SIGNERS_INVALID')
         return fail(409, 'SIGNERS', 'Le nom ou l’adresse e-mail d’une des parties ne permet pas la signature en ligne. Signez sur papier.');
+      // Compte gratuit : Dropbox Sign n'envoie qu'à l'adresse de son titulaire (403), ou demande une offre payante (402).
+      if (cause instanceof DropboxSignRefusal && [402, 403].includes(cause.status)) return fail(409, 'ESIGN_PLAN', 'L’abonnement actuel de D.A.O. ne permet pas encore la signature en ligne. Rien n’a changé ; vous pouvez signer sur papier.');
       if (cause instanceof DropboxSignRefusal)
         return fail(502, 'PROVIDER', `Dropbox Sign a refusé l’essai (${[cause.status, cause.detail].filter(Boolean).join(' · ')}). Rien n’a changé ; la signature sur papier reste possible.`);
       if ((cause as Error)?.message === 'DROPBOX_TEST_RESPONSE_UNEXPECTED')
