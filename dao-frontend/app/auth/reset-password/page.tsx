@@ -99,9 +99,9 @@ export default function ResetPassword() {
           <Input id="confirm-password" type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={event => setConfirmation(event.target.value)} required disabled={saving} />
           <Button className="w-full" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer le nouveau mot de passe'}</Button>
         </form>}
-        {!ready && <Link className="mt-5 inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline" href="/auth/forgot-password">Demander un nouveau lien</Link>}
+        {!ready && <Link className="mt-5 flex w-fit min-h-10 items-center text-sm font-semibold text-teal hover:underline" href="/auth/forgot-password">Demander un nouveau lien</Link>}
       </>}
-      <Link className="mt-5 inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline" href="/auth/login">Retour à la connexion</Link>
+      <Link className="mt-2 flex w-fit min-h-10 items-center text-sm font-semibold text-teal hover:underline" href="/auth/login">Retour à la connexion</Link>
     </Card>
   </main>;
 }

@@ -213,7 +213,7 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
   else if (a.other === 'fence') {
     const rate = a.fenceType && a.fenceHeight ? find(`fence_${a.fenceType}`, a.fenceHeight) : undefined;
     main(rate, a.sizes?.fence, q => rate
-      ? `${q} m × ${rate.min / 1000} à ${rate.max / 1000} TND/m`
+      ? `${q} m × ${(rate.min / 1000).toLocaleString('fr-FR')} à ${(rate.max / 1000).toLocaleString('fr-FR')} TND/m`
       : 'Prix au mètre linéaire');
     if (rate?.sourceCode === DEMO_SOURCE_CODE && lines.length) {
       notes.push(a.fenceType === 'stone'
@@ -346,7 +346,7 @@ function planningCost(catalog: SimCatalog, a: Answers, original: Report['cost'])
   for (const l of cost.lines) {
     const rate = rates.find(r => l.code === r.code || l.code.startsWith(r.code + '.'));
     if (rate?.basis === 'm2') l.basis = (cost.perUnit ? '' : l.basis.split(' × ')[0] + ' × ')
-      + rate.min / 1000 + ' à ' + rate.max / 1000 + ' TND/m²';
+      + (rate.min / 1000).toLocaleString('fr-FR') + ' à ' + (rate.max / 1000).toLocaleString('fr-FR') + ' TND/m²';
   }
   cost.notes = [house
     ? 'Repère national sur la surface habitable totale, tous niveaux confondus. Terrain, études et options comme le jardin à prévoir séparément.'
