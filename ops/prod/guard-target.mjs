@@ -43,8 +43,6 @@ export function parseEnv(text) {
   return { values, problems };
 }
 
-// Seule mention admise du domaine de DEV dans l'application : l'e-mail public de l'éditeur (mentions légales).
-const withoutPublicContact = text => text.replace(/(?<![\w.+-])contact@logiclab\.fr(?![\w-]|\.\w)/g, '');
 const hits = (text, forbidden) => forbidden.filter(word => text.toLowerCase().includes(word.toLowerCase()));
 function jwtClaims(value) {
   const part = /^eyJ[\w-]+\.([\w-]+)\.[\w-]+$/.exec(value)?.[1];
@@ -101,7 +99,7 @@ export function checkBuild(raw, dir, env = process.env) {
   let served = false, scanned = 0;
   for (const path of walk(dir)) {
     const text = readFileSync(path, 'latin1'), name = relative(dir, path); scanned++;
-    for (const word of hits(withoutPublicContact(text), target.forbidden ?? [])) problems.push(`build : ${name} contient ${word}`);
+    for (const word of hits(text, target.forbidden ?? [])) problems.push(`build : ${name} contient ${word}`);
     if (/sb_secret_[A-Za-z0-9_-]{12,}/.test(text)) problems.push(`build : ${name} contient une clé secrète`);
     for (const token of text.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g) ?? []) if (jwtClaims(token)?.role === 'service_role') problems.push(`build : ${name} contient une clé service_role`);
     if (name.startsWith('static') && text.includes(supabaseUrl)) served = true;

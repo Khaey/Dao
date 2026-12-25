@@ -9,7 +9,7 @@ export const legal: {
 } = {
   publisher: 'LOGIC-LAB SUARL', legalForm: 'Société unipersonnelle à responsabilité limitée (SUARL)',
   registration: '711557/Y', address: 'Chatt Errommen, 4022 Akouda, Sousse, Tunisie',
-  phone: '+216 93 290 429', email: 'contact@logiclab.fr',
+  phone: '+216 93 290 429', email: 'contact@dao.tn',
   // Tenir ces deux lignes exactes : ne jamais annoncer un dépôt ou un accord qui n'a pas eu lieu (#861).
   inpdpDeclaration: 'dossier en préparation, pas encore déposé', inpdpTransfer: 'demande en préparation, pas encore déposée',
   // Aucune suppression automatique n'existe : l'effacement se fait sur demande.

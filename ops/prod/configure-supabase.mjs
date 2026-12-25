@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Règle le projet Supabase PROD par l'API officielle et écrit les fichiers d'accès du serveur (#848).
 // Usage : SUPABASE_ACCESS_TOKEN=... RESEND_API_KEY=... configure-supabase.mjs <target.json> <dossier dao-backend> <dossier etc>
+//   --emails en premier argument : n'applique que les modèles d'e-mail (seul SUPABASE_ACCESS_TOKEN est requis).
 // Rejouable : une base déjà configurée garde son mot de passe. N'affiche jamais une valeur secrète.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -30,11 +31,12 @@ export function authSettings(target, resendKey, backend) {
   };
 }
 
-async function main([targetPath, backend, etc]) {
+async function main(args) {
+  const emailsOnly = args[0] === '--emails', [targetPath, backend, etc] = emailsOnly ? args.slice(1) : args;
   const { target, problems, supabaseUrl } = loadTarget(readFileSync(targetPath, 'utf8'));
   const token = process.env.SUPABASE_ACCESS_TOKEN, resend = process.env.RESEND_API_KEY;
   if (problems.length) throw Error(problems.join(' ; '));
-  if (!token || !resend) throw Error('jeton Supabase ou clé Resend absent');
+  if (!token || (!resend && !emailsOnly)) throw Error('jeton Supabase ou clé Resend absent');
   // L'adresse de l'API ne se change que pour une répétition, sur la machine locale.
   const base = target.rehearsal === true ? process.env.DAO_REHEARSAL_API : 'https://api.supabase.com';
   if (target.rehearsal === true && !/^http:\/\/127\.0\.0\.1:\d+$/.test(base ?? '')) throw Error('API de répétition hors machine locale');
@@ -48,17 +50,21 @@ async function main([targetPath, backend, etc]) {
   const project = await api('GET', '');
   if (project.name !== 'DAO-PROD' || project.status !== 'ACTIVE_HEALTHY') throw Error(`projet inattendu ou indisponible : ${project.name}, ${project.status}`);
 
+  const apply = async wanted => {
+    await api('PATCH', '/config/auth', wanted);
+    const actual = await api('GET', '/config/auth');
+    // Le mot de passe SMTP n'est jamais relu en clair par l'API.
+    const differing = Object.keys(wanted).filter(k => k !== 'smtp_pass' && String(actual[k]).trim() !== String(wanted[k]).trim());
+    if (differing.length) throw Error('réglages de connexion non appliqués : ' + differing.join(', '));
+  };
+  if (emailsOnly) { await apply(emailTemplates(backend)); console.log('EMAILS_CONFIGURED modèles d’e-mail à jour'); return; }
+
   let keys = await api('GET', '/api-keys?reveal=true');
   if (!keys.some(k => k.type === 'secret' && k.api_key)) { await api('POST', '/api-keys', { type: 'secret', name: 'dao_prod' }); keys = await api('GET', '/api-keys?reveal=true'); }
   const secret = keys.find(k => k.type === 'secret' && k.api_key)?.api_key;
   if (!secret || !keys.some(k => k.type === 'publishable' && k.api_key === target.publishableKey)) throw Error('clés du projet différentes de celles déclarées dans target.json');
 
-  const wanted = authSettings(target, resend, backend);
-  await api('PATCH', '/config/auth', wanted);
-  const actual = await api('GET', '/config/auth');
-  // Le mot de passe SMTP n'est jamais relu en clair par l'API.
-  const differing = Object.keys(wanted).filter(k => k !== 'smtp_pass' && String(actual[k]).trim() !== String(wanted[k]).trim());
-  if (differing.length) throw Error('réglages de connexion non appliqués : ' + differing.join(', '));
+  await apply(authSettings(target, resend, backend));
   console.log('AUTH_CONFIGURED site, confirmation par e-mail, modèles et envoi');
 
   const env = [`NEXT_PUBLIC_SUPABASE_URL=${supabaseUrl}`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${target.publishableKey}`, `DAO_SUPABASE_SECRET_KEY=${secret}`,
