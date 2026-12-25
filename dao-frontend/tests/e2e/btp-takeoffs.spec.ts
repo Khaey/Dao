@@ -1,5 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createDraftProject, createMainLot, login, openProjectTab } from './support/flow';
+import { createDraftProject, expectMainLot, login, openProjectTab } from './support/flow';
 
 // #560 — Parcours métrés complet sur la pile Supabase jetable : chantier → ouvrage du référentiel
 // → dimensions réelles avec provenance → données insuffisantes → calcul justifié → soumission sans
@@ -9,9 +9,10 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   test.setTimeout(240_000);
   const viewport = info.project.name === 'mobile' ? { width: 375, height: 812 } : { width: 1440, height: 900 };
   await login(page, e2eClient!);
-  const project = await createDraftProject(page, info, 'metres');
+  const project = await createDraftProject(page, info, 'metres', { description: 'Terrasse et abords' });
 
   // Entrée unique depuis la fiche chantier : sans ouvrage, les métrés renvoient vers les lots (#577).
+  await page.getByText('Plus d’options : quantités et estimation').click();
   await page.getByRole('link', { name: 'Saisir les métrés' }).click();
   await expect(page).toHaveURL(`/app/projects/${project.projectId}/metres`);
   await expect(page.getByRole('heading', { name: 'Métrés', level: 1 })).toBeVisible();
@@ -19,7 +20,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await expect(page.getByText('Aucun ouvrage pour l’instant')).toBeVisible();
   await page.getByRole('link', { name: 'Ajouter des ouvrages' }).click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${project.projectId}\\?tab=lots$`));
-  await createMainLot(page, project.title, 'Terrasse et abords');
+  await expectMainLot(page, project.title, 'Terrasse et abords');
 
   // #577 — l'ouvrage est choisi dans le lot (sans dimension), puis « Dimensions » ouvre son métré.
   const lot = page.locator('tr').filter({ hasText: project.title });

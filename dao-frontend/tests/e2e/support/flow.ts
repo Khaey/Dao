@@ -19,13 +19,13 @@ export async function createDraftProject(
   page: Page,
   testInfo: TestInfo,
   scenario: string,
-  options: { validateEndBeforeStart?: boolean; address?: string } = {},
+  options: { validateEndBeforeStart?: boolean; address?: string; description?: string; lot?: { title: string; scope: string } } = {},
 ) {
   const testKey = createHash('sha1').update(testInfo.testId).digest('hex').slice(0, 10);
   const run = process.env.GITHUB_RUN_ID || `local-${process.pid}`;
   const attempt = process.env.GITHUB_RUN_ATTEMPT || '1';
   const title = `DAO E2E ${scenario} ${run}-${attempt}-${testInfo.project.name}-${testInfo.workerIndex}-${testKey}`;
-  const description = `Projet E2E autonome ${scenario} ${testKey}`;
+  const description = options.description ?? `Projet E2E autonome ${scenario} ${testKey}`;
   const startDate = dateOffset(30);
   const endDate = dateOffset(60);
 
@@ -35,6 +35,15 @@ export async function createDraftProject(
   await page.getByLabel('Description').fill(description);
   await page.getByLabel('Type de projet').selectOption('renovation');
   await page.getByLabel('Surface (m²)').fill('180');
+  if (options.lot) {
+    // Lot saisi par le Client : c'est lui qui est créé, jamais un lot automatique en plus (#915).
+    await page.getByRole('button', { name: 'Séparer les travaux en plusieurs lots' }).click();
+    await page.getByRole('button', { name: 'Retirer le lot 2' }).click();
+    await page.getByLabel('Métier du lot 1').selectOption({ label: 'Entreprise générale' });
+    await page.getByLabel('Nom du lot 1').fill(options.lot.title);
+    await page.getByLabel('Travaux à faire du lot 1').fill(options.lot.scope);
+    await page.getByLabel('Budget du lot 1 (TND)').fill('150000');
+  } else await page.getByLabel('Métier recherché').selectOption({ label: 'Entreprise générale' });
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Gouvernorat').selectOption({ index: 1 });
   await expect(page.getByLabel('Délégation')).toBeEnabled();
@@ -62,30 +71,22 @@ export async function createDraftProject(
   return { projectId, title, description, startDate, endDate };
 }
 
-export async function createMainLot(page: Page, projectTitle: string, scope: string, lotTitle = projectTitle) {
+/** Le premier lot naît avec le chantier (#915) : l'ouvrir dans Travaux et vérifier son contenu. */
+export async function expectMainLot(page: Page, lotTitle: string, scope: string) {
   await openProjectTab(page, 'Travaux');
-  await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
-  await expect(page.getByLabel('Métier')).toHaveValue('');
-  await expect(page.getByLabel('Intitulé du lot')).toHaveValue(projectTitle);
-  if (lotTitle !== projectTitle) await page.getByLabel('Intitulé du lot').fill(lotTitle);
-  await page.getByLabel('Métier').selectOption({ label: 'Entreprise générale' });
-  await page.getByLabel('Périmètre des travaux').fill(scope);
-  const responsePromise = page.waitForResponse(response => response.url().includes('/api/projects/requests') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Créer le lot principal' }).click();
-  const response = await responsePromise;
-  expect(response.ok()).toBeTruthy();
   const row = page.locator('tr').filter({ hasText: lotTitle });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Entreprise générale');
   await expect(row).toContainText('v1');
   await expect(row).toContainText(scope);
-  return { row, response };
+  return row;
 }
 
 export async function createProjectWithMainLot(page: Page, testInfo: TestInfo, scenario: string, scope?: string, lotTitle?: string) {
-  const project = await createDraftProject(page, testInfo, scenario);
   const lotScope = scope || `Travaux autonomes E2E ${scenario}`;
-  await createMainLot(page, project.title, lotScope, lotTitle);
+  // Sans nom de lot, le lot automatique reprend le titre et la description du chantier.
+  const project = await createDraftProject(page, testInfo, scenario, lotTitle ? { lot: { title: lotTitle, scope: lotScope } } : { description: lotScope });
+  await expectMainLot(page, lotTitle || project.title, lotScope);
   return { ...project, lotTitle: lotTitle || project.title, lotScope };
 }
 
@@ -95,22 +96,32 @@ export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Déci
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     const group = page.getByRole('group', { name: 'Ce chantier' });
     const entry = label === 'Aujourd’hui' ? group.getByTestId('project-synthesis-link') : group.getByRole('link', { name: new RegExp(`^${label}`) });
+    // Menu simple : une entrée encore sans utilité est rangée sous « Plus ».
+    const more = group.getByRole('button', { name: 'Plus', exact: true });
+    await expect(entry.or(more).first()).toBeVisible();
+    if (!(await entry.isVisible())) await more.click();
     await entry.click();
     await expect(entry).toHaveAttribute('aria-current', 'page');
     return;
   }
   const bar = page.getByTestId('mobile-tab-bar');
+  const openFromMenu = async () => {
+    await bar.getByRole('button', { name: /^Plus/ }).click();
+    const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
+    await menu.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
+    await expect(menu).toHaveCount(0);
+  };
   const barLabel = label === 'Aujourd’hui' ? 'Synthèse' : label;
   if (['Aujourd’hui', 'Décisions', 'Travaux', 'Planning'].includes(label)) {
     const entry = bar.getByRole('link', { name: new RegExp(barLabel) });
+    await expect(bar.getByRole('link', { name: /Travaux/ })).toBeVisible();
+    if (!(await entry.isVisible())) return openFromMenu();
     await entry.click();
     // Comme sur grand écran : attendre que la navigation soit effective avant l'étape suivante (sinon course avec les routes simulées).
     await expect(entry).toHaveAttribute('aria-current', 'page');
     return;
   }
-  await bar.getByRole('button', { name: /^Plus/ }).click();
-  const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
-  await menu.getByRole('group', { name: 'Ce chantier' }).getByRole('link', { name: new RegExp(`^${label}`) }).click();
+  await openFromMenu();
 }
 
 /** Ouvre le dossier d'une revue depuis le tableau « Revues en attente » (panneau latéral). */
