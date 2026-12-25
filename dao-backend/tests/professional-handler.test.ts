@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createProfessionalHandler,inspectProfessionalBytes,normalizeProfessionalPhone } from '../src/server/professionalHandler.js';
+import { createProfessionalHandler,createWebProfessionalsHandler,inspectProfessionalBytes,normalizeProfessionalPhone } from '../src/server/professionalHandler.js';
 const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
 const request=(action:string,input:any)=>new Request('https://dao.invalid/api/professionals',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({action,input})});
 test('PRO inspector rejects spoofed formats, size mismatches, active PDFs and SVG',()=>{
@@ -59,4 +59,20 @@ test('PRO contact phones normalize global E.164 safely and reject ambiguous nati
   assert.equal(captured.p_input.whatsapp_phone,'+2250707070707');
   assert.equal((await handler(request('details',{professional_phone:'0033-612'}))).status,400);
   assert.equal((await handler(request('details',{whatsapp_phone:'+1 extension 22'}))).status,400);
+});
+
+test('WEB fiches sans compte : lecture seule, photo toujours nettoyée, chemin jamais révélé, retrait respecté',async()=>{
+  const id='70000000-0000-4000-8000-000000000001',calls:string[]=[];let consent=true;
+  const file={object_path:'portfolio/secret/path',mime_type:'image/png',size_bytes:png.length,content_sha256:createHash('sha256').update(png).digest('hex')};
+  const db={rpc:async(name:string)=>{calls.push(name);return {data:name==='web_professionals'?[{id}]:consent?{id}:null};}};
+  const admin=()=>({rpc:async()=>({data:consent?file:null}),storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'https://storage.invalid/file'}})})}});
+  const cleaned=new Uint8Array([1,2,3]),handler=createWebProfessionalsHandler(db,admin,async()=>cleaned,async()=>new Response(png));
+  const get=(query:string,method='GET')=>handler(new Request('https://dao.invalid/api/public/professionals'+query,{method}));
+  assert.deepEqual(await (await get('')).json(),{data:[{id}]});assert.equal((await get(`?id=${id}`)).status,200);
+  const photo=await get(`?photo=${id}`);assert.deepEqual(new Uint8Array(await photo.arrayBuffer()),cleaned);assert.equal(photo.headers.get('Content-Type'),'image/webp');
+  assert.equal((await get('?id=1%20or%201')).status,404);assert.equal((await get('','POST')).status,405);assert.deepEqual(calls,['web_professionals','web_professional']);
+  consent=false;for(const query of [`?id=${id}`,`?photo=${id}`])assert.equal((await get(query)).status,404);
+  consent=true;const broken=createWebProfessionalsHandler(db,admin,async()=>{throw Error('sharp');},async()=>new Response(png));
+  const failed=await broken(new Request(`https://dao.invalid/api/public/professionals?photo=${id}`));assert.equal(failed.status,503);assert.equal((await failed.text()).includes('secret'),false);
+  file.content_sha256='b'.repeat(64);assert.equal((await get(`?photo=${id}`)).status,503);
 });

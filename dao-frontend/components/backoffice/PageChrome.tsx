@@ -37,6 +37,7 @@ export function StaffTabs({ label, tabs, current }: { label: string; tabs: Array
 export const professionalTabs = [
   { href: '/app/dao/professionals', label: 'Comptes et vérification' },
   { href: '/app/dao/professionals/dossiers', label: 'Fiches et médias' },
+  { href: '/app/dao/professionals/assurances', label: 'Assurances' },
 ];
 
 // The email outbox is admin-only in the RPC, so these tabs are shown to the Admin only.

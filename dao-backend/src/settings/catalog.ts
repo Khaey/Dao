@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 6;
+export const SETTINGS_CATALOG_VERSION = 7;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -131,6 +131,9 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'uploads.max_file_mb', type: { kind: 'int', min: 1, max: 20, unit: 'megabyte' }, default: 20,
     workspaces: ALL, effect: 'prospective', sensitivity: 'sensitive', implemented: true,
     enforcedBy: ['DocumentService', 'professionalHandler', 'RfiDocumentService'], label: 'Taille maximale des fichiers' }),
+  value({ key: 'insurance.reminder_days', type: { kind: 'int', min: 1, max: 90, unit: 'day' }, default: 30,
+    workspaces: ['contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['send_insurance_reminders'], label: 'Rappel avant la fin d’une assurance' }),
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis' }),

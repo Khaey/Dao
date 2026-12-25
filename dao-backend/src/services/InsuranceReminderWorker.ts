@@ -1,0 +1,16 @@
+import { createClient } from '@supabase/supabase-js';
+
+let started = false;
+/** Rappel avant la fin d'une assurance : la base choisit qui prévenir, une seule fois par attestation. */
+export function startInsuranceReminderWorker() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.DAO_SUPABASE_SECRET_KEY;
+  if (started || !url || !key) return;
+  started = true;
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const tick = async () => {
+    try { const { error } = await db.rpc('send_insurance_reminders'); if (error) throw error; }
+    catch { console.error('DAO insurance reminders: unavailable'); }
+  };
+  setInterval(() => { void tick(); }, 3_600_000).unref();
+  void tick();
+}
