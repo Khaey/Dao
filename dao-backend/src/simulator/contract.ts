@@ -5,6 +5,7 @@
  * (référentiel publié + barème VÉRIFIÉ uniquement) et les réponses cliquées.
  * Il n'invente aucun prix ni aucune durée : sans valeur vérifiée, la ligne est
  * « non chiffrée » et la couverture devient partielle ou indisponible.
+ * Exception décidée par le propriétaire (#836) : les estimations indicatives D.A.O., complétées par dao-estimates.ts et signalées à l'écran.
  */
 export const SIMULATOR_ENGINE = { mode: 'rules' as const, version: 'simulator-rules-1' };
 export const SIMULATOR_CONSENT_VERSION = 'simulateur-2026-12-09';
