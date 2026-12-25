@@ -38,7 +38,7 @@ export default function TicketThread({ ticket, messages, viewer, onSent }: {
         return <li key={message.id} className={`flex ${own ? 'justify-end' : 'justify-start'}`}>
           <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${own ? 'bg-ink text-white' : 'border border-black/[0.07] bg-white text-ink'}`}>
             <p className={`text-xs font-semibold ${own ? 'text-white/70' : 'text-black/50'}`}>{message.author_label} · {formatSupportDate(message.created_at)}</p>
-            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>
+            <p translate="no" dir="auto" className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>
           </div>
         </li>;
       })}

@@ -218,7 +218,7 @@ test('simulateur : l’écran 1 propose 4 cartes photo et chaque parcours se ter
   const panel = page.getByRole('tabpanel');
   // 1 500 m² × 1 100–1 600 + emprise 375 m² × 1 000–1 400
   await expect(panel.getByText('2 025 000 TND à 2 925 000 TND').first()).toBeVisible();
-  await expect(panel.getByText(/Valeurs factices de démonstration/)).toBeVisible();
+  await expect(panel.getByText(/pas encore relus par un professionnel/)).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Lots et travaux' })).toHaveCount(0);
   await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
 });

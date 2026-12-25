@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import StaffInviteRedirect from '../components/StaffInviteRedirect';
+import LanguageSwitch from '../components/i18n/LanguageSwitch';
 import { HeroStages, StartProject } from '../components/HomeDemos';
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
@@ -46,9 +47,10 @@ export default function Home() {
             <a className={`rounded-md hover:text-teal ${focus}`} href="#professionnels">Pour les pros</a>
             <a className={`rounded-md hover:text-teal ${focus}`} href="#questions">Questions</a>
           </nav>
-          <div className="flex items-center gap-4 text-sm font-semibold sm:gap-5">
+          <div className="flex items-center gap-3 whitespace-nowrap text-sm font-semibold sm:gap-5">
             <Link className={`rounded-md py-2 hover:text-teal ${focus}`} href="/auth/login">Se connecter</Link>
             <Link className={`rounded-md py-2 hover:text-teal ${focus}`} href="/auth/register">Créer mon compte</Link>
+            <LanguageSwitch compact className={`rounded-md py-2 hover:text-teal ${focus}`} />
           </div>
         </div>
       </header>

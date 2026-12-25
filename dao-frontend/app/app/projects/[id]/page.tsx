@@ -56,6 +56,7 @@ export default function ProjectDetail() {
   const formRef = useRef<HTMLDivElement>(null); const loadGeneration = useRef(0);
   const [team, setTeam] = useState<Team>(emptyTeam); const [userId, setUserId] = useState('');
   const [activeTab, setActiveTab] = useState<Tab>('today');
+  const [unreachable, setUnreachable] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false); const moreRef = useRef<HTMLDivElement>(null);
   // Un clic garde l'entrée dans l'adresse (lien partageable, rechargement) sans recharger la page.
   function selectTab(next: Tab) {
@@ -123,7 +124,8 @@ export default function ProjectDetail() {
     const touch = event.changedTouches[0]; const dx = touch.clientX - start.x; const dy = touch.clientY - start.y;
     if (Date.now() - start.t > 700 || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
     if (window.getSelection()?.toString()) return;
-    const next = adjacentPrimaryTab(activeTab, dx < 0 ? 1 : -1);
+    const towardsNext = document.documentElement.dir === 'rtl' ? dx > 0 : dx < 0; // en arabe, l'onglet suivant est à gauche
+    const next = adjacentPrimaryTab(activeTab, towardsNext ? 1 : -1);
     if (!next) return;
     swipeDirection.current = dx < 0 ? 1 : -1; selectTab(next);
   }
@@ -176,7 +178,10 @@ export default function ProjectDetail() {
     ]);
     if (!isCurrentLoad()) return;
     if (!teamResult || projectResult.error || versionsResult.error || requestsResult.error || requestVersionsResult.error) {
-      setError('Projet inaccessible ou incomplet.');
+      // Refus ou absence (PGRST116, 42501, 22P02) : sinon le serveur n'a pas répondu, et le lien n'est pas en cause.
+      const refused = ['PGRST116', '42501', '22P02'].includes(projectResult.error?.code ?? '');
+      setUnreachable(!refused);
+      setError(refused ? 'Projet inaccessible ou incomplet.' : 'Le chantier n’a pas pu être chargé.');
       setLoading(false);
       return;
     }
@@ -299,7 +304,7 @@ export default function ProjectDetail() {
 
   const backLink = <Link href="/app/projects" className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-teal transition hover:bg-teal/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal"><ChevronLeft size={16} aria-hidden="true" />Mes chantiers</Link>;
   if (loading) return <div aria-busy="true" className="space-y-6"><span className="sr-only">Chargement du chantier…</span><div className="h-5 w-28 animate-pulse rounded bg-ink/[0.07]" /><div className="rounded-2xl border border-black/[0.06] bg-white p-5 sm:p-7"><div className="h-6 w-28 animate-pulse rounded-full bg-ink/[0.06]" /><div className="mt-4 h-8 w-2/3 animate-pulse rounded bg-ink/[0.08]" /><div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-ink/[0.05]" /><div className="mt-7 grid grid-cols-4 gap-2">{[0, 1, 2, 3].map(item => <div key={item} className="h-1.5 animate-pulse rounded-full bg-ink/[0.08]" />)}</div></div><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map(item => <div key={item} className="h-24 animate-pulse rounded-2xl border border-black/[0.04] bg-white" />)}</div></div>;
-  if (!project) return <div className="space-y-4">{backLink}<ErrorPanel title="Chantier indisponible" message="Projet inaccessible ou introuvable. Vérifiez le lien reçu ou votre accès à ce chantier." onRetry={() => void load()} backHref="/app/projects" /></div>;
+  if (!project) return <div className="space-y-4">{backLink}<ErrorPanel title="Chantier indisponible" message={unreachable ? 'Le serveur met trop de temps à répondre. Réessayez dans un instant.' : 'Projet inaccessible ou introuvable. Vérifiez le lien reçu ou votre accès à ce chantier.'} onRetry={() => void load()} backHref="/app/projects" /></div>;
   const effectiveStatus = effectiveProjectStatus(project.status, projectVersion?.status); const canEdit = team.can_prepare && project.status !== 'archived'; const isClient = team.is_client; const canUpload = project.status !== 'archived' && team.members.some(member => member.user_id === userId && member.status === 'accepted'); const contractors = team.members.filter(member => member.participation_role === 'contractor' && member.status === 'accepted'); const myContractorMember = contractors.find(member => member.user_id === userId); const activeRequests = requests.filter(request => request.status !== 'withdrawn'); const canEditLots = canEdit && project.status === 'draft' && projectVersion?.status === 'draft'; const totalLotBudget = activeRequests.reduce((sum, request) => sum + Number(request.budget_millimes ?? 0), 0); const lotBudget = summarizeLotBudgets(activeRequests); const lotBudgetText = describeLotBudgets(lotBudget, formatTnd); const projectBudget = Number(project?.indicative_budget_millimes ?? 0); const datesReady = Boolean(projectVersion?.desired_start_date && projectVersion?.desired_end_date) && projectVersion.desired_end_date >= projectVersion.desired_start_date; const budgetWarning = projectBudget > 0 && lotBudget.comparable && totalLotBudget > 0 && Math.abs(totalLotBudget - projectBudget) / projectBudget > 0.1; const currentReviews = reviews.filter(review => review.project_version_id === projectVersion?.id); const rejectedReason = [...currentReviews].find(review => review.decision === 'rejected')?.reason; const projectTitle = projectVersion?.title && projectVersion.title !== 'Nouveau projet' ? projectVersion.title : typeLabels[project?.project_type] ?? 'Nouveau projet'; const description = projectVersion?.description && projectVersion.description !== 'Brouillon' ? projectVersion.description : 'Décrivez votre chantier pour préparer les lots.'; const completionItems = [Boolean(projectForm.title), Boolean(location), datesReady, activeRequests.length > 0]; const completion = Math.round(completionItems.filter(Boolean).length / completionItems.length * 100); const requestCountLabel = `${activeRequests.length} lot${activeRequests.length > 1 ? 's' : ''}`;
 
   const professionalName = (memberId?: string | null) => contractors.find(member => member.id === memberId)?.name;
