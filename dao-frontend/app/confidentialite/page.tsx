@@ -12,7 +12,8 @@ export default function Privacy() {
     <LegalSection title="Données utilisées et raisons">
       <ul>
         <li><b>Compte</b> : nom, e-mail, mot de passe chiffré, type de compte et, si vous le donnez, téléphone. Obligatoires pour ouvrir votre espace, sauf le téléphone.</li>
-        <li><b>Profil professionnel</b> : activité, métiers, zones d’intervention, justificatifs. Nécessaires pour répondre à des offres.</li>
+        <li><b>Profil professionnel</b> : activité, métiers, zones d’intervention. Nécessaires pour répondre à des offres.</li>
+        <li><b>Justificatifs du professionnel</b> : pièce d’identité du représentant, extrait RNE ou patente, attestation d’assurance, diplôme. Ils servent à accorder le statut « Vérifié par D.A.O. ». Seuls le professionnel et l’équipe D.A.O. (gestionnaires et administrateurs) peuvent les ouvrir ; ils ne sont jamais montrés aux clients ni aux autres professionnels.</li>
         <li><b>Chantier</b> : adresse, description, plans, photos, offres, messages, décisions, preuves de suivi. Nécessaires pour préparer et suivre les travaux.</li>
         <li><b>Rapport du simulateur</b> : nom, e-mail, téléphone et réponses, seulement si vous demandez le rapport et cochez votre accord. Sans cette demande, votre simulation reste dans votre navigateur.</li>
         <li><b>Journaux techniques</b> : adresse IP, date et page demandée, pour la sécurité et le dépannage.</li>

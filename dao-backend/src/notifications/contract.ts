@@ -6,7 +6,8 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'engineering_inspection_scheduled' | 'engineering_report_available' | 'decision_expected'
   | 'payment_to_answer' | 'payment_answered' | 'payment_request_received' | 'payment_request_refused'
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
-  | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered';
+  | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
+  | 'rating_invited' | 'rating_received' | 'rating_answered';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
 export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
@@ -33,6 +34,7 @@ const titles: Record<NotificationKind, string> = {
   situation_to_check: 'Situation de travaux à vérifier', situation_answered: 'Situation de travaux : réponse du Client',
   contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
   reception_to_answer: 'Procès-verbal de réception : votre réponse est attendue', reception_answered: 'Procès-verbal de réception : réponse reçue',
+  rating_invited: 'Chantier terminé : donnez votre avis', rating_received: 'Nouvel avis client', rating_answered: 'Réponse à votre avis',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -79,6 +81,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind.startsWith('agreement_') || kind.startsWith('installment_')) return `/app/native-execution/${targetId}?section=conditions`;
   if (kind.startsWith('contract_')) return '/app/contracts';
   if (kind.startsWith('reception_')) return `/app/native-execution/${targetId}?section=reception`;
+  if (kind.startsWith('rating_')) return kind === 'rating_received' ? '/app/artisan/reviews' : '/app/reviews';
   if (kind.startsWith('situation_')) return `/app/native-execution/${targetId}`;
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);

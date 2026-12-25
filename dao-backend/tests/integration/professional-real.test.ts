@@ -38,7 +38,10 @@ test('PRO real JWT, private Storage, moderation, consent and revocation',async t
   await t.test('private fiscal identity, optional RNE, explicit consent and multitrade profile',async()=>{
     await cmd('pro','details',{legal_name:'PRIVATE LEGAL NAME',tax_identifier:'PRIVATE TAX',registration_identifier:'',professional_email:'contact@example.invalid',professional_phone:'+21620000003',office_address:'PRIVATE ADDRESS',city:'Tunis',website_url:'https://example.com',show_phone:false});
     const d=await dossier();assert.equal(d.details.registration_identifier,'');assert.equal(d.profile.verification_status,'pending');
-    assert.ifError((await users.reviewer.db.rpc('backoffice_command',{p_action:'professional',p_input:{contractor_id:cp.id,decision:'verify'},p_key:randomUUID()})).error);
+    const verify=()=>users.reviewer.db.rpc('backoffice_command',{p_action:'professional',p_input:{contractor_id:cp.id,decision:'verify'},p_key:randomUUID()});
+    assert.equal((await verify()).error!.code,'23514','no badge without approved pieces');
+    for(const purpose of ['identity','registration'])await insert('contractor_files',{contractor_id:cp.id,purpose,original_name:purpose+'.pdf',object_path:`professional/${cp.id}/${purpose}.pdf`,mime_type:'application/pdf',size_bytes:100,status:'approved',content_sha256:'e'.repeat(64)});
+    assert.ifError((await verify()).error);
     await publish();const view=await publicProfile();assert.equal(view.trades.length,2);assert.equal(view.professional_email,null);assert.equal(view.office_address,null);assert.equal(JSON.stringify(view).includes('PRIVATE'),false);
     assert.equal((await users.client.db.from('contractor_profile_details').select('*').eq('contractor_id',cp.id)).data!.length,0);
     assert.equal((await users.other.db.rpc('professional_dossier',{p_id:cp.id})).error!.code,'42501');
