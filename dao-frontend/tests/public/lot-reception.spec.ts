@@ -10,7 +10,7 @@ const event = (name: string, role: Role, reason: string | null = null) => ({ eve
 const reserves = [{ id: item(8), title: 'Joint de dilatation à reprendre', severity: 'minor', location: 'Terrasse', dueDate: '2027-01-15' }];
 const none = { canEdit: false, canConfirm: false, canDispute: false, canWithdraw: false, canAttach: false };
 
-async function open(page: Page, role: Role, start: { rule: Rule; report?: 'to_confirm' | 'confirmed'; balance?: string }) {
+async function open(page: Page, role: Role, start: { rule: Rule; report?: 'to_confirm' | 'confirmed'; balance?: string; simple?: boolean }) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const user = { id: '10000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'essai@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
@@ -27,6 +27,10 @@ async function open(page: Page, role: Role, start: { rule: Rule; report?: 'to_co
   let reception = start.report ? report(start.report, other(role)) : null;
   const lot = (id: string, title: string, contractorName: string, extra: any) => ({ awardItemId: id, awardId: id, title, contractorName, active: true, viewerRole: role, openReserves: [], reserveCount: 0, reception: null, done: false, canPrepare: false, previous: [], ...extra });
   const snapshot = () => {
+    // Petit chantier : ni réserve, ni versement déclaré, ni procès-verbal.
+    if (start.simple && rule === 'none') return { projectId, rule, lots: [lot(item(1), 'Peinture', 'Bâti Sahel', { money: money('2400000', '0', null) })],
+      closure: { closed: Boolean(closed), at: closed && '2026-12-25T09:00:00Z', reason: null, canSetRule: role === 'client', canClose: role === 'client' && !closed, canReopen: role === 'client' && Boolean(closed),
+        remaining: role === 'client' ? { lots: 1, withoutReception: 0, openReserves: 0, unknownBalance: 1, unsettled: 0, pendingPayments: 0 } : null } };
     const done = reception?.state === 'confirmed' && (rule !== 'signed' || reception.documents.length > 0);
     const lots = [lot(item(1), 'Gros œuvre', 'Bâti Sahel', { openReserves: reserves, reserveCount: 3, money: amounts, reception, done, canPrepare: rule !== 'none' && !reception }),
       ...(role === 'client' ? [lot(item(2), 'Électricité', 'Sami Électricité', { money: money('12400000', '12400000', '0'), reserveCount: 1, done: rule !== 'none',
@@ -76,6 +80,31 @@ const shot = async (page: Page, name: string, device: string) => {
   await page.screenshot({ path: `${process.env.RECEPTION_SHOTS}/${name}-${device}.png` });
   await page.setViewportSize(size);
 };
+
+test('petit chantier : le Client clôture en un clic, sans rien remplir', async ({ page }, info) => {
+  const commands = await open(page, 'client', { rule: 'none', simple: true });
+  await expect(page.getByLabel('Procès-verbal obligatoire')).toBeHidden();
+  await expect(page.getByTestId('project-reception').getByRole('grid')).toHaveCount(0);
+  await shot(page, '0-simple', info.project.name);
+  await page.getByRole('button', { name: 'Clôturer le chantier' }).click();
+  await expect(page.getByTestId('project-closed')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rouvrir le chantier' })).toBeVisible();
+  await shot(page, '0-simple-cloture', info.project.name);
+  expect(commands).toHaveLength(1);
+  expect(commands[0]).toMatchObject({ action: 'close', projectId }); expect(commands[0].reason).toBeUndefined();
+});
+
+test('petit chantier : le procès-verbal reste proposé au Client', async ({ page }) => {
+  await open(page, 'client', { rule: 'none', simple: true });
+  await page.getByText('Demander un procès-verbal de réception (facultatif)').click();
+  await page.getByLabel('Procès-verbal obligatoire').click();
+  await expect(page.getByTestId('lot-reception')).toBeVisible();
+});
+
+test('petit chantier : l’Artisan n’a rien à faire', async ({ page }) => {
+  await open(page, 'contractor', { rule: 'none', simple: true });
+  await expect(page.getByTestId('project-reception')).toHaveText('Le Client ne demande pas de procès-verbal sur ce chantier.');
+});
 
 test('par défaut rien n’est demandé ; le Client coche, prépare et envoie le procès-verbal', async ({ page }, info) => {
   const commands = await open(page, 'client', { rule: 'none' });

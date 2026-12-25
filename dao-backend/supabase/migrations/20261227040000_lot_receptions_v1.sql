@@ -158,7 +158,8 @@ begin
       and (select count(*) from public.lot_reception_events e where e.reception_id = p_reception.id and e.event_type = 'attached') < 5);
 end; $$;
 
--- Ce qui reste ouvert sur les lots attribués du chantier. Un solde inconnu est compté à part : inconnu n'est pas zéro.
+-- Ce qui reste ouvert sur les lots attribués du chantier. Un solde inconnu est compté à part : inconnu n'est pas zéro,
+-- mais le Client qui ne suit pas ses versements dans D.A.O. n'a rien à expliquer.
 create function dao_private.project_closure_remaining(p_project_id uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
   select jsonb_build_object('lots', count(*),
@@ -288,7 +289,7 @@ begin
     -- Un procès-verbal demandé par le Client est obligatoire ; le reste peut être laissé ouvert avec une explication.
     if p_action = 'close' and (v_closure->'remaining'->>'withoutReception')::int > 0 then
       raise exception using errcode='23514', message='reception report is required', hint='closure_reception'; end if;
-    if p_action = 'close' and v_reason is null and exists (select 1 from jsonb_each_text(v_closure->'remaining') x where x.key <> 'lots' and x.value::bigint > 0) then
+    if p_action = 'close' and v_reason is null and exists (select 1 from jsonb_each_text(v_closure->'remaining') x where x.key not in ('lots','unknownBalance') and x.value::bigint > 0) then
       raise exception using errcode='23514', message='project still has open items', hint='closure_remaining'; end if;
     insert into public.project_closure_events(project_id, actor_id, event_type, reason, remaining)
       values (v_project, actor, case p_action when 'close' then 'closed' else 'reopened' end, v_reason, v_closure->'remaining');

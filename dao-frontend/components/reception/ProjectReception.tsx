@@ -4,7 +4,7 @@
 // Le Client choisit s'il demande un procès-verbal ; sans cette case, aucune étape n'est ajoutée. D.A.O. n'y est pas partie et
 // aucun paiement n'est déclenché. L'écran n'affiche que les actions autorisées par la base.
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ClipboardCheck, Coins, Download, Flag, Plus, ShieldCheck, Trash2, TriangleAlert, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
@@ -14,7 +14,7 @@ import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { Card, DataTable, SectionHeading, StatusBadge, ToolButton, type DataColumn } from '../ui';
 import { lotIcon } from '../ui/lot-icon';
 import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workItemsApi';
-import { downloadReceptionPdf, lotStatus, RECEPTION_API, receptionEvent, remainingItems, roleName, warrantyActive, type Reception, type ReceptionLot, type ReceptionSnapshot, type Rule } from './model';
+import { downloadReceptionPdf, isSimple, lotStatus, RECEPTION_API, receptionEvent, remainingItems, roleName, warrantyActive, type Reception, type ReceptionLot, type ReceptionSnapshot, type Rule } from './model';
 
 type Guard = (work: () => Promise<void>) => Promise<boolean>;
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
@@ -60,6 +60,7 @@ export default function ProjectReception({ projectId }: { projectId: string }) {
 
   if (!data) return <Card className="space-y-3">{failure ? <><p role="alert" className="text-sm text-red-700">{failure}</p><ToolButton onClick={() => { setFailure(''); void load(); }}>Réessayer</ToolButton></> : <p role="status" className="text-sm text-ink/60">Chargement de la réception…</p>}</Card>;
 
+  const simple = isSimple(data) && lots.length > 0;
   const active = lots.filter(l => l.active);
   const current = lots.find(l => l.awardItemId === selected) ?? lots.find(l => l.reception?.canDispute) ?? lots.find(l => l.canPrepare) ?? lots.find(l => l.reception) ?? null;
   const showDetail = current && (requested || current.reception);
@@ -67,6 +68,20 @@ export default function ProjectReception({ projectId }: { projectId: string }) {
   const warranties = lots.flatMap(l => l.reception?.state === 'confirmed' ? l.reception.content.warranties : []).filter(w => warrantyActive(w, today())).length;
   const unknown = active.some(l => l.money.balanceMillimes === null);
   const total = active.reduce((n, l) => n + BigInt(l.money.balanceMillimes ?? '0'), BigInt(0));
+
+  const ruleChoice = <RuleChoice rule={rule} canSet={data.closure.canSetRule} busy={busy} onChange={next => void run({ action: 'set_rule', projectId, rule: next }, next === 'none' ? 'Aucun procès-verbal n’est demandé sur ce chantier.' : next === 'signed' ? 'Un procès-verbal et son exemplaire signé sont demandés pour chaque lot.' : 'Un procès-verbal accepté par les deux parties est demandé pour chaque lot.')} />;
+  const notices = <>
+    {message && <p role="status" className={cn(note, 'border-l-deck-green')}>{message}</p>}
+    {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
+    {data.closure.closed && <p role="status" className={cn(note, 'border-l-deck-green')} data-testid="project-closed"><strong>Chantier clôturé le {day(data.closure.at)}.</strong> {simple ? 'Vous pouvez encore tout consulter.' : 'Les réserves, les versements et les garanties restent accessibles.'}</p>}
+  </>;
+
+  if (simple) return <div className="space-y-4" data-testid="project-reception">
+    {notices}
+    {data.closure.canSetRule ? <Closure data={data} busy={busy} run={run} simple option={data.closure.closed ? null : <details className="border-t border-deck-line pt-2">
+      <summary className="cursor-pointer py-2 text-sm font-semibold text-teal">Demander un procès-verbal de réception (facultatif)</summary><div className="pt-1">{ruleChoice}</div></details>} />
+      : <Card className="p-3.5 sm:p-6">{ruleChoice}</Card>}
+  </div>;
 
   return <div className="space-y-4" data-testid="project-reception">
     {active.length > 0 && <div className={summaryGrid}>
@@ -76,13 +91,11 @@ export default function ProjectReception({ projectId }: { projectId: string }) {
       <SummaryTile icon={<ShieldCheck size={20} />} testId="reception-warranties" value={String(warranties)} label="Garanties en cours" mobileLabel="Garanties" />
       <SummaryTile icon={<Coins size={20} />} testId="reception-balance" value={unknown ? 'À préciser' : balance(String(total))} label="Solde final" mobileLabel="Solde" hint={unknown ? 'Connu quand chaque historique est complet' : null} />
     </div>}
-    {message && <p role="status" className={cn(note, 'border-l-deck-green')}>{message}</p>}
-    {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
-    {data.closure.closed && <p role="status" className={cn(note, 'border-l-deck-green')} data-testid="project-closed"><strong>Chantier clôturé le {day(data.closure.at)}.</strong> Les réserves, les versements et les garanties restent accessibles.</p>}
+    {notices}
 
     <Card className="space-y-4 p-3.5 sm:p-6">
       <SectionHeading title="Réception par lot" description="Contrôlez les travaux, levez les réserves, puis vérifiez le solde de chaque lot." />
-      <RuleChoice rule={rule} canSet={data.closure.canSetRule} busy={busy} onChange={next => void run({ action: 'set_rule', projectId, rule: next }, next === 'none' ? 'Aucun procès-verbal n’est demandé sur ce chantier.' : next === 'signed' ? 'Un procès-verbal et son exemplaire signé sont demandés pour chaque lot.' : 'Un procès-verbal accepté par les deux parties est demandé pour chaque lot.')} />
+      {ruleChoice}
       <DataTable label="Réception par lot" rows={lots} columns={columns} rowKey={l => l.awardItemId} deck selectedKey={showDetail ? current.awardItemId : null}
         onRowActivate={requested || lots.some(l => l.reception) ? l => setSelected(l.awardItemId) : undefined} rowActionLabel={l => `Voir la réception : ${l.title ?? 'lot attribué'}`} empty="Aucun lot attribué : la réception vient après l’attribution et les travaux." />
       <nav aria-label="Pièces de la réception" className="flex flex-wrap gap-x-5 border-t border-deck-line pt-2">
@@ -217,7 +230,7 @@ function SignedCopy({ busy, primary, onFile }: { busy: boolean; primary: boolean
   </label>;
 }
 
-function Closure({ data, busy, run }: { data: ReceptionSnapshot; busy: boolean; run: Run }) {
+function Closure({ data, busy, run, simple = false, option = null }: { data: ReceptionSnapshot; busy: boolean; run: Run; simple?: boolean; option?: ReactNode }) {
   const [asking, setAsking] = useState<'close' | 'reopen' | null>(null);
   const { closure, rule, projectId } = data;
   if (!closure.remaining || closure.remaining.lots === 0) return null;
@@ -226,8 +239,8 @@ function Closure({ data, busy, run }: { data: ReceptionSnapshot; busy: boolean; 
   const blocked = closure.remaining.withoutReception > 0;
   const close = (reason?: string) => run({ action: 'close', projectId, ...(reason ? { reason } : {}) }, '').then(ok => { if (ok) setAsking(null); });
   return <Card className="space-y-4 p-3.5 sm:p-6" data-testid="project-closure">
-    <SectionHeading title={closure.closed ? 'Chantier clôturé' : 'Clôturer le chantier'} description={closure.closed ? 'Un défaut peut encore être signalé et un versement déclaré.' : 'Dernière étape : le chantier passe à « Terminé ». Vous pourrez le rouvrir.'} />
-    <ul className="grid gap-2 text-sm text-ink sm:grid-cols-2">{items.map(i => <li key={i.key} className="flex items-center gap-2.5"><span aria-hidden="true" className={cn('inline-flex h-6 w-6 flex-none items-center justify-center rounded-full', i.done ? 'bg-deck-green text-white' : 'border-2 border-deck-amber')}>{i.done && <Check size={14} />}</span>{i.text}</li>)}</ul>
+    <SectionHeading title={closure.closed ? 'Chantier clôturé' : 'Clôturer le chantier'} description={simple ? closure.closed ? 'Vous pouvez le rouvrir si les travaux reprennent.' : 'Les travaux sont finis ? Le chantier passe à « Terminé ». Vous pourrez le rouvrir.' : closure.closed ? 'Un défaut peut encore être signalé et un versement déclaré.' : 'Dernière étape : le chantier passe à « Terminé ». Vous pourrez le rouvrir.'} />
+    {!simple && <ul className="grid gap-2 text-sm text-ink sm:grid-cols-2">{items.map(i => <li key={i.key} className="flex items-center gap-2.5"><span aria-hidden="true" className={cn('inline-flex h-6 w-6 flex-none items-center justify-center rounded-full', i.done ? 'bg-deck-green text-white' : 'border-2 border-deck-amber')}>{i.done && <Check size={14} />}</span>{i.text}</li>)}</ul>}
     {closure.closed && closure.reason && <p className="text-sm text-ink/75">Explication donnée à la clôture : {closure.reason}</p>}
     {asking === 'close' ? <div className="rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5"><ReasonForm title={`Il reste ${open.length} point${open.length > 1 ? 's' : ''} ouvert${open.length > 1 ? 's' : ''}. Pourquoi clôturer maintenant ?`} submit="Clôturer quand même" busy={busy} onCancel={() => setAsking(null)} onSubmit={close} /></div>
       : asking === 'reopen' ? <div className="rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5"><ReasonForm title="Pourquoi rouvrir ce chantier ?" submit="Rouvrir" busy={busy} onCancel={() => setAsking(null)} onSubmit={async reason => { if (await run({ action: 'reopen', projectId, reason }, 'Chantier rouvert.')) setAsking(null); }} /></div>
@@ -237,5 +250,6 @@ function Closure({ data, busy, run }: { data: ReceptionSnapshot; busy: boolean; 
           {closure.closed && closure.canReopen && <Link href="/app/reviews" className={cn(link, 'px-2')}>Donner mon avis</Link>}
           {closure.canClose && blocked && <p className="text-sm text-ink/70">Terminez d’abord les procès-verbaux demandés, ou décochez la case.</p>}
         </div>}
+    {option}
   </Card>;
 }

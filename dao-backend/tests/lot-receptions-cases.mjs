@@ -131,6 +131,19 @@ export async function lotReceptionsCases(db, test, { U, as }) {
       eq(await one('select project_stage from public.projects where id=$1', [project]), 'in_progress');
     });
 
+    await test('receptions: a small project closes in one click, without report, reserve or payment follow-up', async () => {
+      await db.query(`update public.site_technical_reserves set status='withdrawn' where award_item_id in (select id from public.award_items where project_id=$1)`, [project]);
+      await db.exec('set local session_replication_role=replica');
+      await db.query('delete from public.lot_payment_events where project_id=$1', [project]);
+      await db.query('delete from public.lot_payments where project_id=$1', [project]);
+      await db.exec('set local session_replication_role=origin');
+      await as('clientA', async () => {
+        const { remaining } = (await one('select public.lot_receptions_v1($1)', [project])).closure;
+        eq(remaining.unknownBalance, remaining.lots, 'no follow-up '); eq(remaining.unsettled + remaining.pendingPayments + remaining.openReserves + remaining.withoutReception, 0);
+        eq((await send('close', { projectId: project })).closure.closed, true);
+      });
+    });
+
     await test('notifications: a lot result is visible to its own Artisan only', async () => {
       const bid = await one('select bid_item_id from public.award_items where id=$1', [item.id]);
       await db.query("update public.bid_versions set status='submitted' where id=(select bid_version_id from public.bid_items where id=$1) and status<>'submitted'", [bid]);

@@ -37,6 +37,10 @@ export const roleName: Record<Role, string> = { client: 'Le Client', contractor:
 
 export const warrantyActive = (warranty: Warranty, today: string) => warranty.endsOn >= today;
 
+/** Rien d'optionnel n'est utilisé (procès-verbal, réserve, versement) : l'écran se réduit à la clôture. */
+export const isSimple = (data: ReceptionSnapshot) => data.rule === 'none' && !data.closure.remaining?.pendingPayments
+  && data.lots.every(l => !l.reception && !l.previous.length && !l.reserveCount && l.money.balanceMillimes === null && BigInt(l.money.confirmedMillimes) === BigInt(0));
+
 export function lotStatus(lot: ReceptionLot, rule: Rule): { label: string; tone: StatusTone } {
   const r = lot.reception;
   if (!r) return rule === 'none' ? { label: 'Non demandée', tone: 'neutral' } : { label: 'À préparer', tone: 'waiting' };
@@ -54,8 +58,8 @@ export function remainingItems(r: Remaining, rule: Rule): Array<{ key: string; d
     ...(rule === 'none' ? [] : [{ key: 'reception', done: r.withoutReception === 0, text: r.withoutReception ? `Procès-verbal à terminer pour ${lots(r.withoutReception)}` : 'Tous les lots sont réceptionnés' }]),
     { key: 'reserves', done: r.openReserves === 0, text: r.openReserves ? `${r.openReserves} réserve${r.openReserves > 1 ? 's' : ''} à lever` : 'Aucune réserve à lever' },
     ...(r.pendingPayments ? [{ key: 'pending', done: false, text: `${r.pendingPayments} versement${r.pendingPayments > 1 ? 's' : ''} sans réponse ou contesté${r.pendingPayments > 1 ? 's' : ''}` }] : []),
-    { key: 'balance', done: r.unsettled + r.unknownBalance === 0, text: r.unsettled ? `${lots(r.unsettled)} dont le solde n’est pas à zéro` : r.unknownBalance ? `Solde à préciser pour ${lots(r.unknownBalance)}` : 'Tous les lots sont soldés' },
-    ...(r.unsettled && r.unknownBalance ? [{ key: 'unknown', done: false, text: `Solde à préciser pour ${lots(r.unknownBalance)}` }] : []),
+    // Un solde inconnu n'est pas un point à régler : suivre ses versements dans D.A.O. est facultatif.
+    ...(r.unknownBalance && !r.unsettled ? [] : [{ key: 'balance', done: r.unsettled === 0, text: r.unsettled ? `${lots(r.unsettled)} dont le solde n’est pas à zéro` : 'Tous les lots sont soldés' }]),
   ];
 }
 

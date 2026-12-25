@@ -11,6 +11,11 @@ Décision d'Ahmed (25/12/2026) : le procès-verbal est **paramétrable**. S'il e
 
 Le choix peut changer à tout moment ; un procès-verbal existant reste lisible et peut être terminé.
 
+## Petit chantier : rien à remplir
+Règle d'Ahmed (25/12/2026) : un utilisateur simple garde toujours une utilisation simple. Tant qu'aucun procès-verbal, réserve ou versement
+n'est utilisé, l'écran du Client n'affiche que « Clôturer le chantier », en un clic et sans explication ; le procès-verbal reste proposé dans un
+volet facultatif. Un solde inconnu (versements non suivis dans D.A.O.) n'est jamais un point à régler.
+
 ## Procès-verbal d'un lot
 - Le Client ou l'Artisan titulaire le prépare, l'autre l'accepte ou le conteste avec un motif. Un silence ne vaut jamais accord.
 - Contenu figé avec son empreinte : date (au plus tard aujourd'hui), réserves non levées, garanties convenues, remarques, montant, versements confirmés et solde. Une nouvelle version remplace l'ancienne, qui reste dans l'historique.
@@ -22,7 +27,7 @@ Le choix peut changer à tout moment ; un procès-verbal existant reste lisible 
 
 ## Clôture
 Le Client seul clôture et peut rouvrir. L'écran liste les procès-verbaux, réserves, versements et soldes encore ouverts : un procès-verbal
-demandé et manquant bloque, le reste demande une explication. `project_stage` passe à `completed`, puis à `in_progress` à la réouverture.
+demandé et manquant bloque, une réserve, un versement en attente ou un solde connu différent de zéro demande une explication. `project_stage` passe à `completed`, puis à `in_progress` à la réouverture.
 Rien n'est verrouillé : réserves, versements et garanties restent utilisables.
 
 ## Limites
