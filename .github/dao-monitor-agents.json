@@ -396,6 +396,12 @@
       "agent": "CLAUDE Paiements",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 922,
+      "agent": "CLAUDE Arabe",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }

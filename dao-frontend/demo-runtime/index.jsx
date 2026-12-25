@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import Layout from '../app/app/layout';
 import { router, usePathname, useSearchParams, setParams } from './router';
 import { start } from './data';
+import { startLanguage } from '../lib/i18n/start';
 
 const pages = require.context('../app/app',true,/^\.\/(?!dao\/|engineering\/|execution\/)(?:.*\/)?page\.tsx$/);
 const routes = pages.keys().map(key=>{
@@ -38,4 +39,5 @@ if(window.parent!==window && window.origin==='null'){
   document.addEventListener('submit',event=>event.preventDefault());
   start();
   createRoot(document.getElementById('root')).render(<Application/>);
+  void startLanguage();
 }

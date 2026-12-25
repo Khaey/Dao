@@ -309,7 +309,7 @@ export default function Simulator() {
   }
 
   if (screen === 'analyse' || !report) {
-    const lines = ['Lecture du référentiel BTP publié', 'Composition des lots de votre projet', 'Évaluation de la complexité et des durées', 'Calcul du coût avec les prix vérifiés', 'Préparation de votre rapport'];
+    const lines = ['Lecture du référentiel BTP publié', 'Composition des lots de votre projet', 'Évaluation de la complexité et des durées', 'Calcul du coût avec les prix indicatifs', 'Préparation de votre rapport'];
     return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:px-6">
         <div className="aspect-[4/3] overflow-hidden rounded-panel"><Photo name="analyse" /></div>
@@ -419,11 +419,11 @@ export default function Simulator() {
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
             {report.cost.guide && <p role="note" className="mt-4 rounded-card bg-sand p-3 text-sm text-ink/85">{report.cost.notes[0]} {report.cost.perUnit && report.cost.notes[1]}</p>}
             {fenceScenario && <p className="mt-4 text-sm text-ink/80">{report.cost.notes[0]}</p>}
-            {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Valeurs factices de démonstration.</b> Ces fourchettes ne viennent pas encore d’une source vérifiée : elles seront remplacées par D.A.O.</p> : null}
+            {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Montants calculés par D.A.O.</b> Toutes taxes comprises, pas encore relus par un professionnel.</p> : null}
             {report.cost.status === 'unavailable' ? <p className="mt-6 rounded-card border border-ink/10 bg-white p-4 text-ink/75"><b>Estimation indisponible pour l’instant.</b> Aucun prix vérifié par D.A.O. ne couvre encore ce projet et nous ne publions pas d’estimation non sourcée. Recevez le rapport complet par e-mail : les professionnels vous répondront par devis, lot par lot.</p>
               : <CostBars report={report} />}
             {report.cost.unpriced.length ? <p className="mt-4 text-sm text-ink/70"><b>Postes à préciser sur devis :</b> {report.cost.unpriced.map(u => u.label).join(', ')}.</p> : null}
-            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> {report.cost.guide ? 'Cet ordre de grandeur national est à confirmer par devis local.' : report.cost.demo ? 'Calculée à partir de vos réponses et de fourchettes de démonstration. Ce n’est pas un devis.' : 'Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.'}</div>
+            <div className="mt-6 rounded-card border border-clay/30 bg-clay/5 p-4 text-sm text-ink/80"><b>Estimation indicative, non contractuelle.</b> {report.cost.guide ? 'Cet ordre de grandeur national est à confirmer par devis local.' : report.cost.demo ? 'Calculée à partir de vos réponses et de fourchettes calculées par D.A.O. Ce n’est pas un devis.' : 'Calculée à partir de vos réponses et de prix publics vérifiés par D.A.O. (sources citées dans le PDF). Ce n’est pas un devis.'}</div>
             {report.sources.length ? <p className="mt-3 text-xs text-ink/60">Sources : {report.sources.map((s, i) => <span key={s.code}>{i ? ' · ' : ''}{s.uri ? <a className="underline" href={s.uri} target="_blank" rel="noopener noreferrer">{s.publisher}</a> : s.publisher}</span>)}</p> : null}
           </div> : null}
           {tab === 'lots' ? <div className="space-y-3">{report.lots.map((lot, n) => <details key={lot.id} open={n < 2 && lot.selected} className="rounded-panel border border-ink/10 bg-white">
@@ -492,7 +492,7 @@ function Schedule({ report }: { report: Report }) {
     <ul className="mt-6 space-y-3">{s.phases.map(p => <li key={p.label} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[200px_1fr_auto]">
       <span className="text-sm font-semibold sm:order-1">{p.label}</span>
       <b className="text-right text-sm sm:order-3">{durationLabel(p.minDays, p.maxDays)}</b>
-      <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 rounded-full bg-clay/30" style={{ left: `${p.startMinDays / total * 100}%`, width: `${(p.startMaxDays + p.maxDays - p.startMinDays) / total * 100}%` }} /><i className="absolute inset-y-0 rounded-full bg-clay" style={{ left: `${p.startMinDays / total * 100}%`, width: `${p.minDays / total * 100}%` }} /></span></li>)}</ul>
+      <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 rounded-full bg-clay/30" style={{ insetInlineStart: `${p.startMinDays / total * 100}%`, width: `${(p.startMaxDays + p.maxDays - p.startMinDays) / total * 100}%` }} /><i className="absolute inset-y-0 rounded-full bg-clay" style={{ insetInlineStart: `${p.startMinDays / total * 100}%`, width: `${p.minDays / total * 100}%` }} /></span></li>)}</ul>
     <p className="mt-4 text-sm text-ink/60">{s.notes.join(' ')}</p></div>;
 }
 
