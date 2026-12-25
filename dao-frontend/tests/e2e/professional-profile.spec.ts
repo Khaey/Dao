@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test,expect } from './support/fixtures';
 import { login } from './support/flow';
-import { adminInsert,adminRows,actorCommand } from './support/collaboration';
+import { adminPatch,adminRows,actorCommand,approveBadgePieces } from './support/collaboration';
 
 test('PRO : six sections, dossier privé, réalisation modérée, consultation client puis retrait',async({page,browser,e2eArtisan,e2eClient,e2eAdmin,e2eSecondArtisan},info)=>{
   expect(e2eArtisan).toBeTruthy();expect(e2eClient).toBeTruthy();expect(e2eAdmin).toBeTruthy();expect(e2eSecondArtisan).toBeTruthy();
@@ -20,11 +20,13 @@ test('PRO : six sections, dossier privé, réalisation modérée, consultation c
   await page.getByRole('button',{name:`Soumettre ${title}`,exact:true}).click();await expect(page.getByText('En revue',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Vérification',exact:true}).click();await page.getByRole('button',{name:'Soumettre la fiche à DAO'}).click();await expect(page.getByRole('status')).toContainText('Enregistré.');
   await page.getByRole('button',{name:'Aperçu client',exact:true}).click();await expect(page.getByText(/Prévisualisation propriétaire \/ staff/)).toBeVisible();await expect(page.getByText('APERÇU PRIVÉ — NON PUBLIÉ',{exact:true})).toBeVisible();await expect(page.getByText('PRIVATE UI TAX',{exact:true})).toHaveCount(0);
+  // Le même artisan peut avoir reçu des pièces dans un autre scénario du même worker.
+  await adminPatch('contractor_files',`contractor_id=eq.${cp.id}&purpose=neq.logo`,{status:'withdrawn'});
   const ac=await browser.newContext(),staff=await ac.newPage();await login(staff,e2eAdmin!);await staff.goto(`/app/dao/professionals/${cp.id}/dossier`);
   await expect(staff.getByText('PRIVATE UI TAX',{exact:true})).toBeVisible();
   // #395 : pas de badge sans pièce d'identité et preuve d'activité approuvées.
   const verify=staff.getByRole('button',{name:'Vérifier le professionnel',exact:true});await expect(verify).toBeDisabled();
-  await adminInsert('contractor_files',['identity','registration'].map(purpose=>({contractor_id:cp.id,purpose,original_name:`${purpose}.pdf`,object_path:`professional/${cp.id}/${randomUUID()}.pdf`,mime_type:'application/pdf',size_bytes:100,status:'approved',content_sha256:'e'.repeat(64)})));
+  await approveBadgePieces(cp.id);
   await staff.reload();await verify.click();await expect(staff.getByRole('status')).toContainText('Décision enregistrée.');await staff.getByRole('button',{name:'Publier la fiche client',exact:true}).click();await expect(staff.locator('#controle-fiche').getByText('Approuvé',{exact:true})).toBeVisible();await expect(staff.getByText(/Visibilité Client :/)).toBeVisible();await staff.getByRole('button',{name:'Approuver avant-pro.png',exact:true}).click();await expect(staff.getByRole('status')).toContainText('Décision enregistrée.');await staff.getByRole('button',{name:`Publier ${title}`,exact:true}).click();await expect(staff.getByText('Publié',{exact:true})).toBeVisible();
   const cc=await browser.newContext(),client=await cc.newPage();await login(client,e2eClient!);await client.goto(`/app/professionals/${cp.id}`);await expect(client.getByRole('heading',{name:title,exact:true})).toBeVisible();await expect(client.getByText('+21620000005',{exact:true})).toBeVisible();await expect(client.getByText('PRIVATE UI TAX',{exact:true})).toHaveCount(0);await expect(client.getByText('PRIVATE UI ADDRESS',{exact:true})).toHaveCount(0);await expect(client.getByText('Avant',{exact:true})).toBeVisible();await expect(client.getByRole('img',{name:'avant-pro.png',exact:true})).toBeVisible();
   const forbidden=await actorCommand(client,e2eClient!,'/api/professionals',{action:'details',input:{tax_identifier:'forged'}});expect(forbidden.status()).toBe(403);
