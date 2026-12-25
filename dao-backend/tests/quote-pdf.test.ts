@@ -14,7 +14,7 @@ test('structured quote export is a private PDF with reconciled TND details',asyn
   const source=new TextDecoder('windows-1252').decode(result.bytes);
   assert.match(source,/Tube cuivre renforcé/);
   assert.match(source,/Montant proposé du lot/);
-  assert.match(source,/1\.000 TND/);
+  assert.match(source,/\(1 TND\)/);
   assert.match(source,/Électricité & Bâtiment/);
   assert.match(source,/Document informatif/);
   assert.match(source,/\/Encoding \/WinAnsiEncoding/);
@@ -45,7 +45,7 @@ test('professional quote PDF paginates every detailed line, repeats table header
   assert.match(source,/Lot 1 .* Électricité/);
   assert.match(source,/Lot 2 .* Tableau principal/);
   assert.match(source,/Montant total proposé/);
-  assert.match(source,/90\.000 TND/);
+  assert.match(source,/\(90 TND\)/);
   assert.match(source,new RegExp(`\\(Page ${count} / ${count}\\) Tj`));
 });
 
