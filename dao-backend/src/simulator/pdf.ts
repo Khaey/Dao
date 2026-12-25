@@ -1,35 +1,12 @@
 import type { Answers, Report } from './contract.js';
+import { PDF_THEME, pdfTextWidth as textWidth, type PdfRgb as Rgb } from '../services/pdfTheme.js';
 
 // Rapport PDF du simulateur (#601) : PDF 1.4 autonome, polices standard Helvetica
 // en WinAnsi (accents français), sans dépendance ni ressource distante.
+const { ink: INK, muted: MUTED, sand: SAND, line: LINE, orange: ORANGE, orangeDark: ORANGE_DARK, peach: PEACH } = PDF_THEME;
 const W = 595, H = 842, BOTTOM = 64, LEFT = 46, RIGHT = W - 46;
-type Rgb = [number, number, number];
-const TEAL: Rgb = [0.06, 0.46, 0.43], INK: Rgb = [0.09, 0.13, 0.16], MUTED: Rgb = [0.36, 0.4, 0.44], SAND: Rgb = [0.97, 0.96, 0.94], LINE: Rgb = [0.88, 0.86, 0.82], CLAY: Rgb = [0.85, 0.47, 0.27], WHITE: Rgb = [1, 1, 1];
 
 const winAnsi: Record<string, number> = { '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, 'Œ': 0x8c, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, 'œ': 0x9c, 'Ÿ': 0x9f };
-// Largeurs Helvetica (Adobe AFM, 1/1000 em) pour un retour à la ligne fiable.
-const HELV: Record<string, number> = {};
-const HELV_B: Record<string, number> = {};
-{
-  const ascii = ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~';
-  const n = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
-  const b = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
-  [...ascii].forEach((c, i) => { HELV[c] = n[i]; HELV_B[c] = b[i]; });
-}
-const base = (c: string) => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const charWidth = (c: string, bold: boolean) => {
-  const table = bold ? HELV_B : HELV;
-  if (table[c] != null) return table[c];
-  if ('’‘'.includes(c)) return bold ? 278 : 222;
-  if ('«»'.includes(c)) return 556;
-  if ('–'.includes(c)) return 556;
-  if ('—…'.includes(c)) return 1000;
-  if (c === 'œ') return bold ? 944 : 944;
-  if (c === 'Œ') return 1000;
-  if (c === '\u202f' || c === '\u00a0') return 278;
-  return table[base(c)[0] ?? 'n'] ?? 556;
-};
-const textWidth = (s: string, size: number, bold = false) => [...s].reduce((sum, c) => sum + charWidth(c, bold), 0) * size / 1000;
 const encode = (value: string) => {
   let out = '';
   for (const c of value.normalize('NFC')) {
@@ -84,24 +61,25 @@ class Layout {
   }
   page() {
     this.pages.push([]);
-    this.rect(0, H - 70, W, 70, TEAL);
-    this.text(LEFT, H - 42, 'D.A.O', 22, true, WHITE);
-    this.text(LEFT + 70, H - 42, '.', 22, true, CLAY);
-    this.text(LEFT, H - 58, 'Simulation de projet — construction, rénovation, bâtiment en Tunisie', 8.5, false, [0.86, 0.95, 0.93]);
-    this.text(RIGHT, H - 40, `Réf. ${this.reference}`, 9, true, WHITE, 'right');
-    this.text(RIGHT, H - 54, this.date, 8.5, false, [0.86, 0.95, 0.93], 'right');
+    this.rect(0, H - 70, W, 70, SAND);
+    this.rect(0, H - 73, W, 3, ORANGE);
+    this.text(LEFT, H - 42, 'D.A.O', 22, true);
+    this.text(LEFT + textWidth('D.A.O', 22, true), H - 42, '.', 22, true, ORANGE);
+    this.text(LEFT, H - 58, 'Simulation de projet — construction, rénovation, bâtiment en Tunisie', 8.5, false, MUTED);
+    this.text(RIGHT, H - 40, `Réf. ${this.reference}`, 9, true, INK, 'right');
+    this.text(RIGHT, H - 54, this.date, 8.5, false, MUTED, 'right');
     this.y = H - 100;
   }
   ensure(height: number) { if (this.y - height < BOTTOM) this.page(); }
   h1(value: string) { for (const l of this.wrap(value, RIGHT - LEFT, 20, true)) { this.ensure(26); this.text(LEFT, this.y, l, 20, true); this.y -= 25; } }
-  h2(value: string) { this.ensure(40); this.y -= 8; this.text(LEFT, this.y, value, 13, true, TEAL); this.y -= 8; this.line(LEFT, this.y, RIGHT, this.y, TEAL); this.y -= 16; }
+  h2(value: string) { this.ensure(40); this.y -= 8; this.text(LEFT, this.y, value, 13, true); this.y -= 8; this.line(LEFT, this.y, RIGHT, this.y, ORANGE); this.y -= 16; }
   p(value: string, size = 9.5, color: Rgb = INK, bold = false, indent = 0) {
     for (const l of this.wrap(value, RIGHT - LEFT - indent, size, bold)) { this.ensure(size + 4); this.text(LEFT + indent, this.y, l, size, bold, color); this.y -= size + 4; }
   }
   bullet(title: string, detail: string, tag?: string) {
     const lines = this.wrap(detail, RIGHT - LEFT - 14, 9);
     this.ensure(16 + lines.length * 12);
-    this.rect(LEFT + 2, this.y + 1, 4, 4, CLAY);
+    this.rect(LEFT + 2, this.y + 1, 4, 4, ORANGE);
     this.text(LEFT + 14, this.y, title, 10, true);
     if (tag) this.text(RIGHT, this.y, tag, 8.5, false, MUTED, 'right');
     this.y -= 13;
@@ -115,18 +93,18 @@ class Layout {
     this.ensure(h);
     if (strong) this.rect(LEFT, this.y - h + 13, RIGHT - LEFT, h, SAND);
     labelLines.forEach((l, i) => this.text(LEFT + 8, this.y - i * 13, l, 10, strong));
-    this.text(RIGHT - 8, this.y, value, 10, true, strong ? TEAL : INK, 'right');
+    this.text(RIGHT - 8, this.y, value, 10, true, strong ? ORANGE_DARK : INK, 'right');
     subLines.forEach((l, i) => this.text(LEFT + 8, this.y - labelLines.length * 13 - i * 10 + 1, l, 8, false, MUTED));
     this.y -= h;
-    if (!strong) this.line(LEFT, this.y + 9, RIGHT, this.y + 9);
+    if (!strong) this.line(LEFT, this.y + 13, RIGHT, this.y + 13);
   }
   callout(label: string, value: string) {
     const lines = this.wrap(value, RIGHT - LEFT - 24, 9.5);
     const h = 26 + lines.length * 13;
     this.ensure(h + 6);
-    this.rect(LEFT, this.y - h + 14, RIGHT - LEFT, h, [0.93, 0.97, 0.96]);
-    this.rect(LEFT, this.y - h + 14, 3, h, TEAL);
-    this.text(LEFT + 12, this.y, label.toUpperCase(), 7.5, true, TEAL);
+    this.rect(LEFT, this.y - h + 14, RIGHT - LEFT, h, PEACH);
+    this.rect(LEFT, this.y - h + 14, 3, h, ORANGE);
+    this.text(LEFT + 12, this.y, label.toUpperCase(), 7.5, true, ORANGE_DARK);
     lines.forEach((l, i) => this.text(LEFT + 12, this.y - 15 - i * 13, l, 9.5));
     this.y -= h + 8;
   }

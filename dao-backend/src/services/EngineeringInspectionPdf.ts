@@ -1,3 +1,6 @@
+import { PDF_THEME } from './pdfTheme.js';
+
+const fill=(color:readonly number[])=>`${color.join(' ')} rg`;
 type Photo={name:string;bytes:Uint8Array};
 type Finding={position:number;description:string;method:string;reference:string|null;result:string;
   observation:string|null;location:string|null;files:string[];corrections:string[]};
@@ -89,9 +92,10 @@ export function renderEngineeringInspectionPdf(report:InspectionReport):Uint8Arr
     pageObjects.push(page);
   };
   pages.forEach((page,index)=>{
-    const commands=[`BT /F1 17 Tf 42 790 Td (${printable('D.A.O — Rapport de visite technique')}) Tj ET`,
-      `BT /F1 8 Tf 42 770 Td (${printable(`Réf. ${report.id} · Page ${index+1}`)}) Tj ET`];
-    page.forEach((line,lineIndex)=>commands.push(`BT /F1 9 Tf 42 ${745-lineIndex*12} Td (${printable(line)}) Tj ET`));
+    const commands=[`${fill(PDF_THEME.sand)} 0 760 595 82 re f ${fill(PDF_THEME.orange)} 0 757 595 3 re f ${fill(PDF_THEME.ink)}`,
+      `BT /F1 17 Tf 42 790 Td (${printable('D.A.O — Rapport de visite technique')}) Tj ET`,
+      `BT ${fill(PDF_THEME.muted)} /F1 8 Tf 42 770 Td (${printable(`Réf. ${report.id} · Page ${index+1}`)}) Tj ET ${fill(PDF_THEME.ink)}`];
+    page.forEach((line,lineIndex)=>commands.push(`BT /F1 9 Tf 42 ${736-lineIndex*12} Td (${printable(line)}) Tj ET`));
     appendPage(commands.join('\n'));
   });
   photos.forEach((photo,index)=>{
