@@ -398,8 +398,20 @@
       "watchdog": false
     },
     {
+      "issue": 911,
+      "agent": "CLAUDE Réception",
+      "role": "DEV",
+      "watchdog": false
+    },
+    {
       "issue": 922,
       "agent": "CLAUDE Arabe",
+      "role": "DEV",
+      "watchdog": false
+    },
+    {
+      "issue": 523,
+      "agent": "CLAUDE Annuler",
       "role": "DEV",
       "watchdog": false
     }

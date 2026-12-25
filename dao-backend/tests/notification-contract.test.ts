@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { notificationHref, notificationId, notificationPage, parseNotificationQuery } from '../src/notifications/contract.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
@@ -64,4 +66,15 @@ test('0/1/N pagination has a stable cursor, preserves timestamps and drops no ex
   const rows = Array.from({ length: 50 }, (_, n) => ({ ...row, id: `${String(n).padStart(8,'0')}-1111-4111-8111-111111111111` }));
   assert.equal(notificationPage({ ...page(rows), unread_count: 125, has_more: true }, 50).rows.length, 50);
   assert.throws(() => notificationPage(page(rows), 20));
+});
+// Chaque chantier remplace notification_visible en entier : repartir d'une version périmée masquerait les notifications d'un autre.
+test('the current notification_visible keeps every kind handled by an earlier migration', () => {
+  const dir = join(process.cwd(), 'supabase/migrations');
+  const versions = readdirSync(dir).filter(name => name.endsWith('.sql')).sort().flatMap(file => {
+    const body = /create or replace function dao_private\.notification_visible\(.*?as (\$\w*\$)(.*?)\1/is.exec(readFileSync(join(dir, file), 'utf8'))?.[2];
+    return body ? [[...body.matchAll(/n\.kind\s*(?:=\s*('\w+')|in\s*\(([^)]*)\))/g)].flatMap(match => (match[1] ?? match[2]).match(/\w+/g) ?? [])] : [];
+  });
+  const current = new Set(versions.at(-1));
+  assert.ok(versions.length > 1 && current.has('project_message'));
+  assert.deepEqual([...new Set(versions.flat())].filter(kind => !current.has(kind)), []);
 });
