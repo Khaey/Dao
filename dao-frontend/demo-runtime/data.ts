@@ -1,4 +1,4 @@
-import { key, ids, workLabels, ledger, chronology, exchanges } from './details';
+import { key, ids, workLabels, ledger,receptions, chronology, exchanges } from './details';
 import { dossier, proposal, scope } from './records';
 import { at, governorateId, governorates, projectIdOf, publicationIdOf, siteById, sites, tradeId, trades } from './sites';
 import { assetPath, directory, portfolioOf, proId, pros, publicProfile, reviewsOf, summaryOf, talks } from './people';
@@ -568,6 +568,7 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
     case '/api/projects/execution':return ok(journal(site));
     case '/api/projects/native-execution':return ok(plan(site));
     case '/api/projects/payments':{const {data,rows}=snapshot(site);return ok(ledger(site,rows,data,client));}
+    case '/api/projects/reception':{const {data,rows}=snapshot(site);return ok(receptions(ledger(site,rows,data,client),rows,client));}
     case '/api/projects/budget':return client?ok(snapshot(site).budget):unavailable();
     case '/api/projects/work-items':return works(site,search);
     case '/api/projects/team':return ok(team(site));
