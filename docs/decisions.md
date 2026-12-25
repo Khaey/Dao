@@ -211,6 +211,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | Un tarif observé n'est utilisable qu'après **vérification par un Admin différent de son auteur** ; révisions et événements append-only ; données de test `fictitious_test` utilisables seulement en mode simulation. | Livré | #551 |
 | Moteur déterministe en base (`estimate-rules-v1`), revérifié en TypeScript : unité identique, période valide, TND sans conversion, gouvernorat > national, TVA seulement explicite, arrondi au millime ; état `complete / partial / unavailable`, jamais de total complet trompeur. | Livré | #551 |
 | Estimation **non contractuelle** ; « retenir comme référence » fige une révision sans effet juridique ou financier ; un recalcul ne la modifie jamais. Accès Client propriétaire, Gestionnaire affecté, Admin ; jamais un Artisan. | Livré | #551 |
+| **Plans architecturaux sans prix** : aucune source publique tunisienne admissible au 25/12/2026 ; le prix reste « indisponible » jusqu'à un relevé professionnel autorisé, pour un périmètre décrit. Les montants de marchés publics et les guides commerciaux ne deviennent jamais des prix unitaires. | En attente de relevés | #836, [btp-estimates.md](product/btp-estimates.md) |
 | Quantités : métré validé #548 (lu par contrat) ou quantité déclarée signalée non validée ; aucun second moteur de métrés. | Livré (raccordement réel après #550) | #548, #551 |
 
 ## 12 quater. Parcours métrés et estimation (#560)

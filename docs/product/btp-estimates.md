@@ -96,3 +96,29 @@ règles de calcul et historique des révisions.
 Pas d'écran d'administration des tarifs (API seulement, point d'intégration pour #547), pas
 d'import automatique, pas de taux de change, pas de prix issus des offres. Le raccordement aux
 métrés #548 est contractuel ; sa recette réelle dépend de la fusion de #550.
+
+## Recherche de prix réels et plans architecturaux (#836, contrôle du 25/12/2026)
+
+Aucune source publique trouvée ne permet de publier un prix par ouvrage. **Aucun prix n'est ajouté** et les
+valeurs indicatives ou de démonstration du simulateur restent signalées comme telles.
+
+| Source publique | Constat | Décision |
+| --- | --- | --- |
+| [Résultats des marchés publics (HAICOP)](https://www.marchespublics.gov.tn/fr/resultats) | Montants officiels réellement attribués, mais par marché entier. Les deux bordereaux par ouvrage dépouillés (Ben Arous 11/2025, FTF 11/2026) ne portent que des quantités. Certains montants sont symboliques (1 TND, 0,01 USD). | Repère de contexte, jamais converti en prix unitaire. |
+| [Magasin SONEDE à Kantaoui](https://www.marchespublics.gov.tn/fr/resultats/Award-186853) (04/10/2024) | 619 949 TND TTC pour 190 m² couverts, génie civil, VRD et électricité compris. Seul bâtiment attribué avec surface et montant trouvé par une recherche ciblée depuis 2022, non exhaustive. | Un seul marché, très spécifique : ne fonde pas un prix au m². |
+| [Ordre des ingénieurs, décision 83/2022](https://managers.tn/2026/02/25/lordre-des-ingenieurs-rappelle-ses-tarifs-minimums/) (rappel de presse, 02/2026) | Études techniques : minimum 3 % du coût des travaux par lot, plus 400 à 1 500 TND HT. Ne vise pas les architectes. | Non applicable aux plans architecturaux ; texte d'origine à obtenir avant tout autre usage. |
+| Guides commerciaux (Medina Construction, ProTunisie, limmobilier.tn) | Fourchettes divergentes, taxe et périmètre non précisés, reproduction interdite sans accord écrit chez [Medina Construction](https://www.medina-construction.tn/mentions-legales/) et [ProTunisie](https://protunisie.com/mentions-legales/). | Non éligibles au registre `btp_price_*` (conforme à #629 T8). |
+
+**Plans architecturaux (`btp_work_architectural_plans`)** : le prix reste **indisponible**. L'unité actuelle
+`package` (forfait) ne se chiffre pas avec un tarif national unique : les guides expriment les honoraires en
+pourcentage des travaux, et les marchés publics relevés, études et suivi confondus, vont de
+[96 175,800 TND TTC](https://www.marchespublics.gov.tn/fr/resultats/Award-185463) (STEG El Omrane, 2024) à
+[178 500 TND TTC](https://www.marchespublics.gov.tn/fr/resultats/Award-205794) (lycée sportif El Menzah, 2026)
+pour des ouvrages non comparables à une maison. Le texte du décret 78-71 et un éventuel barème de l'Ordre
+des architectes n'ont pas été trouvés en ligne. Un forfait ne sera saisi que pour un périmètre décrit (type et
+surface de maison, permis compris ou non, suivi compris ou non).
+
+**Suite** : relevé de 20 prix auprès de professionnels identifiés, avec autorisation écrite d'utilisation. Chaque
+relevé devient une source `real` (`human_entry`) datée et localisée, saisie puis vérifiée par **deux Admins
+différents**. La saisie d'un prix par ouvrage (`work_unit`) n'existe que par l'API : l'écran Admin des tarifs ne gère
+que les repères, forfaits et parts.
