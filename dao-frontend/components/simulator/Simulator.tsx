@@ -492,7 +492,7 @@ function Schedule({ report }: { report: Report }) {
     <ul className="mt-6 space-y-3">{s.phases.map(p => <li key={p.label} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[200px_1fr_auto]">
       <span className="text-sm font-semibold sm:order-1">{p.label}</span>
       <b className="text-right text-sm sm:order-3">{durationLabel(p.minDays, p.maxDays)}</b>
-      <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 rounded-full bg-clay/30" style={{ left: `${p.startMinDays / total * 100}%`, width: `${(p.startMaxDays + p.maxDays - p.startMinDays) / total * 100}%` }} /><i className="absolute inset-y-0 rounded-full bg-clay" style={{ left: `${p.startMinDays / total * 100}%`, width: `${p.minDays / total * 100}%` }} /></span></li>)}</ul>
+      <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 rounded-full bg-clay/30" style={{ insetInlineStart: `${p.startMinDays / total * 100}%`, width: `${(p.startMaxDays + p.maxDays - p.startMinDays) / total * 100}%` }} /><i className="absolute inset-y-0 rounded-full bg-clay" style={{ insetInlineStart: `${p.startMinDays / total * 100}%`, width: `${p.minDays / total * 100}%` }} /></span></li>)}</ul>
     <p className="mt-4 text-sm text-ink/60">{s.notes.join(' ')}</p></div>;
 }
 

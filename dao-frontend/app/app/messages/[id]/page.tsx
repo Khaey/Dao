@@ -81,7 +81,7 @@ export default function ThreadPage() {
               const grouped = index > 0 && group.items[index - 1].author_id === message.author_id;
               return <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'} ${grouped ? '-mt-1' : ''}`}>
                 <div className={`max-w-[85%] px-4 py-2.5 shadow-sm sm:max-w-[70%] ${mine ? 'rounded-2xl rounded-br-md bg-teal text-white' : 'rounded-2xl rounded-bl-md border border-black/5 bg-white text-ink'}`}>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>
+                  <p translate="no" dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>
                   <p className={`mt-1 text-right text-[11px] ${mine ? 'text-white/75' : 'text-black/45'}`}><span className="sr-only">{mine ? 'Vous, ' : ''}</span>{time(message.created_at)}</p>
                 </div>
               </div>;

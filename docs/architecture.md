@@ -169,3 +169,18 @@ Une base saturée laisse les requêtes en attente. Côté navigateur, toute lect
 Supabase l'utilise par défaut, les appels `/api` l'importent. L'erreur alimente les panneaux « Réessayer »
 existants. Le compteur non lu est lu une seule fois par session dans `lib/unread-store.ts` ; ne pas ajouter
 d'autre lecture périodique du même compteur.
+
+### Version en arabe tunisien (#922)
+
+Les écrans restent écrits en français, dans les composants. Quand l'utilisateur choisit « تونسي », la page charge
+`lib/i18n/ar-tn.json` (français → tunisien) et `lib/i18n/dom.ts` remplace les textes affichés, y compris ceux qui
+changent ensuite. En français, rien n'est téléchargé ni exécuté. Un texte absent du dictionnaire s'affiche en
+français ; ce que saisissent les utilisateurs n'est jamais traduit.
+
+- **Nouveau texte Client ou Artisan** : `npm run i18n:missing` liste les textes absents ; ajouter la clé française
+  exacte et sa traduction. Une valeur variable s'écrit `{}` dans la clé, `{0}`, `{1}` dans la traduction, et
+  `{0:un|3 à 10|11 et plus}` quand le mot s'accorde.
+- **Droite à gauche** : écrire les classes habituelles (`left`, `pl-4`, `text-left`). `postcss-logical-sides.cjs` et
+  `postcss-rtlcss` produisent le sens inverse. Pour une position calculée en `style`, utiliser `insetInlineStart`,
+  jamais `left`.
+- Contrôle : `tests/public/arabic.spec.ts`.

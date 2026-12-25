@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Mail, MessageCircle, Settings, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleHelp, Home, Languages, LogOut, Mail, MessageCircle, Settings, UserRound } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { noteDeliberateSignOut } from '../../lib/session-return';
 import { useUnreadCounts } from '../../lib/unread-store';
+import LanguageSwitch from '../../components/i18n/LanguageSwitch';
 import NotificationShortcut from './NotificationShortcut';
 import { buildBreadcrumb } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { PROJECT_HERO } from '../../../dao-backend/src/project-journey/hero';
@@ -86,6 +87,7 @@ function ProfileMenu() {
         {personal && <Link href="/app/invitations" className={item}><span className={chip}><Mail size={17} aria-hidden="true" /></span>Mes invitations</Link>}
         {personal && <Link href="/app/messages" className={item}><span className={chip}><MessageCircle size={17} aria-hidden="true" /></span>Messages & Assistance{supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}</Link>}
         <Link href="/app/settings" className={item}><span className={chip}><Settings size={17} aria-hidden="true" /></span>Paramètres</Link>
+        {personal && <LanguageSwitch className={item} icon={<span className={chip}><Languages size={17} aria-hidden="true" /></span>} />}
       </div>
       <div className="mt-1.5 border-t border-deck-line pt-1.5">
         <button type="button" onClick={() => void signOut()} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left text-[14.5px] font-semibold text-[#D93A2B] hover:bg-[#FCE9E6]"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FCE9E6]"><LogOut size={17} aria-hidden="true" /></span>Déconnexion</button>

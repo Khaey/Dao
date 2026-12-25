@@ -19,7 +19,7 @@ export default function PlanningGantt({ rows, today }: { rows: GanttRow[]; today
     return { a, b, months, pos: (day: number) => ((day - a) / (b - a)) * 100 };
   }, [rows, today]);
   return <div data-testid="planning-gantt">
-    {model && <div className="grid grid-cols-1 gap-3 pb-1.5 text-[13px] text-[#6b6f6e] lg:grid-cols-[230px_1fr]"><div className="hidden lg:block" /><div className="flex justify-between">{model.months.map((m, i) => <span key={`${m}-${i}`}>{m}</span>)}</div></div>}
+    {model && <div className="grid grid-cols-1 gap-3 pb-1.5 text-[13px] text-[#6b6f6e] lg:grid-cols-[230px_1fr]"><div className="hidden lg:block" /><div className="flex justify-between">{model.months.map((m, i) => <span key={`${m}-${i}`} data-month={(new Date(model.a * DAY).getUTCMonth() + i) % 12 + 1}>{m}</span>)}</div></div>}
     <ul>
       {rows.map(row => {
         const late = Math.max(0, row.finishVarianceDays ?? 0);
@@ -29,11 +29,11 @@ export default function PlanningGantt({ rows, today }: { rows: GanttRow[]; today
           <div className="min-w-0 max-[700px]:leading-[22px]"><b className="block text-base leading-[23px] text-ink min-[701px]:leading-6">{row.title}</b><small className="text-[12.5px] leading-[15px] text-[#6b6f6e] min-[701px]:text-[13px] min-[701px]:leading-4">{row.bar ? `${dayMonth(row.bar.start)} → ${dayMonth(row.bar.end)}` : 'Dates non renseignées'}{late > 0 && <> · <span className="font-semibold text-[#c0392b]">+{late} j</span></>} · {percent} %</small></div>
           <div className="relative h-[26px] rounded-chip" style={{ background: 'repeating-linear-gradient(90deg,#f0e9df 0 1px,transparent 1px 8.33%)' }}>
             {bar && model && <>
-              <div role="img" aria-label={`${row.title} : ${row.bar!.start} au ${row.bar!.end}, avancement ${percent} %${late > 0 ? `, report de ${late} jours` : ''}`} className="absolute top-1 h-[18px] min-w-[6px] rounded-[5px] bg-vif" style={{ left: `${bar.left}%`, width: `${bar.width}%` }}>
+              <div role="img" aria-label={`${row.title} : ${row.bar!.start} au ${row.bar!.end}, avancement ${percent} %${late > 0 ? `, report de ${late} jours` : ''}`} className="absolute top-1 h-[18px] min-w-[6px] rounded-[5px] bg-vif" style={{ insetInlineStart: `${bar.left}%`, width: `${bar.width}%` }}>
                 <i className="absolute inset-y-0 left-0 rounded-[5px] bg-[#b84e0b]" style={{ width: `${Math.min(100, percent)}%` }} />
               </div>
-              {late > 0 && <div aria-hidden="true" className="absolute top-1 h-[18px] rounded-r-[5px]" style={{ left: `${bar.left + bar.width}%`, width: `${bar.lateWidth}%`, background: 'repeating-linear-gradient(45deg,#e8a27a 0 4px,#f6d3bd 4px 8px)' }} />}
-              <div aria-hidden="true" className="absolute -bottom-1 -top-1 w-0.5 bg-ink" style={{ left: `${model.pos(toDay(today))}%` }} />
+              {late > 0 && <div aria-hidden="true" className="absolute top-1 h-[18px] rounded-r-[5px]" style={{ insetInlineStart: `${bar.left + bar.width}%`, width: `${bar.lateWidth}%`, background: 'repeating-linear-gradient(45deg,#e8a27a 0 4px,#f6d3bd 4px 8px)' }} />}
+              <div aria-hidden="true" className="absolute -bottom-1 -top-1 w-0.5 bg-ink" style={{ insetInlineStart: `${model.pos(toDay(today))}%` }} />
             </>}
           </div>
         </li>;
