@@ -4,7 +4,8 @@ import localFont from 'next/font/local';
 import LanguageRuntime from '../components/i18n/LanguageRuntime';
 import { languageBoot } from '../lib/i18n/language';
 import AssistantWidget from '../components/assistant/AssistantWidget';
-export const metadata={title:'D.A.O — Transparence, précision, confiance'};
+export const metadata={title:'D.A.O — Transparence, précision, confiance',appleWebApp:{capable:true,title:'D.A.O.',statusBarStyle:'default' as const}};
+export const viewport={themeColor:'#f2ece4'};
 // Outfit (police géométrique du deck, #612), servie par l'application elle-même ; chiffres tabulaires dans globals.css.
 const outfit=Outfit({subsets:['latin','latin-ext'],display:'swap',variable:'--font-outfit'});
 // Lettres arabes de la version tunisienne, au dessin proche d'Outfit ; téléchargées seulement si la page en affiche.

@@ -13,7 +13,7 @@ type Quantity = { quote_line_id?: string | null; unit?: string | null; executed_
 type SubLot = { id: string; node_key?: string; position?: number; title: string; scope?: string | null; latest_progress?: { status: string; percent: number; created_at?: string } | null; quantities?: Quantity[] };
 type SiteLot = { award_item_id: string; request_id: string; title: string; trade_id?: string | null; can_write: boolean; latest_progress?: { status: string; percent: number } | null; sub_lots?: SubLot[] };
 type Evidence = { document_id: string; name: string; mime_type: string; created_at: string };
-type Observation = { id: string; created_at: string; outcome: 'acknowledged' | 'disputed' | 'technical_validated'; reason?: string | null };
+type Observation = { id: string; created_at: string; outcome: 'acknowledged' | 'disputed' | 'technical_validated' | 'question'; reason?: string | null };
 type SiteEvent = { id: string; created_at: string; award_item_id: string; actor_id: string; kind: 'progress' | 'intervention' | 'milestone'; milestone_key?: string | null; status?: string | null; percent?: number | null; work_date?: string | null; title?: string | null; target_date?: string | null; note?: string | null; evidence: Evidence[]; observations: Observation[]; bid_sub_lot_id?: string | null; sub_lot?: { id: string; title: string } | null; quantity?: { executed_quantity_milli: number; unit?: string | null; designation?: string | null; reference_quantity_milli?: number | null } | null };
 type Snapshot = { project_id: string; can_observe: boolean; lots: SiteLot[]; events: SiteEvent[]; next_cursor: string | null };
 type ProjectDocument = { id: string; owner_id: string; original_name: string; status: string; share_scope: string };
@@ -28,7 +28,7 @@ function progressSelection(lots: SiteLot[], lot: string, subLot = '') {
 
 const progressLabels: Record<string, string> = { not_started: 'Non commencé', in_progress: 'En cours', completed: 'Terminé' };
 const milestoneLabels: Record<string, string> = { planned: 'Planifié', in_progress: 'En cours', completed: 'Terminé', cancelled: 'Annulé' };
-const observationLabels: Record<Observation['outcome'], string> = { acknowledged: 'Prise de connaissance Client', disputed: 'Observation Client', technical_validated: 'Étape confirmée techniquement par le Client' };
+const observationLabels: Record<Observation['outcome'], string> = { acknowledged: 'Prise de connaissance Client', disputed: 'Observation Client', technical_validated: 'Étape confirmée techniquement par le Client', question: 'Question du Client' };
 // Quantities travel in milli-units (DEV 2 #345 A2): display with up to 3 decimals, never summed across units.
 const formatQuantity = (milli: number, unit?: string | null) => `${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 3 }).format(milli / 1000)}${unit ? ` ${unit}` : ''}`;
 const quantityText = (row: Quantity) => row.reference_quantity_milli ? `${formatQuantity(row.executed_quantity_milli, row.unit)} sur ${formatQuantity(row.reference_quantity_milli, row.unit)}${row.ratio_percent != null ? ` · ${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 1 }).format(row.ratio_percent)} %` : ''}` : `${formatQuantity(row.executed_quantity_milli, row.unit)} déclarés`;

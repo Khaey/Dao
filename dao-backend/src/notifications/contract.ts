@@ -8,7 +8,8 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
   | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
-  | 'material_choice_to_answer' | 'material_choice_answered';
+  | 'material_choice_to_answer' | 'material_choice_answered'
+  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
 export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
@@ -37,6 +38,8 @@ const titles: Record<NotificationKind, string> = {
   reception_to_answer: 'Procès-verbal de réception : votre réponse est attendue', reception_answered: 'Procès-verbal de réception : réponse reçue',
   rating_invited: 'Chantier terminé : donnez votre avis', rating_received: 'Nouvel avis client', rating_answered: 'Réponse à votre avis',
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
+  site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
+  site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -88,6 +91,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
     const choice = notificationId(sourceId);
     return workspace === 'contractor' ? `/app/native-execution/${targetId}?section=choix&choix=${choice}` : `/app/projects/${targetId}?tab=decisions&choix=${choice}`;
   }
+  if (kind.startsWith('site_photo')) return `/app/carnet/${targetId}?photo=${notificationId(sourceId)}`;
   if (kind.startsWith('situation_')) return `/app/native-execution/${targetId}`;
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);
