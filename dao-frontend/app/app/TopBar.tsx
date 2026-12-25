@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChevronDown, ChevronRight, CircleHelp, Home, LogOut, Mail, MessageCircle, Settings, UserRound } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { noteDeliberateSignOut } from '../../lib/session-return';
-import { onUnreadChanged } from '../../lib/unread-events';
+import { useUnreadCounts } from '../../lib/unread-store';
 import NotificationShortcut from './NotificationShortcut';
 import { buildBreadcrumb } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { PROJECT_HERO } from '../../../dao-backend/src/project-journey/hero';
@@ -48,7 +48,8 @@ function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [personal, setPersonal] = useState(false);
-  const [supportUnread, setSupportUnread] = useState(0);
+  const { support } = useUnreadCounts();
+  const supportUnread = personal ? support : 0;
   useEffect(() => {
     const supabase = supabaseBrowser();
     void supabase.auth.getSession().then(async ({ data }) => {
@@ -59,15 +60,6 @@ function ProfileMenu() {
       setPersonal(!roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor')));
     }).catch(() => setEmail(''));
   }, []);
-  useEffect(() => {
-    if (!personal) return;
-    let active = true;
-    const refresh = () => void import('../../lib/support-client').then(({ supportAvailability }) => supportAvailability())
-      .then(result => { if (active) setSupportUnread(result.state === 'available' ? result.summary.unread : 0); }).catch(() => undefined);
-    refresh();
-    const stop = onUnreadChanged(refresh);
-    return () => { active = false; stop(); };
-  }, [personal, pathname]);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
