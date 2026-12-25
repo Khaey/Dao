@@ -40,6 +40,8 @@ if [ "$MODE" = system ]; then
   dev_config="$(sha256sum < /etc/caddy/Caddyfile)"
   sudo systemd-run -q --unit=faux-dev python3 -m http.server 3000 --bind 127.0.0.1 --directory /opt/dao/www
   refused 'héberge DEV' sudo env DAO_TARGET_FILE="$WORK/target-a.json" bash "$HERE/bootstrap-prod.sh"
+  # 443 ne doit pas servir de port de sortie sur le serveur jetable (voir rehearsal-service.sh).
+  sudo sysctl -qw net.ipv4.ip_local_reserved_ports=80,443
   # Démarrage raté constaté par intermittence (port 443 occupé) : noter qui le tient, sans changer le comportement.
   sudo mkdir -p /etc/systemd/system/caddy.service.d
   printf '[Service]\nExecStopPost=+-/bin/sh -c '"'"'[ "$$EXIT_STATUS" = 0 ] || ss -tanp "sport = :443"'"'"'\n' | sudo tee /etc/systemd/system/caddy.service.d/diagnostic.conf >/dev/null; sudo systemctl daemon-reload
@@ -261,6 +263,18 @@ if [ "$MODE" = system ]; then
   refused 'application ou base indisponible' health
   sudo systemctl start dao-prod.service
   for _ in $(seq 15); do health >/dev/null 2>&1 && break; sleep 2; done; health
+  pass "$step"
+
+  step='renouvellement des clés : nouvelle sauvegarde, anciennes toujours lisibles'
+  former="$(sudo find $STATE/backups -name VERIFIED -printf '%h\n' | sort | tail -1)"; sleep 1
+  # Cette répétition installe sans clé de déploiement : en poser une ancienne, que le script doit remplacer.
+  echo 'restrict ssh-ed25519 ancienne' | sudo install -o dao-prod -g dao-prod -m 0600 /dev/stdin /home/dao-prod/.ssh/authorized_keys
+  sudo bash "$HERE/renouveler-cles.sh" > "$WORK/cles.txt"; grep -q 'sauvegarde refaite et relue' "$WORK/cles.txt"
+  latest="$(sudo find $STATE/backups -name VERIFIED -printf '%h\n' | sort | tail -1)"; [ "$latest" != "$former" ]
+  reads() { sudo sh -c 'export GNUPGHOME=$(mktemp -d); gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-file "$1" "$2/database.dump.gpg" >/dev/null 2>&1' sh "$1" "$2"; }
+  reads $ETC/backup.passphrase "$latest"; reads "$(sudo find $ETC -name 'backup.passphrase.2*' | sort | tail -1)" "$former"
+  if reads $ETC/backup.passphrase "$former"; then false; fi
+  if sudo grep -q ancienne /home/dao-prod/.ssh/authorized_keys; then false; fi
   pass "$step"
 fi
 if [ "${DAO_REHEARSAL_KEEP:-0}" != 1 ]; then for s in a b; do "$HERE/rehearsal-stack.sh" stop "$WORK/$s"; done; fi

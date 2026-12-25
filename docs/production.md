@@ -105,6 +105,8 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 
 - Caddy se relance seul après un démarrage manqué (`caddy-dropin.conf`, installé par `bootstrap-prod.sh` et `acces.sh page`).
 
+- **Remplacer les clés** : `renouveler-cles.sh`, en root (clé de déploiement, clé des sauvegardes, lien d'essai). Coller ensuite `PROD_SSH_KEY` et `DAO_PROD_BETA_CODE` dans l'environnement GitHub `production`. L'ancienne clé des sauvegardes reste sur le serveur (`backup.passphrase.<date>`) pour relire les anciennes.
+
 ### Incident
 1. Lire l'issue d'alerte. 2. `systemctl status dao-prod`, puis `journalctl -u dao-prod -n 100`. 3. Régression après mise en ligne : `rollback`. 4. Base injoignable : état Supabase. 5. Fuite suspectée : `DAO_ACCESS=beta` et nouveau `DAO_BETA_CODE`, rotation des clés, sauvegarde conservée. 6. Restauration seulement si les données sont atteintes.
 
