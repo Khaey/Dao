@@ -7,7 +7,8 @@ attribution par attribution, signé **sur papier ou en ligne**. Sans contrat : a
 - Le Client ou l'Artisan titulaire prépare le contrat d'une attribution active. Son contenu (parties, lots, montant avec
   modifications acceptées, dernières conditions acceptées par les deux, conditions particulières) est figé avec son empreinte.
   Modifier crée une nouvelle version ; l'ancienne reste dans l'historique.
-- **Papier** : une partie dépose le document signé (son contrat suffit : l'Artisan retenu sur offre n'a pas à être membre du chantier), l'autre le confirme (après le contrôle du fichier) ou le conteste avec un motif.
+- **Papier** : une partie dépose le document signé (son contrat suffit : l'Artisan retenu sur offre n'a pas à être membre du chantier), l'autre le confirme ou le conteste avec un motif.
+  Au dépôt, le serveur vérifie seul la taille et le vrai type du fichier (`work_contract_document_check_v1`, réservé au serveur), sans attendre un Gestionnaire. Ce n'est ni un antivirus ni une vérification des signatures : celle-ci revient à l'autre partie.
 - **En ligne** : proposé seulement si la connexion Dropbox Sign d'essai (#509) existe et que son dernier contrôle a réussi.
   Artisan puis Client, trois essais par jour et par attribution. L'état final est `esign_tested`, jamais « signé » ; le papier reste ouvert.
 - D.A.O. n'est ni partie ni garante. Aucun effet sur l'attribution, les versements, le suivi ou `contracts` (dossier tripartite).

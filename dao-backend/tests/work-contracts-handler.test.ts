@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
-import { createWorkContractsHandler, normalizeWorkContractCommand, workContractError } from '../src/server/workContractsHandler.js';
+import { contractFileMatches, createWorkContractsHandler, normalizeWorkContractCommand, workContractError } from '../src/server/workContractsHandler.js';
 import { workContractPdf, type WorkContractDocument } from '../src/services/WorkContractPdf.js';
 
 const A = '1a2b3c4d-1111-4222-8333-444455556666';
@@ -35,14 +35,15 @@ test('work contract PDF (#900): frozen content, blanks for identity, never a que
   if (process.env.WORK_CONTRACT_PDF) writeFileSync(process.env.WORK_CONTRACT_PDF, pdf.bytes);
 });
 
-function harness(options: { send?: () => Promise<any>; complete?: boolean } = {}) {
+function harness(options: { send?: () => Promise<any>; complete?: boolean; file?: string | null; status?: string } = {}) {
   const calls: Array<[string, any]> = []; const sent: any[] = []; const cancelled: string[] = [];
   const rpc = (scope: string) => (name: string, args: any) => { calls.push([`${scope}:${name}`, args]);
     if (name === 'work_contract_esign_context_v1') return Promise.resolve({ error: null, data: { ...document, apiKey: 'secret-key', providerRef: args.p_step === 'read' ? 'a'.repeat(40) : null,
       contractor: { userId: U2, name: 'Bâti Sahel', email: 'artisan@example.invalid' }, client: { userId: U1, name: 'Leïla', email: 'client@example.invalid' } } });
+    if (name === 'work_contract_document_check_v1') return Promise.resolve({ error: null, data: { status: options.status ?? 'quarantined', path: 'project/x', mime: 'application/pdf', size: 8 } });
     return Promise.resolve({ error: null, data: name === 'work_contract_esign_record_v1' ? null : { awardId: A, contract: document } }); };
   const handler = createWorkContractsHandler({ db: { rpc: rpc('user') }, service: () => ({ rpc: rpc('service') }), resolveActor: async header => header === 'Bearer ok' ? { id: U1 } : null,
-    signUpload: async path => `jeton:${path}`,
+    signUpload: async path => `jeton:${path}`, readUpload: async () => options.file === null ? null : Buffer.from(options.file ?? '%PDF-1.4'),
     transport: () => ({ sendTestRequest: async input => { sent.push(input); return options.send ? options.send() : { signatureRequestId: 'a'.repeat(40), testMode: true as const }; },
       readTestStatus: async id => ({ signatureRequestId: id, isComplete: Boolean(options.complete), signedCount: options.complete ? 2 : 1, testMode: true as const, kind: 'test_only' as const }),
       cancelTestRequest: async id => { cancelled.push(id); } }) });
@@ -78,6 +79,17 @@ test('work contract API (#900): the signed copy is authorized by the contract, t
   assert.deepEqual(h.calls, [['user:work_contract_document_v1', { p_contract_id: C, p_original_name: 'contrat.pdf', p_mime_type: 'application/pdf', p_size_bytes: 1000 }]]);
   for (const bad of [{ ...file, contractId: 'x' }, { ...file, size: '1000' }, { ...file, path: 'project/x' }, { ...file, name: null }]) assert.equal((await h.post(bad)).status, 400);
   assert.equal(h.calls.length, 1);
+});
+
+test('work contract API (#900): the file is checked by the server before the deposit, never by the browser', async () => {
+  const body = { action: 'deposit', idempotencyKey: key, contractId: C, documentId: D };
+  const h = harness(); assert.equal((await h.post(body)).status, 200);
+  assert.deepEqual(h.calls.map(c => [c[0], c[1].p_step]), [['service:work_contract_document_check_v1', 'read'], ['service:work_contract_document_check_v1', 'approve'], ['user:work_contract_command_v1', undefined]]);
+  assert.equal(h.calls[0][1].p_actor, U1);
+  for (const file of [null, 'MZ-1.4xx', '%PDF-1.4 trop long']) { const bad = harness({ file }); assert.equal((await bad.post(body)).status, 400); assert.equal(bad.calls.length, 1); }
+  const replay = harness({ status: 'approved', file: null }); assert.equal((await replay.post(body)).status, 200); assert.equal(replay.calls.length, 2);
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]); const jpg = Buffer.from([255, 216, 255, 224]); const webp = Buffer.from('RIFF0000WEBP');
+  for (const [bytes, mime] of [[png, 'image/png'], [jpg, 'image/jpeg'], [webp, 'image/webp']] as const) { assert.equal(contractFileMatches(bytes, mime, bytes.length), true, mime); assert.equal(contractFileMatches(bytes, 'application/pdf', bytes.length), false); }
 });
 
 test('work contract API (#900): PDF only for a party, Arabic clauses explained instead of printed as question marks', async () => {

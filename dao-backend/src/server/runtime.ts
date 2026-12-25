@@ -138,7 +138,7 @@ export function createLotPaymentsApi(request:Request) {
 export function createWorkContractsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
-  return createWorkContractsHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path);if(error)throw error;return data.token;},transport:apiKey=>new DropboxSignTestTransport({apiKey,fetcher:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(20_000)})})});
+  return createWorkContractsHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path);if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},transport:apiKey=>new DropboxSignTestTransport({apiKey,fetcher:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(20_000)})})});
 }
 
 /** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */
