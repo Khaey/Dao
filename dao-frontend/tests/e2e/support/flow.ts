@@ -98,8 +98,11 @@ export async function openProjectTab(page: Page, label: 'Aujourd’hui' | 'Déci
     const entry = label === 'Aujourd’hui' ? group.getByTestId('project-synthesis-link') : group.getByRole('link', { name: new RegExp(`^${label}`) });
     // Menu simple : une entrée encore sans utilité est rangée sous « Plus ».
     const more = group.getByRole('button', { name: 'Plus', exact: true });
-    await expect(entry.or(more).first()).toBeVisible();
-    if (!(await entry.isVisible())) await more.click();
+    // Le menu se complète quand l'état du chantier est connu : « Plus » peut alors disparaître avant le clic.
+    await expect(async () => {
+      if (!(await entry.isVisible())) await more.click({ timeout: 1_000 });
+      await expect(entry).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
     await entry.click();
     await expect(entry).toHaveAttribute('aria-current', 'page');
     return;

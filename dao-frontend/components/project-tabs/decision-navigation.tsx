@@ -6,6 +6,8 @@ type Count = { projectId: string; count: number | null; closed: readonly Project
 const NONE_CLOSED: readonly ProjectTab[] = [];
 /** Chantier en cours de lecture : le menu simple, complété dès que l'état est connu. */
 const FOLDED_WHILE_LOADING = foldedProjectTabs({ started: false, pendingDecisions: false, submitted: false });
+/** Dernier menu connu de chaque chantier : en y revenant, les entrées ne bougent pas pendant la lecture. */
+const lastFolded = new Map<string, readonly ProjectTab[]>();
 type NavigationState = { value: Count | null; publish: (value: Count) => void; clear: (projectId: string) => void };
 const DecisionNavigationContext = createContext<NavigationState | null>(null);
 
@@ -23,6 +25,7 @@ export function DecisionNavigationPublisher({ projectId, count, closed, folded }
   const clear = context?.clear;
   const foldedKey = folded.join();
   useEffect(() => {
+    lastFolded.set(projectId, folded);
     publish?.({ projectId, count, closed, folded });
     return () => clear?.(projectId);
   }, [projectId, count, closed, foldedKey, publish, clear]);
@@ -43,5 +46,5 @@ export function useClosedProjectTabs(projectId: string): readonly ProjectTab[] {
 /** Entrées sans utilité pour l'instant : rangées dans « Plus », jamais retirées. */
 export function useFoldedProjectTabs(projectId: string): readonly ProjectTab[] {
   const value = useContext(DecisionNavigationContext)?.value;
-  return value?.projectId === projectId ? value.folded : FOLDED_WHILE_LOADING;
+  return value?.projectId === projectId ? value.folded : lastFolded.get(projectId) ?? FOLDED_WHILE_LOADING;
 }
