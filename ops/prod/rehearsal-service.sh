@@ -33,16 +33,14 @@ pass
 
 step='refus d’un mauvais jeton, sans rien laisser d’actif'
 sudo mkdir -p /opt/dao/www /etc/dao /etc/caddy; echo 'instance DEV' | sudo tee /opt/dao/www/index.html >/dev/null
-printf 'dao-dev.test {\n    tls internal\n    reverse_proxy 127.0.0.1:3000\n}\n' | sudo tee /etc/caddy/Caddyfile >/dev/null
+# Un agent des serveurs GitHub (outbound-proxy) occupe parfois 127.0.0.2:443 : Caddy écoute donc sur 127.0.0.1 seulement, ici.
+printf '{\n    default_bind 127.0.0.1\n}\ndao-dev.test {\n    tls internal\n    reverse_proxy 127.0.0.1:3000\n}\n' | sudo tee /etc/caddy/Caddyfile >/dev/null
 sudo systemd-run -q --unit=faux-dev python3 -m http.server 3000 --bind 127.0.0.1 --directory /opt/dao/www
 service() { sudo env PATH="$PATH" DAO_TARGET_FILE="$WORK/target.json" DAO_REHEARSAL_API=http://127.0.0.1:57399 SUPABASE_ACCESS_TOKEN="$1" RESEND_API_KEY=re_repetition DAO_ADMIN_EMAIL=Admin@dao.test DAO_ADMIN_NAME='Admin Répétition' bash "$HERE/mise-en-service.sh"; }
 refused 'jeton refusé' service sbp_faux
 pass
 
 step='mise en service en une commande'
-# Le serveur jetable peut prendre 443 comme port de sortie d'une connexion, ce qui empêche Caddy de démarrer : le réserver.
-sysctl net.ipv4.ip_local_port_range net.ipv4.ip_unprivileged_port_start >&2; sudo ss -tanp 'sport = :443' >&2
-sudo sysctl -qw net.ipv4.ip_local_reserved_ports=80,443
 service sbp_repetition > "$WORK/sortie.txt" 2>&1 || { tail -30 "$WORK/sortie.txt" >&2; false; }
 grep -q SERVICE_READY "$WORK/sortie.txt"; grep -q 'BEGIN OPENSSH PRIVATE KEY' "$WORK/sortie.txt"
 if grep -qE "sbp_repetition|re_repetition|$(key SECRET)|postgresql://" "$WORK/sortie.txt"; then echo 'secret affiché' >&2; false; fi

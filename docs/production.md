@@ -52,7 +52,7 @@ La loi organique n° 2004-63 ([texte](https://legislation-securite.tn/wp-content
 - l'information des personnes (art. 31) : page `/confidentialite`. L'article prévoit une notification **un mois avant** le traitement : à faire confirmer par un juriste pour une inscription en ligne.
 
 La loi n° 2000-83 (art. 25) impose d'afficher identité, adresse et téléphone du prestataire : page `/mentions-legales`.
-Les trois pages sont prêtes ; les valeurs manquantes sont dans `dao-frontend/lib/legal.ts`. **L'ouverture publique est refusée tant qu'elles sont incomplètes** ; aucun tiers ne doit être invité avant.
+Les trois pages sont complètes ; leurs valeurs sont dans `dao-frontend/lib/legal.ts`, à mettre à jour dès qu'une démarche INPDP avance. **L'ouverture publique est refusée tant qu'elles sont incomplètes** ; aucun tiers ne doit être invité avant.
 Ces textes sont des projets : relecture par un juriste tunisien recommandée. Je n'ai pas trouvé de preuve qu'une réforme de la loi de 2004 soit promulguée ; à revérifier au moment du dépôt.
 
 ## 5. Activation, dans l'ordre
