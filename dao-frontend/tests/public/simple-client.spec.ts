@@ -100,6 +100,8 @@ test('création avec des lots : ceux du Client, seul le métier est nécessaire'
   await page.getByLabel('Budget du lot 2 (TND)').fill('2000');
   if (process.env.SHOTS) { await page.waitForTimeout(6000); await page.evaluate(() => window.scrollTo(0, 0)); }
   await shot(page, '3-lots');
+  await page.getByText('Lots de travaux').evaluate(node => window.scrollTo(0, node.getBoundingClientRect().top + window.scrollY - 80));
+  await shot(page, '3-lots-ecran', false);
   await finish(page);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect.poll(() => posts.length).toBe(1);
