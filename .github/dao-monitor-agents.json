@@ -404,6 +404,12 @@
       "watchdog": false
     },
     {
+      "issue": 523,
+      "agent": "CLAUDE Annuler",
+      "role": "DEV",
+      "watchdog": false
+    },
+    {
       "issue": 936,
       "agent": "CLAUDE Matériaux",
       "role": "DEV",
