@@ -130,5 +130,13 @@ export async function lotReceptionsCases(db, test, { U, as }) {
       });
       eq(await one('select project_stage from public.projects where id=$1', [project]), 'in_progress');
     });
+
+    await test('notifications: a lot result is visible to its own Artisan only', async () => {
+      const bid = await one('select bid_item_id from public.award_items where id=$1', [item.id]);
+      await db.query("update public.bid_versions set status='submitted' where id=(select bid_version_id from public.bid_items where id=$1) and status<>'submitted'", [bid]);
+      const result = String(await one("insert into public.bid_item_results(bid_item_id,source_award_item_id,status) values($1,$2,'selected') returning id", [bid, item.id]));
+      const seen = who => as(who, () => one("select count(*)::int from public.notifications where kind='bid_result' and payload->>'result_id'=$1", [result]));
+      eq(await seen('proA'), 1); eq(await seen('proB'), 0); eq(await seen('clientA'), 0);
+    });
   } finally { await db.exec('rollback'); await db.exec('reset role'); }
 }

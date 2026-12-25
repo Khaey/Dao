@@ -2,8 +2,8 @@
 -- Usage : psql "$DB" -v ON_ERROR_STOP=1 -v admin_email=... -f launch-reference.sql
 -- Rejoue sur une base neuve les décisions déjà prises et visibles sur DEV, au nom de l'Admin de l'installation :
 --   1. publier le référentiel TN-2026.3 (remplace TN-2026.1) ;
---   2. vérifier les 2 durées et les 10 repères nationaux sourcés maison et rénovation (#843) : sans cela, une base neuve
---      n'affiche aucun prix pour ces deux parcours.
+--   2. vérifier les 2 durées, et conserver l'état historique des 10 anciens repères maison et rénovation (#843).
+--      Les montants affichés sont depuis #836 les estimations D.A.O. portées par btp_sim_catalog_v1, sans vérification préalable.
 -- Les estimations indicatives bâtiment et autre construction (#842) sont déjà visibles après les migrations : conservées.
 -- Rejouable : un état déjà atteint est laissé tel quel.
 begin;

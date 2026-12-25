@@ -129,3 +129,15 @@ test('le Client clôture avec une explication s’il reste des points, puis peut
   await expect(page.getByTestId('project-closed')).toHaveCount(0);
   expect(commands.map(c => c.action)).toEqual(['close', 'reopen']);
 });
+
+for (const role of ['client', 'contractor'] as const) test(`réception en arabe tunisien, espace ${role}`, async ({ page }, info) => {
+  await open(page, role, { rule: 'signed', report: role === 'client' ? 'confirmed' : 'to_confirm' });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  const section = page.getByTestId('project-reception');
+  await expect(section).toContainText('محضر');
+  // Seuls restent en français les noms, les titres et les textes écrits par les participants.
+  const written = /Bâti Sahel|Sami Électricité|Gros œuvre|Électricité|Joint de dilatation à reprendre|Terrasse|Étanchéité de la terrasse|Clés remises au Client\.|PV-\w+|PDF|TND|D\.A\.O\.|pv\.pdf/g;
+  await expect.poll(() => section.evaluate(root => (root as HTMLElement).innerText.split('\n')).then(lines => lines.filter(line => /[A-Za-zÀ-ÿ]{3}/.test(line.replace(written, ''))))).toEqual([]);
+  await shot(page, `6-arabe-${role}`, info.project.name);
+});

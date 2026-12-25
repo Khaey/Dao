@@ -437,6 +437,12 @@ begin
   if n.kind in ('review_approved','review_rejected') then return workspace='client' and dao_private.owner(pid) and exists(
     select 1 from public.project_versions v where v.id=dao_private.notification_uuid(n.payload->>'version_id')
       and v.project_id=pid and v.status=case when n.kind='review_approved' then 'approved' else 'rejected' end); end if;
+  -- Résultat d'une offre : condition de 20261024080000, perdue lors d'un remplacement ultérieur de cette fonction.
+  if n.kind='bid_result' then return workspace='contractor' and exists(
+    select 1 from public.bid_item_results r join public.bid_items bi on bi.id=r.bid_item_id
+      join public.contractor_profiles cp on cp.id=bi.contractor_id
+      where bi.id=dao_private.notification_uuid(n.payload->>'bid_item_id') and bi.project_id=pid and cp.user_id=auth.uid()
+        and r.id::text=n.payload->>'result_id' and r.status=n.payload->>'result'); end if;
   iid:=dao_private.notification_uuid(n.payload->>'invitation_id');
   if n.kind='invitation_expiring' then return exists(select 1 from public.project_invitations i where i.id=iid
     and i.project_id=pid and i.expected_role=workspace and dao_private.invitation_expiry_reminder_allowed(i,auth.uid(),now()));
@@ -534,6 +540,16 @@ begin
       where e.id=dao_private.notification_uuid(n.payload->>'event_id') and c.project_id=pid and e.actor_role<>workspace
         and dao_private.work_contract_party(c.award_id,auth.uid())=workspace
         and (n.kind='contract_answered' or dao_private.work_contract_state(c.id) not in ('withdrawn','replaced')));
+  elsif n.kind='rating_invited' then return workspace='client' and dao_private.owner(pid) and exists(
+    select 1 from public.projects p where p.id=pid and p.project_stage='completed');
+  elsif n.kind='rating_received' then return workspace='contractor' and exists(
+    select 1 from public.contractor_reviews r join public.contractor_profiles cp on cp.id=r.contractor_id
+      where r.id=dao_private.notification_uuid(n.payload->>'review_id') and r.project_id=pid
+        and r.status='published' and cp.user_id=auth.uid());
+  elsif n.kind='rating_answered' then return workspace='client' and exists(
+    select 1 from public.contractor_reviews r join public.contractor_review_responses x on x.review_id=r.id
+      where r.id=dao_private.notification_uuid(n.payload->>'review_id') and r.project_id=pid
+        and r.status='published' and r.author_id=auth.uid() and x.status='published');
   elsif n.kind in ('reception_to_answer','reception_answered') then return workspace in ('client','contractor') and exists(
     select 1 from public.lot_reception_events e join public.lot_receptions r on r.id=e.reception_id
       where e.id=dao_private.notification_uuid(n.payload->>'event_id') and r.project_id=pid and e.actor_role<>workspace

@@ -34,6 +34,9 @@ function forecastNotice(state: ReturnType<typeof buildGanttModel>['forecastState
 }
 
 /** Gantt natif en LECTURE SEULE, alimenté par `NativeExecutionPlanDTO` et son `forecast` natif (#413). Aucun appel OCE ; aucun glisser-déposer ne modifie le planning. */
+/** En arabe le temps avance vers la gauche : le défilement horizontal y est négatif. */
+const direction = (node: HTMLElement) => getComputedStyle(node).direction === 'rtl' ? -1 : 1;
+
 export default function NativeGantt({ plan }: { plan: NativeExecutionPlanDTO }) {
   const model = useMemo(() => buildGanttModel(plan), [plan]);
   const [zoom, setZoom] = useState<Zoom>('month');
@@ -77,12 +80,12 @@ export default function NativeGantt({ plan }: { plan: NativeExecutionPlanDTO }) 
 
   function scrollToDay(day: number) {
     if (!scroller.current || !scale) return;
-    scroller.current.scrollTo({ left: Math.max(0, (day - scale.first) * px - 48), behavior: 'smooth' });
+    scroller.current.scrollTo({ left: direction(scroller.current) * Math.max(0, (day - scale.first) * px - 48), behavior: 'smooth' });
   }
   useEffect(() => {
     if (!scale) return;
     const target = today >= scale.first && today <= scale.last ? today : toDay(model.range!.start);
-    if (scroller.current) scroller.current.scrollLeft = Math.max(0, (target - scale.first) * px - 48);
+    if (scroller.current) scroller.current.scrollLeft = direction(scroller.current) * Math.max(0, (target - scale.first) * px - 48);
   }, [scale, today, px, model.range]);
 
   const notice = forecastNotice(model.forecastState, model.truncated);
@@ -113,16 +116,16 @@ export default function NativeGantt({ plan }: { plan: NativeExecutionPlanDTO }) 
           <div className="sticky top-0 z-20 flex border-b border-black/10 bg-white" style={{ height: HEADER }}>
             <div className="sticky left-0 z-30 flex shrink-0 items-end border-r border-black/10 bg-white px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-black/45" style={{ width: label }}>Élément</div>
             <div className="relative" style={{ width: scale.width }}>
-              {scale.months.map(month => <span key={month.left} className="absolute top-0 truncate border-l border-black/10 px-1.5 pt-1 text-xs font-semibold text-ink/70" style={{ left: month.left, width: month.width }}>{month.text}</span>)}
-              {scale.ticks.map(tick => <span key={tick.left} className="absolute bottom-1 text-[10px] tabular-nums text-black/45" style={{ left: tick.left + 2 }}>{tick.text}</span>)}
+              {scale.months.map(month => <span key={month.left} className="absolute top-0 truncate border-l border-black/10 px-1.5 pt-1 text-xs font-semibold text-ink/70" style={{ insetInlineStart: month.left, width: month.width }}>{month.text}</span>)}
+              {scale.ticks.map(tick => <span key={tick.left} className="absolute bottom-1 text-[10px] tabular-nums text-black/45" style={{ insetInlineStart: tick.left + 2 }}>{tick.text}</span>)}
             </div>
           </div>
           <div className="relative">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0" style={{ left: label, width: scale.width }}>
-              {scale.months.map(month => <span key={month.left} className="absolute inset-y-0 border-l border-black/[0.05]" style={{ left: month.left }} />)}
-              {today >= scale.first && today <= scale.last && <span className="absolute inset-y-0 w-0.5 bg-clay/70" style={{ left: (today - scale.first) * px }} title="Aujourd’hui" />}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0" style={{ insetInlineStart: label, width: scale.width }}>
+              {scale.months.map(month => <span key={month.left} className="absolute inset-y-0 border-l border-black/[0.05]" style={{ insetInlineStart: month.left }} />)}
+              {today >= scale.first && today <= scale.last && <span className="absolute inset-y-0 w-0.5 bg-clay/70" style={{ insetInlineStart: (today - scale.first) * px }} title="Aujourd’hui" />}
             </div>
-            <svg aria-hidden="true" className="pointer-events-none absolute top-0 z-10" style={{ left: label }} width={scale.width} height={model.rows.length * ROW}>
+            <svg aria-hidden="true" className="pointer-events-none absolute top-0 z-10 rtl:-scale-x-100" style={{ insetInlineStart: label }} width={scale.width} height={model.rows.length * ROW}>
               <defs><marker id="gantt-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor" /></marker></defs>
               {model.dependencies.map(link => {
                 const from = model.rows[indexOf.get(link.from)!]; const to = model.rows[indexOf.get(link.to)!];
@@ -141,21 +144,21 @@ export default function NativeGantt({ plan }: { plan: NativeExecutionPlanDTO }) 
               const describe = `${kindLabel[row.kind]} ${row.title}. ${row.bar ? `${row.bar.sourceLabel} : ${range(row.bar)}` : 'Dates non renseignées'}. ${row.progress ? `Avancement déclaré ${row.progress.percent} %` : 'Avancement non renseigné'}.${row.critical ? ' Sur le chemin critique.' : ''}`;
               return <div key={row.id} className={'flex border-b border-black/[0.05] ' + (active ? 'bg-teal/[0.05]' : row.kind === 'lot' ? 'bg-sand/40' : '')} style={{ height: ROW }}>
                 <button type="button" onClick={() => setSelectedId(active ? null : row.id)} aria-pressed={active} aria-label={describe}
-                  className={'sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-black/10 px-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal ' + (row.kind === 'lot' ? 'bg-sand' : 'bg-white') + (active ? ' shadow-[inset_3px_0_0_theme(colors.teal)]' : '')} style={{ width: label, paddingLeft: 12 + row.level * (wide ? 16 : 10) }}>
+                  className={'sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-black/10 px-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal ' + (row.kind === 'lot' ? 'bg-sand' : 'bg-white') + (active ? ' shadow-[inset_3px_0_0_theme(colors.teal)]' : '')} style={{ width: label, paddingInlineStart: 12 + row.level * (wide ? 16 : 10) }}>
                   <span className={'min-w-0 truncate text-sm ' + (row.kind === 'lot' ? 'font-semibold text-ink' : 'text-ink/80')}>{row.kind !== 'lot' && '↳ '}{row.title}</span>
                   {row.critical && <span className="shrink-0 rounded bg-red-50 px-1 text-[10px] font-bold text-red-700" title="Chemin critique">Critique</span>}
                 </button>
                 <div className="relative" style={{ width: scale.width }}>
-                  {row.baseline && <span aria-hidden="true" title={`Référence convenue : ${range(row.baseline)}`} className="absolute h-1 rounded-full bg-ink/25" style={{ left: x(row.baseline.start), width: w(row.baseline.start, row.baseline.end), top: ROW - 9 }} />}
+                  {row.baseline && <span aria-hidden="true" title={`Référence convenue : ${range(row.baseline)}`} className="absolute h-1 rounded-full bg-ink/25" style={{ insetInlineStart: x(row.baseline.start), width: w(row.baseline.start, row.baseline.end), top: ROW - 9 }} />}
                   {row.bar && <span aria-hidden="true" title={`${row.bar.sourceLabel} : ${range(row.bar)}`}
                     className={'absolute overflow-hidden rounded-md ' + (row.bar.source === 'projected' ? 'bg-teal/70' : 'border border-dashed border-teal bg-teal/15') + (row.critical ? ' ring-2 ring-red-500' : '') + (row.kind === 'lot' ? '' : ' opacity-90')}
-                    style={{ left: x(row.bar.start), width: w(row.bar.start, row.bar.end), top: row.kind === 'lot' ? 10 : 13, height: row.kind === 'lot' ? 18 : 14 }}>
+                    style={{ insetInlineStart: x(row.bar.start), width: w(row.bar.start, row.bar.end), top: row.kind === 'lot' ? 10 : 13, height: row.kind === 'lot' ? 18 : 14 }}>
                     {row.progress && <span className={'absolute inset-y-0 left-0 ' + (row.bar.source === 'projected' ? 'bg-ink/60' : 'bg-teal/60')} style={{ width: `${Math.min(100, Math.max(0, row.progress.percent))}%` }} />}
                   </span>}
-                  {row.observed && <span aria-hidden="true" title={`Observé : ${range(row.observed)}`} className="absolute h-1 rounded-full bg-ink" style={{ left: x(row.observed.start), width: w(row.observed.start, row.observed.end), top: 5 }} />}
+                  {row.observed && <span aria-hidden="true" title={`Observé : ${range(row.observed)}`} className="absolute h-1 rounded-full bg-ink" style={{ insetInlineStart: x(row.observed.start), width: w(row.observed.start, row.observed.end), top: 5 }} />}
                   {row.milestones.filter(item => item.date).map(item => <span key={item.key} aria-hidden="true" title={`Jalon : ${item.title} (${pretty(item.date!)}, ${milestoneStatus[item.status] ?? item.status})`}
-                    className={'absolute size-3 rotate-45 border border-white ' + (item.status === 'completed' ? 'bg-teal' : item.status === 'cancelled' ? 'bg-black/30' : 'bg-clay')} style={{ left: x(item.date!) + px / 2 - 6, top: ROW / 2 - 6 }} />)}
-                  {!row.bar && !row.observed && !row.milestones.some(item => item.date) && <span className="sticky inline-block pt-3 pl-2 text-xs italic text-black/45" style={{ left: label + 8 }}>{row.inCycle ? 'Dans une boucle de dépendances' : 'Dates non renseignées'}</span>}
+                    className={'absolute size-3 rotate-45 border border-white ' + (item.status === 'completed' ? 'bg-teal' : item.status === 'cancelled' ? 'bg-black/30' : 'bg-clay')} style={{ insetInlineStart: x(item.date!) + px / 2 - 6, top: ROW / 2 - 6 }} />)}
+                  {!row.bar && !row.observed && !row.milestones.some(item => item.date) && <span className="sticky inline-block pt-3 pl-2 text-xs italic text-black/45" style={{ insetInlineStart: label + 8 }}>{row.inCycle ? 'Dans une boucle de dépendances' : 'Dates non renseignées'}</span>}
                 </div>
               </div>;
             })}
