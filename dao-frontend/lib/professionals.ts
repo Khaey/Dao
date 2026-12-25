@@ -23,7 +23,23 @@ export function professionalClientVisibility(input: {
     : 'Dossier approuvé — visibilité sous réserve du compte actif';
 }
 
-export const purposeLabels:Record<string,string>={logo:'Logo',tax:'Justificatif fiscal',registration:'Immatriculation / RNE',insurance:'Assurance déclarée',diploma:'Diplôme / qualification',identity:'Identité du représentant'};
+export const purposeLabels:Record<string,string>={logo:'Logo',tax:'Patente / justificatif fiscal',registration:'Immatriculation / RNE',insurance:'Assurance déclarée',diploma:'Diplôme / qualification',identity:'Identité du représentant'};
+// Règle appliquée par la base (require_verification_pieces) ; ici pour l'affichage et les boutons.
+export type PieceState='approved'|'ready'|'rejected'|'missing';
+const requiredPieces=[
+  {key:'identity',label:'Pièce d’identité du représentant',purposes:['identity'],required:true},
+  {key:'activity',label:'Preuve d’activité : RNE ou patente',purposes:['registration','tax'],required:true},
+  {key:'insurance',label:'Attestation d’assurance',purposes:['insurance'],required:false},
+];
+export function verificationPieces(files:any[]) {
+  return requiredPieces.map(piece=>{
+    const own=files.filter(f=>piece.purposes.includes(f.purpose));
+    const state=(['approved','ready','rejected'] as const).find(s=>own.some(f=>f.status===s))??'missing';
+    return {...piece,state:state as PieceState};
+  });
+}
+export const verificationReady=(files:any[])=>verificationPieces(files).every(p=>!p.required||p.state==='approved');
+export const verificationBlocked='Badge impossible pour l’instant : approuvez d’abord une pièce d’identité et une preuve d’activité (RNE ou patente).';
 export async function uploadProfessional(file:File,input:Record<string,unknown>) {
   const prepared=await professionalApi('prepare_upload',{...input,original_name:file.name,mime_type:file.type,size_bytes:file.size});
   const {error}=await supabaseBrowser().storage.from('dao-private').uploadToSignedUrl(prepared.path,prepared.token,file,{contentType:file.type,upsert:false});
