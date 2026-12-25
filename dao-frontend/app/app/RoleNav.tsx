@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Activity, Languages, Menu, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
-import { PRIMARY_PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
+import { PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useProjectTitle } from '../../lib/use-project-title';
 import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
-import { useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
+import { useClosedProjectTabs, useDecisionNavigationCount } from '../../components/project-tabs/decision-navigation';
 import { isDaoStaff, type AppRole } from '../../lib/roles';
 import { useUnreadCounts } from '../../lib/unread-store';
 import { useUnreadTotal } from './NotificationShortcut';
@@ -25,11 +25,13 @@ function ProjectTree({ pathname, onNavigate, dark = false }: { pathname: string;
   const match = CHANTIER_PATH.exec(pathname);
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
+  const closed = useClosedProjectTabs(id);
   const title = useProjectTitle(id);
   if (!match) return null;
   const current = resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
-  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark }} />;
+  const visible = PROJECT_TABS.map(entry => entry.id).filter(entry => !closed.includes(entry));
+  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark, visible }} />;
 }
 
 export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible, dark = false }: {
@@ -62,6 +64,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
   const match = CHANTIER_PATH.exec(pathname);
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
+  const closed = useClosedProjectTabs(id);
   const unread = useUnreadTotal();
   const current = resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
@@ -79,7 +82,7 @@ function MobileTabBar({ pathname, staff, onMore }: { pathname: string; staff: bo
     ];
   if (staff && !match) return null;
   const more = match ? !['today', 'decisions', 'works', 'planning'].includes(current) : false;
-  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
+  return <MobileNavigation items={items.filter(item => !(closed as readonly string[]).includes(item.key))} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
 }
 
 export function MobileNavigation({ items, more, unread, chantier, onMore, select }: {
