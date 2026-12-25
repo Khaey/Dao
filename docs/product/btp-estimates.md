@@ -131,9 +131,13 @@ chantier et imprévus 7 %, TVA 19 %, fourchette de ±15 % en général) et port�
 - **Hypothèses D.A.O.** : quantités par m², autres prix unitaires, écarts entre gammes, marges et fourchettes.
 - **Statut** : jamais « prix vérifié ». Les écrans disent « indicative, non contractuelle » et précisent que les montants
   ne sont pas encore relus par un professionnel ou qu'ils sont de démonstration.
+- **Compléments** : `dao-backend/src/simulator/dao-estimates.ts` précise les repères D.A.O. selon les réponses : « rafraîchir »
+  ou « tout refaire » et surface pour chaque pièce, modèle et options d'une maison neuve, bâtiment de 7 niveaux et plus,
+  usage mixte. Il ne modifie jamais un prix sourcé et vérifié. Cocher ou décocher un travail d'une rénovation ne change pas
+  encore le prix, qui est estimé par pièce.
 - **Hors registre** : aucune de ces valeurs n'entre dans `btp_price_*`. L'estimation par ouvrage d'un chantier et les plans
   architecturaux restent sans prix de référence.
 
-**Suite** : l'architecte corrige une liste de 20 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections
-mettent à jour le script, puis une nouvelle migration. Pour le registre par ouvrage, chaque relevé devient une source
+**Suite** : l'architecte corrige une liste de 32 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections
+mettent à jour le script et une nouvelle migration, ainsi que `dao-estimates.ts`. Pour le registre par ouvrage, chaque relevé devient une source
 `real` (`human_entry`) datée et localisée, vérifiée par **deux Admins différents** ; cette saisie n'existe que par l'API.

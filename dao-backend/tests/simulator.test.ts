@@ -392,7 +392,8 @@ test('national guides: Tunis 280 m², renovation, missing dimensions and priorit
   // #836 : une estimation D.A.O. sans lien est chiffrée et présentée comme telle, jamais comme un guide cité.
   const own = { ...source, code:'estimation-dao', publisher:'D.A.O.', uri:null, kind:'dao_rule' };
   const estimated = simulate({ ...sample, guides: guides.map(g => ({ ...g, source: own })) }, a);
-  assert.equal(estimated.cost.totalMin,336000000);
+  // Deux logements : 1 200 × 1,05 = 1 260 TND/m², plus le jardin demandé au forfait.
+  assert.equal(estimated.cost.totalMin, 280 * 1260000 + 4500000);
   assert.match(estimated.cost.notes[0], /calculés par D\.A\.O\..*pas encore relus par un professionnel/);
   assert.doesNotMatch(report.cost.notes[0], /calculés par D\.A\.O\./);
   assert.equal(simulate({ ...sample, guides: guides.map(g => ({ ...g, source: { ...own, kind:'market_survey' } })) }, a).cost.status,'unavailable');
@@ -400,4 +401,44 @@ test('national guides: Tunis 280 m², renovation, missing dimensions and priorit
   const flat = validateAnswers({kind:'renovation',dwelling:'apartment',condition:'full',rooms:['whole','bathroom'],sizes:{whole:80}});
   assert.equal(simulate(sample,flat).cost.totalMin,64000000);
   assert.equal(simulate(sample,{...flat,rooms:['bathroom']}).cost.totalMin,5000000);
+});
+
+// #836 : signalé par Ahmed le 25/12/2026, « Rafraîchir » et « Tout refaire » donnaient le même prix de cuisine.
+test('D.A.O. estimates: every choice that changes the work changes the price', () => {
+  const source = { code: 'estimation-dao', title: 'Estimation', publisher: 'D.A.O.', uri: 'https://dao.tn/simulateur', kind: 'dao_rule', publishedOn: null, accessedOn: '2026-12-25' };
+  const G = (projectKind: string, scope: string, variant: string, basis: string, min: number, max: number) => ({ ...R({ code: `cost.${projectKind}.${scope}.${variant}`, projectKind: projectKind as any, scope, variant, basis: basis as any, min, max }), source });
+  const guides = [
+    G('construction', 'house', 'confort', 'm2', 1300000, 1750000),
+    G('renovation', 'apartment', 'refresh', 'm2', 340000, 460000), G('renovation', 'apartment', 'full', 'm2', 975000, 1300000),
+    G('renovation', 'kitchen', 'all', 'unit', 8000000, 13250000), G('renovation', 'bathroom', 'all', 'unit', 7250000, 12000000), G('renovation', 'facade', 'all', 'm2', 45000, 65000),
+  ];
+  const demo = (scope: string, variant: string, min: number, max: number, projectKind = 'building') => R({ code: `${scope}.${variant}`, projectKind: projectKind as any, scope, variant, min, max, sourceCode: 'valeur-factice-dao' });
+  const own = { ...catalog, sources: [], guides, rates: [demo('pool', 'concrete', 1525000, 2050000, 'other'), demo('housing', 'confort', 1200000, 1625000), demo('mixed', 'confort', 1200000, 1625000)] };
+  const cost = (answers: object) => simulate(own, validateAnswers(answers)).cost;
+  const sizes: Record<string, [number, number]> = { kitchen: [8, 16], bathroom: [4, 9], living: [20, 45], bedrooms: [12, 40], facade: [80, 250] };
+  for (const [room, [small, large]] of Object.entries(sizes)) {
+    const at = (condition: string, size?: number) => cost({ kind: 'renovation', dwelling: 'apartment', rooms: [room], condition, sizes: size ? { [room]: size } : {} });
+    assert.ok(at('refresh', large).totalMax < at('full', large).totalMin, `${room} : rafraîchir coûte nettement moins que tout refaire`);
+    assert.ok(at('full', small).totalMax < at('full', large).totalMax, `${room} : la surface compte`);
+    assert.ok(at('refresh', small).totalMax < at('refresh', large).totalMax);
+    assert.notEqual(at('refresh').totalMin, at('full').totalMin, `${room} : même sans surface`);
+    assert.equal(at('full', small).status, 'complete');
+  }
+  assert.equal(cost({ kind: 'renovation', dwelling: 'apartment', rooms: ['kitchen'], condition: 'full', sizes: { kitchen: 10 } }).totalMin, 8000000);
+  assert.equal(cost({ kind: 'renovation', dwelling: 'apartment', rooms: ['whole', 'kitchen'], condition: 'full', sizes: { whole: 100 } }).lines.length, 1);
+
+  const house = { kind: 'construction', model: 'r1', stage: 'land', sizes: { surface: 200, pool: 32 } };
+  const base = cost(house);
+  assert.deepEqual([base.totalMin, base.totalMax], [260000000, 350000000]);
+  assert.ok(cost({ ...house, model: 'single_storey' }).totalMin > base.totalMin);
+  assert.ok(cost({ ...house, model: 'r1_flat' }).totalMin > base.totalMin);
+  for (const wish of ['pool', 'garage', 'terrace', 'garden', 'kitchen']) assert.ok(cost({ ...house, wishes: [wish] }).totalMin > base.totalMin, wish);
+  assert.equal(cost({ ...house, wishes: ['pool'] }).totalMin, 260000000 + 32 * 1525000);
+  assert.equal(cost({ ...house, wishes: ['pool'], removed: ['btp_work_pool'] }).totalMin, base.totalMin);
+  assert.deepEqual(cost({ ...house, wishes: ['pool'], sizes: { surface: 200 } }).unpriced.map(u => u.code), ['pool']);
+
+  const building = (use: string, levels: number) => cost({ kind: 'building', use, levels, base: 'none', sizes: { total: 800 } }).totalMin;
+  assert.equal(building('housing', 4), 960000000);
+  assert.ok(building('housing', 8) > building('housing', 6));
+  assert.ok(building('mixed', 4) > building('housing', 4));
 });
