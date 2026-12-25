@@ -54,7 +54,7 @@ test("Métrés : chantier assistant sans gestionnaire, soumission sans auto-vali
   await page.goto(`/app/projects/${assistantProject}`);
   await waitForContent(page);
   await page.getByText("Plus d’options : quantités et estimation").click();
-  await page.getByRole("link", { name: "Saisir les métrés" }).click();
+  await page.getByRole("link", { name: "Saisir les quantités" }).click();
   await waitForContent(page);
   const policy = await validationPolicy(page, "Aucun gestionnaire n’est affecté");
   await expect(page.getByText("retenu avec l’assistant").first()).toBeVisible();
