@@ -96,6 +96,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
   expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000'];
+  expected_versions := expected_versions || ARRAY['20261227040000'];
+  expected_tables := expected_tables || ARRAY['site_observation_replies'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -474,6 +476,12 @@ BEGIN
     'public.work_contracts_v1(uuid)',
     'public.work_contract_command_v1(text,jsonb,text)',
     'public.work_contract_document_v1(uuid,text,text,bigint)',
+    'public.site_photo_upload_v1(uuid,text,bigint,text)',
+    'public.site_photo_entry_v1(uuid,text,text,integer,uuid[],text)',
+    'public.site_observation_reply_v1(uuid,text)',
+    'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
+    'public.push_subscribe_v1(text,text,text,text)',
+    'public.push_unsubscribe_v1(text)',
     'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)',
     'public.project_report_share_command_v1(jsonb)'
@@ -489,6 +497,13 @@ BEGIN
      OR NOT has_function_privilege('service_role','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: contract file check must stay server only';
   END IF;
+  -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
+  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_alert_v1(text,uuid)','public.push_forget_v1(uuid[])']) LOOP
+    IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE')
+       OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
+      RAISE EXCEPTION 'schema contract: % must stay server only',missing_name;
+    END IF;
+  END LOOP;
   -- #619 S2 : usage et échelle du chantier modifiables uniquement par RPC JWT ; recopie interne.
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.set_project_profile_v1(uuid,text,text)',

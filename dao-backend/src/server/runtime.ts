@@ -51,6 +51,7 @@ import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
 import { createLotPaymentsHandler } from './lotPaymentsHandler.js';
 import { createWorkContractsHandler } from './workContractsHandler.js';
+import { createPhoneAlertsHandler, createSitePhotosHandler } from './sitePhotosHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
 import { createProjectReportPublicHandler, createProjectReportShareHandler } from './projectReportShareHandler.js';
@@ -139,6 +140,21 @@ export function createWorkContractsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
   return createWorkContractsHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path);if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},transport:apiKey=>new DropboxSignTestTransport({apiKey,fetcher:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(20_000)})})});
+}
+
+/** #926 : photos du carnet de chantier et alertes sur le téléphone. La base décide des droits sous le JWT de l'appelant. */
+export function createSitePhotosApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
+  return createSitePhotosHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},photoUrls:async ids=>{
+    const admin=service();const {data:rows}=await admin.from('documents').select('id,object_path').in('id',ids);if(!rows?.length)return {};
+    const {data:links}=await admin.storage.from('dao-private').createSignedUrls(rows.map((row:any)=>row.object_path),3600);
+    return Object.fromEntries((links??[]).flatMap((link:any)=>link.signedUrl?[[rows.find((row:any)=>row.object_path===link.path)?.id,link.signedUrl]]:[]));
+  }});
+}
+export function createPhoneAlertsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createPhoneAlertsHandler({db:db as any,resolveActor,service:()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any});
 }
 
 /** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */

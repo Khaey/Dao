@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Camera, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import NativeExecutionLiveTable from '../../../../components/execution-native/NativeExecutionLiveTable';
@@ -84,6 +85,7 @@ export default function ProjectFollowUpPage() {
       <Link href={`/app/native-execution/${projectId}/reception`} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Bilan technique de réception (PDF) →</Link>
     </>}
     {current === 'journal' && viewer && <>
+      {!viewer.staff && <Link href={`/app/carnet/${projectId}`} className="flex min-h-14 items-center gap-3 rounded-panel border border-deck-line bg-deck-card px-4 py-3 hover:border-vif"><Camera size={22} aria-hidden="true" className="shrink-0 text-teal" /><span className="min-w-0 flex-1"><span className="block font-bold text-ink">Carnet photo</span><span className="block text-sm text-ink/70">Une photo suffit : l’autre partie est prévenue.</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-ink/50" /></Link>}
       <p className="rounded-xl bg-sand px-4 py-3 text-sm text-black/65">Avancement, interventions, jalons et observations déclarés pour vos lots. Une intervention avec quantité ne crée pas de situation de travaux : la situation se prépare à part, dans « Lots et planning ».</p>
       <SiteExecutionJournal projectId={projectId} userId={viewer.userId} documents={documents} />
     </>}

@@ -5,7 +5,7 @@ export type ProofInput = {
   /** Justificatifs approuvés joints à l'entrée du carnet. */
   evidenceCount: number;
   /** Issues des observations Client enregistrées sur l'entrée. */
-  observations?: readonly ('acknowledged' | 'disputed' | 'technical_validated')[];
+  observations?: readonly ('acknowledged' | 'disputed' | 'technical_validated' | 'question')[];
   /** Contrôle technique du lot validé (source existante). */
   technicalControlPassed?: boolean;
   /** Réception technique acceptée (source existante, pas une réception juridique). */
