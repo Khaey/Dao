@@ -15,6 +15,7 @@ import { lotScopePriceCases } from './lot-scope-price-cases.mjs';
 import { lotPaymentsCases } from './lot-payments-cases.mjs';
 import { lotPaymentRequestsCases } from './lot-payment-requests-cases.mjs';
 import { workContractsCases } from './work-contracts-cases.mjs';
+import { reviewsRealWorksCases } from './reviews-real-works-cases.mjs';
 import { materialChoicesCases } from './material-choices-cases.mjs';
 import { siteQuantityEvidenceCases } from './site-quantity-evidence-cases.mjs';
 import { btpSimulatorCases } from './btp-simulator-cases.mjs';
@@ -348,7 +349,7 @@ await test('non-critical professional edits preserve verification',()=>as('proA'
 await test('identity edits restart verification',()=>as('proA',async()=>{await db.query(`select public.update_my_contractor_profile('proA nouvelle','artisan','proA','Présentation enrichie',12,'available',null,array['${trade}']::uuid[])`);eq((await db.query('select verification_status from public.contractor_profiles where id=$1',[C.proA])).rows[0].verification_status,'pending')}));
 await db.query("update public.contractor_profiles set verification_status='suspended' where id=$1",[C.proA]);
 await test('professional self-edit cannot lift a DAO suspension',()=>as('proA',async()=>{await db.query(`select public.update_my_contractor_profile('proA suspendue','artisan','proA','Présentation enrichie',12,'available',null,array['${trade}']::uuid[])`);eq((await db.query('select verification_status from public.contractor_profiles where id=$1',[C.proA])).rows[0].verification_status,'suspended')}));
-await db.query("update public.contractor_profiles set verification_status='verified' where id=$1",[C.proA]);
+await db.query("select set_config('request.jwt.claim.sub','',false)"); await db.query("update public.contractor_profiles set verification_status='verified' where id=$1",[C.proA]);
 const inboxInvitation=await insert('project_invitations',{project_id:P,created_by:U.clientA,expected_role:'contractor',recipient_email:'prob@example.invalid',recipient_name:'Pro B',principal_request_id:requests[0].r,token_hash:'a'.repeat(64),expires_at:'2099-01-01T00:00:00Z'});
 await test('recipient inbox is isolated and accepts without exposing a token',async()=>{await as('proA',async()=>eq((await db.query('select public.my_project_invitations() as rows')).rows[0].rows.length,0));await as('proB',async()=>{const inbox=(await db.query('select public.my_project_invitations() as rows')).rows[0].rows;eq(inbox.length,1);eq(inbox[0].id,inboxInvitation);await db.query('select public.respond_my_project_invitation($1,true)',[inboxInvitation]);const accepted=(await db.query('select public.my_project_invitations() as rows')).rows[0].rows;eq(accepted[0].status,'accepted')})});
 const offerProject=await insert('projects',{client_id:U.clientA});const offerRequest=await insert('project_requests',{project_id:offerProject});const offerRequestVersion=await insert('project_request_versions',{request_id:offerRequest,project_id:offerProject,version_no:1,trade_id:trade,title:'Retrait',scope:'Test'});const offerBid=await insert('bids',{project_id:offerProject,contractor_id:C.proA});const offerVersion=await insert('bid_versions',{bid_id:offerBid,project_id:offerProject,contractor_id:C.proA,version_no:1,expires_at:'2099-01-01T00:00:00Z'});const offerItem=await insert('bid_items',{bid_version_id:offerVersion,project_id:offerProject,contractor_id:C.proA,request_id:offerRequest,request_version_id:offerRequestVersion,price_millimes:1000,duration_days:1,inclusions:'Historique'});await db.query("update public.bid_versions set status='submitted',submitted_at='2026-10-09T00:00:00Z' where id=$1",[offerVersion]);
@@ -476,7 +477,7 @@ await test('unrelated client and direct authenticated mutations stay blocked',as
 await test('suspended artisan immediately loses RFI visibility',async()=>{
  await db.query("update public.contractor_profiles set verification_status='suspended' where id=$1",[C.proB]);
  await as('proB',async()=>eq((await db.query('select public.list_rfi_questions() as value')).rows[0].value.items.length,0));
- await db.query("update public.contractor_profiles set verification_status='verified' where id=$1",[C.proB]);
+ await db.query("select set_config('request.jwt.claim.sub','',false)"); await db.query("update public.contractor_profiles set verification_status='verified' where id=$1",[C.proB]);
 });
 const A=await insert('awards',{project_id:P,contractor_id:C.proA});const A2=await insert('awards',{project_id:P,contractor_id:C.proB});const AQ=await insert('awards',{project_id:Q,contractor_id:C.proA});const AG=await insert('awards',{project_id:P,contractor_id:C.general});
 function awardSql(a,c,i,request,proj=P){return `insert into public.award_items(award_id,project_id,contractor_id,request_id,bid_item_id,agreed_millimes) values('${a}','${proj}','${c}','${request}','${i}',11500000)`}
@@ -713,6 +714,7 @@ await projectBudgetCases(db,test,{U,as});
 await lotPaymentsCases(db,test,{U,as});
 await lotPaymentRequestsCases(db,test,{U,as});
 await workContractsCases(db,test,{U,as});
+await reviewsRealWorksCases(db,test,{U,as});
 await materialChoicesCases(db,test,{U,as});
 await projectReportShareCases(db,test,{U,as});
 await siteQuantityEvidenceCases(db,test,{U,as});

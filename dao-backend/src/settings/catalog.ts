@@ -78,6 +78,13 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   capability({ key: 'moderation.portfolio_edit_review', scopes: ['global'], workspaces: ['contractor'], delegable: false,
     sensitivity: 'sensitive', implemented: true, enforcedBy: ['settings_portfolio_republish'],
     label: 'Contrôle D.A.O. des réalisations publiées modifiées' }),
+  // #395: approved pieces required before « Vérifié par D.A.O. ». Owner decision 25/12/2026: identity and proof
+  // of activity by default, adjustable by the Admin, never empty. Already verified professionals keep their badge.
+  { key: 'moderation.badge_pieces', family: 'capability', type: { kind: 'enum_set', values: ['identity', 'activity', 'insurance'], minItems: 1 },
+    default: ['identity', 'activity'], scopes: ['global'], workspaces: ['contractor'], delegable: false,
+    effect: 'prospective', sensitivity: 'sensitive', requires: [], conditions: [], implemented: true,
+    enforcedBy: ['require_verification_pieces'], label: 'Pièces exigées pour « Vérifié par D.A.O. »',
+    help: 'Le badge est refusé tant qu’une pièce cochée n’est pas approuvée. Une pièce décochée reste demandée, sans bloquer. Les professionnels déjà vérifiés gardent leur badge.' },
   capability({ key: 'bids.quote_pdf', scopes: ['global', 'role', 'account'], workspaces: ['contractor'], delegable: true,
     implemented: true, enforcedBy: ['DocumentService.bid_documents'], label: 'Devis PDF joint' }),
   capability({ key: 'bids.quote_lines', scopes: ['global', 'role', 'account'], workspaces: ['contractor'], delegable: true,
