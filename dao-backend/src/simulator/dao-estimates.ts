@@ -2,7 +2,9 @@
  * Compléments aux estimations indicatives D.A.O. du simulateur (#836).
  *
  * Coûts HT en dinars, hypothèses D.A.O. à ajuster par un professionnel (ni devis, ni relevé de marché).
- * Ils ne s'appliquent qu'aux repères de source « estimation-dao » : un prix sourcé et vérifié n'est jamais modifié.
+ * Ils ne s'appliquent qu'aux estimations D.A.O. : repères « estimation-dao » (maison, rénovation) et, pour buildingFactor,
+ * valeurs « valeur-factice-dao » (bâtiment). Un prix sourcé et vérifié n'est jamais modifié.
+ * Provisoire : ces montants passeront en base avec les prix corrigés par l'architecte, pour ne garder qu'une source.
  * Même méthode que scripts/btp_indicative_estimates.py : coût par poste, petits travaux +10 à 20 %, TVA de 19 %, fourchette.
  */
 import type { BuildingUse, Condition, Dwelling, HouseModel, Room, Tier, Wish } from './contract.js';

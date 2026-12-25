@@ -166,7 +166,7 @@ const applies = (rate: SimRate, lots: Set<string>, works: Set<string>) =>
   (!rate.lotCodes.length || rate.lotCodes.some(code => lots.has(code))) && (!rate.workCodes.length || rate.workCodes.some(code => works.has(code)));
 const mul = (value: number, factor: number) => Math.round(value * factor);
 
-/** Repères calculés par D.A.O. : seuls montants que les compléments de dao-estimates.ts peuvent préciser. */
+/** Repères maison et rénovation calculés par D.A.O. ; avec DEMO_SOURCE_CODE (bâtiment), seuls montants que dao-estimates.ts peut préciser. */
 const OWN_GUIDE = 'estimation-dao';
 const HOUSE_STUDIES = ['btp_work_architectural_plans', 'btp_work_soil_study'];
 const DEMO_NOTE = 'Montants calculés par D.A.O., toutes taxes comprises, pas encore relus par un professionnel.';

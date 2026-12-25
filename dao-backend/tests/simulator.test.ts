@@ -432,6 +432,12 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   assert.deepEqual([base.totalMin, base.totalMax], [260000000, 350000000]);
   assert.ok(cost({ ...house, model: 'single_storey' }).totalMin > base.totalMin);
   assert.ok(cost({ ...house, model: 'r1_flat' }).totalMin > base.totalMin);
+  // Les coefficients ne se cumulent pas : le catalogue n'est jamais modifié par une simulation.
+  const before = JSON.stringify(own);
+  const single = { ...house, model: 'single_storey', removed: ['btp_work_painting'] };
+  const tower = { kind: 'building', use: 'mixed', levels: 8, base: 'none', sizes: { total: 800 } };
+  for (const answers of [single, tower]) assert.deepEqual(cost(answers), cost(answers));
+  assert.equal(JSON.stringify(own), before);
   for (const wish of ['pool', 'garage', 'terrace', 'garden', 'kitchen']) assert.ok(cost({ ...house, wishes: [wish] }).totalMin > base.totalMin, wish);
   assert.equal(cost({ ...house, wishes: ['pool'] }).totalMin, 260000000 + 32 * 1525000);
   assert.equal(cost({ ...house, wishes: ['pool'], removed: ['btp_work_pool'] }).totalMin, base.totalMin);

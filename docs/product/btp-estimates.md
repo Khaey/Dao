@@ -135,6 +135,8 @@ chantier et imprévus 7 %, TVA 19 %, fourchette de ±15 % en général) et port�
   ou « tout refaire » et surface pour chaque pièce, modèle et options d'une maison neuve, bâtiment de 7 niveaux et plus,
   usage mixte. Il ne modifie jamais un prix sourcé et vérifié. Décocher un travail retire son poste du prix ;
   un travail ajouté et non chiffré est annoncé « à préciser sur devis ».
+  Module relu le 25/12/2026 par le coordinateur (copilote de PILOT 14). Provisoire : ses montants passeront en base avec les
+  prix corrigés par l'architecte.
 - **Hors registre** : aucune de ces valeurs n'entre dans `btp_price_*`. L'estimation par ouvrage d'un chantier et les plans
   architecturaux restent sans prix de référence.
 
