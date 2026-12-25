@@ -165,7 +165,7 @@ const applies = (rate: SimRate, lots: Set<string>, works: Set<string>) =>
   (!rate.lotCodes.length || rate.lotCodes.some(code => lots.has(code))) && (!rate.workCodes.length || rate.workCodes.some(code => works.has(code)));
 const mul = (value: number, factor: number) => Math.round(value * factor);
 
-const DEMO_NOTE = 'Valeurs factices de démonstration : elles seront remplacées par des fourchettes sourcées et vérifiées.';
+const DEMO_NOTE = 'Montants calculés par D.A.O., toutes taxes comprises, pas encore relus par un professionnel.';
 const NOTE = 'Estimation indicative, non contractuelle : seuls les devis des professionnels engagent un prix.';
 
 /** Bâtiment et autre construction : une fourchette par type, sans lots ni ouvrages (aucune règle d'ouvrage inventée). */
