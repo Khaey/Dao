@@ -64,7 +64,8 @@ export const definitionOf = (key: string) => SETTINGS_CATALOG.find(d => d.key ==
 export const settingLabel = (key: string) => definitionOf(key)?.label ?? key;
 export const workspaceLabels: Record<string, string> = { client: 'Client', contractor: 'Artisan', staff: 'Équipe D.A.O.' };
 export const scopeLabels: Record<string, string> = { global: 'Plateforme', role: 'Espace', account: 'Compte', project: 'Chantier' };
-export const modeLabels: Record<string, string> = { public: 'Public', targeted: 'Ciblé', invite_only: 'Sur invitation' };
+export const modeLabels: Record<string, string> = { public: 'Public', targeted: 'Ciblé', invite_only: 'Sur invitation',
+  identity: 'Pièce d’identité', activity: 'RNE ou patente', insurance: 'Assurance' };
 export const engineLabels: Record<string, string> = { rules: 'Moteur à règles (sans IA)', 'claude-haiku-5-5': 'Claude Haiku 5.5 (le moins cher)', 'claude-sonnet-5-5': 'Claude Sonnet 5.5' };
 export const unitLabels: Record<string, string> = { day: 'jours', hour: 'heures', per_minute: 'par minute', megabyte: 'Mo' };
 export const sourceLabels: Record<string, string> = { default: 'Valeur par défaut', global: 'Plateforme', global_locked: 'Plateforme (verrouillée)', role: 'Espace',
