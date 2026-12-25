@@ -6371,6 +6371,8 @@
  "Procès-verbal de réception : votre réponse est attendue": "محضر التسليم: نستنّاو في جوابك",
  "Procès-verbal de réception : réponse reçue": "محضر التسليم: جا الجواب",
  "{}/{} levées": "تنحّى {0} من {1}",
+ "Un contrat signé a été déposé pour cette attribution : elle ne peut plus être annulée ici.": "فمّا عقد مصحّح للاختيار هاذا: ما عادش ينجّم يتلغى من هنا.",
+ "Un versement est enregistré sur ce lot : l’attribution ne peut pas être annulée tant qu’il est en cours ou confirmé.": "فمّا دفعة مسجّلة على القسم هاذا: الاختيار ما ينجّمش يتلغى مادامها موجودة.",
  "La vérification du professionnel et l’approbation de la fiche publique sont deux décisions distinctes. Le badge « Vérifié par D.A.O. » demande les pièces obligatoires ci-dessous, approuvées par D.A.O. Vos pièces restent privées ; ajouter ou retirer une pièce légale relance la vérification.": "التثبّت من الصنايعي والموافقة على البطاقة العامّة زوز قرارات مفصولين. باش تاخذ علامة «مثبّت من D.A.O.» لازم D.A.O. توافق على الوثائق اللازمة اللي لوطة. وثائقك تبقى خاصّة؛ وكي تزيد ولا تنحّي وثيقة قانونية يتعاود التثبّت.",
  "Manquante": "ناقصة",
  "Pièces pour le badge": "وثائق العلامة",
