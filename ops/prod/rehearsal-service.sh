@@ -40,13 +40,16 @@ refused 'jeton refusé' service sbp_faux
 pass
 
 step='mise en service en une commande'
+# Le serveur jetable peut prendre 443 comme port de sortie d'une connexion, ce qui empêche Caddy de démarrer : le réserver.
+sysctl net.ipv4.ip_local_port_range net.ipv4.ip_unprivileged_port_start >&2; sudo ss -tanp 'sport = :443' >&2
+sudo sysctl -qw net.ipv4.ip_local_reserved_ports=80,443
 service sbp_repetition > "$WORK/sortie.txt" 2>&1 || { tail -30 "$WORK/sortie.txt" >&2; false; }
 grep -q SERVICE_READY "$WORK/sortie.txt"; grep -q 'BEGIN OPENSSH PRIVATE KEY' "$WORK/sortie.txt"
 if grep -qE "sbp_repetition|re_repetition|$(key SECRET)|postgresql://" "$WORK/sortie.txt"; then echo 'secret affiché' >&2; false; fi
 # Comme dans rehearsal.sh : une minute au plus pour le premier certificat interne, journal de Caddy affiché en cas d'échec.
 dev_ok() { curl -fsSk --resolve dao-dev.test:443:127.0.0.1 https://dao-dev.test/ | grep -q 'instance DEV'; }
 for _ in $(seq 30); do dev_ok 2>/dev/null && break; sleep 2; done
-dev_ok || { sudo systemctl status caddy.service --no-pager >&2 || true; sudo journalctl -u caddy.service --no-pager -n 40 >&2; false; }
+dev_ok || { sudo systemctl status caddy.service --no-pager >&2 || true; sudo journalctl -u caddy.service --no-pager -n 40 >&2; sudo ss -tanp 'sport = :443' >&2; false; }
 [ "$(curl -sk --resolve dao.tn:443:127.0.0.1 -o /dev/null -w '%{http_code}' https://dao.tn/)" = 503 ]
 password="$(sed -n 's/^Mot de passe provisoire : \([^ ]*\).*/\1/p' "$WORK/sortie.txt")"
 login() { curl -fsS -H "apikey: $(key PUBLISHABLE)" -H 'content-type: application/json' "$(key API)/auth/v1/token?grant_type=password" -d "{\"email\":\"admin@dao.test\",\"password\":\"$password\"}" >/dev/null; }

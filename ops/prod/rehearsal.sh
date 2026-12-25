@@ -40,6 +40,8 @@ if [ "$MODE" = system ]; then
   dev_config="$(sha256sum < /etc/caddy/Caddyfile)"
   sudo systemd-run -q --unit=faux-dev python3 -m http.server 3000 --bind 127.0.0.1 --directory /opt/dao/www
   refused 'héberge DEV' sudo env DAO_TARGET_FILE="$WORK/target-a.json" bash "$HERE/bootstrap-prod.sh"
+  # 443 ne doit pas servir de port de sortie sur le serveur jetable (voir rehearsal-service.sh).
+  sudo sysctl -qw net.ipv4.ip_local_reserved_ports=80,443
   # Démarrage raté constaté par intermittence (port 443 occupé) : noter qui le tient, sans changer le comportement.
   sudo mkdir -p /etc/systemd/system/caddy.service.d
   printf '[Service]\nExecStopPost=+-/bin/sh -c '"'"'[ "$$EXIT_STATUS" = 0 ] || ss -tanp "sport = :443"'"'"'\n' | sudo tee /etc/systemd/system/caddy.service.d/diagnostic.conf >/dev/null; sudo systemctl daemon-reload
