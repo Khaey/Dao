@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { createWorkContractsHandler, normalizeWorkContractCommand, workContractError } from '../src/server/workContractsHandler.js';
+import { workContractPdf, type WorkContractDocument } from '../src/services/WorkContractPdf.js';
+
+const A = '1a2b3c4d-1111-4222-8333-444455556666';
+const C = '2a2b3c4d-1111-4222-8333-444455556666';
+const D = '3a2b3c4d-1111-4222-8333-444455556666';
+const U1 = '4a2b3c4d-1111-4222-8333-444455556666';
+const U2 = '5a2b3c4d-1111-4222-8333-444455556666';
+const key = 'ctr-key-0001';
+const document: WorkContractDocument = { reference: 'CT-1A2B3C4D', contentHash: 'ab'.repeat(32), preparedAt: '2026-12-25T00:30:00Z', content: {
+  projectTitle: 'Villa à Sousse', clientName: 'Leïla Trabelsi', contractorName: 'Bâti Sahel', currency: 'TND', agreedMillimes: '42000000', changesMillimes: '1500000', totalMillimes: '43500000',
+  lots: [{ title: 'Gros œuvre', scope: 'Fondations, poteaux et dalle.', inclusions: 'Béton et ferraillage', exclusions: 'Terrassement', durationDays: 45, amountMillimes: '42000000' }],
+  terms: { planned_start_date: '2027-01-15', duration_days: 45, execution_terms: 'Accès dès 7 h.', installments: [{ label: 'Fin des fondations', due_date: '2027-02-01', amount_millimes: 15000000 }] }, termsVersion: 2, clauses: 'Nettoyage chaque semaine.' } };
+
+test('work contract commands (#900): known fields only, reason and clauses bounded', () => {
+  assert.deepEqual(normalizeWorkContractCommand({ action: 'prepare', idempotencyKey: key, awardId: A.toUpperCase(), clauses: ' Accès dès 7 h. ' }), { action: 'prepare', key, input: { awardId: A, clauses: 'Accès dès 7 h.' } });
+  assert.deepEqual(normalizeWorkContractCommand({ action: 'deposit', idempotencyKey: key, contractId: C, documentId: D }), { action: 'deposit', key, input: { contractId: C, documentId: D } });
+  for (const bad of [{ action: 'sign', idempotencyKey: key, contractId: C }, { action: 'confirm', idempotencyKey: key, contractId: 'x' }, { action: 'confirm', idempotencyKey: key, contractId: C, signed: true },
+    { action: 'dispute', idempotencyKey: key, contractId: C }, { action: 'dispute', idempotencyKey: key, contractId: C, reason: 'non' }, { action: 'prepare', idempotencyKey: key, awardId: A, clauses: 'x'.repeat(4001) }, null])
+    assert.equal(normalizeWorkContractCommand(bad), null, JSON.stringify(bad));
+  assert.equal(workContractError({ code: '42501' }).status, 403);
+  assert.equal(workContractError({ code: 'XX000' }).status, 503);
+});
+
+test('work contract PDF (#900): frozen content, blanks for identity, never a question mark for Arabic names', () => {
+  const pdf = workContractPdf(document); const raw = Buffer.from(pdf.bytes).toString('latin1');
+  assert.equal(raw.startsWith('%PDF-1.4'), true); assert.equal(pdf.filename, 'contrat-ct-1a2b3c4d.pdf');
+  for (const part of ['43 500 TND', 'CONTRAT DE TRAVAUX', 'Nettoyage chaque semaine.', 'Fin des fondations', 'Le Client']) assert.equal(raw.includes(part), true, part);
+  assert.deepEqual(workContractPdf(document).bytes, pdf.bytes, 'same content, same file');
+  const arabic = Buffer.from(workContractPdf({ ...document, content: { ...document.content, clientName: 'أحمد', terms: null, clauses: null } }).bytes).toString('latin1');
+  assert.equal(arabic.includes('(????)'), false); assert.equal(arabic.includes('Paiement : ____'), true);
+  if (process.env.WORK_CONTRACT_PDF) writeFileSync(process.env.WORK_CONTRACT_PDF, pdf.bytes);
+});
+
+function harness(options: { send?: () => Promise<any>; complete?: boolean } = {}) {
+  const calls: Array<[string, any]> = []; const sent: any[] = []; const cancelled: string[] = [];
+  const rpc = (scope: string) => (name: string, args: any) => { calls.push([`${scope}:${name}`, args]);
+    if (name === 'work_contract_esign_context_v1') return Promise.resolve({ error: null, data: { ...document, apiKey: 'secret-key', providerRef: args.p_step === 'read' ? 'a'.repeat(40) : null,
+      contractor: { userId: U2, name: 'Bâti Sahel', email: 'artisan@example.invalid' }, client: { userId: U1, name: 'Leïla', email: 'client@example.invalid' } } });
+    return Promise.resolve({ error: null, data: name === 'work_contract_esign_record_v1' ? null : { awardId: A, contract: document } }); };
+  const handler = createWorkContractsHandler({ db: { rpc: rpc('user') }, service: () => ({ rpc: rpc('service') }), resolveActor: async header => header === 'Bearer ok' ? { id: U1 } : null,
+    transport: () => ({ sendTestRequest: async input => { sent.push(input); return options.send ? options.send() : { signatureRequestId: 'a'.repeat(40), testMode: true as const }; },
+      readTestStatus: async id => ({ signatureRequestId: id, isComplete: Boolean(options.complete), signedCount: options.complete ? 2 : 1, testMode: true as const, kind: 'test_only' as const }),
+      cancelTestRequest: async id => { cancelled.push(id); } }) });
+  const post = (body: unknown, authorization = 'Bearer ok') => handler(new Request('https://dao.test/api/contracts/work', { method: 'POST', headers: { authorization }, body: JSON.stringify(body) }));
+  return { handler, post, calls, sent, cancelled };
+}
+
+test('work contract API (#900): the online trial is reserved, sent once Artisan then Client, and leaks no secret', async () => {
+  const h = harness(); const body = { action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A };
+  assert.equal((await h.post(body, '')).status, 401);
+  const response = await h.post(body); const text = await response.text();
+  assert.equal(response.status, 200); assert.equal(/secret-key|@example/.test(text), false);
+  assert.deepEqual(h.sent[0].signers.map((s: any) => s.role), ['contractor', 'client']); assert.equal(h.sent[0].legalEffectEnabled, false);
+  assert.deepEqual(h.calls.map(c => c[0]), ['service:work_contract_esign_context_v1', 'service:work_contract_esign_record_v1', 'user:work_contracts_v1']);
+  assert.equal(h.calls[1][1].p_event, 'esign_sent');
+});
+
+test('work contract API (#900): a failed trial is released, a finished one is only « completed », a cancelled one is stopped', async () => {
+  const failing = harness({ send: async () => { throw new Error('DROPBOX_TEST_REQUEST_FAILED'); } });
+  assert.equal((await failing.post({ action: 'esign_send', idempotencyKey: key, contractId: C, viewAwardId: A })).status, 502);
+  assert.equal(failing.calls.at(-1)![1].p_event, 'esign_cancelled');
+  const pending = harness(); const waiting = await (await pending.post({ action: 'esign_refresh', idempotencyKey: key, contractId: C, viewAwardId: A })).json() as any;
+  assert.equal(waiting.data.esignSigned, 1); assert.equal(pending.calls.some(c => c[1].p_event), false);
+  const done = harness({ complete: true }); await done.post({ action: 'esign_refresh', idempotencyKey: key, contractId: C, viewAwardId: A });
+  assert.equal(done.calls[1][1].p_event, 'esign_completed');
+  const stop = harness(); assert.equal((await stop.post({ action: 'esign_cancel', idempotencyKey: key, contractId: C })).status, 200);
+  assert.deepEqual(stop.cancelled, ['a'.repeat(40)]);
+});
+
+test('work contract API (#900): PDF only for a party, Arabic clauses explained instead of printed as question marks', async () => {
+  const h = harness();
+  const pdf = await h.handler(new Request(`https://dao.test/api/contracts/work?award_id=${A}&format=pdf`, { headers: { authorization: 'Bearer ok' } }));
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf'); assert.equal(h.calls[0][0], 'user:work_contracts_v1');
+  assert.equal((await h.handler(new Request('https://dao.test/api/contracts/work?format=pdf', { headers: { authorization: 'Bearer ok' } }))).status, 400);
+  const refused = await h.post({ action: 'prepare', idempotencyKey: key, awardId: A, clauses: 'التنظيف' });
+  assert.equal(refused.status, 400); assert.equal((await refused.json() as any).code, 'LATIN_ONLY');
+});

@@ -14,6 +14,7 @@ import { projectReportShareCases } from './project-report-share-cases.mjs';
 import { lotScopePriceCases } from './lot-scope-price-cases.mjs';
 import { lotPaymentsCases } from './lot-payments-cases.mjs';
 import { lotPaymentRequestsCases } from './lot-payment-requests-cases.mjs';
+import { workContractsCases } from './work-contracts-cases.mjs';
 import { siteQuantityEvidenceCases } from './site-quantity-evidence-cases.mjs';
 import { btpSimulatorCases } from './btp-simulator-cases.mjs';
 import {PGlite} from '@electric-sql/pglite';
@@ -70,7 +71,7 @@ await test('repository RLS bootstrap matches the DEV event trigger contract',asy
 });
 await test('DAO public tables keep RLS enabled without FORCE RLS',async()=>{
  const state=(await db.query(`select count(*)::int as total,count(*) filter(where not relrowsecurity)::int as rls_disabled,count(*) filter(where relforcerowsecurity)::int as forced from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')`)).rows[0];
- eq(state.total,183);eq(state.rls_disabled,0);eq(state.forced,0);
+ eq(state.total,185);eq(state.rls_disabled,0);eq(state.forced,0);
 });
 await test('canonical trade seed is idempotent by code',async()=>{
  // Replay the canonical seed, preserving newer command definitions.
@@ -710,6 +711,7 @@ await lotScopePriceCases(db,test,{U,as});
 await projectBudgetCases(db,test,{U,as});
 await lotPaymentsCases(db,test,{U,as});
 await lotPaymentRequestsCases(db,test,{U,as});
+await workContractsCases(db,test,{U,as});
 await projectReportShareCases(db,test,{U,as});
 await siteQuantityEvidenceCases(db,test,{U,as});
 await btpSimulatorCases(db,test,{as});

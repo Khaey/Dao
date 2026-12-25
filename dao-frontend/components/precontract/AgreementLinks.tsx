@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CalendarClock, ChevronRight } from 'lucide-react';
+import { CalendarClock, ChevronRight, FileSignature } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { readAgreement } from '../../lib/precontract';
 
@@ -35,5 +35,10 @@ export default function AgreementLinks({ projectId, awardId, compact = false }: 
     <CalendarClock aria-hidden="true" size={20} className="shrink-0 text-teal" />
     <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-ink">Conditions et calendrier{awards.length > 1 ? ` — attribution ${index + 1}` : ''}</span><span className="block text-xs text-black/55">Convenez des dates et modalités avec l’autre partie avant le contrat. Facultatif.</span></span>
     <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-teal transition group-hover:translate-x-0.5" />
-  </Link>)}</div>;
+  </Link>)}
+    {awards.map((id, index) => <Link key={`contrat-${id}`} href={`/app/awards/${id}/contrat`} className="group flex min-h-14 items-center gap-3 rounded-2xl border border-teal/20 bg-teal/[0.04] px-4 py-3 transition hover:border-teal/50">
+      <FileSignature aria-hidden="true" size={20} className="shrink-0 text-teal" />
+      <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-ink">Contrat de travaux{awards.length > 1 ? ` — attribution ${index + 1}` : ''}</span><span className="block text-xs text-black/55">Facultatif : utile pour un grand chantier, inutile pour un petit.</span></span>
+      <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-teal transition group-hover:translate-x-0.5" />
+    </Link>)}</div>;
 }

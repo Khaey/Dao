@@ -14,6 +14,9 @@ const winAnsi:Record<string,number>={
   '–':0x96,'—':0x97,'˜':0x98,'™':0x99,'š':0x9a,'›':0x9b,'œ':0x9c,'ž':0x9e,'Ÿ':0x9f,
 };
 
+/** Les polices du PDF ne portent que l'alphabet latin : un texte arabe, par exemple, ne peut pas y être écrit. */
+export const pdfPrintable=(value:string)=>[...value.normalize('NFC')].every(character=>character in winAnsi||(character.codePointAt(0)??256)<=255);
+
 function pdfText(value:unknown) {
   let encoded='';
   for(const character of String(value??'').normalize('NFC')){
@@ -29,7 +32,7 @@ const number=(milli:number)=>{
   const result=(milli/1000).toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
   return result||'0';
 };
-const date=(value:unknown)=>{
+export const pdfDate=(value:unknown)=>{
   if(!value)return 'Non renseignée';
   const parsed=new Date(String(value).length===10?`${value}T00:00:00Z`:String(value));
   return Number.isNaN(parsed.getTime())?'Non renseignée':new Intl.DateTimeFormat('fr-TN',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(parsed);
@@ -37,10 +40,13 @@ const date=(value:unknown)=>{
 const rgb=([r,g,b]:[number,number,number])=>`${r} ${g} ${b}`;
 const width=(text:string,size:number)=>[...text].length*size*.5;
 
-class PdfLayout {
+export type PdfFrame=Readonly<{kind:string;banner:string;notice:string}>;
+const QUOTE_FRAME:PdfFrame={kind:'Devis professionnel',banner:'OFFRE COMMERCIALE',notice:'Document informatif — ne vaut ni attribution, ni contrat, ni paiement.'};
+
+export class PdfLayout {
   private pages:string[][]=[];
   private y=0;
-  constructor(private readonly reference:string) { this.addPage(); }
+  constructor(private readonly reference:string,private readonly frame:PdfFrame=QUOTE_FRAME) { this.addPage(); }
 
   private page(){return this.pages[this.pages.length-1];}
   private command(value:string){this.page().push(value);}
@@ -81,8 +87,8 @@ class PdfLayout {
     this.pages.push([]);
     this.rect(0,PAGE_HEIGHT-82,PAGE_WIDTH,82,BRAND);
     this.text(42,788,'D.A.O',24,true,[1,1,1]);
-    this.text(42,770,'Devis professionnel',9,false,[.86,.94,.91]);
-    this.text(PAGE_WIDTH-42,788,'OFFRE COMMERCIALE',9,true,[1,1,1],'right');
+    this.text(42,770,this.frame.kind,9,false,[.86,.94,.91]);
+    this.text(PAGE_WIDTH-42,788,this.frame.banner,9,true,[1,1,1],'right');
     this.text(PAGE_WIDTH-42,770,`Réf. ${this.reference}`,8,false,[.86,.94,.91],'right');
     this.y=735;
   }
@@ -150,6 +156,16 @@ class PdfLayout {
     });
     this.y-=8;
   }
+  /** Deux cadres vides côte à côte, à remplir à la main. */
+  signatures(parties:readonly [string,string],note:string){
+    const height=138;const boxWidth=(PAGE_WIDTH-84-14)/2;this.ensure(height+10);
+    parties.forEach((title,index)=>{
+      const x=42+index*(boxWidth+14);this.rect(x,this.y-height,boxWidth,height,undefined,[.6,.64,.63]);
+      this.text(x+10,this.y-16,title,10,true);this.text(x+10,this.y-30,note,7,false,MUTED);
+      this.text(x+10,this.y-52,'Nom :',9);this.text(x+10,this.y-70,'Fait à :',9);this.text(x+boxWidth/2,this.y-70,'Le :',9);this.text(x+10,this.y-88,'Signature :',9);
+    });
+    this.y-=height+10;
+  }
   spacer(height=8){this.y-=height;}
   finish(){
     const total=this.pages.length;
@@ -160,7 +176,7 @@ class PdfLayout {
     this.pages.forEach((commands,index)=>{
       const pageNo=objects.length+1;const contentNo=pageNo+1;kids.push(pageNo);
       const footer=[`${rgb(MUTED)} RG 0.5 w 42 42 m 553 42 l S`,
-        `BT /F1 7 Tf ${rgb(MUTED)} rg 42 27 Td (${pdfText('Document informatif — ne vaut ni attribution, ni contrat, ni paiement.')}) Tj ET`,
+        `BT /F1 7 Tf ${rgb(MUTED)} rg 42 27 Td (${pdfText(this.frame.notice)}) Tj ET`,
         `BT /F2 7 Tf ${rgb(MUTED)} rg 525 27 Td (${pdfText(`Page ${index+1} / ${total}`)}) Tj ET`];
       const content=[...commands,...footer].join('\n');
       objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentNo} 0 R >>`);
@@ -191,8 +207,8 @@ export class QuotePdfService {
     layout.heading('DEVIS',`Version ${version.version_no} — offre commerciale informative`);
     layout.metadata([
       ['Professionnel',contractor?.business_name||'Professionnel vérifié'],
-      ['Date du devis',date(version.submitted_at)],
-      ['Validité annoncée',date(version.quote_valid_until)],
+      ['Date du devis',pdfDate(version.submitted_at)],
+      ['Validité annoncée',pdfDate(version.quote_valid_until)],
       ['Référence chantier',String(version.project_id||'Non renseignée')],
     ]);
     let grandTotal=0;

@@ -50,10 +50,12 @@ import { createProjectWorkItemsHandler } from './projectWorkItemsHandler.js';
 import { createProjectLocationsHandler } from './projectLocationsHandler.js';
 import { createLotScopeChangesHandler } from './lotScopeChangesHandler.js';
 import { createLotPaymentsHandler } from './lotPaymentsHandler.js';
+import { createWorkContractsHandler } from './workContractsHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
 import { createProjectReportPublicHandler, createProjectReportShareHandler } from './projectReportShareHandler.js';
 import { createOceStatusHandler } from './oceStatusHandler.js';
+import { DropboxSignTestTransport } from '../integrations/providers/dropboxSignTestTransport.js';
 import { createHash } from 'node:crypto';
 import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from './simulatorHandler.js';
@@ -130,6 +132,13 @@ export function createLotScopeChangesApi(request:Request) {
 export function createLotPaymentsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createLotPaymentsHandler(db as any,resolveActor);
+}
+
+/** #900: optional Client–Artisan contract, signed on paper or tried online. The provider key never leaves the server. */
+export function createWorkContractsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
+  return createWorkContractsHandler({db:db as any,service,resolveActor,transport:apiKey=>new DropboxSignTestTransport({apiKey,fetcher:(input,init)=>fetch(input,{...init,signal:AbortSignal.timeout(20_000)})})});
 }
 
 /** #619 C5: causes of rescheduled milestones and activities (informative only). JWT-scoped RPCs only. */
