@@ -5,6 +5,8 @@ invariants approfondis restent dans [ai-context/ARCHITECTURE.md](ai-context/ARCH
 la vue C4/Structurizr vivante est dans [architecture/](architecture/README.md)
 (`workspace.dsl`, inventaire [INVENTORY.md](architecture/INVENTORY.md)).
 
+Code propriétaire, tous droits réservés : voir [LICENSE](../LICENSE). Les composants de tiers gardent leur licence.
+
 ## 1. Vue d'ensemble
 
 ```text
