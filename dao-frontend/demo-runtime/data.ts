@@ -154,6 +154,25 @@ function contracts(){
       current_version_id:key(l.n+31),signature_mode:'none',cancellation_reason:null,lot:l,days:offer[2],included:offer[3],excluded:offer[4]};
   }));
 }
+// Contrat de travaux facultatif (#900) : confirmé sur les lots terminés, absent ailleurs. Consultation seule en démonstration.
+type DemoContract=ReturnType<typeof contracts>[number];
+const workState=(c:DemoContract)=>c.status==='ready'?'confirmed':'none';
+const workReference=(c:DemoContract)=>'CT-'+c.id.slice(-8).toUpperCase();
+function workContractRow(c:DemoContract){
+  const site=siteById(c.project_id)!;
+  return {awardId:c.award_id,projectId:c.project_id,projectTitle:site.title,viewerRole:client?'client':'contractor',otherParty:client?c.parties[1].legal_name:site.client,
+    lots:[c.lot.title],totalMillimes:String(c.total_millimes),reference:workState(c)==='none'?null:workReference(c),state:workState(c),mine:false,open:true};
+}
+function workContract(awardId:string){
+  const c=contracts().find(row=>row.award_id===awardId)!, row=workContractRow(c), at=c.created_at;
+  const content={projectTitle:row.projectTitle,clientName:siteById(c.project_id)!.client,contractorName:c.parties[1].legal_name,currency:'TND',
+    lots:[{title:c.lot.title,scope:c.lot.scope,inclusions:c.included,exclusions:c.excluded||null,durationDays:c.days,amountMillimes:row.totalMillimes}],
+    agreedMillimes:row.totalMillimes,changesMillimes:'0',totalMillimes:row.totalMillimes,terms:null,termsVersion:null,clauses:null};
+  const none={canEdit:false,canDeposit:false,canConfirm:false,canDispute:false,canWithdraw:false,canEsign:false,canEsignRefresh:false,canEsignCancel:false};
+  return {awardId,projectId:row.projectId,viewerRole:row.viewerRole,open:true,basis:content,esign:{available:false,test:true},canPrepare:false,previous:[],
+    contract:row.state==='none'?null:{id:c.id,reference:row.reference,state:row.state,content,contentHash:'0'.repeat(64),preparedAt:at,document:null,...none,
+      events:[{event:'prepared',role:'client',at,reason:null},{event:'deposited',role:'client',at,reason:null},{event:'confirmed',role:'contractor',at,reason:null}]}};
+}
 function contract(id:string){
   const found=contracts().find(c=>c.id===id);
   if(!found)return null;
@@ -528,7 +547,7 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   const awardId=search.get('award_id');
   const site=siteById(search.get('project_id'))??(awardId?sites.find(s=>lotsOf(s).some(l=>key(l.n+4)===awardId)):undefined)??sites[0];
   if(!visibleSites().includes(site))return unavailable();
-  if(path.startsWith('/api/contracts/')&&path!=='/api/contracts/agreements'){
+  if(path.startsWith('/api/contracts/')&&path!=='/api/contracts/agreements'&&path!=='/api/contracts/work'){
     const found=contract(path.split('/').pop()!);
     return found?ok(found):unavailable();
   }
@@ -563,6 +582,7 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
       if(search.get('view')==='public'){const found=publicProfile(search.get('id'),search.get('preview')==='true');return found?ok(found):unavailable();}
       return client?unavailable():ok(myDossier());}
     case '/api/contracts':return ok(contracts().map(({lot:_lot,days:_days,included:_included,excluded:_excluded,...summary})=>summary));
+    case '/api/contracts/work':return awardId?ok(workContract(awardId)):ok(contracts().map(workContractRow));
     case '/api/contracts/agreements':{
       const {data,rows}=snapshot(site);
       const items=data.lots.flatMap((l,i)=>key(at(site,rows[i][0])+4)===awardId?[{award_item_id:l.award_item_id,request_id:l.request_id,

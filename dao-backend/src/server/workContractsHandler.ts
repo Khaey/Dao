@@ -1,0 +1,146 @@
+// #900 — API du contrat Client–Artisan facultatif : préparation, PDF, dépôt du document signé, confirmation, essai en ligne.
+// Droits, états et immuabilité sont appliqués en base. Un essai de signature en ligne n'est jamais un contrat signé.
+import { createHash } from 'node:crypto';
+import type { DropboxSignTestTransport } from '../integrations/providers/dropboxSignTestTransport.js';
+import { pdfPrintable } from '../services/QuotePdfService.js';
+import { workContractPdf, type WorkContractDocument } from '../services/WorkContractPdf.js';
+
+type RpcDb = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: any; error: any }> };
+export type WorkContractsPorts = {
+  db: RpcDb; service: () => RpcDb; resolveActor: (authorization: string | null) => Promise<{ id: string } | null>;
+  transport: (apiKey: string) => Pick<DropboxSignTestTransport, 'sendTestRequest' | 'readTestStatus' | 'cancelTestRequest'>;
+};
+
+const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
+const UNAVAILABLE = 'Contrats temporairement indisponibles.';
+const FIELDS = {
+  prepare: ['awardId', 'clauses'], deposit: ['contractId', 'documentId'], confirm: ['contractId'], dispute: ['contractId', 'reason'],
+  withdraw: ['contractId', 'reason'], esign_send: ['contractId'], esign_refresh: ['contractId'], esign_cancel: ['contractId'],
+} as const;
+export type WorkContractAction = keyof typeof FIELDS;
+
+export function workContractError(error: any): { status: number; code: string; message: string } {
+  const hint = String(error?.hint ?? '');
+  if (hint === 'contract_other_party') return { status: 403, code: 'OTHER_PARTY', message: 'La confirmation revient à l’autre partie.' };
+  if (hint === 'contract_document_pending') return { status: 409, code: 'DOCUMENT_PENDING', message: 'Le document est encore en cours de contrôle. Réessayez dans un instant.' };
+  if (hint === 'contract_award_closed') return { status: 409, code: 'AWARD_CLOSED', message: 'Cette attribution n’est plus active : son contrat est en lecture seule.' };
+  if (hint === 'contract_esign_unavailable') return { status: 409, code: 'ESIGN_UNAVAILABLE', message: 'La signature en ligne n’est pas ouverte. La signature sur papier reste possible.' };
+  if (hint === 'contract_esign_limit') return { status: 429, code: 'ESIGN_LIMIT', message: 'Trois essais ont déjà été envoyés aujourd’hui pour ce contrat. Réessayez demain ou signez sur papier.' };
+  if (hint === 'contract_closed') return { status: 409, code: 'CLOSED', message: 'Ce contrat a changé d’état. La page a été rechargée.' };
+  if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Ce contrat est réservé au Client et à l’Artisan titulaire.' };
+  if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Contrat introuvable.' };
+  if (error?.code === '23505') return { status: 409, code: 'CLOSED', message: 'Ce contrat a changé d’état. La page a été rechargée.' };
+  if (['22023', '22P02', '23503', '23514'].includes(error?.code)) return { status: 400, code: 'BAD_REQUEST', message: 'Demande refusée : vérifiez le texte, le motif ou le document.' };
+  return { status: 503, code: 'UNAVAILABLE', message: UNAVAILABLE };
+}
+
+/** Champs connus seulement ; motif de 5 à 2000 caractères ; clauses de 4000 caractères au maximum. */
+export function normalizeWorkContractCommand(body: unknown): { action: WorkContractAction; input: Record<string, string>; key: string } | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const { action, idempotencyKey, ...input } = body as Record<string, unknown>;
+  if (typeof action !== 'string' || !Object.hasOwn(FIELDS, action) || typeof idempotencyKey !== 'string' || !KEY.test(idempotencyKey)) return null;
+  const fields: readonly string[] = FIELDS[action as WorkContractAction];
+  if (Object.keys(input).some(key => !fields.includes(key))) return null;
+  const out: Record<string, string> = {};
+  for (const field of fields) {
+    const value = input[field];
+    if (field.endsWith('Id')) { if (typeof value !== 'string' || !UUID.test(value)) return null; out[field] = value.toLowerCase(); continue; }
+    if (value == null || value === '') { if (action === 'dispute') return null; continue; }
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    if (field === 'reason' ? text.length < 5 || text.length > 2000 : text.length > 4000) return null;
+    if (text) out[field] = text;
+  }
+  return { action: action as WorkContractAction, input: out, key: idempotencyKey };
+}
+
+export function createWorkContractsHandler({ db, service, resolveActor, transport }: WorkContractsPorts) {
+  const fail = (status: number, code: string, error: string) => Response.json({ error, code }, { status, headers });
+  const refused = (error: any) => { const m = workContractError(error); return fail(m.status, m.code, m.message); };
+  const snapshot = async (awardId: string | null, extra: Record<string, unknown> = {}) => {
+    const { data, error } = await db.rpc('work_contracts_v1', { p_award_id: awardId });
+    if (error) return refused(error);
+    return Response.json({ data: Array.isArray(data) ? data : { ...data, ...extra } }, { headers });
+  };
+
+  async function electronic(action: WorkContractAction, contractId: string, awardId: string, actorId: string) {
+    const admin = service();
+    const context = (step: 'start' | 'read') => admin.rpc('work_contract_esign_context_v1', { p_contract_id: contractId, p_actor: actorId, p_step: step });
+    const record = (event: string, ref: string | null = null) => admin.rpc('work_contract_esign_record_v1', { p_contract_id: contractId, p_actor: actorId, p_event: event, p_provider_ref: ref });
+    const { data, error } = await context(action === 'esign_send' ? 'start' : 'read');
+    if (error) return refused(error);
+    const provider = transport(data.apiKey);
+    if (action === 'esign_refresh') {
+      let status;
+      try { status = await provider.readTestStatus(data.providerRef); }
+      catch { return fail(502, 'PROVIDER', 'Le service de signature ne répond pas. Réessayez dans un instant.'); }
+      if (status.isComplete) { const done = await record('esign_completed'); if (done.error) return refused(done.error); }
+      return snapshot(awardId, { esignSigned: status.signedCount });
+    }
+    const pdf = workContractPdf(data as WorkContractDocument);
+    let ref: string;
+    try {
+      ref = (await provider.sendTestRequest({
+        operationId: contractId, contractId, versionId: contractId, currentVersionId: contractId, environment: 'sandbox', legalEffectEnabled: false,
+        expectedPdfSha256: createHash('sha256').update(pdf.bytes).digest('hex'), pdfBytes: pdf.bytes,
+        signers: [{ role: 'contractor', ...data.contractor }, { role: 'client', ...data.client }],
+      })).signatureRequestId;
+    } catch (cause) {
+      await record('esign_cancelled');
+      return (cause as Error)?.message === 'DROPBOX_TEST_SIGNERS_INVALID'
+        ? fail(409, 'SIGNERS', 'Le nom ou l’adresse e-mail d’une des parties ne permet pas la signature en ligne. Signez sur papier.')
+        : fail(502, 'PROVIDER', 'L’essai n’a pas pu être envoyé. Rien n’a changé ; la signature sur papier reste possible.');
+    }
+    const sent = await record('esign_sent', ref);
+    if (sent.error) return refused(sent.error);
+    return snapshot(awardId);
+  }
+
+  return async (request: Request) => {
+    try {
+      const actor = await resolveActor(request.headers.get('authorization'));
+      if (!actor) return fail(401, 'UNAUTHENTICATED', 'Authentification requise.');
+      if (request.method === 'GET') {
+        const query = new URL(request.url).searchParams;
+        const awardId = query.get('award_id'); const format = query.get('format');
+        if ([...query.keys()].some(key => !['award_id', 'format'].includes(key)) || (awardId !== null && !UUID.test(awardId)) || (format !== null && (format !== 'pdf' || !awardId)))
+          return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
+        if (format !== 'pdf') return await snapshot(awardId?.toLowerCase() ?? null);
+        const { data, error } = await db.rpc('work_contracts_v1', { p_award_id: awardId!.toLowerCase() });
+        if (error) return refused(error);
+        if (!data?.contract) return fail(404, 'NOT_FOUND', 'Aucun contrat n’est préparé.');
+        const pdf = workContractPdf(data.contract);
+        return new Response(pdf.bytes as BodyInit, { headers: { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${pdf.filename}"`, 'X-Content-Type-Options': 'nosniff' } });
+      }
+      if (request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.');
+      const raw = await request.text();
+      if (raw.length > 32_000) return fail(413, 'PAYLOAD_TOO_LARGE', 'Commande trop volumineuse.');
+      let body: any;
+      try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
+      // Les actions en ligne nomment aussi l'attribution affichée, pour rendre l'écran à jour.
+      const { viewAwardId, ...rest } = body && typeof body === 'object' && !Array.isArray(body) ? body : {} as any;
+      const command = normalizeWorkContractCommand(rest);
+      if (!command) return fail(400, 'BAD_REQUEST', 'Demande invalide : vérifiez le texte, le motif ou le document.');
+      if (command.input.clauses && !pdfPrintable(command.input.clauses.replace(/[\r\n\t]/g, ' ')))
+        return fail(400, 'LATIN_ONLY', 'Le PDF ne sait pas encore écrire l’arabe ni les symboles spéciaux. Écrivez les conditions en lettres latines, ou ajoutez-les à la main sur le papier.');
+      if (command.action === 'esign_send' || command.action === 'esign_refresh') {
+        if (typeof viewAwardId !== 'string' || !UUID.test(viewAwardId)) return fail(400, 'BAD_REQUEST', 'Demande invalide.');
+        return await electronic(command.action, command.input.contractId, viewAwardId.toLowerCase(), actor.id);
+      }
+      let pending: { ref: string; apiKey: string } | null = null;
+      if (command.action === 'esign_cancel') {
+        // La lecture échoue si l'envoi n'a jamais abouti : rien à annuler chez le prestataire.
+        const { data } = await service().rpc('work_contract_esign_context_v1', { p_contract_id: command.input.contractId, p_actor: actor.id, p_step: 'read' });
+        if (data?.providerRef) pending = { ref: data.providerRef, apiKey: data.apiKey };
+      }
+      const { data, error } = await db.rpc('work_contract_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
+      if (error) return refused(error);
+      if (pending) await transport(pending.apiKey).cancelTestRequest(pending.ref).catch(() => undefined);
+      return Response.json({ data }, { headers });
+    } catch {
+      return fail(503, 'UNAVAILABLE', UNAVAILABLE);
+    }
+  };
+}

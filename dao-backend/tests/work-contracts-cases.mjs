@@ -1,0 +1,101 @@
+// #900 — Contrat Client–Artisan facultatif : parties seules, dépôt papier confirmé par l'autre partie, essai en ligne jamais « signé ».
+import { randomUUID } from 'node:crypto';
+
+export async function workContractsCases(db, test, { U, as }) {
+  const eq = (a, b, label = '') => { if (a !== b) throw Error(`${label}Expected ${JSON.stringify(b)}, received ${JSON.stringify(a)}`); };
+  const rejects = async (fn, code, hint) => { try { await fn(); } catch (e) { eq(e.code, code, `[${e.message}] `); if (hint) eq(e.hint, hint, `[${e.message}] `); return; } throw Error('Unexpected success'); };
+  const one = async (sql, args = []) => Object.values((await db.query(sql, args)).rows[0])[0];
+  const key = () => `ctr-${randomUUID()}`;
+  const send = (action, input, k = key()) => one('select public.work_contract_command_v1($1,$2::jsonb,$3)', [action, JSON.stringify(input), k]);
+  const read = (who, awardId) => as(who, () => one('select public.work_contracts_v1($1)', [awardId]));
+  const award = (await db.query(`select a.id, a.project_id from public.awards a join public.contractor_profiles cp on cp.id=a.contractor_id
+    join public.projects p on p.id=a.project_id where a.status<>'cancelled' and p.status<>'archived' and cp.user_id=$1 and p.client_id=$2
+    and exists(select 1 from public.award_items ai where ai.award_id=a.id and ai.active) order by a.created_at limit 1`, [U.proA, U.clientA])).rows[0];
+  const doc = async (who, status = 'quarantined') => one(`insert into public.documents(project_id,owner_id,object_path,original_name,mime_type,size_bytes,status)
+    values($1,$2,$3,'contrat-signe.pdf','application/pdf',1000,$4) returning id`, [award.project_id, U[who], `project/${award.project_id}/${randomUUID()}`, status]);
+  const steps = async () => JSON.stringify([await one('select status from public.awards where id=$1', [award.id]), await one('select count(*)::int from public.contracts'), await one('select count(*)::int from public.lot_payments')]);
+  const before = await steps();
+  let contract;
+
+  await test('work contracts: nothing is required and only the two parties see the award', async () => {
+    const snap = await read('clientA', award.id);
+    eq(snap.contract, null); eq(snap.optional, true); eq(snap.canPrepare, true); eq(snap.esign.available, false); eq(snap.viewerRole, 'client');
+    eq(BigInt(snap.basis.totalMillimes) > 0n, true); eq(snap.basis.contractorName.length > 0, true);
+    const mine = (await read('proA', null)).find(a => a.awardId === award.id); eq(mine.state, 'none'); eq(mine.viewerRole, 'contractor');
+    for (const who of ['clientB', 'proB', 'admin']) {
+      await rejects(() => read(who, award.id), '42501');
+      eq((await read(who, null)).some(a => a.awardId === award.id), false);
+      await as(who, () => rejects(() => send('prepare', { awardId: award.id }), '42501'));
+    }
+    await as('clientA', () => rejects(() => db.query('select * from public.work_contracts'), '42501'));
+    await as('clientA', () => rejects(() => db.query('select public.work_contract_esign_context_v1($1,$2,$3)', [randomUUID(), U.clientA, 'start']), '42501'));
+  });
+
+  await test('work contracts: either party prepares, the content is frozen and can be replaced before signing', async () => {
+    await as('proA', async () => {
+      for (const bad of [{ clauses: 'x'.repeat(4001) }, { signed: true }]) await rejects(() => send('prepare', { awardId: award.id, ...bad }), '22023');
+      await rejects(() => send('prepare', { awardId: randomUUID() }), 'P0002');
+    });
+    const k = key(); const first = (await as('proA', () => send('prepare', { awardId: award.id, clauses: 'Accès au chantier dès 7 h.' }, k))).contract;
+    eq((await as('proA', () => send('prepare', { awardId: award.id, clauses: 'Accès au chantier dès 7 h.' }, k))).contract.id, first.id, 'replay ');
+    eq(first.state, 'draft'); eq(first.content.clauses, 'Accès au chantier dès 7 h.'); eq(/^[0-9a-f]{64}$/.test(first.contentHash), true);
+    const next = await as('clientA', () => send('prepare', { awardId: award.id }));
+    contract = next.contract; eq(contract.id !== first.id, true); eq(next.previous[0].state, 'replaced');
+    await as('proA', () => rejects(() => send('withdraw', { contractId: first.id }), '23514', 'contract_closed'));
+    await rejects(() => db.query("update public.work_contracts set content='{}'::jsonb"), '23514');
+  });
+
+  await test('work contracts: the paper copy is private, and only the other party confirms it once checked', async () => {
+    const foreign = await doc('proB'); const file = await doc('clientA');
+    await as('clientA', () => rejects(() => send('deposit', { contractId: contract.id, documentId: foreign }), '42501'));
+    await as('clientB', () => rejects(() => send('deposit', { contractId: contract.id, documentId: file }), '42501'));
+    let snap = await as('clientA', () => send('deposit', { contractId: contract.id, documentId: file }));
+    eq(snap.contract.state, 'to_confirm'); eq(snap.contract.canConfirm, false); eq(snap.contract.canDeposit, true);
+    eq((await db.query('select user_id from public.document_grants where document_id=$1', [file])).rows.map(r => r.user_id).join(), U.proA);
+    await as('clientA', () => rejects(() => send('confirm', { contractId: contract.id }), '42501', 'contract_other_party'));
+    await as('proA', () => rejects(() => send('confirm', { contractId: contract.id }), '23514', 'contract_document_pending'));
+    await as('proA', () => rejects(() => send('dispute', { contractId: contract.id }), '22023'));
+    snap = await as('proA', () => send('dispute', { contractId: contract.id, reason: 'Ma signature manque en page 2.' }));
+    eq(snap.contract.state, 'disputed'); eq(snap.contract.canDeposit, true);
+    const second = await doc('proA', 'approved');
+    await as('proA', () => send('deposit', { contractId: contract.id, documentId: second }));
+    eq((await read('clientA', null)).find(a => a.awardId === award.id).mine, true);
+    snap = await as('clientA', () => send('confirm', { contractId: contract.id }));
+    eq(snap.contract.state, 'confirmed'); eq(snap.contract.canEdit || snap.contract.canWithdraw || snap.contract.canDeposit, false);
+    await as('clientA', () => rejects(() => send('prepare', { awardId: award.id }), '23514', 'contract_closed'));
+    eq(await steps(), before, 'no effect on award, tripartite contracts or payments ');
+    const kinds = (await db.query(`select kind, user_id from public.notifications where kind like 'contract\\_%' order by created_at`)).rows;
+    eq(kinds.some(n => ![U.clientA, U.proA].includes(n.user_id)), false); eq(kinds.filter(n => n.kind === 'contract_answered').length, 2);
+  });
+
+  await test('work contracts: an online trial is reserved once, limited, and never counts as signed', async () => {
+    await db.exec('begin');
+    try {
+      // Repart d'une attribution sans contrat confirmé, avec une connexion d'essai vérifiée (coffre simulé).
+      await db.exec('alter table public.work_contract_events disable trigger work_contract_events_append_only');
+      await db.query(`delete from public.work_contract_events where contract_id=$1 and event_type='confirmed'`, [contract.id]);
+      await db.query(`insert into public.work_contract_events(contract_id,actor_id,actor_role,event_type,reason) values($1,$2,'client','disputed','Reprise pour essai')`, [contract.id, U.clientA]);
+      await db.exec(`create schema if not exists vault; create table if not exists vault.decrypted_secrets(name text, decrypted_secret text)`);
+      const manifest = await one(`select manifest_version from dao_private.provider_manifests where provider_id='dropbox_sign_test' order by manifest_version desc limit 1`);
+      const connection = await one(`insert into dao_private.provider_connections(provider_id,manifest_version,alias,country,legal_entity_id,environment,params,lifecycle_state,created_by)
+        values('dropbox_sign_test',$1,'Essai contrat','TN',$2,'sandbox','{}'::jsonb,'configured',$3) returning id`, [manifest, 'dao_tn_sandbox', U.admin]);
+      eq((await read('clientA', award.id)).esign.available, false, 'unchecked connection ');
+      await db.query(`insert into dao_private.provider_checks(connection_id,status,reason_code,checked_by) values($1,'verified','provider_reachable',$2)`, [connection, U.admin]);
+      await db.query(`insert into vault.decrypted_secrets values($1,'cle-essai')`, [`dao-provider/${connection}/api_key`]);
+      const context = (actor, step) => one('select public.work_contract_esign_context_v1($1,$2,$3)', [contract.id, actor, step]);
+      const record = (event, ref = null) => db.query('select public.work_contract_esign_record_v1($1,$2,$3,$4)', [contract.id, U.clientA, event, ref]);
+      const guarded = async (fn, code, hint) => { await db.exec('savepoint s'); await rejects(fn, code, hint); await db.exec('rollback to s'); };
+      await guarded(() => context(U.proB, 'start'), '42501');
+      const ctx = await context(U.clientA, 'start');
+      eq(ctx.apiKey, 'cle-essai'); eq(ctx.contractor.userId, U.proA); eq(ctx.client.userId, U.clientA);
+      await guarded(() => context(U.proA, 'start'), '23514', 'contract_closed');
+      await record('esign_sent', 'a'.repeat(40)); eq((await context(U.proA, 'read')).providerRef, 'a'.repeat(40));
+      const visible = JSON.stringify(await read('proA', award.id)); eq(/cle-essai|@example/.test(visible), false, 'leak ');
+      await record('esign_completed');
+      const tested = (await read('clientA', award.id)).contract; eq(tested.state, 'esign_tested'); eq(tested.canDeposit, true, 'paper stays open ');
+      for (let i = 0; i < 2; i++) { await context(U.clientA, 'start'); await record('esign_cancelled'); }
+      await guarded(() => context(U.clientA, 'start'), '23514', 'contract_esign_limit');
+    } finally { await db.exec('rollback'); }
+    eq((await read('clientA', award.id)).contract.state, 'confirmed');
+  });
+}

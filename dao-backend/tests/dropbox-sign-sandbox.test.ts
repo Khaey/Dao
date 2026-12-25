@@ -79,12 +79,12 @@ test('GET status remains test_only, cannot become legal signed status', async ()
   const mock: typeof fetch = (async (url: string) => {
     assert.equal(url, 'https://api.hellosign.com/v3/signature_request/' + id);
     return new Response(JSON.stringify({ signature_request: {
-      signature_request_id: id, test_mode: true, is_complete: true,
+      signature_request_id: id, test_mode: true, is_complete: true, signatures: [{ status_code: 'signed' }, { status_code: 'signed' }],
     } }), { status: 200 });
   }) as typeof fetch;
   const client = new DropboxSignTestTransport({ apiKey: 'unit-test-placeholder', fetcher: mock });
   assert.deepEqual(await client.readTestStatus(id), {
-    signatureRequestId: id, isComplete: true, testMode: true, kind: 'test_only',
+    signatureRequestId: id, isComplete: true, signedCount: 2, testMode: true, kind: 'test_only',
   });
   await assert.rejects(client.readTestStatus('malformed'), /ID_INVALID/);
 });

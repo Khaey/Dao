@@ -4,8 +4,8 @@ import type { ProviderEnvironment } from '../contracts.js';
 /**
  * #509 — Dropbox Sign API test transport only (non-binding and non-production).
  *
- * No application route imports this module, no secret is read automatically,
- * and calling it cannot update a D.A.O. contract/award/ledger.
+ * Used only by the optional work contract trial (#900): the server passes the key read from the vault, and a
+ * completed trial is never recorded as a signature. It cannot update a D.A.O. `contracts` row, award or ledger.
  * NOTE: Dropbox's test_mode is a per-request flag, NOT an isolated sandbox.
  */
 const URL_BASE = 'https://api.hellosign.com/v3';
@@ -35,6 +35,8 @@ export type DropboxTestRequest = Readonly<{
 export type DropboxSandboxStatus = Readonly<{
   signatureRequestId: string;
   isComplete: boolean;
+  /** Nombre de signataires ayant signé l'essai (0 à 2). */
+  signedCount: number;
   testMode: true;
   /** Technical TEST result ONLY. Never map to contracts.signed. */
   kind: 'test_only';
@@ -122,14 +124,25 @@ export class DropboxSignTestTransport {
       headers: { Authorization: this.authorization() },
     });
     if (!response.ok) throw new Error('DROPBOX_TEST_STATUS_FAILED');
-    const data = await response.json() as { signature_request?: { signature_request_id?: unknown; test_mode?: unknown; is_complete?: unknown } };
+    const data = await response.json() as { signature_request?: { signature_request_id?: unknown; test_mode?: unknown; is_complete?: unknown; signatures?: Array<{ status_code?: unknown }> } };
     const record = data?.signature_request;
     if (!record || record.test_mode !== true || record.signature_request_id !== signatureRequestId
       || typeof record.is_complete !== 'boolean') {
       throw new Error('DROPBOX_TEST_STATUS_UNEXPECTED');
     }
     return Object.freeze({
-      signatureRequestId, isComplete: record.is_complete, testMode: true as const, kind: 'test_only' as const,
+      signatureRequestId, isComplete: record.is_complete,
+      signedCount: Array.isArray(record.signatures) ? record.signatures.filter(row => row?.status_code === 'signed').length : 0, testMode: true as const, kind: 'test_only' as const,
     });
+  }
+
+  /** Annule une demande d'essai encore en attente, pour que personne ne reçoive un lien sans suite. */
+  async cancelTestRequest(signatureRequestId: string): Promise<void> {
+    if (!/^[0-9a-f]{40}$/i.test(signatureRequestId)) throw new Error('DROPBOX_TEST_ID_INVALID');
+    const response = await this.fetcher(URL_BASE + '/signature_request/cancel/' + signatureRequestId, {
+      method: 'POST',
+      headers: { Authorization: this.authorization() },
+    });
+    if (!response.ok) throw new Error('DROPBOX_TEST_CANCEL_FAILED');
   }
 }

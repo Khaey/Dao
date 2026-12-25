@@ -27,6 +27,7 @@ et réserves
 | Référentiel BTP avancé (lots, sous-lots, ouvrages, unités, règles, dépendances, fondations métrés/estimations) | [btp-reference.md](btp-reference.md) | #541 |
 | Moteur de métrés BTP déterministe (calcul, justificatifs, révisions, validation) | [btp-takeoffs.md](btp-takeoffs.md) | #548 |
 | Accord précontractuel | [precontract-agreement-v1.md](precontract-agreement-v1.md) | #345, #346 |
+| Contrat de travaux facultatif (papier ou en ligne) | [work-contracts-v1.md](work-contracts-v1.md) | #900 |
 | Échéances informatives | [precontract-installment-tracking-v1.md](precontract-installment-tracking-v1.md) | #345, #397 |
 | Contrat V1 | [contract-v1-design.md](contract-v1-design.md) | #61, #125, #390 |
 | Signature électronique (préparation, hors GO) | [contract-electronic-signature-v1.md](contract-electronic-signature-v1.md) | #383 |

@@ -11,7 +11,7 @@ const SCREENS: ReadonlyArray<[RegExp, string]> = [
   [/^\/app\/professionals/, 'Professionnels'],
   [/^\/app\/messages/, 'Messages & Assistance'],
   [/^\/app\/invitations/, 'Mes invitations'],
-  [/^\/app\/contracts/, 'Mes contrats'],
+  [/^\/app\/(contracts|awards\/[^/]+\/contrat$)/, 'Mes contrats'],
   [/^\/app\/settings/, 'Paramètres'],
   [/^\/app\/profile/, 'Paramètres'],
 ];

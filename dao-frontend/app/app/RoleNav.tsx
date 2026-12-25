@@ -220,6 +220,7 @@ export default function RoleNav() {
   }, [ready, staff]);
   const active = (href: string) => href==='/app/projects' && CHANTIER_PATH.test(pathname) ? false : href==='/app/artisan'
     ? pathname===href||pathname.startsWith('/app/artisan/publications/')
+    : href==='/app/contracts' && /^\/app\/awards\/[^/]+\/contrat$/.test(pathname) ? true
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
   // Staff links are grouped by intent: Admin governs the platform, Gestionnaire moves dossiers forward.
   const admin = has('dao_admin');
