@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 
 /** Action secondaire posée sur un bandeau photo. */
 export const heroAction = 'inline-flex min-h-10 items-center gap-1.5 rounded-field bg-white px-3.5 text-sm font-semibold text-ink shadow-sm transition hover:text-teal';
 
 /** Bandeau compact de la maquette validée : photo par défaut du type de chantier, titre suivi d'un point orange, une phrase. */
-export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false, dense = false, slim = false }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean; dense?: boolean; slim?: boolean }) {
+export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false, dense = false, slim = false, back }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean; dense?: boolean; slim?: boolean; /** Retour posé dans le bandeau `slim`, pour qu'aucune ligne ne le décale vers le bas. */ back?: { href: string; label: string } }) {
   // `slim` : écrans de gestion, une seule bande pour laisser la place au tableau.
   if (slim) return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className="relative overflow-hidden rounded-panel bg-ink text-white">
     <img src={photo} alt="" aria-hidden="true" loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/65 to-ink/25" />
     <div className="relative flex flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-7 lg:py-4">
+      {back && <Link href={back.href} aria-label={back.label} title={back.label} className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-field bg-white/15 text-white transition hover:bg-white/30"><ArrowLeft aria-hidden="true" size={20} /></Link>}
       <div className="min-w-0 flex-[1_1_190px]"><Heading id={titleId ?? 'project-hero-title'} className="break-words text-[22px] font-extrabold leading-tight tracking-tight lg:text-[30px]">{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
         {children && <div className="mt-0.5 text-[13px] leading-snug text-white/85 lg:text-[15px]">{children}</div>}</div>
       {aside && <div className="max-w-full shrink-0">{aside}</div>}

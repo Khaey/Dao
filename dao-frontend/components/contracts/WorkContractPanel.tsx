@@ -2,7 +2,7 @@
 
 // #900 — Contrat de travaux facultatif d'une attribution : préparer, signer sur papier ou en ligne, déposer, confirmer.
 // D.A.O. n'est pas partie au contrat. Un essai de signature en ligne n'est jamais présenté comme un contrat signé.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Download, FileSignature, Laptop, Printer, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
@@ -41,18 +41,19 @@ export default function WorkContractPanel({ awardId }: { awardId: string }) {
     setMessage(done);
   });
 
-  if (!data) return <Card className="space-y-3">{failure ? <><p role="alert" className="text-sm text-red-700">{failure}</p><ToolButton onClick={() => { setFailure(''); void load(); }}>Réessayer</ToolButton></> : <p role="status" className="text-sm text-ink/60">Chargement du contrat…</p>}</Card>;
+  const hero = <ProjectHero slim back={{ href: '/app/contracts', label: 'Retour à mes contrats' }} photo="/simulateur/analyse.webp" title="Contrat de travaux" titleId="work-contract-title" as="h1">Facultatif : utile pour un grand chantier, inutile pour un petit. Sans contrat, rien n’est bloqué.</ProjectHero>;
+  if (!data) return <div className="space-y-4">{hero}<Card className="space-y-3">{failure ? <><p role="alert" className="text-sm text-red-700">{failure}</p><ToolButton onClick={() => { setFailure(''); void load(); }}>Réessayer</ToolButton></> : <p role="status" className="text-sm text-ink/60">Chargement du contrat…</p>}</Card></div>;
   const { contract } = data;
   const content = contract?.content ?? data.basis;
   const form = editing || (!contract && data.canPrepare);
   return <div className="space-y-4" data-testid="work-contract">
-    <ProjectHero slim photo="/simulateur/analyse.webp" title="Contrat de travaux" titleId="work-contract-title" as="h1">Facultatif : utile pour un grand chantier, inutile pour un petit. Sans contrat, rien n’est bloqué.</ProjectHero>
+    {hero}
     {message && <p role="status" className={cn(note, 'border-l-deck-green')}>{message}</p>}
     {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
-    <Card className="space-y-4 p-3.5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-r-field border-l-4 border-vif bg-deck-open px-3 py-3">
-        <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-bold text-ink"><FileSignature size={18} aria-hidden="true" className="flex-none text-vif" /><span className="min-w-0">{content.projectTitle ?? 'Chantier'}<span className="block text-xs font-normal text-ink/65">{contract ? `Réf. ${contract.reference} · préparé le ${day(contract.preparedAt)}` : content.lots.map(lot => lot.title).join(' · ')}</span></span></h2>
-        <StatusBadge vivid tone={contractState[contract?.state ?? 'none'].tone}>{contractState[contract?.state ?? 'none'].label}</StatusBadge>
+    <Card className="space-y-3 p-3 sm:space-y-4 sm:p-6">
+      <div className="flex items-center justify-between gap-2.5 rounded-r-field border-l-4 border-vif bg-deck-open px-3 py-2 sm:py-3">
+        <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-bold text-ink"><FileSignature size={18} aria-hidden="true" className="flex-none text-vif" /><span className="min-w-0">{content.projectTitle ?? 'Chantier'}<span className="block text-xs font-normal text-ink/65">{content.lots.map(lot => lot.title).join(' · ')}{contract && <> · {contract.reference}<span className="max-sm:hidden"> · préparé le {day(contract.preparedAt)}</span></>}</span></span></h2>
+        <StatusBadge vivid tone={contractState[contract?.state ?? 'none'].tone}><span className="max-sm:hidden">{contractState[contract?.state ?? 'none'].label}</span><span className="sm:hidden">{contractState[contract?.state ?? 'none'].short ?? contractState[contract?.state ?? 'none'].label}</span></StatusBadge>
       </div>
       <Summary content={content} />
       {form && <PrepareForm key={contract?.id ?? 'new'} initial={contract?.content.clauses ?? ''} terms={data.basis.termsVersion !== null} replacing={Boolean(contract)} busy={busy} onCancel={contract ? () => setEditing(false) : undefined}
@@ -63,7 +64,7 @@ export default function WorkContractPanel({ awardId }: { awardId: string }) {
         <div className="flex flex-wrap gap-2">
           <ToolButton disabled={busy} onClick={() => void guard(() => downloadContractPdf(awardId, contract.reference))}><Download size={16} aria-hidden="true" />{contract.document ? 'PDF à signer' : 'Télécharger le PDF'}</ToolButton>
           {contract.document && contract.document.status === 'approved' && <ToolButton disabled={busy} onClick={() => void guard(async () => { window.open(await signedDocumentUrl(contract.document!.id), '_blank', 'noopener,noreferrer'); })}><Download size={16} aria-hidden="true" />Document signé</ToolButton>}
-          {contract.canEdit && <ToolButton disabled={busy} onClick={() => setEditing(true)}>Modifier les conditions</ToolButton>}
+          {contract.canEdit && <ToolButton disabled={busy} onClick={() => setEditing(true)}>Modifier</ToolButton>}
         </div>
         <Signing data={data} contract={contract} busy={busy} run={run} guard={guard} />
       </>}
@@ -74,12 +75,12 @@ export default function WorkContractPanel({ awardId }: { awardId: string }) {
 }
 
 function Summary({ content }: { content: WorkContractContent }) {
-  const line = (name: string, value: string, strong = false) => <div className="min-w-0"><dt className="text-xs text-ink/60">{name}</dt><dd className={cn('mt-0.5 break-words text-ink', strong ? 'text-lg font-bold tabular-nums' : 'font-semibold')}>{value}</dd></div>;
-  return <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-field border border-deck-line p-3.5 text-sm lg:grid-cols-4">
+  const line = (name: ReactNode, value: string, strong = false, wide = false) => <div className={cn('min-w-0', wide && 'max-lg:hidden')}><dt className="text-xs text-ink/60">{name}</dt><dd className={cn('mt-0.5 break-words text-ink', strong ? 'font-bold tabular-nums sm:text-lg' : 'font-semibold')}>{value}</dd></div>;
+  return <dl className="grid grid-cols-3 gap-x-3 rounded-field border border-deck-line px-3 py-2.5 text-sm sm:p-3.5 lg:grid-cols-4">
     {line('Client', content.clientName ?? 'À compléter')}
     {line('Artisan', content.contractorName ?? 'À compléter')}
-    {line(content.lots.length > 1 ? 'Lots' : 'Lot', content.lots.map(lot => lot.title).join(', '))}
-    {line(content.changesMillimes === '0' ? 'Montant' : 'Montant, modifications comprises', formatMillimes(content.totalMillimes), true)}
+    {line(content.lots.length > 1 ? 'Lots' : 'Lot', content.lots.map(lot => lot.title).join(', '), false, true)}
+    {line(content.changesMillimes === '0' ? 'Montant' : <>Montant<span className="max-sm:hidden">, modifications comprises</span></>, formatMillimes(content.totalMillimes), true)}
   </dl>;
 }
 
@@ -87,7 +88,7 @@ function PrepareForm({ initial, terms, replacing, busy, onSubmit, onCancel }: { 
   const [clauses, setClauses] = useState(initial);
   return <form className="space-y-3 rounded-field border border-deck-line border-l-4 border-l-vif p-3.5" aria-label="Préparer le contrat" onSubmit={event => { event.preventDefault(); if (!busy) void onSubmit(clauses.trim()); }}>
     <p className="text-sm text-ink/80">Le PDF reprend les lots et le montant attribués{terms ? ', avec les dates et les échéances que vous avez acceptées tous les deux' : '. Les dates et le paiement restent à compléter à la main'}.</p>
-    <label className={label}>Conditions particulières (facultatif)<textarea className={cn(field, 'min-h-24')} maxLength={4000} value={clauses} disabled={busy} onChange={event => setClauses(event.target.value)} placeholder="Accès au chantier, nettoyage, matériaux fournis par le Client…" /></label>
+    <label className={label}>Conditions particulières (facultatif)<textarea className={cn(field, 'min-h-20 sm:min-h-24')} maxLength={4000} value={clauses} disabled={busy} onChange={event => setClauses(event.target.value)} placeholder="Accès au chantier, nettoyage, matériaux fournis par le Client…" /></label>
     <div className="flex flex-wrap gap-2"><Primary type="submit" disabled={busy}>{busy ? 'Préparation…' : replacing ? 'Enregistrer la nouvelle version' : 'Préparer le contrat'}</Primary>{onCancel && <ToolButton disabled={busy} onClick={onCancel}>Annuler</ToolButton>}</div>
   </form>;
 }

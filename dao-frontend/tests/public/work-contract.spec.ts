@@ -58,14 +58,19 @@ test('le Client ajoute un contrat seulement s’il le souhaite, puis choisit com
   const commands = await open(page, 'client', 'none', true);
   const table = page.getByRole('grid', { name: 'Contrats de travaux' });
   await expect(table.getByText('Sans contrat').filter({ visible: true })).toHaveCount(2);
+  const listTop = (await page.getByTestId('project-hero').boundingBox())!.y;
   await shot(page, '1-liste-client', info.project.name);
   await page.getByRole('link', { name: 'Villa R+1 à Sousse' }).click();
-  await expect(page.getByText('Sans contrat, rien n’est bloqué.')).toBeVisible();
+  await expect(page.getByText(/sans contrat, rien n’est bloqué\./i).filter({ visible: true })).toBeVisible();
+  // Le bandeau reste à la même hauteur d'un écran à l'autre, et l'action principale tient dans le premier écran.
+  expect((await page.getByTestId('project-hero').boundingBox())!.y).toBe(listTop);
+  if (info.project.name === 'mobile') await expect(page.getByRole('button', { name: 'Préparer le contrat' })).toBeInViewport({ ratio: 1 });
   await shot(page, '2-sans-contrat', info.project.name);
   await page.getByLabel('Conditions particulières (facultatif)').fill('Nettoyage du chantier chaque semaine.');
   await page.getByRole('button', { name: 'Préparer le contrat' }).click();
   await expect(page.getByRole('status')).toContainText('Contrat préparé');
   await expect(page.getByTestId('sign-paper').getByLabel('Déposer le contrat signé')).toBeEnabled();
+  if (info.project.name === 'mobile') await expect(page.getByText('Déposer le contrat signé')).toBeInViewport();
   await shot(page, '3-choix-signature', info.project.name);
   await page.getByRole('button', { name: 'Essayer la signature en ligne' }).click();
   await expect(page.getByTestId('sign-online')).toContainText('aucune valeur juridique');
@@ -86,7 +91,7 @@ test('l’Artisan confirme ou conteste le document déposé', async ({ page }, i
   await expect(page.getByRole('button', { name: 'Contester' })).toBeDisabled();
   await page.getByRole('button', { name: 'Annuler' }).click();
   await page.getByRole('button', { name: 'Confirmer ce document' }).click();
-  await expect(page.getByText('Confirmé par les deux')).toBeVisible();
+  await expect(page.getByText(/^Confirmé( par les deux)?$/).filter({ visible: true })).toBeVisible();
   expect(commands.map(c => c.action)).toEqual(['confirm']);
 });
 

@@ -25,11 +25,11 @@ export type WorkContractRow = {
 };
 
 export const WORK_CONTRACTS_API = '/api/contracts/work';
-export const contractState: Record<WorkContractState | 'none', { label: string; tone: StatusTone }> = {
-  none: { label: 'Sans contrat', tone: 'neutral' }, draft: { label: 'À signer', tone: 'waiting' }, to_confirm: { label: 'Signé déposé, à confirmer', tone: 'waiting' },
-  confirmed: { label: 'Confirmé par les deux', tone: 'success' }, disputed: { label: 'Document contesté', tone: 'problem' },
-  esign_sending: { label: 'Envoi de l’essai', tone: 'waiting' }, esign_sent: { label: 'Essai en ligne en cours', tone: 'waiting' },
-  esign_tested: { label: 'Essai terminé, à signer', tone: 'waiting' }, withdrawn: { label: 'Retiré', tone: 'neutral' }, replaced: { label: 'Remplacé', tone: 'neutral' },
+export const contractState: Record<WorkContractState | 'none', { label: string; short?: string; tone: StatusTone }> = {
+  none: { label: 'Sans contrat', tone: 'neutral' }, draft: { label: 'À signer', tone: 'waiting' }, to_confirm: { label: 'Signé déposé, à confirmer', short: 'À confirmer', tone: 'waiting' },
+  confirmed: { label: 'Confirmé par les deux', short: 'Confirmé', tone: 'success' }, disputed: { label: 'Document contesté', short: 'Contesté', tone: 'problem' },
+  esign_sending: { label: 'Envoi de l’essai', tone: 'waiting' }, esign_sent: { label: 'Essai en ligne en cours', short: 'Essai en cours', tone: 'waiting' },
+  esign_tested: { label: 'Essai terminé, à signer', short: 'À signer', tone: 'waiting' }, withdrawn: { label: 'Retiré', tone: 'neutral' }, replaced: { label: 'Remplacé', tone: 'neutral' },
 };
 export const contractEvent: Record<string, string> = {
   prepared: 'a préparé le contrat', replaced: 'a modifié ce contrat', withdrawn: 'a retiré le contrat', deposited: 'a déposé le document signé',
