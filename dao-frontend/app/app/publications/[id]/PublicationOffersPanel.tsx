@@ -47,6 +47,10 @@ const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? '
 
 const formatTnd = (value: number) => formatMillimes(value);
 
+function VerifiedBadge({ verified }: { verified: boolean }) {
+  return <StatusBadge tone={verified ? 'success' : 'waiting'}>{verified ? 'Vérifié par D.A.O.' : 'Non vérifié par D.A.O.'}</StatusBadge>;
+}
+
 export default function PublicationOffersPanel({ projectId, publicationId, lots, canManage=true, assisted=false }: { projectId: string; publicationId: string; lots: Lot[]; canManage?:boolean; assisted?:boolean }) {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [counterOptions,setCounterOptions]=useState<Record<string,CounterState>>({});
@@ -56,6 +60,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
   const [counterBusy,setCounterBusy]=useState(false);
   // Staff (assisted) views are not gated here; the server checks the Client's settings.
   const settings=useMySettings(assisted?undefined:'client',projectId);
+  const [verified, setVerified] = useState<Set<string> | null>(null);
   const [awards, setAwards] = useState<Award[]>([]);
   const [availability, setAvailability] = useState<Record<string, string>>({});
   const [cancellations, setCancellations] = useState<any[]>([]);
@@ -90,6 +95,9 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
     const availabilityResult = await supabase.rpc('publication_lot_availability', { p_publication_id: publicationId });
     if (availabilityResult.error) throw new Error('Disponibilité des lots indisponible.');
     setAvailability(Object.fromEntries((availabilityResult.data ?? []).map((row: any) => [row.publication_request_id, row.request_id])));
+    // Mention d’information : une lecture indisponible n’empêche jamais de comparer les offres.
+    const verifiedResult = await supabase.rpc('publication_verified_contractors', { p_publication_id: publicationId });
+    setVerified(verifiedResult.error ? null : new Set((verifiedResult.data ?? []) as string[]));
     const awardIds = (awardResult.data ?? []).map(row => row.id);
     const cancellationResult = awardIds.length ? await supabase.from('award_cancellations').select('id,award_item_id,created_at,actor_id,reason,comment').in('award_item_id', awardIds).order('created_at', { ascending: false }) : { data: [], error: null };
     if (cancellationResult.error) throw new Error('Historique des attributions indisponible.');
@@ -278,6 +286,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
             { id: 'price', header: 'Prix', align: 'right', sortValue: offer => offer.priceMillimes, cell: offer => <span className="whitespace-nowrap font-semibold tabular-nums">{formatTnd(offer.priceMillimes)}</span> },
             { id: 'gap', header: 'Écart', align: 'right', hideBelow: 'sm', sortValue: offer => offer.priceMillimes, cell: offer => offer.priceMillimes === lowest ? <StatusBadge tone="success">Le plus bas</StatusBadge> : <span className="tabular-nums text-black/60">+{Math.round(((offer.priceMillimes - lowest) / lowest) * 100)} %</span> },
             { id: 'delay', header: 'Délai', align: 'right', sortValue: offer => offer.durationDays, cell: offer => <span className="whitespace-nowrap tabular-nums">{offer.durationDays} j{offer.durationDays === fastest ? ' · le plus court' : ''}</span> },
+            ...(verified ? [{ id: 'verified', header: 'Professionnel', sortValue: (offer: Offer) => verified.has(offer.contractorId) ? 0 : 1, cell: (offer: Offer) => <VerifiedBadge verified={verified.has(offer.contractorId)} /> }] : []),
             { id: 'excl', header: 'Exclusions', hideBelow: 'md', sortValue: offer => offer.exclusions ? 1 : 0, cell: offer => offer.exclusions ? <StatusBadge tone="waiting">Signalées</StatusBadge> : <span className="text-black/45">Aucune</span> },
             { id: 'package', header: 'Package', hideBelow: 'md', sortValue: offer => offer.groupId ? 1 : 0, cell: offer => offer.groupId ? <StatusBadge tone="neutral">Indivisible</StatusBadge> : <span className="text-black/45">—</span> },
           ] satisfies DataColumn<Offer>[]} />
@@ -294,7 +303,8 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-[0.14em] text-black/45">Offre {index + 1}</p>
-                  {offer.contractorId && <a href={`/app/professionals/${offer.contractorId}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
+                  {verified && <p className="mt-1.5"><VerifiedBadge verified={verified.has(offer.contractorId)} /></p>}
+                  {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
                   <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
                   {compare && gap > 0 && !awarded && <p className="text-xs font-medium text-black/50">+{gap} % par rapport à la moins chère</p>}
                 </div>

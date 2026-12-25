@@ -101,12 +101,12 @@ test('Back-office : attribution assistée et retrait motivé conservent offre et
  await artisan.reload();
  await expect(card).toHaveCount(0);
  await artisan.unroute(publicationEndpoint);
- // An unverified professional can consult, but cannot respond even to an open DAO.
+ // The badge is optional; only a suspended professional is limited to consulting.
  const profileEndpoint='**/rest/v1/contractor_profiles*';
  await artisan.route(profileEndpoint,async route=>{
    const response=await route.fetch();
    const body=await response.json();
-   const pending=(row:any)=>({...row,verification_status:'pending'});
+   const pending=(row:any)=>({...row,verification_status:'suspended'});
    await route.fulfill({response,body:JSON.stringify(Array.isArray(body)?body.map(pending):pending(body))});
  });
  await artisan.reload();

@@ -56,3 +56,6 @@ export async function professionalBlob(kind:string,id:string) {
   if(!response.ok) throw new Error((await response.json()).error||'Fichier inaccessible.');
   return response.blob();
 }
+
+/** Le badge « Vérifié par D.A.O. » est facultatif : même règle que la base pour répondre aux chantiers. */
+export const canRespond=(status?:string|null)=>status==='verified'||status==='pending';

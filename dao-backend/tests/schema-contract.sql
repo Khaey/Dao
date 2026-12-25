@@ -95,7 +95,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222063500','20261222074500'];
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
-  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000'];
+  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000','20261227035000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -226,6 +226,7 @@ BEGIN
       'public.award_bid_group_atomic(text,uuid)',
       'public.cancel_award_item_atomic(text,uuid,text,text)',
       'public.publication_lot_availability(uuid)',
+      'public.publication_verified_contractors(uuid)',
       'public.configure_bid_package(uuid,boolean,uuid[])',
       'public.set_my_workspace(text)',
       'public.update_my_contractor_profile(text,text,text,text,integer,text,date,uuid[])',
