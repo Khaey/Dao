@@ -141,18 +141,21 @@ chantier et imprévus 7 %, TVA 19 %, fourchette de ±15 % en général) et port�
 
 ### Prix estimés par ouvrage (demande d'Ahmed, 26/12/2026)
 
-`scripts/btp_work_estimates.py` estime 27 des 29 ouvrages du référentiel et 22 ouvrages courants à ajouter avec sa
+`scripts/btp_work_estimates.py` estime 24 des 29 ouvrages du référentiel et 22 ouvrages courants à ajouter avec sa
 prochaine version. Méthode : relever une fourchette au Maroc et en France, mesurer l'écart de prix sur 8 ouvrages que D.A.O.
 estime déjà en Tunisie, puis appliquer cet écart aux autres. Écart médian : 0,79 fois le Maroc et 0,17 fois la France ; 1,02 et 0,27
 quand la fourniture domine. Les prix tunisiens de comparaison sont eux-mêmes des calculs D.A.O., pas des relevés.
 Les fondations, l'ossature, les réseaux, la terrasse, le jardin, le garage, la cuisine, les plans, l'étude de sol et la dépose
-restent des hypothèses D.A.O. sans comparaison entre pays. Dépose sélective et raccordement à l'existant restent sans prix.
+restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : dépose sélective et
+raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
+circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
 - **Lecture** : `dao_private.btp_dao_work_estimates_v1()` (constante versionnée par migration, sans table ni écriture).
   `btp_estimate_compute` ne la lit que si la demande contient `includeDaoEstimates: true` (coché par défaut à l'écran,
   absent par défaut dans l'API), en mode `reference`, et seulement sans tarif vérifié ni hypothèse privée applicable.
-- **Honnêteté** : candidat `dao_estimate` sans source, avertissements `dao_estimate_price` et `dao_estimates_used` ;
-  la revérification TypeScript refuse un prix estimé qui ne serait pas signalé. Il n'entre jamais dans `btp_price_*`.
+- **Honnêteté** : candidat `dao_estimate` sans source, avertissements `dao_estimate_price` et `dao_estimates_used`, et
+  `totals.daoEstimatedLines` repris par l'historique, la référence retenue et le budget. Un tarif vérifié écarté garde son motif. La revérification TypeScript refuse un prix estimé qui ne serait pas signalé. Il n'entre jamais dans `btp_price_*`.
+- **Version** : une version fusionnée n'est jamais modifiée ; de nouveaux montants demandent une `_v2`.
 - **Fin de vie** : un prix de l'architecte saisi et vérifié dans le registre remplace l'estimation, ouvrage par ouvrage.
 
 **Suite** : l'architecte corrige une liste de 32 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections

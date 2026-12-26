@@ -42,6 +42,9 @@ const COVERAGE: Record<string, { label: string; tone: 'success' | 'waiting' | 'r
   partial: { label: 'Estimation partielle', tone: 'waiting' },
   unavailable: { label: 'Estimation indisponible', tone: 'red' },
 };
+// Une estimation chiffrée avec des prix D.A.O. n'est jamais présentée comme une estimation complète et vérifiée.
+const coverageOf = (status: string, totals?: { daoEstimatedLines?: number }) => status === 'complete' && totals?.daoEstimatedLines
+  ? { label: 'Toutes les lignes ont un prix', tone: 'waiting' as const } : COVERAGE[status] ?? COVERAGE.unavailable;
 const ORIGIN: Record<string, string> = { explicit: 'Ajouté ici', validated_takeoff: 'Métré validé', assistant_scope: 'Périmètre de l’assistant', work_item: 'Ouvrage du lot, sans métré validé' };
 
 const tnd = (minor: number | null | undefined) => minor == null ? '—' : formatMillimes(minor);
@@ -142,7 +145,7 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
   const workById = new Map(works.map(w => [w.id, w]));
   const takeoffs = (snapshot?.takeoffs ?? []).filter((t: any) => t.validatedRevision);
   const privateItems = (prices?.items ?? []).filter((i: any) => i.priceKind === 'private_assumption' && i.status !== 'retired');
-  const coverage = result ? (COVERAGE[result.coverage?.status] ?? COVERAGE.unavailable) : null;
+  const coverage = result ? coverageOf(result.coverage?.status, result.totals) : null;
 
   return <div className="space-y-5">
     <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
@@ -205,7 +208,8 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
     {current && <Card className="p-5 sm:p-6">
       <SectionHeading title="Historique des révisions" description="Chaque calcul crée une révision immuable. Une révision retenue n’est jamais modifiée." action={<History size={18} aria-hidden="true" className="text-ink/50" />} />
       <ul className="mt-4 space-y-2">{(current.history ?? []).map((h: any) => <li key={h.revision} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sand px-3.5 py-2.5 text-sm">
-        <span className="font-semibold">Révision {h.revision}</span><Badge tone={(COVERAGE[h.coverageStatus] ?? COVERAGE.unavailable).tone}>{(COVERAGE[h.coverageStatus] ?? COVERAGE.unavailable).label}</Badge>
+        <span className="font-semibold">Révision {h.revision}</span><Badge tone={coverageOf(h.coverageStatus, h.totals).tone}>{coverageOf(h.coverageStatus, h.totals).label}</Badge>
+        {(h.totals?.daoEstimatedLines ?? 0) > 0 && <Badge tone="waiting">Prix estimés par D.A.O.</Badge>}
         {h.mode === 'simulation' && <Badge tone="clay">Simulation</Badge>}{current.approvedRevision === h.revision && <Badge tone="teal">Référence retenue</Badge>}
         <span className="text-ink/65">{h.pricedLines}/{h.totalLines} lignes chiffrées · HT {range(h.totals?.htMinMinor ?? null, h.totals?.htMaxMinor ?? null)}</span><span className="ml-auto text-xs text-ink/55">{date(h.createdAt)}</span>
       </li>)}</ul>
@@ -229,7 +233,7 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
     <div className="flex flex-wrap items-center gap-2">
       <Badge tone={coverage.tone}>{coverage.label}</Badge>
       {result.mode === 'simulation' && <Badge tone="clay"><FlaskConical size={12} aria-hidden="true" className="mr-1" />Simulation — données fictives</Badge>}
-      {(result.warnings ?? []).includes('dao_estimates_used') && <Badge tone="waiting">Prix estimés par D.A.O.</Badge>}
+      {(result.totals?.daoEstimatedLines ?? 0) > 0 && <Badge tone="waiting">Prix estimés par D.A.O.</Badge>}
       {isPreview ? <Badge>Aperçu non enregistré</Badge> : revision && <Badge>Révision {revision.currentRevision}{revision.status === 'approved' ? ' · référence retenue' : ''}</Badge>}
       {verification && <Badge tone={verification.ok ? 'success' : 'red'}>{verification.ok ? 'Calcul revérifié' : 'Écart de calcul détecté'}</Badge>}
     </div>
@@ -251,7 +255,8 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
     <h3 className="mt-6 text-sm font-bold text-ink">Détail et justification des lignes</h3>
     <ul className="mt-2 space-y-2">{(result.lines ?? []).map((line: any, index: number) => <li key={`${line.workItemId ?? line.workId}/${line.scopeKey}/${index}`}><details className="group rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-2 px-3.5 py-2.5 text-sm">
-        <span className="min-w-0 basis-full font-semibold text-ink sm:flex-1 sm:basis-0">{line.itemLabel ?? line.workLabel ?? line.workId}<span className="block text-xs font-normal text-ink/60">{line.requestTitle ? [line.requestTitle, line.projectSubLotTitle].filter(Boolean).join(' › ') : [line.lotLabel, line.subLotLabel].filter(Boolean).join(' › ')} · {ORIGIN[line.origin] ?? line.origin}</span></span>
+        <span className="min-w-0 basis-full font-semibold text-ink sm:flex-1 sm:basis-0">{line.itemLabel ?? line.workLabel ?? line.workId}<span className="block text-xs font-normal text-ink/60">{line.requestTitle ? [line.requestTitle, line.projectSubLotTitle].filter(Boolean).join(' › ') : [line.lotLabel, line.subLotLabel].filter(Boolean).join(' › ')} · {ORIGIN[line.origin] ?? line.origin}</span>
+          {line.candidates?.[0]?.priceKind === 'dao_estimate' && <span className="block text-xs font-normal text-ink/60"><span>Prix estimé pour :</span> <span>{line.candidates[0].conditions}</span></span>}</span>
         <span className="tabular-nums text-ink/75">{line.quantity ? `${line.quantity.value} ${units[line.quantity.unit] ?? line.quantity.unit}` : 'Quantité inconnue'}</span>
         <span className="tabular-nums font-semibold">{line.status === 'missing' ? 'Manquant' : `HT ${range(line.totals?.htMinMinor, line.totals?.htMaxMinor)}`}</span>
         <ChevronDown size={15} aria-hidden="true" className="text-ink/50 transition group-open:rotate-180" />
@@ -266,7 +271,7 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
           {c.source?.licenseNote && <p className="mt-1 text-xs text-ink/55">Licence : {c.source.licenseNote}</p>}
         </div>)}
         {(line.missing ?? []).map((m: string) => <p key={m} className="text-red-700">{MISSING[m] ?? m}</p>)}
-        {(line.warnings ?? []).map((w: string) => <p key={w} className="text-amber-800">{WARNINGS[w] ?? w}</p>)}
+        {(line.warnings ?? []).map((w: string) => <p key={w} className="text-amber-800">{WARNINGS[w] ?? MISSING[w] ?? w}</p>)}
       </div>
     </details></li>)}</ul>
     <details className="mt-5 text-xs text-ink/60"><summary className="cursor-pointer font-semibold">Règles de calcul ({result.rules?.version ?? '—'})</summary><ul className="mt-2 list-disc space-y-1 pl-5">{[...(result.rules?.selection ?? []), result.rules?.rounding, result.rules?.tax, result.rules?.freshness].filter((r: unknown): r is string => typeof r === 'string').map((r: string) => <li key={r}>{r}</li>)}</ul></details>

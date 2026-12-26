@@ -55,7 +55,7 @@ export type EstimateResult = {
   engine: 'dao-estimate-v1'; nonContractual: true; mode: EstimateMode; referenceDate: string; currency: 'TND'; countryCode: string;
   governorateId: string | null; governorate: string | null; catalogVersion: { id: string; code: string }; takeoffEngineAvailable: boolean;
   coverage: { status: CoverageStatus; totalLines: number; pricedLines: number; completeLines: number; missingLines: number };
-  totals: MinorRange & { scope: 'complete' | 'priced_lines_only' | 'none'; linesWithoutHt: number; linesWithoutTtc: number };
+  totals: MinorRange & { scope: 'complete' | 'priced_lines_only' | 'none'; linesWithoutHt: number; linesWithoutTtc: number; daoEstimatedLines?: number };
   byLot: Array<MinorRange & { lotId: string | null; requestId?: string | null; lotCode: string | null; lotLabel: string; totalLines: number; pricedLines: number }>;
   lines: EstimateLine[];
   missing: Array<{ workId: string; workItemId?: string | null; workLabel?: string; unitCode?: string; scopeKey: string; codes: string[] }>;

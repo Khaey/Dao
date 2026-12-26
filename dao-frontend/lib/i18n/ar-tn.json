@@ -6838,8 +6838,6 @@
  "Enduit ciment, échafaudage simple": "لياسة سيمان، بصقالة بسيطة",
  "Environ 5 cm": "قريب 5 صم",
  "Prise, interrupteur ou point lumineux, câblage compris": "بريز ولّا مفتاح ولّا نقطة ضوء، بالخيوط",
- "Par point électrique, et non par logement": "لكل نقطة كهرباء، موش للدار الكل",
- "Fenêtre en aluminium d’environ 1,5 m²": "شبّاك ألومنيوم قريب 1,5 م²",
  "Porte intérieure ou fenêtre d’environ 1,5 m²": "باب داخلي ولّا شبّاك قريب 1,5 م²",
  "Isolant et enduit de finition": "عزل ولياسة نهائية",
  "Tube courant, pose et raccords compris": "تيو عادي، بالتركيب والوصلات",
@@ -6851,5 +6849,8 @@
  "Bassin en béton de 8 x 4 m, filtration comprise": "حوض بيطون 8 في 4 م، بالفلترة",
  "Environ 4 m linéaires, hors électroménager": "قريب 4 أمتار طول، من غير الآلات",
  "Maison jusqu’à 200 m², plans et permis, sans suivi du chantier": "دار حتّى لـ200 م²، تصاور ورخصة، من غير متابعة الحضيرة",
- "Maison individuelle, deux sondages": "دار وحدة، زوز حفرات تجربة"
+ "Maison individuelle, deux sondages": "دار وحدة، زوز حفرات تجربة",
+ "Toutes les lignes ont un prix": "السطور الكل عندها سوم",
+ "Prix estimé pour :": "سوم تقريبي لـ:",
+ "prix estimés par D.A.O.": "أسوام تقريبية من D.A.O."
 }

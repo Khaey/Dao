@@ -97,6 +97,8 @@ export function verifyEstimateResult(result: EstimateResult): { ok: boolean; mis
     const expected = priced.length && priced.every(l => l.totals[k] != null) ? priced.reduce((s, l) => s + (l.totals[k] as number), 0) : null;
     if ((result.totals[k] ?? null) !== expected) mismatches.push(`total ${k} ${result.totals[k]} ≠ ${expected}`);
   }
+  const daoLines = priced.filter(l => l.candidates.some(c => c.priceKind === 'dao_estimate')).length;
+  if ((result.totals.daoEstimatedLines ?? 0) !== daoLines) mismatches.push(`total: ${result.totals.daoEstimatedLines ?? 0} D.A.O. estimates announced ≠ ${daoLines}`);
   const complete = result.lines.length > 0 && result.lines.every(l => l.status === 'priced');
   const status = complete ? 'complete' : priced.length === 0 ? 'unavailable' : 'partial';
   if (result.coverage.status !== status) mismatches.push(`coverage ${result.coverage.status} ≠ ${status}`);

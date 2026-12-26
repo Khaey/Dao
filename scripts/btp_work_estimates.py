@@ -31,13 +31,10 @@ WORKS = {
     'facade_render': ('Enduit de façade', 'm2', (130, 195), (30, 80), PU['facade'], 'Enduit ciment, échafaudage simple'),
     'floor_screed_surface': ('Chape', 'm2', (70, 110), (20, 60), PU['screed'], 'Environ 5 cm'),
     'electrical_point_count': ('Point électrique', 'unit', (150, 320), (60, 150), PU['electric'], 'Prise, interrupteur ou point lumineux, câblage compris'),
-    'electrical_network': ('Tableau, circuits et appareillage', 'unit', (150, 320), (60, 150), PU['electric'], 'Par point électrique, et non par logement'),
-    'external_joinery': ('Menuiserie extérieure', 'unit', (1800, 2700), None, 1.5 * PU['aluminium'], 'Fenêtre en aluminium d’environ 1,5 m²'),
     'opening_count': ('Porte ou fenêtre', 'unit', (1800, 2700), (500, 1300), (PU['door'] + 1.5 * PU['aluminium']) / 2, 'Porte intérieure ou fenêtre d’environ 1,5 m²'),
     'external_insulation': ('Isolation extérieure', 'm2', (300, 450), (100, 200), None, 'Isolant et enduit de finition'),
     'water_network': ('Réseaux d’eau et d’évacuation', 'm', None, None, 35, 'Tube courant, pose et raccords compris'),
     'verified_pipe_route': ('Canalisation', 'm', None, None, 35, 'Tube courant, pose et raccords compris'),
-    'bathroom_equipment': ('Équipement sanitaire', 'unit', (1250, 4500), (400, 1000), None, 'Un appareil courant (WC, lavabo ou douche), robinetterie comprise'),
     'sanitary_fixture_count': ('Équipement sanitaire', 'unit', (1250, 4500), (400, 1000), None, 'Un appareil courant (WC, lavabo ou douche), robinetterie comprise'),
     'demolition_surface': ('Dépose ou démolition', 'm2', None, None, 18, 'Cloison ou revêtement, évacuation comprise'),
     'terrace': ('Terrasse extérieure', 'm2', None, None, 130, 'Dallage en béton et carrelage'),
@@ -48,6 +45,8 @@ WORKS = {
     'architectural_plans': ('Plans architecturaux', 'package', None, None, 7000, 'Maison jusqu’à 200 m², plans et permis, sans suivi du chantier'),
     'soil_study': ('Étude de sol', 'package', None, None, 2500, 'Maison individuelle, deux sondages'),
 }
+# « Tableau, circuits et appareillage », « Équipements sanitaires » et « Menuiseries extérieures » se saisissent souvent
+# comme 1 pour tout le logement : sans prix, leurs équivalents dénombrés (points, appareils, ouvertures) en ont un.
 # Dépose sélective et raccordement à l'existant : forfaits sans périmètre définissable, laissés sans prix.
 
 # Ouvrages courants absents du référentiel : à ajouter avec sa prochaine version.
@@ -87,7 +86,7 @@ REFERENCE = ('earthworks', 'masonry', 'waterproofing', 'tiling', 'painting', 'fa
 K_MA = median(WORKS[k][4] / (mid(WORKS[k][2]) * MAD_TND) for k in REFERENCE)
 K_FR = median(WORKS[k][4] / (mid(WORKS[k][3]) * EUR_TND) for k in REFERENCE)
 # Quand la fourniture pèse plus que la pose, l'écart est plus faible : on prend celui du carrelage.
-SUPPLY_HEAVY = ('bathroom_equipment', 'sanitary_fixture_count', 'external_joinery', 'opening_count', 'false_ceiling',
+SUPPLY_HEAVY = ('sanitary_fixture_count', 'opening_count', 'false_ceiling',
                 'drywall', 'zellige', 'floating_floor', 'solid_floor', 'inner_door', 'aluminium_m2', 'aluminium_thermal',
                 'wood_window', 'split_ac', 'wardrobe', 'electric_panel', 'attic_insulation')
 K_MA_SUPPLY = WORKS['tiling'][4] / (mid(WORKS['tiling'][2]) * MAD_TND)

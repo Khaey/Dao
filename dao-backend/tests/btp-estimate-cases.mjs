@@ -165,10 +165,31 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
       eq(mason.candidates[0].priceKind, 'private_assumption'); eq(mason.warnings.includes('dao_estimate_price'), false);
       eq(verifyEstimateResult(r).ok, true);
       eq(verifyEstimateResult({ ...r, warnings: [] }).ok, false);
+      eq(r.totals.daoEstimatedLines, 1); eq(verifyEstimateResult({ ...r, totals: { ...r.totals, daoEstimatedLines: 0 } }).ok, false);
       const unknown = (await estimate('preview', { projectId: P, includeDaoEstimates: true, lines: [{ workId: painting.id }] })).result.lines[0];
       eq(unknown.status, 'missing'); eq(unknown.missing.includes('quantity_missing'), true); eq(unknown.missing.includes('price_missing'), false);
       await rejects(() => estimate('preview', { projectId: P, mode: 'simulation', includeDaoEstimates: true, lines }), '22023');
     });
+    // Le repère suit le total dans l'historique, la référence retenue et le budget du chantier.
+    await db.exec('begin');
+    try {
+      await as('clientA', async () => {
+        const e = await estimate('calculate', { projectId: P, label: 'Budget estimé #836', includeDaoEstimates: true, lines: [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }] }, 'dao-est-calc-01');
+        const kept = await estimate('approve', { estimateId: e.id, expectedRevision: 1 }, 'dao-est-appr-01');
+        eq(kept.current.result.totals.daoEstimatedLines, 1); eq(kept.history[0].totals.daoEstimatedLines, 1);
+        eq((await one('select public.project_budget_v1($1)', [P])).planned.totals.daoEstimatedLines, 1);
+      });
+    } finally { await db.exec('rollback'); }
+    // Un tarif réel vérifié mais périmé reste annoncé à côté de l'estimation.
+    await db.exec('begin');
+    try {
+      const old = (await as('reviewer551', () => price('record', { sourceId: real.id, workId: painting.id, amountMinMinor: 9000, taxBasis: 'HT', vatRateBp: 1900, observedOn: past, validFrom: past, validTo: '2020-12-31', sourceLocator: 'Tableau périmé' }, 'dao-est-old-01'))).item;
+      await as('admin', () => price('verify', { itemId: old.id, expectedRevision: 1 }, 'dao-est-old-01-v'));
+      await as('clientA', async () => {
+        const l = (await estimate('preview', { projectId: P, includeDaoEstimates: true, lines: [{ workId: painting.id, quantity: { value: '1' }, source: { kind: 'declared', reference: 'Plan' } }] })).result.lines[0];
+        eq(l.candidates[0].priceKind, 'dao_estimate'); eq(l.warnings.includes('price_out_of_validity_period'), true);
+      });
+    } finally { await db.exec('rollback'); }
     // Un tarif réel vérifié passe devant l'estimation.
     await db.exec('begin');
     try {
