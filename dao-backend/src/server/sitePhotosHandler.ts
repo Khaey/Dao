@@ -41,9 +41,11 @@ export function alertMessage(alert: PhoneAlert, language: 'fr' | 'ar') {
     site_photo_question: ['Question du Client', 'سؤال من الكليون'], site_photo_reported: ['Le Client signale un point', 'الكليون نبّه على حاجة'], site_photo_reply: ['Réponse de l’Artisan', 'جواب من الصنايعي'],
   };
   const [title, body] = alert.kind === 'site_photo'
-    ? [alert.note, ar ? `${alert.contractorName} زاد ${count} في ${alert.projectTitle}.` : `${alert.contractorName} a ajouté ${count} à ${alert.projectTitle}.`]
+    ? [ar && alert.note === 'Photo du chantier' ? 'تصويرة من المرمّة' : alert.note, ar ? `${alert.contractorName} زاد ${count} في ${alert.projectTitle}.` : `${alert.contractorName} a ajouté ${count} à ${alert.projectTitle}.`]
     : [titles[alert.kind]?.[ar ? 1 : 0] ?? 'D.A.O.', alert.text ?? alert.note];
-  return { title: cut(title, 80), body: cut(body, 180), url: `/app/carnet/${alert.projectId}?photo=${alert.eventId}`, tag: alert.eventId, lang: ar ? 'ar-TN' : 'fr', dir: ar ? 'rtl' : 'ltr' };
+  // Une phrase arabe qui commence par un nom en lettres latines serait affichée de gauche à droite.
+  const line = (text: string, size: number) => ar ? `\u200f${cut(text, size)}` : cut(text, size);
+  return { title: line(title, 80), body: line(body, 180), url: `/app/carnet/${alert.projectId}?photo=${alert.eventId}`, tag: alert.eventId, lang: ar ? 'ar-TN' : 'fr', dir: ar ? 'rtl' : 'ltr' };
 }
 
 async function pushIdentity(service: RpcDb): Promise<PushIdentity> {

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPublicKey, verify } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { alertMessage, createPhoneAlertsHandler, createSitePhotosHandler } from '../src/server/sitePhotosHandler.js';
 import { createPushIdentity, encryptPush, knownPushEndpoint, sendPush, vapidAuthorization } from '../src/services/webPush.js';
 
@@ -100,4 +102,26 @@ test('the server signs for the exact push service, and ended subscriptions are r
   const gone = await sendPush([row('vivant', 'https://web.push.apple.com/1'), row('fini', 'https://web.push.apple.com/2'), row('inconnu', 'https://127.0.0.1/3')], () => ({ title: 'x' }), identity, 'https://dao.tn',
     (async (url: string) => { seen.push(url); return new Response(null, { status: url.endsWith('2') ? 410 : 201 }); }) as unknown as typeof fetch);
   assert.deepEqual(gone, ['fini', 'inconnu']); assert.equal(seen.length, 2);
+});
+
+test('toucher une alerte ouvre la photo, même si D.A.O. dort en arrière-plan', async () => {
+  const click = async (windows: { visibilityState: string; focus?: () => Promise<void>; navigate?: (url: string) => Promise<void> }[]) => {
+    const done: string[] = []; const listeners: Record<string, (event: unknown) => void> = {};
+    const clients = { matchAll: async () => windows.map(entry => ({ ...entry, focus: entry.focus ?? (async () => { done.push('focus'); }), navigate: entry.navigate ?? (async (url: string) => { done.push(`navigate ${url}`); }) })), openWindow: async (url: string) => { done.push(`open ${url}`); } };
+    runInNewContext(readFileSync('../dao-frontend/public/sw.js', 'utf8'), { self: { addEventListener: (name: string, run: (event: unknown) => void) => { listeners[name] = run; }, clients }, URL });
+    let work: Promise<unknown> = Promise.resolve();
+    listeners.notificationclick({ notification: { close() {}, data: { url: '/app/carnet/x?photo=y' } }, waitUntil: (value: Promise<unknown>) => { work = value; } });
+    await Promise.race([work, new Promise(resolve => setTimeout(resolve, 200))]);
+    return done;
+  };
+  const frozen = () => new Promise<void>(() => {});
+  assert.deepEqual(await click([]), ['open /app/carnet/x?photo=y']);
+  assert.deepEqual(await click([{ visibilityState: 'hidden', focus: frozen, navigate: frozen }]), ['open /app/carnet/x?photo=y'], 'fenêtre endormie : ne jamais l’attendre');
+  assert.deepEqual(await click([{ visibilityState: 'visible' }]), ['focus', 'navigate /app/carnet/x?photo=y']);
+});
+
+test('alerte en arabe : sens de lecture forcé et phrase par défaut traduite', () => {
+  const message = alertMessage({ kind: 'site_photo', projectId: 'p', eventId: 'e', note: 'Photo du chantier', projectTitle: 'Villa', contractorName: 'LOGICLAB', photos: 1, text: null }, 'ar');
+  assert.equal(message.title, '\u200fتصويرة من المرمّة');
+  assert.ok(message.body.startsWith('\u200fLOGICLAB'));
 });
