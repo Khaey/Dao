@@ -68,8 +68,10 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   event.waitUntil((async () => {
     const url = event.notification.data?.url || '/app/notifications';
-    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
-    if (!open) return self.clients.openWindow(url);
-    try { await open.navigate(url); return await open.focus(); } catch { return self.clients.openWindow(url); }
+    // Une fenêtre en arrière-plan est endormie : l'attendre laisserait l'alerte sans effet. Le téléphone ouvre alors l'icône lui-même.
+    const seen = (await self.clients.matchAll({ type: 'window' })).find(client => client.visibilityState === 'visible');
+    if (!seen) return self.clients.openWindow(url);
+    try { await seen.focus(); } catch { return self.clients.openWindow(url); }
+    return seen.navigate(url);
   })());
 });
