@@ -29,6 +29,13 @@ Mesure du 22/12/2026 (`perf-snapshot`, lecture seule) : processeur 2,4 %, charge
 - **Passer à un serveur dédié** avant l'ouverture publique, ou dès que l'un de ces seuils est atteint : mémoire disponible < 700 Mo,
   disque libre < 5 Go, processeur > 60 % pendant 15 minutes, plus de 100 utilisateurs actifs par jour. Même script, sans `--with-dev`, puis changement DNS.
 
+**Limites en cas d'affluence** (relevé du 26/12/2026, sans test de charge sur PROD) : la base DEV, sur la même offre gratuite, a saturé
+après trois minutes à 500 à 900 requêtes par minute (délais dépassés à 8 s), puis est revenue seule à la normale en deux minutes.
+La première limite rencontrée sera celle des e-mails : 100 par jour chez Resend (remise à zéro à minuit UTC, inscriptions, mots de passe,
+rapports et invitations confondus) et 30 par heure pour Supabase Auth (`rate_limit_email_sent`). Accueil, inscription, connexion et
+démonstration ne lisent pas la base ; le référentiel du simulateur est lu au plus une fois toutes les 10 secondes pour tous les visiteurs
+(`simulator/catalogCache.ts`), la demande de rapport relit toujours la base.
+
 ## 3. Coûts (à confirmer sur le devis au moment d'activer)
 
 | Poste | Bêta | Ouverture publique |
