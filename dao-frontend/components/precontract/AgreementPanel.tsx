@@ -5,7 +5,7 @@ import { AlertTriangle, CalendarClock, CheckCircle2, CircleDashed, History, Refr
 import { Badge, Button, Card, useConfirm } from '../ui';
 import InstallmentPanel from './InstallmentPanel';
 import { RESTRICTED_MESSAGE, settingAvailable, useMySettings } from '../../lib/settings';
-import { suggestInstallments } from '../../lib/installment-suggestion';
+import { INSTALLMENT_LABEL_MAX, suggestInstallments } from '../../lib/installment-suggestion';
 import { formatTnd } from '../../lib/contracts';
 import {
   accept, cleanTerms, eventLabels, partyLabel, partyTo, partyWith, paymentLabels, PrecontractError, PrecontractUnavailable, propose, readAgreement, reject, termsDiff,
@@ -217,7 +217,7 @@ function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { in
     const duration = terms.duration_days;
     if (duration != null && (!Number.isInteger(duration) || duration < 1 || duration > 3650)) { setProblem('La durée doit être un nombre entier de jours entre 1 et 3650.'); return; }
     const values = installmentInputs.map(row => ({ label: row.label.trim(), due_date: row.due_date || null, amount_millimes: parseMillimes(row.amount_tnd) }));
-    if (values.some(row => !row.label || row.label.length > 160 || row.amount_millimes == null)) { setProblem('Chaque échéance doit avoir un intitulé et un montant TND valide (3 décimales maximum).'); return; }
+    if (values.some(row => !row.label || row.label.length > INSTALLMENT_LABEL_MAX || row.amount_millimes == null)) { setProblem('Chaque échéance doit avoir un intitulé et un montant TND valide (3 décimales maximum).'); return; }
     if (values.length > 100) { setProblem('Limite de 100 échéances.'); return; }
     const installments: Installment[] = values.map(row => ({ label: row.label, due_date: row.due_date, amount_millimes: row.amount_millimes! }));
     if (installments.length && terms.payment_mode === 'none') { setProblem('Choisissez d’abord une modalité de paiement indicative.'); return; }
@@ -247,7 +247,7 @@ function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { in
       }}>Recalculer la proposition</button></div>
       {showInstallments && <div className="mt-3 space-y-3"><p className="text-xs text-black/60">Facultatif. Si vous définissez des échéances chiffrées, leur somme doit correspondre au montant attribué ({totalMillimes != null ? formatTnd(totalMillimes) : 'à vérifier'}). Aucune somme n’est exigible ou payée ici.</p>
         {installmentInputs.map((item, index) => <div key={index} className="grid gap-2 rounded-lg bg-sand/50 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_auto]">
-          <label className="text-xs font-semibold text-ink">Intitulé de l’échéance {index + 1}<input className={field} maxLength={160} value={item.label} onChange={event => changeInstallment(index, { label: event.target.value })} /></label>
+          <label className="text-xs font-semibold text-ink">Intitulé de l’échéance {index + 1}<input className={field} maxLength={INSTALLMENT_LABEL_MAX} value={item.label} onChange={event => changeInstallment(index, { label: event.target.value })} /></label>
           <label className="text-xs font-semibold text-ink">Date indicative {index + 1}<input type="date" className={field} value={item.due_date} onChange={event => changeInstallment(index, { due_date: event.target.value })} /></label>
           <label className="text-xs font-semibold text-ink">Montant (TND) — échéance {index + 1}<input inputMode="decimal" className={field} value={item.amount_tnd} placeholder="125.000" onChange={event => changeInstallment(index, { amount_tnd: event.target.value })} /></label>
           <button type="button" className="min-h-11 self-end text-xs font-semibold text-red-700" onClick={() => { setManualInstallments(true); setInstallmentInputs(values => values.filter((_, i) => i !== index)); }}>Supprimer</button>

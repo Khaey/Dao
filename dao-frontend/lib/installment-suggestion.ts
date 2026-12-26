@@ -9,6 +9,14 @@ function dayUTC(date: Date, offset: number) {
   const shifted = new Date(date.getTime() + offset * 86_400_000);
   return shifted.toISOString().slice(0, 10);
 }
+/** Same limit as the database: a longer label would be refused when the proposal is sent. */
+export const INSTALLMENT_LABEL_MAX = 120;
+/** Same day each month, or the last day of a shorter month (31 January → 28 February). */
+function addMonths(start: Date, months: number) {
+  const year = start.getUTCFullYear(), month = start.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(start.getUTCDate(), lastDay)));
+}
 /** Only an editable reference, never a payment order. Distributes every last millime exactly. */
 export function suggestInstallments(input: SuggestionInput): Installment[] {
   const { paymentMode: mode, startDate, durationDays, totalMillimes } = input;
@@ -27,7 +35,7 @@ export function suggestInstallments(input: SuggestionInput): Installment[] {
       items.push({ label: 'Fin de période', due_date: dayUTC(start, durationDays - 1) });
   } else if (mode === 'monthly') {
     for (let month = 1; month <= 121; month++) {
-      const date = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + month, start.getUTCDate()));
+      const date = addMonths(start, month);
       if (date >= end) break;
       items.push({ label: 'Mois ' + month, due_date: date.toISOString().slice(0, 10) });
     }
@@ -40,7 +48,7 @@ export function suggestInstallments(input: SuggestionInput): Installment[] {
     const subs = input.subLots ?? [];
     if (!subs.length) return [];
     for (let i = 0; i < subs.length; i++)
-      items.push({ label: 'Sous-lot : ' + subs[i].title,
+      items.push({ label: ('Sous-lot : ' + subs[i].title).slice(0, INSTALLMENT_LABEL_MAX).trim(),
         due_date: subs[i].end_date && /^\d{4}-\d{2}-\d{2}$/.test(subs[i].end_date!)
           ? subs[i].end_date! : dayUTC(start, Math.ceil((i + 1) * durationDays / subs.length) - 1) });
   } else {
