@@ -209,3 +209,25 @@ test('compte Client et Artisan : la bascule change l’accueil déjà affiché',
   await page.getByRole('button', { name: 'Artisan', exact: true }).filter({ visible: true }).click();
   await expect(page.getByRole('heading', { name: 'Mes chantiers clients' })).toBeVisible();
 });
+
+test('preuves : la photo du chantier s’affiche, jamais demandée comme pièce d’une offre', async ({ page }) => {
+  await signIn(page, { lots: true, dates: true, started: true });
+  const asked: string[] = [];
+  const at = '2026-12-20T09:00:00Z';
+  await page.route('**/api/projects/execution?**', route => route.fulfill({ json: { data: {
+    project_id: id, can_observe: true, next_cursor: null,
+    lots: [{ award_item_id: 'a1', request_id: 'r1', title: 'Refaire la salle de bain', can_write: false, sub_lots: [] }],
+    events: [{ id: 'e1', created_at: at, work_date: '2026-12-20', award_item_id: 'a1', actor_id: 'u2', kind: 'intervention', note: 'Carrelage posé', observations: [],
+      evidence: [{ document_id: 'd1', name: 'carrelage.jpg', mime_type: 'image/jpeg', created_at: at }] }],
+  } } }));
+  await page.route('**/api/documents/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    asked.push(path);
+    // Même règle que le serveur : la route des offres refuse un document de chantier.
+    if (path !== '/api/documents/project/download') return route.fulfill({ status: 403, json: { error: 'Document access denied' } });
+    return route.fulfill({ json: { data: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' } });
+  });
+  await page.goto(`/app/projects/${id}?tab=proofs`);
+  await expect(page.getByTestId('proof-card').getByRole('img', { name: 'carrelage.jpg' })).toBeVisible();
+  expect(asked).not.toContain('/api/documents/download');
+});
