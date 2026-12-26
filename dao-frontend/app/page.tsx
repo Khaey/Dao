@@ -44,6 +44,7 @@ export default function Home() {
           <nav aria-label="Navigation principale" className="hidden items-center gap-7 text-sm font-medium text-ink/80 md:flex">
             <a className={`rounded-md hover:text-teal ${focus}`} href="#comment-ca-marche">Comment ça marche</a>
             <a className={`rounded-md hover:text-teal ${focus}`} href="#distance">Suivre à distance</a>
+            <Link className={`rounded-md hover:text-teal ${focus}`} href="/professionnels">Professionnels</Link>
             <a className={`rounded-md hover:text-teal ${focus}`} href="#professionnels">Pour les pros</a>
             <a className={`rounded-md hover:text-teal ${focus}`} href="#questions">Questions</a>
           </nav>

@@ -9,7 +9,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
   | 'material_choice_to_answer' | 'material_choice_answered'
-  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply';
+  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
 export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
@@ -37,6 +37,7 @@ const titles: Record<NotificationKind, string> = {
   contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
   reception_to_answer: 'Procès-verbal de réception : votre réponse est attendue', reception_answered: 'Procès-verbal de réception : réponse reçue',
   rating_invited: 'Chantier terminé : donnez votre avis', rating_received: 'Nouvel avis client', rating_answered: 'Réponse à votre avis',
+  insurance_expiring: 'Assurance : pensez à la nouvelle attestation',
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
   site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
@@ -85,6 +86,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind.startsWith('payment_')) return `/app/native-execution/${targetId}?section=versements`;
   if (kind.startsWith('agreement_') || kind.startsWith('installment_')) return `/app/native-execution/${targetId}?section=conditions`;
   if (kind.startsWith('contract_')) return '/app/contracts';
+  if (kind === 'insurance_expiring') return '/app/artisan/profile?section=verification';
   if (kind.startsWith('reception_')) return `/app/native-execution/${targetId}?section=reception`;
   if (kind.startsWith('rating_')) return kind === 'rating_received' ? '/app/artisan/reviews' : '/app/reviews';
   if (kind.startsWith('material_choice_')) {

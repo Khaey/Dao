@@ -14,12 +14,12 @@ const migrations = resolve('supabase/migrations');
 const catalogMigrations = () => readdirSync(migrations).filter(f => f.endsWith('.sql')).sort()
   .filter(f => CATALOG_BLOCK.test(readFileSync(resolve(migrations, f), 'utf8')));
 
-test('settings catalogue: 30 typed entries, consistent and validated', () => {
+test('settings catalogue: 31 typed entries, consistent and validated', () => {
   assertCatalogConsistent();
-  assert.equal(SETTINGS_CATALOG.length, 30);
+  assert.equal(SETTINGS_CATALOG.length, 31);
   const families = Object.fromEntries(['capability', 'value', 'catalog', 'federated']
     .map(f => [f, SETTINGS_CATALOG.filter(d => d.family === f).length]));
-  assert.deepEqual(families, { capability: 16, value: 8, catalog: 1, federated: 5 });
+  assert.deepEqual(families, { capability: 16, value: 9, catalog: 1, federated: 5 });
   // A1: delegable capabilities are exactly 1,2,3,4,6,7,8,9 of the S0 table.
   assert.deepEqual(SETTINGS_CATALOG.filter(d => d.delegable).map(d => d.key).sort(), [
     'bids.counter_proposals', 'bids.proposed_sub_lots', 'bids.quote_lines', 'bids.quote_pdf', 'bids.rfi',
@@ -27,7 +27,7 @@ test('settings catalogue: 30 typed entries, consistent and validated', () => {
   // Defaults reproduce today's hard-coded behaviour.
   const defaults = Object.fromEntries(SETTINGS_CATALOG.filter(d => d.family === 'value').map(d => [d.key, d.default]));
   assert.deepEqual(defaults, { 'publication.default_submission_days': 30, 'invitations.ttl_days': 7,
-    'invitations.reminder_hours_before': 24, 'messaging.max_per_minute': 20, 'uploads.max_file_mb': 20, 'materials.max_options': 4,
+    'insurance.reminder_days': 30, 'invitations.reminder_hours_before': 24, 'messaging.max_per_minute': 20, 'uploads.max_file_mb': 20, 'materials.max_options': 4,
     'reviews.response_edit_days': 30, 'assistant.ai_model': 'claude-haiku-5-5' }); // #620: owner decision 12/12/2026
   const engine = settingDefinition('assistant.ai_model')!;
   assert.equal(validateSettingValue(engine, 'rules'), 'rules');

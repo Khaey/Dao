@@ -6,7 +6,7 @@ import { InvitationAuthorization } from '../services/InvitationAuthorization.js'
 import { ProjectInvitationEmailService, invitationSecretColumns } from '../services/ProjectInvitationEmailService.js';
 import { emailConfiguration, ResendEmailTransport, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
 import { createInvitationEmailHandler } from './invitationEmailHandler.js';
-import { createProfessionalHandler } from './professionalHandler.js';
+import { createProfessionalHandler, createWebProfessionalsHandler } from './professionalHandler.js';
 import { NotificationService } from '../services/NotificationService.js';
 import { createNotificationHandler } from './notificationHandler.js';
 import { createOcePlanningHandler } from './ocePlanningHandler.js';
@@ -259,6 +259,12 @@ export function createBackofficeApi(request: Request) {
 export function createProfessionalApi(request:Request) {
   const {url,db,resolveActor}=requestScope(request);
   return createProfessionalHandler(db,resolveActor,()=>createClient(url,env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}));
+}
+
+/** Fiches de professionnels lisibles sans compte : jamais la session du visiteur, même s'il en a une. */
+export function createWebProfessionalsApi(clean:(bytes:Uint8Array,width:number)=>Promise<Uint8Array>) {
+  const url=env('NEXT_PUBLIC_SUPABASE_URL'),options={auth:{persistSession:false,autoRefreshToken:false}};
+  return createWebProfessionalsHandler(createClient(url,env('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'),options),()=>createClient(url,env('DAO_SUPABASE_SECRET_KEY'),options),clean);
 }
 
 /** OCE on/off for the interface (no auth needed: a single boolean, no data). */
