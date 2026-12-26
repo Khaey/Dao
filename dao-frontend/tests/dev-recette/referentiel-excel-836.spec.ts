@@ -30,6 +30,9 @@ async function importOnePrice(page: Page, name: string, buffer: Buffer, beforeSa
 const servedPrice = (page: Page) => page.evaluate(async code =>
   (await (await fetch("/api/public/simulator", { cache: "no-store" })).json()).data.workPrices.find((p: { code: string }) => p.code === code).amount, CODE);
 
+/** La lecture publique est partagée pendant 10 s (sharedCatalog, #861) : le nouveau prix arrive à l'expiration, pas avant. */
+const expectServed = (page: Page, millimes: number) => expect.poll(() => servedPrice(page), { timeout: 30_000, intervals: [2_000] }).toBe(millimes);
+
 test("Référentiel : un prix changé dans Excel s’applique, puis revient à l’origine", async ({ as, snap }) => {
   const page = await as("admin");
   await page.goto("/app/dao/referential?tab=ouvrages");
@@ -40,7 +43,7 @@ test("Référentiel : un prix changé dans Excel s’applique, puis revient à l
 
   const original = await exported(page), before = Number(line(original.rows)[AMOUNT]), next = Math.round(before * 1.1);
   expect(before).toBeGreaterThan(0);
-  expect(await servedPrice(page)).toBe(before * 1000);
+  await expectServed(page, before * 1000);
   const edited = original.rows.map(r => r[CODE_COLUMN] === CODE ? r.map((c, i) => i === AMOUNT ? next : c) : r);
   try {
     await importOnePrice(page, "recette-prix-modifie.xlsx", Buffer.from(writeXlsx([{ name: "Ouvrages", rows: edited }])), async () => {
@@ -49,7 +52,7 @@ test("Référentiel : un prix changé dans Excel s’applique, puis revient à l
     });
     // Le nouveau prix est dans la fiche, dans l'export suivant et dans la liste servie au public.
     expect(Number(line((await exported(page)).rows)[AMOUNT])).toBe(next);
-    expect(await servedPrice(page)).toBe(next * 1000);
+    await expectServed(page, next * 1000);
     const label = String(line(original.rows)[LABEL]);
     await page.getByLabel("Rechercher un ouvrage ou un synonyme").fill(label);
     await page.getByRole("grid", { name: "Ouvrages" }).getByRole("row", { name: `Ouvrir ${label}`, exact: true }).click();
@@ -64,5 +67,5 @@ test("Référentiel : un prix changé dans Excel s’applique, puis revient à l
     if (Number(line((await exported(page)).rows)[AMOUNT]) !== before) await importOnePrice(page, "recette-prix-origine.xlsx", original.bytes);
   }
   expect((await exported(page)).rows).toEqual(original.rows);
-  expect(await servedPrice(page)).toBe(before * 1000);
+  await expectServed(page, before * 1000);
 });
