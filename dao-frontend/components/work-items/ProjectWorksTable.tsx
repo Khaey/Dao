@@ -182,6 +182,8 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
   const current = rows.find(r => r.id === open) ?? null;
   const pickerLot = picker ? lotById.get(picker) : undefined;
 
+  // Dans l'onglet Travaux, les lots restent lisibles : le bloc réservé se masque au lieu d'afficher un refus.
+  if (state === 'forbidden' && embedded) return null;
   if (state === 'forbidden') return <p role="alert" className="rounded-panel border border-black/10 bg-white p-5 text-sm text-ink/80">Les ouvrages et quantités sont réservés au Client propriétaire, au gestionnaire affecté et à l’administration.</p>;
   return <div className="space-y-5" data-testid="works-table">
     {embedded && view !== 'metres' && <div className={summaryGrid} data-testid="works-tiles">

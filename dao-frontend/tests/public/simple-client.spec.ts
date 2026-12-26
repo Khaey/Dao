@@ -231,3 +231,16 @@ test('preuves : la photo du chantier s’affiche, jamais demandée comme pièce 
   await expect(page.getByTestId('proof-card').getByRole('img', { name: 'carrelage.jpg' })).toBeVisible();
   expect(asked).not.toContain('/api/documents/download');
 });
+
+test('compte D.A.O. : ni refus inutile sur les préférences, ni retour vers l’annuaire réservé aux Clients', async ({ page }) => {
+  await signIn(page, { lots: false, dates: false });
+  await page.route('**/rest/v1/user_roles**', route => route.fulfill({ json: [{ role: 'dao_admin' }] }));
+  await page.route('**/api/notifications**', route => route.fulfill({ status: 403, json: { error: 'refusé' } }));
+  await page.route('**/api/professionals**', route => route.fulfill({ status: 404, json: { error: 'Fiche indisponible' } }));
+  await page.goto('/app/notifications/preferences');
+  await expect(page.getByText('Ces rappels existent seulement dans les espaces Client et Artisan.')).toBeVisible();
+  await expect(page.getByText('Impossible de charger les préférences')).toHaveCount(0);
+  await expect(page.getByRole('switch')).toHaveCount(0);
+  await page.goto(`/app/professionals/${id}`);
+  await expect(page.getByRole('link', { name: 'Retour aux professionnels' }).first()).toHaveAttribute('href', '/app/dao/professionals');
+});
