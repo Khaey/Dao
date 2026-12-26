@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './support/fixtures';
 import { login } from './support/flow';
 
-// #547 — une seule entrée « Référentiel » (Admin), six onglets, données réelles du catalogue
+// #547 — une seule entrée « Référentiel » (Admin), sept onglets, données réelles du catalogue
 // publié (#541), ancien onglet de Paramètres redirigé, refus des autres rôles.
 // Lecture seule : la publication d'une version est couverte par les tests SQL (tests/btp-admin-cases.mjs)
 // pour ne pas modifier le catalogue partagé par les autres scénarios.
@@ -13,7 +13,7 @@ async function navLinks(page: Page, name: string) {
   return page.getByRole('link', { name, exact: true }).filter({ visible: true });
 }
 
-test('Référentiel Admin : entrée unique, six onglets et catalogue réel', async ({ page, e2eAdmin }) => {
+test('Référentiel Admin : entrée unique, sept onglets et catalogue réel', async ({ page, e2eAdmin }) => {
   expect(e2eAdmin).toBeTruthy();
   await login(page, e2eAdmin!);
   const links = await navLinks(page, 'Référentiel');
@@ -22,7 +22,7 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await expect(page).toHaveURL(/\/app\/dao\/referential/);
   await expect(page.getByRole('heading', { name: 'Référentiel BTP', exact: true })).toBeVisible();
   const tabs = page.getByRole('tab');
-  await expect(tabs).toHaveText(['Métiers', 'Lots & sous-lots', 'Ouvrages', 'Unités & métrés', 'Règles & dépendances', 'Versions']);
+  await expect(tabs).toHaveText(['Métiers', 'Lots & sous-lots', 'Ouvrages', 'Prix', 'Unités & métrés', 'Règles & dépendances', 'Versions']);
   await expect(page.locator('strong').filter({ hasText: /^TN-\d{4}\.\d+$/ }).first()).toBeVisible();
   await expect(page.getByLabel('Rechercher un métier')).toBeVisible();
 
@@ -39,6 +39,14 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await expect(fiche).toBeVisible();
   await expect(page.getByText(/aucune quantité ni prix/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enregistrer dans le brouillon' })).toHaveCount(0);
+
+  // #836 — liste unique des prix estimés : lecture seule ici, l'écriture est couverte par les tests SQL.
+  await page.getByRole('tab', { name: 'Prix', exact: true }).click();
+  await expect(page.getByRole('grid', { name: 'Prix estimés' }).getByText('Carrelage et faïence')).toBeVisible();
+  await page.getByRole('button', { name: 'Modifier le prix : Carrelage et faïence' }).click();
+  await page.getByLabel('Prix moyen (TND)').fill('90');
+  await expect(page.getByText('Effet sur le simulateur (prix TTC)')).toBeVisible();
+  await page.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   await page.getByRole('tab', { name: 'Unités & métrés' }).click();
   await expect(page.getByRole('grid', { name: 'Unités' }).getByText(/Mètre carré/).first()).toBeVisible();

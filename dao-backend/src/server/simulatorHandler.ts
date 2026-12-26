@@ -59,7 +59,9 @@ export function createSimulatorClaimHandler(claim: (actorId: string, input: { an
   };
 }
 
-const ADMIN_ACTIONS = ['list', 'register_source', 'record', 'verify', 'reject', 'retire'];
+/** Liste unique des prix estimés (référentiel) : même garde, RPC dédiée. */
+const PRICE_ACTIONS = ['price_list', 'price_set'];
+const ADMIN_ACTIONS = [...PRICE_ACTIONS, 'list', 'register_source', 'record', 'verify', 'reject', 'retire'];
 /** Administration du barème : Admin D.A.O. uniquement, revérifié par la RPC. */
 export function createSimulatorAdminHandler(db: { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: any; error: any }> },
   resolveActor: (authorization: string | null) => Promise<{ id: string } | null>) {
@@ -74,7 +76,7 @@ export function createSimulatorAdminHandler(db: { rpc(name: string, args: Record
           || (parsed.input != null && (typeof parsed.input !== 'object' || Array.isArray(parsed.input)))) return fail(400, 'BAD_REQUEST', 'Action inconnue.');
         action = parsed.action; input = (parsed.input as Record<string, unknown>) ?? {};
       } else if (request.method !== 'GET') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.');
-      const { data, error } = await db.rpc('btp_sim_admin_v1', { p_action: action, p_input: input });
+      const { data, error } = await db.rpc(PRICE_ACTIONS.includes(action) ? 'btp_dao_price_admin_v1' : 'btp_sim_admin_v1', { p_action: action, p_input: input });
       if (error) throw error;
       return json({ data });
     } catch (error) { return failure(error); }

@@ -5,6 +5,8 @@ Aucune source publique tunisienne ne donne de prix par ouvrage. Méthode retenue
 2. mesurer l'écart sur les ouvrages dont D.A.O. estime déjà le prix tunisien (PU de btp_indicative_estimates) ;
 3. appliquer cet écart aux autres ouvrages.
 Ce sont des ESTIMATIONS HT, fournies et posées, ni relevées sur le marché tunisien ni vérifiées.
+HISTORIQUE : méthode des prix de départ du 26/12/2026. Depuis, les prix se changent dans Admin › Référentiel › Prix
+(liste unique en base) et les quantités du simulateur dans dao-backend/src/simulator/dao-estimates.ts.
 Usage : python3 scripts/btp_work_estimates.py [--sql]
 """
 import sys

@@ -7,6 +7,7 @@ import { cn } from '../../lib/utils';
 import { Badge, Button as BaseButton, Card, DataTable, Input, type DataColumn } from '../ui';
 import { lotIcon } from '../ui/lot-icon';
 import { StaffHeader } from '../backoffice/PageChrome';
+import PriceListTab from './PriceListTab';
 import TradesPanel from './TradesPanel';
 import {
   abandonDraft, actionLabels, createDraft, dimensionLabels, fetchAdminCatalog, formulaText, kindLabels, normalize, projectTypeLabels, publishDraft, relationLabels, relevanceLabels,
@@ -14,9 +15,9 @@ import {
   type AdminCatalog, type BtpDependency, type BtpLot, type BtpRule, type BtpSubLot, type BtpVersion, type BtpWork, type ItemKind, type ProjectType, type Relevance, type Validation,
 } from '../../lib/referential';
 
-// Une seule page « Référentiel » (#547) : six onglets internes, consultation de n'importe quelle
+// Une seule page « Référentiel » (#547) : sept onglets internes, consultation de n'importe quelle
 // version, modifications uniquement dans un brouillon, publication atomique côté base.
-export const REFERENTIAL_TABS = [['metiers', 'Métiers'], ['lots', 'Lots & sous-lots'], ['ouvrages', 'Ouvrages'], ['unites', 'Unités & métrés'], ['regles', 'Règles & dépendances'], ['versions', 'Versions']] as const;
+export const REFERENTIAL_TABS = [['metiers', 'Métiers'], ['lots', 'Lots & sous-lots'], ['ouvrages', 'Ouvrages'], ['prix', 'Prix'], ['unites', 'Unités & métrés'], ['regles', 'Règles & dépendances'], ['versions', 'Versions']] as const;
 export type ReferentialTab = (typeof REFERENTIAL_TABS)[number][0];
 const isTab = (value: string | null): value is ReferentialTab => REFERENTIAL_TABS.some(([id]) => id === value);
 const PROJECT_TYPES = Object.keys(projectTypeLabels) as ProjectType[];
@@ -65,15 +66,16 @@ export default function ReferentialAdmin() {
   return <section className="space-y-5" aria-labelledby="staff-page-title">
     <StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel"
       description="Métiers, lots, ouvrages, unités, règles et versions du catalogue utilisé par l’assistant et la création de chantier. Une version publiée ne se modifie jamais : on prépare un brouillon, on le valide puis on le publie." />
-    {viewed && <CatalogTiles version={viewed} />}
-    {catalog && <VersionBar catalog={catalog} viewed={viewed} draft={draftVersion} onView={id => navigate({ version: id, item: null })} onTab={() => navigate({ tab: 'versions', item: null })} />}
+    {viewed && tab !== 'prix' && <CatalogTiles version={viewed} />}
+    {catalog && tab !== 'prix' && <VersionBar catalog={catalog} viewed={viewed} draft={draftVersion} onView={id => navigate({ version: id, item: null })} onTab={() => navigate({ tab: 'versions', item: null })} />}
     <nav ref={tabBar} aria-label="Rubriques du référentiel" role="tablist" className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {REFERENTIAL_TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => navigate({ tab: id, item: null })}
         className={cn('inline-flex min-h-10 shrink-0 items-center rounded-chip border px-3.5 text-sm font-semibold transition', tab === id ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{label}</button>)}
     </nav>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     <p role="status" aria-live="polite" className={status ? 'rounded-field bg-teal/10 p-3 text-sm text-teal' : 'sr-only'}>{status}</p>
-    {!ctx ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-tile bg-black/5" />)}</div>
+    {/* Les prix estimés ne dépendent pas d'une version du catalogue : ni brouillon, ni publication. */}
+    {tab === 'prix' ? <div role="tabpanel" aria-label="Prix"><PriceListTab /></div> : !ctx ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-tile bg-black/5" />)}</div>
       : !viewed ? <Card className="text-sm text-black/60">Aucune version publiée pour ce pays.</Card> : <div role="tabpanel" aria-label={REFERENTIAL_TABS.find(([id]) => id === tab)?.[1]}>
         {tab === 'metiers' && <TradesTab ctx={ctx} onStatus={async m => { setStatus(m); await load(); }} onError={setError} />}
         {tab === 'lots' && <LotsTab ctx={ctx} />}

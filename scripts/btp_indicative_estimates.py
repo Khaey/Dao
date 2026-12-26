@@ -1,8 +1,9 @@
 """Estimations indicatives D.A.O. du simulateur (#836) : calcul reproductible, en dinars.
 
 Prix unitaires moyens HT fournis et posés x quantités moyennes par m² couvert, puis TVA et fourchette.
-Hypothèses D.A.O., ni relevé de marché ni devis. Quand un professionnel corrige un prix unitaire, le modifier
-dans PU, relancer ce script et reporter les valeurs dans une nouvelle migration.
+Hypothèses D.A.O., ni relevé de marché ni devis.
+HISTORIQUE : méthode des prix de départ du 26/12/2026. Depuis, les prix se changent dans Admin › Référentiel › Prix
+(liste unique en base) et les quantités du simulateur dans dao-backend/src/simulator/dao-estimates.ts.
 Usage : python3 scripts/btp_indicative_estimates.py
 """
 VAT = 1.19

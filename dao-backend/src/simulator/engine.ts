@@ -1,9 +1,9 @@
 import {
-  DEMO_SOURCE_CODE, SIMULATOR_ENGINE, SIZE_LIMITS, TIERS,
+  DEMO_SOURCE_CODE, OWN_GUIDE, SIMULATOR_ENGINE, SIZE_LIMITS, TIERS,
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SizeKey, type Tier, type Wish,
 } from './contract.js';
-import { HOUSE_MODEL_FACTOR, WISH_ESTIMATES, buildingFactor, houseShare, includesWork, roomEstimate, unitPrice, wholeShare } from './dao-estimates.js';
+import { HOUSE_MODEL_FACTOR, applyPrices, buildingFactor, houseShare, includesWork, pricesOf, roomEstimate, unitPrice, wholeShare, wishEstimate } from './dao-estimates.js';
 import { publishedNatureCovered } from '../btp-reference/nature-evidence.js';
 
 export class SimulatorInputError extends Error {}
@@ -166,8 +166,6 @@ const applies = (rate: SimRate, lots: Set<string>, works: Set<string>) =>
   (!rate.lotCodes.length || rate.lotCodes.some(code => lots.has(code))) && (!rate.workCodes.length || rate.workCodes.some(code => works.has(code)));
 const mul = (value: number, factor: number) => Math.round(value * factor);
 
-/** Repères maison et rénovation calculés par D.A.O. ; avec DEMO_SOURCE_CODE (bâtiment), seuls montants que dao-estimates.ts peut préciser. */
-const OWN_GUIDE = 'estimation-dao';
 const HOUSE_STUDIES = ['btp_work_architectural_plans', 'btp_work_soil_study'];
 const DEMO_NOTE = 'Montants calculés par D.A.O., toutes taxes comprises, pas encore relus par un professionnel.';
 const NOTE = 'Estimation indicative, non contractuelle : seuls les devis des professionnels engagent un prix.';
@@ -341,20 +339,22 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
   if (!rates.length) return original;
   const house = a.kind === 'construction';
   const allRooms = a.rooms?.includes('whole') ? a.rooms.filter(r => r === 'whole' || r === 'facade') : a.rooms ?? [];
-  const own = (catalog.guides ?? []).some(g => g.source.kind === 'dao_rule' && g.source.code === OWN_GUIDE && g.projectKind === a.kind);
+  const prices = pricesOf(catalog);
+  // Sans liste de prix, un repère D.A.O. reste un simple repère : aucun poste n'est calculé.
+  const own = !!prices && (catalog.guides ?? []).some(g => g.source.kind === 'dao_rule' && g.source.code === OWN_GUIDE && g.projectKind === a.kind);
   const ownRate = (rate: SimRate) => own && rate.sourceCode === OWN_GUIDE;
   const details = new Map<string, string>();
   const removed = new Set(a.removed ?? []);
   if (own) for (const rate of rates) if (ownRate(rate) && rate.basis === 'm2') {
-    const factor = rate.scope === 'house' && house ? (a.model ? HOUSE_MODEL_FACTOR[a.model] : 1) * houseShare(rate.variant as Tier, removed)
-      : !house && rate.scope === a.dwelling && rate.variant === a.condition ? wholeShare(a.dwelling, a.condition, removed) : 1;
+    const factor = rate.scope === 'house' && house ? (a.model ? HOUSE_MODEL_FACTOR[a.model] : 1) * houseShare(prices, rate.variant as Tier, removed)
+      : !house && rate.scope === a.dwelling && rate.variant === a.condition ? wholeShare(prices, a.dwelling, a.condition, removed) : 1;
     rate.min = unitPrice(rate.min, factor); rate.max = unitPrice(rate.max, factor);
   }
   // Une pièce dont tous les travaux sont décochés n'est plus chiffrée.
-  const emptied = (room: Room) => own && !!a.condition && (room === 'whole' ? !!a.dwelling && !wholeShare(a.dwelling, a.condition, removed) : !roomEstimate(room, a.condition, a.sizes?.[room], removed)!.max);
+  const emptied = (room: Room) => own && !!a.condition && (room === 'whole' ? !!a.dwelling && !wholeShare(prices, a.dwelling, a.condition, removed) : !roomEstimate(prices, room, a.condition, a.sizes?.[room], removed)!.max);
   const rooms = allRooms.filter(room => !emptied(room));
   if (own && !house) for (const room of rooms) {
-    const e = roomEstimate(room, a.condition, a.sizes?.[room], removed);
+    const e = roomEstimate(prices, room, a.condition, a.sizes?.[room], removed);
     const template = rates.find(ownRate);
     if (!e || !template || rates.some(r => r.scope === room && !ownRate(r))) continue;
     const code = `estimate.renovation.${room}`;
@@ -380,7 +380,7 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
       if (a.removed?.includes(work) || !(a.wishes?.includes(wish) || a.added?.includes(work))) continue;
       const extra = (code: string, label: string, basis: string, min: number, max: number, source: string) =>
         cost.lines.push({ code, label, lotCodes: [], min, max, basis, sources: [source], tierDependent: false });
-      if (wish !== 'pool') { const e = WISH_ESTIMATES[wish]; extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE); continue; }
+      if (wish !== 'pool') { const e = wishEstimate(prices, wish); extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE); continue; }
       const rate = catalog.rates.find(r => r.measure === 'cost' && r.projectKind === 'other' && r.scope === 'pool' && r.variant === 'concrete');
       const area = a.sizes?.pool;
       if (rate && area) extra('estimate.construction.pool', 'Piscine en béton', `bassin de ${area} m²`, rate.min * area, rate.max * area, rate.sourceCode);
@@ -561,7 +561,8 @@ function summary(a: Answers): string[] {
 }
 
 /** Calcule le rapport complet ; pur, déterministe et sans prix inventé. */
-export function simulate(catalog: SimCatalog, answers: Answers): Report {
+export function simulate(served: SimCatalog, answers: Answers): Report {
+  const catalog = applyPrices(served);
   const lots = selection(catalog, answers);
   const cost = planningCost(catalog, answers, lots, costs(catalog, answers, lots));
   const usedSources = new Set([...cost.lines.flatMap(l => l.sources)]);

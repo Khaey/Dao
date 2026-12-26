@@ -135,8 +135,7 @@ chantier et imprévus 7 %, TVA 19 %, fourchette de ±15 % en général) et port�
   ou « tout refaire » et surface pour chaque pièce, modèle et options d'une maison neuve, bâtiment de 7 niveaux et plus,
   usage mixte. Il ne modifie jamais un prix sourcé et vérifié. Décocher un travail retire son poste du prix ;
   un travail ajouté et non chiffré est annoncé « à préciser sur devis ».
-  Module relu le 25/12/2026 par le coordinateur (copilote de PILOT 14). Provisoire : ses montants passeront en base avec les
-  prix corrigés par l'architecte.
+  Le module ne contient que des quantités : les prix viennent de la liste unique ci-dessous.
 - **Hors registre** : aucune de ces valeurs n'entre dans `btp_price_*`.
 
 ### Prix estimés par ouvrage (demande d'Ahmed, 26/12/2026)
@@ -150,14 +149,18 @@ restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : 
 raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
 circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
-- **Lecture** : `dao_private.btp_dao_work_estimates_v1()` (constante versionnée par migration, sans table ni écriture).
-  `btp_estimate_compute` ne la lit que si la demande contient `includeDaoEstimates: true` (coché par défaut à l'écran,
-  absent par défaut dans l'API), en mode `reference`, et seulement sans tarif vérifié ni hypothèse privée applicable.
+- **Liste unique** : Admin › Référentiel › Prix (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
+  mesure `work_price` ; écriture par `btp_dao_price_admin_v1` seul (Admin, révision attendue, auteur, motif facultatif, anciens
+  prix conservés), effet immédiat, sans nouvelle version du catalogue. Aucun montant dans le code.
+- **Lecteurs** : `btp_estimate_compute` (fourchette) et `btp_sim_catalog_v1` (`workPrices`, prix moyen), par
+  `dao_private.btp_dao_price_list_v1()`. L'estimation ne la lit que si la demande contient `includeDaoEstimates: true` (coché par
+  défaut à l'écran, absent par défaut dans l'API), en mode `reference`, sans tarif vérifié ni hypothèse privée applicable.
+- **Simulateur** : prix moyen x quantités de `dao-estimates.ts`. Un prix sourcé et vérifié dans le barème reste prioritaire. Les montants
+  de repères encore présents dans le barème sont ignorés. Contrôle du 26/12/2026 : 25 472 simulations identiques avant et après.
 - **Honnêteté** : candidat `dao_estimate` sans source, avertissements `dao_estimate_price` et `dao_estimates_used`, et
   `totals.daoEstimatedLines` repris par l'historique, la référence retenue et le budget. Un tarif vérifié écarté garde son motif. La revérification TypeScript refuse un prix estimé qui ne serait pas signalé. Il n'entre jamais dans `btp_price_*`.
-- **Version** : une version fusionnée n'est jamais modifiée ; de nouveaux montants demandent une `_v2`.
 - **Fin de vie** : un prix de l'architecte saisi et vérifié dans le registre remplace l'estimation, ouvrage par ouvrage.
 
 **Suite** : l'architecte corrige une liste de 32 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections
-mettent à jour le script et une nouvelle migration, ainsi que `dao-estimates.ts`. Pour le registre par ouvrage, chaque relevé devient une source
+se saisissent dans Admin › Référentiel › Prix. Pour le registre par ouvrage, chaque relevé devient une source
 `real` (`human_entry`) datée et localisée, vérifiée par **deux Admins différents** ; cette saisie n'existe que par l'API.

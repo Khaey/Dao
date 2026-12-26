@@ -146,14 +146,15 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
   });
 
   await test('btp estimate: D.A.O. estimates are opt-in, always flagged and never replace a verified or private price', async () => {
-    const catalog = (await db.query('select * from dao_private.btp_dao_work_estimates_v1()')).rows;
+    const catalog = (await db.query('select * from dao_private.btp_dao_price_list_v1()')).rows;
     const works = (await db.query("select w.code,w.unit_code from public.btp_works w join public.btp_catalog_versions v on v.id=w.catalog_version_id and v.status='published'")).rows;
     eq(new Set(catalog.map(e => e.work_code)).size, catalog.length);
     eq(catalog.every(e => Number(e.amount_min_minor) > 0 && Number(e.amount_max_minor) > Number(e.amount_min_minor)), true);
     // Une unité différente du référentiel rendrait le prix muet : tout ouvrage publié du même code doit concorder.
     eq(catalog.filter(e => works.some(w => w.code === e.work_code && w.unit_code !== e.unit_code)).length, 0);
+    eq(catalog.length, 28); eq(catalog.filter(e => e.work_code.startsWith('btp_work_')).length, 24);
     const painting836 = catalog.find(e => e.work_code === 'btp_work_painting');
-    await as('clientA', () => rejects(() => db.query('select * from dao_private.btp_dao_work_estimates_v1()'), '42501'));
+    await as('clientA', () => rejects(() => db.query('select * from dao_private.btp_dao_price_list_v1()'), '42501'));
     await as('clientA', async () => {
       const lines = [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }, { workId: masonry.id, quantity: { value: '2' }, source: { kind: 'declared', reference: 'Plan' } }];
       eq((await estimate('preview', { projectId: P, lines })).result.coverage.status, 'unavailable');
@@ -200,6 +201,41 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
         eq(r.lines[0].candidates[0].priceKind, 'observed'); eq(r.totals.htMinMinor, 13000); eq(r.warnings.includes('dao_estimates_used'), false);
       });
     } finally { await db.exec('rollback'); }
+  });
+
+  await test('btp price list: one Admin change moves both the estimate and the simulator, with author and history', async () => {
+    const list = (action, input = {}) => one('select public.btp_dao_price_admin_v1($1,$2::jsonb)', [action, JSON.stringify(input)]);
+    const served = async () => (await one('select public.btp_sim_catalog_v1()')).workPrices.find(p => p.code === 'btp_work_painting').amount;
+    const change = { code: 'btp_work_painting', expectedRevision: 1, amount: 21000, min: 17000, max: 28000, reason: 'Prix relevé par l’architecte' };
+    for (const who of ['clientA', 'proA', 'reviewer551']) { await as(who, () => rejects(() => list('price_list'), '42501')); await as(who, () => rejects(() => list('price_set', change), '42501')); }
+    await db.exec('begin');
+    try {
+      const line = { projectId: P, includeDaoEstimates: true, lines: [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }] };
+      eq(await served(), 14000);
+      await as('clientA', async () => eq((await estimate('preview', line)).result.totals.htMinMinor, 110000));
+      const row = (await as('admin', () => list('price_set', change))).prices.find(p => p.code === 'btp_work_painting');
+      eq(row.revision, 2); eq(row.amount, 21000); eq(row.conditions, 'Support sain, deux couches');
+      eq(row.history.map(h => h.amount).join(), '21000,14000'); eq(row.history[0].reason, change.reason); eq(typeof row.history[0].actor, 'string'); eq(row.history[1].actor, null);
+      eq(await served(), 21000);
+      await as('clientA', async () => {
+        const r = (await estimate('preview', line)).result;
+        eq(r.totals.htMinMinor, 170000); eq(r.totals.htMaxMinor, 280000); eq(r.lines[0].candidates[0].revision, 2); eq(verifyEstimateResult(r).ok, true);
+      });
+    } finally { await db.exec('rollback'); }
+    const bad = [[{ expectedRevision: 9 }, '40001'], [{ code: 'btp_work_inconnu' }, 'P0002'], [{ min: 0 }, '22023'], [{ amount: 14000.5 }, '22023'], [{ amount: 90000 }, '22023'], [{ min: null }, '22023'],
+      [{ extra: 1 }, '22023'], [{ amount: 14000, min: 11000, max: 19000 }, '22023'], [{ expectedRevision: null }, '40001']];
+    for (const [patch, code] of bad) await as('admin', () => rejects(() => list('price_set', { ...change, ...patch }), code));
+    await as('admin', () => rejects(() => list('drop'), '22023'));
+    // L'écran du barème ne peut ni voir, ni contourner la liste.
+    const sim = (action, input = {}) => one('select public.btp_sim_admin_v1($1,$2::jsonb)', [action, JSON.stringify(input)]);
+    const id = await one("select id from public.btp_sim_rates where code='btp_work_painting'");
+    await as('admin', async () => {
+      const all = await sim('list');
+      eq(all.rates.some(r => r.measure === 'work_price'), false);
+      for (const action of ['record', 'verify', 'reject', 'retire']) await rejects(() => sim(action, { rateId: id, expectedRevision: 1, note: 'essai' }), '22023');
+      const demo = all.rates.find(r => r.code === 'cost.building.office.confort.factice');
+      await rejects(() => sim('record', { rateId: demo.id, expectedRevision: demo.revision, min: 1, max: 2, sourceId: all.sources.find(s => s.code === 'valeur-factice-dao').id, sourceLocator: 'à la main' }), '22023');
+    });
   });
 
   let est;

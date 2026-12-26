@@ -4,7 +4,13 @@ import { simulate, validateAnswers, SimulatorInputError, selectedWorkIds } from 
 import { renderSimulationPdf, range } from '../src/simulator/pdf.js';
 import { SimulatorService, claimSimulation, validateContact, reportEmail } from '../src/simulator/service.js';
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from '../src/server/simulatorHandler.js';
-import type { SimCatalog, SimRate } from '../src/simulator/contract.js';
+import { readFileSync } from 'node:fs';
+import { SIMULATOR_PRICE_CODES, referenceRanges } from '../src/simulator/dao-estimates.js';
+import type { SimCatalog, SimRate, SimWorkPrice } from '../src/simulator/contract.js';
+
+// Liste de prix du référentiel, telle que la migration la crée : (position, code, unité, libellé, prix moyen…).
+const workPrices: SimWorkPrice[] = [...readFileSync(new URL('../../supabase/migrations/20261231050000_btp_dao_price_list_v1.sql', import.meta.url), 'utf8')
+  .matchAll(/^ {2}\(\d+,'([a-z0-9_]+)','([a-z0-9]+)','[^']+',(\d+)/gm)].map(m => ({ code: m[1], unitCode: m[2], amount: Number(m[3]) }));
 
 // Référentiel au format de la façade publique ; les prix ci-dessous sont des valeurs
 // de TEST (source « test-fixture »), jamais des prix de marché.
@@ -391,9 +397,9 @@ test('national guides: Tunis 280 m², renovation, missing dimensions and priorit
   assert.equal(simulate({...catalog,guides}, a).cost.guide,undefined);
   // #836 : une estimation D.A.O. sans lien est chiffrée et présentée comme telle, jamais comme un guide cité.
   const own = { ...source, code:'estimation-dao', publisher:'D.A.O.', uri:null, kind:'dao_rule' };
-  const estimated = simulate({ ...sample, guides: guides.map(g => ({ ...g, source: own })) }, a);
-  // Deux logements : 1 200 × 1,05 = 1 260 TND/m², plus le jardin demandé au forfait.
-  assert.equal(estimated.cost.totalMin, 280 * 1260000 + 4500000);
+  const estimated = simulate({ ...sample, workPrices, guides: guides.map(g => ({ ...g, source: own })) }, a);
+  // Deux logements : 1 300 (liste de prix) × 1,05 = 1 365 TND/m², plus le jardin demandé au forfait.
+  assert.equal(estimated.cost.totalMin, 280 * 1365000 + 4500000);
   assert.match(estimated.cost.notes[0], /calculés par D\.A\.O\..*pas encore relus par un professionnel/);
   assert.doesNotMatch(report.cost.notes[0], /calculés par D\.A\.O\./);
   assert.equal(simulate({ ...sample, guides: guides.map(g => ({ ...g, source: { ...own, kind:'market_survey' } })) }, a).cost.status,'unavailable');
@@ -413,7 +419,7 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
     G('renovation', 'kitchen', 'all', 'unit', 8000000, 13250000), G('renovation', 'bathroom', 'all', 'unit', 7250000, 12000000), G('renovation', 'facade', 'all', 'm2', 45000, 65000),
   ];
   const demo = (scope: string, variant: string, min: number, max: number, projectKind = 'building') => R({ code: `${scope}.${variant}`, projectKind: projectKind as any, scope, variant, min, max, sourceCode: 'valeur-factice-dao' });
-  const own = { ...catalog, sources: [], guides, rates: [demo('pool', 'concrete', 1525000, 2050000, 'other'), demo('housing', 'confort', 1200000, 1625000), demo('mixed', 'confort', 1200000, 1625000)] };
+  const own = { ...catalog, workPrices, sources: [], guides, rates: [demo('pool', 'concrete', 1525000, 2050000, 'other'), demo('housing', 'confort', 1200000, 1625000), demo('mixed', 'confort', 1200000, 1625000)] };
   const cost = (answers: object) => simulate(own, validateAnswers(answers)).cost;
   const sizes: Record<string, [number, number]> = { kitchen: [8, 16], bathroom: [4, 9], living: [20, 45], bedrooms: [12, 40], facade: [80, 250] };
   for (const [room, [small, large]] of Object.entries(sizes)) {
@@ -459,4 +465,46 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   assert.equal(building('housing', 4), 960000000);
   assert.ok(building('housing', 8) > building('housing', 6));
   assert.ok(building('mixed', 4) > building('housing', 4));
+});
+
+// Repères en ligne avant la liste de prix unique (26/12/2026), en dinars : prix de départ inchangés, montants inchangés.
+const BEFORE: Record<string, [number, number]> = {
+  'building.basement.full': [1100, 1475], 'building.basement.park': [875, 1200], 'building.commercial.confort': [1000, 1350], 'building.commercial.premium': [1325, 1775], 'building.commercial.standard':
+  [825, 1125], 'building.housing.confort': [1200, 1625], 'building.housing.premium': [1600, 2175], 'building.housing.standard': [975, 1325], 'building.mixed.confort': [1200, 1625],
+  'building.mixed.premium': [1600, 2175], 'building.mixed.standard': [975, 1325], 'building.office.confort': [1375, 1850], 'building.office.premium': [1875, 2525], 'building.office.standard': [1100,
+  1500], 'construction.house.confort': [1300, 1750], 'construction.house.premium': [1875, 2525], 'construction.house.standard': [1075, 1450], 'other.extension.confort': [1300, 1750],
+  'other.extension.premium': [1725, 2325], 'other.extension.standard': [1075, 1450], 'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100],
+  'other.fence_stone.low': [230, 310], 'other.fence_stone.medium': [375, 505], 'other.fence_stone.tall': [465, 630], 'other.fence_wall.low': [155, 210], 'other.fence_wall.medium': [255, 340],
+  'other.fence_wall.tall': [315, 425], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
+  'renovation.apartment.full': [975, 1300], 'renovation.apartment.refresh': [340, 460], 'renovation.bathroom.all': [7250, 12000], 'renovation.facade.all': [45, 65], 'renovation.house.full': [1175,
+  1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [8000, 13250],
+};
+test('price list: starting prices give exactly the amounts already online; one change moves only what uses it', () => {
+  const prices = Object.fromEntries(workPrices.map(p => [p.code, p.amount]));
+  assert.equal(workPrices.length, 28);
+  assert.deepEqual(Object.fromEntries(Object.entries(referenceRanges(prices)).map(([k, v]) => [k, v.map(x => x / 1000)]).sort()), Object.fromEntries(Object.entries(BEFORE).sort()));
+  const dearer = referenceRanges({ ...prices, btp_work_tiling: prices.btp_work_tiling * 1.4 });
+  for (const key of ['construction.house.confort', 'renovation.apartment.full', 'renovation.bathroom.all', 'building.housing.confort', 'other.extension.confort']) assert.ok(dearer[key][1] > BEFORE[key][1] * 1000, key);
+  for (const key of ['other.fence_wall.medium', 'other.hangar.metal', 'renovation.facade.all', 'building.basement.park']) assert.deepEqual(dearer[key], BEFORE[key].map(x => x * 1000), key);
+
+  // La liste des prix utiles au simulateur est complète, et chaque code existe dans la liste du référentiel.
+  assert.ok([...SIMULATOR_PRICE_CODES].every(code => prices[code] > 0));
+  referenceRanges(Object.fromEntries([...SIMULATOR_PRICE_CODES].map(code => [code, prices[code]])));
+
+  // Les montants servis avec le barème sont ignorés dès que la liste existe ; une valeur sourcée et vérifiée est gardée.
+  const own = { code: 'estimation-dao', title: 'Estimation', publisher: 'D.A.O.', uri: null, kind: 'dao_rule', publishedOn: null, accessedOn: '2026-12-26' };
+  const guides = [{ ...R({ variant: 'confort', min: 1, max: 2 }), source: own }];
+  const demo = R({ projectKind: 'building', scope: 'office', variant: 'confort', min: 1, max: 2, sourceCode: 'valeur-factice-dao' });
+  const sourced = R({ projectKind: 'building', scope: 'housing', variant: 'confort', min: 900_000, max: 950_000 });
+  const list = { ...catalog, sources: [], guides, rates: [demo, sourced], workPrices };
+  const total = (answers: object, c: SimCatalog = list) => simulate(c, validateAnswers(answers)).cost.totalMin;
+  const villa = { kind: 'construction', model: 'r1', sizes: { surface: 100 } };
+  assert.equal(total(villa), 130_000_000);
+  assert.equal(total({ kind: 'building', use: 'office', levels: 3, base: 'none', sizes: { total: 100 } }), 137_500_000);
+  assert.equal(total({ kind: 'building', use: 'housing', levels: 3, base: 'none', sizes: { total: 100 } }), 90_000_000);
+  const raised = { ...list, workPrices: workPrices.map(p => p.code === 'btp_work_structure' ? { ...p, amount: p.amount * 1.2 } : p) };
+  assert.ok(total(villa, raised) > total(villa));
+  // Un prix minuscule ne fait jamais disparaître le prix d'un parcours.
+  const tiny = referenceRanges(Object.fromEntries(workPrices.map(p => [p.code, 1])));
+  assert.ok(Object.values(tiny).every(([min, max]) => min > 0 && max >= min));
 });
