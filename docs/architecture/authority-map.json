@@ -47,7 +47,7 @@
         "btp_estimate_compute",
         "qualified public projection"
       ],
-      "separation": "work_unit, project_benchmark, allowance, breakdown_share are types, not separate ledgers; historical btp_sim_rates remains legacy. #836 (PR 958): dao_private.btp_dao_work_estimates_v1() is a constant, versioned fallback outside the register, read only by btp_estimate_compute on request, always flagged dao_estimate; a verified tariff or private assumption wins. Reader enforced by schema-contract.sql; new amounts require _v2."
+      "separation": "work_unit, project_benchmark, allowance, breakdown_share are types, not separate ledgers; historical btp_sim_rates remains legacy. #836: D.A.O. estimated work prices (HT, never verified tariffs) are one admin-editable list stored in btp_sim_rates/btp_sim_rate_revisions (measure work_price), written only by btp_dao_price_admin_v1 with append-only history and author. Read through dao_private.btp_dao_price_list_v1() by btp_estimate_compute (on request, always flagged dao_estimate; a verified tariff or private assumption wins) and btp_sim_catalog_v1 (workPrices). dao-estimates.ts holds quantities only, no amount. Readers enforced by schema-contract.sql."
     },
     {
       "concept": "takeoff.forecast",

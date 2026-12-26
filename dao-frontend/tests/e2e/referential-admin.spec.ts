@@ -37,8 +37,16 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await page.getByRole('list', { name: 'Ouvrages' }).getByRole('button', { name: /Maçonnerie et cloisons/ }).click();
   const fiche = page.getByRole('heading', { name: 'Maçonnerie et cloisons', exact: true });
   await expect(fiche).toBeVisible();
-  await expect(page.getByText(/aucune quantité ni prix/)).toBeVisible();
+  await expect(page.getByText(/aucune quantité n’est associée/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enregistrer dans le brouillon' })).toHaveCount(0);
+
+  // #836 — prix estimé à côté de l'ouvrage : lecture seule ici, l'écriture est couverte par les tests SQL.
+  const price = page.getByRole('region', { name: 'Prix estimé' });
+  await expect(price.getByText('le m²', { exact: true })).toBeVisible();
+  await price.getByRole('button', { name: 'Modifier le prix' }).click();
+  await price.getByLabel('Prix moyen (TND)').fill('90');
+  await expect(price.getByText('Effet sur le simulateur (prix TTC)')).toBeVisible();
+  await price.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   await page.getByRole('tab', { name: 'Unités & métrés' }).click();
   await expect(page.getByRole('grid', { name: 'Unités' }).getByText(/Mètre carré/).first()).toBeVisible();

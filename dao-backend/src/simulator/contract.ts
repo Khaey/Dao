@@ -5,7 +5,7 @@
  * (référentiel publié + barème VÉRIFIÉ uniquement) et les réponses cliquées.
  * Il n'invente aucun prix ni aucune durée : sans valeur vérifiée, la ligne est
  * « non chiffrée » et la couverture devient partielle ou indisponible.
- * Exception décidée par le propriétaire (#836) : les estimations indicatives D.A.O., complétées par dao-estimates.ts et signalées à l'écran.
+ * Exception décidée par le propriétaire (#836) : les estimations indicatives D.A.O., calculées avec la liste de prix du référentiel (dao-estimates.ts) et signalées à l'écran.
  */
 export const SIMULATOR_ENGINE = { mode: 'rules' as const, version: 'simulator-rules-1' };
 export const SIMULATOR_CONSENT_VERSION = 'simulateur-2026-12-09';
@@ -13,6 +13,8 @@ export const SIMULATOR_CONSENT_VERSION = 'simulateur-2026-12-09';
 export type SimKind = 'construction' | 'renovation' | 'building' | 'other';
 /** Source des valeurs de démonstration : l'Admin les repère et les remplace par une valeur sourcée. */
 export const DEMO_SOURCE_CODE = 'valeur-factice-dao';
+/** Repères maison et rénovation calculés par D.A.O. ; avec DEMO_SOURCE_CODE, seuls montants que la liste de prix détermine. */
+export const OWN_GUIDE = 'estimation-dao';
 export type Tier = 'standard' | 'confort' | 'premium';
 export const TIERS: Tier[] = ['standard', 'confort', 'premium'];
 export type HouseModel = 'single_storey' | 'r1' | 'r1_flat';
@@ -73,8 +75,11 @@ export type SimRate = {
 };
 export type SimSource = { code: string; title: string; publisher: string; kind: string; uri: string | null; publishedOn: string | null; accessedOn: string; note?: string };
 export type SimGuide = Pick<SimRate, 'code' | 'projectKind' | 'scope' | 'variant' | 'basis' | 'label' | 'min' | 'max'> & { source: SimSource };
+/** Liste unique des prix estimés D.A.O. (référentiel) : prix moyen HT en millimes, jamais un tarif vérifié. */
+export type SimWorkPrice = { code: string; unitCode: string; amount: number };
 export type SimCatalog = {
   guides?: SimGuide[];
+  workPrices?: SimWorkPrice[];
   catalogVersion: { code: string; countryCode: string; effectiveFrom: string } | null;
   lots: CatalogLot[]; rates: SimRate[]; sources: SimSource[];
 };
