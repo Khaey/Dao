@@ -1,55 +1,90 @@
 /**
- * Compléments aux estimations indicatives D.A.O. du simulateur (#836).
+ * Estimations indicatives D.A.O. du simulateur (#836) : QUANTITÉS seulement, aucun prix ici.
  *
- * Coûts HT en dinars, hypothèses D.A.O. à ajuster par un professionnel (ni devis, ni relevé de marché).
- * Ils ne s'appliquent qu'aux estimations D.A.O. : repères « estimation-dao » (maison, rénovation) et, pour buildingFactor,
- * valeurs « valeur-factice-dao » (bâtiment). Un prix sourcé et vérifié n'est jamais modifié.
- * Provisoire : ces montants passeront en base avec les prix corrigés par l'architecte, pour ne garder qu'une source.
- * Même méthode que scripts/btp_indicative_estimates.py : coût par poste, petits travaux +10 à 20 %, TVA de 19 %, fourchette.
+ * Les prix viennent de la liste unique du référentiel (`workPrices` de la façade publique, modifiable dans
+ * Admin › Référentiel › Ouvrages), la même que celle de l'estimation d'un chantier. Prix HT x quantités, petits travaux
+ * +10 à 20 %, TVA de 19 %, fourchette. Hypothèses D.A.O. à ajuster par un professionnel : ni devis, ni relevé de marché.
+ * Elles ne s'appliquent qu'aux estimations D.A.O. ; un prix sourcé et vérifié n'est jamais modifié.
  */
-import type { BuildingUse, Condition, Dwelling, HouseModel, Room, Tier, Wish } from './contract.js';
+import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
 
-const VAT = 1.19;
-const range = (cost: number, step: number, margin: number): [number, number] =>
-  [1 - margin, 1 + margin].map(f => Math.round(cost * VAT * f / step) * step * 1000) as [number, number];
+/** Codes de la liste de prix. `MISC` = 100 dinars de petits travaux et fournitures divers. */
+const EARTH = 'btp_work_earthworks', FOUNDATION = 'btp_work_foundations', STRUCTURE = 'btp_work_structure', WALL = 'btp_work_masonry';
+const WATERPROOF = 'btp_work_waterproofing', ROOF = 'btp_work_roof_waterproofing_surface', RENDER = 'btp_work_facade_render', SCREED = 'btp_work_floor_screed_surface';
+const TILES = 'btp_work_tiling', PAINT = 'btp_work_painting', PIPE = 'btp_work_water_network', POINT = 'btp_work_electrical_point_count';
+const FIXTURE = 'btp_work_sanitary_fixture_count', STRIP = 'btp_work_demolition_surface', KITCHEN = 'btp_work_kitchen', POOL = 'btp_work_pool';
+const PLASTER = 'dao_price_inner_plaster', WINDOW = 'dao_price_aluminium_window', DOOR = 'dao_price_inner_door', MISC = 'dao_price_misc';
+/** Ouvrages du référentiel saisis au forfait : cochés ou décochés ici, chiffrés avec les prix dénombrés ci-dessus. */
+const POWER = 'btp_work_electrical_network', BATH = 'btp_work_bathroom_equipment', DEMOLITION = 'btp_work_selective_demolition', JOINERY = 'btp_work_external_joinery';
+
+/** Prix de la liste dont dépend le simulateur (les autres ne servent qu'à l'estimation d'un chantier). */
+export const SIMULATOR_PRICE_CODES = new Set([EARTH, FOUNDATION, STRUCTURE, WALL, WATERPROOF, ROOF, RENDER, SCREED, TILES, PAINT, PIPE, POINT, FIXTURE, STRIP, KITCHEN, POOL,
+  PLASTER, WINDOW, DOOR, MISC, 'btp_work_garage', 'btp_work_terrace', 'btp_work_garden']);
+
+/** Prix moyens HT en millimes, par code de la liste. */
+export type Prices = Record<string, number>;
+export const pricesOf = (catalog: SimCatalog): Prices | null =>
+  catalog.workPrices?.length ? Object.fromEntries(catalog.workPrices.map(p => [p.code, p.amount])) : null;
+/** Quantités par code de prix : nombre au m², ou [part fixe, part au m²]. */
+type Mix = Record<string, number | [fixed: number, perM2: number]>;
+function cost(prices: Prices, mix: Mix, area = 1) {
+  let sum = 0;
+  for (const [code, quantity] of Object.entries(mix)) {
+    if (!(prices[code] > 0)) throw new Error(`Prix absent de la liste : ${code}`);
+    const [fixed, perM2] = typeof quantity === 'number' ? [0, quantity] : quantity;
+    sum += prices[code] / 1000 * (fixed + perM2 * area);
+  }
+  return sum;
+}
+
+const VAT = 1.19, SITE = 1.07, HOUSE_SITE = 1.071; // installation de chantier et imprévus
+const range = (value: number, step: number, margin: number): [number, number] =>
+  [1 - margin, 1 + margin].map(f => Math.max(1, Math.round(value * VAT * f / step)) * step * 1000) as [number, number];
 
 /**
- * Décomposition d'une pièce par ouvrage du référentiel : [part fixe, part au m²]. Un travail décoché retire son poste ;
+ * Décomposition d'une pièce par ouvrage du référentiel. Un travail décoché retire son poste ;
  * `rest` regroupe ce qui n'a pas d'ouvrage propre (réparations, portes, évacuation) et suit la pièce.
  */
-type Posts = Record<string, [fixed: number, perM2: number]>;
-const PAINT = 'btp_work_painting', TILES = 'btp_work_tiling', WATER = 'btp_work_water_network', POWER = 'btp_work_electrical_network';
-const BATH = 'btp_work_bathroom_equipment', DEMOLITION = 'btp_work_selective_demolition', KITCHEN = 'btp_work_kitchen', RENDER = 'btp_work_facade_render';
+type Posts = Record<string, Mix>;
 const ROOMS: Record<Room, Record<Condition, Posts>> = {
   kitchen: { // hors électroménager
-    refresh: { [WATER]: [450, 0], [POWER]: [200, 0], [TILES]: [0, 35], [PAINT]: [0, 30], [KITCHEN]: [0, 70], rest: [300, 0] },
-    full: { [DEMOLITION]: [400, 0], [WATER]: [600, 0], [POWER]: [600, 0], [TILES]: [0, 100], [PAINT]: [0, 30], [KITCHEN]: [2400, 280] },
+    refresh: { [PIPE]: { [PIPE]: [12.8571429, 0] }, [POWER]: { [POINT]: [3.3333333, 0] }, [TILES]: { [TILES]: .4666667 }, [PAINT]: { [PAINT]: 2.1428571 }, [KITCHEN]: { [KITCHEN]: .0071429 }, rest: { [MISC]: [3, 0] } },
+    full: { [DEMOLITION]: { [STRIP]: [22.2222222, 0] }, [PIPE]: { [PIPE]: [17.1428571, 0] }, [POWER]: { [POINT]: [10, 0] }, [TILES]: { [TILES]: 1.3333333 }, [PAINT]: { [PAINT]: 2.1428571 }, [KITCHEN]: { [KITCHEN]: [.244898, .0285714] } },
   },
   bathroom: {
-    refresh: { [DEMOLITION]: [150, 0], [WATER]: [250, 0], [BATH]: [700, 0], [TILES]: [0, 120], [PAINT]: [0, 90], rest: [100, 0] },
-    full: { [DEMOLITION]: [300, 0], [WATER]: [900, 0], [BATH]: [2200, 0], [POWER]: [350, 0], [TILES]: [0, 510], [PAINT]: [0, 85], rest: [650, 0] },
+    refresh: { [DEMOLITION]: { [STRIP]: [8.3333333, 0] }, [PIPE]: { [PIPE]: [7.1428571, 0] }, [BATH]: { [FIXTURE]: [.9333333, 0] }, [TILES]: { [TILES]: 1.6 }, [PAINT]: { [PAINT]: 6.4285714 }, rest: { [MISC]: [1, 0] } },
+    full: { [DEMOLITION]: { [STRIP]: [16.6666667, 0] }, [PIPE]: { [PIPE]: [25.7142857, 0] }, [BATH]: { [FIXTURE]: [2.9333333, 0] }, [POWER]: { [POINT]: [5.8333333, 0] }, [TILES]: { [TILES]: 6.8 }, [PAINT]: { [PAINT]: 6.0714286 }, rest: { [DOOR]: [1, 0] } },
   },
   living: {
-    refresh: { [PAINT]: [0, 51], [TILES]: [0, 90], rest: [0, 50] },
-    full: { [PAINT]: [0, 126], [TILES]: [0, 110], [POWER]: [0, 90], [DEMOLITION]: [0, 55], rest: [0, 130] },
+    refresh: { [PAINT]: { [PAINT]: 3.6428571 }, [TILES]: { [TILES]: 1.2 }, rest: { [MISC]: .5 } },
+    full: { [PAINT]: { [PAINT]: 9 }, [TILES]: { [TILES]: 1.4666667 }, [POWER]: { [POINT]: 1.5 }, [DEMOLITION]: { [STRIP]: 3.0555556 }, rest: { [PLASTER]: 2, [MISC]: .9 } },
   },
   bedrooms: {
-    refresh: { [PAINT]: [0, 51], [TILES]: [0, 65], rest: [0, 45] },
-    full: { [PAINT]: [0, 121], [TILES]: [0, 80], [POWER]: [0, 70], [DEMOLITION]: [0, 50], rest: [0, 150] },
+    refresh: { [PAINT]: { [PAINT]: 3.6428571 }, [TILES]: { [TILES]: .8666667 }, rest: { [MISC]: .45 } },
+    full: { [PAINT]: { [PAINT]: 8.6428571 }, [TILES]: { [TILES]: 1.0666667 }, [POWER]: { [POINT]: 1.1666667 }, [DEMOLITION]: { [STRIP]: 2.7777778 }, rest: { [PLASTER]: 2, [MISC]: 1.1 } },
   },
-  facade: { refresh: { [RENDER]: [0, 31] }, full: { [RENDER]: [0, 66] } }, // nettoyage et peinture ; piquage, enduit et peinture
-  // Logement entier : même décomposition que scripts/btp_indicative_estimates.py, appliquée en proportion du repère.
+  facade: { refresh: { [RENDER]: { [RENDER]: 1.0333333 } }, full: { [RENDER]: { [RENDER]: 2.2 } } }, // nettoyage et peinture ; piquage, enduit et peinture
   whole: {
-    refresh: { [PAINT]: [0, 51], [TILES]: [0, 110], [POWER]: [0, 45], [WATER]: [0, 20], [BATH]: [0, 20], rest: [0, 45] },
-    full: { [PAINT]: [0, 126], [TILES]: [0, 110], [POWER]: [0, 105], [WATER]: [0, 100], [BATH]: [0, 90], [DEMOLITION]: [0, 60], rest: [0, 220] },
+    refresh: { [PAINT]: { [PAINT]: 3.6428571 }, [TILES]: { [TILES]: 1.4666667 }, [POWER]: { [POINT]: .75 }, [PIPE]: { [PIPE]: .5714286 }, [BATH]: { [FIXTURE]: .0266667 }, rest: { [MISC]: .45 } },
+    full: { [PAINT]: { [PAINT]: 9 }, [TILES]: { [TILES]: 1.4666667 }, [POWER]: { [POINT]: 1.75 }, [PIPE]: { [PIPE]: 2.8571429 }, [BATH]: { [FIXTURE]: .12 }, [DEMOLITION]: { [STRIP]: 3.3333333 },
+      rest: { [PLASTER]: 2, [WALL]: 1.2, [WINDOW]: .13, [DOOR]: .0769231, [MISC]: .05 } },
   },
 };
-const HOUSE_REST: Record<Condition, number> = { refresh: 50, full: 168 }; // façade, toiture et reprises d'une maison
-/** Maison neuve, coût HT par m² : gros œuvre, puis finitions (multipliées selon la gamme). */
-const HOUSE_SHELL: Record<string, number> = { btp_work_foundations: 90, btp_work_structure: 258, btp_work_masonry: 75, rest: 10 };
-const HOUSE_FINISHES: Record<string, number> = { [TILES]: 82, [PAINT]: 49, btp_work_external_joinery: 80, [POWER]: 62, [WATER]: 45, [BATH]: 40, btp_work_waterproofing: 14, btp_work_roof_waterproofing_surface: 14, rest: 174 };
+/** Façade, toiture et reprises, en plus, pour une maison entière. */
+const HOUSE_EXTRA: Record<Condition, Mix> = {
+  refresh: { [RENDER]: 1.1666667, [ROOF]: .3191489 },
+  full: { [RENDER]: 1.9333333, [ROOF]: .6382979, [STRUCTURE]: .0744186 },
+};
+const WHOLE_FACTOR: Record<Condition, number> = { refresh: 1.15, full: 1.18 };
+/** Maison neuve, par m² : gros œuvre, puis finitions (multipliées selon la gamme). */
+const HOUSE_SHELL: Posts = { [FOUNDATION]: { [FOUNDATION]: .12 }, [STRUCTURE]: { [STRUCTURE]: .24 }, [WALL]: { [WALL]: 1.5 }, rest: { [EARTH]: .454545 } };
+const HOUSE_FINISHES: Posts = {
+  [TILES]: { [TILES]: 1.093333 }, [PAINT]: { [PAINT]: 3.5 }, [JOINERY]: { [WINDOW]: .16 }, [POWER]: { [POINT]: 1.033333 }, [PIPE]: { [PIPE]: 1.285714 }, [BATH]: { [FIXTURE]: .053333 },
+  [WATERPROOF]: { [WATERPROOF]: .297872 }, [ROOF]: { [ROOF]: .297872 }, rest: { [PLASTER]: 2.2, [RENDER]: 1.3, [SCREED]: 1, [DOOR]: .06, [MISC]: .3 },
+};
+const HOUSE_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2.3 };
 /** Travaux déjà compris dans le prix d'une maison neuve sans poste distinct : les cocher n'ajoute rien. */
-const HOUSE_INCLUDED = ['btp_work_earthworks', RENDER, 'btp_work_sanitary_fixture_count', 'btp_work_electrical_point_count', 'btp_work_opening_count', 'btp_work_floor_screed_surface'];
+const HOUSE_INCLUDED = [EARTH, RENDER, FIXTURE, POINT, 'btp_work_opening_count', SCREED];
 
 const REFERENCE: Partial<Record<Room, number>> = { kitchen: 10, bathroom: 5 };
 const RANGES: Record<'living' | 'bedrooms' | 'facade', Record<Condition, [factor: number, step: number, margin: number]>> = {
@@ -59,55 +94,123 @@ const RANGES: Record<'living' | 'bedrooms' | 'facade', Record<Condition, [factor
 };
 
 /** Coût des postes conservés ; zéro quand tous les travaux de la pièce sont décochés. */
-function kept(posts: Posts, area: number, removed: Set<string>) {
+function kept(prices: Prices, posts: Posts, area: number, removed: Set<string>) {
   const works = Object.keys(posts).filter(code => code !== 'rest' && !removed.has(code));
-  if (!works.length) return 0;
-  return [...works, 'rest'].reduce((sum, code) => { const [fixed, perM2] = posts[code] ?? [0, 0]; return sum + fixed + perM2 * area; }, 0);
+  return works.length ? [...works, 'rest'].reduce((sum, code) => sum + cost(prices, posts[code] ?? {}, area), 0) : 0;
 }
+const NONE = new Set<string>();
 
-export function roomEstimate(room: Room, condition: Condition | null | undefined, size: number | undefined, removed: Set<string>): { basis: 'unit' | 'm2'; min: number; max: number; detail: string } | null {
+export function roomEstimate(prices: Prices, room: Room, condition: Condition | null | undefined, size: number | undefined, removed: Set<string>): { basis: 'unit' | 'm2'; min: number; max: number; detail: string } | null {
   if (!condition || room === 'whole') return null;
-  const posts = ROOMS[room][condition];
-  if (room === 'kitchen' || room === 'bathroom') {
-    const area = size || REFERENCE[room]!;
-    const [min, max] = range(kept(posts, area, removed) * 1.1, 250, .25);
-    return { basis: 'unit', min, max, detail: `${size ? '' : 'pour environ '}${area} m²` };
-  }
-  const [factor, step, margin] = RANGES[room][condition];
-  const [min, max] = range(kept(posts, 1, removed) * factor, step, margin);
-  return { basis: 'm2', min, max, detail: '' };
+  const lump = room === 'kitchen' || room === 'bathroom';
+  const area = lump ? size || REFERENCE[room]! : 1;
+  const value = kept(prices, ROOMS[room][condition], area, removed);
+  const [factor, step, margin] = lump ? [1.1, 250, .25] : RANGES[room][condition];
+  const [min, max] = value ? range(value * factor, step, margin) : [0, 0];
+  return lump ? { basis: 'unit', min, max, detail: `${size ? '' : 'pour environ '}${area} m²` } : { basis: 'm2', min, max, detail: '' };
 }
 
+const wholePosts = (dwelling: Dwelling, condition: Condition): Posts => {
+  const posts = ROOMS.whole[condition];
+  // Les quantités de la maison s'ajoutent au reste : codes distincts dans les deux mélanges, sans écrasement.
+  return dwelling === 'house' ? { ...posts, rest: { ...posts.rest, ...HOUSE_EXTRA[condition] } } : posts;
+};
 /** Part du repère « logement entier » conservée après les travaux décochés. */
-export function wholeShare(dwelling: Dwelling, condition: Condition, removed: Set<string>) {
-  const posts = { ...ROOMS.whole[condition] };
-  if (dwelling === 'house') posts.rest = [0, posts.rest[1] + HOUSE_REST[condition]];
-  return kept(posts, 1, removed) / kept(posts, 1, new Set());
+export function wholeShare(prices: Prices, dwelling: Dwelling, condition: Condition, removed: Set<string>) {
+  const posts = wholePosts(dwelling, condition);
+  return kept(prices, posts, 1, removed) / kept(prices, posts, 1, NONE);
+}
+function houseCost(prices: Prices, tier: Tier, removed: Set<string>) {
+  const works = [...Object.keys(HOUSE_SHELL), ...Object.keys(HOUSE_FINISHES)].filter(code => code !== 'rest');
+  if (works.every(code => removed.has(code))) return 0;
+  const sum = (posts: Posts) => Object.entries(posts).reduce((s, [code, mix]) => s + (removed.has(code) ? 0 : cost(prices, mix)), 0);
+  return sum(HOUSE_SHELL) + sum(HOUSE_FINISHES) * HOUSE_TIER[tier];
 }
 /** Part du repère « maison neuve » conservée après les travaux décochés, selon la gamme. */
-export function houseShare(tier: Tier, removed: Set<string>) {
-  const factor = { standard: 1, confort: 1.35, premium: 2.3 }[tier];
-  const posts: Posts = {};
-  for (const [code, cost] of Object.entries(HOUSE_SHELL)) posts[code] = [0, cost];
-  for (const [code, cost] of Object.entries(HOUSE_FINISHES)) posts[code] = [0, (posts[code]?.[1] ?? 0) + cost * factor];
-  return kept(posts, 1, removed) / kept(posts, 1, new Set());
-}
+export const houseShare = (prices: Prices, tier: Tier, removed: Set<string>) => houseCost(prices, tier, removed) / houseCost(prices, tier, NONE);
+
 /** Vrai si le prix affiché comprend cet ouvrage ; sinon il reste à préciser sur devis. */
 export function includesWork(code: string, rooms: Room[] | null, condition: Condition | null | undefined) {
   if (!rooms) return code in HOUSE_SHELL || code in HOUSE_FINISHES || HOUSE_INCLUDED.includes(code);
   return !!condition && rooms.some(room => code in ROOMS[room][condition]);
 }
 
-/** Options d'une maison neuve, au forfait. La piscine utilise le prix au m² de bassin du barème. */
-export const WISH_ESTIMATES: Record<Exclude<Wish, 'pool'>, { label: string; basis: string; min: number; max: number }> = (() => {
-  const wish = (label: string, basis: string, cost: number) => { const [min, max] = range(cost, 250, .2); return { label, basis, min, max }; };
-  return {
-    garage: wish('Garage', 'garage fermé d’environ 20 m²', 20 * 650 * 1.07),
-    terrace: wish('Terrasse', 'terrasse carrelée d’environ 25 m²', 25 * 135 * 1.07),
-    garden: wish('Jardin', 'environ 100 m² : terre, gazon, arrosage, plantations', (100 * 35 + 800) * 1.07),
-    kitchen: wish('Cuisine équipée', 'environ 10 m², hors électroménager', 5800 * 1.1),
+/** Options d'une maison neuve, au forfait. La piscine utilise le prix au m² de bassin. */
+const WISHES: Record<Exclude<Wish, 'pool'>, [label: string, basis: string, mix: Mix]> = {
+  garage: ['Garage', 'garage fermé d’environ 20 m²', { btp_work_garage: .869375 }],
+  terrace: ['Terrasse', 'terrasse carrelée d’environ 25 m²', { btp_work_terrace: 27.7788 }],
+  garden: ['Jardin', 'environ 100 m² : terre, gazon, arrosage, plantations', { btp_work_garden: 184.04 }],
+  kitchen: ['Cuisine équipée', 'environ 10 m², hors électroménager', { [KITCHEN]: .65102 }],
+};
+export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>) {
+  const [label, basis, mix] = WISHES[wish];
+  const [min, max] = range(cost(prices, mix), 250, .2);
+  return { label, basis, min, max };
+}
+
+/** Repères par type de projet : quantités par m² (mètre linéaire pour une clôture, forfait pour une pièce). */
+const BUILDING_SHELL: Mix = { [STRUCTURE]: .21, [FOUNDATION]: .045, [EARTH]: .15, [WALL]: 1.1 };
+const COMMON: Mix = { [RENDER]: .7, [PAINT]: 3.2, [SCREED]: .9, [TILES]: 1.15, [WATERPROOF]: .25, [WINDOW]: .13, [DOOR]: .07, [POINT]: .8 };
+const BUILDING_FINISHES: Record<Exclude<BuildingUse, 'mixed'>, Mix> = {
+  housing: { ...COMMON, [PLASTER]: 2.4, [PIPE]: 1.2, [FIXTURE]: .044, [KITCHEN]: .002551, [MISC]: .95 },
+  commercial: { ...COMMON, [PLASTER]: 1.5, [PIPE]: .4, [FIXTURE]: .014667, [MISC]: .53 },               // moins de cloisons, sanitaires et cuisines
+  office: { ...COMMON, [PLASTER]: 2.4, [PIPE]: 1.2, [FIXTURE]: .044, [MISC]: 2.4 },                   // climatisation, faux plafonds et réseaux
+};
+const EXTENSION_FINISHES: Mix = { ...BUILDING_FINISHES.housing, [MISC]: .4 }; // sans ascenseur ni parties communes, raccord à l'existant
+const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
+const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
+const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [MISC]: 1.9 }; // fouille profonde, soutènement, réseaux
+const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .4], medium: [2, .57], tall: [2.5, .72] };
+
+const TIER_CODES = ['standard', 'confort', 'premium'] as const;
+/** Fourchettes TTC en millimes, par « type.périmètre.variante » : seule origine des repères D.A.O. du simulateur. */
+export function referenceRanges(prices: Prices): Record<string, [min: number, max: number]> {
+  const out: Record<string, [number, number]> = {};
+  const value = (mix: Mix) => cost(prices, mix);
+  for (const tier of TIER_CODES) {
+    const finish = (mix: Mix, extra = SITE, shell = BUILDING_SHELL) => (value(shell) + value(mix) * BUILDING_TIER[tier]) * extra;
+    const uses = { housing: finish(BUILDING_FINISHES.housing), commercial: finish(BUILDING_FINISHES.commercial), office: finish(BUILDING_FINISHES.office) };
+    for (const [use, amount] of Object.entries({ ...uses, mixed: .6 * uses.housing + .2 * uses.commercial + .2 * uses.office })) out[`building.${use}.${tier}`] = range(amount, 25, .15);
+    out[`other.extension.${tier}`] = range(finish(EXTENSION_FINISHES, SITE * 1.15, EXTENSION_SHELL), 25, .15); // petit chantier : +15 %
+    out[`construction.house.${tier}`] = range(houseCost(prices, tier, NONE) * HOUSE_SITE, 25, .15);
+  }
+  out['building.basement.park'] = range(value(BASEMENT) * SITE, 25, .15);
+  out['building.basement.full'] = range(value({ ...BASEMENT, [MISC]: 3.9 }) * SITE, 25, .15);
+  // La piscine de la liste mesure 8 x 4 m : 32 m² de bassin. La coque coûte 3 % de plus au m².
+  out['other.pool.concrete'] = range(value({ [POOL]: 1 / 32 }), 25, .15);
+  out['other.pool.shell'] = range(value({ [POOL]: 1.03 / 32 }), 25, .15);
+  // Métal : ossature et couverture comptées en fournitures. Béton préfabriqué : bâtiment fermé, portes et réseaux.
+  out['other.hangar.metal'] = range(value({ [MISC]: 2.55, [FOUNDATION]: .06, [STRUCTURE]: .0558 }) * 1.05, 25, .15);
+  out['other.hangar.precast'] = range(value({ [STRUCTURE]: .372093, [MISC]: 2.4 }) * SITE, 25, .15);
+  for (const [height, [metres, mesh]] of Object.entries(FENCES)) {
+    const wall: Mix = { [WALL]: metres, [PLASTER]: 2.2 * metres, [MISC]: .25 * metres + .12 };
+    out[`other.fence_mesh.${height}`] = range(value({ [MISC]: mesh }), 5, .15);
+    out[`other.fence_wall.${height}`] = range(value(wall), 5, .15);
+    out[`other.fence_stone.${height}`] = range(value({ ...wall, [MISC]: .85 * metres + .12 }), 5, .15);
+  }
+  for (const dwelling of ['apartment', 'house'] as const) for (const condition of ['refresh', 'full'] as const)
+    out[`renovation.${dwelling}.${condition}`] = range(kept(prices, wholePosts(dwelling, condition), 1, NONE) * WHOLE_FACTOR[condition], condition === 'refresh' ? 10 : 25, .15);
+  for (const room of ['kitchen', 'bathroom'] as const) { const e = roomEstimate(prices, room, 'full', undefined, NONE)!; out[`renovation.${room}.all`] = [e.min, e.max]; }
+  out['renovation.facade.all'] = range(value({ [RENDER]: 1.366667 }) * 1.1, 5, .2);
+  return out;
+}
+
+/**
+ * Remplace les repères D.A.O. du catalogue par ceux de la liste de prix ; un prix sourcé et vérifié reste tel quel.
+ * Sans liste (façade d'avant sa création), les repères servis sont gardés.
+ */
+export function applyPrices(catalog: SimCatalog): SimCatalog {
+  const prices = pricesOf(catalog);
+  if (!prices) return catalog;
+  const ranges = referenceRanges(prices);
+  const priced = <T extends { projectKind: string; scope: string; variant: string; min: number; max: number }>(row: T): T => {
+    const found = ranges[`${row.projectKind}.${row.scope}.${row.variant}`];
+    return found ? { ...row, min: found[0], max: found[1] } : row;
   };
-})();
+  return { ...catalog,
+    rates: catalog.rates.map(r => r.measure === 'cost' && r.sourceCode === DEMO_SOURCE_CODE ? priced(r) : r),
+    guides: catalog.guides?.map(g => g.source.kind === 'dao_rule' && g.source.code === OWN_GUIDE ? priced(g) : g) };
+}
 
 /** Plain-pied : plus de fondations et de toiture par m². Deux logements : escalier, compteurs et sanitaires en plus. */
 export const HOUSE_MODEL_FACTOR: Record<HouseModel, number> = { single_storey: 1.055, r1: 1, r1_flat: 1.05 };

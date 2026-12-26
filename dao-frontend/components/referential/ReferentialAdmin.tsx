@@ -8,6 +8,7 @@ import { Badge, Button as BaseButton, Card, DataTable, Input, type DataColumn } 
 import { lotIcon } from '../ui/lot-icon';
 import { StaffHeader } from '../backoffice/PageChrome';
 import TradesPanel from './TradesPanel';
+import { PriceBlock, PriceTag, usePrices, type Prices } from './WorkPrices';
 import {
   abandonDraft, actionLabels, createDraft, dimensionLabels, fetchAdminCatalog, formulaText, kindLabels, normalize, projectTypeLabels, publishDraft, relationLabels, relevanceLabels,
   removeDependency, ruleTypeLabels, saveItem, severityLabels, statusLabels, validateDraft,
@@ -133,7 +134,7 @@ const typeOptions: Array<[string, string]> = [['', 'Tous les types'], ...PROJECT
 
 /** Liste à gauche, fiche à droite ; sur mobile la fiche remplace la liste avec un retour. */
 function ListDetail({ list, detail, selected, onBack }: { list: React.ReactNode; detail: React.ReactNode; selected: boolean; onBack: () => void }) {
-  return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+  return <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
     <div className={selected ? 'hidden lg:block' : ''}>{list}</div>
     <div className={selected ? '' : 'hidden lg:block'}>
       {selected && <button type="button" className={`${linkButton} mb-2 inline-flex items-center gap-1 lg:hidden`} onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Retour à la liste</button>}
@@ -283,26 +284,33 @@ function SubLotDetail({ ctx, subLot }: { ctx: Ctx; subLot: BtpSubLot }) {
 const workFields = (ctx: Ctx): FieldDef[] => [...commonFields(160).slice(0, 2), { key: 'unitCode', label: 'Unité', type: 'select', required: true, options: ctx.catalog.units.filter(u => u.active).map(u => [u.code, `${u.label} (${u.symbol})`]) },
   ...commonFields(160).slice(2), { key: 'aliases', label: 'Synonymes (mots-clés de l’assistant)', type: 'list' }, { key: 'measurementNote', label: 'Note de métré', type: 'textarea' }, { key: 'active', label: 'Actif', type: 'bool' }];
 function WorksTab({ ctx }: { ctx: Ctx }) {
-  const { catalog } = ctx;
+  const { catalog } = ctx, store = usePrices();
   const [query, setQuery] = useState(''), [lot, setLot] = useState(''), [unit, setUnit] = useState(''), [type, setType] = useState(''), [state, setState] = useState('active');
   const q = normalize(query.trim());
   const parent = (w: BtpWork) => { const s = catalog.subLots.find(x => x.id === w.subLotId); return { subLot: s, lot: catalog.lots.find(l => l.id === s?.lotId) }; };
   const works = catalog.works.filter(w => (!q || normalize(w.label).includes(q) || w.code.includes(q) || w.aliases.some(a => normalize(a).includes(q)))
     && (!lot || parent(w).lot?.id === lot) && (!unit || w.unitCode === unit) && (!type || w.projectTypes.includes(type as ProjectType)) && matchState(state, w.active));
   const work = catalog.works.find(w => w.id === ctx.selected);
+  // Quelques prix du simulateur ne correspondent à aucun ouvrage du catalogue : même liste, à la fin.
+  const extras = (store.prices ?? []).filter(p => !p.code.startsWith('btp_work_')), extra = extras.find(p => p.code === ctx.selected);
+  const shownExtras = lot || type || state === 'inactive' ? [] : extras.filter(p => (!q || normalize(p.label).includes(q)) && (!unit || p.unitCode === unit));
+  const row = (id: string, title: React.ReactNode, detail: string, code: string) => <li key={id}>
+    <button type="button" aria-current={ctx.selected === id ? 'true' : undefined} onClick={() => ctx.select(id)} className={`flex w-full min-h-[55px] items-center justify-between gap-3 px-3 py-2 text-left text-sm ${pick(ctx.selected === id)}`}>
+      <span className="min-w-0">{title}<span className="block truncate text-xs text-black/50">{detail}</span></span><PriceTag prices={store.prices} code={code} /></button></li>;
   const list = <Card className="space-y-3 p-4">
     <SearchBox label="Rechercher un ouvrage ou un synonyme" value={query} onChange={setQuery} />
     <div className="flex flex-wrap gap-2"><Filter label="Lot" value={lot} onChange={setLot} options={[['', 'Tous les lots'], ...catalog.lots.map(l => [l.id, l.label] as [string, string])]} />
       <Filter label="Unité" value={unit} onChange={setUnit} options={[['', 'Toutes'], ...catalog.units.map(u => [u.code, u.symbol] as [string, string])]} />
       <Filter label="Type de chantier" value={type} onChange={setType} options={typeOptions} /><Filter label="État" value={state} onChange={setState} options={stateOptions} /></div>
-    <p className="text-xs text-black/50">{works.length} ouvrage(s){ctx.draft && ' · pour ajouter un ouvrage, ouvrez son sous-lot dans « Lots & sous-lots ».'}</p>
-    {!works.length ? <p className="text-sm text-black/60">Aucun ouvrage ne correspond.</p> : <ul className="divide-y divide-deck-line" aria-label="Ouvrages">{works.map(w => <li key={w.id}>
-      <button type="button" aria-current={ctx.selected === w.id ? 'true' : undefined} onClick={() => ctx.select(w.id)} className={`w-full min-h-[55px] px-3 py-2 text-left text-sm ${pick(ctx.selected === w.id)}`}>
-        <span className="font-semibold">{w.label}</span> <ActiveBadge active={w.active} /><span className="block truncate text-xs text-black/50">{parent(w).lot?.label} › {parent(w).subLot?.label} · {w.unitCode}</span></button></li>)}</ul>}
+    {store.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{store.error}</p>}
+    <p className="text-xs text-black/50">Prix estimés hors taxes, utilisés par l’estimation d’un chantier et le simulateur. {works.length} ouvrage(s){ctx.draft && ' · pour ajouter un ouvrage, ouvrez son sous-lot dans « Lots & sous-lots ».'}</p>
+    {!works.length ? <p className="text-sm text-black/60">Aucun ouvrage ne correspond.</p> : <ul className="divide-y divide-deck-line" aria-label="Ouvrages">{works.map(w => row(w.id, <><span className="font-semibold">{w.label}</span> <ActiveBadge active={w.active} /></>, `${parent(w).lot?.label} › ${parent(w).subLot?.label}`, w.code))}</ul>}
+    {shownExtras.length > 0 && <><h2 className="pt-2 text-sm font-bold">Autres prix du simulateur</h2><ul className="divide-y divide-deck-line" aria-label="Autres prix du simulateur">{shownExtras.map(p => row(p.code, <span className="font-semibold">{p.label}</span>, p.conditions, p.code))}</ul></>}
   </Card>;
-  return <ListDetail list={list} selected={!!work} onBack={() => ctx.select(null)} detail={work ? <WorkDetail ctx={ctx} work={work} parent={parent(work)} /> : <Card className="text-sm text-black/60">Choisissez un ouvrage pour voir sa fiche.</Card>} />;
+  return <ListDetail list={list} selected={!!(work || extra)} onBack={() => ctx.select(null)} detail={work ? <WorkDetail ctx={ctx} work={work} parent={parent(work)} store={store} />
+    : extra ? <Card className="space-y-3"><h2 className="text-xl font-bold">{extra.label}</h2><PriceBlock key={extra.code} store={store} code={extra.code} /></Card> : <Card className="text-sm text-black/60">Choisissez un ouvrage pour voir sa fiche.</Card>} />;
 }
-function WorkDetail({ ctx, work, parent }: { ctx: Ctx; work: BtpWork; parent: { subLot?: BtpSubLot; lot?: BtpLot } }) {
+function WorkDetail({ ctx, work, parent, store }: { ctx: Ctx; work: BtpWork; parent: { subLot?: BtpSubLot; lot?: BtpLot }; store: Prices }) {
   const { catalog } = ctx; const unit = catalog.units.find(u => u.code === work.unitCode);
   const template = catalog.measurementTemplates.find(m => m.workId === work.id);
   const label = (id: string) => catalog.works.find(w => w.id === id)?.label ?? id;
@@ -310,7 +318,8 @@ function WorkDetail({ ctx, work, parent }: { ctx: Ctx; work: BtpWork; parent: { 
   const dep = (d: BtpDependency, other: string) => <li key={d.id}><button type="button" className="font-semibold text-teal hover:underline" onClick={() => ctx.select(other)}>{label(other)}</button> <span className="text-xs text-black/55">· {relationLabels[d.relationType]}{d.mandatory ? ' · obligatoire' : ''}</span></li>;
   return <Card className="space-y-3"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-teal">Ouvrage</p><h2 className="text-xl font-bold">{work.label}</h2>
     <p className="text-sm text-black/55">{parent.lot && <button type="button" className="hover:underline" onClick={() => ctx.goto('lots', parent.lot!.id)}>{parent.lot.label}</button>} › {parent.subLot && <button type="button" className="hover:underline" onClick={() => ctx.goto('lots', parent.subLot!.id)}>{parent.subLot.label}</button>}</p></div>
-    <dl><Common item={work} /><Row label="Unité">{unit ? `${unit.label} (${unit.symbol})` : work.unitCode} <span className="text-xs text-black/50">— aucune quantité ni prix n’est associé</span></Row>
+    <PriceBlock key={work.id} store={store} code={work.code} />
+    <dl><Common item={work} /><Row label="Unité">{unit ? `${unit.label} (${unit.symbol})` : work.unitCode} <span className="text-xs text-black/50">— aucune quantité n’est associée</span></Row>
       <Row label="Synonymes">{work.aliases.length ? work.aliases.join(', ') : '—'}</Row>
       <Row label="Données à saisir">{work.requiredInputs.length ? work.requiredInputs.join(', ') : '—'}</Row>
       {work.measurementNote && <Row label="Note de métré">{work.measurementNote}</Row>}
