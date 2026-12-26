@@ -8,7 +8,7 @@ import { RESTRICTED_MESSAGE, settingAvailable, useMySettings } from '../../lib/s
 import { INSTALLMENT_LABEL_MAX, suggestInstallments } from '../../lib/installment-suggestion';
 import { formatTnd } from '../../lib/contracts';
 import {
-  accept, cleanTerms, eventLabels, partyLabel, partyTo, partyWith, paymentLabels, PrecontractError, PrecontractUnavailable, propose, readAgreement, reject, termsDiff,
+  accept, cleanTerms, eventLabels, partyLabel, partyTo, partyWith, paymentLabels, PrecontractError, PrecontractUnavailable, propose, readAgreement, reject, settlementNames, termsDiff,
   type AgreementVersion, type PartyRole, type PaymentMode, type ReferenceSubLot, type Snapshot, type Terms, type Installment,
 } from '../../lib/precontract';
 
@@ -157,11 +157,13 @@ export default function AgreementPanel({ awardId }: { awardId: string }) {
   </div>;
 }
 
+/** `kind` suit la ligne d'avance : la modifier ici ne la transforme pas en échéance ordinaire. */
+type InstallmentInput = { label: string; due_date: string; amount_tnd: string; kind?: 'advance' };
 function TermsSummary({ terms, subLots }: { terms: Terms; subLots: ReferenceSubLot[] }) {
   const rows: [string, string][] = [
     ['Début', fmtDate(terms.planned_start_date)],
     ['Durée', terms.duration_days ? `${terms.duration_days} jour${terms.duration_days > 1 ? 's' : ''}` : 'Non précisée'],
-    ['Paiement de référence', paymentLabels[terms.payment_mode ?? 'none']],
+    ['Paiement de référence', `${paymentLabels[terms.payment_mode ?? 'none']}${terms.settlement_mode ? ` · ${settlementNames[terms.settlement_mode]}` : ''}`],
   ];
   const schedule = terms.sub_lot_schedule ?? [];
   return <div className="space-y-3">
@@ -199,7 +201,7 @@ function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { in
   const [problem, setProblem] = useState('');
   const [manualInstallments, setManualInstallments] = useState((initial.installments ?? []).length > 0);
   const [showInstallments, setShowInstallments] = useState((initial.installments ?? []).length > 0);
-  const [installmentInputs, setInstallmentInputs] = useState((initial.installments ?? []).map(row => ({ label: row.label, due_date: row.due_date ?? '', amount_tnd: tndInput(row.amount_millimes) })));
+  const [installmentInputs, setInstallmentInputs] = useState((initial.installments ?? []).map((row): InstallmentInput => ({ label: row.label, due_date: row.due_date ?? '', amount_tnd: tndInput(row.amount_millimes), kind: row.kind })));
   const changeInstallment = (index: number, patch: Partial<{ label: string; due_date: string; amount_tnd: string }>) => { setManualInstallments(true); setInstallmentInputs(values => values.map((row, i) => index === i ? { ...row, ...patch } : row)); };
   const suggest = () => suggestInstallments({ paymentMode: terms.payment_mode ?? 'none', startDate: terms.planned_start_date, durationDays: terms.duration_days, totalMillimes, subLots });
   useEffect(() => {
@@ -216,10 +218,10 @@ function TermsForm({ initial, subLots, totalMillimes, onReview, onCancel }: { in
     event.preventDefault();
     const duration = terms.duration_days;
     if (duration != null && (!Number.isInteger(duration) || duration < 1 || duration > 3650)) { setProblem('La durée doit être un nombre entier de jours entre 1 et 3650.'); return; }
-    const values = installmentInputs.map(row => ({ label: row.label.trim(), due_date: row.due_date || null, amount_millimes: parseMillimes(row.amount_tnd) }));
+    const values = installmentInputs.map(row => ({ label: row.label.trim(), due_date: row.due_date || null, amount_millimes: parseMillimes(row.amount_tnd), kind: row.kind }));
     if (values.some(row => !row.label || row.label.length > INSTALLMENT_LABEL_MAX || row.amount_millimes == null)) { setProblem('Chaque échéance doit avoir un intitulé et un montant TND valide (3 décimales maximum).'); return; }
     if (values.length > 100) { setProblem('Limite de 100 échéances.'); return; }
-    const installments: Installment[] = values.map(row => ({ label: row.label, due_date: row.due_date, amount_millimes: row.amount_millimes! }));
+    const installments: Installment[] = values.map(row => ({ label: row.label, due_date: row.due_date, amount_millimes: row.amount_millimes!, ...(row.kind ? { kind: row.kind } : {}) }));
     if (installments.length && terms.payment_mode === 'none') { setProblem('Choisissez d’abord une modalité de paiement indicative.'); return; }
     if (installments.length && totalMillimes != null && installments.reduce((sum, row) => sum + row.amount_millimes, 0) !== totalMillimes) { setProblem('La somme des échéances doit être égale au montant attribué.'); return; }
     if (advanced && schedule.some(row => !!row.start_date !== !!row.end_date)) { setProblem('Pour chaque sous-lot, indiquez le début et la fin, ou aucun des deux.'); return; }

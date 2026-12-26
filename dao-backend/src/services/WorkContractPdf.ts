@@ -7,7 +7,7 @@ export type WorkContractContent = {
   lots: Array<{ title: string; scope: string | null; inclusions: string | null; exclusions: string | null; durationDays: number | null; amountMillimes: string }>;
   agreedMillimes: string; changesMillimes: string; totalMillimes: string;
   terms: null | { planned_start_date?: string | null; duration_days?: number | null; execution_terms?: string | null;
-    installments?: Array<{ label?: string | null; due_date?: string | null; amount_millimes?: number | null }> };
+    settlement_mode?: string | null; installments?: Array<{ label?: string | null; due_date?: string | null; amount_millimes?: number | null }> };
   termsVersion: number | null; clauses?: string | null;
 };
 export type WorkContractDocument = { reference: string; content: WorkContractContent; contentHash: string; preparedAt: string };
@@ -54,6 +54,8 @@ export function workContractPdf(input: WorkContractDocument): { bytes: Uint8Arra
   const installments = terms?.installments ?? [];
   installments.forEach((row, index) => pdf.keyValue(`${index + 1}. ${pdfWritable(row.label) || 'Échéance'}${row.due_date ? ` — ${pdfDate(row.due_date)}` : ''}`,
     row.amount_millimes ? pdfAmount(row.amount_millimes) : 'Montant non précisé'));
+  if (terms?.settlement_mode === 'checked') pdf.keyValue('Moyen de paiement', 'Virement après vérification technique de l’étape');
+  if (terms?.settlement_mode === 'card') pdf.keyValue('Moyen de paiement', 'Carte bancaire, par le lien de l’Artisan');
   pdf.spacer(8);
   pdf.paragraph('MODALITÉS CONVENUES', pdfWritable(terms?.execution_terms));
   if (!terms) pdf.paragraph('À COMPLÉTER', `Début des travaux : ${PDF_BLANK}\nDurée : ${PDF_BLANK}\nPaiement : ${PDF_BLANK}`);

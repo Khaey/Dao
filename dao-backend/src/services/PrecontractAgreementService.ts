@@ -2,7 +2,7 @@ import { DomainError } from '../lib/errors.js';
 
 export type PrecontractPaymentMode =
   | 'none' | 'daily' | 'weekly' | 'monthly'
-  | 'milestone' | 'sub_lot' | 'lot_end' | 'project_end';
+  | 'milestone' | 'sub_lot' | 'lot_end' | 'project_end' | 'free';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -39,7 +39,7 @@ function terms(value: unknown) {
   const input = value as Record<string, unknown>;
   const allowed = new Set([
     'planned_start_date', 'duration_days', 'execution_terms',
-    'payment_mode', 'installments', 'sub_lot_schedule',
+    'payment_mode', 'settlement_mode', 'installments', 'sub_lot_schedule',
   ]);
   if (Object.keys(input).some(key => !allowed.has(key))) {
     throw new DomainError('terms contains an unsupported field', 'BAD_REQUEST');

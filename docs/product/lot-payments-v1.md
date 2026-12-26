@@ -43,14 +43,14 @@ nouvelle version, un ancien versement reste dans le payé du lot sans être attr
 
 ## Demande de paiement (#880)
 
-L'Artisan titulaire demande un paiement : montant, objet, échéance autorisée facultative, titulaire du compte et RIB.
+L'Artisan titulaire demande un paiement : montant, objet, échéance facultative, titulaire du compte et RIB (ou un lien de carte).
 D.A.O. crée une référence `DAO-XXXXXXXX`. Le Client fait le virement **depuis sa banque**, puis déclare le versement,
 qui reste lié à la demande ; l'Artisan le confirme par le circuit ci-dessus. Le Client peut aussi refuser avec un motif,
 et l'Artisan retirer sa demande. Une demande n'est ni une facture, ni une dette, ni un montant exigible : elle ne change
 ni le versé ni le solde.
 
 - États calculés depuis les versements liés : à payer, partiellement payée, virement déclaré, réglée, refusée, retirée.
-- Le total des demandes en cours ne dépasse jamais l'engagement du lot, ni une échéance son montant autorisé.
+- Le total des demandes en cours ne dépasse jamais l'engagement du lot, ni une échéance son montant convenu.
 - Le RIB (20 chiffres, clé vérifiée) est lisible par les deux parties tant que la demande est en cours ; ensuite, seuls
   les 4 derniers chiffres restent affichés. Un Gestionnaire ne voit aucun compte.
 - Un RIB différent de celui de la demande précédente est signalé au Client avant son virement.
@@ -63,6 +63,36 @@ déclarée, autorisée ou contestée ; situation de travaux soumise, validée, �
 
 Actions `request`, `request_withdraw`, `request_refuse` de `POST /api/projects/payments` (RPC
 `lot_payment_request_command_v1`) ; `declare` accepte `requestId`.
+
+## Façons de payer un lot (#967)
+
+Décision d'Ahmed (26/12/2026) : le manuel reste toujours disponible, tout le reste s'active ou se désactive. Deux questions
+séparées, posées dans les Versements ; rien n'est obligatoire et un lot sans façon de payer convenue fonctionne comme avant.
+
+| Quand payer | Comment payer |
+| --- | --- |
+| Par lot, en une fois (toujours proposé) | Virement direct (toujours proposé) |
+| Par étape, chaque mois, par sous-lot, dates et montants libres | Virement après vérification de l'étape par D.A.O. |
+| Avance facultative, combinable avec tout le reste | Carte : lien Konnect ou Flouci de l'Artisan (éteint par défaut) |
+
+- Le choix est une version des [conditions](precontract-agreement-v1.md) : une partie propose, l'autre accepte ou propose autre
+  chose. La somme des échéances égale toujours le montant attribué ; les autres conditions sont reprises sans changement.
+- L'Artisan demande une échéance en un clic. Une échéance n'a plus besoin d'être déclarée, vérifiée puis autorisée ; seule une
+  échéance contestée bloque la demande.
+- **Vérification D.A.O.** : si les deux parties l'ont choisie, chaque demande autre qu'une avance arrive dans « Étapes à vérifier »
+  (Gestionnaire du chantier ou Admin, jamais une partie au lot). Avis : vérifiée, ou à corriger avec un motif ; l'Artisan corrige
+  puis renvoie. C'est un avis technique, pas une garantie : le Client peut toujours payer sans attendre, et l'écran le lui dit
+  quand le délai est dépassé. Historique append-only `lot_payment_checks`.
+- **Photos** : l'équipe D.A.O. voit les photos du carnet de ce seul lot, pour une demande à vérifier. L'Artisan en est averti. Les
+  droits de lecture des photos (RLS) ne changent pas : la base choisit les photos, le serveur signe des liens d'une heure.
+- **Carte** : seul un lien `https` de `konnect.network` ou `flouci.com` est accepté. Le paiement se fait hors de D.A.O. ; le Client
+  déclare ensuite son versement et l'Artisan le confirme.
+- **Rappel** au Client et à l'Artisan avant une échéance datée et non payée, une seule fois par échéance.
+- **Paramètres › Paiement** (Admin) : clés `payments.*`. Une limite ou un arrêt vaut pour les nouvelles propositions ; ce qui est
+  déjà convenu reste valable. Séquestre et escrow : `implemented: false`, donc impossibles à activer ou à proposer.
+
+RPC `lot_payment_check_command_v1` (`check_verify`, `check_fix`, `check_resubmit`), `lot_payment_checks_v1`,
+`send_payment_reminders` ; lecture `GET /api/projects/payments?checks=all|<uuid>`.
 
 ## Situation du paiement du chantier (#880)
 

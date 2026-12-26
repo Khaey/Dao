@@ -1,10 +1,12 @@
 // #850 — Versements déclarés d'un lot attribué : types et libellés de `lot_payments_snapshot_v1`.
 import type { StatusTone } from '../ui/layout';
+import type { PaymentMode, SettlementMode } from '../../lib/precontract';
+import type { PlanRhythm } from '../../lib/payment-plan';
 
 export type PaymentRole = 'client' | 'contractor';
 export type PaymentState = 'declared' | 'confirmed' | 'disputed' | 'withdrawn' | 'replaced' | 'cancelled';
 export type LotPayment = {
-  id: string; state: PaymentState; kind: 'advance' | 'settlement'; amountMillimes: string; paidOn: string; method: 'cash' | 'transfer' | 'cheque' | 'other';
+  id: string; state: PaymentState; kind: 'advance' | 'settlement'; amountMillimes: string; paidOn: string; method: 'cash' | 'transfer' | 'cheque' | 'card' | 'other';
   note: string | null; declaredAt: string; installmentNo: number | null; replacesId: string | null; requestId?: string | null;
   pendingCancel: { role: PaymentRole; reason: string | null; at: string } | null;
   documents: Array<{ id: string; name: string; status: string }>;
@@ -20,7 +22,8 @@ export type MoneySummary = {
   paidMillimes: string | null; balanceMillimes: string | null; maxBalanceMillimes: string;
   works: { situations: number; valuedMillimes: string | null; unpricedLines: number; duplicatedLines: number; overQuantityLines: number; indicative: true };
 };
-export type Installment = { no: number; label: string | null; dueDate: string | null; amountMillimes: string | null; status: string; /** Versements confirmés sur cette échéance, dans la version convenue. */ confirmedMillimes?: string };
+export type Installment = { no: number; label: string | null; dueDate: string | null; amountMillimes: string | null; status: string; /** Versements confirmés sur cette échéance, dans la version convenue. */ confirmedMillimes?: string;
+  kind?: 'advance' | null; /** Demande en cours, et total déjà demandé sur cette échéance. */ requestId?: string | null; requestedMillimes?: string };
 export type PaymentRequestState = 'open' | 'partial' | 'paying' | 'settled' | 'refused' | 'withdrawn';
 /** #880 — Demande de paiement réglée par virement hors de D.A.O. Le RIB est masqué quand la demande est close. */
 export type PaymentRequest = {
@@ -29,18 +32,28 @@ export type PaymentRequest = {
   account: { holder: string; rib: string | null; ribEnd: string } | null; accountChanged: boolean;
   history: Array<{ event: string; role: PaymentRole; at: string; reason: string | null }>;
   canPay: boolean; canRefuse: boolean; canWithdraw: boolean;
+  /** Avis de D.A.O. sur l'étape, quand le lot a choisi ce suivi. Un avis technique : ni garantie, ni ordre de paiement. */
+  check?: { state: 'pending' | 'verified' | 'to_fix'; at: string | null; note: string | null; since: string; /** Délai de vérification dépassé. */ late: boolean } | null;
+  /** Lien Konnect ou Flouci de l'Artisan, quand le paiement par carte est convenu. */
+  paymentLink?: string | null;
 };
+type PlanTerms = { paymentMode: PaymentMode; settlementMode: SettlementMode };
+/** Façon de payer convenue, et proposition en attente. Elle vit dans l'accord de l'attribution (« Conditions et échéances »). */
+export type LotPlan = PlanTerms & { canPropose: boolean; proposal: (PlanTerms & { agreementId: string; versionId: string; role: PaymentRole; mine: boolean; accepted: boolean; otherChanges: boolean; installments: Installment[] }) | null };
+/** Ouvert par l'Admin dans les Paramètres ; « Par lot » et « Virement direct » y sont toujours. */
+export type PlanOptions = { rhythms: PlanRhythm[]; modes: SettlementMode[]; advanceMaxPercent: number; maxInstallments: number };
 export type PaymentLot = {
   awardItemId: string; awardId: string; requestId: string; title: string | null; contractorName: string; active: boolean; viewerRole: PaymentRole | 'observer';
   summary: MoneySummary; canDeclare: boolean; canStateHistory: boolean; canAnswerHistory: boolean; installments: Installment[] | null; payments: LotPayment[];
   /** Dernier contrôle technique terminé et aucune réserve ouverte : un repère, sans effet sur le paiement. */
   validation?: { validated: boolean; openReserves: number };
+  plan?: LotPlan | null;
   requests?: PaymentRequest[]; canRequest?: boolean; requestableMillimes?: string | null; lastAccount?: { holder: string; rib: string } | null;
 };
-export type PaymentsSnapshot = { projectId: string; declarativeOnly: true; moneyMoved: false; debtCreated: false; lots: PaymentLot[]; paymentId?: string; replayed?: boolean };
+export type PaymentsSnapshot = { projectId: string; declarativeOnly: true; moneyMoved: false; debtCreated: false; planOptions?: PlanOptions; lots: PaymentLot[]; paymentId?: string; replayed?: boolean };
 
 export const paymentKind = { advance: 'Avance', settlement: 'Règlement' } as const;
-export const paymentMethod = { cash: 'Espèces', transfer: 'Virement', cheque: 'Chèque', other: 'Autre moyen' } as const;
+export const paymentMethod = { cash: 'Espèces', transfer: 'Virement', cheque: 'Chèque', card: 'Carte bancaire', other: 'Autre moyen' } as const;
 export const paymentState: Record<PaymentState, { label: string; tone: StatusTone }> = {
   declared: { label: 'À confirmer', tone: 'waiting' }, confirmed: { label: 'Confirmé', tone: 'success' }, disputed: { label: 'Contesté', tone: 'problem' },
   withdrawn: { label: 'Retiré', tone: 'neutral' }, replaced: { label: 'Corrigé', tone: 'neutral' }, cancelled: { label: 'Annulé', tone: 'neutral' },
@@ -61,7 +74,6 @@ export const paymentEvent: Record<string, string> = {
   declared: 'Versement déclaré', confirmed: 'Réception confirmée', disputed: 'Versement contesté', withdrawn: 'Déclaration retirée', replaced: 'Remplacé par une correction',
   cancel_requested: 'Annulation demandée', cancelled: 'Annulation acceptée', cancel_refused: 'Annulation refusée',
 };
-export const installmentStatus: Record<string, string> = { pending: 'prévue', declared: 'déclarée prête', verified: 'vérifiée', authorized: 'autorisée', contested: 'contestée' };
 export const partyName: Record<PaymentRole, string> = { client: 'le Client', contractor: 'l’Artisan' };
 
 const sum = (lots: PaymentLot[], pick: (s: MoneySummary) => string) => lots.reduce((total, lot) => total + BigInt(pick(lot.summary)), BigInt(0)).toString();
@@ -77,6 +89,9 @@ export function paymentTotals(lots: PaymentLot[]) {
     balanceMillimes: known ? sum(active, s => s.balanceMillimes!) : null, maxBalanceMillimes: sum(active, s => s.maxBalanceMillimes),
   };
 }
+/** D.A.O. doit encore donner son avis, dans le délai réglé. Le Client peut toujours payer sans attendre. */
+export const awaitsCheck = (r: PaymentRequest) => Boolean(r.check && r.check.state !== 'verified' && !r.check.late) && (r.state === 'open' || r.state === 'partial');
 /** Le lot attend une réponse de la personne connectée. */
-export const lotNeedsAnswer = (lot: PaymentLot) => lot.canAnswerHistory || Boolean(lot.requests?.some(r => r.canPay))
+export const lotNeedsAnswer = (lot: PaymentLot) => lot.canAnswerHistory || Boolean(lot.plan?.proposal && !lot.plan.proposal.accepted) || Boolean(lot.requests?.some(r => r.canPay && !awaitsCheck(r)))
+  || Boolean(lot.viewerRole === 'contractor' && lot.requests?.some(r => r.check?.state === 'to_fix' && r.canWithdraw))
   || lot.payments.some(p => p.canAnswerCancel || (p.state === 'declared' && p.canConfirm) || (p.state === 'disputed' && p.canCorrect));

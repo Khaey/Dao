@@ -16,8 +16,9 @@ import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedProjectFile } from '../documents/dossier-model';
 import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workItemsApi';
 import { day, field, label, Primary, ReasonForm, type Run } from './parts';
+import PaymentPlan, { type Agree } from './PaymentPlan';
 import PaymentRequests from './PaymentRequests';
-import { historyState, installmentStatus, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot } from './model';
+import { historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
 
 const API = '/api/projects/payments';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
@@ -51,6 +52,14 @@ export default function LotPayments({ projectId }: { projectId: string }) {
     finally { setBusy(false); }
   };
 
+  /** Les conditions ont leur propre service : on relit ensuite les versements, même après un refus partiel. */
+  const agree: Agree = async (work, done) => {
+    setBusy(true); setError(''); setMessage('');
+    try { await work(); setMessage(done); return true; }
+    catch (e: any) { setError(e?.message ?? 'Opération refusée.'); return false; }
+    finally { await reload(); setBusy(false); }
+  };
+
   const lots = snapshot?.lots ?? [];
   const current = lots.find(lot => lot.awardItemId === selected) ?? lots.find(lotNeedsAnswer) ?? lots[0] ?? null;
   const totals = useMemo(() => paymentTotals(lots), [lots]);
@@ -81,13 +90,15 @@ export default function LotPayments({ projectId }: { projectId: string }) {
         <DataTable label="Versements par lot" rows={lots} columns={columns} rowKey={l => l.awardItemId} deck onRowActivate={l => setSelected(l.awardItemId)}
           rowActionLabel={l => `Voir les versements : ${l.title ?? 'lot attribué'}`} selectedKey={current?.awardItemId ?? null} empty="Aucun lot attribué : les versements se suivent après l’attribution." />
       </Card>
-      {current && <LotDetail key={current.awardItemId} lot={current} scroll={selected === current.awardItemId} projectId={projectId} busy={busy} run={run} onError={setError} />}
+      {current && <LotDetail key={current.awardItemId} lot={current} scroll={selected === current.awardItemId} projectId={projectId} options={snapshot.planOptions} busy={busy} run={run} agree={agree} onError={setError} />}
     </>}
   </div>;
 }
 
-function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: PaymentLot; scroll: boolean; projectId: string; busy: boolean; run: Run; onError: (text: string) => void }) {
+function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError }: { lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
   const [form, setForm] = useState<null | { correct: LotPayment | null; request?: PaymentRequest }>(null);
+  /** Demande en préparation : `0` sans échéance, sinon le numéro de l'échéance choisie. */
+  const [asking, setAsking] = useState<number | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   // Sur mobile, le détail est sous la liste : le lot choisi vient sous les yeux.
@@ -124,7 +135,8 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
       {s.works.situations > 0 && <li>Travaux validés techniquement : {s.works.valuedMillimes === null ? 'non chiffrables avec les postes du devis' : `environ ${formatMillimes(s.works.valuedMillimes)} aux prix du devis`}{s.works.unpricedLines ? ` (${s.works.unpricedLines} ligne${s.works.unpricedLines > 1 ? 's' : ''} sans prix)` : ''}. Repère indicatif, sans effet sur le payé ni sur le solde.</li>}
     </ul>}
 
-    <PaymentRequests lot={lot} busy={busy} run={run} onPay={request => { setForm({ correct: null, request }); }} />
+    <PaymentPlan lot={lot} options={options} busy={busy} agree={agree} onAsk={setAsking} />
+    <PaymentRequests lot={lot} projectId={projectId} asking={asking} onAsking={setAsking} busy={busy} run={run} onPay={request => { setForm({ correct: null, request }); }} />
 
     {history.state !== 'complete' && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm text-ink" data-testid="payment-history-state">
       {history.state === 'unknown'
@@ -143,14 +155,6 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
 
     <DataTable label={`Versements du lot ${lot.title ?? 'attribué'}`} rows={lot.payments} columns={columns} rowKey={p => p.id} deck onRowActivate={p => setOpenId(p.id)}
       rowActionLabel={p => `Ouvrir le versement de ${formatMillimes(p.amountMillimes)} du ${day(p.paidOn)}`} empty="Aucun versement déclaré sur ce lot." />
-
-    {lot.installments !== null && lot.installments.length > 0 && <div className="text-sm" data-testid="payment-installments">
-      <h3 className="font-bold text-ink">Échéances convenues</h3>
-      <p className="mt-0.5 text-xs text-ink/65">Une échéance autorisée n’est pas un paiement : seul un versement confirmé compte.</p>
-      <ul className="mt-2 divide-y divide-deck-line">{lot.installments.map(i => { const paid = BigInt(i.confirmedMillimes ?? '0');
-        return <li key={i.no} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"><span className="min-w-0 text-ink"><strong>{i.no}. {i.label ?? 'Échéance'}</strong>{i.dueDate ? ` · ${day(i.dueDate)}` : ''} <span className="text-ink/65">· {installmentStatus[i.status] ?? i.status}</span></span>
-          <span className="tabular-nums text-ink">{i.amountMillimes ? formatMillimes(i.amountMillimes) : 'Montant non précisé'}{paid > BigInt(0) ? <span className="text-ink/65"> · {formatMillimes(String(paid))} confirmé</span> : null}</span></li>; })}</ul>
-    </div>}
 
     {lot.viewerRole !== 'observer' && <nav aria-label="Pièces du lot" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-deck-line pt-3 text-sm font-semibold">
       <Link href={`/app/awards/${lot.awardId}/conditions`} className="inline-flex min-h-10 items-center text-teal hover:underline">Conditions et échéances</Link>
@@ -174,9 +178,9 @@ function PaymentForm({ lot, projectId, correct, request, busy, onSubmit, onCance
   const [kind, setKind] = useState(correct?.kind ?? request?.kind ?? 'advance');
   const [amount, setAmount] = useState(correct || request ? String(Number(correct?.amountMillimes ?? request!.remainingMillimes) / 1000).replace('.', ',') : '');
   const [paidOn, setPaidOn] = useState(correct?.paidOn ?? '');
-  const [method, setMethod] = useState<LotPayment['method']>(correct?.method ?? 'transfer');
+  const [method, setMethod] = useState<LotPayment['method']>(correct?.method ?? (request?.paymentLink ? 'card' : 'transfer'));
   const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : '');
-  const [note, setNote] = useState(correct?.note ?? (request ? `Virement ${request.reference}` : ''));
+  const [note, setNote] = useState(correct?.note ?? (request ? `${request.paymentLink ? 'Paiement' : 'Virement'} ${request.reference}` : ''));
   const [reason, setReason] = useState('');
   const form = useRef<HTMLFormElement>(null);
   // Ouvert depuis une demande : le formulaire vient sous les yeux.

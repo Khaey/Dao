@@ -97,7 +97,10 @@ refus sans pouvoir déduire les conditions.
 Pour la première version, **base_version_id** vaut null. Ensuite il doit être
 exactement le **current_version.id** lu : une base obsolète renvoie un conflit.
 Les modes autorisés sont **none**, **daily**, **weekly**, **monthly**,
-**milestone**, **sub_lot**, **lot_end**, **project_end**. Si des échéances
+**milestone**, **sub_lot**, **lot_end**, **project_end**, **free**. **settlement_mode** est
+facultatif : **checked** ou **card** ; absent, le virement est direct. La première
+échéance peut porter **kind: advance** (#967). Les modes et limites suivent les
+réglages **payments.\***. Si des échéances
 chiffrées sont fournies, leur somme doit égaler le total attribué. Aucun montant
 n’est inventé.
 
