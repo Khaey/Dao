@@ -81,6 +81,10 @@ export function verifyEstimateResult(result: EstimateResult): { ok: boolean; mis
     if (!line.candidates.length) { mismatches.push(`${id}: priced line without a source`); continue; }
     if (line.candidates.some(c => c.priceKind === 'observed' && c.source?.dataNature !== (result.mode === 'simulation' ? 'fictitious_test' : 'real')))
       mismatches.push(`${id}: data nature does not match the estimate mode`);
+    // Un prix estimé par D.A.O. (#836) n'est honnête que signalé, sur la ligne et sur le résultat.
+    if (line.candidates.some(c => c.priceKind === 'dao_estimate')
+      && (result.mode === 'simulation' || !line.warnings.includes('dao_estimate_price') || !result.warnings.includes('dao_estimates_used')))
+      mismatches.push(`${id}: D.A.O. estimate is not flagged`);
     for (const c of line.candidates) {
       const t = candidateTotals(qty, c);
       if (t.htMinMinor !== c.totalHtMinMinor || t.htMaxMinor !== c.totalHtMaxMinor || t.ttcMinMinor !== c.totalTtcMinMinor || t.ttcMaxMinor !== c.totalTtcMaxMinor)
@@ -93,6 +97,8 @@ export function verifyEstimateResult(result: EstimateResult): { ok: boolean; mis
     const expected = priced.length && priced.every(l => l.totals[k] != null) ? priced.reduce((s, l) => s + (l.totals[k] as number), 0) : null;
     if ((result.totals[k] ?? null) !== expected) mismatches.push(`total ${k} ${result.totals[k]} ≠ ${expected}`);
   }
+  const daoLines = priced.filter(l => l.candidates.some(c => c.priceKind === 'dao_estimate')).length;
+  if ((result.totals.daoEstimatedLines ?? 0) !== daoLines) mismatches.push(`total: ${result.totals.daoEstimatedLines ?? 0} D.A.O. estimates announced ≠ ${daoLines}`);
   const complete = result.lines.length > 0 && result.lines.every(l => l.status === 'priced');
   const status = complete ? 'complete' : priced.length === 0 ? 'unavailable' : 'partial';
   if (result.coverage.status !== status) mismatches.push(`coverage ${result.coverage.status} ≠ ${status}`);

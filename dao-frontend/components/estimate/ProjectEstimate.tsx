@@ -34,13 +34,17 @@ const WARNINGS: Record<string, string> = {
   ttc_not_derivable_without_explicit_vat_rate: 'TTC non calculable : le tarif HT n’indique pas de taux de TVA.',
   components_only_other_components_may_be_missing: 'Prix par composantes publiées seulement : d’autres composantes peuvent manquer.',
   several_sources_range: 'Plusieurs sources équivalentes : fourchette min–max.',
-  price_available_quantity_missing: 'Un tarif existe, mais la quantité manque.',
+  price_available_quantity_missing: 'Un prix existe, mais la quantité manque.',
+  dao_estimate_price: 'Prix estimé par D.A.O., à confirmer par un devis.',
 };
 const COVERAGE: Record<string, { label: string; tone: 'success' | 'waiting' | 'red' }> = {
   complete: { label: 'Estimation complète', tone: 'success' },
   partial: { label: 'Estimation partielle', tone: 'waiting' },
   unavailable: { label: 'Estimation indisponible', tone: 'red' },
 };
+// Une estimation chiffrée avec des prix D.A.O. n'est jamais présentée comme une estimation complète et vérifiée.
+const coverageOf = (status: string, totals?: { daoEstimatedLines?: number }) => status === 'complete' && totals?.daoEstimatedLines
+  ? { label: 'Toutes les lignes ont un prix', tone: 'waiting' as const } : COVERAGE[status] ?? COVERAGE.unavailable;
 const ORIGIN: Record<string, string> = { explicit: 'Ajouté ici', validated_takeoff: 'Métré validé', assistant_scope: 'Périmètre de l’assistant', work_item: 'Ouvrage du lot, sans métré validé' };
 
 const tnd = (minor: number | null | undefined) => minor == null ? '—' : formatMillimes(minor);
@@ -73,6 +77,7 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
   const [mode, setMode] = useState<'reference' | 'simulation'>('reference');
   const [referenceDate, setReferenceDate] = useState('');
   const [includePrivate, setIncludePrivate] = useState(false);
+  const [includeEstimates, setIncludeEstimates] = useState(true);
   const [lines, setLines] = useState<Line[]>([]);
   const [preview, setPreview] = useState<any>(null);
   const [showPrivateForm, setShowPrivateForm] = useState(false);
@@ -86,6 +91,7 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
     if (!estimate) return;
     const inputs = estimate.current?.inputs ?? {};
     setLabel(estimate.label); setMode(inputs.mode ?? 'reference'); setIncludePrivate(Boolean(inputs.includePrivateAssumptions));
+    setIncludeEstimates(inputs.includeDaoEstimates ?? true);
     setReferenceDate(inputs.referenceDate ?? '');
     setLines((inputs.lines ?? []).filter((l: any) => l.origin === 'explicit').map((l: any) => ({ key: newKey(), workId: l.workId, scopeKey: l.scopeKey,
       mode: l.source?.kind ?? 'none', value: l.declaredValue ?? '', reference: l.source?.reference ?? '', takeoffId: l.source?.takeoffId ?? '' })));
@@ -112,7 +118,8 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
   useEffect(() => { void load(); }, [load]);
 
   const payload = () => ({
-    projectId, mode, includePrivateAssumptions: mode === 'reference' && includePrivate, referenceDate: referenceDate || undefined,
+    projectId, mode, includePrivateAssumptions: mode === 'reference' && includePrivate,
+    includeDaoEstimates: mode === 'reference' && includeEstimates, referenceDate: referenceDate || undefined,
     lines: lines.filter(l => l.workId).map(l => ({ workId: l.workId, scopeKey: l.scopeKey || 'default',
       ...(l.mode === 'declared' ? { quantity: { value: l.value.trim().replace(',', '.') }, source: { kind: 'declared', reference: l.reference.trim() } }
         : l.mode === 'takeoff' ? { source: { kind: 'takeoff', takeoffId: l.takeoffId } } : {}) })),
@@ -138,12 +145,12 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
   const workById = new Map(works.map(w => [w.id, w]));
   const takeoffs = (snapshot?.takeoffs ?? []).filter((t: any) => t.validatedRevision);
   const privateItems = (prices?.items ?? []).filter((i: any) => i.priceKind === 'private_assumption' && i.status !== 'retired');
-  const coverage = result ? (COVERAGE[result.coverage?.status] ?? COVERAGE.unavailable) : null;
+  const coverage = result ? coverageOf(result.coverage?.status, result.totals) : null;
 
   return <div className="space-y-5">
     <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
       <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-      <p><strong>Estimation indicative, non contractuelle.</strong> Elle ne remplace ni un devis, ni une offre, ni un contrat. Aucun prix n’est inventé : sans quantité ou sans tarif sourcé et vérifié, la ligne reste manquante.</p>
+      <p><strong>Estimation indicative, non contractuelle.</strong> Elle ne remplace ni un devis, ni une offre, ni un contrat. Sans quantité, une ligne reste sans montant.</p>
     </div>
     {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
     {notice && <p className="flex items-center gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" />{notice}</p>}
@@ -159,7 +166,8 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
           <label className="flex min-h-11 items-center gap-2"><input type="radio" name="estimate-mode" checked={mode === 'simulation'} onChange={() => { setMode('simulation'); setIncludePrivate(false); }} />Simulation (données fictives de test)</label>
         </fieldset>
       </div>
-      {mode === 'reference' && <label className="mt-3 flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" checked={includePrivate} onChange={e => setIncludePrivate(e.target.checked)} />Utiliser mes hypothèses privées ({privateItems.length}) en priorité, clairement signalées</label>}
+      {mode === 'reference' && <label className="mt-3 flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" checked={includeEstimates} onChange={e => setIncludeEstimates(e.target.checked)} />Compléter avec les prix estimés par D.A.O. quand aucun tarif vérifié n’existe</label>}
+      {mode === 'reference' && <label className="flex min-h-11 items-center gap-2 text-sm text-ink"><input type="checkbox" checked={includePrivate} onChange={e => setIncludePrivate(e.target.checked)} />Utiliser mes hypothèses privées ({privateItems.length}) en priorité, clairement signalées</label>}
 
       <ul className="mt-5 space-y-3" aria-label="Lignes ajoutées">
         {lines.map((line, index) => {
@@ -195,12 +203,13 @@ export default function ProjectEstimate({ projectId }: { projectId: string }) {
     </Card>
 
     {result && <EstimateResultView result={result} verification={shown?.verification} units={units} isPreview={Boolean(preview)} revision={preview ? null : current} coverage={coverage!} />}
-    {!result && <Card className="p-5 sm:p-6"><p className="font-semibold text-ink">Aucune estimation enregistrée</p><p className="mt-1 text-sm text-ink/65">Ajoutez des ouvrages et leurs quantités, puis calculez un aperçu. Sans quantité ni tarif sourcé, l’estimation restera indisponible et listera les informations à fournir.</p></Card>}
+    {!result && <Card className="p-5 sm:p-6"><p className="font-semibold text-ink">Aucune estimation enregistrée</p><p className="mt-1 text-sm text-ink/65">Ajoutez des ouvrages et leurs quantités, puis calculez un aperçu. Sans quantité, l’estimation restera indisponible et listera les informations à fournir.</p></Card>}
 
     {current && <Card className="p-5 sm:p-6">
       <SectionHeading title="Historique des révisions" description="Chaque calcul crée une révision immuable. Une révision retenue n’est jamais modifiée." action={<History size={18} aria-hidden="true" className="text-ink/50" />} />
       <ul className="mt-4 space-y-2">{(current.history ?? []).map((h: any) => <li key={h.revision} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sand px-3.5 py-2.5 text-sm">
-        <span className="font-semibold">Révision {h.revision}</span><Badge tone={(COVERAGE[h.coverageStatus] ?? COVERAGE.unavailable).tone}>{(COVERAGE[h.coverageStatus] ?? COVERAGE.unavailable).label}</Badge>
+        <span className="font-semibold">Révision {h.revision}</span><Badge tone={coverageOf(h.coverageStatus, h.totals).tone}>{coverageOf(h.coverageStatus, h.totals).label}</Badge>
+        {(h.totals?.daoEstimatedLines ?? 0) > 0 && <Badge tone="waiting">Prix estimés par D.A.O.</Badge>}
         {h.mode === 'simulation' && <Badge tone="clay">Simulation</Badge>}{current.approvedRevision === h.revision && <Badge tone="teal">Référence retenue</Badge>}
         <span className="text-ink/65">{h.pricedLines}/{h.totalLines} lignes chiffrées · HT {range(h.totals?.htMinMinor ?? null, h.totals?.htMaxMinor ?? null)}</span><span className="ml-auto text-xs text-ink/55">{date(h.createdAt)}</span>
       </li>)}</ul>
@@ -224,6 +233,7 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
     <div className="flex flex-wrap items-center gap-2">
       <Badge tone={coverage.tone}>{coverage.label}</Badge>
       {result.mode === 'simulation' && <Badge tone="clay"><FlaskConical size={12} aria-hidden="true" className="mr-1" />Simulation — données fictives</Badge>}
+      {(result.totals?.daoEstimatedLines ?? 0) > 0 && <Badge tone="waiting">Prix estimés par D.A.O.</Badge>}
       {isPreview ? <Badge>Aperçu non enregistré</Badge> : revision && <Badge>Révision {revision.currentRevision}{revision.status === 'approved' ? ' · référence retenue' : ''}</Badge>}
       {verification && <Badge tone={verification.ok ? 'success' : 'red'}>{verification.ok ? 'Calcul revérifié' : 'Écart de calcul détecté'}</Badge>}
     </div>
@@ -245,7 +255,8 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
     <h3 className="mt-6 text-sm font-bold text-ink">Détail et justification des lignes</h3>
     <ul className="mt-2 space-y-2">{(result.lines ?? []).map((line: any, index: number) => <li key={`${line.workItemId ?? line.workId}/${line.scopeKey}/${index}`}><details className="group rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-2 px-3.5 py-2.5 text-sm">
-        <span className="min-w-0 flex-1 font-semibold text-ink">{line.itemLabel ?? line.workLabel ?? line.workId}<span className="block text-xs font-normal text-ink/60">{line.requestTitle ? [line.requestTitle, line.projectSubLotTitle].filter(Boolean).join(' › ') : [line.lotLabel, line.subLotLabel].filter(Boolean).join(' › ')} · {ORIGIN[line.origin] ?? line.origin}</span></span>
+        <span className="min-w-0 basis-full font-semibold text-ink sm:flex-1 sm:basis-0">{line.itemLabel ?? line.workLabel ?? line.workId}<span className="block text-xs font-normal text-ink/60">{line.requestTitle ? [line.requestTitle, line.projectSubLotTitle].filter(Boolean).join(' › ') : [line.lotLabel, line.subLotLabel].filter(Boolean).join(' › ')} · {ORIGIN[line.origin] ?? line.origin}</span>
+          {line.candidates?.[0]?.priceKind === 'dao_estimate' && <span className="block text-xs font-normal text-ink/60"><span>Prix estimé pour :</span> <span>{line.candidates[0].conditions}</span></span>}</span>
         <span className="tabular-nums text-ink/75">{line.quantity ? `${line.quantity.value} ${units[line.quantity.unit] ?? line.quantity.unit}` : 'Quantité inconnue'}</span>
         <span className="tabular-nums font-semibold">{line.status === 'missing' ? 'Manquant' : `HT ${range(line.totals?.htMinMinor, line.totals?.htMaxMinor)}`}</span>
         <ChevronDown size={15} aria-hidden="true" className="text-ink/50 transition group-open:rotate-180" />
@@ -255,11 +266,12 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
         <p>Calcul : {line.formula ?? 'Non calculable'}. TTC : {range(line.totals?.ttcMinMinor, line.totals?.ttcMaxMinor)}.</p>
         {(line.candidates ?? []).map((c: any) => <div key={c.itemId} className="rounded-lg bg-sand p-3">
           <p className="font-semibold text-ink">{tnd(c.amountMinMinor)}{c.amountMaxMinor !== c.amountMinMinor ? ` – ${tnd(c.amountMaxMinor)}` : ''} / {units[line.unitCode] ?? line.unitCode} {c.taxBasis}{c.vatRateBp != null ? ` (TVA ${c.vatRateBp / 100} %)` : ' (TVA non indiquée)'} · {c.component === 'composite' ? 'prix global' : c.component}</p>
-          <p className="mt-1 text-xs">{c.priceKind === 'private_assumption' ? 'Hypothèse privée du chantier' : <>Source : {c.source?.uri ? <a className="text-teal underline" href={c.source.uri} target="_blank" rel="noreferrer">{c.source?.name}</a> : c.source?.name} — {c.source?.publisher}{c.source?.dataNature === 'fictitious_test' ? ' — DONNÉES FICTIVES' : ''}</>} · {c.sourceLocator} · observé le {date(c.observedOn)} · valable {date(c.validFrom)} → {c.validTo ? date(c.validTo) : 'sans fin'} · zone {c.zone === 'governorate' ? 'gouvernorat' : c.zone === 'national' ? 'nationale' : 'chantier'}{c.includes?.length ? ` · comprend : ${c.includes.join(', ')}` : ''}</p>
+          {c.priceKind === 'dao_estimate' ? <p className="mt-1 text-xs"><span>Prix estimé par D.A.O., non vérifié</span> · <span>{c.conditions}</span></p>
+          : <p className="mt-1 text-xs">{c.priceKind === 'private_assumption' ? 'Hypothèse privée du chantier' : <>Source : {c.source?.uri ? <a className="text-teal underline" href={c.source.uri} target="_blank" rel="noreferrer">{c.source?.name}</a> : c.source?.name} — {c.source?.publisher}{c.source?.dataNature === 'fictitious_test' ? ' — DONNÉES FICTIVES' : ''}</>} · {c.sourceLocator} · observé le {date(c.observedOn)} · valable {date(c.validFrom)} → {c.validTo ? date(c.validTo) : 'sans fin'} · zone {c.zone === 'governorate' ? 'gouvernorat' : c.zone === 'national' ? 'nationale' : 'chantier'}{c.includes?.length ? ` · comprend : ${c.includes.join(', ')}` : ''}</p>}
           {c.source?.licenseNote && <p className="mt-1 text-xs text-ink/55">Licence : {c.source.licenseNote}</p>}
         </div>)}
         {(line.missing ?? []).map((m: string) => <p key={m} className="text-red-700">{MISSING[m] ?? m}</p>)}
-        {(line.warnings ?? []).map((w: string) => <p key={w} className="text-amber-800">{WARNINGS[w] ?? w}</p>)}
+        {(line.warnings ?? []).map((w: string) => <p key={w} className="text-amber-800">{WARNINGS[w] ?? MISSING[w] ?? w}</p>)}
       </div>
     </details></li>)}</ul>
     <details className="mt-5 text-xs text-ink/60"><summary className="cursor-pointer font-semibold">Règles de calcul ({result.rules?.version ?? '—'})</summary><ul className="mt-2 list-disc space-y-1 pl-5">{[...(result.rules?.selection ?? []), result.rules?.rounding, result.rules?.tax, result.rules?.freshness].filter((r: unknown): r is string => typeof r === 'string').map((r: string) => <li key={r}>{r}</li>)}</ul></details>

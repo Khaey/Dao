@@ -24,7 +24,7 @@ type BudgetLot = {
 };
 export type BudgetSnapshot = {
   projectId: string; nonContractual: true;
-  planned: { available: false } | { available: true; approved: boolean; mode: string; referenceDate: string; coverage: { status: string; pricedLines: number; totalLines: number }; totals: { htMinMinor: number | null; htMaxMinor: number | null; ttcMinMinor: number | null; ttcMaxMinor: number | null } };
+  planned: { available: false } | { available: true; approved: boolean; mode: string; referenceDate: string; coverage: { status: string; pricedLines: number; totalLines: number }; totals: { htMinMinor: number | null; htMaxMinor: number | null; ttcMinMinor: number | null; ttcMaxMinor: number | null; daoEstimatedLines?: number } };
   awarded: { count: number; amountMillimes: string }; acceptedChanges: { acceptedCount: number; netMillimes: string; plusMillimes: string; minusMillimes: string };
   /** #850 : rapprochement des versements déclarés. Absent d'un budget sans suivi (démonstration). */
   payments?: { lots: number; completeLots: number; confirmedMillimes: string; advanceMillimes: string; pendingMillimes: string; pendingCount: number; disputedMillimes: string; disputedCount: number; maxBalanceMillimes: string; cancelledAwardsMillimes: string };
@@ -80,7 +80,7 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     {state === 'error' && <p role="alert" className="text-sm text-red-700">Budget indisponible pour le moment.</p>}
     {state === 'ready' && data && <>
       <div className={summaryGrid} data-testid="project-budget-tiles">
-        <SummaryTile icon={<Calculator size={20} />} label="Prévu (estimation privée)" mobileLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : '—'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC` : 'Aucune estimation'} />
+        <SummaryTile icon={<Calculator size={20} />} label="Prévu (estimation privée)" mobileLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : '—'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC${planned.totals.daoEstimatedLines ? ' · prix estimés par D.A.O.' : ''}` : 'Aucune estimation'} />
         <SummaryTile icon={<Layers size={20} />} label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : '—'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : 'Aucun lot attribué'} />
         <SummaryTile icon={<FilePen size={20} />} label="Modifications acceptées" mobileLabel="Modifications" value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : '—'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : 'Aucune'} />
         <SummaryTile icon={<Coins size={20} />} label="Attribué révisé" mobileLabel="Révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" />
