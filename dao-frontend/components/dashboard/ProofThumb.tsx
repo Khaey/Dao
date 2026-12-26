@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 
-// Miniature d'une preuve image : URL signée obtenue par la route existante /api/documents/download (mêmes droits d'accès que le téléchargement).
+// Miniature d'une preuve image : URL signée obtenue par la route des documents de chantier (/api/documents/download ne sert que les pièces des offres ; mêmes droits d'accès que le téléchargement).
 export default function ProofThumb({ illustrations, documentId, mime, name }: { illustrations?: Record<string, string>; documentId: string; mime: string; name: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const isImage = mime.startsWith('image/');
@@ -13,7 +13,7 @@ export default function ProofThumb({ illustrations, documentId, mime, name }: { 
       try {
         const { data } = await supabaseBrowser().auth.getSession();
         if (!data.session) return;
-        const response = await fetch('/api/documents/download', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ document_id: documentId }) });
+        const response = await fetch('/api/documents/project/download', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ document_id: documentId }) });
         const body = await response.json().catch(() => null);
         if (live && response.ok && typeof body?.data === 'string') setUrl(body.data);
       } catch { /* miniature facultative : le nom et le niveau restent affichés */ }
