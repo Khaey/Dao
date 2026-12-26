@@ -2,7 +2,7 @@
  * Estimations indicatives D.A.O. du simulateur (#836) : QUANTITÉS seulement, aucun prix ici.
  *
  * Les prix viennent de la liste unique du référentiel (`workPrices` de la façade publique, modifiable dans
- * Admin › Référentiel › Prix), la même que celle de l'estimation d'un chantier. Prix HT x quantités, petits travaux
+ * Admin › Référentiel › Ouvrages), la même que celle de l'estimation d'un chantier. Prix HT x quantités, petits travaux
  * +10 à 20 %, TVA de 19 %, fourchette. Hypothèses D.A.O. à ajuster par un professionnel : ni devis, ni relevé de marché.
  * Elles ne s'appliquent qu'aux estimations D.A.O. ; un prix sourcé et vérifié n'est jamais modifié.
  */

@@ -2,7 +2,7 @@
 
 Prix unitaires moyens HT fournis et posés x quantités moyennes par m² couvert, puis TVA et fourchette.
 Hypothèses D.A.O., ni relevé de marché ni devis.
-HISTORIQUE : méthode des prix de départ du 26/12/2026. Depuis, les prix se changent dans Admin › Référentiel › Prix
+HISTORIQUE : méthode des prix de départ du 26/12/2026. Depuis, les prix se changent dans Admin › Référentiel › Ouvrages
 (liste unique en base) et les quantités du simulateur dans dao-backend/src/simulator/dao-estimates.ts.
 Usage : python3 scripts/btp_indicative_estimates.py
 """

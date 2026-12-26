@@ -149,7 +149,7 @@ restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : 
 raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
 circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
-- **Liste unique** : Admin › Référentiel › Prix (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
+- **Liste unique** : Admin › Référentiel › Ouvrages (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
   mesure `work_price` ; écriture par `btp_dao_price_admin_v1` seul (Admin, révision attendue, auteur, motif facultatif, anciens
   prix conservés), effet immédiat, sans nouvelle version du catalogue. Aucun montant dans le code.
 - **Lecteurs** : `btp_estimate_compute` (fourchette) et `btp_sim_catalog_v1` (`workPrices`, prix moyen), par
@@ -162,5 +162,5 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
 - **Fin de vie** : un prix de l'architecte saisi et vérifié dans le registre remplace l'estimation, ouvrage par ouvrage.
 
 **Suite** : l'architecte corrige une liste de 32 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections
-se saisissent dans Admin › Référentiel › Prix. Pour le registre par ouvrage, chaque relevé devient une source
+se saisissent dans Admin › Référentiel › Ouvrages. Pour le registre par ouvrage, chaque relevé devient une source
 `real` (`human_entry`) datée et localisée, vérifiée par **deux Admins différents** ; cette saisie n'existe que par l'API.

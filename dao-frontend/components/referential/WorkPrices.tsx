@@ -4,11 +4,11 @@ import { cn } from '../../lib/utils';
 import { projectApi } from '../../lib/collaboration';
 import { formatMillimes } from '../../lib/money';
 import { SIMULATOR_PRICE_CODES, referenceRanges } from '../../../dao-backend/src/simulator/dao-estimates';
-import { Button as BaseButton, Card, DataTable, Input, type DataColumn } from '../ui';
+import { Button as BaseButton, Input } from '../ui';
 
-// #836 — liste unique des prix estimés : un changement ici met à jour l'estimation d'un chantier ET le simulateur.
+// #836 — prix estimés, affichés et modifiés à côté de chaque ouvrage : un changement ici met à jour l'estimation d'un chantier ET le simulateur.
 type Version = { revision: number; amount: number; min: number; max: number; at: string; actor: string | null; reason: string | null };
-type Price = { code: string; unitCode: string; label: string; conditions: string; revision: number; amount: number; min: number; max: number; history: Version[] };
+export type Price = { code: string; unitCode: string; label: string; conditions: string; revision: number; amount: number; min: number; max: number; history: Version[] };
 type PriceList = { prices: Price[] };
 
 const UNITS: Record<string, string> = { m: 'le mètre', m2: 'le m²', m3: 'le m³', unit: 'l’unité', package: 'le forfait' };
@@ -23,31 +23,42 @@ const toText = (millimes: number) => String(millimes / 1000).replace('.', ',');
 const toMillimes = (text: string) => { const clean = text.replace(/\s/g, '').replace(',', '.'); if (!/^\d{1,9}(\.\d{1,3})?$/.test(clean)) return null; const n = Math.round(Number(clean) * 1000); return n > 0 ? n : null; };
 function Button({ className, ...props }: React.ComponentProps<typeof BaseButton>) { return <BaseButton className={cn('rounded-field bg-vif font-bold hover:bg-teal', className)} {...props} />; }
 
-export default function PriceListTab() {
-  const [data, setData] = useState<PriceList | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
+/** Prix lus une fois pour l'onglet Ouvrages ; `null` tant qu'ils ne sont pas chargés. */
+export function usePrices() {
+  const [prices, setPrices] = useState<Price[] | null>(null), [error, setError] = useState('');
   const load = useCallback(async () => {
-    try { setData(await projectApi<PriceList>('/api/dao/simulator', { action: 'price_list' })); setError(''); }
+    try { setPrices((await projectApi<PriceList>('/api/dao/simulator', { action: 'price_list' })).prices); setError(''); }
     catch (e: any) { setError(e.message || 'Prix indisponibles.'); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  const selected = data?.prices.find(p => p.code === open) ?? null;
-  const columns: DataColumn<Price>[] = [
-    { id: 'label', header: 'Ouvrage', sortValue: p => p.label, cell: p => <><span className="font-bold">{p.label}</span><span className="block text-xs text-black/55">{p.conditions}</span></> },
-    { id: 'amount', header: 'Prix moyen HT', stackLabel: 'Prix moyen HT', align: 'right', sortValue: p => p.amount, cell: p => <span className="whitespace-nowrap"><strong>{formatMillimes(p.amount)}</strong> <span className="text-xs text-black/55">{UNITS[p.unitCode] ?? p.unitCode}</span></span> },
-    { id: 'range', header: 'Fourchette HT', align: 'right', hideBelow: 'md', cell: p => <span className="whitespace-nowrap">{range(p.min, p.max)}</span> },
-    { id: 'use', header: 'Utilisé par', hideBelow: 'lg', cell: p => [p.code.startsWith('btp_work_') ? 'Chantiers' : '', SIMULATOR_PRICE_CODES.has(p.code) ? 'Simulateur' : ''].filter(Boolean).join(' et ') },
-    { id: 'changed', header: 'Modifié', hideBelow: 'lg', sortValue: p => p.history[0]?.at, cell: p => p.revision === 1 ? <span className="whitespace-nowrap text-black/50">Prix de départ</span> : <>{day(p.history[0].at)}<span className="block text-xs text-black/55">{p.history[0].actor}</span></> },
-    { id: 'action', header: <span className="sr-only">Action</span>, align: 'right', cell: p => <button type="button" aria-label={`Modifier le prix : ${p.label}`} className="min-h-10 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-teal/5" onClick={() => { setNotice(''); setOpen(p.code); }}>Modifier</button> },
-  ];
-  return <div className="space-y-4">
-    <p className="text-sm text-black/65">Une seule liste pour l’estimation d’un chantier et le simulateur. Changez un prix ici : les deux suivent aussitôt. Ce sont des prix estimés, pas des tarifs vérifiés.</p>
-    {error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p> : null}
-    <p role="status" aria-live="polite" className={notice ? 'rounded-field bg-teal/10 p-3 text-sm text-teal' : 'sr-only'}>{notice}</p>
-    {data && selected ? <PriceForm key={`${selected.code}.${selected.revision}`} price={selected} prices={data.prices} onClose={() => setOpen(null)}
-      onSaved={next => { setData(next); setOpen(null); setNotice(`Prix enregistré : ${selected.label}. L’estimation d’un chantier et le simulateur l’utilisent maintenant.`); }} onStale={load} /> : null}
-    {data ? <DataTable deck label="Prix estimés" rows={data.prices} rowKey={p => p.code} columns={columns} searchText={p => `${p.label} ${p.conditions}`} empty="Aucun prix." /> : !error ? <p role="status">Chargement des prix…</p> : null}
-  </div>;
+  return { prices, error, load, setPrices };
+}
+export type Prices = ReturnType<typeof usePrices>;
+
+/** Prix moyen affiché à droite de l'ouvrage dans la liste. */
+export function PriceTag({ prices, code }: { prices: Price[] | null; code: string }) {
+  if (!prices) return null;
+  const price = prices.find(p => p.code === code);
+  return <span className="shrink-0 whitespace-nowrap text-right">{price ? <><strong className="block tabular-nums">{formatMillimes(price.amount)}</strong><span className="block text-xs text-black/50">{UNITS[price.unitCode] ?? price.unitCode}</span></> : <span className="text-xs text-black/50">Sans prix</span>}</span>;
+}
+
+/** Bloc prix de la fiche : montant, fourchette et modification sur place. */
+export function PriceBlock({ store, code }: { store: Prices; code: string }) {
+  const { prices } = store, [editing, setEditing] = useState(false), [notice, setNotice] = useState('');
+  if (!prices) return store.error ? null : <p role="status" className="text-sm text-black/55">Chargement du prix…</p>;
+  const price = prices.find(p => p.code === code);
+  if (!price) return <p className="rounded-field bg-sand p-3 text-sm">Pas de prix estimé pour cet ouvrage : il varie trop d’un chantier à l’autre.</p>;
+  const use = [code.startsWith('btp_work_') ? 'l’estimation des chantiers' : '', SIMULATOR_PRICE_CODES.has(code) ? 'le simulateur' : ''].filter(Boolean).join(' et ');
+  return <section aria-label="Prix estimé" className="rounded-field border border-deck-line p-3">
+    {editing ? <PriceForm key={price.revision} price={price} prices={prices} onClose={() => setEditing(false)} onStale={store.load}
+      onSaved={next => { store.setPrices(next.prices); setEditing(false); setNotice('Prix enregistré.'); }} />
+      : <><div className="flex flex-wrap items-center justify-between gap-3">
+        <p><span className="block text-xs font-semibold text-black/55">Prix estimé, hors taxes</span><strong className="text-xl tabular-nums">{formatMillimes(price.amount)}</strong> <span className="text-sm text-black/55">{UNITS[price.unitCode] ?? price.unitCode}</span></p>
+        <Button type="button" onClick={() => { setNotice(''); setEditing(true); }}>Modifier le prix</Button></div>
+        <p className="mt-1 text-sm text-black/65">De {range(price.min, price.max)}. {price.conditions}.</p>
+        <p className="text-xs text-black/55">Utilisé par {use}.{price.revision > 1 ? ` Modifié le ${day(price.history[0].at)}${price.history[0].actor ? ` par ${price.history[0].actor}` : ''}.` : ''}</p></>}
+    <p role="status" aria-live="polite" className={notice ? 'mt-2 text-sm font-semibold text-teal' : 'sr-only'}>{notice}</p>
+  </section>;
 }
 
 function PriceForm({ price, prices, onClose, onSaved, onStale }: { price: Price; prices: Price[]; onClose: () => void; onSaved: (next: PriceList) => void; onStale: () => Promise<void> }) {
@@ -81,8 +92,8 @@ function PriceForm({ price, prices, onClose, onSaved, onStale }: { price: Price;
     finally { setSaving(false); }
   }
   const field = 'text-sm font-semibold';
-  return <Card><form onSubmit={save} aria-label={`Modifier le prix : ${price.label}`} className="space-y-4">
-    <div><h2 className="text-lg font-bold">{price.label}</h2><p className="text-sm text-black/60">{price.conditions}. Prix hors taxes, pour {UNITS[price.unitCode] ?? price.unitCode}.</p></div>
+  return <form onSubmit={save} aria-label={`Modifier le prix : ${price.label}`} className="space-y-4">
+    <p className="text-sm text-black/65">{price.conditions}. Prix hors taxes, pour {UNITS[price.unitCode] ?? price.unitCode}.</p>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <label className={cn(field, 'col-span-2 sm:col-span-1')}>Prix moyen (TND)<Input autoFocus inputMode="decimal" value={amount} onChange={e => changeAmount(e.target.value)} /></label>
       <label className={field}>Minimum (TND)<Input inputMode="decimal" value={min} onChange={e => setMin(e.target.value)} /></label>
@@ -98,5 +109,5 @@ function PriceForm({ price, prices, onClose, onSaved, onStale }: { price: Price;
       <button type="button" className="min-h-11 px-4 text-sm font-semibold" onClick={onClose}>Fermer</button></div>
     {price.history.length > 1 ? <details className="text-sm"><summary className="cursor-pointer font-semibold">Anciens prix ({price.history.length - 1})</summary>
       <ul className="mt-2 space-y-1">{price.history.map(h => <li key={h.revision}>{day(h.at)} : <strong>{formatMillimes(h.amount)}</strong> ({range(h.min, h.max)}){h.actor ? ` par ${h.actor}` : ''}{h.reason ? `. ${h.reason}` : ''}</li>)}</ul></details> : null}
-  </form></Card>;
+  </form>;
 }

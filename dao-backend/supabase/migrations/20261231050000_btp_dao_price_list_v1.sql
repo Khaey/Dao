@@ -1,4 +1,4 @@
--- #836 — Une seule liste de prix estimés D.A.O., modifiable dans Admin › Référentiel › Prix (décision d'Ahmed, 26/12/2026).
+-- #836 — Une seule liste de prix estimés D.A.O., modifiable dans Admin › Référentiel › Ouvrages (décision d'Ahmed, 26/12/2026).
 -- Lue par l'estimation d'un chantier (btp_estimate_compute) ET par le simulateur public (btp_sim_catalog_v1).
 -- Tables existantes btp_sim_* réutilisées (révisions, auteur, événements append-only) : aucune nouvelle table.
 -- Ce sont des estimations HT, jamais des tarifs vérifiés : elles restent hors du registre btp_price_*, qui passe toujours avant.
