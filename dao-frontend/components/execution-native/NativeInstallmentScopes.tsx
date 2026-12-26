@@ -1,6 +1,7 @@
 'use client';
 
 import { timedFetch } from '../../lib/timed-fetch';
+import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
 import { useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -88,9 +89,7 @@ export default function NativeInstallmentScopes({ plan, lot, onUpdated }: { plan
     finally { setBusy(false); }
   }
 
-  return <div className="space-y-3 rounded-xl border border-black/10 bg-white p-4">
-    <div><h3 className="text-sm font-bold text-ink">Échéances des conditions (facultatif)</h3>
-      <p className="mt-1 text-xs text-black/60">Rattacher une échéance à un lot, un sous-lot, un jalon ou une période est purement informatif : aucun paiement, aucune facture ni signature n’est déclenché.</p></div>
+  return <OptionSection title="Échéances des conditions" used={agreement.installments.length > 0} help="Rattacher une échéance à un lot, un sous-lot, un jalon ou une période est purement informatif : aucun paiement, aucune facture ni signature n’est déclenché.">
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-teal/20 bg-teal/[0.04] p-3 text-sm text-teal">{notice}</p>}
     {agreement.installments.length === 0 ? <p className="text-sm text-black/55">Aucune échéance dans la version de conditions de ce lot.</p>
@@ -129,5 +128,5 @@ export default function NativeInstallmentScopes({ plan, lot, onUpdated }: { plan
           </form>}
         </li>;
       })}</ul>}
-  </div>;
+  </OptionSection>;
 }

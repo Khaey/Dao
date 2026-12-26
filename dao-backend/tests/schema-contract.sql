@@ -95,7 +95,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222063500','20261222074500'];
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
-  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000','20261227035000','20261227040000','20261227050000','20261228090000'];
+  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000','20261227035000','20261227040000','20261227050000','20261228090000','20261228100000'];
   expected_tables := expected_tables || ARRAY['lot_receptions','lot_reception_events','project_closure_events','project_reception_rules'];
   expected_versions := expected_versions || ARRAY['20261229010000'];
   expected_tables := expected_tables || ARRAY['material_choices','material_choice_options','material_choice_events'];

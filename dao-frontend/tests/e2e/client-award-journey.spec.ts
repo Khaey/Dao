@@ -40,7 +40,7 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'client-award', 'Peinture des pièces de vie.', lotTitle);
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');

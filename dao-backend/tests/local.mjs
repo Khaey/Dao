@@ -363,9 +363,8 @@ await test('client can withdraw an open request while the project version is dra
  const request=await db.query('select status from public.project_requests where id=$1',[withdrawalRequests[0].request]);eq(request.rows[0].status,'withdrawn');
  const link=await db.query('select id from public.project_version_requests where project_version_id=$1 and request_version_id=$2',[withdrawalProjectVersion,withdrawalRequests[0].requestVersion]);eq(link.rows.length,0);
 }));
-await test('project review submission requires both dates and preserves an open request',()=>as('clientA',async()=>{
- await denied(`select public.submit_project_for_review('${incompleteReviewProject}')`,'23514');
- const draft=await db.query('select status from public.project_versions where id=$1',[incompleteReviewVersion]);eq(draft.rows[0].status,'draft');
+await test('project review submission accepts missing dates and preserves an open request',()=>as('clientA',async()=>{
+ const undated=await db.query('select (public.submit_project_for_review($1)).status as status',[incompleteReviewProject]);eq(undated.rows[0].status,'client_review');
  const submitted=await db.query('select (public.submit_project_for_review($1)).status as status',[withdrawalProject]);eq(submitted.rows[0].status,'client_review');
  const request=await db.query('select status from public.project_requests where id=$1',[withdrawalRequests[1].request]);eq(request.rows[0].status,'open');
 }));

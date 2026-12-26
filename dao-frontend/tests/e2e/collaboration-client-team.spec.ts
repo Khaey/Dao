@@ -14,7 +14,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   await acceptWithLogin(page, project.link, e2eArtisan!);
   await expect(page.getByRole('heading', { name: project.title })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Modifier le projet' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Revoir le DAO' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Vérifier mon dossier' })).toHaveCount(0);
   await page.goto('/app/projects');
   const artisanRow = page.locator(`[data-testid="project-row-${project.projectId}"]:visible`);
   await expect(artisanRow).toContainText(project.title);
@@ -37,7 +37,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
   await page.getByRole('button', { name: 'Ajouter un lot', exact: true }).click();
   await page.getByLabel('Métier', { exact: true }).selectOption({ label: 'Plomberie' });
   await page.getByLabel('Intitulé du lot').fill('Plomberie à rechercher');
-  await page.getByLabel('Périmètre des travaux').fill('Un professionnel reste à trouver pour la plomberie.');
+  await page.getByLabel('Travaux à faire').fill('Un professionnel reste à trouver pour la plomberie.');
   await page.getByRole('button', { name: 'Ajouter la demande' }).click();
   const missingRow = page.getByRole('region', { name: 'Tableau des lots' }).getByRole('row').filter({ hasText: 'Plomberie à rechercher' });
   await expect(missingRow).toHaveCount(1);
@@ -63,9 +63,9 @@ test('Client avec équipe existante : invitation, chantier commun et publication
     desired_end_date: endDate,
   })]);
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await expect(page.getByRole('button', { name: 'Soumettre pour revue DAO' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Envoyer mon dossier' })).toBeEnabled();
   expect(await adminRows('publications', `project_id=eq.${project.projectId}&select=id`)).toHaveLength(0);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
   await expect(page.getByRole('main').getByText('En attente de validation D.A.O.', { exact: true })).toBeVisible();
   const reviewerContext = await browser.newContext({ viewport: page.viewportSize() || undefined });
   try {

@@ -18,7 +18,7 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   const trades = await adminRows('trades', 'code=eq.general_contractor&select=id');
   expect((await actorCommand(page, e2eClient!, '/api/projects/requests', { project_id: project.projectId, trade_id: trades[0].id, title: lotB, scope: 'Électricité de l’étage.', budget_millimes: null })).ok()).toBeTruthy();
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');

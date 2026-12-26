@@ -13,7 +13,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
 
   // Entrée unique depuis la fiche chantier : sans ouvrage, les métrés renvoient vers les lots (#577).
   await page.getByText('Plus d’options : quantités et estimation').click();
-  await page.getByRole('link', { name: 'Saisir les métrés' }).click();
+  await page.getByRole('link', { name: 'Saisir les quantités' }).click();
   await expect(page).toHaveURL(`/app/projects/${project.projectId}/metres`);
   await expect(page.getByRole('heading', { name: 'Métrés', level: 1 })).toBeVisible();
   await expect(page.getByTestId('validation-policy')).toContainText('Aucun gestionnaire n’est affecté');

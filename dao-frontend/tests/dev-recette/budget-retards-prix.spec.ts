@@ -2,7 +2,7 @@ import { FIXTURES, resolveOwnedFixture } from "./transaction-fixtures";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
 
 // #619 C5/C6/C7 — recette DEV en lecture seule du Budget consolidé, des causes de retard (Planning)
-// et de l'incidence prix des modifications de périmètre. Aucune écriture sur le DEV partagé.
+// et de l'incidence prix des modifications des travaux. Aucune écriture sur le DEV partagé.
 
 test("Budget : synthèse consolidée du Client propriétaire", async ({ as, snap }) => {
   const client = await as("clientA");
