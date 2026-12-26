@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sharedCatalog } from '../src/simulator/catalogCache.js';
+import { sharedCatalog } from '../src/server/simulatorHandler.js';
 
 test('public simulator catalog: simultaneous visitors share one read, and a withdrawn price disappears on expiry', async () => {
   let clock = 0, reads = 0, price = 'publié';

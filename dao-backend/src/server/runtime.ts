@@ -61,8 +61,7 @@ import { createOceStatusHandler } from './oceStatusHandler.js';
 import { DropboxSignTestTransport } from '../integrations/providers/dropboxSignTestTransport.js';
 import { createHash } from 'node:crypto';
 import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
-import { sharedCatalog } from '../simulator/catalogCache.js';
-import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from './simulatorHandler.js';
+import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler, sharedCatalog } from './simulatorHandler.js';
 
 function env(name: string) { const value = process.env[name]; if (!value) throw new Error(`Missing environment variable: ${name}`); return value; }
 
