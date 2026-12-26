@@ -61,7 +61,7 @@ import { createOceStatusHandler } from './oceStatusHandler.js';
 import { DropboxSignTestTransport } from '../integrations/providers/dropboxSignTestTransport.js';
 import { createHash } from 'node:crypto';
 import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
-import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from './simulatorHandler.js';
+import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler, sharedCatalog } from './simulatorHandler.js';
 
 function env(name: string) { const value = process.env[name]; if (!value) throw new Error(`Missing environment variable: ${name}`); return value; }
 
@@ -439,8 +439,9 @@ function simulatorClientHash(request: Request) {
   if (!ip) return null;
   return createHash('sha256').update(`${process.env.DAO_SUPABASE_SECRET_KEY ?? ''}:simulateur:${ip}`).digest('hex');
 }
+const publicCatalog = sharedCatalog(() => simulator().catalog());
 export function createSimulatorPublicApi() {
-  return createSimulatorPublicHandler(simulator(), simulatorClientHash);
+  return createSimulatorPublicHandler({ catalog: publicCatalog, requestReport: input => simulator().requestReport(input) }, simulatorClientHash);
 }
 export function createSimulatorClaimApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
