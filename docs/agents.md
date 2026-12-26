@@ -21,6 +21,7 @@
 | **CLAUDE Arabe** (25/12/2026) | [#922](https://github.com/Khaey/Dao/issues/922) : D.A.O. en arabe tunisien, écrans Client et Artisan ; responsable unique |
 | **CLAUDE Matériaux** (25/12/2026) | [#936](https://github.com/Khaey/Dao/issues/936) : choix des matériaux par le Client, branché sur Décisions ; responsable unique |
 | **CLAUDE Carnet** (25/12/2026) | [#926](https://github.com/Khaey/Dao/issues/926) : carnet de chantier sur téléphone (photo directe, envoi gardé sans réseau, alertes) ; responsable unique |
+| **CLAUDE Abonnements** (26/12/2026) | [#974](https://github.com/Khaey/Dao/issues/974) : abonnements par profil, virement confirmé par l'Admin, désactivés par défaut ; choix du modèle et des prix attendu du propriétaire |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 
 **Règle propriétaire** : création manuelle toujours disponible ; assistant BTP facultatif et paramétrable ; design PC et **mobile d'abord** ; sélection d'ouvrages persistante par lot/sous-lot facultatif ; coûts et quantités vérifiables uniquement. **Un chantier = un responsable**.

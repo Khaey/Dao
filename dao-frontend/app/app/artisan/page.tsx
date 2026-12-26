@@ -1,4 +1,5 @@
 'use client';
+import LimitNotice from '../../../components/subscriptions/LimitNotice';
 import ProjectHero, { heroAction } from '../../../components/project-tabs/ProjectHero';
 import { formatMillimes } from '../../../lib/money';
 
@@ -147,6 +148,7 @@ export default function ArtisanDashboard() {
   if (allowed === false) return <Card><h1 className="text-xl font-semibold">Espace réservé aux artisans</h1><p className="mt-2 text-sm text-black/60">Votre compte ne dispose pas du rôle Artisan / Entreprise.</p></Card>;
   return <section className="space-y-4">
     <ProjectHero slim photo="/simulateur/construire.webp" title="DAO disponibles" titleId="dao-title" as="h1" aside={<Link href="/app/artisan/offers" className={heroAction}>Mes offres<ArrowRight aria-hidden="true" size={15} /></Link>}>{rows.length} DAO accessible{rows.length > 1 ? 's' : ''} aux offres, dans vos spécialités ou sur invitation.</ProjectHero>
+    <LimitNotice profile="contractor" />
     {/* #356 owner decision: no profile card on « DAO disponibles ». Only a compact notice when a restriction
         actually applies (suspended profile or requested corrections), with the way to fix it. */}
     {!responds && <div role="note" className={`flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center ${professional?.verification_status === 'suspended' ? 'border-red-200 bg-red-50 text-red-800' : 'border-clay/25 bg-clay/[0.05] text-black/70'}`}>

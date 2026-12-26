@@ -1,5 +1,6 @@
 'use client';
 
+import LimitNotice from '../../../../components/subscriptions/LimitNotice';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Building2, CalendarDays, Info, MapPin, Plus, Search, Trash2, Users, Wallet, Wand2, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -66,6 +67,7 @@ export default function NewProject() {
   ];
   return <section className="mx-auto max-w-4xl space-y-4">
     <CreationHeader backHref="/app/projects" title="Nouveau chantier" description="Comment voulez-vous démarrer ? Vous pourrez tout compléter ensuite." />
+    <LimitNotice profile="client" />
     <div className={cn('grid gap-4', assistantEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
       {assistantEnabled && <Link href="/app/projects/new/assistant" data-testid="entry-assistant" className={choiceCard}><ChoiceContent icon={Wand2} title="Avec l’assistant" text="Quelques questions simples, une à la fois." /></Link>}
       {choices.map(choice => <button key={choice.id} type="button" data-testid={`entry-${choice.id}`} onClick={() => setMode(choice.id)} className={choiceCard}><ChoiceContent {...choice} /></button>)}

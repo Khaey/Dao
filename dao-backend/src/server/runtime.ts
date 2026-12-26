@@ -53,6 +53,7 @@ import { createLotPaymentsHandler } from './lotPaymentsHandler.js';
 import { createWorkContractsHandler } from './workContractsHandler.js';
 import { createLotReceptionsHandler } from './lotReceptionsHandler.js';
 import { createMaterialChoicesHandler } from './materialChoicesHandler.js';
+import { createSubscriptionsHandler } from './subscriptionsHandler.js';
 import { createPhoneAlertsHandler, createSitePhotosHandler } from './sitePhotosHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
@@ -165,6 +166,11 @@ export function createLotReceptionsApi(request:Request) {
   return createLotReceptionsHandler({db:db as any,service,resolveActor,...privateUploads(service)});
 }
 
+/** Abonnement de la personne connectée, et suivi réservé à l'Admin : la base revérifie le rôle. */
+export function createSubscriptionsApi(request:Request,scope:'mine'|'admin') {
+  const {db,resolveActor}=requestScope(request);
+  return createSubscriptionsHandler(db as any,resolveActor,scope);
+}
 /** #936 : choix des matériaux. La base décide des droits sous le JWT de l'appelant ; le stockage ne sert que les photos qu'elle a rendues. */
 export function createMaterialChoicesApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
