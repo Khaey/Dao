@@ -37,6 +37,7 @@ et réserves
 | Réception technique et réserves | Spécification dans [#425](https://github.com/Khaey/Dao/issues/425) ; résumé [decisions.md §9](../decisions.md#9-réception-technique-et-réserves-p11) | #425, #438 |
 | Réception des lots, garanties convenues, solde final et clôture | [lot-reception-v1.md](lot-reception-v1.md) | #911 |
 | Versements déclarés, rapprochement et solde par lot | [lot-payments-v1.md](lot-payments-v1.md) | #850 |
+| Abonnements par profil (en attente du choix du propriétaire) | [subscriptions-v1.md](subscriptions-v1.md) | #974 |
 | Assistant BTP (description libre → chantier) et contrat du référentiel | [assistant-btp.md](assistant-btp.md) | #543, #541 |
 | Base de prix BTP sourcés et estimation budgétaire justifiée (non contractuelle) | [btp-estimates.md](btp-estimates.md) | #551 |
 | Paramètres (moteur Settings) | [settings-engine.md](settings-engine.md), spécification S0 [#423](https://github.com/Khaey/Dao/issues/423#issuecomment-6392554996) | #423, #426, #126 |

@@ -4,12 +4,12 @@
 // D.A.O. n'encaisse et ne transfère aucun argent ; une demande n'est ni une facture ni une dette.
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Copy, CreditCard, ExternalLink, Send } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, CreditCard, ExternalLink, Send } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
 import { tndToMillimes } from '../../lib/bid-sub-lots';
 import { StatusBadge, ToolButton } from '../ui';
-import { day, field, label, Primary, ReasonForm, type Run } from './parts';
+import { CopyLine, day, field, label, Primary, ReasonForm, type Run } from './parts';
 import { askable } from './PaymentPlan';
 import { awaitsCheck, cleanRib, requestState, showRib, validRib, type Installment, type PaymentLot, type PaymentRequest } from './model';
 
@@ -34,16 +34,6 @@ export default function PaymentRequests({ lot, projectId, asking, onAsking, busy
         return <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"><span className="min-w-0 text-ink"><strong>{r.label}</strong> <span className="text-ink/65">· {day(r.requestedAt)} · {r.reference}</span>{end?.reason && <span className="block break-words text-ink/70">Motif : {end.reason}</span>}</span>
           <span className="flex items-center gap-3 tabular-nums text-ink">{formatMillimes(r.amountMillimes)}<StatusBadge vivid tone={requestState[r.state].tone}>{requestState[r.state].label}</StatusBadge></span></li>; })}</ul></details>}
   </section>;
-}
-
-function CopyLine({ name, value, copy }: { name: string; value: string; copy: string }) {
-  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
-  async function run() {
-    try { await navigator.clipboard.writeText(copy); setState('done'); } catch { setState('failed'); }
-    window.setTimeout(() => setState('idle'), 2500);
-  }
-  return <div className="flex items-center justify-between gap-3 py-1.5"><div className="min-w-0"><dt className="text-xs text-ink/60">{name}</dt><dd className="break-words font-semibold tabular-nums text-ink">{value}</dd></div>
-    <button type="button" onClick={() => void run()} aria-label={`Copier : ${name}`} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 text-sm font-semibold text-teal hover:underline">{state === 'done' ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}<span aria-live="polite">{state === 'done' ? 'Copié' : state === 'failed' ? 'Copie impossible' : 'Copier'}</span></button></div>;
 }
 
 /** Où en est l'étape : terminée, vérifiée, payée, confirmée. */

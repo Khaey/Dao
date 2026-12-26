@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, BadgeCheck, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { Activity, BadgeCheck, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, BadgeDollarSign, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { announceWorkspaceChange } from '../../lib/workspace-events';
@@ -127,6 +127,7 @@ export default function RoleNav() {
   const [ready, setReady] = useState(false);
   const [workspace, setWorkspace] = useState<'client'|'contractor'>('client');
   const [switching, setSwitching] = useState(false);
+  const [subscriptions, setSubscriptions] = useState(false);
 
   useEffect(() => {
     const supabase = supabaseBrowser();
@@ -183,6 +184,13 @@ export default function RoleNav() {
   useEffect(() => { setOpen(false); }, [pathname]);
   // Unread D.A.O. support replies (Client/Artisan). Silent when the support API is not deployed or fails.
   const supportUser = ready && !roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor'));
+  // Abonnements éteints ou sans objet pour cette personne : aucune entrée de menu.
+  useEffect(() => {
+    if (!supportUser) return;
+    let active = true;
+    void supabaseBrowser().rpc('subscription_menu_v1').then(({ data }: { data: unknown }) => { if (active) setSubscriptions(data === true); });
+    return () => { active = false; };
+  }, [supportUser]);
   const { support } = useUnreadCounts();
   const supportUnread = supportUser ? support : 0;
 
@@ -248,6 +256,7 @@ export default function RoleNav() {
     { href: '/app/professionals', label: 'Professionnels', icon: HardHat, show: has('client') },
     { href: '/app/invitations', label: 'Mes invitations', icon: Mail, show: !staff && (has('client') || has('contractor')) },
     { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor')) },
+    { href: '/app/abonnement', label: 'Mon abonnement', icon: BadgeDollarSign, show: supportUser && subscriptions },
     { href: '/app/dao/review', label: 'Revues', icon: ClipboardCheck, show: staff, group: 'Dossiers' },
     { href: '/app/dao/projects', label: 'Chantiers', icon: FolderKanban, show: staff, group: 'Dossiers' },
     { href: '/app/dao/tracking', label: 'Suivi terrain', icon: Activity, show: staff, group: 'Dossiers' },
@@ -259,6 +268,7 @@ export default function RoleNav() {
     { href: '/app/dao/reviews', label: 'Avis', icon: Star, show: staff, group: 'Relations' },
     { href: '/app/dao/support', label: 'Assistance', icon: LifeBuoy, show: staff, group: 'Relations' },
     { href: '/app/dao/users', label: 'Utilisateurs & rôles', icon: UserCog, show: admin, group: 'Gouvernance' },
+    { href: '/app/dao/subscriptions', label: 'Abonnements', icon: BadgeDollarSign, show: admin, group: 'Gouvernance' },
     { href: '/app/dao/referential', label: 'Référentiel', icon: BookOpen, show: admin, group: 'Gouvernance' },
     { href: '/app/dao/simulator', label: 'Barème simulateur', icon: Calculator, show: admin, group: 'Gouvernance' },
     { href: '/app/dao/history', label: 'Historique', icon: History, show: staff, group: admin ? 'Gouvernance' : 'Traçabilité' },
