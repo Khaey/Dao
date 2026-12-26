@@ -23,6 +23,7 @@ export default function Privacy() {
     <LegalSection title="Qui voit vos données">
       <ul>
         <li>Les participants d’un chantier, chacun selon son rôle. Un professionnel ne voit jamais les offres, les prix ou les documents d’un concurrent.</li>
+        <li>Tout le monde, sans compte, pour la fiche d’un professionnel qui a donné son accord : nom commercial, métiers, ville et zones, réalisations et photos approuvées, note et avis. Ses coordonnées et ses justificatifs n’y figurent jamais, l’auteur d’un avis n’y est pas nommé, et le professionnel peut retirer sa fiche à tout moment.</li>
         <li>L’équipe D.A.O. habilitée, pour vérifier les demandes et vous aider.</li>
         <li>Les personnes à qui vous envoyez vous-même un lien de partage, jusqu’à son expiration ou sa révocation.</li>
         <li>Nos prestataires techniques, uniquement pour faire fonctionner le service : OVH (France), Supabase (région <Fill value={legal.dataRegion} />) et Resend (États-Unis) pour les e-mails.</li>

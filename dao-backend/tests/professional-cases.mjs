@@ -151,6 +151,59 @@ export async function professionalCases(db, check) {
     await assert.rejects(()=>verify('admin'),e=>e.code==='23514'&&/assurance/.test(e.message)&&!/identité/.test(e.message));
     await db.query("update dao_private.setting_overrides set superseded_at=now() where key='moderation.badge_pieces'");
   });
+  await check('PRO web page: explicit consent only, no contact/legal data, withdrawal immediate; insurance end date and single reminder',async()=>{
+    const web=()=>as('anon',async()=>(await db.query('select public.web_professional($1) as value',[cp])).rows[0].value);
+    const list=()=>as('anon',async()=>(await db.query('select public.web_professionals() as value')).rows[0].value.filter(x=>x.id===cp));
+    const show=(who,v)=>rpc(who,'set_my_web_visibility',[v]);
+    await db.query("update public.contractor_profiles set verification_status='verified',public_identity_status='approved' where id=$1",[cp]);
+    await db.query("update public.contractor_profile_details set review_status='approved' where contractor_id=$1",[cp]);
+    assert.equal(await web(),null); assert.equal((await list()).length,0);
+    await deny(()=>show('client',true),'42501'); await deny(()=>show('pro',null),'22023');
+    await as('anon',()=>deny(()=>db.query('select public.set_my_web_visibility(true)'),'42501'));
+    assert.deepEqual(await show('pro',true),{visible:true,online:true});
+    const page=await web(),raw=JSON.stringify(page);
+    assert.equal((await list()).length,1); assert.equal(page.name,'Atelier public');
+    for(const hidden of ['Identité privée','+21620000001','Adresse privée','object_path','legal_name','user_id','@'])assert.equal(raw.includes(hidden),false,hidden);
+    for(const who of ['anon','pro','client'])await as(who,()=>deny(()=>db.query('select public.web_professional_photo($1)',[cp]),'42501'));
+    // Un contact glissé dans le nom ou la ville n'est jamais publié.
+    await db.query("update public.contractor_profile_details set city='Tunis 20 123 456' where contractor_id=$1",[cp]); assert.equal((await web()).city,null);
+    await db.query("update public.contractor_profile_details set city='Tunis' where contractor_id=$1",[cp]);
+    // Photo : seulement approuvée, consentie, d'une réalisation publiée.
+    const work=(await db.query("insert into public.portfolio_projects(contractor_id,title,description,status,publication_consent) values($1,'Villa','x','published',true) returning id",[cp])).rows[0].id;
+    const photoId=(await db.query("insert into public.portfolio_assets(portfolio_project_id,contractor_id,object_path,original_name,mime_type,size_bytes,public_consent,status,content_sha256) values($1,$2,$3,'a.jpg','image/jpeg',10,true,'approved',$4) returning id",[work,cp,`portfolio/${work}/${randomUUID()}`,'a'.repeat(64)])).rows[0].id;
+    const file=()=>rpc('service','web_professional_photo',[photoId]);
+    assert.equal((await file()).mime_type,'image/jpeg'); assert.deepEqual((await web()).portfolio.find(p=>p.title==='Villa').photos,[photoId]);
+    await db.query('update public.portfolio_assets set public_consent=false where id=$1',[photoId]); assert.equal(await file(),null);
+    await db.query('update public.portfolio_assets set public_consent=true where id=$1',[photoId]);
+    await db.query("update public.contractor_profiles set verification_status='pending' where id=$1",[cp]); assert.equal(await web(),null); assert.equal(await file(),null);
+    await db.query("update public.contractor_profiles set verification_status='verified' where id=$1",[cp]);
+    assert.notEqual(await web(),null); await show('pro',false); assert.equal(await web(),null); assert.equal(await file(),null); assert.equal((await list()).length,0);
+
+    // Assurance : renouveler ne retire pas le badge ; date déclarée avant approbation, corrigée ensuite par D.A.O. seule.
+    const day=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+    const paper=async until=>{const f=await cmd('pro','file_create',{kind:'professional',purpose:'insurance',object_path:`professional/${cp}/ins-${randomUUID()}.pdf`,original_name:'assurance.pdf',mime_type:'application/pdf',size_bytes:100});
+      await rpc('service','professional_confirm_upload',['professional',f.id,users.pro,'e'.repeat(64)]); await rpc('pro','set_insurance_expiry',[f.id,until]);
+      await cmd('reviewer','review_file',{kind:'professional',id:f.id,approve:true,revision:2}); return f.id;};
+    const alerts=()=>as('pro',async()=>(await db.query("select id from public.notifications where kind='insurance_expiring'")).rows.length);
+    const remind=()=>rpc('service','send_insurance_reminders',[]);
+    const first=await paper(day(60)); assert.equal((await dossier()).profile.verification_status,'verified');
+    await deny(()=>rpc('pro','set_insurance_expiry',[first,day(400)]),'23514'); await deny(()=>rpc('other','set_insurance_expiry',[first,day(400)]),'42501');
+    await deny(()=>rpc('pro','insurance_overview',[]),'42501'); await as('pro',()=>deny(()=>db.query('select public.send_insurance_reminders()'),'42501'));
+    await remind(); assert.equal(await alerts(),0);
+    await rpc('reviewer','set_insurance_expiry',[first,day(10)]);
+    assert.equal(await remind(),1); assert.equal(await remind(),0); assert.equal(await alerts(),1);
+    const inbox=(await rpc('pro','my_notifications_s2',[])).rows.find(n=>n.kind==='insurance_expiring'); assert.equal(inbox.target_id,first);
+    assert.equal((await rpc('admin','insurance_overview',[])).rows.find(r=>r.contractor_id===cp).valid_until,day(10));
+    await paper(day(300)); assert.equal(await alerts(),0,'renewed'); assert.equal(await remind(),0);
+    // Exigée par l'Admin : une assurance terminée ne suffit pas pour accorder le badge.
+    await db.query("update public.contractor_files set valid_until=current_date-5 where contractor_id=$1 and purpose='insurance' and status='approved'",[cp]);
+    const missing=async()=>(await db.query('select dao_private.badge_pieces_missing($1) v',[cp])).rows[0].v;
+    await rpc('admin','admin_setting_command',['set',JSON.stringify({key:'moderation.badge_pieces',scope:'global',value:['insurance'],reason:'Essai',expected_override_id:null})]);
+    assert.deepEqual(await missing(),['insurance']);
+    await db.query("update public.contractor_files set valid_until=null where contractor_id=$1 and purpose='insurance'",[cp]); assert.deepEqual(await missing(),[]);
+    await db.query("update dao_private.setting_overrides set superseded_at=now() where key='moderation.badge_pieces' and superseded_at is null");
+    await db.query("delete from public.portfolio_assets where id=$1",[photoId]); await db.query('delete from public.portfolio_projects where id=$1',[work]);
+  });
   await check('PRO suspension survives legal edits and blocks publication; audit contains field names only',async()=>{
     await db.query("update public.contractor_profiles set verification_status='suspended' where id=$1",[cp]);
     await cmd('pro','details',{tax_identifier:'SECRET-TAX'}); assert.equal((await dossier()).profile.verification_status,'suspended');
