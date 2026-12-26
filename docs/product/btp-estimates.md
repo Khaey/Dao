@@ -155,6 +155,7 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
 - **Excel** : même écran, « Exporter en Excel » puis « Importer un fichier Excel » (500 lignes au plus, aperçu avant d'enregistrer, tout ou
   rien, `btp_admin_import_works`). Les prix changent aussitôt ; les ouvrages ajoutés ou renommés vont dans le brouillon du référentiel,
   créé au besoin, et attendent sa publication. Une ligne absente du fichier ne supprime rien ; l'unité et le sous-lot d'un ouvrage ne changent pas.
+  Recette DEV manuelle : `tests/dev-recette/referentiel-excel-836.spec.ts` (un seul prix changé par Excel, vérifié, puis remis à l'origine).
 - **Lecteurs** : `btp_estimate_compute` (fourchette) et `btp_sim_catalog_v1` (`workPrices`, prix moyen), par
   `dao_private.btp_dao_price_list_v1()`. L'estimation ne la lit que si la demande contient `includeDaoEstimates: true` (coché par
   défaut à l'écran, absent par défaut dans l'API), en mode `reference`, sans tarif vérifié ni hypothèse privée applicable.
