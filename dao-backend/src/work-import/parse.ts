@@ -4,7 +4,7 @@
 // Aucune quantité ni prix n'est lu ici : seules les colonnes Ouvrage, Unité et Sous-lot existent.
 export const IMPORT_MAX_LINES = 500;
 
-const UNIT_ALIASES: Record<string, string> = {
+export const UNIT_ALIASES: Record<string, string> = {
   m: 'm', ml: 'm', 'm.l': 'm', 'm.l.': 'm', metre: 'm', mètre: 'm', 'mètre linéaire': 'm', 'metre lineaire': 'm',
   m2: 'm2', 'm²': 'm2', 'metre carre': 'm2', 'mètre carré': 'm2', m3: 'm3', 'm³': 'm3', 'metre cube': 'm3', 'mètre cube': 'm3',
   u: 'unit', unit: 'unit', unite: 'unit', 'unité': 'unit', piece: 'unit', 'pièce': 'unit', pce: 'unit', nb: 'unit', ens: 'unit',
@@ -16,7 +16,7 @@ export type ImportRow = { line: number; label: string; unitCode: string | null; 
 export type ImportPreview = { rows: ImportRow[]; hasHeader: boolean; delimiter: string; errors: string[]; valid: number; invalid: number };
 export type ImportSubLot = { id: string; title: string };
 
-const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const HEADER_LABEL = /^(ouvrage|ouvrages|libelle|designation|description|travaux|article)$/;
 const HEADER_UNIT = /^(unite|unit|u)$/;
 const HEADER_SUB = /^(sous-?lot|sous lot|zone|piece)$/;

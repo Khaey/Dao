@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils';
 import { projectApi } from '../../lib/collaboration';
 import { formatMillimes } from '../../lib/money';
 import { SIMULATOR_PRICE_CODES, referenceRanges } from '../../../dao-backend/src/simulator/dao-estimates';
+import { scaleBound } from '../../../dao-backend/src/work-import/referential';
 import { Button as BaseButton, Input } from '../ui';
 
 // #836 — prix estimés, affichés et modifiés à côté de chaque ouvrage : un changement ici met à jour l'estimation d'un chantier ET le simulateur.
@@ -35,12 +36,7 @@ export function usePrices() {
 }
 export type Prices = ReturnType<typeof usePrices>;
 
-/** Prix moyen affiché à droite de l'ouvrage dans la liste. */
-export function PriceTag({ prices, code }: { prices: Price[] | null; code: string }) {
-  if (!prices) return null;
-  const price = prices.find(p => p.code === code);
-  return <span className="shrink-0 whitespace-nowrap text-right">{price ? <><strong className="block tabular-nums">{formatMillimes(price.amount)}</strong><span className="block text-xs text-black/50">{UNITS[price.unitCode] ?? price.unitCode}</span></> : <span className="text-xs text-black/50">Sans prix</span>}</span>;
-}
+export const priceUnit = (code: string) => UNITS[code] ?? code;
 
 /** Bloc prix de la fiche : montant, fourchette et modification sur place. */
 export function PriceBlock({ store, code }: { store: Prices; code: string }) {
@@ -70,9 +66,8 @@ function PriceForm({ price, prices, onClose, onSaved, onStale }: { price: Price;
     setAmount(text);
     const value = toMillimes(text);
     if (!value) return;
-    const step = value >= 10_000 ? 1000 : 1;
-    const scale = (bound: number) => Math.round(bound * value / price.amount / step) * step;
-    setMin(toText(Math.max(1, Math.min(value, scale(price.min))))); setMax(toText(Math.max(value, scale(price.max))));
+    const scale = (bound: number) => scaleBound(bound, price.amount, value);
+    setMin(toText(Math.min(value, scale(price.min)))); setMax(toText(Math.max(value, scale(price.max))));
   }
   const ordered = next.amount != null && next.min != null && next.max != null && next.min <= next.amount && next.amount <= next.max;
   const changed = next.amount !== price.amount || next.min !== price.min || next.max !== price.max;
@@ -100,8 +95,8 @@ function PriceForm({ price, prices, onClose, onSaved, onStale }: { price: Price;
       <label className={field}>Maximum (TND)<Input inputMode="decimal" value={max} onChange={e => setMax(e.target.value)} /></label>
     </div>
     <label className={cn(field, 'block')}>Pourquoi ce changement (facultatif)<Input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-    {!ordered ? <p role="alert" className="text-sm text-red-700">Le prix moyen doit être entre le minimum et le maximum, en dinars.</p> : null}
-    {ordered && Math.abs(percent) >= 50 ? <p role="alert" className="text-sm font-semibold text-red-700">Attention : {percent > 0 ? '+' : ''}{percent} % par rapport au prix actuel ({formatMillimes(price.amount)}).</p> : null}
+    {!ordered ? <p role="status" className="text-sm text-red-700">Le prix moyen doit être entre le minimum et le maximum, en dinars.</p> : null}
+    {ordered && Math.abs(percent) >= 50 ? <p role="status" className="text-sm font-semibold text-red-700">Attention : {percent > 0 ? '+' : ''}{percent} % par rapport au prix actuel ({formatMillimes(price.amount)}).</p> : null}
     {effects.length ? <div className="rounded-field bg-sand p-3 text-sm"><p className="font-semibold">Effet sur le simulateur (prix TTC)</p>
       <ul className="mt-1 space-y-1">{effects.map(e => <li key={e.label}>{e.label} : <span className="text-black/55">{e.before}</span> → <strong>{e.after}</strong></li>)}</ul></div> : null}
     {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
