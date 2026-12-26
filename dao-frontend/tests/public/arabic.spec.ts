@@ -22,6 +22,16 @@ test('le moteur traduit les textes, les valeurs et les pluriels, et laisse les n
   expect(clean(plural('5 lots'))).toContain('أقسام');
 });
 
+test('le dictionnaire garde le vocabulaire validé et des valeurs bien placées', () => {
+  // Ahmed (25/12/2026) : مرمّة, البانو, تجريبية ; une seule graphie par mot courant.
+  const banned = /حضير[ةت]|حضاير|حظاير|بانيو|(?<![\u0621-\u064a])(هذا|هذي|برشة|توا|هنا|إسم)(?![\u0621-\u064a])/;
+  const wrong = Object.entries(dictionary).filter(([french, arabic]) => {
+    const values = french.split('{}').length - 1;
+    return arabic.includes('{}') || [...arabic.matchAll(/\{(\d+)/g)].some(match => Number(match[1]) >= values) || banned.test(arabic.replace(/[\u064b-\u0652\u0670]/g, ''));
+  });
+  expect(wrong).toEqual([]);
+});
+
 test('le français reste la langue par défaut et le lien change la langue dans les deux sens', async ({ page }) => {
   const loaded: string[] = [];
   page.on('response', response => { if (response.url().endsWith('.js')) loaded.push(response.url()); });
