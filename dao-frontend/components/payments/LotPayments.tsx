@@ -147,7 +147,7 @@ function LotDetail({ lot, scroll, projectId, busy, run, onError }: { lot: Paymen
     {lot.installments !== null && lot.installments.length > 0 && <div className="text-sm" data-testid="payment-installments">
       <h3 className="font-bold text-ink">Échéances convenues</h3>
       <p className="mt-0.5 text-xs text-ink/65">Une échéance autorisée n’est pas un paiement : seul un versement confirmé compte.</p>
-      <ul className="mt-2 divide-y divide-deck-line">{lot.installments.map(i => { const paid = lot.payments.filter(p => p.installmentNo === i.no && p.state === 'confirmed').reduce((n, p) => n + BigInt(p.amountMillimes), BigInt(0));
+      <ul className="mt-2 divide-y divide-deck-line">{lot.installments.map(i => { const paid = BigInt(i.confirmedMillimes ?? '0');
         return <li key={i.no} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"><span className="min-w-0 text-ink"><strong>{i.no}. {i.label ?? 'Échéance'}</strong>{i.dueDate ? ` · ${day(i.dueDate)}` : ''} <span className="text-ink/65">· {installmentStatus[i.status] ?? i.status}</span></span>
           <span className="tabular-nums text-ink">{i.amountMillimes ? formatMillimes(i.amountMillimes) : 'Montant non précisé'}{paid > BigInt(0) ? <span className="text-ink/65"> · {formatMillimes(String(paid))} confirmé</span> : null}</span></li>; })}</ul>
     </div>}

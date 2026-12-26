@@ -20,7 +20,7 @@ export type MoneySummary = {
   paidMillimes: string | null; balanceMillimes: string | null; maxBalanceMillimes: string;
   works: { situations: number; valuedMillimes: string | null; unpricedLines: number; duplicatedLines: number; overQuantityLines: number; indicative: true };
 };
-export type Installment = { no: number; label: string | null; dueDate: string | null; amountMillimes: string | null; status: string };
+export type Installment = { no: number; label: string | null; dueDate: string | null; amountMillimes: string | null; status: string; /** Versements confirmés sur cette échéance, dans la version convenue. */ confirmedMillimes?: string };
 export type PaymentRequestState = 'open' | 'partial' | 'paying' | 'settled' | 'refused' | 'withdrawn';
 /** #880 — Demande de paiement réglée par virement hors de D.A.O. Le RIB est masqué quand la demande est close. */
 export type PaymentRequest = {
