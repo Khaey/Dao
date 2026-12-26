@@ -10,6 +10,8 @@ import { Card, useConfirm } from './ui';
 import ProfessionalReviews from './reviews/ProfessionalReviews';
 import { Stars } from './reviews/ReviewStars';
 import { professionalBlob, professionalRead } from '../lib/professionals';
+import { isDaoStaff, type AppRole } from '../lib/roles';
+import { supabaseBrowser } from '../lib/supabase-browser';
 import { projectApi } from '../lib/collaboration';
 import {
   availabilityLabel, availabilityOf, availabilityTones, initials, monogramTone, plural, professionalTypeNames,
@@ -197,7 +199,9 @@ export default function ProfessionalPublicProfile({ id, previewOverride }: { id:
   const requestId = params.get('request_id');
   const projectContext = projectId && requestId && /^[0-9a-f-]{36}$/i.test(projectId) && /^[0-9a-f-]{36}$/i.test(requestId)
     ? `/app/projects/${encodeURIComponent(projectId)}?tab=team&request_id=${encodeURIComponent(requestId)}` : null;
-  const directoryContext = projectContext ? `/app/professionals?project_id=${encodeURIComponent(projectId!)}&request_id=${encodeURIComponent(requestId!)}` : '/app/professionals';
+  // L'annuaire est réservé aux Clients : les autres comptes reviennent à leur propre espace.
+  const [home, setHome] = useState('/app/professionals');
+  const directoryContext = projectContext ? `/app/professionals?project_id=${encodeURIComponent(projectId!)}&request_id=${encodeURIComponent(requestId!)}` : home;
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState('');
   const [invitationStatus, setInvitationStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -239,6 +243,19 @@ export default function ProfessionalPublicProfile({ id, previewOverride }: { id:
       invitationInFlight.current = false;
     }
   }
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const db = supabaseBrowser();
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) return;
+      const { data } = await db.from('user_roles').select('role').eq('user_id', session.user.id);
+      const roles = (data ?? []).map(row => row.role as AppRole);
+      if (active && roles.length && !roles.includes('client')) setHome(isDaoStaff(roles) ? '/app/dao/professionals' : '/app');
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
