@@ -38,6 +38,29 @@ test('payment requests (#880): label, holder and RIB are checked, transfer is li
   assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_request_over' }).status, 409);
 });
 
+test('card link and D.A.O. check: known providers only, bank account optional with a link, a correction needs a note', () => {
+  const link = 'https://gateway.konnect.network/pay?payment_ref=abc', { accountHolder, rib, ...bare } = request;
+  assert.deepEqual(normalizeLotPaymentCommand({ ...bare, paymentLink: link })?.input, { awardItemId: A, kind: 'settlement', amountMillimes: '4000000', label: 'Fin de la dalle', paymentLink: link });
+  assert.equal(normalizeLotPaymentCommand({ ...request, paymentLink: link })?.input.rib, RIB);
+  for (const bad of [bare, { ...bare, paymentLink: link, rib }, { ...bare, paymentLink: 'https://evil.tn/konnect.network/' }, { ...bare, paymentLink: 'https://konnect.network.evil.tn/pay' }, { ...bare, paymentLink: 'javascript:alert(1)' }])
+    assert.equal(normalizeLotPaymentCommand(bad), null, JSON.stringify(bad));
+  const check = { idempotencyKey: 'pay-key-0012', requestId: V };
+  assert.deepEqual(normalizeLotPaymentCommand({ ...check, action: 'check_verify' })?.input, { requestId: V });
+  assert.deepEqual(normalizeLotPaymentCommand({ ...check, action: 'check_fix', note: ' Gaine oubliée ' })?.input, { requestId: V, note: 'Gaine oubliée' });
+  for (const bad of [{ ...check, action: 'check_fix' }, { ...check, action: 'check_fix', note: 'non' }, { ...check, action: 'check_verify', reason: 'Motif' }]) assert.equal(normalizeLotPaymentCommand(bad), null, JSON.stringify(bad));
+});
+
+test('steps to check: the database picks the rows and photos, the server only signs those', async () => {
+  const signed: string[][] = [], calls: any[] = [];
+  const db = { rpc: async (name: string, args: any) => { calls.push([name, args]); return { data: { rows: [{ requestId: V, photos: args.p_request_id ? [{ documentId: D }] : null }] }, error: null }; } };
+  const api = createLotPaymentsHandler(db, async () => ({ id: 'actor' }), async ids => { signed.push(ids); return { [D]: 'https://files.test/photo' }; });
+  const get = (query: string) => api(new Request(`https://dao.test/api/projects/payments?${query}`));
+  assert.equal((await get('checks=all')).status, 200); assert.deepEqual(signed, []);
+  assert.equal((await (await get(`checks=${V}`)).json()).data.rows[0].photos[0].url, 'https://files.test/photo'); assert.deepEqual(signed, [[D]]);
+  assert.equal((await get('checks=x')).status, 400); assert.equal((await get(`checks=all&project_id=${P}`)).status, 400);
+  assert.deepEqual(calls, [['lot_payment_checks_v1', { p_request_id: null }], ['lot_payment_checks_v1', { p_request_id: V }]]);
+});
+
 test('payment errors (#850): readable, no SQL leak', () => {
   assert.equal(lotPaymentErrorMessage({ code: '42501', hint: 'payment_other_party' }).code, 'OTHER_PARTY');
   assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_closed' }).status, 409);

@@ -10,7 +10,9 @@ const MILLIMES = /^[1-9][0-9]{0,14}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RIB = /^\d{20}$/;
 const KINDS = ['advance', 'settlement'];
-const METHODS = ['cash', 'transfer', 'cheque', 'other'];
+const METHODS = ['cash', 'transfer', 'cheque', 'card', 'other'];
+/** Lien de paiement de l'Artisan : seulement les domaines des deux prestataires tunisiens connus, comme en base. */
+const PAYMENT_LINK = /^https:\/\/([a-z0-9-]+\.)*(konnect\.network|flouci\.com)\/[A-Za-z0-9/?&=_.%~+#-]*$/;
 const UNAVAILABLE = 'Suivi des versements temporairement indisponible.';
 
 const DETAILS = ['kind', 'amountMillimes', 'paidOn', 'method', 'note', 'installmentNo', 'documentIds'];
@@ -19,13 +21,17 @@ const FIELDS = {
   attach: ['paymentId', 'documentIds'], confirm: ['paymentId', 'historyComplete'], dispute: ['paymentId', 'reason'],
   withdraw: ['paymentId', 'reason'], cancel_request: ['paymentId', 'reason'], cancel_accept: ['paymentId'], cancel_refuse: ['paymentId', 'reason'],
   // #880 : demande de paiement par l'Artisan titulaire, réglée par virement hors de D.A.O.
-  request: ['awardItemId', 'kind', 'label', 'amountMillimes', 'accountHolder', 'rib', 'installmentNo'],
+  request: ['awardItemId', 'kind', 'label', 'amountMillimes', 'accountHolder', 'rib', 'installmentNo', 'paymentLink'],
   request_withdraw: ['requestId', 'reason'], request_refuse: ['requestId', 'reason'],
+  // Avis technique de D.A.O. sur une étape, quand les deux parties ont choisi ce suivi.
+  check_verify: ['requestId', 'note'], check_fix: ['requestId', 'note'], check_resubmit: ['requestId', 'note'],
   history_state: ['awardItemId'], history_confirm: ['awardItemId'], history_reject: ['awardItemId', 'reason'],
 } as const;
 export type LotPaymentAction = keyof typeof FIELDS;
 const REASON_REQUIRED: LotPaymentAction[] = ['correct', 'dispute', 'cancel_request', 'cancel_refuse', 'history_reject', 'request_refuse'];
 const isRequest = (action: LotPaymentAction) => action === 'request' || action === 'request_withdraw' || action === 'request_refuse';
+
+const rpcName = (action: LotPaymentAction) => action.startsWith('check_') ? 'lot_payment_check_command_v1' : isRequest(action) ? 'lot_payment_request_command_v1' : 'lot_payment_command_v1';
 
 /** RIB tunisien : 20 chiffres, clé de contrôle modulo 97. */
 export const validTunisianRib = (rib: string) => RIB.test(rib) && BigInt(rib) > BigInt(0) && BigInt(rib) % BigInt(97) === BigInt(0);
@@ -44,8 +50,12 @@ export function lotPaymentErrorMessage(error: any): { status: number; code: stri
   if (hint === 'payment_request_closed') return { status: 409, code: 'CLOSED', message: 'Cette demande de paiement a déjà été traitée. La liste a été rechargée.' };
   if (hint === 'payment_request_over') return { status: 409, code: 'OVER_BALANCE', message: 'Ce montant dépasse ce qui reste à demander sur ce lot. Pour des travaux en plus, faites d’abord accepter une modification.' };
   if (hint === 'payment_request_rib') return { status: 400, code: 'BAD_REQUEST', message: 'RIB invalide : vérifiez les 20 chiffres.' };
-  if (hint === 'payment_request_installment') return { status: 409, code: 'INSTALLMENT', message: 'Le Client n’a pas encore autorisé cette échéance.' };
+  if (hint === 'payment_request_installment') return { status: 409, code: 'INSTALLMENT', message: 'Le Client conteste cette échéance. Répondez-lui d’abord dans les conditions.' };
   if (hint === 'payment_request_installment_over') return { status: 409, code: 'INSTALLMENT', message: 'Cette échéance a déjà été demandée. Le montant dépasse ce qui en reste.' };
+  if (hint === 'payment_request_link') return { status: 400, code: 'BAD_REQUEST', message: 'Lien refusé : collez un lien de paiement Konnect ou Flouci.' };
+  if (hint === 'payment_check_role') return { status: 403, code: 'FORBIDDEN', message: 'Cet avis revient au Gestionnaire du chantier.' };
+  if (hint === 'payment_check_note') return { status: 400, code: 'BAD_REQUEST', message: 'Écrivez votre remarque, en 5 caractères au moins.' };
+  if (hint === 'payment_check_closed') return { status: 409, code: 'CLOSED', message: 'Cette étape a déjà été traitée. La liste a été rechargée.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Les versements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Lot attribué ou versement introuvable.' };
   if (error?.code === '23505') return { status: 409, code: 'CLOSED', message: 'Ce versement a déjà été traité. La liste a été rechargée.' };
@@ -79,12 +89,21 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
     }
   }
   if (action === 'request') {
-    const { label, accountHolder, rib } = input;
+    const { label, accountHolder, rib, paymentLink } = input;
     if (typeof label !== 'string' || label.trim().length < 3 || label.trim().length > 200) return null;
-    if (typeof accountHolder !== 'string' || accountHolder.trim().length < 2 || accountHolder.trim().length > 120) return null;
-    if (typeof rib !== 'string' || rib.length > 40) return null;
-    // Une clé fausse est refusée par la base avec un message précis.
-    Object.assign(out, { label: label.trim(), accountHolder: accountHolder.trim(), rib: rib.replace(/\s/g, '') });
+    if (paymentLink != null && paymentLink !== '') {
+      if (typeof paymentLink !== 'string' || paymentLink.length > 500 || !PAYMENT_LINK.test(paymentLink.trim())) return null;
+      out.paymentLink = paymentLink.trim();
+    }
+    out.label = label.trim();
+    // Avec un lien de paiement, le compte bancaire est facultatif ; sinon titulaire et RIB vont ensemble.
+    const noAccount = [accountHolder, rib].every(value => value == null || value === '');
+    if (!(noAccount && out.paymentLink)) {
+      if (typeof accountHolder !== 'string' || accountHolder.trim().length < 2 || accountHolder.trim().length > 120) return null;
+      if (typeof rib !== 'string' || rib.length > 40) return null;
+      // Une clé fausse est refusée par la base avec un message précis.
+      Object.assign(out, { accountHolder: accountHolder.trim(), rib: rib.replace(/\s/g, '') });
+    }
   }
   if (action === 'declare' || action === 'correct') {
     if (!METHODS.includes(input.method as string)) return null;
@@ -111,6 +130,10 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
     if (typeof input.historyComplete !== 'boolean') return null;
     if (input.historyComplete) out.historyComplete = true;
   }
+  if (input.note != null && input.note !== '' && action.startsWith('check_')) {
+    if (typeof input.note !== 'string' || input.note.trim().length < 5 || input.note.trim().length > 1000) return null;
+    out.note = input.note.trim();
+  } else if (action === 'check_fix') return null;
   if (input.reason != null && input.reason !== '') {
     if (typeof input.reason !== 'string' || input.reason.trim().length < 5 || input.reason.trim().length > 2000) return null;
     out.reason = input.reason.trim();
@@ -118,7 +141,8 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
   return { action, key: idempotencyKey, input: out };
 }
 
-export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization: string | null) => Promise<{ id: string } | null>) {
+export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization: string | null) => Promise<{ id: string } | null>,
+  photoUrls: (documentIds: string[]) => Promise<Record<string, string>> = async () => ({})) {
   const fail = (status: number, code: string, error: string, extra: Record<string, string> = {}) =>
     Response.json({ error, code }, { status, headers: { ...headers, ...extra } });
   const rpcError = (error: any) => { const mapped = lotPaymentErrorMessage(error); return fail(mapped.status, mapped.code, mapped.message); };
@@ -129,6 +153,19 @@ export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization
       if (request.method === 'GET') {
         const url = new URL(request.url);
         const keys = [...url.searchParams.keys()];
+        const checks = url.searchParams.get('checks');
+        if (keys.length === 1 && checks !== null) {
+          if (checks !== 'all' && !UUID.test(checks)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
+          const { data, error } = await db.rpc('lot_payment_checks_v1', { p_request_id: checks === 'all' ? null : checks.toLowerCase() });
+          if (error) return rpcError(error);
+          const rows = (data as any)?.rows;
+          if (!Array.isArray(rows)) return fail(503, 'UNAVAILABLE', UNAVAILABLE);
+          // La base a déjà vérifié le Gestionnaire et choisi les photos du seul lot concerné.
+          const photos = rows.flatMap((row: any) => row.photos ?? []);
+          const urls = photos.length ? await photoUrls(photos.map((photo: any) => photo.documentId)) : {};
+          for (const photo of photos) photo.url = urls[photo.documentId] ?? null;
+          return Response.json({ data: { rows } }, { headers });
+        }
         const projectId = url.searchParams.get('project_id') ?? '';
         if (keys.length !== 1 || keys[0] !== 'project_id' || !UUID.test(projectId)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
         const { data, error } = await db.rpc('lot_payments_snapshot_v1', { p_project_id: projectId.toLowerCase() });
@@ -143,7 +180,7 @@ export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
       const command = normalizeLotPaymentCommand(body);
       if (!command) return fail(400, 'BAD_REQUEST', 'Versement invalide : vérifiez le montant, la date et le motif.');
-      const { data, error } = await db.rpc(isRequest(command.action) ? 'lot_payment_request_command_v1' : 'lot_payment_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
+      const { data, error } = await db.rpc(rpcName(command.action), { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
       if (error) return rpcError(error);
       if (!data) return fail(503, 'UNAVAILABLE', UNAVAILABLE);
       return Response.json({ data }, { headers });

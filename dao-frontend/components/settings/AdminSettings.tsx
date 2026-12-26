@@ -11,17 +11,17 @@ import {
   engineLabels, modeLabels, scopeLabels, settingLabel, sourceLabels, unitLabels, workspaceLabels, type AdminOverview, type EffectiveSettings, type SettingEvent, type SettingOverride,
 } from '../../lib/settings';
 
-type Tab = 'features' | 'values' | 'exceptions' | 'delegations' | 'integrations' | 'preview' | 'history' | 'fixed';
-const tabs: Array<[Tab, string]> = [['features', 'Fonctions'], ['values', 'Règles & délais'], ['exceptions', 'Exceptions'], ['delegations', 'Délégations'], ['integrations', 'Intégrations & API'],
+type Tab = 'features' | 'payment' | 'values' | 'exceptions' | 'delegations' | 'integrations' | 'preview' | 'history' | 'fixed';
+const tabs: Array<[Tab, string]> = [['features', 'Fonctions'], ['payment', 'Paiement'], ['values', 'Règles & délais'], ['exceptions', 'Exceptions'], ['delegations', 'Délégations'], ['integrations', 'Intégrations & API'],
   ['preview', 'Simulation'], ['history', 'Historique'], ['fixed', 'Règles fixes']];
 const fixedRules = ['Attribution commerciale par lot uniquement, jamais par sous-lot.', 'Accès aux données : JWT et RLS font foi ; un paramètre ne donne jamais un accès.',
   'Suspension de compte : gérée dans Utilisateurs & rôles, pas ici.', 'Signature électronique, effets juridiques de la réception et garanties : décision séparée.',
-  'Devise TND / millimes ; fiscalité et paiements réels hors paramètres.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
+  'Devise TND / millimes ; fiscalité hors paramètres.', 'D.A.O. ne reçoit, ne garde et ne garantit aucun argent. Le séquestre et l’escrow attendent un prestataire agréé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
   'Secrets et exploitation (Supabase, e-mail, VPS, OCE) hors de l’interface produit.', 'Choix des titulaires (opt-in Artisan, coordonnées publiques, contrat par chantier) : modifiables seulement par eux.'];
 type Pending = { action: 'set' | 'clear'; input: Record<string, unknown>; summary: string } | null;
 type Def = (typeof SETTINGS_CATALOG)[number];
 const sections: Array<{ title: string; items: Tab[] }> = [
-  { title: 'Réglages', items: ['features', 'values'] },
+  { title: 'Réglages', items: ['features', 'payment', 'values'] },
   { title: 'Cas particuliers', items: ['exceptions', 'delegations'] },
   { title: 'Prestataires', items: ['integrations'] },
   { title: 'Contrôle', items: ['preview', 'history', 'fixed'] },
@@ -30,6 +30,8 @@ const tabLabel = Object.fromEntries(tabs) as Record<Tab, string>;
 // Capabilities grouped by business area so the Admin scans a short list instead of one long wall of cards.
 const areaOf = (key: string) => key.startsWith('takeoffs.') ? 'Métrés et estimation' : key.startsWith('moderation.') ? 'Modération des profils' : key.startsWith('bids.') ? 'Offres et devis' : key.startsWith('contract.') ? 'Conditions et contrats' : key.startsWith('client.offer') ? 'Offres et devis' : 'Publication et invitations';
 const areas = ['Publication et invitations', 'Offres et devis', 'Conditions et contrats', 'Métrés et estimation', 'Modération des profils'];
+/** Les réglages de paiement ont leur propre rubrique. */
+const isPayment = (def: { key: string }) => def.key.startsWith('payments.');
 const normalize = (text: string) => text.toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: () => void }) {
@@ -57,7 +59,7 @@ export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
   }
   const definitions = useMemo(() => new Map((data?.definitions ?? []).map(d => [d.key, d])), [data]);
   const matches = (def: Def) => !query.trim() || normalize(def.label).includes(normalize(query.trim()));
-  const capabilities = SETTINGS_CATALOG.filter(d => d.family === 'capability' && matches(d)), values = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'int' && matches(d));
+  const capabilities = SETTINGS_CATALOG.filter(d => d.family === 'capability' && !isPayment(d) && matches(d)), values = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'int' && !isPayment(d) && matches(d));
   const choices = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'enum' && matches(d));
   const searchable = tab === 'features' || tab === 'values';
   return <section className="space-y-6" aria-labelledby="staff-page-title">
@@ -78,6 +80,7 @@ export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
         {searchable && <label className="relative block"><span className="sr-only">Rechercher un réglage</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-black/35" />
           <Input className="pl-10" placeholder="Rechercher un réglage…" value={query} onChange={e => setQuery(e.target.value)} /></label>}
         {!data ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-2xl bg-black/5" />)}</div> : <>
+          {tab === 'payment' && <PaymentSettings active={active} ask={ask} currentOf={def => Number(definitions.get(def.key)?.global_value ?? def.default)} />}
           {tab === 'features' && (capabilities.length === 0 ? <Card className="border-dashed text-sm text-black/60">Aucun réglage ne correspond à « {query} ».</Card>
             : areas.map(area => {
               const rows = capabilities.filter(def => areaOf(def.key) === area);
@@ -110,6 +113,34 @@ export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
         <div className="flex flex-wrap gap-2"><Button type="button" disabled={saving || reason.trim().length < 5} onClick={() => void confirm()}>{saving ? 'Enregistrement…' : 'Confirmer'}</Button>
           <button type="button" className="min-h-10 rounded-xl px-4 text-sm font-semibold ring-1 ring-black/10 hover:bg-sand" onClick={() => setPending(null)}>Annuler</button></div></Card></div>}
   </section>;
+}
+
+const paymentGroups: Array<[string, string[]]> = [
+  ['Quand payer', ['advance', 'milestone', 'monthly', 'sub_lot', 'free']], ['Comment payer', ['checked', 'card', 'bank', 'escrow']],
+  ['Limites et rappels', ['advance_max_percent', 'max_installments', 'reminder_days', 'check_days']]];
+/** Paiement : le manuel ne se coupe pas ; un mode avec prestataire attend qu'il soit relié. */
+function PaymentSettings({ active, currentOf, ask }: { active: (key: string, scope: string) => SettingOverride | undefined; currentOf: (def: Def) => number; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
+  const always = (name: string, help: string) => <li key={name} className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{name}</p><p className="mt-0.5 text-xs text-black/60">{help}</p></div><Badge><Lock size={12} className="mr-1" aria-hidden="true" />Toujours actif</Badge></li>;
+  return <>{paymentGroups.map(([title, keys], index) => <Card key={title} className="p-0" data-testid="payment-settings"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">{title}</h2>
+    <ul className="divide-y divide-black/5">
+      {index === 0 && always('Par lot', 'En une fois, quand le lot est terminé.')}
+      {index === 1 && always('Virement direct', 'Le Client paie l’Artisan depuis sa banque.')}
+      {keys.map(key => { const def = SETTINGS_CATALOG.find(d => d.key === `payments.${key}`)!; return def.family === 'value'
+        ? <PaymentLimit key={key} def={def} current={currentOf(def)} onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} />
+        : <PaymentSwitch key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />; })}</ul></Card>)}</>;
+}
+function PaymentSwitch({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
+  return <li className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>
+    <div className="flex shrink-0 items-center gap-2.5 text-sm"><span className={on ? 'font-semibold text-teal' : 'text-black/50'}>{!def.implemented ? 'À relier' : on ? 'Actif' : 'Inactif'}</span>
+      <Switch checked={def.implemented && on} disabled={!def.implemented} label={def.label} onChange={() => ask('set', { key: def.key, scope: 'global', value: !on, locked: false }, `${def.label} : ${on ? 'désactiver' : 'activer'}`)} /></div></li>;
+}
+function PaymentLimit({ def, current, onSave }: { def: Def; current: number; onSave: (value: number) => void }) {
+  const [value, setValue] = useState(String(current)); useEffect(() => setValue(String(current)), [current]);
+  const type = def.type as { min: number; max: number; unit: string }, n = Number(value), valid = value.trim() !== '' && Number.isInteger(n) && n >= type.min && n <= type.max;
+  return <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3"><div className="min-w-40 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>
+    <form className="flex shrink-0 items-center gap-2.5 text-sm" onSubmit={e => { e.preventDefault(); if (valid && n !== current) onSave(n); }}>
+      <Input type="number" aria-label={def.label} min={type.min} max={type.max} value={value} aria-invalid={!valid} onChange={e => setValue(e.target.value)} className="w-20 text-center tabular-nums" /><span className="w-16 text-black/60">{unitLabels[type.unit]}</span>
+      {n !== current && <Button type="submit" disabled={!valid}>Enregistrer</Button>}</form></li>;
 }
 
 function CapabilityRow({ def, overview, active, ask }: { def: Def; overview: AdminOverview; active: (key: string, scope: string, ws?: string | null) => SettingOverride | undefined; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
@@ -180,7 +211,7 @@ function ValueRow({ def, current, overridden, onSave, onReset }: { def: any; cur
 
 function Exceptions({ overview, ask }: { overview: AdminOverview; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
   const { targets, error } = useTargets();
-  const keys = SETTINGS_CATALOG.filter(d => d.family === 'capability' && d.scopes.some(s => s === 'account' || s === 'project'));
+  const keys = SETTINGS_CATALOG.filter(d => d.family === 'capability' && d.implemented && d.scopes.some(s => s === 'account' || s === 'project'));
   const [form, setForm] = useState({ key: keys[0]?.key ?? '', scope: 'account', target: '', workspace: '', value: 'false', until: '', modes: [] as string[] });
   const def = keys.find(d => d.key === form.key), scopes = (def?.scopes ?? []).filter(s => s === 'account' || s === 'project');
   const list = overview.overrides.filter(o => o.scope === 'account' || o.scope === 'project');

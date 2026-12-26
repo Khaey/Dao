@@ -7,12 +7,14 @@ import { supabaseBrowser } from './supabase-browser';
 // callers get PrecontractUnavailable and the UI shows an explained, inactive state — never a fake action.
 
 export type PartyRole = 'client' | 'contractor';
-export type PaymentMode = 'none' | 'daily' | 'weekly' | 'monthly' | 'milestone' | 'sub_lot' | 'lot_end' | 'project_end';
-export type Installment = { label: string; due_date?: string | null; amount_millimes: number };
+export type PaymentMode = 'none' | 'daily' | 'weekly' | 'monthly' | 'milestone' | 'sub_lot' | 'lot_end' | 'project_end' | 'free';
+/** Virement direct par défaut, donc jamais écrit. La banque et l'escrow attendent un prestataire : refusés par la base. */
+export type SettlementMode = 'direct' | 'checked' | 'card';
+export type Installment = { label: string; due_date?: string | null; amount_millimes: number; kind?: 'advance' };
 export type SubLotSchedule = { node_key: string; start_date?: string | null; end_date?: string | null; duration_days?: number | null };
 export type Terms = {
   planned_start_date?: string | null; duration_days?: number | null; execution_terms?: string | null;
-  payment_mode?: PaymentMode; installments?: Installment[]; sub_lot_schedule?: SubLotSchedule[];
+  payment_mode?: PaymentMode; settlement_mode?: SettlementMode; installments?: Installment[]; sub_lot_schedule?: SubLotSchedule[];
 };
 export type ReferenceSubLot = { node_key: string; position?: number; title: string; scope?: string; start_date?: string; end_date?: string; duration_days?: number; budget_millimes?: number };
 export type ReferenceItem = { award_item_id: string; request_id: string; agreed_millimes: number; title: string; scope?: string; duration_days?: number | null; sub_lots: ReferenceSubLot[] };
@@ -33,8 +35,9 @@ export const partyWith: Record<PartyRole, string> = { client: 'le Client', contr
 export const partyTo: Record<PartyRole, string> = { client: 'au Client', contractor: 'à l’Artisan' };
 export const paymentLabels: Record<PaymentMode, string> = {
   none: 'Non précisée', daily: 'À la journée', weekly: 'Chaque semaine', monthly: 'Chaque mois', milestone: 'Par étape (jalon)',
-  sub_lot: 'À la fin de chaque sous-lot', lot_end: 'À la fin du lot', project_end: 'À la fin du chantier',
+  sub_lot: 'À la fin de chaque sous-lot', lot_end: 'À la fin du lot', project_end: 'À la fin du chantier', free: 'Dates et montants libres',
 };
+export const settlementNames: Record<SettlementMode, string> = { direct: 'Virement direct', checked: 'Virement après vérification', card: 'Carte bancaire' };
 export const eventLabels: Record<AgreementEvent['event_type'], string> = {
   proposed: 'Première proposition', counter_proposed: 'Contre-proposition', accepted: 'Version acceptée', agreed: 'Accord commun atteint', rejected: 'Proposition refusée',
 };
@@ -77,13 +80,14 @@ async function call<T>(init: { method: 'GET'; query: string } | { method: 'POST'
 
 const key = () => crypto.randomUUID();
 export const readAgreement = (awardId: string) => call<Snapshot>({ method: 'GET', query: `?award_id=${encodeURIComponent(awardId)}` });
-export const propose = (awardId: string, baseVersionId: string | null, terms: Terms) => call<unknown>({ method: 'POST', body: { action: 'propose', award_id: awardId, base_version_id: baseVersionId, terms, idempotency_key: key() } });
+export const propose = (awardId: string, baseVersionId: string | null, terms: Terms) => call<{ agreement_id: string; version_id: string }>({ method: 'POST', body: { action: 'propose', award_id: awardId, base_version_id: baseVersionId, terms, idempotency_key: key() } });
 export const accept = (agreementId: string, versionId: string) => call<unknown>({ method: 'POST', body: { action: 'accept', agreement_id: agreementId, version_id: versionId, idempotency_key: key() } });
 export const reject = (agreementId: string, versionId: string, reason: string) => call<unknown>({ method: 'POST', body: { action: 'reject', agreement_id: agreementId, version_id: versionId, reason, idempotency_key: key() } });
 
 /** Terms as sent to the server: only filled fields, nothing invented. */
 export function cleanTerms(terms: Terms): Terms {
   const out: Terms = { payment_mode: terms.payment_mode ?? 'none' };
+  if (terms.settlement_mode && terms.settlement_mode !== 'direct') out.settlement_mode = terms.settlement_mode;
   if (terms.planned_start_date) out.planned_start_date = terms.planned_start_date;
   if (terms.duration_days) out.duration_days = terms.duration_days;
   if (terms.execution_terms?.trim()) out.execution_terms = terms.execution_terms.trim();
@@ -105,6 +109,7 @@ export function termsDiff(before: Terms | null, after: Terms) {
   add('Date de début', fmtDate(base.planned_start_date), fmtDate(after.planned_start_date), true);
   add('Durée', base.duration_days ? `${base.duration_days} jours` : 'Non précisée', after.duration_days ? `${after.duration_days} jours` : 'Non précisée', true);
   add('Modalité de paiement', paymentLabels[base.payment_mode ?? 'none'], paymentLabels[after.payment_mode ?? 'none'], true);
+  add('Moyen de paiement', settlementNames[base.settlement_mode ?? 'direct'], settlementNames[after.settlement_mode ?? 'direct'], true);
   add('Modalités d’exécution', base.execution_terms || '—', after.execution_terms || '—');
   if (scheduleKey(base) !== scheduleKey(after)) rows.push({ label: 'Calendrier des sous-lots', before: (base.sub_lot_schedule ?? []).length ? 'Dates précédentes' : 'Aucune date', after: (after.sub_lot_schedule ?? []).length ? 'Nouvelles dates (voir le détail)' : 'Aucune date', sensitive: true });
   if (installmentKey(base) !== installmentKey(after)) rows.push({ label: 'Échéances indicatives', before: `${(base.installments ?? []).length} échéance(s)`, after: `${(after.installments ?? []).length} échéance(s)`, sensitive: true });

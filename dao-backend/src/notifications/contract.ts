@@ -5,6 +5,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'engineering_question_received' | 'engineering_question_answered'
   | 'engineering_inspection_scheduled' | 'engineering_report_available' | 'decision_expected'
   | 'payment_to_answer' | 'payment_answered' | 'payment_request_received' | 'payment_request_refused'
+  | 'payment_check_verified' | 'payment_check_to_fix' | 'payment_due_soon'
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
   | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
@@ -31,6 +32,7 @@ const titles: Record<NotificationKind, string> = {
   engineering_report_available: 'Rapport technique disponible', decision_expected: 'Décision attendue',
   payment_to_answer: 'Versement : votre réponse est attendue', payment_answered: 'Versement : réponse reçue',
   payment_request_received: 'Demande de paiement reçue', payment_request_refused: 'Demande de paiement refusée',
+  payment_check_verified: 'Étape vérifiée par D.A.O.', payment_check_to_fix: 'Étape à corriger avant paiement', payment_due_soon: 'Une échéance de paiement approche',
   agreement_to_answer: 'Conditions : votre réponse est attendue', agreement_answered: 'Conditions : réponse reçue',
   installment_to_check: 'Échéance à vérifier', installment_answered: 'Échéance : réponse du Client',
   situation_to_check: 'Situation de travaux à vérifier', situation_answered: 'Situation de travaux : réponse du Client',

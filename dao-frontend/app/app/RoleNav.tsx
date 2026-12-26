@@ -251,6 +251,7 @@ export default function RoleNav() {
     { href: '/app/dao/review', label: 'Revues', icon: ClipboardCheck, show: staff, group: 'Dossiers' },
     { href: '/app/dao/projects', label: 'Chantiers', icon: FolderKanban, show: staff, group: 'Dossiers' },
     { href: '/app/dao/tracking', label: 'Suivi terrain', icon: Activity, show: staff, group: 'Dossiers' },
+    { href: '/app/dao/payment-checks', label: 'Étapes à vérifier', icon: BadgeCheck, show: staff, group: 'Dossiers' },
     { href: '/app/dao/publications', label: 'Publications', icon: Megaphone, show: staff, group: 'Dossiers' },
     { href: '/app/contracts', label: 'Mes contrats', icon: FileText, show: has('client') || has('contractor') || admin, group: staff ? 'Dossiers' : undefined },
     { href: '/app/dao/professionals', label: 'Professionnels', icon: HardHat, show: staff, group: 'Relations' },

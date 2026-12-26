@@ -12,7 +12,7 @@ function dayUTC(date: Date, offset: number) {
 /** Same limit as the database: a longer label would be refused when the proposal is sent. */
 export const INSTALLMENT_LABEL_MAX = 120;
 /** Same day each month, or the last day of a shorter month (31 January → 28 February). */
-function addMonths(start: Date, months: number) {
+export function addMonths(start: Date, months: number) {
   const year = start.getUTCFullYear(), month = start.getUTCMonth() + months;
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month, Math.min(start.getUTCDate(), lastDay)));

@@ -134,7 +134,15 @@ export function createLotScopeChangesApi(request:Request) {
 }
 export function createLotPaymentsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
-  return createLotPaymentsHandler(db as any,resolveActor);
+  return createLotPaymentsHandler(db as any,resolveActor,privatePhotoUrls);
+}
+
+/** Temporary addresses of photos already chosen by the database for this caller. */
+async function privatePhotoUrls(ids:string[]):Promise<Record<string,string>> {
+  const admin=createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
+  const {data:rows}=await admin.from('documents').select('id,object_path').in('id',ids);if(!rows?.length)return {};
+  const {data:links}=await admin.storage.from('dao-private').createSignedUrls(rows.map((row:any)=>row.object_path),3600);
+  return Object.fromEntries((links??[]).flatMap((link:any)=>link.signedUrl?[[rows.find((row:any)=>row.object_path===link.path)?.id,link.signedUrl]]:[]));
 }
 
 /** Private uploads of a document whose path was returned by the database; the browser never chooses a path. */
@@ -177,11 +185,7 @@ export function createMaterialChoicesApi(request:Request) {
 export function createSitePhotosApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
-  return createSitePhotosHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},photoUrls:async ids=>{
-    const admin=service();const {data:rows}=await admin.from('documents').select('id,object_path').in('id',ids);if(!rows?.length)return {};
-    const {data:links}=await admin.storage.from('dao-private').createSignedUrls(rows.map((row:any)=>row.object_path),3600);
-    return Object.fromEntries((links??[]).flatMap((link:any)=>link.signedUrl?[[rows.find((row:any)=>row.object_path===link.path)?.id,link.signedUrl]]:[]));
-  }});
+  return createSitePhotosHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},photoUrls:privatePhotoUrls});
 }
 export function createPhoneAlertsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);

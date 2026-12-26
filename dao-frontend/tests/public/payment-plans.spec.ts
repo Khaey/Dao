@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+import { advancePercent, planLines, planReady, toInstallments, type PlanInput } from '../../lib/payment-plan';
+import { noSideScroll, signIn } from './support/signed-in';
+
+// Façons de payer un lot, vérification d'une étape par D.A.O. et réglages : écrans avec API simulée. La base est couverte par payment-plans-cases.
+const id = (n: number) => `20000000-0000-4000-8000-0000000000${n}`;
+const projectId = id(3), award = id(11), step = 'Saignées et gaines';
+const line = (no: number, label: string, amountMillimes: string, extra: object = {}) => ({ no, label, dueDate: null, amountMillimes, status: 'planned', confirmedMillimes: '0', kind: null, requestId: null, requestedMillimes: '0', ...extra });
+const agreed = [line(1, 'Avance', '4000000', { kind: 'advance', confirmedMillimes: '4000000', requestedMillimes: '4000000' }), line(2, step, '6000000', { requestId: id(21), requestedMillimes: '6000000' }), line(3, 'Câblage', '6000000'), line(4, 'Tableau et mise en service', '4000000')];
+const wait = { state: 'pending', at: null, note: null, since: '2026-12-25T09:00:00Z', late: false }, fine = { ...wait, state: 'verified', at: '2026-12-25T09:00:00Z', note: 'Gaines posées dans toutes les pièces.' }, fix = { ...wait, state: 'to_fix', at: '2026-12-25T09:00:00Z', note: 'Fixez les gaines du salon.' };
+function lot(role: string, check: object | null, extra: object = {}) {
+  return { awardItemId: award, awardId: award, requestId: id(12), title: 'Électricité', contractorName: 'Bâti Sahel', active: true, viewerRole: role, canDeclare: role === 'client', canStateHistory: false, canAnswerHistory: false, installments: agreed, validation: { validated: false, openReserves: 0 },
+    summary: { agreedMillimes: '20000000', netChangesMillimes: '0', acceptedChanges: 0, revisedMillimes: '20000000', confirmedMillimes: '4000000', confirmedCount: 1, advanceMillimes: '4000000', settlementMillimes: '0', pendingMillimes: '0', pendingCount: 0, disputedMillimes: '0', disputedCount: 0, history: { state: 'complete', role: null, at: null, reason: null }, paidMillimes: '4000000', balanceMillimes: '16000000', maxBalanceMillimes: '16000000', works: { situations: 0, valuedMillimes: null, unpricedLines: 0, duplicatedLines: 0, overQuantityLines: 0, indicative: true } },
+    payments: [{ id: id(31), state: 'confirmed', kind: 'advance', amountMillimes: '4000000', paidOn: '2026-12-10', method: 'transfer', note: null, declaredAt: '2026-12-10T09:00:00Z', installmentNo: 1, replacesId: null, pendingCancel: null, documents: [], history: [], canConfirm: false, canDispute: false, canCorrect: false, canWithdraw: false, canAttach: false, canRequestCancel: false, canAnswerCancel: false }],
+    plan: { paymentMode: 'milestone', settlementMode: 'checked', canPropose: role !== 'observer', proposal: null },
+    requests: [{ id: id(21), reference: 'DAO-1A2B3C4D', state: 'open', kind: 'settlement', label: step, amountMillimes: '6000000', confirmedMillimes: '0', pendingMillimes: '0', remainingMillimes: '6000000', installmentNo: 2, requestedAt: '2026-12-24T09:00:00Z', account: { holder: 'Bâti Sahel', rib: '10006035183598478831', ribEnd: '8831' }, paymentLink: null, accountChanged: false, history: [], canPay: role === 'client', canRefuse: role === 'client', canWithdraw: role === 'contractor', check }],
+    canRequest: role === 'contractor', requestableMillimes: '10000000', lastAccount: null, ...extra };
+}
+const planOptions = { rhythms: ['lot_end', 'milestone', 'monthly', 'sub_lot', 'free'], modes: ['direct', 'checked', 'card'], advanceMaxPercent: 30, maxInstallments: 24 };
+const subLot = (n: number, title: string) => ({ node_key: id(40 + n), title });
+const agreement = { agreement: null, current_version: null, versions: [], acceptances: [], events: [], permissions: { party_role: 'client', can_propose: true, can_accept: false, can_reject: false },
+  reference: { award_id: award, project_id: projectId, currency: 'TND', total_millimes: 20000000, items: [{ award_item_id: award, request_id: id(12), agreed_millimes: 20000000, title: 'Électricité', sub_lots: [subLot(1, 'Gaines'), subLot(2, 'Appareillage')] }] } };
+
+async function open(page: Page, role: 'client' | 'contractor', check: object | null, extra: object = {}) {
+  const sent: any[] = [];
+  await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
+  await page.route('**/rest/v1/projects**', r => r.fulfill({ json: { client_id: role === 'client' ? '10000000-0000-4000-8000-000000000001' : 'x', title: 'Villa à Sousse' } }));
+  await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
+  await page.route('**/api/projects/payments**', r => { if (r.request().method() === 'POST') sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: { data: { projectId, declarativeOnly: true, moneyMoved: false, debtCreated: false, planOptions, lots: [lot(role, check, extra)] } } }); });
+  await page.route('**/api/contracts/agreements**', r => { if (r.request().method() === 'GET') return r.fulfill({ json: { data: agreement } }); sent.push(r.request().postDataJSON()); return r.fulfill({ json: { data: { agreement_id: id(51), version_id: id(52) } } }); });
+  await signIn(page, role, role === 'client' ? 'Amine' : 'Sami');
+  await page.goto(`/app/native-execution/${projectId}?section=versements`);
+  await expect(page.getByTestId('payment-plan')).toBeVisible();
+  return sent;
+}
+/** Captures à comparer à la maquette, seulement à la demande : PAYMENT_SHOTS=<dossier>. */
+async function shot(page: Page, name: string, part?: string) {
+  await noSideScroll(page); const dir = process.env.PAYMENT_SHOTS; if (!dir) return;
+  await page.waitForTimeout(400); const path = `${dir}/${name}-${test.info().project.name}.png`;
+  await (part ? page.getByTestId(part).screenshot({ path }) : page.screenshot({ path, fullPage: true }));
+}
+
+test('schedule lines always add up to the agreed amount', () => {
+  const base: PlanInput = { total: BigInt(20000001), advancePercent: 30, rhythm: 'monthly', count: 3, start: '2026-12-31', subLots: [], edits: {} };
+  const monthly = planLines(base);
+  expect(monthly.map(l => l.due_date)).toEqual([null, '2027-01-31', '2027-02-28', '2027-03-31']);
+  expect(monthly[0]).toMatchObject({ label: 'Avance', kind: 'advance', amount: BigInt(6000000) });
+  for (const total of [1, 999, 7001, 20000001, 987654321]) for (const count of [1, 3, 24]) for (const percent of [0, 7, 30])
+    expect(planLines({ ...base, total: BigInt(total), count, advancePercent: percent }).reduce((s, l) => s + l.amount, BigInt(0))).toBe(BigInt(total));
+  expect(planReady(planLines({ ...base, rhythm: 'free', count: 2, edits: { 0: { amount: BigInt(20000001) } } }))).toBe(false);
+  expect(toInstallments(planLines({ ...base, advancePercent: 0, rhythm: 'lot_end' }))).toEqual([{ label: 'Lot terminé', due_date: null, amount_millimes: 20000001 }]);
+  expect(advancePercent(BigInt(20000000), { kind: 'advance', amountMillimes: '4000000' })).toBe(20);
+});
+
+test('Client chooses when and how to pay, then proposes it', async ({ page }) => {
+  const sent = await open(page, 'client', fine), plan = page.getByTestId('payment-plan');
+  await expect(plan).toContainText('Avance 20 %, puis par étape'); await expect(plan).toContainText('Virement après vérification');
+  await expect(page.getByTestId('step-check')).toContainText('Étape vérifiée par l’équipe D.A.O.');
+  await shot(page, '1-client-suivi');
+  await plan.getByRole('button', { name: 'Modifier' }).click();
+  await plan.getByRole('radio', { name: /Chaque mois/ }).check();
+  await plan.getByLabel('Nombre de mois').fill('4');
+  await plan.getByLabel('Début').fill('2027-01-31');
+  await expect(plan.getByTestId('plan-preview').getByRole('listitem')).toHaveCount(5);
+  await shot(page, '2-client-choix', 'payment-plan');
+  await plan.getByRole('radio', { name: /Virement direct/ }).check();
+  await plan.getByRole('button', { name: 'Proposer à l’Artisan' }).click();
+  await expect(page.getByText('Proposition envoyée à l’Artisan.')).toBeVisible();
+  expect(sent[0]).toMatchObject({ action: 'propose', award_id: award, terms: { payment_mode: 'monthly', installments: [{ label: 'Avance', kind: 'advance', amount_millimes: 4000000 }, { label: 'Mois 1', due_date: '2027-02-28', amount_millimes: 4000000 }, {}, {}, {}] } });
+  expect(sent[0].terms).not.toHaveProperty('settlement_mode');
+  expect(sent[1]).toMatchObject({ action: 'accept', version_id: id(52) });
+});
+
+test('Client waits for the check but may always pay without it', async ({ page }) => {
+  await open(page, 'client', wait);
+  const card = page.getByTestId('payment-request');
+  await expect(card).toContainText('Attendez son avis avant de payer.'); await expect(card.getByText('J’ai fait le virement')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Payer sans attendre' }).click();
+  await expect(card.getByRole('button', { name: 'J’ai fait le virement' })).toBeVisible(); await expect(card).toContainText('10 006');
+});
+
+test('Artisan asks for a step in one tap and answers a correction', async ({ page }) => {
+  const sent = await open(page, 'contractor', fix, { lastAccount: { holder: 'Bâti Sahel', rib: '10006035183598478831' } });
+  await shot(page, '3-artisan-suivi');
+  await page.getByRole('button', { name: 'J’ai corrigé, revérifier' }).click();
+  await expect.poll(() => sent[0]).toMatchObject({ action: 'check_resubmit', requestId: id(21) });
+  await page.getByRole('button', { name: 'Demander : Câblage' }).click();
+  await expect(page.getByLabel(/Montant/).first()).toHaveValue('6000');
+  await shot(page, '3b-artisan-demande', 'payment-requests');
+});
+
+test('the other party accepts a proposed way to pay', async ({ page }) => {
+  const proposal = { agreementId: id(51), versionId: id(52), role: 'client', mine: false, accepted: false, otherChanges: false, paymentMode: 'lot_end', settlementMode: 'direct', installments: [line(1, 'Lot terminé', '20000000')] };
+  const sent = await open(page, 'contractor', null, { requests: [], plan: { paymentMode: 'none', settlementMode: 'direct', canPropose: true, proposal }, installments: [] });
+  const box = page.getByTestId('plan-proposal'); await expect(box).toContainText('Proposition du Client');
+  await shot(page, '3c-proposition', 'payment-plan');
+  await box.getByRole('button', { name: 'Accepter' }).click();
+  await expect.poll(() => sent[0]).toMatchObject({ action: 'accept', agreement_id: id(51), version_id: id(52) });
+});
+
+test('D.A.O. checks a step and the Admin sets what is offered', async ({ page }) => {
+  const sent: any[] = [];
+  const row = { requestId: id(21), projectId, projectTitle: 'Villa à Sousse', lotTitle: 'Électricité', step, contractorName: 'Bâti Sahel', amountMillimes: '6000000', since: '2026-12-24T09:00:00Z', late: true, openReserves: 0, lastNote: null, photoCount: 1, photos: null };
+  await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/admin_settings_overview', r => r.fulfill({ json: { catalog_version: 9, version: 1, overrides: [], trades: [], definitions: [] } }));
+  await page.route('**/rest/v1/rpc/admin_setting_command', r => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: {} }); });
+  await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
+  await page.route('**/api/projects/payments**', r => { if (r.request().method() === 'POST') sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: { data: { rows: [r.request().url().includes('checks=all') ? row : { ...row, photos: [{ documentId: id(61), note: 'Salon', place: 'Salon', at: '2026-12-24T08:00:00Z', url: '/accueil/suivi.webp' }] }] } } }); });
+  await signIn(page, 'dao_admin', 'Équipe D.A.O.');
+  await page.goto('/app/dao/payment-checks');
+  await expect(page.getByText(step).first()).toBeVisible(); await shot(page, '5-gestionnaire-liste');
+  await page.getByText(step).first().click();
+  await expect(page.getByRole('img', { name: /Photo du/ })).toBeAttached();
+  if (process.env.PAYMENT_SHOTS) await page.screenshot({ path: `${process.env.PAYMENT_SHOTS}/6-gestionnaire-avis-${test.info().project.name}.png` });
+  await page.getByRole('button', { name: 'À corriger' }).click(); await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Étape vérifiée' }).click();
+  await expect.poll(() => sent[0]).toMatchObject({ action: 'check_verify', requestId: id(21) });
+  await page.goto('/app/dao/settings'); await page.getByRole('button', { name: 'Paiement', exact: true }).click();
+  await expect(page.getByTestId('payment-settings').first()).toBeVisible(); await shot(page, '4-admin-reglages');
+  for (const name of [/Séquestre/i, /Escrow/i]) await expect(page.getByRole('switch', { name })).toBeDisabled();
+  await expect(page.getByRole('switch', { name: /Carte/i })).toHaveAttribute('aria-checked', 'false');
+});

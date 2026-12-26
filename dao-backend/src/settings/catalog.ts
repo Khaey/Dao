@@ -3,14 +3,14 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 8;
+export const SETTINGS_CATALOG_VERSION = 9;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
 export type SettingScope = 'global' | 'role' | 'account' | 'project';
 export type SettingType =
   | { kind: 'boolean' }
-  | { kind: 'int'; min: number; max: number; unit: 'day' | 'hour' | 'per_minute' | 'megabyte' | 'option' }
+  | { kind: 'int'; min: number; max: number; unit: 'day' | 'hour' | 'per_minute' | 'megabyte' | 'option' | 'percent' | 'installment' }
   | { kind: 'enum_set'; values: string[]; minItems: number }
   | { kind: 'enum'; values: string[] }
   | { kind: 'flags'; values: string[] };
@@ -119,6 +119,36 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
     implemented: true, enforcedBy: ['material_choice_command_v1'], label: 'Choix des matériaux par le Client',
     help: 'Activé : l’Artisan titulaire d’un lot peut montrer des options au Client. Désactivé : aucun nouveau choix ; ceux déjà envoyés restent consultables.' }),
 
+  // Façons de payer un lot (décision d'Ahmed, 26/12/2026) : « Par lot » et « Virement direct » restent toujours disponibles et
+  // n'ont donc pas de réglage. Prospectif : un échéancier déjà convenu garde son mode. Banque et escrow attendent un prestataire.
+  capability({ key: 'payments.advance', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Avance au départ',
+    help: 'Combinable avec toutes les autres façons de payer.' }),
+  capability({ key: 'payments.milestone', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Par étape',
+    help: 'Une échéance à chaque étape terminée.' }),
+  capability({ key: 'payments.monthly', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Chaque mois',
+    help: 'Mensualités à date fixe.' }),
+  capability({ key: 'payments.sub_lot', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Par sous-lot',
+    help: 'Une échéance par sous-lot terminé.' }),
+  capability({ key: 'payments.free', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Libre',
+    help: 'Dates et montants choisis par les deux parties.' }),
+  capability({ key: 'payments.checked', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Virement après vérification',
+    help: 'Un Gestionnaire contrôle l’étape. D.A.O. ne reçoit jamais l’argent.' }),
+  capability({ key: 'payments.card', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Carte bancaire',
+    help: 'Lien Konnect ou Flouci de l’Artisan.' }),
+  capability({ key: 'payments.bank', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
+    sensitivity: 'sensitive', implemented: false, enforcedBy: [], label: 'Séquestre bancaire',
+    help: 'Disponible quand une banque sera reliée.' }),
+  capability({ key: 'payments.escrow', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
+    sensitivity: 'sensitive', implemented: false, enforcedBy: [], label: 'Escrow',
+    help: 'Disponible quand un prestataire agréé sera relié.' }),
+
   // 4.2 Bounded values (6) + catalogue (1)
   value({ key: 'publication.default_submission_days', type: { kind: 'int', min: 7, max: 90, unit: 'day' }, default: 30,
     workspaces: ['client'], effect: 'prospective', sensitivity: 'normal', implemented: true,
@@ -143,6 +173,18 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'insurance.reminder_days', type: { kind: 'int', min: 1, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
     enforcedBy: ['send_insurance_reminders'], label: 'Rappel avant la fin d’une assurance' }),
+  value({ key: 'payments.advance_max_percent', type: { kind: 'int', min: 1, max: 100, unit: 'percent' }, default: 30,
+    workspaces: ['client', 'contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['precontract_payment_rules'], label: 'Avance maximale', help: 'Part du montant du lot.' }),
+  value({ key: 'payments.max_installments', type: { kind: 'int', min: 1, max: 100, unit: 'installment' }, default: 24,
+    workspaces: ['client', 'contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['precontract_payment_rules'], label: 'Échéances par lot', help: 'Nombre maximal.' }),
+  value({ key: 'payments.reminder_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 3,
+    workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['send_payment_reminders'], label: 'Rappel avant une échéance', help: 'Prévient le Client et l’Artisan.' }),
+  value({ key: 'payments.check_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 3,
+    workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['lot_payment_check_json'], label: 'Délai de vérification', help: 'Ensuite, le Client peut payer sans attendre D.A.O.' }),
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis' }),

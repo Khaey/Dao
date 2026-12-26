@@ -115,7 +115,7 @@ export async function lotPaymentRequestsCases(db, test, { U, as }) {
     eq((await db.query(`select user_id from public.notifications where kind='payment_request_refused'`)).rows.map(r => r.user_id).join(), U.proA);
   });
 
-  await test('payment requests: an installment is requested only once authorized, and never beyond its amount', async () => {
+  await test('payment requests: an agreed installment is requested in one step, never when contested nor beyond its amount', async () => {
     await db.exec('begin');
     try {
       await db.exec('set local session_replication_role = replica');
@@ -148,6 +148,8 @@ export async function lotPaymentRequestsCases(db, test, { U, as }) {
       const refused = (change, code, hint) => as('proA', async () => {
         await db.exec('savepoint s'); await rejects(() => ask('request', { ...input, ...change }), code, hint); await db.exec('rollback to savepoint s');
       });
+      await event('precontract_installment_events', 'agreement_id,agreement_version_id,installment_no,event_type,actor_id,actor_role', [agreement, version, 2, 'declared', U.proA, 'contractor']);
+      await event('precontract_installment_events', 'agreement_id,agreement_version_id,installment_no,event_type,actor_id,actor_role,reason', [agreement, version, 2, 'contested', U.clientA, 'client', 'Finitions non faites']);
       await refused({ installmentNo: 2, amountMillimes: '300' }, '23514', 'payment_request_installment');
       await refused({ amountMillimes: '501' }, '23514', 'payment_request_installment_over');
       const r = lotOf(await as('proA', () => ask('request', input))).requests[0];
