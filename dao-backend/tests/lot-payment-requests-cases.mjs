@@ -155,6 +155,17 @@ export async function lotPaymentRequestsCases(db, test, { U, as }) {
       await refused({ amountMillimes: '1' }, '23514', 'payment_request_installment_over');
       const paid = await as('clientA', () => pay('declare', { ...transfer, amountMillimes: '500', requestId: r.id }));
       eq(lotOf(paid).payments.find(p => p.id === paid.paymentId).installmentNo, 1, 'installment follows the request ');
+      const amounts = snapshot => lotOf(snapshot).installments.map(i => i.confirmedMillimes).join();
+      eq(amounts(paid), '0,0', 'declared is not paid ');
+      eq(amounts(await as('proA', () => pay('confirm', { paymentId: paid.paymentId }))), '500,0', 'confirmed ');
+      // Nouvelle version convenue : le versement garde l'ancienne, il ne compte pas sur la nouvelle échéance 1.
+      const next = randomUUID();
+      await db.exec('set local session_replication_role = replica');
+      await db.query(`insert into public.precontract_agreement_versions(id,agreement_id,version_no,content,content_hash,proposed_by,proposed_role) values($1,$2,2,$3::jsonb,$4,$5,'client')`,
+        [next, agreement, JSON.stringify({ terms: { installments: [{ label: 'Avance', amount_millimes: 800 }] } }), 'b'.repeat(64), U.clientA]);
+      for (const [role, who] of [['client', U.clientA], ['contractor', U.proA]]) await db.query('insert into public.precontract_agreement_acceptances(agreement_id,agreement_version_id,party_role,accepted_by) values($1,$2,$3,$4)', [agreement, next, role, who]);
+      await db.exec('set local session_replication_role = origin');
+      eq(amounts(await as('clientA', () => one('select public.lot_payments_snapshot_v1($1)', [award.project_id]))), '0', 'other version ');
     } finally { await db.exec('rollback'); await db.exec('reset role'); }
   });
 

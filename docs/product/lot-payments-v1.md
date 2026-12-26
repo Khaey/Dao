@@ -38,6 +38,9 @@ Un justificatif est un document privé du chantier ; seul le titulaire du lot re
 fichier. Les versements d'une attribution annulée restent lisibles, hors engagement et hors solde. Le rapport partagé
 par lien ne contient aucun versement.
 
+Le montant confirmé d'une échéance ne compte que les versements liés à la **version convenue** des conditions (#962) : après une
+nouvelle version, un ancien versement reste dans le payé du lot sans être attribué à une autre échéance.
+
 ## Demande de paiement (#880)
 
 L'Artisan titulaire demande un paiement : montant, objet, échéance autorisée facultative, titulaire du compte et RIB.
