@@ -19,13 +19,15 @@ export type EstimateRequest = {
   mode?: EstimateMode;
   referenceDate?: string;
   includePrivateAssumptions?: boolean;
+  /** #836 : à défaut de tarif vérifié, prix estimé par D.A.O., toujours signalé. */
+  includeDaoEstimates?: boolean;
   includeAssistantScope?: boolean;
   includeValidatedTakeoffs?: boolean;
   lines?: EstimateLineInput[];
 };
 
 export type PriceCandidate = {
-  itemId: string; revision: number; priceKind: 'observed' | 'private_assumption'; component: PriceComponent;
+  itemId: string; revision: number; priceKind: 'observed' | 'private_assumption' | 'dao_estimate'; component: PriceComponent;
   zone: 'governorate' | 'national' | 'project';
   amountMinMinor: number; amountMaxMinor: number; taxBasis: TaxBasis; vatRateBp: number | null;
   includes: string[]; observedOn: string; validFrom: string; validTo: string | null; sourceLocator: string; conditions: string;

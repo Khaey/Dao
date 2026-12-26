@@ -145,6 +145,42 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     await as('admin', () => rejects(() => price('verify', { itemId: item.id, expectedRevision: 1 }, 'priv-verify-01'), '22023'));
   });
 
+  await test('btp estimate: D.A.O. estimates are opt-in, always flagged and never replace a verified or private price', async () => {
+    const catalog = (await db.query('select * from dao_private.btp_dao_work_estimates_v1()')).rows;
+    const works = (await db.query("select w.code,w.unit_code from public.btp_works w join public.btp_catalog_versions v on v.id=w.catalog_version_id and v.status='published'")).rows;
+    eq(new Set(catalog.map(e => e.work_code)).size, catalog.length);
+    eq(catalog.every(e => Number(e.amount_min_minor) > 0 && Number(e.amount_max_minor) > Number(e.amount_min_minor)), true);
+    // Une unité différente du référentiel rendrait le prix muet : tout ouvrage publié du même code doit concorder.
+    eq(catalog.filter(e => works.some(w => w.code === e.work_code && w.unit_code !== e.unit_code)).length, 0);
+    const painting836 = catalog.find(e => e.work_code === 'btp_work_painting');
+    await as('clientA', () => rejects(() => db.query('select * from dao_private.btp_dao_work_estimates_v1()'), '42501'));
+    await as('clientA', async () => {
+      const lines = [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }, { workId: masonry.id, quantity: { value: '2' }, source: { kind: 'declared', reference: 'Plan' } }];
+      eq((await estimate('preview', { projectId: P, lines })).result.coverage.status, 'unavailable');
+      const r = (await estimate('preview', { projectId: P, includeDaoEstimates: true, includePrivateAssumptions: true, lines })).result;
+      const paint = r.lines.find(l => l.workId === painting.id); const mason = r.lines.find(l => l.workId === masonry.id);
+      eq(r.coverage.status, 'complete'); eq(paint.candidates[0].priceKind, 'dao_estimate'); eq(paint.candidates[0].source, null);
+      eq(paint.totals.htMinMinor, 10 * Number(painting836.amount_min_minor)); eq(paint.totals.ttcMaxMinor, 11.9 * Number(painting836.amount_max_minor));
+      eq(paint.warnings.includes('dao_estimate_price'), true); eq(r.warnings.includes('dao_estimates_used'), true);
+      eq(mason.candidates[0].priceKind, 'private_assumption'); eq(mason.warnings.includes('dao_estimate_price'), false);
+      eq(verifyEstimateResult(r).ok, true);
+      eq(verifyEstimateResult({ ...r, warnings: [] }).ok, false);
+      const unknown = (await estimate('preview', { projectId: P, includeDaoEstimates: true, lines: [{ workId: painting.id }] })).result.lines[0];
+      eq(unknown.status, 'missing'); eq(unknown.missing.includes('quantity_missing'), true); eq(unknown.missing.includes('price_missing'), false);
+      await rejects(() => estimate('preview', { projectId: P, mode: 'simulation', includeDaoEstimates: true, lines }), '22023');
+    });
+    // Un tarif réel vérifié passe devant l'estimation.
+    await db.exec('begin');
+    try {
+      const item = (await as('reviewer551', () => price('record', { sourceId: real.id, workId: painting.id, amountMinMinor: 13000, taxBasis: 'HT', vatRateBp: 1900, observedOn: today, validFrom: today, sourceLocator: 'Tableau peinture' }, 'dao-est-real-01'))).item;
+      await as('admin', () => price('verify', { itemId: item.id, expectedRevision: 1 }, 'dao-est-real-01-v'));
+      await as('clientA', async () => {
+        const r = (await estimate('preview', { projectId: P, includeDaoEstimates: true, lines: [{ workId: painting.id, quantity: { value: '1' }, source: { kind: 'declared', reference: 'Plan' } }] })).result;
+        eq(r.lines[0].candidates[0].priceKind, 'observed'); eq(r.totals.htMinMinor, 13000); eq(r.warnings.includes('dao_estimates_used'), false);
+      });
+    } finally { await db.exec('rollback'); }
+  });
+
   let est;
   await test('btp estimate: revisions are idempotent, optimistic and immutable after approval', async () => {
     const input = { projectId: P, label: 'Budget simulation #551', mode: 'simulation', lines: [{ workId: tiling.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan A' } }] };
