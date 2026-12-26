@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Camera, Check, Plus, Undo2, X } from 'lucide-react';
-import { Badge, Card, DataTable, Input, SectionHeading, StatusBadge, ToolButton, type DataColumn } from '../ui';
+import { Badge, Card, DataTable, Input, SectionHeading, StatusBadge, ToolButton, useConfirm, type DataColumn } from '../ui';
 import ProjectHero from '../project-tabs/ProjectHero';
 import { WorkItemsError, workItemKey } from '../work-items/workItemsApi';
 import { chosenOption, deadlineDay, materialCommand, supplementLabel, supplementToMillimes, uploadMaterialPhoto, useMaterialChoices, type MaterialChoice, type MaterialChoices, type MaterialOption } from '../../lib/material-choices';
@@ -48,6 +48,7 @@ function Unavailable({ home, state, message = 'Ce choix n’existe plus.' }: { h
 export function ChoicePage({ projectId, choiceId, home, onChanged }: { projectId: string; choiceId: string; home: ChoiceHome; onChanged?: () => void }) {
   const router = useRouter();
   const state = useMaterialChoices(projectId);
+  const [confirm, confirmDialog] = useConfirm();
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -88,7 +89,8 @@ export function ChoicePage({ projectId, choiceId, home, onChanged }: { projectId
     {choice.canChoose && asking && <Card className="p-3.5 min-[701px]:px-5"><form className="space-y-3" onSubmit={(event: FormEvent) => { event.preventDefault(); void act('more', { request: text.trim() }); }}>
       <label className="block text-sm font-semibold text-ink"><span>Que cherchez-vous ?</span><Input className="mt-1.5 font-normal" value={text} maxLength={500} onChange={e => setText(e.target.value)} placeholder="Ex. un carrelage plus foncé" /></label>
       <div className="flex flex-wrap gap-2"><button type="submit" className={main} disabled={busy || text.trim().length < 3}>Demander d’autres options</button><ToolButton onClick={() => setAsking(false)}>Annuler</ToolButton></div></form></Card>}
-    {choice.canWithdraw && <button type="button" disabled={busy} onClick={() => { if (window.confirm('Retirer ce choix ? Le Client ne le verra plus.')) void act('withdraw'); }} className="min-h-11 text-sm font-semibold text-teal hover:underline">Retirer ce choix</button>}
+    {choice.canWithdraw && <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'Retirer ce choix ?', text: 'Le Client ne le verra plus.', confirm: 'Retirer' })) void act('withdraw'); }} className="min-h-11 text-sm font-semibold text-teal hover:underline">Retirer ce choix</button>}
+    {confirmDialog}
     {choice.options.some(o => o.supplementMillimes !== '0') && <p className="text-[12.5px] leading-snug text-ink/65">Le supplément est donné par l’Artisan. Le montant du lot et les versements ne changent pas automatiquement.</p>}
   </section>;
 }

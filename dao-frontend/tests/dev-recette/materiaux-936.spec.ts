@@ -23,7 +23,6 @@ test("Matériaux : l’Artisan propose avec photo, le Client choisit puis change
     if (await page.getByRole("link", { name: "Faire choisir le Client" }).count()) { artisan = page; break; }
   }
   expect(artisan, "un Artisan de recette peut proposer un choix").not.toBeNull();
-  artisan!.on("dialog", dialog => void dialog.accept());
   await artisan!.getByRole("link", { name: "Faire choisir le Client" }).click();
   await expect(artisan!.getByLabel("Que doit-il choisir ?")).toBeVisible({ timeout: 20_000 });
   const lot = artisan!.getByLabel("Pour quel lot ?");
@@ -75,6 +74,7 @@ test("Matériaux : l’Artisan propose avec photo, le Client choisit puis change
     if (await undo.count()) { await undo.click(); await expect(client.getByRole("button", { name: "Aucun ne me plaît" })).toBeVisible(); }
     await artisan!.goto(`/app/native-execution/${projectId}?section=choix&choix=${choiceId}`);
     await artisan!.getByRole("button", { name: "Retirer ce choix" }).click({ timeout: 20_000 });
+    await artisan!.getByRole("dialog").getByRole("button", { name: "Retirer", exact: true }).click();
     await expect(artisan!.getByRole("link", { name: "Faire choisir le Client" })).toBeVisible({ timeout: 20_000 });
     await expect(artisan!.locator("main").getByText(title)).toHaveCount(0);
   }

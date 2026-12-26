@@ -214,6 +214,12 @@ export class ProjectService {
     return data;
   }
 
+  async restoreRequest(requestId: string) {
+    const { data, error } = await this.db.rpc('restore_project_request', { p_request_id: requestId });
+    if (error) throw error;
+    return data;
+  }
+
   async get(id: string) {
     const { data, error } = await this.db.from('projects').select('*').eq('id', id).single();
     if (error) throw error;

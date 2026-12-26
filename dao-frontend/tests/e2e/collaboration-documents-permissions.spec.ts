@@ -58,8 +58,8 @@ test('Documents partagés et coordonnées privées : autorisation explicite puis
   await signOut(page);
   await login(page, e2eClient!);
   await page.goto(`/app/projects/${project.projectId}?tab=team`);
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Retirer le participant' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Retirer', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Retirer le participant' })).toHaveCount(0);
   expect((await actorCommand(page, e2eArtisan!, '/api/documents/project/download', { document_id: shared!.id })).status()).toBe(403);
   await signOut(page);

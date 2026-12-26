@@ -207,6 +207,9 @@ export function createDaoApi(
     async withdrawProjectRequest(request: Request) {
       return run(() => actor(request).then(a => json(request).then(i => actions.withdrawProjectRequest(services, a, String(i.request_id)))));
     },
+    async restoreProjectRequest(request: Request) {
+      return run(() => actor(request).then(a => json(request).then(i => actions.restoreProjectRequest(services, a, String(i.request_id)))));
+    },
     async publishProject(request: Request) {
       return run(() => actor(request).then(a => json(request).then(i => actions.publishProject(services, a, i))));
     },

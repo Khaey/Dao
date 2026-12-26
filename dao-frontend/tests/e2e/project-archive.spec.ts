@@ -6,8 +6,8 @@ test('Archive logique : projet brouillon absent des listes actives', async ({ pa
 
   await login(page, e2eClient!);
   const project = await createDraftProject(page, testInfo, 'archive');
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Abandonner le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abandonner le projet', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Projet archivé.');
   await page.reload();
   await expect(page.getByText('Archivé', { exact: true })).toBeVisible();
