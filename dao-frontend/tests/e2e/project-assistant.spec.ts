@@ -9,7 +9,7 @@ test('Assistant BTP : description libre → proposition immédiate → correctio
   await login(page, e2eClient!);
   await page.goto('/app/projects/new');
   // #577 — deux entrées explicites ; l'assistant propose des questions guidées ou la description directe.
-  await expect(page.getByTestId('entry-manual')).toContainText('Créer manuellement');
+  await expect(page.getByTestId('entry-marketplace')).toContainText('Je cherche des professionnels');
   await page.getByRole('link', { name: /Avec l’assistant/ }).click();
   await expect(page.getByRole('heading', { name: 'Décrivez votre projet', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Quel type de lieu ?' })).toBeVisible();

@@ -4,7 +4,7 @@ import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CalendarClock, ChevronRight, Hammer, Trophy } from 'lucide-react';
+import { CalendarClock, Camera, ChevronRight, Hammer, Trophy } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { readAgreement } from '../../lib/precontract';
 import { useAuthenticatedUser } from '../../lib/use-authenticated-user';
@@ -92,6 +92,7 @@ export function AwardedProjectsView({ projects, compact = false, states, onFollo
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {project.awardIds.filter(id => states[id]).map(id => <Link key={id} href={`/app/awards/${id}/conditions`} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${states[id] === 'agreed' ? 'border border-black/10 bg-white text-ink hover:border-teal' : 'bg-teal text-white hover:bg-tealdark'}`}><CalendarClock aria-hidden="true" size={16} />{conditionsLinkLabel(project.lots, id)}</Link>)}
         {onFollow ? <button onClick={onFollow} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Hammer aria-hidden="true" size={16} />Suivi du chantier</button> : <Link href={`/app/native-execution/${project.projectId}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Hammer aria-hidden="true" size={16} />Suivi du chantier</Link>}
+        {!onFollow && <Link href={`/app/carnet/${project.projectId}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Camera aria-hidden="true" size={16} />Carnet photo</Link>}
         {project.publicationId && <Link href={`/app/artisan/publications/${project.publicationId}`} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-teal/5">Voir le DAO<ChevronRight aria-hidden="true" size={15} /></Link>}
       </div>
     </li>)}</ul>

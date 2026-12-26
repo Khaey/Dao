@@ -17,7 +17,7 @@ test('Suivi B2 réel : sous-lot attribué, quantité déclarée, confirmation te
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'execution-b2', 'Saignées et passage de gaines.', lotTitle);
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');

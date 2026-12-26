@@ -47,7 +47,7 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 /* Parcours réel d’une version de DAO : draft → client_review → dao_review → approved → publication. */
-const dossierSteps = ['Préparation', 'Soumission', 'Revue D.A.O.', 'Publication'];
+const dossierSteps = ['Préparation', 'Envoi', 'Revue D.A.O.', 'Publication'];
 export function dossierStep(status: string): { index: number; complete: boolean } | null {
   if (status === 'draft' || status === 'rejected') return { index: 0, complete: false };
   if (status === 'client_review') return { index: 1, complete: false };

@@ -35,6 +35,7 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
     if (name === 'project_versions') return route.fulfill({ json: [{ id: 'v1', project_id: id, version_no: 1, status: 'draft', title: 'Refaire la salle de bain', description: 'Carrelage et douche', project_type: 'renovation', governorate_id: 'g1', indicative_budget_millimes: 5000000, ...dates }] });
     if (name === 'project_requests') return route.fulfill({ json: state.lots ? [{ id: 'r1', status: 'open', created_at: '2026-01-01T00:00:00Z', contractor_member_id: null }] : [] });
     if (name === 'project_request_versions') return route.fulfill({ json: state.lots ? [{ id: 'rv1', request_id: 'r1', trade_id: 't2', version_no: 1, title: 'Refaire la salle de bain', scope: 'Carrelage et douche', budget_millimes: 5000000 }] : [] });
+    if (name === 'project_version_requests') return route.fulfill({ json: state.lots ? [{ request_version_id: 'rv1' }] : [] });
     if (name === 'project_decisions_v1') return route.fulfill({ json: { items: [], total: 0, mineCount: 0, byKind: {} } });
     return route.fulfill({ json: route.request().url().includes('/rpc/') ? null : [] });
   });
@@ -50,6 +51,8 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
 
 async function fillFirstStep(page: Page) {
   await page.goto('/app/projects/new');
+  await expect(page.getByTestId(/^entry-/)).toHaveCount(3);
+  await shot(page, '6-choix', false);
   await page.getByRole('button', { name: /Je cherche des professionnels/ }).click();
   await page.getByLabel('Titre du projet').fill('Refaire la salle de bain');
 }
@@ -57,6 +60,9 @@ async function finish(page: Page) {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Gouvernorat').selectOption({ label: 'Sousse' });
   await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeChecked();
+  await expect(page.getByLabel('Début souhaité')).toHaveCount(0);
+  await shot(page, '7-dates', false);
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByRole('heading', { name: 'Vérifiez les informations' })).toBeVisible();
 }
@@ -109,7 +115,7 @@ test('création avec des lots : ceux du Client, seul le métier est nécessaire'
 });
 
 for (const [name, state, action] of [
-  ['dates', { lots: true, dates: false }, 'Compléter les dates'],
+  ['sans-date', { lots: true, dates: false }, 'Vérifier et envoyer mon dossier'],
   ['pret', { lots: true, dates: true }, 'Vérifier et envoyer mon dossier'],
   ['sans-lot', { lots: false, dates: true }, 'Décrire les travaux'],
 ] as const) test(`Synthèse d'un chantier neuf : une seule action mise en avant (${name})`, async ({ page, isMobile }) => {
@@ -119,7 +125,7 @@ for (const [name, state, action] of [
   const button = page.getByRole('link', { name: action }).or(page.getByRole('button', { name: action }));
   await expect(button).toHaveCount(1);
   await expect(button).toBeInViewport();
-  await expect(page.getByRole('link', { name: 'Saisir les métrés' })).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Saisir les quantités' })).toBeHidden();
   await shot(page, `4-synthese-${name}`);
 
   // Menu court ; tout le reste demeure à un geste, dans « Plus ».
@@ -140,4 +146,66 @@ test('travaux engagés : le menu complet revient tout seul', async ({ page, isMo
   const menu = isMobile ? page.getByTestId('mobile-tab-bar') : page.getByRole('group', { name: 'Ce chantier' });
   await expect(menu.getByRole('link', { name: 'Planning' })).toBeVisible();
   await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 10);
+});
+
+test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false });
+  await page.goto(`/app/projects/${id}/review`);
+  await expect(page.getByRole('heading', { name: 'Avant d’envoyer' })).toBeVisible();
+  await expect(page.getByText('Dès que possible').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Envoyer mon dossier' })).toBeEnabled();
+  await shot(page, '8-envoi', false);
+});
+
+async function openLocation(page: Page) {
+  await signIn(page, { lots: false, dates: false });
+  await page.route('**/rest/v1/delegations**', route => route.fulfill({ json: [{ id: 'd1', name_fr: 'Sousse Médina', name_ar: 'سوسة المدينة', code: 'INS-3153', governorate_id: 'g1' }] }));
+  await page.route('**/rest/v1/localities**', route => route.fulfill({ json: [{ id: 'l1', name_fr: 'Sahloul', name_ar: 'سهلول', delegation_id: 'd1' }] }));
+  await fillFirstStep(page);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+}
+
+test('localisation : la position de l’appareil remplit les listes sans quitter l’appareil', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 35.8256, longitude: 10.608 });
+  const sent: string[] = [];
+  page.on('request', request => sent.push(request.url() + (request.postData() ?? '')));
+  await openLocation(page);
+  await page.getByRole('button', { name: /utiliser ma position/ }).click();
+  await expect(page.getByText('Position trouvée : Sousse Médina, Sousse. Vérifiez, puis continuez.')).toBeVisible();
+  await expect(page.getByLabel('Gouvernorat')).toHaveValue('g1');
+  await expect(page.getByLabel('Délégation')).toHaveValue('d1');
+  expect(sent.filter(entry => entry.includes('35.82') || entry.includes('10.608'))).toEqual([]);
+  await shot(page, '12-position', false);
+});
+
+test('localisation : position refusée, le nom du quartier suffit', async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_done, failed) => failed?.({ code: 1, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); });
+  await openLocation(page);
+  await page.getByRole('button', { name: /utiliser ma position/ }).click();
+  await expect(page.getByText(/La localisation est bloquée/)).toBeVisible();
+  const search = page.getByRole('combobox', { name: 'Ville ou quartier' });
+  await expect(search).toBeFocused();
+  await search.fill('sahl');
+  await expect(page.getByRole('option', { name: 'Sahloul, Sousse Médina, Sousse' })).toBeVisible();
+  await shot(page, '13-recherche', false);
+  await search.press('Enter');
+  await expect(page.getByLabel('Localité')).toHaveValue('l1');
+  await expect(page.getByLabel('Délégation')).toHaveValue('d1');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeVisible();
+});
+
+test('compte Client et Artisan : la bascule change l’accueil déjà affiché', async ({ page, isMobile }) => {
+  await signIn(page, { lots: false, dates: false });
+  let workspace = 'client';
+  await page.route('**/rest/v1/user_roles**', route => route.fulfill({ json: [{ role: 'client' }, { role: 'contractor' }] }));
+  await page.route('**/rest/v1/profiles**', route => route.fulfill({ json: { display_name: 'Double', last_workspace: workspace } }));
+  await page.route('**/rest/v1/projects**', route => route.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/set_my_workspace', route => { workspace = route.request().postDataJSON().p_workspace; return route.fulfill({ json: null }); });
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: 'Votre espace est prêt' })).toBeVisible();
+  if (isMobile) await page.getByRole('button', { name: 'Plus', exact: true }).click();
+  await page.getByRole('button', { name: 'Artisan', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mes chantiers clients' })).toBeVisible();
 });

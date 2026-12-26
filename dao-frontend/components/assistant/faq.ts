@@ -19,7 +19,7 @@ export const faq: FaqEntry[] = [
     answer: 'L’adresse exacte et les coordonnées privées d’un chantier ne sont visibles que par ses participants autorisés et par l’équipe D.A.O. habilitée.' },
 
   { id: 'create-project', audience: 'client', question: 'Comment créer un chantier ?',
-    answer: 'Dans « Mes chantiers », choisissez « Nouveau chantier ». Décrivez le projet, ajoutez vos lots de travaux, les dates souhaitées et votre budget. Ouvrez ensuite « Revoir le DAO » puis « Soumettre pour revue DAO ».',
+    answer: 'Dans « Mes chantiers », choisissez « Nouveau chantier ». Décrivez le projet, choisissez le métier recherché et, si vous voulez, vos dates et votre budget. Ouvrez ensuite « Vérifier et envoyer mon dossier ».',
     link: { href: '/app/projects', label: 'Mes chantiers' } },
   { id: 'invite', audience: 'client', question: 'Comment inviter un artisan ou un client sur mon chantier ?',
     answer: 'Ouvrez le chantier, onglet « Équipe », puis « Préparer l’invitation ». Vous pouvez copier le lien ou l’envoyer par e-mail. La personne invitée retrouve aussi l’invitation dans « Mes invitations ».' },
@@ -32,7 +32,7 @@ export const faq: FaqEntry[] = [
     answer: 'Dès que les travaux ont démarré, le bouton « Donner mon avis » apparaît sur votre tableau de bord et dans le chantier. Vous notez le travail globalement et sur cinq critères.' },
 
   { id: 'bid', audience: 'contractor', question: 'Comment répondre à un DAO ?',
-    answer: 'Dans « DAO disponibles », ouvrez un DAO, cochez « Répondre à ce lot », indiquez prix, délai et ce qui est inclus. Enregistrez un brouillon ou choisissez « Soumettre l’offre ». Votre profil professionnel doit être vérifié.',
+    answer: 'Dans « DAO disponibles », ouvrez un DAO, cochez « Répondre à ce lot », indiquez prix, délai et ce qui est inclus. Enregistrez un brouillon ou choisissez « Soumettre l’offre ». La vérification par D.A.O. est facultative : sans elle, votre offre porte la mention « Non vérifié par D.A.O. ».',
     link: { href: '/app/artisan', label: 'DAO disponibles' } },
   { id: 'bid-change', audience: 'contractor', question: 'Puis-je modifier ou retirer une offre envoyée ?',
     answer: 'Une offre soumise est figée. Tant que le DAO est ouvert et qu’elle n’est pas retenue, vous pouvez « Préparer une nouvelle version » ou « Retirer l’offre » depuis le DAO ou « Mes offres ».',

@@ -15,7 +15,7 @@ test('Accord avant contrat #346 réel : Client propose, Artisan attributaire acc
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'precontract-real', 'Pose de menuiseries intérieures.', lotTitle);
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
 
   const rc = await browser.newContext(), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!); await reviewer.goto('/app/dao/review');

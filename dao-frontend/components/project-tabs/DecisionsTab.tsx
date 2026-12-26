@@ -78,7 +78,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
   const decisionsPanel = <div className="space-y-3 lg:space-y-[14px]">
     {trackedDecisions.status === 'loading' && <p role="status" className="text-sm text-ink/65">Chargement des décisions du suivi…</p>}
     {trackedDecisions.status === 'error' && <Card className="p-5" data-testid="tracked-decisions-error"><p role="alert" className="text-sm text-ink">Les décisions du suivi sont indisponibles. Le nombre de décisions à traiter ne peut pas être confirmé.</p><button type="button" className={secondaryAction} onClick={trackedDecisions.reload}>Réessayer</button></Card>}
-    {trackedDecisions.status === 'ready' && tracked?.total === 0 && filter === 'all' && <p role="status" className="text-sm text-ink/65">Aucune décision de suivi (périmètre, métrés, conditions) en attente. Les actions du dossier restent listées plus bas.</p>}
+    {trackedDecisions.status === 'ready' && tracked?.total === 0 && filter === 'all' && <p role="status" className="text-sm text-ink/65">Aucune décision de suivi (travaux, quantités, conditions) en attente. Les actions du dossier restent listées plus bas.</p>}
     {trackedDecisions.status === 'ready' && <div className={summaryGrid} data-testid="decision-tiles">
       {tile(<ClipboardCheck size={20} />, String(mineCount), 'à traiter par vous')}
       {tile(<Hourglass size={20} />, String(waitingCount), 'en attente des autres')}
@@ -102,7 +102,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
     </section>}
     <ChosenFinishes data={materials} home={decisionsHome} />
     <div id="direct-offers"><DirectOffersPanel projectId={id} onChanged={trackedDecisions.reload} /></div>
-    {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications de périmètre, métrés d’exécution et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications de périmètre</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Métrés d’exécution</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link>{materials?.canPropose && <Link href={`${decisionsHome.href}&choix=nouveau`} className={secondaryAction}>Faire choisir un matériau au Client</Link>}</div></Card>}
+    {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications des travaux, quantités réalisées et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications des travaux</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Quantités réalisées</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link>{materials?.canPropose && <Link href={`${decisionsHome.href}&choix=nouveau`} className={secondaryAction}>Faire choisir un matériau au Client</Link>}</div></Card>}
   </div>;
   return (
     decisionsPanel

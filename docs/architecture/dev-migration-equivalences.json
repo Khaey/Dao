@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 184,
-  "expectedDevCount": 204,
+  "expectedGitCount": 186,
+  "expectedDevCount": 212,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -2100,6 +2100,52 @@
         }
       ],
       "provenance": "named-replay:#915"
+    },
+    {
+      "file": "20261229010000_material_choices_v1.sql",
+      "gitBlob": "92d6b5f9183e5761314dd6d7c750e82c9be09ee2",
+      "dev": [
+        {
+          "version": "20261225210617",
+          "name": "material_choices_v1_part1_20261229010000"
+        },
+        {
+          "version": "20261225210728",
+          "name": "material_choices_v1_part2_20261229010000"
+        },
+        {
+          "version": "20261225211018",
+          "name": "material_choices_v1_part3_20261229010000"
+        }
+      ],
+      "provenance": "named-replay:#936"
+    },
+    {
+      "file": "20261230010000_site_photo_journal_v1.sql",
+      "gitBlob": "9ba17da49838132a04a4f637252a31c3e93da4c3",
+      "dev": [
+        {
+          "version": "20261225215234",
+          "name": "site_photo_journal_v1_part1_20261230010000"
+        },
+        {
+          "version": "20261225215332",
+          "name": "site_photo_journal_v1_part2_20261230010000"
+        },
+        {
+          "version": "20261225215433",
+          "name": "site_photo_journal_v1_part4_20261230010000"
+        },
+        {
+          "version": "20261226000550",
+          "name": "site_photo_journal_v1_part3_20261230010000"
+        },
+        {
+          "version": "20261226000610",
+          "name": "site_photo_journal_v1_part5_20261230010000"
+        }
+      ],
+      "provenance": "named-replay:#926"
     }
   ],
   "ledgerOnly": [

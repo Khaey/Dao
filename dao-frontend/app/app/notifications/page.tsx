@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, Check, CheckCheck, ClipboardCheck, Mail, MessageCircle, RefreshCw, Star, ArrowUpRight } from 'lucide-react';
+import { Bell, Camera, Check, CheckCheck, ClipboardCheck, Mail, MessageCircle, RefreshCw, Star, ArrowUpRight } from 'lucide-react';
 import { Button, Card } from '../../../components/ui';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead, NotificationApiError, type NotificationItem, type NotificationPage } from '../../../lib/notifications';
@@ -17,7 +17,7 @@ const icons={review_approved:ClipboardCheck,review_rejected:ClipboardCheck,invit
   engineering_mandate_received:Mail,engineering_mandate_accepted:CheckCheck,engineering_mandate_revoked:Bell,
   engineering_study_submitted:ClipboardCheck,engineering_study_correction_requested:ClipboardCheck,
   engineering_question_received:MessageCircle,engineering_question_answered:MessageCircle,
-  engineering_inspection_scheduled:Bell,engineering_report_available:ClipboardCheck,decision_expected:Bell,contract_received:Bell,contract_answered:CheckCheck,material_choice_to_answer:Bell,material_choice_answered:CheckCheck,reception_to_answer:Bell,reception_answered:CheckCheck,payment_to_answer:Bell,payment_answered:CheckCheck,payment_request_received:Bell,payment_request_refused:Bell,agreement_to_answer:Bell,agreement_answered:CheckCheck,installment_to_check:Bell,installment_answered:CheckCheck,situation_to_check:Bell,situation_answered:CheckCheck,rating_invited:Star,rating_received:Star,rating_answered:MessageCircle,insurance_expiring:Bell};
+  engineering_inspection_scheduled:Bell,engineering_report_available:ClipboardCheck,decision_expected:Bell,site_photo:Camera,site_photo_question:MessageCircle,site_photo_reported:Bell,site_photo_reply:MessageCircle,contract_received:Bell,contract_answered:CheckCheck,material_choice_to_answer:Bell,material_choice_answered:CheckCheck,reception_to_answer:Bell,reception_answered:CheckCheck,payment_to_answer:Bell,payment_answered:CheckCheck,payment_request_received:Bell,payment_request_refused:Bell,agreement_to_answer:Bell,agreement_answered:CheckCheck,installment_to_check:Bell,installment_answered:CheckCheck,situation_to_check:Bell,situation_answered:CheckCheck,rating_invited:Star,rating_received:Star,rating_answered:MessageCircle,insurance_expiring:Bell};
 
 export default function NotificationsPage() {
   const router=useRouter();

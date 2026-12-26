@@ -88,14 +88,14 @@ test('Entrées #577 : assistant masqué par Settings pour un compte, création m
   await login(page, e2eClient!);
   await page.goto('/app/projects/new');
   await expect(page.getByTestId('entry-assistant')).toContainText('Avec l’assistant');
-  await expect(page.getByTestId('entry-manual')).toContainText('Créer manuellement');
+  await expect(page.getByTestId('entry-marketplace')).toContainText('Je cherche des professionnels');
 
   // Assistant masqué pour le compte jetable : seule la création manuelle reste, et l'URL directe est refusée.
   await page.context().clearCookies();
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await login(page, { email, password } as any);
   await page.goto('/app/projects/new');
-  await expect(page.getByTestId('entry-manual')).toContainText('Créer manuellement');
+  await expect(page.getByTestId('entry-marketplace')).toContainText('Je cherche des professionnels');
   await expect(page.getByTestId('entry-assistant')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Je cherche des professionnels' })).toBeVisible();
   await page.goto('/app/projects/new/assistant');

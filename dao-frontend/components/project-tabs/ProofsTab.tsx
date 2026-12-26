@@ -60,6 +60,7 @@ export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
         {tile(<Layers size={20} />, situations === null ? '—' : String(situations), plural(situations ?? 0, 'situation de travaux', 'situations de travaux'))}
       </div>
       <section aria-label="Justificatifs" data-testid="proof-gallery" className="rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]">
+        {publishedLike && <Link href={`/app/carnet/${id}`} className="mb-1.5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal hover:underline"><Camera size={17} aria-hidden="true" />Ouvrir le carnet photo</Link>}
         <div className="flex flex-wrap gap-2">{pills.map(([key, label, count]) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`rounded-chip border px-3 py-1.5 text-[12.5px] ${filter === key ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent font-medium text-ink'}`}>{label} <span className={filter === key ? 'text-white/90' : 'text-ink/60'}>{count}</span></button>)}</div>
         {shown.length === 0
           ? <p className="py-6 text-center text-sm text-ink/60">{snapshot === null ? 'Chargement des preuves…' : cards.length === 0 ? 'Aucune preuve pour le moment.' : 'Aucune preuve pour ce filtre.'}</p>

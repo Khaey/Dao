@@ -4,6 +4,7 @@ import { formatMillimes } from '../../lib/money';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { WORKSPACE_CHANGED_EVENT } from '../../lib/workspace-events';
 import { ArrowRight, ChevronRight, ClipboardCheck, FolderPlus, Hourglass, Inbox, Mail, MessageSquare, Plus, Search } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Badge, Card } from '../../components/ui';
@@ -21,7 +22,17 @@ type Row = { id: string; status: string; project_type: string; surface_m2?: numb
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
 const formatTnd = (value?: number | null) => value == null ? 'Budget à préciser' : formatMillimes(Number(value));
 
-export default function Dashboard() {
+export default function DashboardPage() {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    const restart = () => setVisit(value => value + 1);
+    window.addEventListener(WORKSPACE_CHANGED_EVENT, restart);
+    return () => window.removeEventListener(WORKSPACE_CHANGED_EVENT, restart);
+  }, []);
+  return <Dashboard key={visit} />;
+}
+
+function Dashboard() {
   const [contractor, setContractor] = useState(false);
   const awarded = useAwardedWork(contractor);
   const [name, setName] = useState(''); const [rows, setRows] = useState<Row[]>([]); const [loading, setLoading] = useState(true);
