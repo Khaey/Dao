@@ -28,13 +28,16 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
 
   await page.getByRole('tab', { name: 'Lots & sous-lots' }).click();
   await expect(page).toHaveURL(/tab=lots/);
-  await page.getByRole('list', { name: 'Lots' }).getByRole('button', { name: /Terrassement et gros œuvre/ }).click();
+  await page.getByRole('button', { name: 'Voir le lot Terrassement et gros œuvre' }).click();
+  const panel = page.getByRole('dialog');
   await expect(page.getByRole('heading', { name: 'Terrassement et gros œuvre', exact: true })).toBeVisible();
-  await expect(page.getByText('btp_lot_earth_structure', { exact: true })).toBeVisible();
+  await expect(panel.getByText('btp_lot_earth_structure', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(panel).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Ouvrages' }).click();
-  await page.getByPlaceholder('Rechercher un ouvrage ou un synonyme…').fill('cloison');
-  await page.getByRole('list', { name: 'Ouvrages' }).getByRole('button', { name: /Maçonnerie et cloisons/ }).click();
+  await page.getByLabel('Rechercher un ouvrage ou un synonyme').fill('cloison');
+  await page.getByRole('grid', { name: 'Ouvrages' }).getByRole('row', { name: 'Ouvrir Maçonnerie et cloisons' }).click();
   const fiche = page.getByRole('heading', { name: 'Maçonnerie et cloisons', exact: true });
   await expect(fiche).toBeVisible();
   await expect(page.getByText(/aucune quantité n’est associée/)).toBeVisible();
@@ -47,13 +50,23 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await price.getByLabel('Prix moyen (TND)').fill('90');
   await expect(price.getByText('Effet sur le simulateur (prix TTC)')).toBeVisible();
   await price.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await panel.getByRole('button', { name: 'Fermer', exact: true }).first().click();
+  await expect(panel).toHaveCount(0);
+  // Excel : le fichier exporté, réimporté sans modification, ne propose aucun changement (rien n'est écrit).
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter en Excel' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^ouvrages-et-prix-dao-.*\.xlsx$/);
+  await page.getByLabel('Fichier Excel à importer').setInputFiles(await file.path());
+  const preview = page.getByRole('region', { name: 'Aperçu de l’import' });
+  await expect(preview.getByText('Aucun changement')).toBeVisible();
+  await expect(preview.getByRole('button', { name: 'Enregistrer ces changements' })).toHaveCount(0);
+  await preview.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   await page.getByRole('tab', { name: 'Unités & métrés' }).click();
   await expect(page.getByRole('grid', { name: 'Unités' }).getByText(/Mètre carré/).first()).toBeVisible();
   await page.getByRole('tab', { name: 'Règles & dépendances' }).click();
-  await expect(page.getByRole('list', { name: 'Règles' }).getByRole('button')).not.toHaveCount(0);
+  await expect(page.getByRole('grid', { name: 'Règles' }).getByRole('row', { name: /^Ouvrir / })).not.toHaveCount(0);
   await page.getByRole('tab', { name: 'Versions' }).click();
-  await expect(page.getByRole('heading', { name: /^Versions \(\d+\)$/ })).toBeVisible();
+  await expect(page.getByRole('grid', { name: 'Versions' }).getByText(/^TN-\d{4}\.\d+/).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 

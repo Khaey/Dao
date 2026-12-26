@@ -1,4 +1,5 @@
 'use client';
+import type { ReferentialImport } from '../../dao-backend/src/work-import/referential';
 import { supabaseBrowser } from './supabase-browser';
 
 // Administration du référentiel BTP (#547). Toutes les écritures passent par des RPC
@@ -48,6 +49,9 @@ export const validateDraft = (versionId: string) => call<Validation>('btp_admin_
 export const publishDraft = (versionId: string, reason: string) =>
   call<{ code: string; retired: string | null; warnings: number }>('btp_admin_publish_draft', { p_version_id: versionId, p_reason: reason });
 export const abandonDraft = (versionId: string, reason: string) => call<{ abandoned: boolean }>('btp_admin_abandon_draft', { p_version_id: versionId, p_reason: reason });
+/** Import Excel (#836) : tout ou rien ; les prix changent aussitôt, les ouvrages ajoutés ou renommés vont dans le brouillon. */
+export const importWorks = (input: ReferentialImport & { draftVersionId: string | null }, reason: string) =>
+  call<{ added: number; renamed: number; prices: number; draft: { id: string; code: string; created: boolean } | null }>('btp_admin_import_works', { p_input: input, p_reason: reason });
 
 export const relevanceLabels: Record<Relevance, string> = { usual: 'Habituel', verify: 'À vérifier', conditional: 'Selon le projet', optional: 'Facultatif' };
 export const projectTypeLabels: Record<ProjectType, string> = { construction: 'Construction', renovation: 'Rénovation', extension: 'Extension', repair: 'Réparation', other: 'Autre' };

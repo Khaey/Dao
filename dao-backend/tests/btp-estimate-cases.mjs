@@ -238,6 +238,49 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     });
   });
 
+  await test('btp referential import: prices apply at once, works go to a draft, all or nothing, Admin only', async () => {
+    const { previewReferentialImport, referentialSheets } = await import('../dist/src/work-import/referential.js');
+    const { readXlsx, writeXlsx } = await import('../dist/src/spreadsheet/xlsx.js');
+    const list = action => one('select public.btp_dao_price_admin_v1($1)', [action]);
+    const send = (payload, draftVersionId = null) => one('select public.btp_admin_import_works($1::jsonb,$2)', [JSON.stringify({ draftVersionId, ...payload }), 'Import Excel : essai.xlsx']);
+    const state = async () => ({ catalog: await one('select public.btp_admin_catalog()'), prices: (await list('price_list')).prices });
+    const edit = async (change) => { const s = await state(); const rows = await readXlsx(writeXlsx(referentialSheets(s.catalog, s.prices))); change(rows); return { ...s, preview: previewReferentialImport(rows, s.catalog, s.prices) }; };
+    const row = (rows, code) => rows.find(r => r?.[0] === code);
+    const change = rows => {
+      row(rows, 'btp_work_painting')[5] = 21; row(rows, 'btp_work_masonry')[3] = 'Maçonnerie, cloisons et murs';
+      const tiling = row(rows, 'btp_work_tiling'); rows.push([null, tiling[1], tiling[2], 'Parquet stratifié', 'm²', 65, 50, 80, 'Pose flottante et sous-couche'], [null, null, tiling[2], 'Moquette', 'm²']);
+    };
+    const draftBefore = await as('admin', async () => (await state()).catalog.versions.find(v => v.status === 'draft'));
+    eq(draftBefore, undefined);
+    const { preview } = await as('admin', () => edit(change));
+    eq(preview.invalid, 0); eq(preview.payload.prices.length, 1); eq(preview.payload.works.length, 3);
+    for (const who of ['clientA', 'proA', 'reviewer551']) await as(who, () => rejects(() => send(preview.payload), '42501'));
+    await db.exec('begin');
+    try {
+      const done = await as('admin', () => send(preview.payload));
+      eq(done.added, 2); eq(done.renamed, 1); eq(done.prices, 2); eq(done.draft.created, true);
+      const after = await as('admin', state);
+      const price = after.prices.find(p => p.code === 'btp_work_painting'); eq(price.amount, 21000); eq(price.revision, 2); eq(price.history[0].reason, 'Import Excel : essai.xlsx');
+      const floor = after.prices.find(p => p.code === 'btp_work_parquet_stratifie'); eq([floor.amount, floor.min, floor.max, floor.unitCode, floor.revision].join(), '65000,50000,80000,m2,1');
+      eq(after.catalog.version.status, 'published'); eq(after.catalog.works.some(w => w.label === 'Moquette'), false);
+      const draft = await as('admin', () => one('select public.btp_admin_catalog($1)', [done.draft.id]));
+      eq(draft.works.filter(w => ['Parquet stratifié', 'Moquette', 'Maçonnerie, cloisons et murs'].includes(w.label)).length, 3);
+      eq(draft.works.find(w => w.label === 'Moquette').relevance, 'optional'); eq(draft.validation.ok, true);
+      // Le simulateur et l'estimation continuent de lire la même liste.
+      eq((await one('select public.btp_sim_catalog_v1()')).workPrices.find(p => p.code === 'btp_work_painting').amount, 21000);
+      // Un réimport du même nom ne réutilise pas le code ; l'aperçu périmé est refusé.
+      const again = { prices: [], works: [preview.payload.works.find(w => w.label === 'Moquette')] };
+      await as('admin', async () => { await db.exec('savepoint s'); await rejects(() => send(again), '40001'); await db.exec('rollback to s'); });
+      await as('admin', () => send(again, done.draft.id));
+      eq((await as('admin', () => one('select public.btp_admin_catalog($1)', [done.draft.id]))).works.some(w => w.code === 'btp_work_moquette_2'), true);
+    } finally { await db.exec('rollback'); }
+    // Une ligne refusée par la base annule tout.
+    const bad = { prices: [preview.payload.prices[0], { ...preview.payload.prices[0], code: 'btp_work_tiling', expectedRevision: 9 }], works: [] };
+    await as('admin', () => rejects(() => send(bad), '40001'));
+    for (const payload of [{ prices: [], works: [] }, { prices: [] }, { prices: [{ ...preview.payload.prices[0], min: 0 }], works: [] }, { prices: [], works: [], extra: 1 }]) await as('admin', () => rejects(() => send(payload), '22023'));
+    eq((await as('admin', state)).prices.find(p => p.code === 'btp_work_painting').revision, 1);
+  });
+
   let est;
   await test('btp estimate: revisions are idempotent, optimistic and immutable after approval', async () => {
     const input = { projectId: P, label: 'Budget simulation #551', mode: 'simulation', lines: [{ workId: tiling.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan A' } }] };
