@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 192,
-  "expectedDevCount": 218,
+  "expectedGitCount": 195,
+  "expectedDevCount": 226,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -2212,6 +2212,59 @@
         }
       ],
       "provenance": "named-replay:#962"
+    },
+    {
+      "file": "20261231050000_btp_dao_price_list_v1.sql",
+      "gitBlob": "cf01e7d34cd0f9c270560d3bee93aea22ac7625b",
+      "dev": [
+        {
+          "version": "20261226042311",
+          "name": "btp_dao_price_list_v1_part1_20261231050000"
+        },
+        {
+          "version": "20261226045223",
+          "name": "btp_dao_price_list_v1_part2_20261231050000"
+        },
+        {
+          "version": "20261226045237",
+          "name": "btp_dao_price_list_v1_part3_20261231050000"
+        },
+        {
+          "version": "20261226045246",
+          "name": "btp_dao_price_list_v1_part4_20261231050000"
+        },
+        {
+          "version": "20261226045258",
+          "name": "btp_dao_price_list_v1_part5_20261231050000"
+        }
+      ],
+      "provenance": "named-replay:#836"
+    },
+    {
+      "file": "20261231080000_btp_referential_import_v1.sql",
+      "gitBlob": "1fb8344082246e8a53f64923c48eb50aae4399ff",
+      "dev": [
+        {
+          "version": "20261226070412",
+          "name": "btp_referential_import_v1_part1_20261231080000"
+        },
+        {
+          "version": "20261226070413",
+          "name": "btp_referential_import_v1_part2_20261231080000"
+        }
+      ],
+      "provenance": "named-replay:#836"
+    },
+    {
+      "file": "20261231070000_award_cancel_lock_v1.sql",
+      "gitBlob": "688bbcc9b0cfca8392fbeb9b89ee930afc706fef",
+      "dev": [
+        {
+          "version": "20261226073900",
+          "name": "award_cancel_lock_v1_20261231070000"
+        }
+      ],
+      "provenance": "named-replay:#929"
     }
   ],
   "ledgerOnly": [

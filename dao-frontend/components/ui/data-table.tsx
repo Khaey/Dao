@@ -36,7 +36,9 @@ export type DataTableProps<T> = {
   /** Filtre externe (ex. FilterBar) : texte déjà saisi ailleurs. */
   query?: string;
   /** Regroupement facultatif : clé et en-tête de groupe. */
-  groupBy?: (row: T) => { key: string; label: ReactNode };
+  groupBy?: (row: T) => { key: string; label: ReactNode; /** Lien discret à droite du groupe (variante `deck`). */ action?: ReactNode };
+  /** Groupes repliables d'un clic, comme les lots de la maquette 5 (variante `deck`). */
+  collapsible?: boolean;
   initialSort?: { columnId: string; direction: SortDirection };
   onRowActivate?: (row: T) => void;
   /** Nom accessible de l'action de ligne, ex. « Ouvrir le dossier de ». */
@@ -79,20 +81,25 @@ export function filterAndSort<T>(rows: T[], columns: DataColumn<T>[], opts: { qu
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { label, rows, columns, rowKey, searchText, query, groupBy, onRowActivate, rowActionLabel, selectedKey, empty, loading,
-    virtualizeAbove = 200, rowHeight = 52, maxHeight = 640, deck = false, groupNoun = ['ligne', 'lignes'], className } = props;
+    virtualizeAbove = 200, rowHeight = 52, maxHeight = 640, deck = false, collapsible = false, groupNoun = ['ligne', 'lignes'], className } = props;
   const [sort, setSort] = useState(props.initialSort ?? null);
   const [focus, setFocus] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const frame = useRef<HTMLDivElement>(null);
 
   const visible = useMemo(() => filterAndSort(rows, columns, { query, searchText, sort }), [rows, columns, query, searchText, sort]);
-  type Line = { kind: 'group'; key: string; label: ReactNode; count: number } | { kind: 'row'; key: string; row: T };
+  type Line = { kind: 'group'; key: string; label: ReactNode; action?: ReactNode; count: number; open: boolean } | { kind: 'row'; key: string; row: T };
   const lines = useMemo<Line[]>(() => {
     if (!groupBy) return visible.map(row => ({ kind: 'row' as const, key: rowKey(row), row }));
-    const groups = new Map<string, { label: ReactNode; rows: T[] }>();
-    for (const row of visible) { const g = groupBy(row); const entry = groups.get(g.key) ?? { label: g.label, rows: [] }; entry.rows.push(row); groups.set(g.key, entry); }
-    return [...groups].flatMap(([key, g]) => [{ kind: 'group' as const, key: 'g:' + key, label: g.label, count: g.rows.length }, ...g.rows.map(row => ({ kind: 'row' as const, key: rowKey(row), row }))]);
-  }, [visible, groupBy, rowKey]);
+    const groups = new Map<string, { label: ReactNode; action?: ReactNode; rows: T[] }>();
+    for (const row of visible) { const g = groupBy(row); const entry = groups.get(g.key) ?? { label: g.label, action: g.action, rows: [] }; entry.rows.push(row); groups.set(g.key, entry); }
+    // Une recherche montre toujours ses résultats, même dans un groupe replié.
+    return [...groups].flatMap(([key, g]) => { const open = !collapsible || Boolean(query?.trim()) || !closed.has('g:' + key);
+      return [{ kind: 'group' as const, key: 'g:' + key, label: g.label, action: g.action, count: g.rows.length, open }, ...(open ? g.rows.map(row => ({ kind: 'row' as const, key: rowKey(row), row })) : [])]; });
+  }, [visible, groupBy, rowKey, collapsible, closed, query]);
+  const groupKeys = lines.flatMap(l => l.kind === 'group' ? [l.key] : []), allClosed = groupKeys.length > 0 && groupKeys.every(key => closed.has(key));
+  const toggleGroup = (key: string) => setClosed(now => { const next = new Set(now); if (!next.delete(key)) next.add(key); return next; });
   const rowLines = useMemo(() => lines.flatMap((l, i) => l.kind === 'row' ? [i] : []), [lines]);
 
   const virtual = lines.length > virtualizeAbove;
@@ -123,7 +130,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const ariaSort = (column: DataColumn<T>) => sort?.columnId === column.id ? (sort.direction === 'asc' ? 'ascending' : 'descending') : column.sortValue ? 'none' : undefined;
   const rowIndexOf = new Map(rowLines.map((line, i) => [line, i]));
 
-  return <div className={cn('overflow-hidden rounded-field border border-deck-line bg-transparent', className)}>
+  const table = <div className={cn('overflow-hidden rounded-field border border-deck-line bg-transparent', className)}>
     <div ref={frame} className="overflow-auto" style={deck && !virtual ? undefined : { maxHeight }} onScroll={virtual ? e => setScrollTop(e.currentTarget.scrollTop) : undefined}>
       <table role="grid" aria-label={label} aria-rowcount={visible.length + 1} aria-busy={loading || undefined} className={cn('w-full border-separate border-spacing-0 text-sm', deck && 'max-[700px]:block')}>
         <thead className={deck ? 'max-[700px]:sr-only' : 'sticky top-0 z-10 bg-sand'}>
@@ -138,8 +145,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
           {virtual && start > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: start * rowHeight, padding: 0 }} /></tr>}
           {lines.slice(start, end).map((line, offset) => {
             if (line.kind === 'group' && deck) return <tr key={line.key} role="row" className="max-[700px]:block" style={virtual ? { height: rowHeight } : undefined}>
-              <th scope="rowgroup" colSpan={columns.length} className="border-l-4 border-vif bg-deck-open px-3 py-[13px] text-left text-[15px] font-bold text-ink max-[700px]:block">
-                <span className="flex flex-wrap items-center gap-2.5">{line.label}<span className="rounded-full border border-[#d9c9b6] px-2.5 py-0.5 text-xs font-medium text-[#5E584F]">{line.count} {groupNoun[line.count > 1 ? 1 : 0]}</span></span></th>
+              <th scope="rowgroup" colSpan={columns.length} className={cn('border-l-4 border-vif px-3 py-[13px] text-left text-[15px] font-bold text-ink max-[700px]:block', line.open ? 'bg-deck-open' : 'border-b border-b-deck-line bg-deck-closed')}>
+                {(() => { const chevron = <ChevronDown size={16} aria-hidden className={cn('flex-none', line.open && 'rotate-180')} />;
+                  const content = <>{line.label}<span className="rounded-full border border-[#d9c9b6] px-2.5 py-0.5 text-xs font-medium text-[#5E584F]">{line.count} {groupNoun[line.count > 1 ? 1 : 0]}</span></>;
+                  return <span className="flex items-center gap-2.5">{collapsible ? <button type="button" aria-expanded={line.open} onClick={() => toggleGroup(line.key)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">{chevron}<span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">{content}</span></button> : <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">{content}</span>}{line.action}</span>; })()}</th>
             </tr>;
             if (line.kind === 'group') return <tr key={line.key} className="bg-sand/70" style={virtual ? { height: rowHeight } : undefined}>
               <th scope="rowgroup" colSpan={columns.length} className="border-b border-black/5 px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-ink/70">{line.label} <span className="font-semibold text-black/45">· {line.count}</span></th>
@@ -159,4 +168,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {!loading && visible.length === 0 && <div className="px-4 py-10 text-center text-sm text-black/55">{empty ?? 'Aucun résultat.'}</div>}
     </div>
   </div>;
+  if (!collapsible || !groupBy || groupKeys.length < 2) return table;
+  return <>{table}<p className="flex flex-wrap items-center gap-2.5 text-[13px] text-[#5E584F]"><span><b className="text-ink">{visible.length}</b> {groupNoun[visible.length > 1 ? 1 : 0]}</span>
+    <button type="button" className="rounded-chip border border-deck-line px-3 py-1.5 font-semibold text-teal hover:bg-sand" onClick={() => setClosed(allClosed ? new Set() : new Set(groupKeys))}>{allClosed ? 'Tout déplier' : 'Tout replier'}</button></p></>;
 }

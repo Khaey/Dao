@@ -1,55 +1,78 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
-import { cn } from '../../lib/utils';
-import { Button as BaseButton, Input } from '../ui';
+import { Plus } from 'lucide-react';
+import { DataTable, Input, type DataColumn } from '../ui';
+import { StatusBadge, ToolButton } from '../ui/layout';
+import { StaffButton as Button } from '../backoffice/PageChrome';
 import { adminReviewTradeProposal, adminSaveTrade, adminSetTradeActive, fetchTradeProposals, type TradeProposal } from '../../lib/settings';
-import type { BtpTrade } from '../../lib/referential';
+import { normalize, type BtpLot, type BtpTrade } from '../../lib/referential';
+import { Chips, DeckCard, DetailPanel, openMark, SearchField, Toolbar } from './DeckTools';
 
-// Gestion des métiers, déplacée telle quelle depuis Paramètres (#547) : mêmes RPC, mêmes données
-// (public.trades, audit setting_events), même ergonomie (recherche, ajout, renommage, activation).
-function Button({ className, ...props }: React.ComponentProps<typeof BaseButton>) { return <BaseButton className={cn('rounded-field bg-vif font-bold hover:bg-teal', className)} {...props} />; }
-type Props = { trades: BtpTrade[]; onChanged: (m: string) => Promise<void>; onError: (m: string) => void };
-export default function TradesPanel(props: Props) {
-  return <div className="space-y-4"><TradeEditor {...props} /><TradeList {...props} /></div>;
-}
+// Gestion des métiers (#547) : mêmes RPC, mêmes données (public.trades, audit setting_events).
+type Props = { trades: BtpTrade[]; lots: BtpLot[]; versionCode: string; onLot: (id: string) => void; onChanged: (m: string) => Promise<void>; onError: (m: string) => void };
+type Shown = 'active' | 'inactive' | 'proposals';
+const contextLabel = (p: TradeProposal) => p.context === 'profile' ? 'Profil professionnel' : 'Lot de chantier';
+const danger = 'bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50';
+const field = 'block text-sm font-semibold';
 
-function TradeEditor({ trades, onChanged, onError }: Props) {
-  const [name, setName] = useState(''), [reason, setReason] = useState(''), [proposals, setProposals] = useState<TradeProposal[]>([]);
-  const [decision, setDecision] = useState<{ id: string; target: string; label: string; reason: string } | null>(null);
+export default function TradesPanel({ trades, lots, versionCode, onLot, onChanged, onError }: Props) {
+  const [query, setQuery] = useState(''), [shown, setShown] = useState<Shown>('active'), [open, setOpen] = useState<string | null>(null);
+  const [proposals, setProposals] = useState<TradeProposal[]>([]);
   const refresh = useCallback(() => fetchTradeProposals().then(setProposals).catch((e: any) => onError(e.message)), [onError]);
   useEffect(() => { void refresh(); }, [refresh]);
-  const active = trades.filter(t => t.active);
-  return <div className="space-y-4">
-    <form className="flex flex-wrap gap-2 rounded-field border border-l-4 border-deck-line border-l-vif p-3" onSubmit={e => { e.preventDefault(); adminSaveTrade(null, name, reason).then(() => { setName(''); setReason(''); return onChanged(`Métier « ${name.trim()} » ajouté.`); }).catch((x: any) => onError(x.message)); }}>
-      <Input aria-label="Nouveau métier" placeholder="Nouveau métier" value={name} maxLength={80} onChange={e => setName(e.target.value)} className="min-w-[13rem] flex-1" />
-      <Input aria-label="Motif de l’ajout" placeholder="Motif (5 caractères minimum)" value={reason} onChange={e => setReason(e.target.value)} className="min-w-[13rem] flex-1" />
-      <Button type="submit" disabled={name.trim().length < 2 || reason.trim().length < 5}>Ajouter</Button></form>
-    <section aria-label="Propositions de métiers"><h3 className="text-sm font-bold">Propositions à examiner ({proposals.length})</h3>
-      {!proposals.length ? <p className="text-sm text-black/60">Aucune proposition en attente.</p> : <ul className="divide-y divide-deck-line">{proposals.map(p => <li key={p.id} className="py-2 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2"><span><strong>{p.label}</strong> <span className="text-xs text-black/50">· {p.context === 'profile' ? 'profil professionnel' : 'lot de chantier'} · {p.proposer}</span></span>
-          <button type="button" className="min-h-10 rounded-xl px-3 font-semibold text-teal" onClick={() => setDecision(decision?.id === p.id ? null : { id: p.id, target: '', label: p.label, reason: '' })}>Examiner</button></div>
-        {decision?.id === p.id && <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <label className="text-xs font-semibold">Rattacher à<select aria-label="Rattacher à" className="mt-1 w-full rounded-field border border-deck-line bg-transparent p-2.5" value={decision.target} onChange={e => setDecision({ ...decision, target: e.target.value })}>
-            <option value="">Nouveau métier (nom ci-contre)</option>{active.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-          <label className="text-xs font-semibold">Nom du nouveau métier<Input aria-label="Nom du nouveau métier" disabled={Boolean(decision.target)} value={decision.label} maxLength={80} onChange={e => setDecision({ ...decision, label: e.target.value })} /></label>
-          <Input aria-label="Motif de la décision" placeholder="Motif (5 caractères minimum)" value={decision.reason} onChange={e => setDecision({ ...decision, reason: e.target.value })} className="sm:col-span-2" />
-          <div className="flex gap-2 sm:col-span-2">
-            <Button type="button" disabled={decision.reason.trim().length < 5} onClick={() => adminReviewTradeProposal(p.id, 'accept', decision.target || null, decision.target ? null : decision.label, decision.reason).then(() => { setDecision(null); void refresh(); return onChanged(`Proposition « ${p.label} » acceptée.`); }).catch((x: any) => onError(x.message))}>Accepter</Button>
-            <Button type="button" className="bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50" disabled={decision.reason.trim().length < 5} onClick={() => adminReviewTradeProposal(p.id, 'reject', null, null, decision.reason).then(() => { setDecision(null); void refresh(); return onChanged(`Proposition « ${p.label} » refusée.`); }).catch((x: any) => onError(x.message))}>Refuser</Button></div></div>}</li>)}</ul>}
-    </section></div>;
+  const lotsOf = (id: string) => lots.filter(l => l.tradeId === id), q = normalize(query.trim());
+  const trade = trades.find(t => t.id === open), proposal = proposals.find(p => p.id === open);
+  async function act(action: Promise<unknown>, message: string) {
+    try { await action; setOpen(null); void refresh(); await onChanged(message); } catch (e: any) { onError(e.message); }
+  }
+  const columns: DataColumn<BtpTrade>[] = [
+    { id: 'name', header: 'Métier', sortValue: t => t.name, cell: t => t.name },
+    { id: 'lots', header: `Lots du référentiel ${versionCode}`, sortValue: t => lotsOf(t.id).length, cell: t => <span className="text-[#5E584F]">{lotsOf(t.id).map(l => l.label).join(', ') || '—'}</span> },
+    { id: 'state', header: 'Statut', width: '8rem', cell: t => <StatusBadge vivid tone={t.active ? 'success' : 'neutral'}>{t.active ? 'Actif' : 'Inactif'}</StatusBadge> },
+    { id: 'open', header: <span className="sr-only">Fiche</span>, width: '3rem', cell: () => openMark },
+  ];
+  const proposalColumns: DataColumn<TradeProposal>[] = [
+    { id: 'label', header: 'Métier proposé', cell: p => p.label }, { id: 'context', header: 'Origine', cell: contextLabel }, { id: 'proposer', header: 'Proposé par', cell: p => p.proposer },
+    { id: 'open', header: <span className="sr-only">Fiche</span>, width: '3rem', cell: () => openMark },
+  ];
+  return <DeckCard label="Métiers">
+    <Chips label="Afficher" value={shown} onChange={setShown} options={[['active', 'Actifs', trades.filter(t => t.active).length], ['inactive', 'Inactifs', trades.filter(t => !t.active).length], ['proposals', 'Propositions à examiner', proposals.length]]} />
+    <Toolbar search={<SearchField label="Rechercher un métier" value={query} onChange={setQuery} />} actions={<ToolButton onClick={() => setOpen('new')}><Plus size={16} aria-hidden="true" /><span>Ajouter<span className="hidden min-[701px]:inline"> un métier</span></span></ToolButton>} />
+    {shown === 'proposals' ? <DataTable deck label="Propositions de métiers" rows={proposals.filter(p => normalize(p.label).includes(q))} columns={proposalColumns} rowKey={p => p.id} onRowActivate={p => setOpen(p.id)} rowActionLabel={p => `Examiner ${p.label}`} empty="Aucune proposition en attente." />
+      : <DataTable deck label="Métiers" rows={trades.filter(t => t.active === (shown === 'active') && normalize(t.name).includes(q))} columns={columns} rowKey={t => t.id} initialSort={{ columnId: 'name', direction: 'asc' }} virtualizeAbove={400}
+        selectedKey={open} onRowActivate={t => setOpen(t.id)} rowActionLabel={t => `Ouvrir ${t.name}`} empty="Aucun métier ne correspond." />}
+    <p className="text-xs text-[#5E584F]">Les métiers sont communs à toutes les versions. Un métier inactif n’est plus proposé pour les nouveaux lots ; les lots existants ne changent pas.</p>
+    {open === 'new' && <DetailPanel kicker="Référentiel" title="Nouveau métier" onClose={() => setOpen(null)}><TradeForm submitLabel="Ajouter" onSave={(name, reason) => act(adminSaveTrade(null, name, reason), `Métier « ${name} » ajouté.`)} /></DetailPanel>}
+    {trade && <DetailPanel key={trade.id} kicker="Métier" title={trade.name} onClose={() => setOpen(null)}>
+      <dl className="text-sm"><dt className="font-semibold text-black/55">Lots de {versionCode}</dt><dd>{lotsOf(trade.id).length ? <ul>{lotsOf(trade.id).map(l => <li key={l.id}><button type="button" className="font-semibold text-teal hover:underline" onClick={() => onLot(l.id)}>{l.label}</button></li>)}</ul> : 'Aucun'}</dd></dl>
+      <TradeForm name={trade.name} submitLabel="Renommer" onSave={(name, reason) => act(adminSaveTrade(trade.id, name, reason), `Métier renommé en « ${name} ».`)} />
+      <ReasonForm submitLabel={trade.active ? 'Désactiver ce métier' : 'Activer ce métier'} danger={trade.active} onSave={reason => act(adminSetTradeActive(trade.id, !trade.active, reason), `Métier « ${trade.name} » ${trade.active ? 'désactivé' : 'activé'}.`)} />
+    </DetailPanel>}
+    {proposal && <DetailPanel key={proposal.id} kicker="Proposition" title={proposal.label} sub={`${contextLabel(proposal)} · ${proposal.proposer}`} onClose={() => setOpen(null)}><ProposalForm proposal={proposal} trades={trades.filter(t => t.active)} act={act} /></DetailPanel>}
+  </DeckCard>;
 }
 
-function TradeList({ trades, onChanged, onError }: Props) {
-  const [editing, setEditing] = useState<string | null>(null), [reason, setReason] = useState(''), [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const [filter, setFilter] = useState('');
-  const visible = trades.filter(t => t.name.toLowerCase().includes(filter.trim().toLowerCase()));
-  return <div className="space-y-2"><label className="flex items-center gap-2 rounded-field border border-deck-line px-3"><Search size={16} aria-hidden="true" className="text-black/40" /><input aria-label="Rechercher un métier" placeholder={`Rechercher parmi ${trades.length} métiers`} className="min-h-11 flex-1 bg-transparent text-sm outline-none" value={filter} onChange={e => setFilter(e.target.value)} /></label>
-  <ul className="divide-y divide-deck-line">{visible.map(t => <li key={t.id} className="py-2 text-sm"><div className="flex items-center justify-between gap-2"><span>{t.name}</span><span className="flex gap-1">
-    <button type="button" className="min-h-10 rounded-xl px-3 font-semibold text-teal" onClick={() => { setRenaming(renaming?.id === t.id ? null : { id: t.id, name: t.name }); setEditing(null); setReason(''); }}>Renommer</button>
-    <button type="button" className={`my-1.5 min-h-7 rounded-pill px-[9px] text-xs font-bold ${t.active ? 'bg-[#1f7a4d] text-white' : 'bg-[#E9E3DA] text-[#555]'}`} onClick={() => { setEditing(editing === t.id ? null : t.id); setRenaming(null); setReason(''); }}>{t.active ? 'Actif' : 'Inactif'}</button></span></div>
-    {renaming?.id === t.id && <div className="mt-2 flex flex-wrap gap-2"><Input aria-label="Nouveau nom" value={renaming.name} maxLength={80} onChange={e => setRenaming({ id: t.id, name: e.target.value })} className="flex-1" /><Input aria-label="Motif" placeholder="Motif (5 caractères minimum)" value={reason} onChange={e => setReason(e.target.value)} className="flex-1" />
-      <Button type="button" disabled={reason.trim().length < 5 || renaming.name.trim().length < 2} onClick={() => adminSaveTrade(t.id, renaming.name, reason).then(() => { setRenaming(null); return onChanged(`Métier renommé en « ${renaming.name.trim()} ».`); }).catch((e: any) => onError(e.message))}>Renommer</Button></div>}
-    {editing === t.id && <div className="mt-2 flex flex-wrap gap-2"><Input aria-label="Motif" placeholder="Motif (5 caractères minimum)" value={reason} onChange={e => setReason(e.target.value)} className="flex-1" />
-      <Button type="button" disabled={reason.trim().length < 5} onClick={() => adminSetTradeActive(t.id, !t.active, reason).then(() => { setEditing(null); return onChanged(`Métier « ${t.name} » ${t.active ? 'désactivé' : 'activé'}.`); }).catch((e: any) => onError(e.message))}>{t.active ? 'Désactiver' : 'Activer'}</Button></div>}</li>)}</ul></div>;
+function TradeForm({ name: initial = '', submitLabel, onSave }: { name?: string; submitLabel: string; onSave: (name: string, reason: string) => Promise<void> }) {
+  const [name, setName] = useState(initial), [reason, setReason] = useState('');
+  return <form className="space-y-3" onSubmit={e => { e.preventDefault(); void onSave(name.trim(), reason); }}>
+    <label className={field}>Nom du métier<Input className="mt-1" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></label>
+    <label className={field}>Motif (5 caractères minimum)<Input className="mt-1" value={reason} onChange={e => setReason(e.target.value)} /></label>
+    <Button type="submit" disabled={name.trim().length < 2 || name.trim() === initial || reason.trim().length < 5}>{submitLabel}</Button></form>;
+}
+function ReasonForm({ submitLabel, danger: red, onSave }: { submitLabel: string; danger: boolean; onSave: (reason: string) => Promise<void> }) {
+  const [reason, setReason] = useState('');
+  return <form className="space-y-3 border-t border-deck-line pt-5" onSubmit={e => { e.preventDefault(); void onSave(reason); }}>
+    <label className={field}>Motif de ce changement<Input className="mt-1" value={reason} onChange={e => setReason(e.target.value)} /></label>
+    <Button type="submit" className={red ? danger : undefined} disabled={reason.trim().length < 5}>{submitLabel}</Button></form>;
+}
+function ProposalForm({ proposal: p, trades, act }: { proposal: TradeProposal; trades: BtpTrade[]; act: (action: Promise<unknown>, message: string) => Promise<void> }) {
+  const [target, setTarget] = useState(''), [label, setLabel] = useState(p.label), [reason, setReason] = useState('');
+  const ready = reason.trim().length >= 5;
+  return <div className="space-y-3">
+    <label className={field}>Rattacher à<select aria-label="Rattacher à" className="mt-1 w-full rounded-field border border-deck-line bg-transparent p-3 text-sm" value={target} onChange={e => setTarget(e.target.value)}><option value="">Nouveau métier</option>{trades.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+    {!target && <label className={field}>Nom du nouveau métier<Input className="mt-1" value={label} maxLength={80} onChange={e => setLabel(e.target.value)} /></label>}
+    <label className={field}>Motif de la décision<Input className="mt-1" placeholder="5 caractères minimum" value={reason} onChange={e => setReason(e.target.value)} /></label>
+    <div className="flex gap-2"><Button type="button" disabled={!ready} onClick={() => void act(adminReviewTradeProposal(p.id, 'accept', target || null, target ? null : label, reason), `Proposition « ${p.label} » acceptée.`)}>Accepter</Button>
+      <Button type="button" className={danger} disabled={!ready} onClick={() => void act(adminReviewTradeProposal(p.id, 'reject', null, null, reason), `Proposition « ${p.label} » refusée.`)}>Refuser</Button></div>
+  </div>;
 }

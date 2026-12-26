@@ -105,6 +105,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261231030000','20261231040000','20261231050000','20261231060000'];
   expected_versions := expected_versions || ARRAY['20261231090000'];
   expected_tables := expected_tables || ARRAY['lot_payment_checks'];
+  expected_versions := expected_versions || ARRAY['20261231080000'];
+  expected_versions := expected_versions || ARRAY['20261231070000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -409,6 +411,8 @@ BEGIN
   END LOOP;
   IF to_regprocedure('dao_private.btp_dao_work_estimates_v1()') IS NOT NULL
      OR has_function_privilege('anon','public.btp_dao_price_admin_v1(text,jsonb)','EXECUTE')
+     OR has_function_privilege('anon','public.btp_admin_import_works(jsonb,text)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.btp_dao_price_write_v1(uuid,text,integer,text,text,bigint,bigint,bigint,text,text,text)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.btp_dao_price_list_v1()','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: D.A.O. price list must stay single and admin-only';
   END IF;

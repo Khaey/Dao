@@ -720,15 +720,53 @@ test('site execution: real JWT, awarded-lot isolation, evidence and immutable hi
     }),
   ]);
   assert.equal([raceProgress, raceCancel].filter(result => !result.error).length >= 1, true);
-  // #915 : les deux commandes verrouillent le chantier et le lot en ordre inverse. PostgreSQL peut donc interrompre
-  // l'annulation (40P01) sans rien modifier : le lot reste attribué et l'annulation doit aboutir une fois rejouée.
-  // Toute autre erreur est un échec ; les refus qui suivent restent exigés dans tous les cas.
-  if (raceCancel.error) {
-    assert.equal(raceCancel.error.code, '40P01', raceCancel.error.message);
-    const replayedCancel = await owner.db.rpc('cancel_award_item_atomic', {
-      p_idempotency_key: randomUUID(), p_award_item_id: awardItem.data!.id, p_reason: 'mutual_agreement', p_comment: null,
+  // #929 : l'annulation ne s'interbloque plus avec le suivi ; elle aboutit du premier coup.
+  assert.ifError(raceCancel.error);
+  // Même course répétée sur des chantiers neufs, chaque commande partant la première à tour de rôle :
+  // l'annulation aboutit toujours, une saisie passe avant elle ou est refusée, jamais interrompue (40P01).
+  async function insert(table: string, row: Record<string, unknown>) {
+    const result = await admin.from(table).insert(row).select('id').single();
+    assert.ifError(result.error);
+    return result.data!.id as string;
+  }
+  for (let round = 0; round < 10; round += 1) {
+    const contractorId = contractorProfile.data!.id;
+    const projectId = await insert('projects', { client_id: owner.id, initiator_id: owner.id, project_origin: 'client_marketplace' });
+    await insert('project_versions', { project_id: projectId, version_no: 1, title: `Course ${round}`, description: 'Concurrence', governorate_id: governorate.data!.id });
+    const requestId = await insert('project_requests', { project_id: projectId, status: 'awarded' });
+    const requestVersionId = await insert('project_request_versions', {
+      project_id: projectId, request_id: requestId, version_no: 1, trade_id: trade.data!.id, title: 'Lot en course', scope: 'Travaux', budget_millimes: 100000,
     });
-    assert.ifError(replayedCancel.error);
+    const bidId = await insert('bids', { project_id: projectId, contractor_id: contractorId });
+    const versionId = await insert('bid_versions', {
+      bid_id: bidId, project_id: projectId, contractor_id: contractorId, version_no: 1, status: 'draft', validity: 'current', expires_at: '2099-01-01',
+    });
+    const itemId = await insert('bid_items', {
+      bid_version_id: versionId, project_id: projectId, contractor_id: contractorId, request_version_id: requestVersionId, request_id: requestId,
+      price_millimes: 100000, duration_days: 5, inclusions: 'Pose', exclusions: null,
+    });
+    assert.ifError((await admin.from('bid_versions').update({ status: 'submitted', submitted_at: new Date().toISOString() }).eq('id', versionId)).error);
+    const awardId = await insert('awards', { project_id: projectId, contractor_id: contractorId, status: 'confirmed' });
+    const awardItemId = await insert('award_items', {
+      award_id: awardId, project_id: projectId, contractor_id: contractorId, request_id: requestId, bid_item_id: itemId, agreed_millimes: 100000, active: true,
+    });
+    const declare = (percent: number) => contractor.db.rpc('record_site_progress_v2', {
+      ...progressArgs, p_award_item_id: awardItemId, p_bid_sub_lot_id: null, p_document_ids: [], p_percent: percent, p_idempotency_key: randomUUID(),
+    });
+    const cancel = () => owner.db.rpc('cancel_award_item_atomic', {
+      p_idempotency_key: randomUUID(), p_award_item_id: awardItemId, p_reason: 'mutual_agreement', p_comment: null,
+    });
+    // Une requête Supabase ne part qu'à l'attente : Promise.all respecte donc l'ordre du tableau.
+    const cancelled = round % 2 === 0
+      ? (await Promise.all([cancel(), declare(10), declare(20), declare(30)]))
+      : (await Promise.all([declare(10), declare(20), cancel(), declare(30)]));
+    const cancelIndex = round % 2 === 0 ? 0 : 2;
+    assert.ifError(cancelled[cancelIndex].error);
+    for (const [index, result] of cancelled.entries()) {
+      if (index !== cancelIndex && result.error) assert.equal(result.error.code, '42501', result.error.message);
+    }
+    const after = await admin.from('award_items').select('active').eq('id', awardItemId).single();
+    assert.ifError(after.error); assert.equal(after.data!.active, false);
   }
   await denied(contractor.db, 'record_site_progress_v2', { ...progressArgs, p_idempotency_key: randomUUID(), p_percent: 55 });
   await denied(contractor.db, 'site_execution_snapshot', snapshotArgs);
