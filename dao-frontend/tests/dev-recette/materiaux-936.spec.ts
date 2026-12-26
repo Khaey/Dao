@@ -64,7 +64,7 @@ test("Matériaux : l’Artisan propose avec photo, le Client choisit puis change
     const stranger = await as("clientB");
     await stranger.goto(`/app/projects/${projectId}?tab=decisions&choix=${choiceId}`);
     // Page de refus : elle n'a pas de titre h1, on attend donc son message.
-    await expect(stranger.getByText("Projet inaccessible ou introuvable")).toBeVisible({ timeout: 20_000 });
+    await expect(stranger.locator("main").getByText("Projet inaccessible ou introuvable").first()).toBeVisible({ timeout: 20_000 });
     await expect(stranger.locator("main")).not.toContainText(title);
     await expect(stranger.locator("main")).not.toContainText("Grès marbre");
   } finally {
