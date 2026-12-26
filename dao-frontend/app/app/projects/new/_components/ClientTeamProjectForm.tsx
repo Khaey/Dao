@@ -8,6 +8,7 @@ import { paymentLabels, projectApi, stageLabels } from '../../../../../lib/colla
 import { cn } from '../../../../../lib/utils';
 import InvitationEmailButton from '../../../../../components/InvitationEmailButton';
 import { primaryAction, secondaryAction } from '../../_components/ProjectUi';
+import { LocationAssist } from './LocationAssist';
 import { controlClass, CreationHeader, describe, Field, FormAlert, formatTnd, Panel, StepActions, Stepper, SummaryBlock } from './CreationUi';
 
 /*
@@ -158,6 +159,7 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
           <div className="grid gap-5">
             <Field id="team-title" label="Titre du chantier" error={fieldErrors['team-title']}><input {...describe('team-title', fieldErrors['team-title'])} aria-label="Titre du chantier" className={controlClass(fieldErrors['team-title'])} required maxLength={200} value={title} placeholder="Ex. Rénovation de l’appartement Lac 2" onChange={event => { setTitle(event.target.value); clearField('team-title'); }} /></Field>
             <Field id="team-description" label="Description courte" optional hint="Ce que vos artisans doivent savoir en ouvrant le chantier."><textarea {...describe('team-description', undefined, 'x')} aria-label="Description courte" className={cn(controlClass(), 'min-h-24 resize-y')} value={description} onChange={event => setDescription(event.target.value)} /></Field>
+            <LocationAssist onPick={place => { setGovernorate(place.governorateId); clearField('team-location'); }} />
             <Field id="team-location" label="Localisation" error={fieldErrors['team-location']} hint="Seul le territoire sera affiché dans l’invitation. L’adresse exacte reste privée."><select {...describe('team-location', fieldErrors['team-location'], 'x')} aria-label="Localisation" className={controlClass(fieldErrors['team-location'])} required value={governorate} onChange={event => { setGovernorate(event.target.value); clearField('team-location'); }}><option value="">Choisir un gouvernorat</option>{territories.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select></Field>
           </div>
           {error && <FormAlert>{error}</FormAlert>}

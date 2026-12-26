@@ -1,6 +1,7 @@
 'use client';
 
 import { timedFetch } from '../../lib/timed-fetch';
+import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -113,9 +114,7 @@ export default function NativeDependencies({ plan, requestId, canEdit, onUpdated
     void run({ action: 'add', predTarget: pred, succTarget: succ });
   }
 
-  return <div className="space-y-3 rounded-xl border border-black/10 bg-white p-4">
-    <div><h3 className="text-sm font-bold text-ink">Dépendances (facultatif)</h3>
-      <p className="mt-1 text-xs text-black/60">Un lien « fin → début » indique qu’un élément doit être terminé avant que le suivant commence. Il ne déplace aucune date enregistrée et n’engage aucune partie.</p></div>
+  return <OptionSection title="Dépendances" used={links.length > 0} help="Un lien « fin → début » indique qu’un élément doit être terminé avant que le suivant commence. Il ne déplace aucune date enregistrée et n’engage aucune partie.">
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {verify && <p role="status" className="rounded-xl border border-black/10 bg-sand/60 p-3 text-sm text-black/70">Commande acceptée, vérification à la relecture du planning…</p>}
     {notice && <p role="status" className="rounded-xl border border-teal/20 bg-teal/[0.04] p-3 text-sm text-teal">{notice}</p>}
@@ -140,5 +139,5 @@ export default function NativeDependencies({ plan, requestId, canEdit, onUpdated
         <button type="button" className={button} disabled={busy} onClick={() => setAdding(false)}>Annuler</button></div>
     </form>}
     {!canEdit && <p className="text-xs text-black/55">Seuls le Client du chantier et le Gestionnaire habilité modifient les dépendances.</p>}
-  </div>;
+  </OptionSection>;
 }

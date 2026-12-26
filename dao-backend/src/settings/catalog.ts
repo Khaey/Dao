@@ -3,14 +3,14 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 6;
+export const SETTINGS_CATALOG_VERSION = 7;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
 export type SettingScope = 'global' | 'role' | 'account' | 'project';
 export type SettingType =
   | { kind: 'boolean' }
-  | { kind: 'int'; min: number; max: number; unit: 'day' | 'hour' | 'per_minute' | 'megabyte' }
+  | { kind: 'int'; min: number; max: number; unit: 'day' | 'hour' | 'per_minute' | 'megabyte' | 'option' }
   | { kind: 'enum_set'; values: string[]; minItems: number }
   | { kind: 'enum'; values: string[] }
   | { kind: 'flags'; values: string[] };
@@ -113,6 +113,12 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
     implemented: true, enforcedBy: ['save_project_assistant_draft_v1'], label: 'Assistant de création de chantier',
     help: 'Activé : « Créer un chantier » propose l’assistant et la création manuelle. Désactivé : seule la création manuelle reste proposée ; les brouillons existants restent consultables.' }),
 
+  // #936: the awarded Artisan may ask the Client to pick a finish. Default ON, invisible while unused. OFF refuses
+  // new choices only; choices already sent can still be answered.
+  capability({ key: 'materials.client_choice', scopes: ['global', 'role', 'project'], workspaces: ['contractor'], delegable: false,
+    implemented: true, enforcedBy: ['material_choice_command_v1'], label: 'Choix des matériaux par le Client',
+    help: 'Activé : l’Artisan titulaire d’un lot peut montrer des options au Client. Désactivé : aucun nouveau choix ; ceux déjà envoyés restent consultables.' }),
+
   // 4.2 Bounded values (6) + catalogue (1)
   value({ key: 'publication.default_submission_days', type: { kind: 'int', min: 7, max: 90, unit: 'day' }, default: 30,
     workspaces: ['client'], effect: 'prospective', sensitivity: 'normal', implemented: true,
@@ -127,6 +133,9 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'messaging.max_per_minute', type: { kind: 'int', min: 5, max: 60, unit: 'per_minute' }, default: 20,
     workspaces: ALL, effect: 'live', sensitivity: 'sensitive', implemented: true,
     enforcedBy: ['send_conversation_message'], label: 'Messages par minute (anti-spam)' }),
+  value({ key: 'materials.max_options', type: { kind: 'int', min: 2, max: 6, unit: 'option' }, default: 4,
+    workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['material_choice_command_v1'], label: 'Options montrées au Client pour un matériau (maximum)' }),
   // A6: physical ceiling is the current 20 MB application limit; never raised blindly.
   value({ key: 'uploads.max_file_mb', type: { kind: 'int', min: 1, max: 20, unit: 'megabyte' }, default: 20,
     workspaces: ALL, effect: 'prospective', sensitivity: 'sensitive', implemented: true,

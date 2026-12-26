@@ -8,7 +8,7 @@ export type HeroCopy = { title: string | null; subtitle: string };
 export const PROJECT_HERO: Readonly<Record<ProjectTab, HeroCopy>> = {
   today: { title: null, subtitle: 'Où en est-on, que dois-je faire ?' },
   decisions: { title: 'Décisions', subtitle: 'Une seule file : ce qui attend votre réponse, puis ce que vous attendez des autres. Aucune décision n’a d’effet juridique ou financier automatique.' },
-  works: { title: 'Ouvrages et quantités', subtitle: 'Lot attribué : quantités prévues figées. Tout changement passe par une modification de périmètre, acceptée par l’autre partie.' },
+  works: { title: 'Ouvrages et quantités', subtitle: 'Lot attribué : quantités prévues figées. Tout changement passe par une modification des travaux, acceptée par l’autre partie.' },
   planning: { title: 'Planning', subtitle: 'Dates prévues par lot, reports et leur cause. Les retards sont informatifs : aucun effet contractuel ni financier.' },
   budget: { title: 'Budget', subtitle: 'Budget indicatif par lot et montants attribués. Montants sans TVA, informatifs : aucun calcul fiscal ni paiement automatique.' },
   proofs: { title: 'Preuves', subtitle: 'Justificatifs joints aux mises à jour d’avancement. Un justificatif n’a aucun effet automatique : ni paiement, ni réception juridique.' },

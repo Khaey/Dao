@@ -76,7 +76,7 @@ function PublicHelp() {
   return <div className="print:hidden">
     {!open && <button ref={trigger} type="button" onClick={() => { opener.current = null; setOpen(true); }} aria-haspopup="dialog" aria-expanded={false} aria-controls={panelId}
       aria-label="Aide D.A.O." title="Aide D.A.O."
-      className={`fixed ${pathname.startsWith('/app') ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:hidden' : pathname.startsWith('/simulateur') ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] xl:bottom-4' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'} right-4 z-[45] inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal text-white shadow-[0_10px_30px_rgba(23,32,42,0.25)] transition hover:bg-tealdark focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/40 sm:right-6 sm:bottom-6 [body:has([data-dao-bottom-bar])_&]:bottom-28 sm:[body:has([data-dao-bottom-bar])_&]:bottom-28`}>
+      className={`fixed ${pathname.startsWith('/app/carnet/') ? 'hidden' : pathname.startsWith('/app') ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:hidden' : pathname.startsWith('/simulateur') ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] xl:bottom-4' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'} right-4 z-[45] inline-flex h-12 w-12 items-center justify-center rounded-full bg-teal text-white shadow-[0_10px_30px_rgba(23,32,42,0.25)] transition hover:bg-tealdark focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/40 sm:right-6 sm:bottom-6 [body:has([data-dao-bottom-bar])_&]:bottom-[calc(11.5rem+env(safe-area-inset-bottom))] sm:[body:has([data-dao-bottom-bar])_&]:bottom-[calc(11.5rem+env(safe-area-inset-bottom))]`}>
       <MessageCircleQuestion aria-hidden="true" size={22} />
     </button>}
 

@@ -1,8 +1,10 @@
-import { key, ids, workLabels, ledger, chronology, exchanges } from './details';
+import { changePhotos, photoJournal } from './site-photos';
+import { key, ids, workLabels, ledger,receptions, chronology, exchanges } from './details';
 import { dossier, proposal, scope } from './records';
 import { at, governorateId, governorates, projectIdOf, publicationIdOf, siteById, sites, tradeId, trades } from './sites';
 import { assetPath, directory, portfolioOf, proId, pros, publicProfile, reviewsOf, summaryOf, talks } from './people';
 import { state, save } from './state';
+import { keepPhoto, materialCommand, materialDecisions, materials } from './materials';
 import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { scenario, title, artisan, type OfferRow, type Site, type StageRow } from '../app/demo/chantier';
@@ -46,6 +48,7 @@ const documentsOf=(site:Site)=>site.gallery.map(({id,lot,date},i)=>({
   original_name:id+'.webp',mime_type:'image/webp',size_bytes:64500,status:'available',share_scope:'project',created_at:date,
 })).filter(d=>client || site.stages.some(r=>r[0]===d.lot&&r[2]===artisan));
 
+const materialLot=(site:Site)=>{const lot=snapshot(site).data.lots.find(l=>l.contractor_name===artisan&&/carrelage/i.test(l.title));return lot&&{id:lot.award_item_id,title:lot.title};};
 function snapshot(site:Site){
   const {data,delays,budget,rows}=scenario(client,state.progress,site,awardedRows(site));
   const projectId=projectIdOf(site), documents=documentsOf(site);
@@ -229,7 +232,9 @@ function rpc(name:string,args:Row):unknown {
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
     case 'project_decisions_v1':{
       const n=snapshot(site).data.decisions_pending;
-      return {projectId:projectIdOf(site),viewerRole:role,total:n,mineCount:n,byKind:{scope_change:{total:n,mine:n}},truncated:false,items:n?[proposal]:[]};}
+      const choices=site===sites[0]&&(client||materialLot(site))?materialDecisions(client):[], mine=choices.filter(c=>c.mine).length;
+      return {projectId:projectIdOf(site),viewerRole:role,total:n+choices.length,mineCount:n+mine,byKind:{scope_change:{total:n,mine:n},material_choice:{total:choices.length,mine}},truncated:false,
+        items:[...choices,...(n?[proposal]:[])].sort((a,b)=>Number(b.mine)-Number(a.mine))};}
     case 'publication_lot_availability':{
       const s=sites.find(s=>publicationIdOf(s)===args.p_publication_id);
       return s?lotsOf(s).map(l=>({publication_request_id:key(l.n+7),request_id:key(l.n),status:l.winner?'awarded':'published',accepts_offers:Boolean(s.deadline)&&!l.winner})):[];}
@@ -401,6 +406,7 @@ const local=new PostgrestClient('https://demo.invalid/rest/v1',{fetch:rest});
 const identity={...session};
 const api={
   from:local.from.bind(local),rpc:local.rpc.bind(local),
+  storage:{from:()=>({uploadToSignedUrl:async(path:string,_token:string,photo:Blob)=>{await keepPhoto(path,photo);return {error:null};}})},
   auth:{
     getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session:identity},error:null}),
     signOut:async()=>{parent.postMessage('demo-exit','*');return {error:null};},
@@ -472,6 +478,10 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     return ok(tickets().find(t=>t.ticket.id===ticket.id)!.messages.at(-1));
   }
   if(path.startsWith('/api/rfi/') && path.endsWith('/read'))return ok({acknowledged:true});
+  if(path==='/api/projects/material-choices'){
+    if(body.action==='upload'){const id=crypto.randomUUID();return ok({documentId:id,path:id,token:'visite'});}
+    return materialCommand(body,client)?ok(materials(sites[0],materialLot(sites[0]),client)):unavailable();
+  }
   if(client && path==='/api/projects/scope-changes' && body.changeId===proposal.id && state.scope==='pending' && ['accept','reject'].includes(String(body.action))){
     state.scope=body.action==='accept'?'accepted':'rejected';
     save();
@@ -505,6 +515,7 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     save();
     return ok({});
   }
+  if(path==='/api/projects/site-photos'){const done=changePhotos(body,client,key(701),worker);return done?ok(done):unavailable();}
   if(!client && path==='/api/projects/execution' && body.award_item_id===key(701)){
     if(body.kind==='progress'){
       const n=Number(body.percent);
@@ -557,12 +568,15 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   }
   switch(path){
     case '/api/projects/execution':return ok(journal(site));
+    case '/api/projects/site-photos':return ok(photoJournal(journal(site),client,site.title,artisan,id=>documentsOf(site).find(d=>d.id===id)?.path,search));
     case '/api/projects/native-execution':return ok(plan(site));
     case '/api/projects/payments':{const {data,rows}=snapshot(site);return ok(ledger(site,rows,data,client));}
+    case '/api/projects/reception':{const {data,rows}=snapshot(site);return ok(receptions(ledger(site,rows,data,client),rows,client));}
     case '/api/projects/budget':return client?ok(snapshot(site).budget):unavailable();
     case '/api/projects/work-items':return works(site,search);
     case '/api/projects/team':return ok(team(site));
     case '/api/projects/scope-changes':{const {data,rows}=snapshot(site);return ok(scope(site,rows,data,client,state.scope));}
+    case '/api/projects/material-choices':return ok(materials(site,materialLot(site),client));
     case '/api/projects/schedule-delays':return ok(snapshot(site).delays);
     // Métrés et estimation : écrans ouverts au Client propriétaire, sans tarif ni quantité inventés.
     case '/api/btp/takeoffs':return client?ok({items:[]}):unavailable();

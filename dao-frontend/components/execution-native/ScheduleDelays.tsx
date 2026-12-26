@@ -14,7 +14,7 @@ import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workIte
 export const DELAY_CAUSE_LABELS: Record<string, string> = {
   weather: 'Intempéries', client_decision: 'Décision du Client', client_payment_or_access: 'Accès ou disponibilité du site',
   materials_supply: 'Approvisionnement matériaux', labour_availability: 'Main-d’œuvre disponible', permit_authority: 'Autorisation ou administration',
-  design_change: 'Changement de conception', scope_change: 'Modification de périmètre', previous_trade: 'Corps d’état précédent',
+  design_change: 'Changement de conception', scope_change: 'Modification des travaux', previous_trade: 'Corps d’état précédent',
   technical_hazard: 'Aléa technique', force_majeure: 'Force majeure', other: 'Autre',
 };
 export type DelayItem = {

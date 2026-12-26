@@ -1,6 +1,5 @@
 import { test, expect } from './support/fixtures';
-import { createProjectWithMainLot, dateOffset, login, openProjectTab } from './support/flow';
-import { actorCommand } from './support/collaboration';
+import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 
 test('Lots : version, duplication, retrait et historique', async ({ page, e2eClient }, testInfo) => {
   test.skip(!e2eClient, 'E2E Supabase credentials are not available');
@@ -27,7 +26,7 @@ test('Lots : version, duplication, retrait et historique', async ({ page, e2eCli
   await expect(page.getByLabel('Métier')).toHaveValue('');
   await expect(page.getByLabel('Intitulé du lot')).toHaveValue('');
   await expect(page.getByLabel('Budget indicatif du lot (TND)')).toHaveValue('');
-  await expect(page.getByLabel('Périmètre des travaux')).toHaveValue('');
+  await expect(page.getByLabel('Travaux à faire')).toHaveValue('');
   await page.reload();
   // A reload restores the default tab, so re-open Lots before asserting the preserved row.
   await openProjectTab(page, 'Travaux');
@@ -47,7 +46,7 @@ test('Lots : version, duplication, retrait et historique', async ({ page, e2eCli
   await expect(page.getByRole('status').filter({ hasText: 'Proposition envoyée' })).toBeVisible();
   await page.getByLabel('Intitulé du lot').fill('Lot électricité E2E');
   await page.getByLabel('Budget indicatif du lot (TND)').fill('12000');
-  await page.getByLabel('Périmètre des travaux').fill('Réseau électrique et appareillage.');
+  await page.getByLabel('Travaux à faire').fill('Réseau électrique et appareillage.');
   const duplicatePromise = page.waitForResponse(response => response.url().includes('/api/projects/requests') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Ajouter la demande' }).click();
   const duplicateResponse = await duplicatePromise;
@@ -100,37 +99,23 @@ test('Client : vue d’ensemble distingue statut DAO, travaux et accès privé',
   await login(page, e2eClient!);
   await createProjectWithMainLot(page, testInfo, 'stages', 'Travaux à préparer.');
   await openProjectTab(page, 'Aujourd’hui');
-  await expect(page.getByText('Dossier DAO', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Vérifier et envoyer mon dossier' })).toBeVisible();
   await expect(page.getByText('Avancement des travaux', { exact: true })).toBeVisible();
   const privateDetails = page.locator('details').filter({ hasText: 'Coordonnées privées / Accès chantier' });
   await expect(privateDetails).not.toHaveAttribute('open', '');
   await privateDetails.locator('summary').click();
   await expect(privateDetails.getByLabel('Adresse exacte')).toBeVisible();
 
-  // Regression #175: empty desired dates cannot produce a reviewable DAO.
-  const projectId = new URL(page.url()).pathname.split('/').pop()!;
+  // #915, décision d'Ahmed (25/12/2026) : sans date, les travaux sont souhaités « dès que possible » et le dossier peut partir.
   await page.getByRole('button', { name: 'Modifier le projet' }).click();
   await page.getByLabel('Début souhaité du projet').fill('');
   await page.getByLabel('Fin souhaitée du projet').fill('');
   await page.locator('form').filter({ has: page.getByLabel('Titre du projet') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
   await openProjectTab(page, 'Consultation');
-  await expect(page.getByText('Dates souhaitées', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Revoir le DAO' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Compléter les dates' }).first()).toBeVisible();
-  const denied = await actorCommand(page, e2eClient!, '/api/projects/review', { project_id: projectId });
-  expect(denied.ok(), 'The server must refuse a direct submission without dates').toBeFalsy();
-  await page.goto(`/app/projects/${projectId}/review`);
-  await expect(page.getByRole('heading', { name: 'Dates souhaitées à compléter avant la soumission.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Soumettre pour revue DAO' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Renseigner les dates' }).click();
-  await expect(page.getByLabel('Début souhaité du projet')).toBeVisible();
-  await page.getByLabel('Début souhaité du projet').fill(dateOffset(30));
-  await page.getByLabel('Fin souhaitée du projet').fill(dateOffset(60));
-  await page.locator('form').filter({ has: page.getByLabel('Titre du projet') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Projet mis à jour.');
-  await openProjectTab(page, 'Consultation');
-  await expect(page.getByRole('link', { name: 'Revoir le DAO' }).first()).toBeVisible();
-  await page.getByRole('link', { name: 'Revoir le DAO' }).first().click();
-  await expect(page.getByRole('button', { name: 'Soumettre pour revue DAO' })).toBeEnabled();
+  await page.getByRole('link', { name: 'Vérifier mon dossier' }).first().click();
+  await expect(page.getByText('Dès que possible').first()).toBeVisible();
+  const sent = page.waitForResponse(response => response.url().includes('/api/projects/review') && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
+  expect((await sent).ok(), 'Un dossier sans date doit être accepté').toBeTruthy();
 });

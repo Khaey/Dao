@@ -1,11 +1,11 @@
 'use client';
 
 import { timedFetch } from '../../lib/timed-fetch';
+import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
 import { useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { supabaseBrowser } from '../../lib/supabase-browser';
-import { Card } from '../ui';
 import type { ExecutionTableLot } from './native-plan-adapter';
 
 const field = 'mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm text-ink';
@@ -90,11 +90,7 @@ export default function NativeActivityPanel({ plan, lot, onUpdated }: {
     finally { setBusy(false); }
   }
 
-  return <Card className="space-y-4 border border-black/5 bg-sand/30">
-    <div>
-      <h3 className="text-base font-bold text-ink">Activités et sous-lots après attribution</h3>
-      <p className="mt-1 text-xs text-black/60">Ces éléments complètent le suivi opérationnel. Le devis gagnant reste inchangé ; les propositions du Gestionnaire nécessitent l’accord du Client et de l’Artisan.</p>
-    </div>
+  return <OptionSection title="Activités et sous-lots après attribution" used={activities.length > 0 || pending.length > 0} help="Ces éléments complètent le suivi opérationnel. Le devis gagnant reste inchangé ; les propositions du Gestionnaire nécessitent l’accord du Client et de l’Artisan.">
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-teal/20 bg-white p-3 text-sm text-teal">{notice}</p>}
     {!plan.activities?.supported && <p className="text-sm text-black/60">Les activités natives ne sont pas encore disponibles sur ce chantier.</p>}
@@ -154,5 +150,5 @@ export default function NativeActivityPanel({ plan, lot, onUpdated }: {
         })}
       </div>}
     </>}
-  </Card>;
+  </OptionSection>;
 }

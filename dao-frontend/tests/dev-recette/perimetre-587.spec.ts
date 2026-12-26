@@ -2,7 +2,7 @@ import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fix
 import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
 
-// #587 — Recette DEV de la modification de périmètre validée (décision du propriétaire, 07/11/2026).
+// #587 — Recette DEV de la modification des travaux validée (décision du propriétaire, 07/11/2026).
 // Chantier de recette « RECETTE 03/11 » du Client A, lots attribués avant les ouvrages par lot.
 // Écrit uniquement un ouvrage fictif « RECETTE jj/mm — … (test, ne pas traiter) » ; aucun prix, aucune suppression.
 

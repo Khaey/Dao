@@ -42,6 +42,34 @@ export class ProjectService {
         p_payment_status: input.payment_status ?? 'not_set',
       });
     }
+    if (Array.isArray(input.lots)) {
+      // #915 : le chantier et ses lots en une transaction ; `creation_id` rend une nouvelle tentative sans doublon.
+      return this.command('create_project_with_lots_v1', {
+        p_project_id: input.creation_id,
+        p_project: {
+          title: String(input.title ?? ''),
+          description: String(input.description ?? ''),
+          project_type: String(input.project_type ?? 'other'),
+          usage_code: input.usage_code ?? null,
+          scale_code: input.scale_code ?? null,
+          surface_m2: optionalNumber(input.surface_m2),
+          desired_start_date: optionalDate(input.desired_start_date),
+          desired_end_date: optionalDate(input.desired_end_date),
+          indicative_budget_millimes: optionalNumber(input.indicative_budget_millimes),
+          governorate_id: input.governorate_id ?? null,
+          delegation_id: input.delegation_id ?? null,
+          locality_id: input.locality_id ?? null,
+          exact_address: input.exact_address ?? null,
+          trade_id: input.trade_id ?? null,
+        },
+        p_lots: input.lots.map((lot: any) => ({
+          trade_id: lot?.trade_id ?? null,
+          title: String(lot?.title ?? ''),
+          scope: String(lot?.scope ?? ''),
+          budget_millimes: optionalNumber(lot?.budget_millimes),
+        })),
+      });
+    }
     const { data, error } = await this.db.rpc('create_project_draft', {
       p_project_type: String(input.project_type ?? 'other'),
       p_surface_m2: optionalNumber(input.surface_m2),

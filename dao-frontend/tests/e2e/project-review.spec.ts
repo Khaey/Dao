@@ -16,7 +16,7 @@ test('Revue DAO : soumission, rejet, correction, resoumission et approbation', a
   await page.getByRole('button', { name: 'Enregistrer les modifications' }).click();
   await expect(page.getByText('v2', { exact: true })).toBeVisible();
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
   await expect(page.getByText('En attente de validation D.A.O.', { exact: true })).toBeVisible();
 
   const reviewerContext = await browser.newContext();
@@ -53,12 +53,12 @@ test('Revue DAO : soumission, rejet, correction, resoumission et approbation', a
   await expect(correctionLabel).toHaveCount(1);
   await expect(correctionLabel).toBeVisible();
   await expect(page.getByText('À corriger : précisez le périmètre du lot.')).toBeVisible();
-  await page.getByRole('button', { name: 'Corriger le DAO' }).click();
+  await page.getByRole('button', { name: 'Corriger mon dossier' }).click();
   const readinessHeading = page.getByRole('heading', { name: 'Votre dossier est-il prêt ?', exact: true });
-  const reviewLink = readinessHeading.locator('xpath=../../..').getByRole('link', { name: 'Revoir le DAO', exact: true });
+  const reviewLink = readinessHeading.locator('xpath=../../..').getByRole('link', { name: 'Vérifier mon dossier', exact: true });
   await expect(reviewLink).toHaveCount(1);
   await reviewLink.click();
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
   await expect(page.getByText('En attente de validation D.A.O.', { exact: true })).toBeVisible();
 
   await reviewer.goto('/app/dao/review');

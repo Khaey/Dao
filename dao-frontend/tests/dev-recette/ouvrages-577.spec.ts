@@ -9,7 +9,7 @@ test("Création : deux entrées explicites et questions guidées une à la fois"
   const page = await as("clientA");
   await page.goto("/app/projects/new");
   await waitForContent(page);
-  await expect(page.getByTestId("entry-manual")).toContainText("Créer manuellement");
+  await expect(page.getByTestId("entry-marketplace")).toContainText("Je cherche des professionnels");
   await expect(page.getByTestId("entry-assistant")).toContainText("Avec l’assistant");
   await expectNoHorizontalOverflow(page);
   await snap(page, "creation-deux-entrees");

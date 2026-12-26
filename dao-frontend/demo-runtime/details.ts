@@ -1,5 +1,6 @@
 import { artisan, stages, today, type Site, type StageRow } from '../app/demo/chantier';
 import type { PaymentsSnapshot, LotPayment } from '../components/payments/model';
+import type { ReceptionSnapshot } from '../components/reception/model';
 import type { ProjectToday } from '../../dao-backend/src/project-journey/today';
 
 export const key = (n:number) => '00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -95,4 +96,22 @@ export function ledger(site:Site,rows:readonly StageRow[],data:ProjectToday,clie
           history:{state:'complete',role:'contractor',at:today,reason:null},paidMillimes:String(paid),balanceMillimes:String(amount-paid),maxBalanceMillimes:String(amount-paid),
           works:{situations:0,valuedMillimes:null,unpricedLines:0,duplicatedLines:0,overQuantityLines:0,indicative:true}}};
     })};
+}
+
+/** Réception de démonstration : les lots terminés ont un procès-verbal accepté, les autres l'attendent. Lecture seule. */
+export function receptions(money:PaymentsSnapshot,rows:readonly StageRow[],client:boolean):ReceptionSnapshot {
+  const lots=money.lots.map((lot,index)=>{
+    const row=rows[index], done=row[4]===100, on=row[7];
+    const amounts={revisedMillimes:lot.summary.revisedMillimes,confirmedMillimes:lot.summary.confirmedMillimes,balanceMillimes:lot.summary.balanceMillimes};
+    const endsOn=(Number(on.slice(0,4))+1)+on.slice(4);
+    return {awardItemId:lot.awardItemId,awardId:lot.awardId,title:lot.title,contractorName:lot.contractorName,active:true,viewerRole:client?'client' as const:'contractor' as const,
+      openReserves:[],reserveCount:0,money:amounts,done,canPrepare:false,previous:[],
+      reception:done?{id:lot.awardItemId,reference:'PV-'+lot.awardItemId.slice(-8),state:'confirmed' as const,preparedAt:on+'T09:00:00Z',preparedBy:'contractor' as const,confirmedAt:on+'T15:00:00Z',outdated:false,
+        content:{receivedOn:on,outcome:'without_reserves' as const,warranties:[{label:'Travaux du lot',months:12,endsOn}],notes:null,money:amounts},reserves:[],reservesSince:0,documents:[],
+        events:[{event:'prepared',role:'contractor' as const,at:on+'T09:00:00Z',reason:null},{event:'confirmed',role:'client' as const,at:on+'T15:00:00Z',reason:null}],
+        canEdit:false,canConfirm:false,canDispute:false,canWithdraw:false,canAttach:false}:null};
+  });
+  const missing=lots.filter(l=>!l.done).length;
+  return {projectId:money.projectId,rule:'agreement',lots,closure:{closed:false,at:null,reason:null,canSetRule:false,canClose:false,canReopen:false,
+    remaining:client?{lots:lots.length,withoutReception:missing,openReserves:0,unknownBalance:0,unsettled:lots.filter(l=>l.money.balanceMillimes!=='0').length,pendingPayments:0}:null}};
 }

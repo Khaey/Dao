@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import { Camera, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import NativeExecutionLiveTable from '../../../../components/execution-native/NativeExecutionLiveTable';
 import SiteExecutionJournal from '../../../../components/SiteExecutionJournal';
 import LotDocumentsCard from '../../../../components/documents/LotDocumentsCard';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
 import ProjectTakeoffs from '../../../../components/takeoffs/ProjectTakeoffs';
 import LotPayments from '../../../../components/payments/LotPayments';
+import ProjectReception from '../../../../components/reception/ProjectReception';
+import { ChoicePage, ContractorChoices, NewChoice } from '../../../../components/material-choices/MaterialChoices';
 import LotScopeChanges from '../../../../components/execution-native/LotScopeChanges';
 import { Card, SectionHeading } from '../../../../components/ui';
 import ProjectHero from '../../../../components/project-tabs/ProjectHero';
@@ -17,9 +20,9 @@ import { useLiveJournals } from '../../../../components/artisan/AwardedWork';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 
-type Section = 'planning' | 'journal' | 'metres' | 'perimetre' | 'versements' | 'documents' | 'conditions';
+type Section = 'planning' | 'journal' | 'metres' | 'perimetre' | 'choix' | 'versements' | 'reception' | 'documents' | 'conditions';
 type ProjectDocument = { id: string; owner_id: string; original_name: string; status: string; share_scope: string };
-const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Métrés d’exécution', perimetre: 'Modifications de périmètre', versements: 'Versements', documents: 'Documents', conditions: 'Conditions' };
+const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Quantités réalisées', perimetre: 'Modifications des travaux', choix: 'Choix du Client', versements: 'Versements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions' };
 
 /**
  * « Suivi du chantier » (#387 phase 2): the single entry for following works. Every existing module stays, grouped in
@@ -34,6 +37,7 @@ export default function ProjectFollowUpPage() {
   const [section, setSection] = useState<Section>('planning');
   const [viewer, setViewer] = useState<{ userId: string; owner: boolean; staff: boolean } | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
+  const search = useSearchParams(), choiceParam = search.get('choix');
   const journals = useLiveJournals(projectId ? [projectId] : []);
   const journalLive = journals.includes(projectId);
 
@@ -63,27 +67,36 @@ export default function ProjectFollowUpPage() {
   }, [projectId]);
 
   // #577 (07/11/2026) : métrés d'exécution du Client propriétaire, du gestionnaire affecté et de l'Admin (la base décide).
-  // #587 : modifications de périmètre des lots attribués (Client, Artisan titulaire ; staff en lecture — la base décide).
-  const available: Section[] = ['planning', ...(journalLive ? ['journal' as const] : []), ...(viewer && (viewer.owner || viewer.staff) ? ['metres' as const] : []), ...(viewer ? ['perimetre' as const, 'versements' as const] : []), ...(viewer && !viewer.staff ? ['documents' as const, 'conditions' as const] : [])];
+  // #587 : modifications des travaux des lots attribués (Client, Artisan titulaire ; staff en lecture — la base décide).
+  const available: Section[] = ['planning', ...(journalLive ? ['journal' as const] : []), ...(viewer && (viewer.owner || viewer.staff) ? ['metres' as const] : []), ...(viewer ? ['perimetre' as const, 'versements' as const, 'reception' as const] : []), ...(viewer && !viewer.owner && !viewer.staff ? ['choix' as const] : []), ...(viewer && !viewer.staff ? ['documents' as const, 'conditions' as const] : [])];
   const current = available.includes(section) ? section : 'planning';
+  // Quantités, modifications et conditions : options rangées sous « Plus » ; celle qui est ouverte reste affichée.
+  const [showAll, setShowAll] = useState(false);
+  const later = available.filter(item => ['metres', 'perimetre', 'conditions'].includes(item) && item !== current);
+  const shown = showAll ? available : available.filter(item => !later.includes(item));
   // Mobile : la pastille active reste visible dans la rangée défilante, sans déplacer la page.
   const showTab = useCallback((tab: HTMLButtonElement | null) => { const row = tab?.closest('nav'); if (tab && row) row.scrollLeft = tab.offsetLeft - row.offsetLeft - 16; }, []);
   const choose = (next: Section) => {
     setSection(next);
-    try { const url = new URL(window.location.href); if (next === 'planning') url.searchParams.delete('section'); else url.searchParams.set('section', next); window.history.replaceState(window.history.state, '', url.pathname + url.search); } catch { /* history indisponible */ }
+    try { const url = new URL(window.location.href); if (next === 'planning') url.searchParams.delete('section'); else url.searchParams.set('section', next); url.searchParams.delete('choix'); url.searchParams.delete('de'); window.history.replaceState(window.history.state, '', url.pathname + url.search); } catch { /* history indisponible */ }
   };
 
+  const choicesHome = { href: `/app/native-execution/${projectId}?section=choix`, label: 'Choix du Client' };
+  if (current === 'choix' && choiceParam) return <div className="mx-auto w-full max-w-7xl">{choiceParam === 'nouveau' ? <NewChoice projectId={projectId} home={choicesHome} from={search.get('de')} /> : <ChoicePage key={choiceParam} projectId={projectId} choiceId={choiceParam} home={choicesHome} />}</div>;
+
   return <section className="mx-auto w-full max-w-7xl space-y-4">
-    <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Lots attribués, dates, avancement, documents et conditions au même endroit.<span className="max-sm:hidden"> Sous-lots, dépendances, jalons, échéancier et situations restent facultatifs.</span></ProjectHero>
+    <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Avancement, dates et documents de vos lots, au même endroit.</ProjectHero>
     {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="flex min-w-max gap-2">{available.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
-        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}</div>
+      <div className="flex min-w-max gap-2">{shown.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
+        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
+        {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="min-h-10 rounded-chip border border-deck-line bg-transparent px-3.5 text-sm font-semibold text-ink/70 hover:bg-sand">{showAll ? 'Moins' : 'Plus'}</button>}</div>
     </nav>}
     {current === 'planning' && <>
       <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />
       <Link href={`/app/native-execution/${projectId}/reception`} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Bilan technique de réception (PDF) →</Link>
     </>}
     {current === 'journal' && viewer && <>
+      {!viewer.staff && <Link href={`/app/carnet/${projectId}`} className="flex min-h-14 items-center gap-3 rounded-panel border border-deck-line bg-deck-card px-4 py-3 hover:border-vif"><Camera size={22} aria-hidden="true" className="shrink-0 text-teal" /><span className="min-w-0 flex-1"><span className="block font-bold text-ink">Carnet photo</span><span className="block text-sm text-ink/70">Une photo suffit : l’autre partie est prévenue.</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-ink/50" /></Link>}
       <p className="rounded-xl bg-sand px-4 py-3 text-sm text-black/65">Avancement, interventions, jalons et observations déclarés pour vos lots. Une intervention avec quantité ne crée pas de situation de travaux : la situation se prépare à part, dans « Lots et planning ».</p>
       <SiteExecutionJournal projectId={projectId} userId={viewer.userId} documents={documents} />
     </>}
@@ -92,7 +105,9 @@ export default function ProjectFollowUpPage() {
       <ProjectTakeoffs projectId={projectId} mode="execution" />
     </>}
     {current === 'perimetre' && viewer && <LotScopeChanges projectId={projectId} canSeeTakeoffs={viewer.owner || viewer.staff} />}
+    {current === 'choix' && <ContractorChoices projectId={projectId} home={choicesHome} />}
     {current === 'versements' && viewer && <LotPayments projectId={projectId} />}
+    {current === 'reception' && viewer && <ProjectReception projectId={projectId} />}
     {current === 'documents' && viewer && (viewer.owner
       ? <Card className="p-5 sm:p-6"><SectionHeading title="Plans et documents du chantier" description="Versions, partage par lot et revue technique se gèrent dans l’onglet Documents du chantier." /><Link href={`/app/projects/${projectId}?tab=documents`} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-white hover:bg-tealdark">Ouvrir les documents du chantier</Link></Card>
       : <LotDocumentsCard projectId={projectId} userId={viewer.userId} />)}

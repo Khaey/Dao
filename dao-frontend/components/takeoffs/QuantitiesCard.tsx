@@ -5,11 +5,11 @@
 // les droits réels restent vérifiés par l'API (un accès refusé affiche « Accès réservé »).
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Calculator, Ruler } from 'lucide-react';
+import { Calculator, ChevronDown, Ruler } from 'lucide-react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Card } from '../ui';
 import { cn } from '../../lib/utils';
-import { primaryAction, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
+import { secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 
 export default function QuantitiesCard({ projectId, participant }: { projectId: string; participant: boolean }) {
   const [staff, setStaff] = useState(false);
@@ -25,12 +25,14 @@ export default function QuantitiesCard({ projectId, participant }: { projectId: 
     return () => { live = false; };
   }, [participant]);
   if (!participant && !staff) return null;
-  return <Card className="p-5 sm:p-6" data-testid="quantities-card">
-    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Quantités &amp; estimation</p>
-    <p className="mt-2 text-sm text-ink/70">Saisissez les dimensions réelles, faites valider les métrés, puis consultez le budget prévisionnel justifié. Non contractuel ; incomplet tant qu’il manque des données.</p>
+  // Option de spécialiste : repliée, elle ne concurrence jamais la prochaine étape (Ahmed, 25/12/2026).
+  return <Card className="p-0" data-testid="quantities-card"><details className="group">
+    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal [&::-webkit-details-marker]:hidden"><span>Plus d’options : quantités et estimation</span><ChevronDown size={16} aria-hidden="true" className="ml-auto shrink-0 text-ink/55 transition group-open:rotate-180" /></summary>
+    <div className="px-5 pb-5">
+    <p className="text-sm text-ink/70">Saisissez les dimensions réelles, faites valider les quantités, puis consultez le budget prévisionnel justifié. Non contractuel ; incomplet tant qu’il manque des données.</p>
     <div className="mt-4 flex flex-col gap-2">
-      <Link href={`/app/projects/${projectId}/metres`} className={cn(primaryAction, 'w-full')}><Ruler size={15} aria-hidden="true" />Saisir les métrés</Link>
+      <Link href={`/app/projects/${projectId}/metres`} className={cn(secondaryAction, 'w-full')}><Ruler size={15} aria-hidden="true" />Saisir les quantités</Link>
       <Link href={`/app/projects/${projectId}/estimate`} className={cn(secondaryAction, 'w-full')}><Calculator size={15} aria-hidden="true" />Ouvrir le budget prévisionnel</Link>
-    </div>
-  </Card>;
+    </div></div>
+  </details></Card>;
 }

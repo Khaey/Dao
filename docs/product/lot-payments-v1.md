@@ -8,7 +8,7 @@ dette ni montant exigible. Complète [le suivi des échéances](precontract-inst
 | Notion | Source | Effet sur le versé |
 | --- | --- | --- |
 | Devis attribué | `award_items.agreed_millimes` | aucun |
-| Avenant accepté | modification de périmètre **et** prix acceptés (#587, #619 C7) | aucun ; change l'engagement révisé |
+| Avenant accepté | modification des travaux **et** prix acceptés (#587, #619 C7) | aucun ; change l'engagement révisé |
 | Échéance autorisée | `precontract_installment_events` | aucun : une autorisation n'est pas un versement |
 | Travaux constatés | situations validées (P12) × prix unitaires du devis | aucun : valeur indicative |
 | Versement déclaré ou contesté | `lot_payments` | aucun : affiché à part |
@@ -99,7 +99,7 @@ Rien de ce qui suit n'est développé. Chaque point demande une décision du pro
 | Sujet | Question | Proposition |
 | --- | --- | --- |
 | Montant exigible | Quand une somme devient-elle due : échéance autorisée, situation validée, ou les deux ? | Garder le seul solde du contrat ; plus tard, afficher « échéances autorisées non versées » à titre indicatif |
-| Réception juridique | Qui signe le procès-verbal, à quelle date, avec ou sans réserves, et pour quels lots ? | Garder le bilan technique ; traiter la signature avec #383 |
+| Réception juridique | Procès-verbal entre les parties : décidé et décrit dans [lot-reception-v1.md](lot-reception-v1.md) (#911). Quelle valeur juridique ? | Relecture par un juriste tunisien, avec #383 |
 | Retenue de garantie | Un taux est-il convenu, sur quelle base, et quand est-elle libérée ? | La saisir d'abord comme condition convenue entre les parties, sans calcul automatique |
-| Délais de garantie | Quel événement les fait courir ? | Aucun départ automatique depuis une levée de réserve ou un bilan technique |
+| Délais de garantie | Les durées convenues sont saisies au procès-verbal (#911). Quelles durées légales afficher ? | Aucune durée légale tant qu'un juriste ne l'a pas confirmée ; aucun départ depuis une levée de réserve ou un bilan technique |
 | Trop-versé | Faut-il un remboursement ou un avoir ? | L'afficher seulement ; les parties règlent hors de D.A.O. |
