@@ -10,7 +10,7 @@ test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran c
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'navigation-responsive-dossier-rempli');
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO', exact: true }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier', exact: true }).click();
   await expect(page).toHaveURL(`/app/projects/${project.projectId}`);
   await signOut(page);
   await login(page, e2eReviewer!);

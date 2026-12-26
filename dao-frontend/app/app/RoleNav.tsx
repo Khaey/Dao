@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { Activity, BadgeCheck, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { announceWorkspaceChange } from '../../lib/workspace-events';
 import { useProjectTitle } from '../../lib/use-project-title';
 import { screenName } from '../../../dao-backend/src/project-journey/breadcrumb';
 import { useClosedProjectTabs, useDecisionNavigationCount, useFoldedProjectTabs } from '../../components/project-tabs/decision-navigation';
@@ -220,7 +221,7 @@ export default function RoleNav() {
   }, [open]);
 
   async function signOut() { noteDeliberateSignOut(); await releasePhone(); await supabaseBrowser().auth.signOut(); router.replace('/auth/login'); }
-  async function switchWorkspace(next:'client'|'contractor') { setSwitching(true); const {error}=await supabaseBrowser().rpc('set_my_workspace',{p_workspace:next}); if(!error){setWorkspace(next);setOpen(false);router.push('/app');router.refresh()} setSwitching(false); }
+  async function switchWorkspace(next:'client'|'contractor') { setSwitching(true); const {error}=await supabaseBrowser().rpc('set_my_workspace',{p_workspace:next}); if(!error){setWorkspace(next);setOpen(false);announceWorkspaceChange();router.push('/app');router.refresh()} setSwitching(false); }
   const has = (role: AppRole) => roles.includes(role);
   const staff = isDaoStaff(roles);
   const homeHref = staff ? '/app/dao' : '/app';
@@ -243,7 +244,7 @@ export default function RoleNav() {
     { href: '/app/projects', label: 'Mes chantiers', icon: FolderKanban, show: has('client') || has('contractor') },
     { href: '/app/artisan', label: 'DAO disponibles', icon: HardHat, show: has('contractor') },
     { href: '/app/artisan/offers', label: 'Mes offres', icon: ReceiptText, show: has('contractor') },
-    { href: '/app/artisan/profile', label: 'Mon dossier professionnel', icon: HardHat, show: has('contractor') },
+    { href: '/app/artisan/profile', label: 'Mon dossier', icon: BadgeCheck, show: has('contractor') },
     { href: '/app/professionals', label: 'Professionnels', icon: HardHat, show: has('client') },
     { href: '/app/invitations', label: 'Mes invitations', icon: Mail, show: !staff && (has('client') || has('contractor')) },
     { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor')) },
@@ -329,7 +330,7 @@ export default function RoleNav() {
           <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? 'bg-white/10 text-white' : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
           {workspacePurpose && <p className="mt-1.5 text-xs text-white/55">{workspacePurpose}</p>}
         </div>
-        <nav aria-label={workspaceLabel} className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain pb-3">{workspaceSwitch(darkMenu)}{navigationLinks(darkMenu, true)}</nav>
+        <nav aria-label={workspaceLabel} className="-mx-4 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 pb-5">{workspaceSwitch(darkMenu)}{navigationLinks(darkMenu, true)}</nav>
        </div>
        {!staff && <div className="mt-auto pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
       </div>

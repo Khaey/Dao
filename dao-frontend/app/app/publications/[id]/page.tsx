@@ -61,7 +61,7 @@ export default function PublicationDetail() {
       <div className="mt-5 flex flex-wrap items-center gap-2"><Badge tone="teal">{publicationStatusLabel[publication.status] ?? publication.status}</Badge><Badge>{publicationVisibilityLabel[publication.visibility] ?? publication.visibility}</Badge><span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink"><Layers aria-hidden="true" size={14}/>{lots.length} lot{lots.length > 1 ? 's' : ''}</span></div>
     </header>
     <Card className="p-5 sm:p-7">
-      <h2 className="text-xl font-bold tracking-tight text-ink">Périmètre des travaux</h2><p className="mt-1 text-sm text-black/55">Consultez chaque lot avant de comparer les offres et de choisir les professionnels.</p>
+      <h2 className="text-xl font-bold tracking-tight text-ink">Travaux à faire</h2><p className="mt-1 text-sm text-black/55">Consultez chaque lot avant de comparer les offres et de choisir les professionnels.</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">{lots.map((lot) => <article key={lot.id} className="rounded-2xl border border-black/[0.06] bg-sand/50 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="min-w-0 break-words font-bold text-ink">{lot.safe_title}</h3>{availability[lot.id]&&<Badge tone="red">Retiré de la publication</Badge>}</div>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-black/60">{lot.safe_scope}</p>

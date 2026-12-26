@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle, ArrowLeft, BadgeCheck, Expand, FileDown, Globe, ImageOff, Info, Link2, Mail, MapPin, MessageCircle, Phone, ShieldCheck, X,
 } from 'lucide-react';
-import { Card } from './ui';
+import { Card, useConfirm } from './ui';
 import ProfessionalReviews from './reviews/ProfessionalReviews';
 import { Stars } from './reviews/ReviewStars';
 import { professionalBlob, professionalRead } from '../lib/professionals';
@@ -203,12 +203,13 @@ export default function ProfessionalPublicProfile({ id, previewOverride }: { id:
   const [invitationStatus, setInvitationStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [invitationError, setInvitationError] = useState('');
   const invitationInFlight = useRef(false);
+  const [ask, confirmDialog] = useConfirm();
   const preparedInvitation = useRef<{ key: string; id: string; token: string } | null>(null);
 
   async function sendDirectInvitation() {
     if (invitationInFlight.current || invitationStatus === 'sent' || !projectContext || !projectId || !requestId || !profile?.professional_email) return;
     const recipientEmail = profile.professional_email.trim();
-    if (!window.confirm(`Envoyer une invitation à ${profile.name} (${recipientEmail}) pour ce lot ?`)) return;
+    if (!await ask({ title: `Inviter ${profile.name} ?`, text: `L’invitation part à ${recipientEmail}. Vous pourrez l’annuler tant qu’elle n’est pas acceptée.`, confirm: 'Envoyer l’invitation', danger: false })) return;
     invitationInFlight.current = true;
     setInvitationStatus('sending');
     setInvitationError('');
@@ -285,7 +286,7 @@ export default function ProfessionalPublicProfile({ id, previewOverride }: { id:
   const governorateCount = Object.keys(byGovernorate).length;
   const rating = profile.rating;
 
-  return <section className="mx-auto w-full max-w-6xl space-y-6">
+  return <section className="mx-auto w-full max-w-6xl space-y-6">{confirmDialog}
     {showPreview && <div role="status" className="flex items-start gap-2.5 rounded-2xl border border-clay/20 bg-clay/10 p-4 text-sm text-clay">
       <Info aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
       <div><strong className="block">APERÇU PRIVÉ — NON PUBLIÉ</strong>

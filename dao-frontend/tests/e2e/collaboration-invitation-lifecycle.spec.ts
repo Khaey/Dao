@@ -29,8 +29,9 @@ test('Invitation révoquée : lien inutilisable, puis nouvelle invitation refus�
   test.skip(!e2eClient || !e2eArtisan, 'Disposable E2E credentials are not available');
   await login(page, e2eClient!);
   const project = await createCollaborative(page, info, false, e2eArtisan!.email);
-  await page.getByRole('button', { name: 'Révoquer l’invitation' }).click();
-  await expect(page.getByText('Révoquée', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Annuler l’invitation', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Annuler cette invitation ?' }).getByRole('button', { name: 'Annuler l’invitation' }).click();
+  await expect(page.getByText('Annulée', { exact: true })).toBeVisible();
   await page.goto(project.link);
   await expect(page.getByRole('heading', { name: 'Invitation indisponible' })).toBeVisible();
   const response = await actorCommand(page, e2eArtisan!, '/api/projects/invitations/respond', { token: new URL(project.link).pathname.split('/').pop(), accept: true });

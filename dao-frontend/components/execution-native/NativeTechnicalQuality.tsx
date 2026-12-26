@@ -1,6 +1,7 @@
 'use client';
 
 import { qualityRequest } from './quality-request';
+import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -165,9 +166,7 @@ export default function NativeTechnicalQuality({ plan, lot }: { plan: Plan; lot:
       </li>)}</ol>)}
   </>;
 
-  return <div className="space-y-4 rounded-xl border border-black/10 bg-white p-4">
-    <div><h3 className="text-sm font-bold text-ink">Contrôles techniques et réserves (facultatif)</h3>
-      <p className="mt-1 text-xs text-black/60">Vérifications techniques entre le Client et l’Artisan attributaire. Lever une réserve n’est ni une réception juridique, ni une acceptation des travaux, ni un paiement.</p></div>
+  return <OptionSection title="Contrôles techniques et réserves" used={openReserves > 0 || activeInspections.length > 0} help="Vérifications techniques entre le Client et l’Artisan attributaire. Lever une réserve n’est ni une réception juridique, ni une acceptation des travaux, ni un paiement.">
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-teal/20 bg-teal/[0.04] p-3 text-sm text-teal">{notice}</p>}
     {phase === 'error' && <button type="button" className={button} disabled={busy} onClick={() => void refresh()}>Recharger les contrôles et les réserves</button>}
@@ -242,5 +241,5 @@ export default function NativeTechnicalQuality({ plan, lot }: { plan: Plan; lot:
         </form>}
       </section>
     </>}
-  </div>;
+  </OptionSection>;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-// #587 — Modifications de périmètre d'un lot attribué (décision du propriétaire, 07/11/2026) :
+// #587 — Modifications des travaux d'un lot attribué (décision du propriétaire, 07/11/2026) :
 // un nouvel ouvrage après attribution passe par une proposition validée par les deux parties, jamais par un
 // ouvrage privé. L'acceptation crée une nouvelle version du périmètre du lot ; la version attribuée reste
 // conservée. Aucun montant : ni le prix attribué, ni le contrat, ni un paiement ne changent.
@@ -73,12 +73,12 @@ export default function LotScopeChanges({ projectId, canSeeTakeoffs }: { project
   }
 
   return <Card id="scope-changes" className="space-y-4 p-5 sm:p-6" data-testid="scope-changes">
-    <SectionHeading title="Modifications de périmètre" description="Après attribution, un nouvel ouvrage s’ajoute seulement par une modification proposée par une partie et acceptée par l’autre. Chaque acceptation crée une nouvelle version du lot ; la version attribuée reste conservée." />
+    <SectionHeading title="Modifications des travaux" description="Après attribution, un nouvel ouvrage s’ajoute seulement par une modification proposée par une partie et acceptée par l’autre. Chaque acceptation crée une nouvelle version du lot ; la version attribuée reste conservée." />
     <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/70" data-testid="scope-no-price">Le périmètre n’a aucun montant. Une incidence prix peut être proposée à part, à titre informatif : elle ne change ni le prix attribué, ni le contrat, ni l’échéancier, ni aucun paiement.</p>
     {state === 'loading' && <p role="status" className="text-sm text-ink/60">Chargement…</p>}
     {state === 'forbidden' && <p className="text-sm text-ink/60">Aucun lot attribué dont vous êtes partie sur ce chantier.</p>}
     {state === 'error' && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {message && <p role="status" className="rounded-xl bg-teal/10 px-4 py-3 text-sm text-teal" data-testid="scope-message">{message}{canSeeTakeoffs && message.includes('Version') && <> <Link href={`/app/native-execution/${projectId}?section=metres`} className="font-semibold underline">Ouvrir les métrés d’exécution</Link></>}</p>}
+    {message && <p role="status" className="rounded-xl bg-teal/10 px-4 py-3 text-sm text-teal" data-testid="scope-message">{message}{canSeeTakeoffs && message.includes('Version') && <> <Link href={`/app/native-execution/${projectId}?section=metres`} className="font-semibold underline">Ouvrir les quantités réalisées</Link></>}</p>}
     {state === 'ready' && error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {state === 'ready' && snapshot && (snapshot.lots.length === 0
       ? <p className="text-sm text-ink/60">Aucun lot attribué sur ce chantier pour l’instant.</p>

@@ -83,7 +83,7 @@ function Row({ node, lot, expanded, onToggle, onOptions, subLot = false }: {
       <div><span className="block text-xs text-black/45 lg:hidden">Statut</span>{subLot
         ? <span className="text-xs text-black/65">Détail d’exécution</span>
         : <span className={'inline-block whitespace-nowrap rounded-pill px-[9px] py-[2px] text-xs font-bold ' + badge.tone}>{badge.text}</span>}</div>
-      <div>{!subLot && <button type="button" onClick={onOptions} className={outline + ' w-full lg:w-auto'}>Détails / options</button>}</div>
+      <div>{!subLot && <button type="button" onClick={onOptions} className={outline + ' w-full lg:w-auto'}>Options</button>}</div>
     </div>
     {hasChildren && expanded && <div className="space-y-2 border-t border-deck-line bg-deck-card p-2">
       {lot.subLots.map(sub => <Row key={sub.id} node={sub} lot={lot} subLot />)}
@@ -141,7 +141,7 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
   const role = dto?.viewer.workspace ?? null;
   return <section className="mx-auto w-full max-w-7xl space-y-5" aria-label="Suivi natif du chantier">
     <Card className="space-y-3">
-      <SectionHeading title="Lots et planning" description="Tableau ou Gantt des lots attribués. Les dates portent leur provenance : proposées dans le devis, convenues entre les parties, ou constatées sur le chantier." />
+      <SectionHeading title="Lots et planning" description="Où en est chaque lot, avec ses dates." action={role === 'contractor' && onOpenJournal && lots.some(lot => lot.awardId && lot.canDeclareProgress) ? <button type="button" onClick={onOpenJournal} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal px-5 text-base font-semibold text-white hover:bg-tealdark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal">Déclarer l’avancement</button> : undefined} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-black/60">{role && <>Vue <strong>{workspaceLabels[role]}</strong> · </>}Lecture de vos lots autorisés</div>
         <div className="flex flex-wrap items-center gap-2">
@@ -175,15 +175,9 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
       </>}
     </Card>
     {view === 'table' && selected && dto && <Card className="space-y-4">
-      <SectionHeading title={'Détails et options : ' + selected.title} description="Ces ajouts resteront facultatifs. Aucune validation ou écriture implicite." />
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
-        <div><dt className="text-black/50">Sous-lots du devis retenu</dt><dd>{selected.subLotCount}</dd></div>
-        <div><dt className="text-black/50">Jalons déclarés</dt><dd>{selected.milestoneCount}</dd></div>
-        <div><dt className="text-black/50">Dépendances visibles</dt><dd>{lotDependencyLinks(dto, selected.requestId).length}</dd></div>
-        <div><dt className="text-black/50">Échéances informatives</dt><dd>{selected.installmentInformational ? selected.installmentCount : 'Non disponibles'}</dd></div>
-      </dl>
+      <SectionHeading title={'Options : ' + selected.title} description="Tout est facultatif. Ouvrez seulement ce dont vous avez besoin." />
       <div className="flex flex-wrap gap-2">
-        {selected.awardId && (selected.canDeclareProgress || selected.canReviewProgress) && onOpenJournal && <button type="button" className={outline + ' hover:bg-sand'} onClick={onOpenJournal}>Carnet : avancement et interventions</button>}
+        {selected.awardId && (selected.canDeclareProgress || selected.canReviewProgress) && onOpenJournal && <button type="button" className={outline + ' hover:bg-sand'} onClick={onOpenJournal}>{role === 'contractor' ? 'Déclarer l’avancement' : 'Voir l’avancement'}</button>}
         {selected.awardId && role !== 'dao_manager' && selected.canRead && <Link className={outline + ' hover:bg-sand'} href={'/app/awards/' + encodeURIComponent(selected.awardId) + '/conditions'}>{'Conditions — ' + selected.title}</Link>}
       </div>
       {(role === 'client' || role === 'dao_manager') && <NativeLotDatesForm key={selected.requestId} projectId={projectId} lotId={selected.requestId} onSaved={reload} />}

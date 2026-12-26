@@ -95,12 +95,14 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261222063500','20261222074500'];
   expected_versions := expected_versions || ARRAY['20261222151549'];
   expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
-  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000','20261227035000','20261227040000','20261227050000','20261228090000'];
+  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000','20261227035000','20261227040000','20261227050000','20261228090000','20261228100000'];
   expected_tables := expected_tables || ARRAY['lot_receptions','lot_reception_events','project_closure_events','project_reception_rules'];
   expected_versions := expected_versions || ARRAY['20261229010000'];
   expected_tables := expected_tables || ARRAY['material_choices','material_choice_options','material_choice_events'];
   expected_versions := expected_versions || ARRAY['20261230010000'];
   expected_tables := expected_tables || ARRAY['site_observation_replies'];
+  expected_versions := expected_versions || ARRAY['20261231010000','20261231020000'];
+  expected_versions := expected_versions || ARRAY['20261231030000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -799,6 +801,11 @@ BEGIN
     'dao_private.review_pair(uuid,uuid,uuid)',
     'dao_private.review_work_recorded(uuid,uuid)',
     'dao_private.badge_pieces_missing(uuid)',
+    'dao_private.professional_on_web(uuid)',
+    'dao_private.web_professional_card(uuid)',
+    'dao_private.current_insurance(uuid)',
+    'public.web_professional_photo(uuid)',
+    'public.send_insurance_reminders()',
     'dao_private.can_read_contractor_reviews(uuid)',
     'dao_private.review_author_label(uuid)',
     'dao_private.contains_contact(text)',

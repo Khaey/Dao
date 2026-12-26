@@ -28,3 +28,4 @@ export function SectionHeading({ eyebrow, title, description, action }: { eyebro
 // #619 F1 — composants de gestion communs (une seule implémentation, jetons du deck).
 export * from './data-table';
 export * from './layout';
+export * from './confirm';

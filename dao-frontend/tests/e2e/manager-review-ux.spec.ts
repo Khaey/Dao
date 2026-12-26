@@ -22,7 +22,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'manager-ux', 'Pose et essais du réseau électrique.', 'Lot électricité gestionnaire');
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO', exact: true }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier', exact: true }).click();
   await expect(page).toHaveURL(`/app/projects/${project.projectId}`);
 
   const rc = await browser.newContext({ viewport }), reviewer = await rc.newPage();

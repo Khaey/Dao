@@ -62,6 +62,7 @@ export function createProfessionalHandler(db:any,resolveActor:(header:string|nul
         const p=new URL(request.url).searchParams; const view=p.get('view')||'dossier';
         const data=view==='directory'?await rpc('professional_directory',{p_review:p.get('review')==='true'}):
           view==='public'?await rpc('professional_public_profile',{p_id:p.get('id'),p_preview:p.get('preview')==='true'}):
+          view==='insurance'?await rpc('insurance_overview',{}):
           view==='dossier'?await rpc('professional_dossier',{p_id:p.get('id')||null}):invalid('Vue inconnue');
         return Response.json({data},{headers:{'Cache-Control':'private, no-store'}});
       }
@@ -102,11 +103,46 @@ export function createProfessionalHandler(db:any,resolveActor:(header:string|nul
             input[field]=normalizeProfessionalPhone(input[field],field==='professional_phone'?'Téléphone professionnel':'WhatsApp professionnel');
         }
       }
+      if(body.action==='web_visibility') return Response.json({data:await rpc('set_my_web_visibility',{p_visible:input.visible})});
+      if(body.action==='insurance_expiry') return Response.json({data:await rpc('set_insurance_expiry',{p_file_id:input.id,p_valid_until:input.valid_until||null})});
       return Response.json({data:await rpc('professional_command',{p_action:body.action,p_input:input})});
     } catch(error:any) {
       const status=error?.code==='42501'?403:['23505','23514'].includes(error?.code)?409:
         ['22023','22P02','23502','23503'].includes(error?.code)||error instanceof SyntaxError?400:500;
       return Response.json({error:status===500?'Opération indisponible. Réessayez.':error.message||'Opération refusée',code:error?.code},{status});
     }
+  };
+}
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * Fiches lisibles sans compte. La base décide seule de ce qui est public (accord du professionnel compris).
+ * `clean` réduit la photo et retire ses métadonnées (position GPS du chantier) : sans elle, aucune photo n'est envoyée.
+ */
+export function createWebProfessionalsHandler(db:any,admin:()=>any,clean:(bytes:Uint8Array,width:number)=>Promise<Uint8Array>,readUrl:typeof fetch=fetch) {
+  const fail=(status:number,error:string)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}});
+  async function photo(id:string,width:number) {
+    const client=admin(),{data:file,error}=await client.rpc('web_professional_photo',{p_id:id});
+    if(error) throw error;
+    if(!file) return fail(404,'Photo indisponible.');
+    const signed=await client.storage.from('dao-private').createSignedUrl(file.object_path,20);
+    if(signed.error) throw signed.error;
+    const response=await readUrl(signed.data.signedUrl,{cache:'no-store',redirect:'error'});
+    if(!response.ok||Number(response.headers.get('content-length'))>maxBytes) throw new Error('storage');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(inspectProfessionalBytes(bytes,file.mime_type,Number(file.size_bytes))!==file.content_sha256) throw new Error('changed');
+    return new Response(Buffer.from(await clean(bytes,width)),{headers:{'Content-Type':'image/webp','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
+  }
+  return async(request:Request)=>{
+    try {
+      if(request.method!=='GET') return fail(405,'Méthode refusée.');
+      const p=new URL(request.url).searchParams,id=p.get('id'),photoId=p.get('photo');
+      if([id,photoId].some(x=>x!==null&&!uuid.test(x))) return fail(404,'Fiche introuvable.');
+      if(photoId) return await photo(photoId,p.get('taille')==='petite'?240:1200);
+      const {data,error}=id?await db.rpc('web_professional',{p_id:id}):await db.rpc('web_professionals');
+      if(error) throw error;
+      if(!data) return fail(404,'Fiche introuvable.');
+      return Response.json({data},{headers:{'Cache-Control':'no-store'}});
+    } catch { return fail(503,'Les fiches sont momentanément indisponibles.'); }
   };
 }

@@ -54,7 +54,7 @@ test("Métrés : chantier assistant sans gestionnaire, soumission sans auto-vali
   await page.goto(`/app/projects/${assistantProject}`);
   await waitForContent(page);
   await page.getByText("Plus d’options : quantités et estimation").click();
-  await page.getByRole("link", { name: "Saisir les métrés" }).click();
+  await page.getByRole("link", { name: "Saisir les quantités" }).click();
   await waitForContent(page);
   const policy = await validationPolicy(page, "Aucun gestionnaire n’est affecté");
   await expect(page.getByText("retenu avec l’assistant").first()).toBeVisible();
@@ -102,13 +102,13 @@ test("Métrés : chantier attribué, métrés prévisionnels figés et historiqu
 });
 
 // Métrés d'exécution (décision du 07/11/2026) : section du suivi du chantier. Le chantier attribué de recette
-// date d'avant les ouvrages par lot : ses seules occurrences viennent de modifications de périmètre acceptées (#587).
+// date d'avant les ouvrages par lot : ses seules occurrences viennent de modifications des travaux acceptées (#587).
 test("Suivi du chantier : section Métrés d’exécution, sans création hors ouvrage attribué", async ({ as, snap }) => {
   const page = await as("clientA");
   const manualProject=await resolveOwnedFixture(page,FIXTURES.awarded);
   await page.goto(`/app/native-execution/${manualProject}?section=metres`);
   await waitForContent(page);
-  await expect(page.getByRole("button", { name: "Métrés d’exécution" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Quantités réalisées" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByText("Métrés d’exécution, à partir des dimensions relevées sur le chantier.")).toBeVisible();
   if (await page.getByText(/Aucun lot attribué avec des ouvrages/).count()) {
     await expect(page.getByRole("button", { name: /^Nouveau métré/ })).toHaveCount(0);

@@ -156,7 +156,7 @@ export default function ProjectAssistantPage() {
 
   if (assistantOff) return <section className="mx-auto max-w-3xl space-y-6">
     <CreationHeader backHref="/app/projects/new" backLabel="Changer de parcours" title="Assistant indisponible" description="L’assistant de création n’est pas activé pour votre compte. Vous pouvez créer votre chantier manuellement : lots, sous-lots et ouvrages restent disponibles." />
-    <a href="/app/projects/new#creer-manuellement" className={cn(primaryAction, 'w-full sm:w-auto')}>Créer manuellement</a>
+    <a href="/app/projects/new" className={cn(primaryAction, 'w-full sm:w-auto')}>Créer manuellement</a>
   </section>;
 
   if (phase === 'describe' || !draft) {

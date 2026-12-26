@@ -24,7 +24,7 @@ test('Tableau client : nom canonique, compteurs et prochaine action distinguent 
 
   const project = await createDraftProject(page, testInfo, 'dashboard-ux');
   await page.goto(`/app/projects/${project.projectId}/review`);
-  await page.getByRole('button', { name: 'Soumettre pour revue DAO' }).click();
+  await page.getByRole('button', { name: 'Envoyer mon dossier' }).click();
   await expect(page.getByText('En attente de validation D.A.O.', { exact: true })).toBeVisible();
   await page.goto('/app');
   await expect(page.getByTestId('dashboard-stat-client-review')).toContainText('1');
