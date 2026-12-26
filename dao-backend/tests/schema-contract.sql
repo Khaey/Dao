@@ -102,7 +102,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261230010000'];
   expected_tables := expected_tables || ARRAY['site_observation_replies'];
   expected_versions := expected_versions || ARRAY['20261231010000','20261231020000'];
-  expected_versions := expected_versions || ARRAY['20261231030000'];
+  expected_versions := expected_versions || ARRAY['20261231030000','20261231040000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -399,6 +399,12 @@ BEGIN
      OR has_table_privilege('anon','public.native_installment_scope_proposals','SELECT') THEN
     RAISE EXCEPTION 'schema contract: installment scope history must stay behind JWT-scoped RPCs';
   END IF;
+  -- #836 : les prix estimés D.A.O. n'ont qu'un lecteur, le moteur d'estimation (la garde ARCH-01 ne voit pas les fonctions).
+  FOR missing_name IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname IN ('public','dao_private') AND position('btp_dao_work_estimates_v' IN p.prosrc)>0
+      AND p.oid<>'dao_private.btp_estimate_compute(uuid,jsonb)'::regprocedure LOOP
+    RAISE EXCEPTION 'schema contract: % must not read D.A.O. work estimates',missing_name;
+  END LOOP;
   -- #551 : tarifs et estimations écrits uniquement par RPC, jamais lisibles par anon.
   FOR missing_name IN SELECT unnest(ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events']) LOOP
     IF has_table_privilege('authenticated','public.'||missing_name,'INSERT')
