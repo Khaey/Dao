@@ -75,7 +75,6 @@ test('Projet autonome : création, édition, lot principal et soumission @fast',
   // #915 : le premier lot est né avec le chantier, depuis ses informations. Le Client peut le retirer et recommencer.
   const automaticLot = await expectMainLot(page, project.title, project.description);
   await expect(automaticLot.getByRole('cell').first()).toContainText('150');
-  page.once('dialog', dialog => dialog.accept());
   await automaticLot.getByRole('button', { name: 'Retirer le lot' }).click();
   await expect(page.getByRole('heading', { name: 'Travaux du projet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter un lot' })).toHaveCount(0);

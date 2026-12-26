@@ -78,7 +78,7 @@ test('Lots proposés ensemble : proposition, attribution complète, annulation e
   const first = await adminRows('award_items', `project_id=eq.${project.projectId}&active=eq.true&select=id,award_id`);
   expect(first).toHaveLength(2); expect(new Set(first.map(row => row.award_id)).size).toBe(1);
   await lot.getByRole('button', { name: 'Annuler l’attribution', exact: true }).click();
-  const cancellation = comparison.getByRole('group', { name: 'Annulation de l’attribution' });
+  const cancellation = page.getByRole('dialog', { name: 'Annuler l’attribution' });
   await cancellation.getByLabel('Motif d’annulation').selectOption('financing');
   await cancellation.getByRole('button', { name: 'Confirmer l’annulation' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(0);

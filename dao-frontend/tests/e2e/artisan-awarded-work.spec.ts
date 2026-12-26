@@ -125,7 +125,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   // Cancellation by the Client: out of the active space at once, history kept and labelled.
   await lot.getByRole('button', { name: 'Annuler l’attribution', exact: true }).click();
-  const cancellation = comparison.getByRole('group', { name: 'Annulation de l’attribution' });
+  const cancellation = page.getByRole('dialog', { name: 'Annuler l’attribution' });
   await cancellation.getByLabel('Motif d’annulation').selectOption('financing');
   await cancellation.getByRole('button', { name: 'Confirmer l’annulation' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(0);

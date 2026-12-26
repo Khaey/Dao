@@ -363,6 +363,20 @@ await test('client can withdraw an open request while the project version is dra
  const request=await db.query('select status from public.project_requests where id=$1',[withdrawalRequests[0].request]);eq(request.rows[0].status,'withdrawn');
  const link=await db.query('select id from public.project_version_requests where project_version_id=$1 and request_version_id=$2',[withdrawalProjectVersion,withdrawalRequests[0].requestVersion]);eq(link.rows.length,0);
 }));
+await test('a withdrawn lot comes back unchanged while the project is still draft, once and for its owner only',async()=>{
+ const {request,requestVersion}=withdrawalRequests[0];await db.exec('begin');
+ try{
+  await as('proB',async()=>{await db.exec('savepoint s');await denied(`select public.restore_project_request('${request}')`,'42501');await db.exec('rollback to s')});
+  await as('clientA',async()=>{
+   eq((await db.query('select (public.restore_project_request($1)).status as status',[request])).rows[0].status,'open');
+   eq((await db.query('select count(*)::int as n from public.project_version_requests where project_version_id=$1 and request_version_id=$2',[withdrawalProjectVersion,requestVersion])).rows[0].n,1);
+   await db.exec('savepoint s');await denied(`select public.restore_project_request('${request}')`,'23514');await db.exec('rollback to s');
+   await db.query('select public.withdraw_project_request($1)',[request]);
+   await db.query('select public.submit_project_for_review($1)',[withdrawalProject]);
+   await db.exec('savepoint s');await denied(`select public.restore_project_request('${request}')`,'23514');await db.exec('rollback to s');
+  });
+ }finally{await db.exec('rollback')}
+});
 await test('project review submission accepts missing dates and preserves an open request',()=>as('clientA',async()=>{
  const undated=await db.query('select (public.submit_project_for_review($1)).status as status',[incompleteReviewProject]);eq(undated.rows[0].status,'client_review');
  const submitted=await db.query('select (public.submit_project_for_review($1)).status as status',[withdrawalProject]);eq(submitted.rows[0].status,'client_review');

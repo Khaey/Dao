@@ -16,7 +16,7 @@ export type ProjectDetailContext = {
   globalPercent?: number | null; lotProgress?: Record<string, { percent: number; agreedMillimes: number }>; awardedTotal: number;
   budget: string;
   budgetWarning: boolean;
-  cancelEdit: () => void;
+  cancelEdit: () => Promise<void>;
   canEdit: boolean;
   canEditLots: boolean;
   commercial: CommercialLoad;
