@@ -46,6 +46,23 @@ test('site execution service maps only server-approved RPC parameters', async ()
   ]);
 });
 
+test('un pourcentage donné avec une intervention sur le lot devient son avancement', async () => {
+  const award = '11111111-1111-4111-8111-111111111111';
+  const base = { award_item_id: award, work_date: '2026-12-27', note: 'Salle de bain terminée', idempotency_key: 'intervention-456' };
+  for (const [percent, status] of [[0, 'not_started'], [40, 'in_progress'], [100, 'completed']] as const) {
+    const fake = database();
+    await new SiteExecutionService(fake.db).intervention({ ...base, percent });
+    assert.deepEqual(fake.calls.map(call => call.name), ['record_site_intervention_v2', 'record_site_progress_v2']);
+    assert.deepEqual(fake.calls[1].args, {
+      p_award_item_id: award, p_bid_sub_lot_id: null, p_status: status, p_percent: percent,
+      p_reason: 'Déclaré avec l’intervention.', p_document_ids: [], p_idempotency_key: 'intervention-456:avancement',
+    });
+  }
+  const fake = database();
+  await new SiteExecutionService(fake.db).intervention(base);
+  assert.deepEqual(fake.calls.map(call => call.name), ['record_site_intervention_v2']);
+});
+
 test('site execution routes native activity progress, metrics and milestones through the activity RPC', async () => {
   const fake = database();
   const service = new SiteExecutionService(fake.db);

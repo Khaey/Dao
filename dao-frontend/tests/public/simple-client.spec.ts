@@ -49,69 +49,88 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
   return posts;
 }
 
-async function fillFirstStep(page: Page) {
+async function openCreation(page: Page) {
   await page.goto('/app/projects/new');
   await expect(page.getByTestId(/^entry-/)).toHaveCount(3);
   await shot(page, '6-choix', false);
   await page.getByRole('button', { name: /Je cherche des professionnels/ }).click();
-  await page.getByLabel('Titre du projet').fill('Refaire la salle de bain');
 }
-async function finish(page: Page) {
-  await page.getByRole('button', { name: 'Continuer' }).click();
+const sousse = async (page: Page) => {
+  await page.getByRole('button', { name: 'Choisir dans une liste' }).click();
   await page.getByLabel('Gouvernorat').selectOption({ label: 'Sousse' });
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeChecked();
-  await expect(page.getByLabel('Début souhaité')).toHaveCount(0);
-  await shot(page, '7-dates', false);
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('heading', { name: 'Vérifiez les informations' })).toBeVisible();
-}
+};
+const create = (page: Page) => page.getByRole('button', { name: 'Créer mon chantier' });
 
-test('création sans lot : une seule demande, et une nouvelle tentative garde le même identifiant', async ({ page, isMobile }) => {
+test('création : deux réponses suffisent, et une nouvelle tentative garde le même identifiant', async ({ page, isMobile }) => {
   const posts = await signIn(page, { lots: true, dates: true });
-  await fillFirstStep(page);
-  await page.getByLabel('Métier recherché').selectOption({ label: 'Plomberie' });
+  await openCreation(page);
+  await expect(page.getByLabel('Description')).toBeHidden();
+  await expect(page.getByLabel('Gouvernorat')).toHaveCount(0);
+  await expect(create(page)).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, '1-creation', false);
+  await create(page).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Écrivez les travaux');
+  await expect(page.getByText('Indiquez où est le chantier.')).toBeVisible();
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
+  await sousse(page);
   if (isMobile) {
     // La bulle d'aide ne recouvre jamais le bouton principal, page défilée jusqu'en bas.
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const bubble = (await page.getByRole('button', { name: 'Aide D.A.O.' }).boundingBox())!, next = (await page.getByRole('button', { name: 'Continuer' }).boundingBox())!;
-    expect(bubble.y + bubble.height).toBeLessThanOrEqual(next.y);
-    await shot(page, '0-bas-de-page', false);
+    const bubble = (await page.getByRole('button', { name: 'Aide D.A.O.' }).boundingBox())!, next = (await create(page).boundingBox())!;
+    expect(next.y + next.height).toBeLessThanOrEqual(bubble.y);
   }
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await shot(page, '1-creation');
-  await finish(page);
-  await expect(page.getByText('Plomberie', { exact: true })).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await shot(page, '2-verification');
-  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await create(page).click();
   await expect(page.locator('p[role="alert"]')).toContainText('aucun doublon');
-  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await create(page).click();
   await expect(page).toHaveURL(new RegExp(`/app/projects/${posts[0].creation_id}$`));
   expect(posts).toHaveLength(2);
   expect(posts[1]).toEqual(posts[0]);
-  expect(posts[0]).toMatchObject({ title: 'Refaire la salle de bain', trade_id: 't2', lots: [] });
+  expect(posts[0]).toMatchObject({ title: 'Refaire la salle de bain', governorate_id: 'g1', trade_id: null, exact_address: null, desired_start_date: null, lots: [] });
 });
 
 test('création avec des lots : ceux du Client, seul le métier est nécessaire', async ({ page }) => {
   const posts = await signIn(page, { lots: true, dates: true });
-  await fillFirstStep(page);
+  await openCreation(page);
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
+  await sousse(page);
+  const more = page.getByText('Ajouter des précisions');
+  await more.click();
+  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeChecked();
+  await expect(page.getByLabel('Début souhaité')).toHaveCount(0);
+  await shot(page, '2-precisions');
   await page.getByLabel('Métier recherché').selectOption({ label: 'Plomberie' });
   await page.getByRole('button', { name: 'Séparer les travaux en plusieurs lots' }).click();
   await expect(page.getByLabel('Métier du lot 1')).toHaveValue('t2');
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  // Précisions refermées : l'erreur les rouvre et mène au champ.
+  await more.click();
+  await create(page).click();
   await expect(page.locator('p[role="alert"]')).toContainText('Choisissez le métier du lot 2.');
+  await expect(page.getByLabel('Métier du lot 2')).toBeFocused();
   await page.getByLabel('Métier du lot 2').selectOption({ label: 'Carrelage et faïence' });
   await expect(page.locator('p[role="alert"]')).toHaveCount(0);
   await page.getByLabel('Budget du lot 2 (TND)').fill('2000');
-  if (process.env.SHOTS) { await page.waitForTimeout(6000); await page.evaluate(() => window.scrollTo(0, 0)); }
-  await shot(page, '3-lots');
-  await page.getByText('Lots de travaux').evaluate(node => window.scrollTo(0, node.getBoundingClientRect().top + window.scrollY - 80));
-  await shot(page, '3-lots-ecran', false);
-  await finish(page);
-  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await create(page).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0].lots).toEqual([{ trade_id: 't2', title: '', scope: '', budget_millimes: null }, { trade_id: 't1', title: '', scope: '', budget_millimes: 2000000 }]);
+});
+
+test('création avec son équipe : un seul écran, le lot prend le nom du métier', async ({ page }) => {
+  const posts = await signIn(page, { lots: true, dates: true });
+  await page.goto('/app/projects/new');
+  await page.getByTestId('entry-existing').click();
+  await page.getByLabel('Quels travaux ?').fill('Rénover l’appartement');
+  await sousse(page);
+  await page.getByLabel('Nom de l’artisan 1').fill('Sami');
+  await page.getByLabel('Métier de l’artisan 1').selectOption({ label: 'Plomberie' });
+  await create(page).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Renseignez l’email de l’artisan 1.');
+  await page.getByLabel('Email de l’artisan 1').fill('sami@example.test');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, '3-equipe');
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ project_origin: 'client_existing_team', title: 'Rénover l’appartement', governorate_id: 'g1', project_stage: 'not_started', team: [{ recipient_name: 'Sami', lot_title: 'Plomberie', budget_millimes: null, can_view_private_details: false }] });
 });
 
 for (const [name, state, action] of [
@@ -158,42 +177,65 @@ test('envoi du dossier sans date : « dès que possible », sans blocage', async
 });
 
 async function openLocation(page: Page) {
-  await signIn(page, { lots: false, dates: false });
-  await page.route('**/rest/v1/delegations**', route => route.fulfill({ json: [{ id: 'd1', name_fr: 'Sousse Médina', name_ar: 'سوسة المدينة', code: 'INS-3153', governorate_id: 'g1' }] }));
+  const posts = await signIn(page, { lots: false, dates: false });
+  await page.route('**/rest/v1/delegations**', route => route.fulfill({ json: [{ id: 'd1', name_fr: 'Sousse Médina', name_ar: 'سوسة المدينة', code: 'INS-3151', governorate_id: 'g1' }] }));
   await page.route('**/rest/v1/localities**', route => route.fulfill({ json: [{ id: 'l1', name_fr: 'Sahloul', name_ar: 'سهلول', delegation_id: 'd1' }] }));
-  await fillFirstStep(page);
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await openCreation(page);
+  return posts;
 }
 
-test('localisation : la position de l’appareil remplit les listes sans quitter l’appareil', async ({ page, context }) => {
+test('localisation déjà autorisée : le lieu se remplit seul, sans quitter l’appareil', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
-  await context.setGeolocation({ latitude: 35.8256, longitude: 10.608 });
+  await context.setGeolocation({ latitude: 35.869, longitude: 10.565 });
   const sent: string[] = [];
   page.on('request', request => sent.push(request.url() + (request.postData() ?? '')));
-  await openLocation(page);
-  await page.getByRole('button', { name: /utiliser ma position/ }).click();
-  await expect(page.getByText('Position trouvée : Sousse Médina, Sousse. Vérifiez, puis continuez.')).toBeVisible();
-  await expect(page.getByLabel('Gouvernorat')).toHaveValue('g1');
-  await expect(page.getByLabel('Délégation')).toHaveValue('d1');
-  expect(sent.filter(entry => entry.includes('35.82') || entry.includes('10.608'))).toEqual([]);
+  const posts = await openLocation(page);
+  // Akouda n'est pas dans cette base : le gouvernorat est reconnu, le nom reste en précision privée.
+  await expect(page.getByTestId('chosen-place')).toContainText('Akouda, Sousse');
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
   await shot(page, '12-position', false);
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ governorate_id: 'g1', delegation_id: null, locality_id: null, exact_address: 'Akouda' });
+  expect(sent.filter(entry => entry.includes('35.86') || entry.includes('10.565'))).toEqual([]);
+  await page.getByRole('button', { name: 'Changer le lieu du chantier' }).click();
+  await expect(page.locator('#project-place')).toBeFocused();
 });
 
-test('localisation : position refusée, le nom du quartier suffit', async ({ page }) => {
-  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_done, failed) => failed?.({ code: 1, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); });
+test('en arabe : le même écran, et le lieu trouvé porte son nom arabe', async ({ page, context, isMobile }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 35.869, longitude: 10.565 });
   await openLocation(page);
-  await page.getByRole('button', { name: /utiliser ma position/ }).click();
+  await expect(page.getByTestId('chosen-place')).toContainText('Akouda, Sousse');
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await page.getByTestId('entry-marketplace').click();
+  await expect(page.getByText('وين المرمّة؟')).toBeVisible();
+  await expect(page.getByTestId('chosen-place')).toContainText('اكودة، سوسة');
+  await expect(page.getByText('عنوان المشروع')).toHaveCount(0);
+  if (process.env.SHOTS) await page.waitForTimeout(500);
+  await shot(page, '14-arabe-position', false);
+  await page.getByTestId('chosen-place').getByRole('button').click();
+  if (isMobile) await expect(page.locator('form button[type=submit]')).toBeInViewport();
+  await shot(page, '15-arabe', false);
+});
+
+test('localisation refusée : le nom du quartier suffit', async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_done, failed) => failed?.({ code: 1, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); });
+  const posts = await openLocation(page);
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
+  await page.getByRole('button', { name: 'Utiliser ma position' }).click();
   await expect(page.getByText(/La localisation est bloquée/)).toBeVisible();
-  const search = page.getByRole('combobox', { name: 'Ville ou quartier' });
-  await expect(search).toBeFocused();
+  const search = page.getByRole('combobox', { name: 'Où est le chantier ?' });
   await search.fill('sahl');
   await expect(page.getByRole('option', { name: 'Sahloul, Sousse Médina, Sousse' })).toBeVisible();
   await shot(page, '13-recherche', false);
   await search.press('Enter');
-  await expect(page.getByLabel('Localité')).toHaveValue('l1');
-  await expect(page.getByLabel('Délégation')).toHaveValue('d1');
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('radio', { name: /Dès que possible/ })).toBeVisible();
+  await expect(page.getByTestId('chosen-place')).toContainText('Sahloul, Sousse Médina, Sousse');
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ governorate_id: 'g1', delegation_id: 'd1', locality_id: 'l1', exact_address: null });
 });
 
 test('compte Client et Artisan : la bascule change l’accueil déjà affiché', async ({ page, isMobile }) => {

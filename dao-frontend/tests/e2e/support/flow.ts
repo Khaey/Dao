@@ -31,9 +31,10 @@ export async function createDraftProject(
 
   await page.goto('/app/projects/new');
   await page.getByRole('button', { name: 'Je cherche des professionnels' }).click();
-  await page.getByLabel('Titre du projet').fill(title);
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill(title);
+  await page.getByText('Ajouter des précisions').click();
   await page.getByLabel('Description').fill(description);
-  await page.getByLabel('Type de projet').selectOption('renovation');
+  await page.getByLabel('Type de travaux').selectOption('renovation');
   await page.getByLabel('Surface (m²)').fill('180');
   if (options.lot) {
     // Lot saisi par le Client : c'est lui qui est créé, jamais un lot automatique en plus (#915).
@@ -44,27 +45,22 @@ export async function createDraftProject(
     await page.getByLabel('Travaux à faire du lot 1').fill(options.lot.scope);
     await page.getByLabel('Budget du lot 1 (TND)').fill('150000');
   } else await page.getByLabel('Métier recherché').selectOption({ label: 'Entreprise générale' });
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Choisir dans une liste' }).click();
   await page.getByLabel('Gouvernorat').selectOption({ index: 1 });
-  await expect(page.getByLabel('Délégation')).toBeEnabled();
   await page.getByLabel('Délégation').selectOption({ index: 1 });
-  await expect(page.getByLabel('Localité')).toBeEnabled();
   await page.getByLabel('Localité').selectOption({ index: 1 });
   if (options.address) await page.getByLabel('Quartier ou adresse précise').fill(options.address);
-  await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Budget indicatif (TND)').fill('150000');
   await page.getByRole('radio', { name: /À des dates précises/ }).check();
   await page.getByLabel('Début souhaité').fill(startDate);
   await page.getByLabel('Fin souhaitée').fill(endDate);
   if (options.validateEndBeforeStart) {
     await page.getByLabel('Fin souhaitée').fill(dateOffset(14));
-    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByRole('button', { name: 'Créer mon chantier' }).click();
     await expect(page.locator('p[role="alert"]')).toContainText('date de fin');
     await page.getByLabel('Fin souhaitée').fill(endDate);
   }
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByRole('heading', { name: 'Vérifiez les informations' })).toBeVisible();
-  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: 'Créer mon chantier' }).click();
   await expect(page).toHaveURL(/\/app\/projects\/(?!new(?:\/|$))[^/?#]+/);
   const projectId = page.url().split('/').pop()!;
   recordE2EValue(testInfo, 'projects', projectId);

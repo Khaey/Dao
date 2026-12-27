@@ -121,9 +121,9 @@ export default function ProjectReview() {
   if (loading) return <div aria-busy="true" className="mx-auto max-w-4xl space-y-6"><span className="sr-only">Chargement de la revue…</span><div className="rounded-2xl border border-black/[0.06] bg-white p-5 sm:p-7"><div className="h-3 w-24 animate-pulse rounded bg-ink/[0.07]" /><div className="mt-4 h-8 w-2/3 animate-pulse rounded bg-ink/[0.08]" /><div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-ink/[0.05]" /><div className="mt-7 grid grid-cols-4 gap-2">{[0, 1, 2, 3].map(item => <div key={item} className="h-1.5 animate-pulse rounded-full bg-ink/[0.08]" />)}</div></div>{[0, 1].map(item => <div key={item} className="h-40 animate-pulse rounded-2xl border border-black/[0.04] bg-white" />)}</div>;
   if (!project || !version) return <div className="mx-auto max-w-4xl"><ErrorPanel title="Revue indisponible" message={error || 'Projet introuvable.'} backHref="/app/projects" /></div>;
   const rejected = version.status === 'rejected';
-  const titleReady = Boolean(version.title && version.title !== 'Nouveau projet' && version.description && version.description !== 'Brouillon');
+  const titleReady = Boolean(version.title && version.title !== 'Nouveau projet');
   const checks: { label: string; done: boolean; detail: string; optional?: boolean }[] = [
-    { label: 'Titre et description', done: titleReady, detail: titleReady ? 'Renseignés' : 'À compléter' },
+    { label: 'Travaux à faire', done: titleReady, detail: titleReady ? 'Renseignés' : 'À compléter' },
     { label: 'Localisation', done: Boolean(location), detail: location || 'À compléter' },
     { label: 'Dates souhaitées', done: true, detail: desiredDatesLabel(version.desired_start_date, version.desired_end_date), optional: true },
     { label: 'Lots actifs', done: requests.length > 0, detail: requests.length > 0 ? `${requests.length} lot${requests.length > 1 ? 's' : ''}` : 'À compléter' },
@@ -134,8 +134,8 @@ export default function ProjectReview() {
   return <section className="mx-auto max-w-4xl space-y-4 pb-4" aria-labelledby="review-title">
     <ProjectHero slim back={{ href: '/app/projects/' + id, label: 'Fiche du chantier' }} photo={defaultProjectPhoto('construction')} title={version.title} titleId="review-title" as="h1" aside={<span className="inline-flex rounded-full bg-white"><StatusPill status={version.status} /></span>}>Vérifier et envoyer mon dossier</ProjectHero>
     <div className="rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
-      <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{version.description || 'Sans description'}</p>
-      <div className="mt-6 border-t border-black/[0.06] pt-5"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Parcours du dossier</p><div className="mt-3"><DossierSteps status={version.status} /></div></div>
+      {version.description && <p className="mb-6 max-w-3xl whitespace-pre-wrap border-b border-black/[0.06] pb-5 text-sm leading-relaxed text-ink/70">{version.description}</p>}
+      <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink/65">Parcours du dossier</p><div className="mt-3"><DossierSteps status={version.status} /></div></div>
     </div>
     {rejected && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><h2 className="font-semibold text-red-800">Des corrections sont demandées</h2><p className="mt-1.5 text-sm text-red-800">Consultez le commentaire de revue sur la page du projet, corrigez les lots concernés, puis envoyez-le de nouveau.</p></div></div>}
     {requests.length === 0 && version.status === 'draft' && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-start gap-3"><Layers size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" /><div className="min-w-0"><h2 className="font-semibold text-amber-900">Dites quels travaux vous voulez faire avant d’envoyer.</h2><p className="mt-1.5 text-sm text-amber-900/90">Ajoutez au moins un lot dans Travaux.</p><button type="button" className={cn(primaryAction, 'mt-4')} onClick={() => router.push('/app/projects/' + id + '?tab=lots')}>Décrire les travaux</button></div></div></div>}
@@ -157,10 +157,10 @@ export default function ProjectReview() {
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold tracking-tight text-ink">Lots inclus</h2><span className="rounded-full bg-ink/[0.06] px-2.5 py-1 text-xs font-semibold tabular-nums text-ink/80">{requests.length} lot{requests.length > 1 ? 's' : ''}</span></div>
       {requests.length === 0 ? <p className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink/70">Aucun lot n’est lié à cette version du projet.</p> : <ul className="mt-5 divide-y divide-black/[0.06] rounded-xl border border-black/[0.08]">{requests.map(request => <li key={request.id} className="p-4">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4"><div className="min-w-0"><p className="text-xs font-semibold text-teal">{request.trade_name}</p><h3 className="mt-1 break-words font-semibold text-ink">{request.title}</h3></div><span className="text-sm font-semibold tabular-nums text-ink">{formatTnd(request.budget_millimes)}</span></div>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{request.scope}</p>
+        {request.scope !== request.title && <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{request.scope}</p>}
         <p className="mt-2 text-xs text-ink/65">Version {request.version_no}</p>
       </li>)}</ul>}
-      <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-black/[0.06] pt-4 text-sm"><span className="text-ink/70">Total des lots</span><span className="text-base font-bold tabular-nums text-ink">{formatTnd(total)}</span></div>
+      {total > 0 && <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-black/[0.06] pt-4 text-sm"><span className="text-ink/70">Total des lots</span><span className="text-base font-bold tabular-nums text-ink">{formatTnd(total)}</span></div>}
     </Card>
     {!isClient && <p className="flex items-start gap-2 rounded-xl bg-sand px-4 py-3 text-sm text-ink/70"><Lock size={15} aria-hidden="true" className="mt-0.5 shrink-0" />Seul le client peut envoyer le dossier à D.A.O.</p>}
     {error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}

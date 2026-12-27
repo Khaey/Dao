@@ -53,9 +53,8 @@ test('client : inscription, lien reçu par e-mail, espace ouvert et premier chan
   await capture(page, 'client-accueil');
   await page.goto('/app/projects/new');
   await page.getByRole('button', { name: 'Je cherche des professionnels' }).click();
-  await page.getByLabel('Titre du projet').fill('Rénovation de recette');
-  await page.getByLabel('Type de projet').selectOption('renovation');
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Rénovation de recette');
+  await page.getByRole('button', { name: 'Choisir dans une liste' }).click();
   // Le référentiel territorial complet est servi, jusqu'à la localité.
   await expect(page.getByLabel('Gouvernorat').locator('option')).toHaveCount(25);
   await page.getByLabel('Gouvernorat').selectOption({ label: 'Sousse' });
@@ -65,10 +64,9 @@ test('client : inscription, lien reçu par e-mail, espace ouvert et premier chan
   const locality = await page.getByLabel('Localité').locator('option').nth(1).innerText();
   await page.getByLabel('Localité').selectOption({ index: 1 });
   await capture(page, 'client-localisation');
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByText('Ajouter des précisions').click();
   await page.getByLabel('Budget indicatif (TND)').fill('150000');
-  await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: 'Créer mon chantier' }).click();
   await expect(page).toHaveURL(/\/app\/projects\/(?!new)[^/?#]+/);
   await expect(page.getByRole('heading', { name: 'Rénovation de recette' }).first()).toBeVisible();
   await capture(page, 'client-chantier');
