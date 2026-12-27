@@ -158,3 +158,37 @@ test('Isolation, redémarrage et expiration',async({page,browser,baseURL})=>{
   await expect(c.getByTestId('dashboard-counters')).toBeVisible();
   await other.close();
 });
+
+for(const first of ['plinthes','carrelage'] as const){
+  test('Décisions Client · traiter en premier : '+first,async({page},info)=>{
+    const capture=monitor(page,info);
+    await page.goto('/demo',{waitUntil:'networkidle'});
+    for(const remaining of [2,1,0]){
+      const client=await enter(page,'Client');
+      const counters=client.getByTestId('dashboard-counters');
+      await expect(counters).toContainText(new RegExp(remaining+'\\s*décisions? en attente','i'));
+      await capture('decisions-'+first+'-'+remaining);
+      if(!remaining) break;
+      await client.locator('a[href^="/app/projects/"]').filter({hasText:'Villa Jasmin'}).first().click();
+      await expect(client.getByTestId('today-synthesis')).toBeVisible();
+      if(info.project.name==='mobile')await client.getByRole('button',{name:'Plus',exact:true}).click();
+      await client.getByRole('group',{name:'Ce chantier'}).getByRole('link',{name:'Décisions'}).click();
+      const scope=client.locator('a[href*="section=perimetre"]').first();
+      const choice=client.getByRole('link',{name:'Choisir →'}).first();
+      if(remaining===2){
+        await expect(choice).toBeVisible();
+        await expect(scope).toBeVisible();
+      }
+      if((remaining===2)===(first==='plinthes')){
+        await scope.click();
+        await client.getByTestId('scope-pending').getByRole('button',{name:'Accepter',exact:true}).click();
+        await expect(client.getByTestId('scope-message')).toContainText('Modification acceptée');
+      }else{
+        await choice.click();
+        await client.getByRole('button',{name:/Choisir Grès effet bois/}).click();
+        await expect(client.getByText('Choix enregistré.',{exact:true})).toBeVisible();
+      }
+      await page.getByRole('button',{name:'Changer de rôle'}).click();
+    }
+  });
+}
