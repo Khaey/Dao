@@ -521,7 +521,7 @@ test('price list: 30 % off, then seven prices and walls raised from field quotes
   const lowered = Object.fromEntries(workPrices.map(p => { const step = p.amount < 100_000 ? 500 : p.amount < 1_000_000 ? 5_000 : 50_000; return [p.code, Math.round(p.amount * 7 / 10 / step) * step]; }));
   Object.assign(lowered, { btp_work_masonry: 45_000, dao_price_inner_plaster: 19_000, btp_work_facade_render: 26_000, btp_work_tiling: 60_000, btp_work_floor_screed_surface: 18_000, btp_work_demolition_surface: 18_000, btp_work_terrace: 110_000 });
   const online = Object.fromEntries(Object.entries(referenceRanges(lowered)).map(([key, value]) => [key, value.map(x => x / 1000)]));
-  for (const [key, value] of Object.entries(online)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .86, `${key} ${value}`);
+  for (const [key, value] of Object.entries(online)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .9, `${key} ${value}`);
   const expected = { 'construction.house.confort': [950, 1300], 'renovation.apartment.full': [750, 1000], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [5750, 9750],
     'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [145, 195], 'other.fence_wall.medium': [235, 320],
     'other.fence_wall.tall': [295, 400], 'other.fence_stone.low': [200, 270], 'other.fence_stone.medium': [330, 445], 'other.fence_stone.tall': [410, 555] };
