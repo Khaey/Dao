@@ -337,7 +337,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Ouverture limitée** `acces.sh vitrine` : accueil, simulateur (prix sans coordonnées), démonstration et pages légales en lecture seule ; Caddy refuse comptes, envois et application. Activation réservée à Ahmed. | Outil prêt, non activé | #861 |
 | **Mise en ligne de dao.tn automatique** (Ahmed, 24/12/2026 : « auto comme en dev ») : chaque version de `main` verte et déployée sur DEV part vers dao.tn, sans formulaire ni approbation. Restent la sauvegarde avant migration, le retour automatique en cas d'échec et la pause par `DAO_PROD_ENABLED`. L'ouverture au public reste une décision d'Ahmed. | Livré | #861 |
 | **dao.tn : même serveur, base neuve, 0 €** (Ahmed, 22/12/2026). Projet Supabase gratuit DAO-PROD créé ; mise en service en une commande (`ops/prod/mise-en-service.sh`) ; aucune offre payante sans nouvelle décision. | En cours | #861 |
-X
+| **Visites** (Ahmed, 28/12/2026) : écran Admin « Visites » (`/app/dao/visits`) : inscrits avec date d'inscription et dernière visite, visiteurs et pages vues par jour. Visiteur sans compte compté, jamais identifié : ni cookie, ni adresse IP, ni empreinte enregistrés ; totaux gardés 400 jours, une écriture par minute au plus. | PR en attente de validation | #1004 |
 
 ## 14. Avis clients vérifiés (#213) et professionnels vérifiés (#395)
 
