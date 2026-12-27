@@ -258,9 +258,9 @@ const EXTENSION_FINISHES: Mix = { ...BUILDING_FINISHES.housing, [MISC]: .4 }; //
 const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
 const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
 const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [MISC]: 1.9 }; // fouille profonde, soutènement, réseaux
-/** Mur de clôture : maçonnerie légère, moitié du coût d'un mur de bâtiment (retour terrain du 27/12/2026, à confirmer par devis). */
-const FENCE_WALL = .5;
-const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .4], medium: [2, .57], tall: [2.5, .72] };
+/** Mur de clôture : maçonnerie légère, moins chère qu'un mur de bâtiment (retour terrain du 27/12/2026, à confirmer par devis). */
+const FENCE_WALL = .714;
+const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .57], medium: [2, .814], tall: [2.5, 1.03] };
 
 const TIER_CODES = ['standard', 'confort', 'premium'] as const;
 /** Fourchettes TTC en millimes, par « type.périmètre.variante » : seule origine des repères D.A.O. du simulateur. */

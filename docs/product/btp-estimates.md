@@ -149,10 +149,13 @@ restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : 
 raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
 circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
+- **Baisse générale de 30 %** (27/12/2026, choix d'Ahmed : « les prix sont très chers ») : migration `20270101030000`, une révision
+  de plus par prix, l'ancienne reste dans l'historique. Tarifs vérifiés, devis, offres et estimations enregistrées ne changent pas.
+  Seul repère tunisien trouvé pour une maison : 700 à 1 000 TND/m² sur un forum sans date (expat.com). À confirmer par l'architecte.
 - **Clôtures** (27/12/2026) : Ahmed juge les murs deux fois trop chers ; mur enduit et mur décoré sont ramenés à la moitié
   (`FENCE_WALL`). Mur de 2 m : 125 à 170 TND/m, décoré : 185 à 255 TND/m, TTC, hors portail et fondations neuves. Aucune source
-  publique tunisienne trouvée pour un mur : à confirmer par devis. Le grillage de 2 m (60 à 80 TND/m) ne change pas : il recoupe
-  les 60 à 90 TND/m posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026).
+  publique tunisienne trouvée pour un mur : à confirmer par devis. Le grillage de 2 m (60 à 80 TND/m) recoupe les 60 à 90 TND/m
+  posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026). La baisse de 30 % ne s'y ajoute pas : quantités ajustées.
 - **Durées** (27/12/2026, à la demande d'Ahmed) : hypothèses D.A.O. sans source de marché, à ajuster par l'architecte. Une part fixe plus
   une part qui suit la racine carrée de la taille (`paced`, `dao-estimates.ts`). La durée du barème (Admin › Simulateur) vaut pour la
   taille de référence : maison 150 m², bâtiment 3 000 m², extension 60 m², piscine 32 m², hangar 800 m², clôture 100 m. Les durées de

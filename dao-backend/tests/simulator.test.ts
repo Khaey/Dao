@@ -474,15 +474,15 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
 });
 
 // Repères en ligne avant la liste de prix unique (26/12/2026), en dinars : prix de départ inchangés, montants inchangés.
-// Murs de clôture divisés par deux le 27/12/2026 (Ahmed : « x2 de la réalité »).
+// Clôtures : quantités revues le 27/12/2026 avec la baisse de 30 %, voir le test suivant pour les montants en ligne.
 const BEFORE: Record<string, [number, number]> = {
   'building.basement.full': [1100, 1475], 'building.basement.park': [875, 1200], 'building.commercial.confort': [1000, 1350], 'building.commercial.premium': [1325, 1775], 'building.commercial.standard':
   [825, 1125], 'building.housing.confort': [1200, 1625], 'building.housing.premium': [1600, 2175], 'building.housing.standard': [975, 1325], 'building.mixed.confort': [1200, 1625],
   'building.mixed.premium': [1600, 2175], 'building.mixed.standard': [975, 1325], 'building.office.confort': [1375, 1850], 'building.office.premium': [1875, 2525], 'building.office.standard': [1100,
   1500], 'construction.house.confort': [1300, 1750], 'construction.house.premium': [1875, 2525], 'construction.house.standard': [1075, 1450], 'other.extension.confort': [1300, 1750],
-  'other.extension.premium': [1725, 2325], 'other.extension.standard': [1075, 1450], 'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100],
-  'other.fence_stone.low': [115, 155], 'other.fence_stone.medium': [185, 255], 'other.fence_stone.tall': [230, 315], 'other.fence_wall.low': [80, 105], 'other.fence_wall.medium': [125, 170],
-  'other.fence_wall.tall': [155, 210], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
+  'other.extension.premium': [1725, 2325], 'other.extension.standard': [1075, 1450], 'other.fence_mesh.low': [60, 80], 'other.fence_mesh.medium': [80, 110], 'other.fence_mesh.tall': [105, 140],
+  'other.fence_stone.low': [165, 220], 'other.fence_stone.medium': [265, 360], 'other.fence_stone.tall': [330, 450], 'other.fence_wall.low': [110, 150], 'other.fence_wall.medium': [180, 245],
+  'other.fence_wall.tall': [225, 300], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
   'renovation.apartment.full': [975, 1300], 'renovation.apartment.refresh': [340, 460], 'renovation.bathroom.all': [7250, 12000], 'renovation.facade.all': [45, 65], 'renovation.house.full': [1175,
   1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [8000, 13250],
 };
@@ -514,6 +514,17 @@ test('price list: starting prices give exactly the amounts already online; one c
   // Un prix minuscule ne fait jamais disparaître le prix d'un parcours.
   const tiny = referenceRanges(Object.fromEntries(workPrices.map(p => [p.code, 1])));
   assert.ok(Object.values(tiny).every(([min, max]) => min > 0 && max >= min));
+});
+
+// Montants en ligne depuis la baisse générale de 30 % (Ahmed, 27/12/2026) ; mêmes arrondis que la migration 20270101030000.
+test('price list: 30 % off everywhere, fences keep the amounts approved the same day', () => {
+  const lowered = Object.fromEntries(workPrices.map(p => { const step = p.amount < 100_000 ? 500 : p.amount < 1_000_000 ? 5_000 : 50_000; return [p.code, Math.round(p.amount * 7 / 10 / step) * step]; }));
+  const online = Object.fromEntries(Object.entries(referenceRanges(lowered)).map(([key, value]) => [key, value.map(x => x / 1000)]));
+  for (const [key, value] of Object.entries(online)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .76, `${key} ${value}`);
+  const expected = { 'construction.house.confort': [900, 1225], 'renovation.apartment.full': [675, 925], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [5500, 9250],
+    'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [80, 105], 'other.fence_wall.medium': [125, 170],
+    'other.fence_wall.tall': [155, 210], 'other.fence_stone.low': [115, 155], 'other.fence_stone.medium': [185, 255], 'other.fence_stone.tall': [230, 315] };
+  for (const [key, value] of Object.entries(expected)) assert.deepEqual(online[key], value, key);
 });
 
 // #836 : chaque travail que le visiteur peut cocher finit par un prix, sans compter deux fois ce qui est déjà compris.
