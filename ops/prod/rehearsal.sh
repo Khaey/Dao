@@ -180,6 +180,15 @@ if prod grep -aq 'client@dao.test' "$BACKUP/database.dump.gpg"; then false; fi
 grep -q backupAt "$STATE/public/status.json"
 pass "$step"
 
+step='essai de restauration de la sauvegarde sur une copie locale'
+if [ "$MODE" = system ]; then
+  sudo -u dao-prod -H bash "$SCRIPTS/essai-restauration.sh" | tee "$WORK/essai.txt"
+  grep -Eq '^ESSAI_RESTAURATION_PASS .* files=1 .*' "$WORK/essai.txt"
+  # Rien ne reste : ni copie, ni moteur.
+  [ -z "$(sudo find /tmp -maxdepth 1 -name 'dao-essai.*')" ]
+  pass "$step"
+fi
+
 step='migration suivante exigeant une sauvegarde récente'
 cp -r "$DEPOT/dao-backend" "$DEPOT/next"
 echo 'create table dao_private.rehearsal_marker(id int);' > "$DEPOT/next/supabase/migrations/29990101000000_rehearsal.sql"; chmod -R a+rX "$DEPOT"
@@ -269,6 +278,7 @@ if [ "$MODE" = system ]; then
   reads() { sudo sh -c 'export GNUPGHOME=$(mktemp -d); gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-file "$1" "$2/database.dump.gpg" >/dev/null 2>&1' sh "$1" "$2"; }
   reads $ETC/backup.passphrase "$latest"; reads "$(sudo find $ETC -name 'backup.passphrase.2*' | sort | tail -1)" "$former"
   if reads $ETC/backup.passphrase "$former"; then false; fi
+  refused 'ESSAI_KO étape : restauration' sudo -u dao-prod -H bash "$SCRIPTS/essai-restauration.sh" "$former"
   if sudo grep -q ancienne /home/dao-prod/.ssh/authorized_keys; then false; fi
   pass "$step"
 fi
