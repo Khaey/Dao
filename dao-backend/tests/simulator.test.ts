@@ -473,14 +473,15 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
 });
 
 // Repères en ligne avant la liste de prix unique (26/12/2026), en dinars : prix de départ inchangés, montants inchangés.
+// Murs de clôture divisés par deux le 27/12/2026 (Ahmed : « x2 de la réalité »).
 const BEFORE: Record<string, [number, number]> = {
   'building.basement.full': [1100, 1475], 'building.basement.park': [875, 1200], 'building.commercial.confort': [1000, 1350], 'building.commercial.premium': [1325, 1775], 'building.commercial.standard':
   [825, 1125], 'building.housing.confort': [1200, 1625], 'building.housing.premium': [1600, 2175], 'building.housing.standard': [975, 1325], 'building.mixed.confort': [1200, 1625],
   'building.mixed.premium': [1600, 2175], 'building.mixed.standard': [975, 1325], 'building.office.confort': [1375, 1850], 'building.office.premium': [1875, 2525], 'building.office.standard': [1100,
   1500], 'construction.house.confort': [1300, 1750], 'construction.house.premium': [1875, 2525], 'construction.house.standard': [1075, 1450], 'other.extension.confort': [1300, 1750],
   'other.extension.premium': [1725, 2325], 'other.extension.standard': [1075, 1450], 'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100],
-  'other.fence_stone.low': [230, 310], 'other.fence_stone.medium': [375, 505], 'other.fence_stone.tall': [465, 630], 'other.fence_wall.low': [155, 210], 'other.fence_wall.medium': [255, 340],
-  'other.fence_wall.tall': [315, 425], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
+  'other.fence_stone.low': [115, 155], 'other.fence_stone.medium': [185, 255], 'other.fence_stone.tall': [230, 315], 'other.fence_wall.low': [80, 105], 'other.fence_wall.medium': [125, 170],
+  'other.fence_wall.tall': [155, 210], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
   'renovation.apartment.full': [975, 1300], 'renovation.apartment.refresh': [340, 460], 'renovation.bathroom.all': [7250, 12000], 'renovation.facade.all': [45, 65], 'renovation.house.full': [1175,
   1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [8000, 13250],
 };
