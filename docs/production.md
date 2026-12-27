@@ -108,6 +108,7 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 - La base est chez Supabase et les sauvegardes sur le VPS : deux lieux distincts. Copier une sauvegarde par semaine hors du VPS.
 - Exclus : sessions et coffre des intégrations (secrets à ressaisir dans l'Admin).
 - **Restaurer** : créer un projet, appliquer les migrations au même niveau, pointer `target.json` et `dao-prod.env` dessus, `restore.sh <sauvegarde>`. `--replace-existing-data` **efface** la cible : accord d'Ahmed obligatoire. Les mots de passe sont conservés, les sessions non.
+- **Essai de restauration** : `sudo -u dao-prod bash /opt/dao-prod/current/ops/prod/essai-restauration.sh` recharge la dernière sauvegarde dans une base jetable du serveur, avec le vrai `restore.sh`, puis compare chaque table à la PROD, qui n'est que lue. N'affiche que des compteurs et efface tout. À refaire chaque mois et avant une opération risquée. Ne couvre pas la création d'un nouveau projet Supabase, jouée par la répétition.
 - « DAO supervision dao.tn » contrôle toutes les 30 minutes pages, base, HTTPS, redirection et âge de sauvegarde (< 36 h). Deux échecs ouvrent une issue assignée à Ahmed, fermée au retour à la normale.
 
 - Caddy se relance seul après un démarrage manqué (`caddy-dropin.conf`, installé par `bootstrap-prod.sh` et `acces.sh page`).
