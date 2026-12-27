@@ -1,12 +1,12 @@
 /**
- * Estimations indicatives D.A.O. du simulateur (#836) : QUANTITÉS seulement, aucun prix ici.
+ * Estimations indicatives D.A.O. du simulateur (#836) : QUANTITÉS et durées seulement, aucun prix ici.
  *
  * Les prix viennent de la liste unique du référentiel (`workPrices` de la façade publique, modifiable dans
  * Admin › Référentiel › Ouvrages), la même que celle de l'estimation d'un chantier. Prix HT x quantités, petits travaux
  * +10 à 20 %, TVA de 19 %, fourchette. Hypothèses D.A.O. à ajuster par un professionnel : ni devis, ni relevé de marché.
  * Elles ne s'appliquent qu'aux estimations D.A.O. ; un prix sourcé et vérifié n'est jamais modifié.
  */
-import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
+import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type OtherKind, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
 
 /** Codes de la liste de prix. `MISC` = 100 dinars de petits travaux et fournitures divers. */
 const EARTH = 'btp_work_earthworks', FOUNDATION = 'btp_work_foundations', STRUCTURE = 'btp_work_structure', WALL = 'btp_work_masonry';
@@ -258,9 +258,9 @@ const EXTENSION_FINISHES: Mix = { ...BUILDING_FINISHES.housing, [MISC]: .4 }; //
 const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
 const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
 const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [MISC]: 1.9 }; // fouille profonde, soutènement, réseaux
-/** Mur de clôture : maçonnerie légère, moitié du coût d'un mur de bâtiment (retour terrain du 27/12/2026, à confirmer par devis). */
-const FENCE_WALL = .5;
-const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .4], medium: [2, .57], tall: [2.5, .72] };
+/** Mur de clôture : maçonnerie légère, moins chère qu'un mur de bâtiment (retour terrain du 27/12/2026, à confirmer par devis). */
+const FENCE_WALL = .714;
+const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .57], medium: [2, .814], tall: [2.5, 1.03] };
 
 const TIER_CODES = ['standard', 'confort', 'premium'] as const;
 /** Fourchettes TTC en millimes, par « type.périmètre.variante » : seule origine des repères D.A.O. du simulateur. */
@@ -323,3 +323,37 @@ export function buildingFactor(use: BuildingUse | null | undefined, levels: numb
 }
 /** Arrondi d'un prix unitaire à 5 dinars. */
 export const unitPrice = (millimes: number, factor: number) => factor === 1 ? millimes : Math.round(millimes * factor / 5000) * 5000;
+
+/**
+ * Durées indicatives (#836), en jours de calendrier : une part fixe (préparation, séchages, finitions) et une part qui suit
+ * la taille, moins vite qu'elle parce que les équipes grossissent avec le chantier. Hypothèses D.A.O. à ajuster par un
+ * professionnel. Une durée du barème (Admin › Simulateur) vaut pour la taille de référence ci-dessous.
+ */
+type Pace = [reference: number, unit: 'm²' | 'm', fixed: number];
+const PACES: Record<'house' | 'building' | OtherKind | Room, Pace> = {
+  house: [150, 'm²', .4], building: [3000, 'm²', .4], extension: [60, 'm²', .4], pool: [POOL_AREA, 'm²', .4], hangar: [800, 'm²', .4], fence: [100, 'm', .2],
+  whole: [100, 'm²', .3], kitchen: [10, 'm²', .5], bathroom: [5, 'm²', .5], living: [25, 'm²', .3], bedrooms: [30, 'm²', .3], facade: [150, 'm²', .3],
+};
+export function paced(kind: keyof typeof PACES, min: number, max: number, size: number | null | undefined) {
+  const [reference, unit, fixed] = PACES[kind];
+  const factor = size ? fixed + (1 - fixed) * Math.sqrt(size / reference) : 1;
+  return { min: Math.max(1, Math.round(min * factor)), max: Math.max(1, Math.round(max * factor)), assumed: size ? '' : `${reference} ${unit}` };
+}
+/** Rénovation : jours pour la taille de référence de la pièce. */
+const RENOVATION_DAYS: Record<Room, Record<Condition, [min: number, max: number]>> = {
+  kitchen: { refresh: [7, 14], full: [21, 42] },
+  bathroom: { refresh: [5, 10], full: [14, 28] },
+  living: { refresh: [5, 12], full: [21, 35] },
+  bedrooms: { refresh: [6, 14], full: [21, 42] },
+  facade: { refresh: [10, 21], full: [28, 56] },
+  whole: { refresh: [21, 42], full: [90, 180] },
+};
+const HOUSE_DAYS = 1.25; // façade, toiture et reprises en plus d'un appartement
+/** Sans état précisé, la fourchette va du rafraîchissement à la rénovation complète. */
+export function renovationDays(room: Room, condition: Condition | null | undefined, dwelling: Dwelling | null | undefined, size: number | undefined) {
+  const days = RENOVATION_DAYS[room], factor = room === 'whole' && dwelling === 'house' ? HOUSE_DAYS : 1;
+  return paced(room, days[condition ?? 'refresh'][0] * factor, days[condition ?? 'full'][1] * factor, size);
+}
+/** Faux quand tous les travaux de la pièce ont été décochés. */
+export const roomKept = (room: Room, condition: Condition | null | undefined, removed: string[] | undefined) =>
+  !condition || Object.keys(ROOMS[room][condition]).some(code => code !== 'rest' && !removed?.includes(code));

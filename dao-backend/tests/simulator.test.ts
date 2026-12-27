@@ -80,7 +80,8 @@ test('simulator: construction costs come only from verified rates, per poste and
   assert.equal(report.schedule.status, 'available');
   assert.deepEqual(report.schedule.phases.map(p => p.label), ['Études', 'Gros œuvre', 'Extérieurs']);
   assert.equal(report.schedule.phases[2].startMinDays, report.schedule.phases[1].startMinDays);
-  assert.equal(report.schedule.totalMaxDays, 240);
+  // 60 + 180 jours pour 150 m², adaptés aux 200 m² déclarés
+  assert.equal(report.schedule.totalMaxDays, 263);
   assert.ok(report.complexity.level >= 4);
   assert.ok(report.checks.some(c => c.title === 'Autorisation de bâtir'));
 });
@@ -473,15 +474,15 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
 });
 
 // Repères en ligne avant la liste de prix unique (26/12/2026), en dinars : prix de départ inchangés, montants inchangés.
-// Murs de clôture divisés par deux le 27/12/2026 (Ahmed : « x2 de la réalité »).
+// Clôtures : quantités revues le 27/12/2026 avec la baisse de 30 %, voir le test suivant pour les montants en ligne.
 const BEFORE: Record<string, [number, number]> = {
   'building.basement.full': [1100, 1475], 'building.basement.park': [875, 1200], 'building.commercial.confort': [1000, 1350], 'building.commercial.premium': [1325, 1775], 'building.commercial.standard':
   [825, 1125], 'building.housing.confort': [1200, 1625], 'building.housing.premium': [1600, 2175], 'building.housing.standard': [975, 1325], 'building.mixed.confort': [1200, 1625],
   'building.mixed.premium': [1600, 2175], 'building.mixed.standard': [975, 1325], 'building.office.confort': [1375, 1850], 'building.office.premium': [1875, 2525], 'building.office.standard': [1100,
   1500], 'construction.house.confort': [1300, 1750], 'construction.house.premium': [1875, 2525], 'construction.house.standard': [1075, 1450], 'other.extension.confort': [1300, 1750],
-  'other.extension.premium': [1725, 2325], 'other.extension.standard': [1075, 1450], 'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100],
-  'other.fence_stone.low': [115, 155], 'other.fence_stone.medium': [185, 255], 'other.fence_stone.tall': [230, 315], 'other.fence_wall.low': [80, 105], 'other.fence_wall.medium': [125, 170],
-  'other.fence_wall.tall': [155, 210], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
+  'other.extension.premium': [1725, 2325], 'other.extension.standard': [1075, 1450], 'other.fence_mesh.low': [60, 80], 'other.fence_mesh.medium': [80, 110], 'other.fence_mesh.tall': [105, 140],
+  'other.fence_stone.low': [165, 220], 'other.fence_stone.medium': [265, 360], 'other.fence_stone.tall': [330, 450], 'other.fence_wall.low': [110, 150], 'other.fence_wall.medium': [180, 245],
+  'other.fence_wall.tall': [225, 300], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
   'renovation.apartment.full': [975, 1300], 'renovation.apartment.refresh': [340, 460], 'renovation.bathroom.all': [7250, 12000], 'renovation.facade.all': [45, 65], 'renovation.house.full': [1175,
   1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [8000, 13250],
 };
@@ -513,6 +514,17 @@ test('price list: starting prices give exactly the amounts already online; one c
   // Un prix minuscule ne fait jamais disparaître le prix d'un parcours.
   const tiny = referenceRanges(Object.fromEntries(workPrices.map(p => [p.code, 1])));
   assert.ok(Object.values(tiny).every(([min, max]) => min > 0 && max >= min));
+});
+
+// Montants en ligne depuis la baisse générale de 30 % (Ahmed, 27/12/2026) ; mêmes arrondis que la migration 20270101030000.
+test('price list: 30 % off everywhere, fences keep the amounts approved the same day', () => {
+  const lowered = Object.fromEntries(workPrices.map(p => { const step = p.amount < 100_000 ? 500 : p.amount < 1_000_000 ? 5_000 : 50_000; return [p.code, Math.round(p.amount * 7 / 10 / step) * step]; }));
+  const online = Object.fromEntries(Object.entries(referenceRanges(lowered)).map(([key, value]) => [key, value.map(x => x / 1000)]));
+  for (const [key, value] of Object.entries(online)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .76, `${key} ${value}`);
+  const expected = { 'construction.house.confort': [900, 1225], 'renovation.apartment.full': [675, 925], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [5500, 9250],
+    'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [80, 105], 'other.fence_wall.medium': [125, 170],
+    'other.fence_wall.tall': [155, 210], 'other.fence_stone.low': [115, 155], 'other.fence_stone.medium': [185, 255], 'other.fence_stone.tall': [230, 315] };
+  for (const [key, value] of Object.entries(expected)) assert.deepEqual(online[key], value, key);
 });
 
 // #836 : chaque travail que le visiteur peut cocher finit par un prix, sans compter deux fois ce qui est déjà compris.
@@ -621,4 +633,39 @@ test('audit #06: the 24 governorates of the simulator reach the database names',
   }
   assert.equal(reached.size, 24);
   for (const name of database) assert.equal(governorateKey(detectGovernorate(`Villa à ${name}`)!.name), governorateKey(name));
+});
+
+test('audit #08 to #10: every project gets a duration that grows with its size', () => {
+  const days = { building: [540, 900], extension: [90, 210], pool: [60, 150], hangar: [90, 240], fence: [15, 60] } as const;
+  const guide = { code: 'g', projectKind: 'renovation', scope: 'apartment', variant: 'full', basis: 'm2', label: 'Tout refaire', min: 1, max: 2,
+    source: { code: 'estimation-dao', title: 'Estimation D.A.O.', publisher: 'D.A.O.', kind: 'dao_rule', uri: null, publishedOn: null, accessedOn: '2026-12-26' } } as const;
+  const served: SimCatalog = { ...catalog, guides: [guide], rates: [...rates, ...Object.entries(days).map(([scope, [min, max]]) => R({ measure: 'duration', basis: 'project',
+    projectKind: scope === 'building' ? 'building' : 'other', scope: scope === 'building' ? 'housing' : scope, min, max, label: scope }))] };
+  const schedule = (answers: object) => simulate(served, validateAnswers(answers)).schedule;
+  const grows = (list: object[]) => list.map(schedule).reduce((previous, next) => {
+    assert.ok(next.totalMinDays > previous.totalMinDays && next.totalMaxDays > previous.totalMaxDays); return next; });
+  grows([30, 800, 5000].map(hangar => ({ kind: 'other', other: 'hangar', sizes: { hangar } })));
+  grows([10, 100, 2000].map(fence => ({ kind: 'other', other: 'fence', sizes: { fence } })));
+  grows([8, 32, 100].map(pool => ({ kind: 'other', other: 'pool', sizes: { pool } })));
+  grows([1, 2].map(extLevels => ({ kind: 'other', other: 'extension', extLevels, sizes: { extension: 40 } })));
+  grows([100, 3000, 20000].map(total => ({ kind: 'building', use: 'housing', sizes: { total } })));
+  grows([60, 150, 600].map(surface => ({ kind: 'construction', model: 'r1', sizes: { surface } })));
+  // La taille de référence rend la durée du barème telle quelle.
+  assert.deepEqual([schedule({ kind: 'other', other: 'hangar', sizes: { hangar: 800 } })].map(s => [s.totalMinDays, s.totalMaxDays]), [[90, 240]]);
+
+  for (const dwelling of ['house', 'apartment', null]) for (const room of ['whole', 'kitchen', 'bathroom', 'living', 'bedrooms', 'facade']) {
+    for (const condition of ['refresh', 'full', null]) {
+      const at = (size?: number) => ({ kind: 'renovation', dwelling, condition, rooms: [room], sizes: size ? { [room]: size } : {} });
+      assert.equal(schedule(at()).status, 'partial'); assert.match(schedule(at()).notes[0], /^Taille non précisée/);
+      assert.ok(schedule(at()).totalMinDays > 0);
+      grows([at(15), at(40)]);
+    }
+    const total = (condition: string) => schedule({ kind: 'renovation', dwelling, condition, rooms: [room], sizes: { [room]: 30 } }).totalMaxDays;
+    assert.ok(total('full') > total('refresh'));
+  }
+  const report = simulate(served, validateAnswers({ kind: 'renovation', dwelling: 'house', condition: 'full', rooms: ['whole', 'kitchen'], sizes: { whole: 100 } }));
+  assert.deepEqual(report.schedule.phases.map(p => p.label), ['Tout le logement — tout refaire']); // la cuisine est déjà comprise
+  assert.ok(report.sources.some(s => s.code === 'estimation-dao'));
+  const level = (hangar: number) => simulate(served, validateAnswers({ kind: 'other', other: 'hangar', sizes: { hangar } })).complexity.level;
+  assert.deepEqual([100, 800, 5000].map(level), [1, 2, 3]);
 });

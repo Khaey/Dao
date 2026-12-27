@@ -154,6 +154,18 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     eq(catalog.filter(e => works.some(w => w.code === e.work_code && w.unit_code !== e.unit_code)).length, 0);
     eq(catalog.length, 28); eq(catalog.filter(e => e.work_code.startsWith('btp_work_')).length, 24);
     const painting836 = catalog.find(e => e.work_code === 'btp_work_painting');
+    // Baisse générale de 30 % (27/12/2026) : une révision de plus par prix, l'ancienne gardée, rien de baissé deux fois.
+    const { readFile } = await import('node:fs/promises');
+    const lowering = await readFile(new URL('../supabase/migrations/20270101030000_btp_dao_prices_minus_30_v1.sql', import.meta.url), 'utf8');
+    const history = async () => (await db.query(`select r.code,string_agg(v.value_min||'/'||v.value_avg||'/'||v.value_max,' > ' order by v.revision) h from public.btp_sim_rates r
+      join public.btp_sim_rate_revisions v on v.rate_id=r.id where r.measure='work_price' group by r.code`)).rows;
+    const lowered = await history(); const of = code => lowered.find(x => x.code === code).h;
+    eq(of('btp_work_painting'), '11000/14000/19000 > 7500/10000/13500');
+    eq(of('btp_work_structure'), '860000/1075000/1300000 > 600000/750000/900000');
+    eq(of('btp_work_pool'), '36500000/48000000/57500000 > 25550000/33600000/40250000');
+    eq(lowered.length, 28); eq(lowered.every(x => x.h.split(' > ').length === 2), true);
+    eq((await one("select count(*)::int from public.btp_sim_rate_events where event_type='revised' and note='Baisse générale de 30 % (27/12/2026)'")), 28);
+    await db.exec(lowering); eq(JSON.stringify(await history()), JSON.stringify(lowered));
     await as('clientA', () => rejects(() => db.query('select * from dao_private.btp_dao_price_list_v1()'), '42501'));
     await as('clientA', async () => {
       const lines = [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }, { workId: masonry.id, quantity: { value: '2' }, source: { kind: 'declared', reference: 'Plan' } }];
@@ -206,24 +218,24 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
   await test('btp price list: one Admin change moves both the estimate and the simulator, with author and history', async () => {
     const list = (action, input = {}) => one('select public.btp_dao_price_admin_v1($1,$2::jsonb)', [action, JSON.stringify(input)]);
     const served = async () => (await one('select public.btp_sim_catalog_v1()')).workPrices.find(p => p.code === 'btp_work_painting').amount;
-    const change = { code: 'btp_work_painting', expectedRevision: 1, amount: 21000, min: 17000, max: 28000, reason: 'Prix relevé par l’architecte' };
+    const change = { code: 'btp_work_painting', expectedRevision: 2, amount: 21000, min: 17000, max: 28000, reason: 'Prix relevé par l’architecte' };
     for (const who of ['clientA', 'proA', 'reviewer551']) { await as(who, () => rejects(() => list('price_list'), '42501')); await as(who, () => rejects(() => list('price_set', change), '42501')); }
     await db.exec('begin');
     try {
       const line = { projectId: P, includeDaoEstimates: true, lines: [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }] };
-      eq(await served(), 14000);
-      await as('clientA', async () => eq((await estimate('preview', line)).result.totals.htMinMinor, 110000));
+      eq(await served(), 10000);
+      await as('clientA', async () => eq((await estimate('preview', line)).result.totals.htMinMinor, 75000));
       const row = (await as('admin', () => list('price_set', change))).prices.find(p => p.code === 'btp_work_painting');
-      eq(row.revision, 2); eq(row.amount, 21000); eq(row.conditions, 'Support sain, deux couches');
-      eq(row.history.map(h => h.amount).join(), '21000,14000'); eq(row.history[0].reason, change.reason); eq(typeof row.history[0].actor, 'string'); eq(row.history[1].actor, null);
+      eq(row.revision, 3); eq(row.amount, 21000); eq(row.conditions, 'Support sain, deux couches');
+      eq(row.history.map(h => h.amount).join(), '21000,10000,14000'); eq(row.history[0].reason, change.reason); eq(typeof row.history[0].actor, 'string'); eq(row.history[1].actor, null);
       eq(await served(), 21000);
       await as('clientA', async () => {
         const r = (await estimate('preview', line)).result;
-        eq(r.totals.htMinMinor, 170000); eq(r.totals.htMaxMinor, 280000); eq(r.lines[0].candidates[0].revision, 2); eq(verifyEstimateResult(r).ok, true);
+        eq(r.totals.htMinMinor, 170000); eq(r.totals.htMaxMinor, 280000); eq(r.lines[0].candidates[0].revision, 3); eq(verifyEstimateResult(r).ok, true);
       });
     } finally { await db.exec('rollback'); }
     const bad = [[{ expectedRevision: 9 }, '40001'], [{ code: 'btp_work_inconnu' }, 'P0002'], [{ min: 0 }, '22023'], [{ amount: 14000.5 }, '22023'], [{ amount: 90000 }, '22023'], [{ min: null }, '22023'],
-      [{ extra: 1 }, '22023'], [{ amount: 14000, min: 11000, max: 19000 }, '22023'], [{ expectedRevision: null }, '40001']];
+      [{ extra: 1 }, '22023'], [{ amount: 10000, min: 7500, max: 13500 }, '22023'], [{ expectedRevision: null }, '40001']];
     for (const [patch, code] of bad) await as('admin', () => rejects(() => list('price_set', { ...change, ...patch }), code));
     await as('admin', () => rejects(() => list('drop'), '22023'));
     // L'écran du barème ne peut ni voir, ni contourner la liste.
@@ -260,7 +272,7 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
       const done = await as('admin', () => send(preview.payload));
       eq(done.added, 2); eq(done.renamed, 1); eq(done.prices, 2); eq(done.draft.created, true);
       const after = await as('admin', state);
-      const price = after.prices.find(p => p.code === 'btp_work_painting'); eq(price.amount, 21000); eq(price.revision, 2); eq(price.history[0].reason, 'Import Excel : essai.xlsx');
+      const price = after.prices.find(p => p.code === 'btp_work_painting'); eq(price.amount, 21000); eq(price.revision, 3); eq(price.history[0].reason, 'Import Excel : essai.xlsx');
       const floor = after.prices.find(p => p.code === 'btp_work_parquet_stratifie'); eq([floor.amount, floor.min, floor.max, floor.unitCode, floor.revision].join(), '65000,50000,80000,m2,1');
       eq(after.catalog.version.status, 'published'); eq(after.catalog.works.some(w => w.label === 'Moquette'), false);
       const draft = await as('admin', () => one('select public.btp_admin_catalog($1)', [done.draft.id]));
@@ -278,7 +290,7 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     const bad = { prices: [preview.payload.prices[0], { ...preview.payload.prices[0], code: 'btp_work_tiling', expectedRevision: 9 }], works: [] };
     await as('admin', () => rejects(() => send(bad), '40001'));
     for (const payload of [{ prices: [], works: [] }, { prices: [] }, { prices: [{ ...preview.payload.prices[0], min: 0 }], works: [] }, { prices: [], works: [], extra: 1 }]) await as('admin', () => rejects(() => send(payload), '22023'));
-    eq((await as('admin', state)).prices.find(p => p.code === 'btp_work_painting').revision, 1);
+    eq((await as('admin', state)).prices.find(p => p.code === 'btp_work_painting').revision, 2);
   });
 
   let est;
