@@ -258,6 +258,8 @@ const EXTENSION_FINISHES: Mix = { ...BUILDING_FINISHES.housing, [MISC]: .4 }; //
 const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
 const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
 const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [MISC]: 1.9 }; // fouille profonde, soutènement, réseaux
+/** Mur de clôture : maçonnerie légère, moitié du coût d'un mur de bâtiment (retour terrain du 27/12/2026, à confirmer par devis). */
+const FENCE_WALL = .5;
 const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .4], medium: [2, .57], tall: [2.5, .72] };
 
 const TIER_CODES = ['standard', 'confort', 'premium'] as const;
@@ -283,8 +285,8 @@ export function referenceRanges(prices: Prices): Record<string, [min: number, ma
   for (const [height, [metres, mesh]] of Object.entries(FENCES)) {
     const wall: Mix = { [WALL]: metres, [PLASTER]: 2.2 * metres, [MISC]: .25 * metres + .12 };
     out[`other.fence_mesh.${height}`] = range(value({ [MISC]: mesh }), 5, .15);
-    out[`other.fence_wall.${height}`] = range(value(wall), 5, .15);
-    out[`other.fence_stone.${height}`] = range(value({ ...wall, [MISC]: .85 * metres + .12 }), 5, .15);
+    out[`other.fence_wall.${height}`] = range(value(wall) * FENCE_WALL, 5, .15);
+    out[`other.fence_stone.${height}`] = range(value({ ...wall, [MISC]: .85 * metres + .12 }) * FENCE_WALL, 5, .15);
   }
   for (const dwelling of ['apartment', 'house'] as const) for (const condition of ['refresh', 'full'] as const)
     out[`renovation.${dwelling}.${condition}`] = range(kept(prices, wholePosts(dwelling, condition), 1, NONE) * WHOLE_FACTOR[condition], condition === 'refresh' ? 10 : 25, .15);

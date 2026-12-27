@@ -1,7 +1,7 @@
 import { DomainError } from '../lib/errors.js';
 import { PROJECT_KINDS, validateReferentialSnapshot, type BtpReferentialPort, type ProjectKind, type ReferentialSnapshot } from './referential/contract.js';
 import { applyDecision, buildProposal, initialState, interpretCommand, type AssistantState, type LastCommand, type Proposal } from './engine.js';
-import { fold } from './text.js';
+import { governorateKey } from './understanding.js';
 import { RULES_ONLY, type AiStatus, type AiUnderstanding, type AssistantAiPort } from './ai.js';
 import { isProjectScale, isProjectUsage, type ProjectScale, type ProjectUsage } from '../project-profile/contract.js';
 
@@ -18,6 +18,8 @@ export type SimulationOrigin = {
   addedWorkIds: string[];
   removedWorkIds: string[];
   changed: boolean | null;
+  /** Réponses du simulateur, telles que le client les a données (dimensions, matériau, gamme…). */
+  answers?: Record<string, unknown>;
 };
 export type DraftView = {
   draftId: string; revision: number; status: 'draft' | 'created' | 'abandoned'; projectType: ProjectKind;
@@ -63,7 +65,7 @@ export class ProjectAssistantService {
   }
   private async governorateIdByName(name: string | null) {
     if (!name) return null;
-    return (await this.governorateList()).find(g => fold(g.name_fr) === fold(name))?.id ?? null;
+    return (await this.governorateList()).find(g => governorateKey(g.name_fr) === governorateKey(name))?.id ?? null;
   }
   private async governorateNameById(id: string) {
     const found = (await this.governorateList()).find(g => g.id === id);

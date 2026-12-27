@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
+import { exclusions, simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
 import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
 import { savePendingSimulation } from './storage';
@@ -331,6 +331,7 @@ export default function Simulator() {
     : [report.cost.totalMin, report.cost.totalMax].map(n => kt(n).replace(/ /g, '\u202f')).join(' – ') + ' TND';
   const duration = report.schedule.status === 'unavailable' ? 'À venir' : durationLabel(report.schedule.totalMinDays, report.schedule.totalMaxDays);
   // Le prix au m² habitable ne compte que la maison, pas les options (piscine, garage…).
+  const excluded = exclusions(report.cost);
   const isExtra = (code: string) => /^estimate\.(construction|renovation\.added)\./.test(code);
   const extrasPriced = report.cost.lines.some(l => isExtra(l.code));
   const houseCost = (bound: 'min' | 'max') => report.cost.lines.filter(l => !isExtra(l.code)).reduce((sum, l) => sum + l[bound], 0);
@@ -397,7 +398,7 @@ export default function Simulator() {
           {limited ? <p className="shrink-0 rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
-          {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
+          {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
           {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
           {hasLots ? kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`) : null}
@@ -416,6 +417,7 @@ export default function Simulator() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div><p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Estimation indicative</p>
                 <p className="mt-1 text-3xl font-bold">{report.cost.status === 'unavailable' ? 'Pas encore chiffrable' : costRange(report.cost)}</p>
+                {excluded ? <p className="mt-1 font-semibold text-tealdark">{excluded}</p> : null}
                 {report.cost.status !== 'unavailable' && answers.kind === 'construction' && answers.sizes?.surface ? <p className="mt-1 text-sm text-ink/60">Soit {tnd(houseCost('min') / answers.sizes.surface)} à {tnd(houseCost('max') / answers.sizes.surface)} par m² habitable{extrasPriced ? ', hors options' : ''}</p> : null}</div>
               {report.cost.tierApplies ? <div><p className="mb-1.5 text-sm font-semibold text-ink/60">Gamme de finitions</p><div role="group" aria-label="Gamme de finitions" className="inline-flex rounded-xl bg-ink/5 p-1">
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}

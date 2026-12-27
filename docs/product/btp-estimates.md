@@ -149,6 +149,13 @@ restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : 
 raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
 circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
+- **Clôtures** (27/12/2026) : Ahmed juge les murs deux fois trop chers ; mur enduit et mur décoré sont ramenés à la moitié
+  (`FENCE_WALL`). Mur de 2 m : 125 à 170 TND/m, décoré : 185 à 255 TND/m, TTC, hors portail et fondations neuves. Aucune source
+  publique tunisienne trouvée pour un mur : à confirmer par devis. Le grillage de 2 m (60 à 80 TND/m) ne change pas : il recoupe
+  les 60 à 90 TND/m posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026).
+- **Transmission au dossier** (audit du 27/12/2026) : le texte remis à l'assistant garde matériau, hauteur, gamme, pièces et
+  niveau de travaux ; les réponses d'origine sont jointes au brouillon (`simulationOrigin.answers`). Deux prix différents ne
+  donnent jamais le même texte (test). Un poste non chiffré est écrit à côté du montant (« Hors isolation extérieure »).
 - **Travaux cochés en plus** (simulateur) : chacun est chiffré avec la liste, pour une quantité indicative écrite à côté du
   montant (`addedEstimates`, `dao-estimates.ts`). Un ouvrage qui en remplace un déjà compté (parquet au lieu du carrelage)
   n'ajoute que la différence ; s'il coûte autant ou moins, il est annoncé « sans supplément ». Sans prix dans la liste ou sans
