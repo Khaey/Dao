@@ -89,3 +89,22 @@ for (const [role, name] of [['Client', /الكليون/], ['Artisan', /صناي�
     expect(errors).toEqual([]);
   });
 }
+
+test('langue remise à « fr » pendant le démarrage : la page repasse en arabe', async ({ page }) => {
+  // React reconstruit parfois tout le document à l'ouverture et perd la langue posée avant l'affichage.
+  await page.addInitScript(() => {
+    localStorage.setItem('dao:langue', 'ar');
+    const observer = new MutationObserver(() => {
+      const root = document.documentElement;
+      if (root?.lang !== 'ar-TN') return;
+      observer.disconnect(); root.lang = 'fr'; root.removeAttribute('dir'); root.removeAttribute('data-langue');
+      document.addEventListener('DOMContentLoaded', () => { (window as unknown as { reset: boolean }).reset = true; });
+    });
+    observer.observe(document, { attributes: true, childList: true, subtree: true });
+  });
+  await page.goto('/auth/login');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(page.locator('main h1, main h2').first()).toHaveText(/[\u0600-\u06ff]/);
+  expect(await page.evaluate(() => (window as unknown as { reset?: boolean }).reset)).toBe(true);
+});
