@@ -10,10 +10,20 @@ async function openChoices(page: Page, projectId: string) {
   await expect(page.locator("main").getByText("Chargement…")).toHaveCount(0, { timeout: 20_000 });
 }
 
+// #992 : une décision à prendre compte aussi sur l'accueil, pas seulement dans l'onglet Décisions.
+async function dashboardDecisions(client: Page) {
+  await client.goto("/app");
+  const counters = client.getByTestId("dashboard-counters");
+  await expect(counters).toContainText(/Décisions? en attente/i, { timeout: 30_000 });
+  return Number(/(\d+)\s+Décisions? en attente/i.exec(await counters.innerText())?.[1] ?? NaN);
+}
+
 test("Matériaux : l’Artisan propose avec photo, le Client choisit puis change d’avis, un tiers ne voit rien", async ({ as, snap }, testInfo) => {
   const title = syntheticLabel("Matériau", testInfo.project.name);
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
+
+  const waiting = await dashboardDecisions(client);
 
   // Un Artisan titulaire du chantier.
   let artisan: Page | null = null;
@@ -40,6 +50,8 @@ test("Matériaux : l’Artisan propose avec photo, le Client choisit puis change
   await expectNoHorizontalOverflow(artisan!);
 
   try {
+    expect(await dashboardDecisions(client)).toBe(waiting + 1);
+    await snap(client, "materiaux-accueil-client");
     await client.goto(`/app/projects/${projectId}?tab=decisions`);
     await waitForContent(client);
     await expect(client.locator("main").getByText(title).first()).toBeVisible({ timeout: 20_000 });
@@ -56,6 +68,7 @@ test("Matériaux : l’Artisan propose avec photo, le Client choisit puis change
     await expectNoHorizontalOverflow(client);
     await client.getByRole("button", { name: "Choisir Grès marbre (test)" }).click();
     await expect(client.getByText("C’est noté. L’Artisan est prévenu.")).toBeVisible();
+    expect(await dashboardDecisions(client)).toBe(waiting);
 
     await artisan!.goto(`/app/native-execution/${projectId}?section=choix&choix=${choiceId}`);
     await expect(artisan!.getByText("Le Client a choisi.")).toBeVisible({ timeout: 20_000 });
