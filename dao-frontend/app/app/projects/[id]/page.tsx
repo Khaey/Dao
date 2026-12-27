@@ -377,6 +377,7 @@ export default function ProjectDetail() {
 
 
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
+  const finished = project.project_stage === 'completed';
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
   // Menu simple tant que rien n'est engagé ; le personnel D.A.O. garde toutes les entrées.
   const folded = !isClient && !viewerIsContractor ? [] : foldedProjectTabs({
@@ -392,7 +393,7 @@ export default function ProjectDetail() {
     <DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} folded={folded} />
     {activeTab === 'today'
       ? awarded && synth.data
-        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={<ProgressRing percent={synth.data.global_percent} />}>{synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
+        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={finished ? <StatusBadge vivid tone="success">Terminé</StatusBadge> : <ProgressRing percent={synth.data.global_percent} />}>{finished ? 'Chantier clôturé. Les versements et les garanties restent accessibles.' : synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
         : <ProjectHero slim back={{ href: '/app/projects', label: 'Mes chantiers', mobileOnly: true }} photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
           {synth.ready && <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
             <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-white/60" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>
@@ -431,7 +432,7 @@ export default function ProjectDetail() {
       <div aria-hidden="true" className="mt-2.5 flex items-center justify-center gap-1.5 md:hidden">{PRIMARY_PROJECT_TABS.map(tab => <span key={tab.id} className={`h-1.5 rounded-full transition-all ${activeTab === tab.id ? 'w-5 bg-teal' : 'w-1.5 bg-ink/20'}`} />)}</div>
     </div>
     <div ref={tabPanel} className="space-y-6" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd} onTouchCancel={() => { swipeStart.current = null; }}>
-    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis data={synth.data} delays={synth.delays} decisions={decisionCount} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} money={cardClass => <PaymentsSummary projectId={id} className={cardClass} />} />}
+    {activeTab === 'today' && awarded && synth.data && <TodaySynthesis finished={finished} data={synth.data} delays={synth.delays} decisions={decisionCount} onOpenDecisions={() => selectTab('decisions')} onOpenProofs={() => selectTab('proofs')} money={cardClass => <PaymentsSummary projectId={id} className={cardClass} />} />}
     {activeTab === 'today' && !awarded && <TodayTab ctx={ctx} />}
     {activeTab === 'today' && <details ref={dossierRef} data-testid="project-dossier" className="group rounded-panel border border-black/[0.06] bg-white p-5 sm:p-6">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-ink [&::-webkit-details-marker]:hidden"><span>Dossier<span className="ml-2 text-sm font-medium text-ink/60">Description, préparation et publication, offres et attribution</span></span><ChevronDown size={18} aria-hidden="true" className="shrink-0 text-ink/50 transition group-open:rotate-180" /></summary>
