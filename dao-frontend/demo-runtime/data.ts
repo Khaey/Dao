@@ -49,11 +49,18 @@ const documentsOf=(site:Site)=>site.gallery.map(({id,lot,date},i)=>({
 })).filter(d=>client || site.stages.some(r=>r[0]===d.lot&&r[2]===artisan));
 
 const materialLot=(site:Site)=>{const lot=snapshot(site).data.lots.find(l=>l.contractor_name===artisan&&/carrelage/i.test(l.title));return lot&&{id:lot.award_item_id,title:lot.title};};
+function decisions(site:Site){
+  const n=Number(client && site.base===0 && state.scope==='pending');
+  const choices=site===sites[0]&&(client||materialLot(site))?materialDecisions(client):[], mine=choices.filter(c=>c.mine).length;
+  return {projectId:projectIdOf(site),viewerRole:role,total:n+choices.length,mineCount:n+mine,byKind:{scope_change:{total:n,mine:n},material_choice:{total:choices.length,mine}},truncated:false,
+    items:[...choices,...(n?[proposal]:[])].sort((a,b)=>Number(b.mine)-Number(a.mine))};
+}
+
 function snapshot(site:Site){
   const {data,delays,budget,rows}=scenario(client,state.progress,site,awardedRows(site));
   const projectId=projectIdOf(site), documents=documentsOf(site);
   data.project_id=projectId;
-  data.decisions_pending=Number(client && site.base===0 && state.scope==='pending');
+  data.decisions_pending=client ? decisions(site).mineCount : 0;
   delays.projectId=projectId;
   budget.projectId=projectId;
   for(const p of data.latest_proofs) {
@@ -230,11 +237,7 @@ function rpc(name:string,args:Row):unknown {
         status:!client||!paid?null:lots.every(l=>Number(l.confirmedMillimes)>=Number(l.revisedMillimes))?'paid':'partial'};}
     case 'engineering_followup_v1':return {version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
-    case 'project_decisions_v1':{
-      const n=snapshot(site).data.decisions_pending;
-      const choices=site===sites[0]&&(client||materialLot(site))?materialDecisions(client):[], mine=choices.filter(c=>c.mine).length;
-      return {projectId:projectIdOf(site),viewerRole:role,total:n+choices.length,mineCount:n+mine,byKind:{scope_change:{total:n,mine:n},material_choice:{total:choices.length,mine}},truncated:false,
-        items:[...choices,...(n?[proposal]:[])].sort((a,b)=>Number(b.mine)-Number(a.mine))};}
+    case 'project_decisions_v1':return decisions(site);
     case 'publication_lot_availability':{
       const s=sites.find(s=>publicationIdOf(s)===args.p_publication_id);
       return s?lotsOf(s).map(l=>({publication_request_id:key(l.n+7),request_id:key(l.n),status:l.winner?'awarded':'published',accepts_offers:Boolean(s.deadline)&&!l.winner})):[];}
