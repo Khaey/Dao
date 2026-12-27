@@ -116,7 +116,7 @@ export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
 }
 
 const paymentGroups: Array<[string, string[]]> = [
-  ['Quand payer', ['advance', 'milestone', 'monthly', 'sub_lot', 'free']], ['Comment payer', ['checked', 'card', 'bank', 'escrow']],
+  ['Quand payer', ['advance', 'milestone', 'monthly', 'sub_lot', 'free']], ['Comment payer', ['checked', 'card']],
   ['Limites et rappels', ['advance_max_percent', 'max_installments', 'reminder_days', 'check_days']]];
 /** Paiement : le manuel ne se coupe pas ; un mode avec prestataire attend qu'il soit relié. */
 function PaymentSettings({ active, currentOf, ask }: { active: (key: string, scope: string) => SettingOverride | undefined; currentOf: (def: Def) => number; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
@@ -127,7 +127,19 @@ function PaymentSettings({ active, currentOf, ask }: { active: (key: string, sco
       {index === 1 && always('Virement direct', 'Le Client paie l’Artisan depuis sa banque.')}
       {keys.map(key => { const def = SETTINGS_CATALOG.find(d => d.key === `payments.${key}`)!; return def.family === 'value'
         ? <PaymentLimit key={key} def={def} current={currentOf(def)} onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} />
-        : <PaymentSwitch key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />; })}</ul></Card>)}</>;
+        : <PaymentSwitch key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />; })}</ul>{index === 1 && <HeldSettings />}</Card>)}</>;
+}
+const holders = [['dao', 'D.A.O.', 'L’équipe D.A.O. reçoit l’argent. Demande un agrément : voyez votre juriste avant d’activer.'], ['bank', 'Une banque', 'La banque garde l’argent sur un compte dédié.'], ['provider', 'Un prestataire', 'DHMAD ou un autre service d’escrow.']] as const;
+/** Qui garde l'argent, quand un lot choisit ce mode. Tout reste confirmé à la main tant qu'aucune liaison automatique n'existe. */
+function HeldSettings() {
+  const [on, setOn] = useState(false), [kind, setKind] = useState<(typeof holders)[number][0]>('provider');
+  const [name, setName] = useState('DHMAD'), [account, setAccount] = useState(''), [rib, setRib] = useState('');
+  return <div className="border-t border-black/5" data-testid="held-settings"><div className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">Argent confié à un intermédiaire</p><p className="mt-0.5 text-xs text-black/60">Le Client dépose, l’étape est vérifiée, puis l’Artisan est payé. L’équipe confirme chaque mouvement.</p></div>
+    <div className="flex shrink-0 items-center gap-2.5 text-sm"><span className={on ? 'font-semibold text-teal' : 'text-black/50'}>{on ? 'Actif' : 'Inactif'}</span><Switch checked={on} label="Argent confié à un intermédiaire" onChange={() => setOn(!on)} /></div></div>
+    {on && <div className="space-y-4 border-t border-black/5 px-5 py-4 text-sm"><fieldset><legend className="mb-2 font-semibold text-ink">Qui garde l’argent ?</legend><div className="grid gap-2 lg:grid-cols-3">{holders.map(([value, title, help]) => <label key={value} className={`flex cursor-pointer items-start gap-2.5 rounded-field border p-3 ${kind === value ? 'border-vif bg-deck-open' : 'border-deck-line'}`}>
+        <input type="radio" name="held-kind" className="mt-0.5 h-4 w-4 flex-none accent-vif" checked={kind === value} onChange={() => { setKind(value); setName(value === 'dao' ? 'D.A.O.' : value === 'provider' ? 'DHMAD' : ''); }} /><span className="min-w-0"><strong className="text-ink">{title}</strong><span className="block text-xs text-black/60">{help}</span></span></label>)}</div></fieldset>
+      <div className="grid gap-3 lg:grid-cols-3">{([['Nom affiché', name, setName], ['Titulaire du compte', account, setAccount], ['RIB (20 chiffres)', rib, setRib]] as const).map(([text, value, set]) => <label key={text} className="block text-xs font-semibold text-ink/75">{text}<Input className="mt-1" value={value} onChange={e => set(e.target.value)} /></label>)}</div>
+      <Button type="button" disabled={!name.trim() || !account.trim() || rib.replace(/\s/g, '').length !== 20}>Enregistrer</Button></div>}</div>;
 }
 function PaymentSwitch({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
   return <li className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>

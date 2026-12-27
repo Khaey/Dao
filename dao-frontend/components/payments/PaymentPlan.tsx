@@ -11,6 +11,7 @@ import { advancePercent, planLines, planReady, toInstallments, type PlanEdit, ty
 import { accept, cleanTerms, partyTo, paymentLabels, propose, readAgreement, settlementNames, type PaymentMode, type SettlementMode, type Snapshot } from '../../lib/precontract';
 import { cn } from '../../lib/utils';
 import { DataTable, StatusBadge, ToolButton, type DataColumn, type StatusTone } from '../ui';
+import { heldState } from './HeldPayments';
 import { day, field, label, Primary } from './parts';
 import { awaitsCheck, partyName, type Installment, type PaymentLot, type PlanOptions } from './model';
 
@@ -26,7 +27,9 @@ const modeText: Record<SettlementMode, { name: string; help: string }> = {
   direct: { name: settlementNames.direct, help: 'Le Client paie l’Artisan depuis sa banque.' },
   checked: { name: settlementNames.checked, help: 'D.A.O. contrôle l’étape sur photos, puis le Client paie l’Artisan.' },
   card: { name: settlementNames.card, help: 'Le Client paie avec le lien de l’Artisan.' },
+  held: { name: settlementNames.held, help: 'L’argent est gardé, puis versé à l’Artisan quand l’étape est vérifiée.' },
 };
+const withHolder = (holder?: string | null) => holder ? { ...modeText, held: { name: `Argent confié à ${holder}`, help: modeText.held.help } } : modeText;
 const modeName = (mode: PaymentMode) => mode === 'none' ? rhythmText.lot_end.name : Object.hasOwn(rhythmText, mode) ? rhythmText[mode as PlanRhythm].name : paymentLabels[mode];
 const sum = (rows: Installment[]) => rows.reduce((total, row) => total + BigInt(row.amountMillimes ?? '0'), BigInt(0));
 function summary(mode: PaymentMode, rows: Installment[]) {
@@ -36,6 +39,8 @@ function summary(mode: PaymentMode, rows: Installment[]) {
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
 
 function lineState(line: Installment, lot: PaymentLot): { label: string; tone: StatusTone } {
+  const deposit = lot.held?.deposits.find(d => d.installmentNo === line.no);
+  if (deposit) return heldState[deposit.state];
   const paid = BigInt(line.confirmedMillimes ?? '0');
   if (line.amountMillimes && paid >= BigInt(line.amountMillimes)) return { label: 'Payée', tone: 'success' };
   const request = lot.requests?.find(r => r.id === line.requestId);
@@ -118,7 +123,7 @@ function PlanFields({ lot, options, snapshot, busy, agree, onClose }: { lot: Pay
         </> : <><span className="text-ink"><strong>{line.label}</strong>{line.due_date ? <span className="text-ink/65"> · {day(line.due_date)}</span> : null}</span><span className="tabular-nums text-ink">{formatMillimes(String(line.amount))}</span></>}
       </li>; })}</ul></div>
     {(bad || !planReady(lines)) && <p role="alert" className="text-xs text-red-700">Vérifiez les intitulés et les montants : la dernière échéance prend le reste et ne peut pas être vide.</p>}
-    <Choice title="Comment payer ?" name="plan-mode" options={options.modes} value={mode} text={modeText} onChange={setMode} />
+    <Choice title="Comment payer ?" name="plan-mode" options={options.modes} value={mode} text={withHolder(options.holderName)} onChange={setMode} />
     <p className="text-xs text-ink/60">{lot.viewerRole === 'client' ? 'L’Artisan' : 'Le Client'} accepte ou propose autre chose. Ce qui est déjà payé ne change pas.</p>
     <div className="flex flex-wrap gap-2"><Primary type="submit" disabled={busy || bad || !planReady(lines)}>Proposer {partyTo[other]}</Primary><ToolButton disabled={busy} onClick={onClose}>Annuler</ToolButton></div>
   </form>;
@@ -138,7 +143,7 @@ export default function PaymentPlan({ lot, options, busy, agree, onAsk }: { lot:
   return <section aria-label="Façon de payer" className="space-y-3.5 text-sm" data-testid="payment-plan">
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-ink"><span className="flex items-center gap-2"><CalendarClock size={17} aria-hidden="true" className="flex-none text-vif" /><strong>{summary(plan.paymentMode, rows)}</strong></span>
-        <span className="flex items-center gap-2"><ShieldCheck size={17} aria-hidden="true" className="flex-none text-vif" /><strong>{modeText[plan.settlementMode].name}</strong></span></div>
+        <span className="flex items-center gap-2"><ShieldCheck size={17} aria-hidden="true" className="flex-none text-vif" /><strong>{withHolder(lot.held?.holder.name)[plan.settlementMode].name}</strong></span></div>
       {canEdit && !proposal && <ToolButton disabled={busy} onClick={() => setEditing(true)}>Modifier</ToolButton>}
     </div>
     {proposal && !editing && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-ink" data-testid="plan-proposal">

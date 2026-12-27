@@ -21,13 +21,13 @@ const subLot = (n: number, title: string) => ({ node_key: id(40 + n), title });
 const agreement = { agreement: null, current_version: null, versions: [], acceptances: [], events: [], permissions: { party_role: 'client', can_propose: true, can_accept: false, can_reject: false },
   reference: { award_id: award, project_id: projectId, currency: 'TND', total_millimes: 20000000, items: [{ award_item_id: award, request_id: id(12), agreed_millimes: 20000000, title: 'Électricité', sub_lots: [subLot(1, 'Gaines'), subLot(2, 'Appareillage')] }] } };
 
-async function open(page: Page, role: 'client' | 'contractor', check: object | null, extra: object = {}) {
+async function open(page: Page, role: 'client' | 'contractor', check: object | null, extra: object = {}, options: object = planOptions) {
   const sent: any[] = [];
   await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
   await page.route('**/rest/v1/projects**', r => r.fulfill({ json: { client_id: role === 'client' ? '10000000-0000-4000-8000-000000000001' : 'x', title: 'Villa à Sousse' } }));
   await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
   await page.route('**/api/projects/payments**', r => { if (r.request().method() === 'POST') sent.push(r.request().postDataJSON());
-    return r.fulfill({ json: { data: { projectId, declarativeOnly: true, moneyMoved: false, debtCreated: false, planOptions, lots: [lot(role, check, extra)] } } }); });
+    return r.fulfill({ json: { data: { projectId, declarativeOnly: true, moneyMoved: false, debtCreated: false, planOptions: options, lots: [lot(role, check, extra)] } } }); });
   await page.route('**/api/contracts/agreements**', r => { if (r.request().method() === 'GET') return r.fulfill({ json: { data: agreement } }); sent.push(r.request().postDataJSON()); return r.fulfill({ json: { data: { agreement_id: id(51), version_id: id(52) } } }); });
   await signIn(page, role, role === 'client' ? 'Amine' : 'Sami');
   await page.goto(`/app/native-execution/${projectId}?section=versements`);
@@ -37,6 +37,8 @@ async function open(page: Page, role: 'client' | 'contractor', check: object | n
 /** Captures à comparer à la maquette, seulement à la demande : PAYMENT_SHOTS=<dossier>. */
 async function shot(page: Page, name: string, part?: string) {
   await noSideScroll(page); const dir = process.env.PAYMENT_SHOTS; if (!dir) return;
+  await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); });
+  await page.getByText('Format de suivi inattendu.').locator('xpath=ancestor-or-self::*[contains(@class,"fixed")][1]').evaluateAll(all => all.forEach(e => { (e as HTMLElement).style.display = 'none'; }));
   await page.waitForTimeout(400); const path = `${dir}/${name}-${test.info().project.name}.png`;
   await (part ? page.getByTestId(part).screenshot({ path }) : page.screenshot({ path, fullPage: true }));
 }
@@ -119,6 +121,46 @@ test('D.A.O. checks a step and the Admin sets what is offered', async ({ page })
   await expect.poll(() => sent[0]).toMatchObject({ action: 'check_verify', requestId: id(21) });
   await page.goto('/app/dao/settings'); await page.getByRole('button', { name: 'Paiement', exact: true }).click();
   await expect(page.getByTestId('payment-settings').first()).toBeVisible(); await shot(page, '4-admin-reglages');
-  for (const name of [/Séquestre/i, /Escrow/i]) await expect(page.getByRole('switch', { name })).toBeDisabled();
-  await expect(page.getByRole('switch', { name: /Carte/i })).toHaveAttribute('aria-checked', 'false');
+  for (const name of [/Carte/i, /Argent confié/i]) await expect(page.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'false');
+});
+
+const holder = { name: 'DHMAD', accountHolder: 'Compte clients DHMAD', rib: '10006035183598478831' };
+const deposit = (no: number, label: string, amountMillimes: string, state: string) => ({ id: id(70 + no), installmentNo: no, label, amountMillimes, reference: `DAO-7C3E${no}`, state, at: '2026-12-26T09:00:00Z' });
+const heldLot = (role: string, state: string) => ({ requests: [], canRequest: false, plan: { paymentMode: 'milestone', settlementMode: 'held', canPropose: role !== 'observer', proposal: null }, installments: agreed.map(l => ({ ...l, requestId: null })),
+  held: { holder, deposits: [deposit(1, 'Avance', '4000000', 'released'), deposit(2, step, '6000000', state)] } });
+
+test('Client entrusts the money to the holder, the Artisan sees it arrived', async ({ page, browser }) => {
+  const sent = await open(page, 'client', null, heldLot('client', 'to_deposit'), { ...planOptions, modes: ['direct', 'checked', 'held'], holderName: 'DHMAD' });
+  await expect(page.getByTestId('payment-plan')).toContainText('Argent confié à DHMAD');
+  await shot(page, '7-client-depot');
+  await page.getByTestId('payment-plan').getByRole('button', { name: 'Modifier' }).click();
+  await expect(page.getByRole('radio', { name: /Argent confié à DHMAD/ })).toBeChecked(); await shot(page, '7b-client-choix', 'payment-plan');
+  await page.getByRole('button', { name: 'J’ai déposé l’argent' }).click();
+  await expect.poll(() => sent[0]).toMatchObject({ action: 'held_declare', depositId: id(72) });
+  const other = await (await browser.newContext(test.info().project.use)).newPage();
+  const mine = await open(other, 'contractor', null, heldLot('contractor', 'received'));
+  await expect(other.getByTestId('held-current')).toContainText('Vous pouvez commencer.'); await shot(other, '8-artisan-recu');
+  await other.getByRole('button', { name: 'Étape terminée' }).click();
+  await expect.poll(() => mine[0]).toMatchObject({ action: 'held_ready' });
+});
+
+test('D.A.O. confirms deposits and payments, and the Admin chooses the holder', async ({ page }) => {
+  const sent: any[] = [];
+  const row = (n: number, label: string, state: string, amountMillimes: string) => ({ depositId: id(80 + n), projectTitle: 'Villa à Sousse', lotTitle: 'Électricité', label, clientName: 'Amine', contractorName: 'Bâti Sahel', holderName: 'DHMAD', amountMillimes, reference: `DAO-7C3E${n}`, state, at: '2026-12-26T09:00:00Z', account: { holder: 'Bâti Sahel', rib: '10 006 0351835984788 31' }, returnAgreed: false });
+  await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/admin_settings_overview', r => r.fulfill({ json: { catalog_version: 9, version: 1, overrides: [], trades: [], definitions: [] } }));
+  await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
+  await page.route('**/api/projects/payments**', r => { if (r.request().method() === 'POST') sent.push(r.request().postDataJSON());
+    return r.fulfill({ json: { data: { rows: [row(1, step, 'declared', '6000000'), row(2, 'Pose du carrelage', 'verified', '3500000'), row(3, 'Câblage', 'received', '6000000')] } } }); });
+  await signIn(page, 'dao_admin', 'Équipe D.A.O.');
+  await page.goto('/app/dao/held-payments'); await expect(page.getByText(step).first()).toBeVisible(); await shot(page, '9-equipe-liste');
+  await page.getByText('Pose du carrelage').first().click(); await expect(page.getByRole('dialog').getByRole('button', { name: 'Artisan payé' })).toBeVisible();
+  await page.getByLabel('Référence du virement').fill('VIR-88213');
+  if (process.env.PAYMENT_SHOTS) await page.screenshot({ path: `${process.env.PAYMENT_SHOTS}/10-equipe-payer-${test.info().project.name}.png` });
+  await page.getByRole('button', { name: 'Artisan payé' }).click();
+  await expect.poll(() => sent[0]).toMatchObject({ action: 'held_release', reference: 'VIR-88213' });
+  await page.goto('/app/dao/settings'); await page.getByRole('button', { name: 'Paiement', exact: true }).click();
+  await page.getByRole('switch', { name: 'Argent confié à un intermédiaire' }).click();
+  await page.getByLabel('Titulaire du compte').fill('Compte clients DHMAD'); await page.getByLabel(/RIB/).fill('10 006 0351835984788 31');
+  await shot(page, '11-admin-reglages');
 });

@@ -41,13 +41,17 @@ type PlanTerms = { paymentMode: PaymentMode; settlementMode: SettlementMode };
 /** Façon de payer convenue, et proposition en attente. Elle vit dans l'accord de l'attribution (« Conditions et échéances »). */
 export type LotPlan = PlanTerms & { canPropose: boolean; proposal: (PlanTerms & { agreementId: string; versionId: string; role: PaymentRole; mine: boolean; accepted: boolean; otherChanges: boolean; installments: Installment[] }) | null };
 /** Ouvert par l'Admin dans les Paramètres ; « Par lot » et « Virement direct » y sont toujours. */
-export type PlanOptions = { rhythms: PlanRhythm[]; modes: SettlementMode[]; advanceMaxPercent: number; maxInstallments: number };
+export type PlanOptions = { rhythms: PlanRhythm[]; modes: SettlementMode[]; advanceMaxPercent: number; maxInstallments: number; /** Qui garde l'argent, quand ce mode est ouvert. */ holderName?: string | null };
+/** Argent gardé par l'intermédiaire réglé dans les Paramètres, échéance par échéance ; chaque mouvement est confirmé à la main. */
+export type HeldState = 'to_deposit' | 'declared' | 'received' | 'ready' | 'verified' | 'released' | 'returned';
+export type HeldDeposit = { id: string; installmentNo: number; label: string; amountMillimes: string; reference: string; state: HeldState; at: string | null };
 export type PaymentLot = {
   awardItemId: string; awardId: string; requestId: string; title: string | null; contractorName: string; active: boolean; viewerRole: PaymentRole | 'observer';
   summary: MoneySummary; canDeclare: boolean; canStateHistory: boolean; canAnswerHistory: boolean; installments: Installment[] | null; payments: LotPayment[];
   /** Dernier contrôle technique terminé et aucune réserve ouverte : un repère, sans effet sur le paiement. */
   validation?: { validated: boolean; openReserves: number };
   plan?: LotPlan | null;
+  held?: { holder: { name: string; accountHolder: string; rib: string }; deposits: HeldDeposit[] } | null;
   requests?: PaymentRequest[]; canRequest?: boolean; requestableMillimes?: string | null; lastAccount?: { holder: string; rib: string } | null;
 };
 export type PaymentsSnapshot = { projectId: string; declarativeOnly: true; moneyMoved: false; debtCreated: false; planOptions?: PlanOptions; lots: PaymentLot[]; paymentId?: string; replayed?: boolean };
