@@ -25,13 +25,19 @@ const FIELDS = {
   request_withdraw: ['requestId', 'reason'], request_refuse: ['requestId', 'reason'],
   // Avis technique de D.A.O. sur une étape, quand les deux parties ont choisi ce suivi.
   check_verify: ['requestId', 'note'], check_fix: ['requestId', 'note'], check_resubmit: ['requestId', 'note'],
+  // Argent confié à un intermédiaire : chaque mouvement est confirmé à la main par la personne qui l'a constaté.
+  held_declare: ['awardId', 'installmentNo', 'amountMillimes', 'reference'], held_withdraw: ['depositId'], held_ready: ['depositId', 'accountHolder', 'rib'],
+  held_return_request: ['depositId', 'note'], held_return_accept: ['depositId'], held_return_refuse: ['depositId', 'note'],
+  held_receive: ['depositId', 'reference', 'date'], held_missing: ['depositId', 'note'], held_verify: ['depositId', 'note'], held_fix: ['depositId', 'note'],
+  held_release: ['depositId', 'reference', 'date'], held_return: ['depositId', 'reference', 'date'],
   history_state: ['awardItemId'], history_confirm: ['awardItemId'], history_reject: ['awardItemId', 'reason'],
 } as const;
 export type LotPaymentAction = keyof typeof FIELDS;
 const REASON_REQUIRED: LotPaymentAction[] = ['correct', 'dispute', 'cancel_request', 'cancel_refuse', 'history_reject', 'request_refuse'];
+const NOTE_REQUIRED: LotPaymentAction[] = ['check_fix', 'held_return_request', 'held_return_refuse', 'held_missing', 'held_fix'];
 const isRequest = (action: LotPaymentAction) => action === 'request' || action === 'request_withdraw' || action === 'request_refuse';
 
-const rpcName = (action: LotPaymentAction) => action.startsWith('check_') ? 'lot_payment_check_command_v1' : isRequest(action) ? 'lot_payment_request_command_v1' : 'lot_payment_command_v1';
+const rpcName = (action: LotPaymentAction) => action.startsWith('held_') ? 'lot_held_command_v1' : action.startsWith('check_') ? 'lot_payment_check_command_v1' : isRequest(action) ? 'lot_payment_request_command_v1' : 'lot_payment_command_v1';
 
 /** RIB tunisien : 20 chiffres, clé de contrôle modulo 97. */
 export const validTunisianRib = (rib: string) => RIB.test(rib) && BigInt(rib) > BigInt(0) && BigInt(rib) % BigInt(97) === BigInt(0);
@@ -56,6 +62,12 @@ export function lotPaymentErrorMessage(error: any): { status: number; code: stri
   if (hint === 'payment_check_role') return { status: 403, code: 'FORBIDDEN', message: 'Cet avis revient au Gestionnaire du chantier.' };
   if (hint === 'payment_check_note') return { status: 400, code: 'BAD_REQUEST', message: 'Écrivez votre remarque, en 5 caractères au moins.' };
   if (hint === 'payment_check_closed') return { status: 409, code: 'CLOSED', message: 'Cette étape a déjà été traitée. La liste a été rechargée.' };
+  if (hint === 'payment_held_role') return { status: 403, code: 'FORBIDDEN', message: 'Cette confirmation revient à une autre personne.' };
+  if (hint === 'payment_held_closed') return { status: 409, code: 'CLOSED', message: 'Ce dépôt a changé entre-temps. Rechargez la page.' };
+  if (hint === 'payment_held_proposal') return { status: 409, code: 'PROPOSAL', message: 'Une proposition attend une réponse sur ce lot. Répondez d’abord, puis déposez l’argent.' };
+  if (hint === 'payment_held_mode') return { status: 409, code: 'HELD', message: 'Sur ce lot, l’argent passe par l’intermédiaire choisi : aucun virement direct à demander.' };
+  if (hint === 'payment_held_recorded') return { status: 409, code: 'HELD', message: 'Ce versement a été enregistré par l’équipe D.A.O. : contactez-la pour le corriger.' };
+  if (hint === 'payment_held_reference') return { status: 400, code: 'BAD_REQUEST', message: 'Écrivez la référence du virement, en 3 caractères au moins.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Les versements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Lot attribué ou versement introuvable.' };
   if (error?.code === '23505') return { status: 409, code: 'CLOSED', message: 'Ce versement a déjà été traité. La liste a été rechargée.' };
@@ -64,6 +76,7 @@ export function lotPaymentErrorMessage(error: any): { status: number; code: stri
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const realDate = (value: string) => DATE.test(value) && !Number.isNaN(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
 const id = (value: unknown) => typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
 
 /** Forme stricte : montant positif en millimes entiers, date réelle, motif de 5 à 2000 caractères, champs connus seulement. */
@@ -77,6 +90,22 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
   const target = id(input[fields[0]]);
   if (!target) return null;
   const out: Record<string, unknown> = { [fields[0]]: target };
+
+  if (action === 'held_declare') {
+    const { installmentNo: no, amountMillimes: amount, reference } = input;
+    if (!Number.isInteger(no) || (no as number) < 1 || (no as number) > 100 || typeof amount !== 'string' || !MILLIMES.test(amount) || typeof reference !== 'string' || !/^DAO-[0-9A-F]{8}$/.test(reference)) return null;
+    return { action, key: idempotencyKey, input: { ...out, installmentNo: no, amountMillimes: amount, reference } };
+  }
+  if (action === 'held_ready') {
+    const { accountHolder, rib } = input;
+    if (typeof accountHolder !== 'string' || accountHolder.trim().length < 2 || accountHolder.trim().length > 120 || typeof rib !== 'string' || rib.length > 40) return null;
+    return { action, key: idempotencyKey, input: { ...out, accountHolder: accountHolder.trim(), rib: rib.replace(/\s/g, '') } };
+  }
+  if (action === 'held_receive' || action === 'held_release' || action === 'held_return') {
+    const { reference, date } = input;
+    if (typeof reference !== 'string' || reference.trim().length < 3 || reference.trim().length > 80 || typeof date !== 'string' || !realDate(date)) return null;
+    return { action, key: idempotencyKey, input: { ...out, reference: reference.trim(), date } };
+  }
 
   if (action === 'declare' || action === 'correct' || action === 'request') {
     const amount = typeof input.amountMillimes === 'number' && Number.isSafeInteger(input.amountMillimes) ? String(input.amountMillimes) : input.amountMillimes;
@@ -107,8 +136,7 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
   }
   if (action === 'declare' || action === 'correct') {
     if (!METHODS.includes(input.method as string)) return null;
-    if (typeof input.paidOn !== 'string' || !DATE.test(input.paidOn) || Number.isNaN(Date.parse(input.paidOn + 'T00:00:00Z'))
-      || new Date(input.paidOn + 'T00:00:00Z').toISOString().slice(0, 10) !== input.paidOn) return null;
+    if (typeof input.paidOn !== 'string' || !realDate(input.paidOn)) return null;
     Object.assign(out, { paidOn: input.paidOn, method: input.method });
     if (input.note != null && input.note !== '') {
       if (typeof input.note !== 'string' || input.note.trim().length > 500) return null;
@@ -130,10 +158,10 @@ export function normalizeLotPaymentCommand(body: unknown): { action: LotPaymentA
     if (typeof input.historyComplete !== 'boolean') return null;
     if (input.historyComplete) out.historyComplete = true;
   }
-  if (input.note != null && input.note !== '' && action.startsWith('check_')) {
+  if (input.note != null && input.note !== '' && (action.startsWith('check_') || action.startsWith('held_'))) {
     if (typeof input.note !== 'string' || input.note.trim().length < 5 || input.note.trim().length > 1000) return null;
     out.note = input.note.trim();
-  } else if (action === 'check_fix') return null;
+  } else if (NOTE_REQUIRED.includes(action)) return null;
   if (input.reason != null && input.reason !== '') {
     if (typeof input.reason !== 'string' || input.reason.trim().length < 5 || input.reason.trim().length > 2000) return null;
     out.reason = input.reason.trim();
@@ -153,14 +181,15 @@ export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization
       if (request.method === 'GET') {
         const url = new URL(request.url);
         const keys = [...url.searchParams.keys()];
-        const checks = url.searchParams.get('checks');
+        // Deux listes de l'équipe : étapes à vérifier (`checks`) et argent confié (`held`).
+        const held = url.searchParams.get('held'), checks = url.searchParams.get('checks') ?? held;
         if (keys.length === 1 && checks !== null) {
           if (checks !== 'all' && !UUID.test(checks)) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
-          const { data, error } = await db.rpc('lot_payment_checks_v1', { p_request_id: checks === 'all' ? null : checks.toLowerCase() });
+          const { data, error } = await db.rpc(held !== null ? 'held_payments_v1' : 'lot_payment_checks_v1', { [held !== null ? 'p_deposit_id' : 'p_request_id']: checks === 'all' ? null : checks.toLowerCase() });
           if (error) return rpcError(error);
           const rows = (data as any)?.rows;
           if (!Array.isArray(rows)) return fail(503, 'UNAVAILABLE', UNAVAILABLE);
-          // La base a déjà vérifié le Gestionnaire et choisi les photos du seul lot concerné.
+          // La base a déjà vérifié le Gestionnaire et choisi les seules photos utiles.
           const photos = rows.flatMap((row: any) => row.photos ?? []);
           const urls = photos.length ? await photoUrls(photos.map((photo: any) => photo.documentId)) : {};
           for (const photo of photos) photo.url = urls[photo.documentId] ?? null;

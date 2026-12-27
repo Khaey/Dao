@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 9;
+export const SETTINGS_CATALOG_VERSION = 10;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -120,7 +120,8 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
     help: 'Activé : l’Artisan titulaire d’un lot peut montrer des options au Client. Désactivé : aucun nouveau choix ; ceux déjà envoyés restent consultables.' }),
 
   // Façons de payer un lot (décision d'Ahmed, 26/12/2026) : « Par lot » et « Virement direct » restent toujours disponibles et
-  // n'ont donc pas de réglage. Prospectif : un échéancier déjà convenu garde son mode. Banque et escrow attendent un prestataire.
+  // n'ont donc pas de réglage. Prospectif : un échéancier déjà convenu garde son mode.
+  // « Argent confié » (27/12/2026) : l'intermédiaire (D.A.O., banque ou prestataire) se choisit dans la même rubrique ; éteint par défaut.
   capability({ key: 'payments.advance', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
     sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Avance au départ',
     help: 'Combinable avec toutes les autres façons de payer.' }),
@@ -138,16 +139,13 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
     help: 'Dates et montants choisis par les deux parties.' }),
   capability({ key: 'payments.checked', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false,
     sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Virement après vérification',
-    help: 'Un Gestionnaire contrôle l’étape. D.A.O. ne reçoit jamais l’argent.' }),
+    help: 'Un Gestionnaire contrôle l’étape, puis le Client paie l’Artisan.' }),
   capability({ key: 'payments.card', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
     sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_payment_rules'], label: 'Carte bancaire',
     help: 'Lien Konnect ou Flouci de l’Artisan.' }),
-  capability({ key: 'payments.bank', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
-    sensitivity: 'sensitive', implemented: false, enforcedBy: [], label: 'Séquestre bancaire',
-    help: 'Disponible quand une banque sera reliée.' }),
-  capability({ key: 'payments.escrow', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
-    sensitivity: 'sensitive', implemented: false, enforcedBy: [], label: 'Escrow',
-    help: 'Disponible quand un prestataire agréé sera relié.' }),
+  capability({ key: 'payments.held', scopes: ['global', 'project'], workspaces: ['client', 'contractor'], delegable: false, default: false,
+    sensitivity: 'sensitive', implemented: true, enforcedBy: ['precontract_held_rules'], label: 'Argent confié à un intermédiaire',
+    help: 'Le Client dépose, l’étape est vérifiée, puis l’Artisan est payé. L’équipe confirme chaque mouvement.' }),
 
   // 4.2 Bounded values (6) + catalogue (1)
   value({ key: 'publication.default_submission_days', type: { kind: 'int', min: 7, max: 90, unit: 'day' }, default: 30,

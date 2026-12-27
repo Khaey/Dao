@@ -17,8 +17,9 @@ import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedPr
 import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workItemsApi';
 import { day, field, label, Primary, ReasonForm, type Run } from './parts';
 import PaymentPlan, { type Agree } from './PaymentPlan';
+import HeldPayments from './HeldPayments';
 import PaymentRequests from './PaymentRequests';
-import { historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
+import { heldOpen, historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
 
 const API = '/api/projects/payments';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
@@ -84,7 +85,7 @@ export default function LotPayments({ projectId }: { projectId: string }) {
         <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={balance(totals.balanceMillimes)} label="Solde des contrats" mobileLabel="Solde" hint={totals.known ? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
       </div>}
       <Card className="space-y-4 p-3.5 sm:p-6">
-        <SectionHeading title="Versements par lot" description="Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent. Le solde du contrat n’est pas une somme exigible aujourd’hui." />
+        <SectionHeading title="Versements par lot" description={`${snapshot.lots.some(l => l.held) ? 'Suivi déclaratif, confirmé à la main.' : 'Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent.'} Le solde du contrat n’est pas une somme exigible aujourd’hui.`} />
         {message && <p role="status" data-testid="payment-message" className="rounded-field border border-deck-line border-l-4 border-l-deck-green bg-transparent px-3.5 py-2.5 text-sm text-ink">{message}</p>}
         {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
         <DataTable label="Versements par lot" rows={lots} columns={columns} rowKey={l => l.awardItemId} deck onRowActivate={l => setSelected(l.awardItemId)}
@@ -115,13 +116,14 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError 
     { id: 'state', header: 'État', cell: p => <span className="flex flex-wrap gap-1.5"><StatusBadge vivid tone={paymentState[p.state].tone}>{paymentState[p.state].label}</StatusBadge>{p.pendingCancel && <StatusBadge vivid tone="waiting">Annulation demandée</StatusBadge>}</span> },
     { id: 'proof', header: 'Justificatif', hideBelow: 'sm', cell: p => p.documents.length ? `${p.documents.length} joint${p.documents.length > 1 ? 's' : ''}` : 'Aucun' },
   ];
+  const held = lot.held?.deposits.some(heldOpen);
   const line = (name: string, value: string, strong = false) => <div className="min-w-0"><dt className="text-xs text-ink/60">{name}</dt><dd className={cn('mt-0.5 tabular-nums text-ink', strong ? 'text-lg font-bold' : 'font-semibold')}>{value}</dd></div>;
   return <div ref={anchor} className="scroll-mt-20"><Card className="space-y-4 p-3.5 sm:p-6" data-testid="payment-lot" aria-label={`Versements du lot ${lot.title ?? 'attribué'}`}>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-r-field border-l-4 border-vif bg-deck-open px-3 py-3">
       <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-bold text-ink"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="min-w-0">{lot.title ?? 'Lot attribué'}<span className="block text-xs font-normal text-ink/65">{lot.contractorName}</span></span></h2>
-      {lot.canDeclare && !form && <Primary type="button" disabled={busy} onClick={() => setForm({ correct: null })}><Plus size={16} aria-hidden="true" />Déclarer un versement</Primary>}
+      {lot.canDeclare && !held && !form && <Primary type="button" disabled={busy} onClick={() => setForm({ correct: null })}><Plus size={16} aria-hidden="true" />Déclarer un versement</Primary>}
     </div>
-    <p className="text-sm text-ink/70">{roleHelp[lot.viewerRole]}</p>
+    {!held && <p className="text-sm text-ink/70">{roleHelp[lot.viewerRole]}</p>}
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-field border border-deck-line p-3.5 text-sm sm:grid-cols-3 lg:grid-cols-5" data-testid="payment-reconciliation">
       {line('Devis attribué', formatMillimes(s.agreedMillimes))}
       {line('Modifications acceptées', s.acceptedChanges ? signed(s.netChangesMillimes) : 'Aucune')}
@@ -136,6 +138,7 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError 
     </ul>}
 
     <PaymentPlan lot={lot} options={options} busy={busy} agree={agree} onAsk={setAsking} />
+    <HeldPayments lot={lot} projectId={projectId} busy={busy} run={run} />
     <PaymentRequests lot={lot} projectId={projectId} asking={asking} onAsking={setAsking} busy={busy} run={run} onPay={request => { setForm({ correct: null, request }); }} />
 
     {history.state !== 'complete' && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm text-ink" data-testid="payment-history-state">

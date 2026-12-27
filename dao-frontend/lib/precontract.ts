@@ -8,8 +8,8 @@ import { supabaseBrowser } from './supabase-browser';
 
 export type PartyRole = 'client' | 'contractor';
 export type PaymentMode = 'none' | 'daily' | 'weekly' | 'monthly' | 'milestone' | 'sub_lot' | 'lot_end' | 'project_end' | 'free';
-/** Virement direct par défaut, donc jamais écrit. La banque et l'escrow attendent un prestataire : refusés par la base. */
-export type SettlementMode = 'direct' | 'checked' | 'card';
+/** Virement direct par défaut, donc jamais écrit. `held` : l'argent passe par l'intermédiaire réglé dans les Paramètres. */
+export type SettlementMode = 'direct' | 'checked' | 'card' | 'held';
 export type Installment = { label: string; due_date?: string | null; amount_millimes: number; kind?: 'advance' };
 export type SubLotSchedule = { node_key: string; start_date?: string | null; end_date?: string | null; duration_days?: number | null };
 export type Terms = {
@@ -37,7 +37,7 @@ export const paymentLabels: Record<PaymentMode, string> = {
   none: 'Non précisée', daily: 'À la journée', weekly: 'Chaque semaine', monthly: 'Chaque mois', milestone: 'Par étape (jalon)',
   sub_lot: 'À la fin de chaque sous-lot', lot_end: 'À la fin du lot', project_end: 'À la fin du chantier', free: 'Dates et montants libres',
 };
-export const settlementNames: Record<SettlementMode, string> = { direct: 'Virement direct', checked: 'Virement après vérification', card: 'Carte bancaire' };
+export const settlementNames: Record<SettlementMode, string> = { direct: 'Virement direct', checked: 'Virement après vérification', card: 'Carte bancaire', held: 'Argent confié à un intermédiaire' };
 export const eventLabels: Record<AgreementEvent['event_type'], string> = {
   proposed: 'Première proposition', counter_proposed: 'Contre-proposition', accepted: 'Version acceptée', agreed: 'Accord commun atteint', rejected: 'Proposition refusée',
 };
