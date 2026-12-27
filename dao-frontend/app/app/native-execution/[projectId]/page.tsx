@@ -34,18 +34,16 @@ export default function ProjectFollowUpPage() {
   const { projectId } = useParams<{ projectId: string }>();
   // Staff arrive from « Suivi terrain » (?from=dao) and go back there, not to a client list.
   const [fromDao, setFromDao] = useState(false);
-  const [section, setSection] = useState<Section>('planning');
   const [viewer, setViewer] = useState<{ userId: string; owner: boolean; staff: boolean } | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const search = useSearchParams(), choiceParam = search.get('choix');
+  const [section, setSection] = useState<Section>(() => { const wanted = search.get('section'); return wanted && wanted in sectionLabels ? wanted as Section : 'planning'; });
+  const [settled, setSettled] = useState(false);
   const journals = useLiveJournals(projectId ? [projectId] : []);
   const journalLive = journals.includes(projectId);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setFromDao(params.get('from') === 'dao');
-    const wanted = params.get('section');
-    if (wanted && wanted in sectionLabels) setSection(wanted as Section);
+    setFromDao(new URLSearchParams(window.location.search).get('from') === 'dao');
   }, []);
   useEffect(() => {
     let active = true;
@@ -62,7 +60,7 @@ export default function ProjectFollowUpPage() {
       if (!active) return;
       setViewer({ userId: data.user.id, owner: project.data?.client_id === data.user.id, staff: isDaoStaff(((roles.data ?? []) as { role: AppRole }[]).map(row => row.role)) });
       setDocuments((docs.data ?? []) as ProjectDocument[]);
-    })();
+    })().catch(() => {}).finally(() => { if (active) setSettled(true); });
     return () => { active = false; };
   }, [projectId]);
 
@@ -70,6 +68,8 @@ export default function ProjectFollowUpPage() {
   // #587 : modifications des travaux des lots attribués (Client, Artisan titulaire ; staff en lecture — la base décide).
   const available: Section[] = ['planning', ...(journalLive ? ['journal' as const] : []), ...(viewer && (viewer.owner || viewer.staff) ? ['metres' as const] : []), ...(viewer ? ['perimetre' as const, 'versements' as const, 'reception' as const] : []), ...(viewer && !viewer.owner && !viewer.staff ? ['choix' as const] : []), ...(viewer && !viewer.staff ? ['documents' as const, 'conditions' as const] : [])];
   const current = available.includes(section) ? section : 'planning';
+  // Section demandée par le lien, droits pas encore lus : attendre, sans lire tout le planning pour rien (#992).
+  const waiting = section !== 'planning' && current === 'planning' && !settled;
   // Quantités, modifications et conditions : options rangées sous « Plus » ; celle qui est ouverte reste affichée.
   const [showAll, setShowAll] = useState(false);
   const later = available.filter(item => ['metres', 'perimetre', 'conditions'].includes(item) && item !== current);
@@ -91,7 +91,8 @@ export default function ProjectFollowUpPage() {
         className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
         {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="min-h-10 rounded-chip border border-deck-line bg-transparent px-3.5 text-sm font-semibold text-ink/70 hover:bg-sand">{showAll ? 'Moins' : 'Plus'}</button>}</div>
     </nav>}
-    {current === 'planning' && <>
+    {waiting && <Card className="p-5 text-sm text-ink/70"><p role="status">Chargement…</p></Card>}
+    {current === 'planning' && !waiting && <>
       <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />
       <Link href={`/app/native-execution/${projectId}/reception`} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Bilan technique de réception (PDF) →</Link>
     </>}

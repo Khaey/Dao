@@ -181,6 +181,8 @@ test("Versements : rapprochement dans Budget et Synthèse, bilan de réception, 
 
 // #992 : un trop versé sur un lot ne cache pas ce qui reste à payer sur un autre. Les deux versements sont ensuite annulés.
 test("Versements : reste à payer et trop versé séparés entre deux lots", async ({ as, snap }, testInfo) => {
+  // Deux lots, deux Artisans, puis remise en état : plus long que les autres scénarios, surtout quand DEV est lent.
+  test.setTimeout(300_000);
   const note = syntheticLabel("Versement", testInfo.project.name);
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
@@ -204,10 +206,12 @@ test("Versements : reste à payer et trop versé séparés entre deux lots", asy
     }
     return null;
   };
+  const holders = new Map<string, Page>();
   const holderOf = async (name: string) => {
+    if (holders.has(name)) return holders.get(name)!;
     for (const role of ["artisanA", "artisanB"] as const) {
       const page = await as(role);
-      if (await (await openPayments(page, projectId)).getByRole("row", { name, exact: true }).count()) return page;
+      if (await (await openPayments(page, projectId)).getByRole("row", { name, exact: true }).count()) { holders.set(name, page); return page; }
     }
     throw new Error("Aucun Artisan de recette n'est titulaire du lot");
   };

@@ -43,6 +43,18 @@ async function shot(page: Page, name: string, part?: string) {
   await (part ? page.getByTestId(part).screenshot({ path }) : page.screenshot({ path, fullPage: true }));
 }
 
+test('opening payments does not read the whole schedule, and opening the schedule reads it once', async ({ page }) => {
+  let reads = 0;
+  page.on('request', r => { if (new URL(r.url()).pathname === '/api/projects/native-execution') reads++; });
+  await open(page, 'client', null);
+  await page.waitForLoadState('networkidle');
+  expect(reads).toBe(0);
+  await page.goto(`/app/native-execution/${projectId}`);
+  await expect(page.getByText('Format de suivi inattendu.').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(reads).toBe(1);
+});
+
 test('schedule lines always add up to the agreed amount', () => {
   const base: PlanInput = { total: BigInt(20000001), advancePercent: 30, rhythm: 'monthly', count: 3, start: '2026-12-31', subLots: [], edits: {} };
   const monthly = planLines(base);
