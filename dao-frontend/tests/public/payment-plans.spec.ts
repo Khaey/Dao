@@ -148,7 +148,9 @@ test('Client entrusts the money to the holder, the Artisan sees it arrived', asy
 });
 
 test('the money goes back only when the Artisan agrees', async ({ page, browser }) => {
-  const sent = await open(page, 'client', null, heldLot('client', 'to_fix', { note: 'Ajoutez une photo du tableau.' }));
+  const past = { id: id(29), reference: 'DAO-1A2B3C4E', state: 'refused', kind: 'settlement', label: 'Ancienne demande', amountMillimes: '1000', confirmedMillimes: '0', pendingMillimes: '0', remainingMillimes: '1000', installmentNo: null, requestedAt: '2026-12-01T09:00:00Z', account: null, paymentLink: null, accountChanged: false, history: [], canPay: false, canRefuse: false, canCancel: false, check: null };
+  const sent = await open(page, 'client', null, { ...heldLot('client', 'to_fix', { note: 'Ajoutez une photo du tableau.' }), requests: [past] });
+  await expect(page.getByTestId('payment-requests')).toBeVisible(); await expect(page.getByText('directement sur le compte de l’Artisan')).toHaveCount(0);
   await expect(page.getByTestId('held-current')).toContainText('Ajoutez une photo du tableau.');
   await page.getByRole('button', { name: 'Demander le retour de l’argent' }).click(); await page.getByTestId('held-current').getByRole('textbox').fill('Le chantier est arrêté.');
   await page.getByRole('button', { name: 'Demander le retour', exact: true }).click();

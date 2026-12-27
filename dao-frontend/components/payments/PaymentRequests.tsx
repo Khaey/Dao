@@ -12,7 +12,7 @@ import { StatusBadge, ToolButton } from '../ui';
 import { day, field, label, Primary, ReasonForm, type Run } from './parts';
 import { CopyLine } from './CopyLine';
 import { askable } from './PaymentPlan';
-import { awaitsCheck, cleanRib, requestState, showRib, validRib, type Installment, type PaymentLot, type PaymentRequest } from './model';
+import { awaitsCheck, cleanRib, heldOpen, requestState, showRib, validRib, type Installment, type PaymentLot, type PaymentRequest } from './model';
 
 const running = (request: PaymentRequest) => ['open', 'partial', 'paying'].includes(request.state);
 
@@ -24,7 +24,7 @@ export default function PaymentRequests({ lot, projectId, asking, onAsking, busy
   return <section aria-label="Demandes de paiement" className="space-y-3" data-testid="payment-requests">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><h3 className="text-sm font-bold text-ink">Demandes de paiement</h3>
-        <p className="mt-0.5 text-xs text-ink/65">{lot.viewerRole === 'client' ? 'Le virement se fait depuis votre banque, directement sur le compte de l’Artisan.' : 'Le Client paie directement sur votre compte. D.A.O. ne touche pas à l’argent.'}</p></div>
+        {!lot.held?.deposits.some(heldOpen) && <p className="mt-0.5 text-xs text-ink/65">{lot.viewerRole === 'client' ? 'Le virement se fait depuis votre banque, directement sur le compte de l’Artisan.' : 'Le Client paie directement sur votre compte. D.A.O. ne touche pas à l’argent.'}</p>}</div>
       {canAsk && asking === null && <Primary type="button" disabled={busy} onClick={() => onAsking(0)}><Send size={16} aria-hidden="true" />Demander un paiement</Primary>}
     </div>
     {asking !== null && canAsk && <RequestForm key={asking} lot={lot} projectId={projectId} installmentNo={asking} busy={busy} onCancel={() => onAsking(null)}
