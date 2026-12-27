@@ -196,6 +196,17 @@ export class SiteExecutionService {
       p_idempotency_key: requiredText(input.idempotency_key, 'idempotency_key'),
     });
     if (error) throw error;
+    // « Progression après intervention » vaut déclaration d'avancement du lot : l'Artisan ne la saisit pas deux fois.
+    // Un sous-lot n'est pas concerné : son pourcentage n'est pas celui du lot.
+    const after = percent(input.percent, true);
+    if (after !== null && !optionalUuid(input.bid_sub_lot_id, 'bid_sub_lot_id')) {
+      await this.progress({
+        award_item_id: input.award_item_id, percent: after,
+        status: after === 0 ? 'not_started' : after === 100 ? 'completed' : 'in_progress',
+        reason: 'Déclaré avec l’intervention.',
+        idempotency_key: `${requiredText(input.idempotency_key, 'idempotency_key').slice(0, 88)}:avancement`,
+      });
+    }
     return data;
   }
 

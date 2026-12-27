@@ -178,11 +178,13 @@ async function uploadEvidence(projectId: string, file: File) {
 }
 
 function PaymentForm({ lot, projectId, correct, request, busy, onSubmit, onCancel, onError }: { lot: PaymentLot; projectId: string; correct: LotPayment | null; request: PaymentRequest | null; busy: boolean; onSubmit: (body: Record<string, unknown>) => Promise<void>; onCancel: () => void; onError: (text: string) => void }) {
-  const [kind, setKind] = useState(correct?.kind ?? request?.kind ?? 'advance');
+  // Une seule échéance convenue : le versement la concerne, et c'est un règlement sauf si elle est une avance.
+  const only = !correct && !request && lot.installments?.length === 1 ? lot.installments[0] : null;
+  const [kind, setKind] = useState<LotPayment['kind']>(correct?.kind ?? request?.kind ?? (only && only.kind !== 'advance' ? 'settlement' : 'advance'));
   const [amount, setAmount] = useState(correct || request ? String(Number(correct?.amountMillimes ?? request!.remainingMillimes) / 1000).replace('.', ',') : '');
   const [paidOn, setPaidOn] = useState(correct?.paidOn ?? '');
   const [method, setMethod] = useState<LotPayment['method']>(correct?.method ?? (request?.paymentLink ? 'card' : 'transfer'));
-  const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : '');
+  const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : only ? String(only.no) : '');
   const [note, setNote] = useState(correct?.note ?? (request ? `${request.paymentLink ? 'Paiement' : 'Virement'} ${request.reference}` : ''));
   const [reason, setReason] = useState('');
   const form = useRef<HTMLFormElement>(null);
