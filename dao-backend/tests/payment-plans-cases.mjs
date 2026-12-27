@@ -64,9 +64,11 @@ export async function paymentPlansCases(db, test, { U, as }) {
       awardItemId: award.id, kind: 'settlement', amountMillimes: amount, method: 'transfer',
       paidOn: '2026-02-01', historyComplete: true,
     }));
-    eq((await read('proA')).summary.pendingMillimes, amount);
+    const pending = (await read('proA')).summary;
+    eq(pending.pendingMillimes, amount);
+    eq(['stated','complete'].includes(pending.history.state), true);
     await as('clientA', () => rejects(() => pay('confirm', { paymentId }), '42501'));
-    await acting('proA', () => pay('confirm', { paymentId, historyComplete: true }));
+    await acting('proA', () => pay('confirm', { paymentId, ...(pending.history.state === 'stated' ? { historyComplete: true } : {}) }));
     const verify = async () => {
       const row = (await budget()).lots.find(l => l.awarded?.awardItemId === award.id);
       for (const summary of [row.payments, (await read('proA')).summary, (await read('clientA')).summary]) {
