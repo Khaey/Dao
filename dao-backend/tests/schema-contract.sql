@@ -109,6 +109,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261231080000'];
   expected_versions := expected_versions || ARRAY['20270101030000'];
   expected_versions := expected_versions || ARRAY['20261231070000'];
+  expected_versions := expected_versions || ARRAY['20270101050000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
