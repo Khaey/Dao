@@ -163,9 +163,13 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     eq(of('btp_work_painting'), '11000/14000/19000 > 7500/10000/13500');
     eq(of('btp_work_structure'), '860000/1075000/1300000 > 600000/750000/900000');
     eq(of('btp_work_pool'), '36500000/48000000/57500000 > 25550000/33600000/40250000');
-    eq(lowered.length, 28); eq(lowered.every(x => x.h.split(' > ').length === 2), true);
+    eq(lowered.length, 28); eq(lowered.filter(x => x.h.split(' > ').length === 2).length, 21);
+    // Puis sept prix relevés d'après des devis tunisiens : troisième révision, sans toucher aux autres.
+    eq(lowered.filter(x => x.h.split(' > ').length === 3).length, 7);
+    eq(of('btp_work_masonry').split(' > ').at(-1), '36000/45000/54000'); eq(of('dao_price_inner_plaster').split(' > ').at(-1), '16000/19000/23000');
     eq((await one("select count(*)::int from public.btp_sim_rate_events where event_type='revised' and note='Baisse générale de 30 % (27/12/2026)'")), 28);
-    await db.exec(lowering); eq(JSON.stringify(await history()), JSON.stringify(lowered));
+    const field = await readFile(new URL('../supabase/migrations/20270101040000_btp_dao_prices_field_quotes_v1.sql', import.meta.url), 'utf8');
+    await db.exec(lowering); await db.exec(field); eq(JSON.stringify(await history()), JSON.stringify(lowered));
     await as('clientA', () => rejects(() => db.query('select * from dao_private.btp_dao_price_list_v1()'), '42501'));
     await as('clientA', async () => {
       const lines = [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }, { workId: masonry.id, quantity: { value: '2' }, source: { kind: 'declared', reference: 'Plan' } }];

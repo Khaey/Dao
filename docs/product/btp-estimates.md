@@ -152,10 +152,14 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
 - **Baisse générale de 30 %** (27/12/2026, choix d'Ahmed : « les prix sont très chers ») : migration `20270101030000`, une révision
   de plus par prix, l'ancienne reste dans l'historique. Tarifs vérifiés, devis, offres et estimations enregistrées ne changent pas.
   Seul repère tunisien trouvé pour une maison : 700 à 1 000 TND/m² sur un forum sans date (expat.com). À confirmer par l'architecte.
-- **Clôtures** (27/12/2026) : Ahmed juge les murs deux fois trop chers ; mur enduit et mur décoré sont ramenés à la moitié
-  (`FENCE_WALL`). Mur de 2 m : 125 à 170 TND/m, décoré : 185 à 255 TND/m, TTC, hors portail et fondations neuves. Aucune source
-  publique tunisienne trouvée pour un mur : à confirmer par devis. Le grillage de 2 m (60 à 80 TND/m) recoupe les 60 à 90 TND/m
-  posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026). La baisse de 30 % ne s'y ajoute pas : quantités ajustées.
+- **Prix relevés d'après des devis tunisiens** (28/12/2026, accord d'Ahmed) : trois devis et des listes de main-d'œuvre et de matériaux de
+  novembre et décembre 2026, documents privés gardés hors du dépôt. Migration `20270101040000`, HT, main-d'œuvre et matériaux : maçonnerie 45,
+  enduit intérieur 19, enduit de façade 26, carrelage 60, chape 18, démolition 18, terrasse 110 TND/m². Structure, fondations et étanchéité
+  recoupent déjà ces documents. Sable, carrelage et colle restent des hypothèses ; fenêtres, portes, plomberie et électricité n'y figurent pas.
+- **Clôtures** (28/12/2026) : la moitié de prix demandée le 27/12 plaçait le mur complet au niveau de la seule main-d'œuvre. Main-d'œuvre
+  relevée : 130 à 160 TND/m (un des devis précise 2,20 m), 150 à 180 pour 2,50 m, HT. Mur enduit de 2 m : 235 à 320 TND/m, décoré :
+  330 à 445 TND/m, TTC, hors portail et fondations neuves (`FENCE_WALL`) ; le parement décoratif reste une hypothèse. Le grillage de 2 m
+  (60 à 80 TND/m) recoupe les 60 à 90 TND/m posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026).
 - **Durées** (27/12/2026, à la demande d'Ahmed) : hypothèses D.A.O. sans source de marché, à ajuster par l'architecte. Une part fixe plus
   une part qui suit la racine carrée de la taille (`paced`, `dao-estimates.ts`). La durée du barème (Admin › Simulateur) vaut pour la
   taille de référence : maison 150 m², bâtiment 3 000 m², extension 60 m², piscine 32 m², hangar 800 m², clôture 100 m. Les durées de
