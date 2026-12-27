@@ -43,6 +43,10 @@ export const adminReviewTradeProposal = (id: string, decision: 'accept' | 'rejec
 export const proposeTrade = (label: string, context: 'project' | 'profile') =>
   call<{ status: 'pending' | 'exists'; proposal_id?: string; trade_id?: string; name?: string }>('propose_trade', { p_label: label, p_context: context });
 
+/** Intermédiaire qui garde l'argent confié ; sans argument, lecture seule. */
+export type PaymentHolder = { kind: 'dao' | 'bank' | 'provider'; name: string; accountHolder: string; rib: string };
+export const paymentHolder = async (input: PaymentHolder | null = null) => (await call<{ holder: PaymentHolder | null }>('payment_holder_v1', { p_input: input })).holder;
+
 // S4 delegations (A1/A2/A7/A8).
 export type Mandate = { id: string; staff_user_id?: string; staff_label?: string | null; keys: string[]; actions: string[]; scopes: string[]; valid_until: string;
   live?: boolean; reason?: string; created_at?: string; revoked_at?: string | null };

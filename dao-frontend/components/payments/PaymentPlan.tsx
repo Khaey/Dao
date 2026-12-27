@@ -30,6 +30,7 @@ const modeText: Record<SettlementMode, { name: string; help: string }> = {
   held: { name: settlementNames.held, help: 'L’argent est gardé, puis versé à l’Artisan quand l’étape est vérifiée.' },
 };
 const withHolder = (holder?: string | null) => holder ? { ...modeText, held: { name: `Argent confié à ${holder}`, help: modeText.held.help } } : modeText;
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const modeName = (mode: PaymentMode) => mode === 'none' ? rhythmText.lot_end.name : Object.hasOwn(rhythmText, mode) ? rhythmText[mode as PlanRhythm].name : paymentLabels[mode];
 const sum = (rows: Installment[]) => rows.reduce((total, row) => total + BigInt(row.amountMillimes ?? '0'), BigInt(0));
 function summary(mode: PaymentMode, rows: Installment[]) {
@@ -143,11 +144,11 @@ export default function PaymentPlan({ lot, options, busy, agree, onAsk }: { lot:
   return <section aria-label="Façon de payer" className="space-y-3.5 text-sm" data-testid="payment-plan">
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-ink"><span className="flex items-center gap-2"><CalendarClock size={17} aria-hidden="true" className="flex-none text-vif" /><strong>{summary(plan.paymentMode, rows)}</strong></span>
-        <span className="flex items-center gap-2"><ShieldCheck size={17} aria-hidden="true" className="flex-none text-vif" /><strong>{withHolder(lot.held?.holder.name)[plan.settlementMode].name}</strong></span></div>
+        <span className="flex items-center gap-2"><ShieldCheck size={17} aria-hidden="true" className="flex-none text-vif" /><strong>{withHolder(plan.holderName)[plan.settlementMode].name}</strong></span></div>
       {canEdit && !proposal && <ToolButton disabled={busy} onClick={() => setEditing(true)}>Modifier</ToolButton>}
     </div>
     {proposal && !editing && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-ink" data-testid="plan-proposal">
-      <p><strong>{proposal.mine ? 'Votre proposition' : `Proposition ${proposal.role === 'client' ? 'du Client' : 'de l’Artisan'}`} :</strong> {summary(proposal.paymentMode, proposal.installments).toLowerCase()}, {modeText[proposal.settlementMode].name.toLowerCase()}.</p>
+      <p><strong>{proposal.mine ? 'Votre proposition' : `Proposition ${proposal.role === 'client' ? 'du Client' : 'de l’Artisan'}`} :</strong> {summary(proposal.paymentMode, proposal.installments).toLowerCase()}, {lowerFirst(withHolder(proposal.holderName)[proposal.settlementMode].name)}.</p>
       {proposal.installments.length > 0 && <ul className="divide-y divide-deck-line">{proposal.installments.map(l => <li key={l.no} className="flex justify-between gap-4 py-2"><span><strong>{l.label}</strong>{l.dueDate ? <span className="text-ink/65"> · {day(l.dueDate)}</span> : null}</span><span className="tabular-nums">{formatMillimes(l.amountMillimes ?? '0')}</span></li>)}</ul>}
       {proposal.accepted ? <p className="text-ink/75">En attente de la réponse de {partyName[lot.viewerRole === 'client' ? 'contractor' : 'client']}.</p>
         : proposal.otherChanges ? <p className="text-ink/75">Cette proposition change aussi d’autres conditions. <Link href={`/app/awards/${lot.awardId}/conditions`} className="font-semibold text-teal hover:underline">Lire et répondre</Link></p> : null}

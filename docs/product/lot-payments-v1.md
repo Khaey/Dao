@@ -89,10 +89,30 @@ séparées, posées dans les Versements ; rien n'est obligatoire et un lot sans 
   déclare ensuite son versement et l'Artisan le confirme.
 - **Rappel** au Client et à l'Artisan avant une échéance datée et non payée, une seule fois par échéance.
 - **Paramètres › Paiement** (Admin) : clés `payments.*`. Une limite ou un arrêt vaut pour les nouvelles propositions ; ce qui est
-  déjà convenu reste valable. Séquestre et escrow : `implemented: false`, donc impossibles à activer ou à proposer.
+  déjà convenu reste valable.
 
 RPC `lot_payment_check_command_v1` (`check_verify`, `check_fix`, `check_resubmit`), `lot_payment_checks_v1`,
 `send_payment_reminders` ; lecture `GET /api/projects/payments?checks=all|<uuid>`.
+
+## Argent confié à un intermédiaire (#986)
+
+Décision d'Ahmed (27/12/2026) : le Client peut confier l'argent de chaque échéance à un intermédiaire, qui paie l'Artisan après
+vérification de l'étape. Mode **facultatif, éteint par défaut**, réglé dans Paramètres › Paiement (`payments.held`) ; il remplace les
+clés `payments.bank` et `payments.escrow`. Le virement direct reste toujours proposé.
+
+- **Le logiciel ne déplace aucun argent.** Chaque virement se fait à la banque, puis la personne concernée le confirme : date et référence
+  obligatoires pour l'équipe D.A.O. Aucun mouvement n'est déduit ni déclenché automatiquement.
+- **Un seul intermédiaire actif** (D.A.O., banque ou prestataire) : nom, titulaire et RIB saisis par l'Admin. Un accord garde
+  l'intermédiaire choisi à sa signature. Si D.A.O. garde l'argent, un agrément peut être exigé (loi 2016-48) : le réglage le rappelle.
+- **Parcours d'une échéance** : à déposer → déclaré par le Client → reçu → étape terminée (l'Artisan donne son RIB) → vérifiée ou à
+  corriger → Artisan payé. Une avance n'est pas vérifiée. Le versement est alors inscrit et l'Artisan le confirme comme les autres.
+- **Retour au Client** : demandé avec un motif, seulement avec l'accord de l'Artisan, puis confirmé par l'équipe.
+- Tant que de l'argent est confié, le mode de paiement du lot ne change plus et l'attribution ne s'annule pas ; les dates restent modifiables.
+- RIB de l'intermédiaire montré au Client seul, RIB de l'Artisan à l'équipe seule. L'équipe est le Gestionnaire du chantier ou l'Admin,
+  jamais une partie au lot. Historique append-only (`lot_held_deposits`, `lot_held_events`).
+
+RPC `lot_held_command_v1` (`held_*`), `held_payments_v1`, `payment_holder_v1` ; lecture `GET /api/projects/payments?held=all|<uuid>` ;
+écran équipe `/app/dao/held-payments`.
 
 ## Situation du paiement du chantier (#880)
 

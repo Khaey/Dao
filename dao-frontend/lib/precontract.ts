@@ -8,7 +8,7 @@ import { supabaseBrowser } from './supabase-browser';
 
 export type PartyRole = 'client' | 'contractor';
 export type PaymentMode = 'none' | 'daily' | 'weekly' | 'monthly' | 'milestone' | 'sub_lot' | 'lot_end' | 'project_end' | 'free';
-/** Virement direct par défaut, donc jamais écrit. La banque et l'escrow attendent un prestataire : refusés par la base. */
+/** Virement direct par défaut, donc jamais écrit. `held` : l'argent passe par l'intermédiaire réglé dans les Paramètres. */
 export type SettlementMode = 'direct' | 'checked' | 'card' | 'held';
 export type Installment = { label: string; due_date?: string | null; amount_millimes: number; kind?: 'advance' };
 export type SubLotSchedule = { node_key: string; start_date?: string | null; end_date?: string | null; duration_days?: number | null };

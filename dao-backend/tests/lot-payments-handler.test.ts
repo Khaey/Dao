@@ -61,6 +61,21 @@ test('steps to check: the database picks the rows and photos, the server only si
   assert.deepEqual(calls, [['lot_payment_checks_v1', { p_request_id: null }], ['lot_payment_checks_v1', { p_request_id: V }]]);
 });
 
+test('money held by a third party: strict shapes, its own RPCs, readable refusals', async () => {
+  const base = { idempotencyKey: 'pay-key-0013', depositId: V }, declare = { action: 'held_declare', idempotencyKey: 'pay-key-0013', awardId: A, installmentNo: 1, amountMillimes: '4000000', reference: 'DAO-0A1B2C3D' };
+  assert.deepEqual(normalizeLotPaymentCommand(declare)?.input, { awardId: A, installmentNo: 1, amountMillimes: '4000000', reference: 'DAO-0A1B2C3D' });
+  assert.deepEqual(normalizeLotPaymentCommand({ ...base, action: 'held_receive', reference: ' VIR-1 ', date: '2026-12-26' })?.input, { depositId: V, reference: 'VIR-1', date: '2026-12-26' });
+  assert.deepEqual(normalizeLotPaymentCommand({ ...base, action: 'held_ready', accountHolder: ' Sami ', rib: request.rib })?.input, { depositId: V, accountHolder: 'Sami', rib: RIB });
+  assert.deepEqual(normalizeLotPaymentCommand({ ...base, action: 'held_verify' })?.input, { depositId: V });
+  for (const bad of [{ ...declare, reference: 'DAO-1' }, { ...declare, installmentNo: 0 }, { ...declare, amountMillimes: 4000000 }, { ...base, action: 'held_receive', reference: 'VIR-1', date: '2026-02-30' }, { ...base, action: 'held_release', date: '2026-12-26' },
+    { ...base, action: 'held_ready' }, { ...base, action: 'held_fix' }, { ...base, action: 'held_missing', note: 'non' }, { ...base, action: 'held_return_request' }, { ...base, action: 'held_withdraw', note: 'Erreur de ma part' }]) assert.equal(normalizeLotPaymentCommand(bad), null, JSON.stringify(bad));
+  const calls: any[] = [], db = { rpc: async (name: string, args: any) => { calls.push([name, args]); return { data: { rows: [] }, error: null }; } }, api = createLotPaymentsHandler(db, async () => ({ id: 'actor' })), url = 'https://dao.test/api/projects/payments';
+  assert.equal((await api(new Request(`${url}?held=all`))).status, 200); assert.equal((await api(new Request(`${url}?held=${V}`))).status, 200); assert.equal((await api(new Request(`${url}?held=all&checks=all`))).status, 400);
+  assert.equal((await api(new Request(url, { method: 'POST', body: JSON.stringify(declare) }))).status, 200);
+  assert.deepEqual(calls.map(c => c[0]), ['held_payments_v1', 'held_payments_v1', 'lot_held_command_v1']); assert.deepEqual(calls[1][1], { p_deposit_id: V });
+  assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_held_closed' }).status, 409);
+});
+
 test('payment errors (#850): readable, no SQL leak', () => {
   assert.equal(lotPaymentErrorMessage({ code: '42501', hint: 'payment_other_party' }).code, 'OTHER_PARTY');
   assert.equal(lotPaymentErrorMessage({ code: '23514', hint: 'payment_closed' }).status, 409);
