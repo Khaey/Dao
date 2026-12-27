@@ -77,3 +77,19 @@ test('écran de secours : en arabe et de droite à gauche quand la langue est l�
   await expect(page.getByRole('button', { name: 'عاود جرّب' })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
+
+test('« Application error » dans un contenu de D.A.O. : aucun rechargement', async ({ page }) => {
+  await page.goto('/auth/login');
+  await page.waitForFunction(() => Boolean((window as unknown as { next?: { router?: unknown } }).next?.router));
+  await page.getByPlaceholder('Votre email').fill('saisie@exemple.tn');
+  // Tout en haut de la page, puis avec le repère de Next.js mais ailleurs dans la page ; un fichier manque en plus.
+  await page.evaluate(() => {
+    const first = document.createElement('p'); first.textContent = 'Application error: message d’un client'; document.body.prepend(first);
+    const script = document.createElement('script'); script.src = '/_next/static/chunks/disparu.js'; document.head.append(script);
+  });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { document.body.append(document.body.firstElementChild!); document.documentElement.id = '__next_error__'; });
+  await page.waitForTimeout(500);
+  await expect(page.getByPlaceholder('Votre email')).toHaveValue('saisie@exemple.tn');
+  await expect(page.getByTestId('page-recovery')).toHaveCount(0);
+});

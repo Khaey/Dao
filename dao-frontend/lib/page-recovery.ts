@@ -14,6 +14,7 @@ const inline = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003
 /**
  * Script posé avant tout autre. `daoReload()` recharge une seule fois par version de l'application (nom de son premier
  * fichier) et répond `false` si c'est déjà fait, hors connexion ou sans stockage : jamais de boucle.
+ * Le message brut n'est reconnu que s'il remplace toute la page de Next.js, jamais dans un contenu de D.A.O.
  * Un fichier manquant ne recharge pas une page déjà utilisable : la saisie en cours serait perdue.
  */
 export const recoveryBoot = `(function(){
@@ -26,10 +27,11 @@ location.reload();return true}catch(e){return false}};
 function recover(){if(done)return;done=true;if(!window.daoReload())show()}
 function show(){if(!document.body){document.addEventListener('DOMContentLoaded',show);return}
 var h=document.documentElement,t=texts[h.lang==='ar-TN'?'ar':'fr'];h.removeAttribute('data-langue');document.body.innerHTML=screen.replace(/#(\\d)/g,function(m,i){return t[i]})}
-function broken(){return !document.body||!document.body.innerText.trim()||/^\\s*Application error:/.test(document.body.innerText)}
+function raw(){var h=document.documentElement;return Boolean(h&&h.id==='__next_error__'&&document.body&&/^\\s*Application error:/.test(document.body.textContent))}
+function broken(){return !document.body||!document.body.innerText.trim()||raw()}
 addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='SCRIPT'||!/\\/_next\\/static\\//.test(t.src)||navigator.onLine===false)return;
 if(window.next&&window.next.router)setTimeout(function(){if(broken())recover()},1000);else recover()},true);
-function check(){if(document.documentElement&&document.documentElement.id==='__next_error__'&&document.body&&/^\\s*Application error:/.test(document.body.textContent))recover()}
+function check(){if(raw())recover()}
 var o=new MutationObserver(check);o.observe(document,{childList:true});o.observe(document.documentElement,{attributes:true,attributeFilter:['id']});
 })();`;
 
