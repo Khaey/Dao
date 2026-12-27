@@ -20,6 +20,8 @@ jobs:
     if: vars.DAO_PROD_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Même code d'essai que la mise en ligne : un secret du dépôt resté ancien provoquait une fausse alerte (#925).
+    environment: production
     steps:
       - uses: actions/checkout@v4
         with:

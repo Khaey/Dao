@@ -3,7 +3,7 @@ import {
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SizeKey, type Tier, type Wish,
 } from './contract.js';
-import { HOUSE_MODEL_FACTOR, applyPrices, buildingFactor, houseShare, includesWork, pricesOf, roomEstimate, unitPrice, wholeShare, wishEstimate } from './dao-estimates.js';
+import { HOUSE_MODEL_FACTOR, POOL_AREA, addedEstimates, applyPrices, buildingFactor, houseShare, includesWork, pricesOf, replacesPool, roomEstimate, unitPrice, wholeShare, wishEstimate } from './dao-estimates.js';
 import { publishedNatureCovered } from '../btp-reference/nature-evidence.js';
 
 export class SimulatorInputError extends Error {}
@@ -378,22 +378,32 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
     for (const wish of Object.keys(WISH_WORKS) as Wish[]) {
       const work = WISH_WORKS[wish];
       if (a.removed?.includes(work) || !(a.wishes?.includes(wish) || a.added?.includes(work))) continue;
+      if (wish === 'pool' && replacesPool(prices, a.added)) continue;
       const extra = (code: string, label: string, basis: string, min: number, max: number, source: string) =>
         cost.lines.push({ code, label, lotCodes: [], min, max, basis, sources: [source], tierDependent: false });
       if (wish !== 'pool') { const e = wishEstimate(prices, wish); extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE); continue; }
       const rate = catalog.rates.find(r => r.measure === 'cost' && r.projectKind === 'other' && r.scope === 'pool' && r.variant === 'concrete');
-      const area = a.sizes?.pool;
+      // Cochée dans la liste des travaux, sa surface n'a pas été demandée : bassin courant.
+      const area = a.sizes?.pool ?? (a.wishes?.includes('pool') ? undefined : POOL_AREA);
       if (rate && area) extra('estimate.construction.pool', 'Piscine en béton', `bassin de ${area} m²`, rate.min * area, rate.max * area, rate.sourceCode);
       else cost.unpriced.push({ code: 'pool', label: 'Piscine' });
     }
+  }
+  // Un travail coché en plus est chiffré avec la liste de prix. Sans prix ou sans surface il est signalé, jamais passé sous
+  // silence (les études ont déjà leur mention). Un travail habituel non compris reste signalé : personne ne l'a demandé.
+  let included: string[] = [];
+  if (own) {
+    const missing = lots.flatMap(lot => lot.works).filter(w => w.selected && !includesWork(w.code, house ? null : rooms, a.condition)
+      && (house ? !Object.values(WISH_WORKS).includes(w.code) && !HOUSE_STUDIES.includes(w.code) : !!a.added?.includes(w.code)));
+    const asked = cost.perUnit ? [] : missing.filter(w => !house || (w.relevance !== 'usual' && w.relevance !== 'verify'));
+    const added = addedEstimates(prices, asked, { rooms: house ? null : rooms, condition: a.condition, dwelling: a.dwelling, model: a.model, sizes: a.sizes ?? {}, removed });
+    for (const l of added.lines) cost.lines.push({ ...l, code: `estimate.${a.kind}.added.${l.code}`, lotCodes: [], sources: [OWN_GUIDE], tierDependent: false });
+    included = added.included.map(w => w.label);
+    for (const w of missing) if (!asked.includes(w) || added.unpriced.includes(w)) { cost.unpriced.push({ code: w.code, label: w.label }); cost.status = 'partial'; }
+  }
+  if (own && !cost.perUnit) {
     cost.totalMin = cost.lines.reduce((s, l) => s + l.min, 0);
     cost.totalMax = cost.lines.reduce((s, l) => s + l.max, 0);
-  }
-  // Un travail retenu et absent du prix est signalé, jamais passé sous silence (les études ont déjà leur mention).
-  if (own) for (const lot of lots) for (const w of lot.works) {
-    if (!w.selected || (house ? Object.values(WISH_WORKS).includes(w.code) || HOUSE_STUDIES.includes(w.code) : !a.added?.includes(w.code)) || includesWork(w.code, house ? null : rooms, a.condition)) continue;
-    cost.unpriced.push({ code: w.code, label: w.label });
-    cost.status = 'partial';
   }
   if (house || cost.perUnit) cost.status = 'partial';
   for (const l of cost.lines) {
@@ -407,6 +417,7 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
       : 'Repère national sur la surface habitable totale, tous niveaux confondus. Terrain, études et options comme le jardin à prévoir séparément.'
     : 'Repère national de rénovation. Les pièces comprises dans le logement entier ne sont pas ajoutées une seconde fois.'];
   if (cost.lines.some(l => (catalog.guides ?? []).some(g => g.source.kind === 'dao_rule' && l.sources.includes(g.source.code)))) cost.notes[0] += ' Montants calculés par D.A.O., toutes taxes comprises, pas encore relus par un professionnel.';
+  if (included.length) cost.notes[0] += ` Sans supplément, car ce prix couvre déjà un travail équivalent : ${included.join(', ')}.`;
   if (cost.perUnit) cost.notes.push('Prix au m² du premier poste. Précisez les surfaces pour obtenir le total.');
   cost.notes.push(NOTE);
   return cost;

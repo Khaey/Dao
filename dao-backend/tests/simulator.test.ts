@@ -5,7 +5,7 @@ import { renderSimulationPdf, range } from '../src/simulator/pdf.js';
 import { SimulatorService, claimSimulation, validateContact, reportEmail } from '../src/simulator/service.js';
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from '../src/server/simulatorHandler.js';
 import { readFileSync } from 'node:fs';
-import { SIMULATOR_PRICE_CODES, referenceRanges } from '../src/simulator/dao-estimates.js';
+import { SIMULATOR_PRICE_CODES, addedEstimates, referenceRanges } from '../src/simulator/dao-estimates.js';
 import type { SimCatalog, SimRate, SimWorkPrice } from '../src/simulator/contract.js';
 
 // Liste de prix du référentiel, telle que la migration la crée : (position, code, unité, libellé, prix moyen…).
@@ -456,7 +456,11 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
     assert.ok(cost({ ...flat, rooms, removed: [work] }).totalMin < cost({ ...flat, rooms }).totalMin, `${rooms[0]} sans ${work}`);
   assert.equal(cost({ ...flat, added: ['btp_work_painting'] }).totalMin, cost(flat).totalMin);
   assert.equal(cost({ ...flat, rooms: ['kitchen'], removed: [...works, 'btp_work_kitchen'] }).status, 'unavailable');
-  assert.deepEqual(cost({ ...flat, added: ['btp_work_terrace'] }).unpriced.map(u => u.code), ['btp_work_terrace']);
+  // Un travail coché en plus est chiffré, y compris une piscine dont la surface n'a pas été demandée.
+  const terrace = cost({ ...flat, added: ['btp_work_terrace'] });
+  assert.deepEqual([terrace.status, terrace.unpriced.length], ['complete', 0]);
+  assert.equal(terrace.totalMin - cost(flat).totalMin, terrace.lines.find(l => l.code === 'estimate.renovation.added.btp_work_terrace')!.min);
+  assert.equal(cost({ ...house, sizes: { surface: 200 }, added: ['btp_work_pool'] }).totalMin, 260000000 + 32 * 1525000);
   assert.ok(cost({ ...house, removed: ['btp_work_painting'] }).totalMin < base.totalMin);
   const facade = simulate(own, validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['facade'], condition: 'full', sizes: { facade: 100 } }));
   assert.ok(facade.lots.every(l => l.works.every(w => !w.selected || w.code === 'btp_work_facade_render')), 'une façade ne demande ni carrelage ni électricité');
@@ -507,4 +511,32 @@ test('price list: starting prices give exactly the amounts already online; one c
   // Un prix minuscule ne fait jamais disparaître le prix d'un parcours.
   const tiny = referenceRanges(Object.fromEntries(workPrices.map(p => [p.code, 1])));
   assert.ok(Object.values(tiny).every(([min, max]) => min > 0 && max >= min));
+});
+
+// #836 : chaque travail que le visiteur peut cocher finit par un prix, sans compter deux fois ce qui est déjà compris.
+test('added works: priced from the list, equivalents only add the difference, never counted twice', () => {
+  const prices: Record<string, number> = { ...Object.fromEntries(workPrices.map(p => [p.code, p.amount])), btp_work_parquet_massif_ou_contrecolle: 88000, btp_work_sol_stratifie_ou_parquet_flottant: 44000,
+    btp_work_zellige_ou_marbre: 170000, btp_work_fenetre_en_bois: 1050000, btp_work_fenetre_en_aluminium_isolante: 730000, btp_work_climatiseur_split_12_000_btu: 1850000, btp_work_piscine_en_coque: 1550000 };
+  const W = (code: string) => ({ code: `btp_work_${code}`, label: code });
+  const apartment = { rooms: ['whole' as const], condition: 'full' as const, dwelling: 'apartment' as const, model: null, sizes: { whole: 100 }, removed: new Set<string>() };
+  const price = (codes: string[], scope: object = {}, list = prices) => addedEstimates(list, codes.map(W), { ...apartment, ...scope });
+  const one = (code: string, scope: object = {}) => price([code], scope).lines[0];
+
+  // 3 climatiseurs × 1 850 TND HT, TVA de 19 %, plus ou moins 20 %.
+  assert.deepEqual(one('climatiseur_split_12_000_btu'), { ...one('climatiseur_split_12_000_btu'), basis: 'quantité : 3', min: 5300000, max: 7950000 });
+  assert.ok(one('climatiseur_split_12_000_btu', { sizes: { whole: 200 } }).min > one('climatiseur_split_12_000_btu').max, 'la surface compte');
+
+  // Parquet à la place du carrelage : la différence seulement ; carrelage décoché : le prix entier.
+  assert.equal(one('parquet_massif_ou_contrecolle').basis, 'environ 40 m², différence de prix');
+  assert.equal(one('parquet_massif_ou_contrecolle', { removed: new Set(['btp_work_tiling']) }).basis, 'environ 40 m²');
+  assert.ok(one('parquet_massif_ou_contrecolle').max < one('parquet_massif_ou_contrecolle', { removed: new Set(['btp_work_tiling']) }).min);
+  assert.deepEqual(price(['sol_stratifie_ou_parquet_flottant']).included.map(w => w.code), ['btp_work_sol_stratifie_ou_parquet_flottant'], 'moins cher que le carrelage déjà compté');
+  // Deux fenêtres cochées se partagent les mêmes ouvertures.
+  const both = price(['fenetre_en_bois', 'fenetre_en_aluminium_isolante']).lines;
+  assert.ok(both.every(l => l.max < one(l.label).min));
+  // Une seule piscine, en coque si elle est cochée.
+  assert.deepEqual(price(['pool', 'piscine_en_coque']).lines.map(l => l.basis), ['environ 32 m²']);
+  assert.equal(price(['pool', 'piscine_en_coque']).lines[0].label, 'piscine_en_coque');
+  // Sans prix dans la liste ou ouvrage inconnu : signalé, jamais une erreur.
+  assert.deepEqual(price(['climatiseur_split_12_000_btu', 'ouvrage_inconnu'], {}, Object.fromEntries(workPrices.map(p => [p.code, p.amount]))).unpriced.length, 2);
 });
