@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } fro
 import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Card } from '../ui';
+import { pendingDecisions } from '../../lib/pending-decisions';
 import ProofThumb from './ProofThumb';
 import ProjectHero, { ProgressRing } from '../project-tabs/ProjectHero';
 import { DELAY_CAUSE_LABELS, type DelaysSnapshot } from '../execution-native/ScheduleDelays';
@@ -15,12 +16,12 @@ import { todayProofLabel, type ProjectToday } from '../../../dao-backend/src/pro
 import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/hero';
 
 export type DashboardProject = { id: string; title: string; projectType?: string };
-type Loaded = { id: string; title: string; projectType?: string; today: ProjectToday | null; delays: DelaysSnapshot | null };
+type Loaded = { id: string; title: string; projectType?: string; today: ProjectToday | null; delays: DelaysSnapshot | null; /** Absent : compteur de la synthèse (démonstration). */ decisions?: number | null };
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
 const proofTone: Record<string, string> = { 'Justificatif joint': 'bg-emerald-700 text-white', 'Déclaré': 'bg-sand text-ink/75', 'Non démarré': 'bg-sand text-ink/75' };
 const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 
-export default function DashboardOverview({ projects, aside }: { projects: DashboardProject[]; aside: ReactNode }) {
+export default function DashboardOverview({ projects, aside, onDecisions }: { projects: DashboardProject[]; aside: ReactNode; /** Décisions en attente par chantier, pour « À faire maintenant ». */ onDecisions?: (counts: Record<string, number>) => void }) {
   const [loaded, setLoaded] = useState<Loaded[] | null>(null);
   const key = projects.map(p => p.id).join(',');
   useEffect(() => {
@@ -28,12 +29,13 @@ export default function DashboardOverview({ projects, aside }: { projects: Dashb
     setLoaded(null);
     void Promise.all(projects.map(async project => {
       const supabase = supabaseBrowser();
-      const [today, delays] = await Promise.all([
+      const [today, delays, decisions] = await Promise.all([
         supabase.rpc('project_today_v1', { p_project_id: project.id }),
         supabase.rpc('schedule_delays_v1', { p_project_id: project.id }),
+        pendingDecisions(project.id),
       ]);
-      return { id: project.id, title: project.title, projectType: project.projectType, today: today.error ? null : today.data as ProjectToday, delays: delays.error ? null : delays.data as DelaysSnapshot } satisfies Loaded;
-    })).then(result => { if (live) setLoaded(result); });
+      return { id: project.id, title: project.title, projectType: project.projectType, today: today.error ? null : today.data as ProjectToday, delays: delays.error ? null : delays.data as DelaysSnapshot, decisions } satisfies Loaded;
+    })).then(result => { if (!live) return; setLoaded(result); onDecisions?.(Object.fromEntries(result.map(item => [item.id, item.decisions ?? 0]))); });
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -50,7 +52,7 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
     if (!loaded) return null;
     const inputs: DashboardInput[] = loaded.filter(item => item.today).map(item => ({
       projectId: item.id, title: item.title, projectType: item.projectType, today: item.today as ProjectToday,
-      maxDelayDays: item.delays ? Math.max(0, ...item.delays.items.map(d => d.daysLate)) : null,
+      maxDelayDays: item.delays ? Math.max(0, ...item.delays.items.map(d => d.daysLate)) : null, decisions: item.decisions,
     }));
     return aggregateDashboard(inputs);
   }, [loaded]);
@@ -66,7 +68,7 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
     { value: String(overview.lotsRunning), label: overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours' },
     { value: String(overview.lotsDone), label: overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé' },
     { value: delayLabel, label: 'retard maximal', alert: Boolean(overview.maxDelayDays) },
-    { value: String(overview.decisions), label: overview.decisions > 1 ? 'décisions en attente' : 'décision en attente' },
+    { value: overview.decisions === null ? '—' : String(overview.decisions), label: (overview.decisions ?? 0) > 1 ? 'décisions en attente' : 'décision en attente' },
   ];
   const firstId = overview.rows[0]?.projectId;
   const isOpen = (id: string) => openIds ? openIds.has(id) : id === firstId && typeof window !== 'undefined' && window.innerWidth > 700;

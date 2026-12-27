@@ -1,5 +1,6 @@
 'use client';
 
+import { shownPercent } from '../../../dao-backend/src/project-journey/today';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
@@ -21,8 +22,8 @@ export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
     void supabase.from('project_versions').select('project_type').eq('project_id', id).order('version_no', { ascending: false }).limit(1).maybeSingle()
       .then(({ data }) => { if (active) setType((data as { project_type?: string | null } | null)?.project_type ?? null); });
     void Promise.resolve(supabase.rpc('project_today_v1', { p_project_id: id })).then(({ data, error }) => {
-      const d = data as { global_percent?: number | null; lots_total?: number | null } | null;
-      if (active) setPercent(!error && d && typeof d.global_percent === 'number' && (d.lots_total ?? 0) > 0 ? d.global_percent : null);
+      const d = data as { global_percent?: number | null; lots_total?: number | null; lots?: { percent: number }[] } | null;
+      if (active) setPercent(!error && d && typeof d.global_percent === 'number' && (d.lots_total ?? 0) > 0 ? shownPercent(d.global_percent, d.lots ?? []) : null);
     }).catch(() => { if (active) setPercent(null); });
     return () => { active = false; };
   }, [id]);

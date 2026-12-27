@@ -9,6 +9,8 @@ import { Check, ClipboardCheck, Coins, Download, Flag, Plus, ShieldCheck, Trash2
 import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
 import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedProjectFile } from '../documents/dossier-model';
+import { balanceParts } from '../../../dao-backend/src/project-journey/balance';
+import { overpaid } from '../payments/balance';
 import { day, field, label, Primary, ReasonForm, type Run } from '../payments/parts';
 import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { Card, DataTable, SectionHeading, StatusBadge, ToolButton, type DataColumn } from '../ui';
@@ -65,8 +67,7 @@ export default function ProjectReception({ projectId }: { projectId: string }) {
   const showDetail = current && (requested || current.reception);
   const reserves = active.reduce((n, l) => n + l.openReserves.length, 0);
   const warranties = lots.flatMap(l => l.reception?.state === 'confirmed' ? l.reception.content.warranties : []).filter(w => warrantyActive(w, today())).length;
-  const unknown = active.some(l => l.money.balanceMillimes === null);
-  const total = active.reduce((n, l) => n + BigInt(l.money.balanceMillimes ?? '0'), BigInt(0));
+  const parts = balanceParts(active.map(l => l.money.balanceMillimes));
 
   return <div className="space-y-4" data-testid="project-reception">
     {active.length > 0 && <div className={summaryGrid}>
@@ -74,7 +75,7 @@ export default function ProjectReception({ projectId }: { projectId: string }) {
         : <SummaryTile icon={<ClipboardCheck size={20} />} testId="reception-lots" value={String(active.length)} label={active.length > 1 ? 'Lots attribués' : 'Lot attribué'} mobileLabel="Lots" />}
       <SummaryTile icon={<TriangleAlert size={20} />} testId="reception-reserves" value={String(reserves)} label="Réserves à lever" mobileLabel="Réserves" />
       <SummaryTile icon={<ShieldCheck size={20} />} testId="reception-warranties" value={String(warranties)} label="Garanties en cours" mobileLabel="Garanties" />
-      <SummaryTile icon={<Coins size={20} />} testId="reception-balance" value={unknown ? 'À préciser' : balance(String(total))} label="Solde final" mobileLabel="Solde" hint={unknown ? 'Connu quand chaque historique est complet' : null} />
+      <SummaryTile icon={<Coins size={20} />} testId="reception-balance" value={parts ? formatMillimes(parts.remainingMillimes) : 'À préciser'} label="Reste à payer" hint={parts ? overpaid(parts) : 'Connu quand chaque historique est complet'} />
     </div>}
     {message && <p role="status" className={cn(note, 'border-l-deck-green')}>{message}</p>}
     {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}

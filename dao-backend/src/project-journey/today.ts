@@ -19,6 +19,9 @@ export type ProjectToday = {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
+/** Avancement affiché : l'arrondi pondéré n'annonce jamais 100 % tant qu'un lot n'est pas terminé (#992). */
+export const shownPercent = (percent: number, lots: ReadonlyArray<Pick<TodayLot, 'percent'>>) => percent >= 100 && lots.some(lot => lot.percent < 100) ? 99 : percent;
+
 /** Phrase d'accroche du bandeau, déduite uniquement des chiffres lus (aucun retard inventé). */
 export function todayHeadline(t: Pick<ProjectToday, 'global_percent' | 'lots_total' | 'lots_running' | 'lots_done' | 'decisions_pending'>): string {
   if (t.lots_total === 0) return 'Aucun lot attribué pour le moment : le suivi démarre dès la première attribution.';

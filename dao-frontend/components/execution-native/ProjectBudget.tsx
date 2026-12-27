@@ -12,7 +12,9 @@ import { StatusBadge } from '../ui/layout';
 import { Card, SectionHeading } from '../ui';
 import { lotIcon } from '../ui/lot-icon';
 import { situationStatus } from './work-situation-model';
+import { balanceParts } from '../../../dao-backend/src/project-journey/balance';
 import { formatMillimes, paymentAmount } from '../../lib/money';
+import { overpaidNet } from '../payments/balance';
 import type { MoneySummary } from '../payments/model';
 import { WorkItemsError, workItemsApi } from '../work-items/workItemsApi';
 
@@ -59,6 +61,7 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
   const { state, data } = read;
   const payments = data?.payments;
   const tracked = Boolean(payments);
+  const parts = payments ? balanceParts((data?.lots ?? []).flatMap(l => l.payments ? [l.payments.balanceMillimes] : [])) : null;
   const columns = useMemo<DataColumn<BudgetLot>[]>(() => [
     { id: 'lot', header: 'Lot', cell: l => { const [Icon, color] = lotIcon(l.title ?? ''); return <span className="flex items-center gap-2.5 font-semibold text-ink"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} />{l.title ?? 'Lot'}</span>; }, sortValue: l => l.title ?? '' },
     { id: 'coverage', header: 'Estimation', stackLabel: 'Estimation', cell: l => <StatusBadge vivid tone={COVERAGE[l.coverage.status].tone}>{COVERAGE[l.coverage.status].label}{l.coverage.totalItems ? ` · ${l.coverage.pricedItems}/${l.coverage.totalItems}` : ''}</StatusBadge>, sortValue: l => l.coverage.totalItems ? l.coverage.pricedItems / l.coverage.totalItems : -1 },
@@ -67,7 +70,7 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     { id: 'revised', header: 'Attribué révisé', stackLabel: 'Révisé', align: 'right', cell: l => l.awarded ? <strong>{formatMillimes(l.awarded.revisedMillimes)}</strong> : '—', sortValue: l => l.awarded ? Number(l.awarded.revisedMillimes) : -1 },
     ...(tracked ? [
       { id: 'paid', header: 'Payé et confirmé', stackLabel: 'Payé', align: 'right' as const, cell: (l: BudgetLot) => !l.payments ? '—' : l.payments.paidMillimes === null && l.payments.confirmedCount === 0 ? 'À préciser' : formatMillimes(l.payments.confirmedMillimes), sortValue: (l: BudgetLot) => l.payments ? Number(l.payments.confirmedMillimes) : -1 },
-      { id: 'balance', header: 'Solde', stackLabel: 'Solde', align: 'right' as const, cell: (l: BudgetLot) => !l.payments ? '—' : l.payments.balanceMillimes === null ? 'À préciser' : formatMillimes(l.payments.balanceMillimes), sortValue: (l: BudgetLot) => l.payments?.balanceMillimes == null ? null : Number(l.payments.balanceMillimes) },
+      { id: 'balance', header: 'Solde', stackLabel: 'Solde', align: 'right' as const, cell: (l: BudgetLot) => !l.payments ? '—' : l.payments.balanceMillimes === null ? 'À préciser' : l.payments.balanceMillimes.startsWith('-') ? `${formatMillimes(l.payments.balanceMillimes.slice(1))} versés en plus` : formatMillimes(l.payments.balanceMillimes), sortValue: (l: BudgetLot) => l.payments?.balanceMillimes == null ? null : Number(l.payments.balanceMillimes) },
     ] : []),
     { id: 'holder', header: 'Titulaire', hideBelow: 'lg', cell: l => l.awarded?.contractorName ?? 'Non attribué' },
   ], [tracked]);
@@ -88,7 +91,8 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
       <div className="rounded-xl bg-sand p-3 text-sm text-ink" data-testid="budget-payments">
         <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
           <div className="flex gap-2"><dt>Payé</dt><dd className="font-semibold">{payments && data.paidMillimes == null ? 'À préciser' : paymentAmount(data.paidMillimes)}</dd></div>
-          <div className="flex gap-2"><dt>Solde</dt><dd className="font-semibold">{payments && data.balanceMillimes == null ? 'À préciser' : paymentAmount(data.balanceMillimes)}</dd></div>
+          <div className="flex gap-2"><dt>Reste à payer</dt><dd className="font-semibold">{parts ? formatMillimes(parts.remainingMillimes) : payments && data.balanceMillimes == null ? 'À préciser' : paymentAmount(data.balanceMillimes)}</dd></div>
+          {parts && parts.overpaidMillimes !== '0' && <><div className="flex gap-2"><dt>Versé en trop</dt><dd className="font-semibold">{formatMillimes(parts.overpaidMillimes)}</dd></div><div className="flex gap-2"><dt>Solde net</dt><dd className="font-semibold">{overpaidNet(parts)}</dd></div></>}
         </dl>
         {payments && payments.lots > 0 && <ul className="mt-2 space-y-0.5 text-sm text-ink/80" data-testid="budget-reconciliation">
           {data.paidMillimes == null && <li>Confirmé à ce jour : {formatMillimes(payments.confirmedMillimes)}. Historique complet sur {payments.completeLots}/{payments.lots} lot{payments.lots > 1 ? 's' : ''}.</li>}
