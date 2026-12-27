@@ -1,5 +1,7 @@
 # D.A.O. — Passation officielle PILOT 14 (04/11/2026)
 
+> **Reprise actuelle : [point de situation du 27/12/2026](pilot-14-reprise-2026-12-27.md).** Le document ci-dessous est une archive.
+
 > **Canal officiel : [issue PILOT 14 #556](https://github.com/Khaey/Dao/issues/556).** Snapshot historique du **04/11/2026**, établi à partir de GitHub, des preuves publiées dans les tickets, des deux audits indépendants du Coordinateur et des décisions explicites du propriétaire. **À revérifier lors de chaque reprise.**
 >
 > **Aucune intervention PROD autorisée dans cette passation.** Un ticket ouvert, un commentaire ou une PR ne déclenchent pas une session d'agent.

@@ -1,5 +1,7 @@
 # D.A.O. — Registre des agents et responsabilités
 
+> **À lire d'abord : [point de situation du 27/12/2026 pour PILOT 14](pilot/pilot-14-reprise-2026-12-27.md)** (livré, en cours, à décider). Les états plus bas sont datés.
+
 **État GitHub vérifié au 04 novembre 2026.** Coordination courante : **[PILOT 14 — #556](https://github.com/Khaey/Dao/issues/556)**. Passation complète : [PILOT 14](pilot/pilot-14-handover.md), [deux contre-audits indépendants](pilot/pilot-14-independent-reviews.md), [archives originales v1](pilot/audits/2026-11-03-second-avis-v1.md) et [v2](pilot/audits/2026-11-03-second-avis-v2.md). Historique : [PILOT 13 — #511](https://github.com/Khaey/Dao/issues/511) et [PILOT 12 — #436](https://github.com/Khaey/Dao/issues/436), **non actuels**. Les statuts ci-dessous sont un snapshot ; les issues ouvertes et sessions silencieuses **ne prouvent pas** qu'un agent exécute effectivement du travail.
 
 ## Checkpoint actualisé — 06 novembre 2026
