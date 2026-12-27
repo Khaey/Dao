@@ -153,6 +153,11 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
   (`FENCE_WALL`). Mur de 2 m : 125 à 170 TND/m, décoré : 185 à 255 TND/m, TTC, hors portail et fondations neuves. Aucune source
   publique tunisienne trouvée pour un mur : à confirmer par devis. Le grillage de 2 m (60 à 80 TND/m) ne change pas : il recoupe
   les 60 à 90 TND/m posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026).
+- **Durées** (27/12/2026, à la demande d'Ahmed) : hypothèses D.A.O. sans source de marché, à ajuster par l'architecte. Une part fixe plus
+  une part qui suit la racine carrée de la taille (`paced`, `dao-estimates.ts`). La durée du barème (Admin › Simulateur) vaut pour la
+  taille de référence : maison 150 m², bâtiment 3 000 m², extension 60 m², piscine 32 m², hangar 800 m², clôture 100 m. Les durées de
+  rénovation, absentes du barème, sont dans `RENOVATION_DAYS` ; une durée de rénovation saisie dans le barème les remplace, sans adaptation.
+- **Classement** : un hangar devient un chantier « Bâtiment » dès 100 m², une extension « Logement » dès 60 m² construits.
 - **Transmission au dossier** (audit du 27/12/2026) : le texte remis à l'assistant garde matériau, hauteur, gamme, pièces et
   niveau de travaux ; les réponses d'origine sont jointes au brouillon (`simulationOrigin.answers`). Deux prix différents ne
   donnent jamais le même texte (test). Un poste non chiffré est écrit à côté du montant (« Hors isolation extérieure »).

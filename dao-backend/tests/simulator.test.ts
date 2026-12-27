@@ -80,7 +80,8 @@ test('simulator: construction costs come only from verified rates, per poste and
   assert.equal(report.schedule.status, 'available');
   assert.deepEqual(report.schedule.phases.map(p => p.label), ['Études', 'Gros œuvre', 'Extérieurs']);
   assert.equal(report.schedule.phases[2].startMinDays, report.schedule.phases[1].startMinDays);
-  assert.equal(report.schedule.totalMaxDays, 240);
+  // 60 + 180 jours pour 150 m², adaptés aux 200 m² déclarés
+  assert.equal(report.schedule.totalMaxDays, 263);
   assert.ok(report.complexity.level >= 4);
   assert.ok(report.checks.some(c => c.title === 'Autorisation de bâtir'));
 });
@@ -621,4 +622,39 @@ test('audit #06: the 24 governorates of the simulator reach the database names',
   }
   assert.equal(reached.size, 24);
   for (const name of database) assert.equal(governorateKey(detectGovernorate(`Villa à ${name}`)!.name), governorateKey(name));
+});
+
+test('audit #08 to #10: every project gets a duration that grows with its size', () => {
+  const days = { building: [540, 900], extension: [90, 210], pool: [60, 150], hangar: [90, 240], fence: [15, 60] } as const;
+  const guide = { code: 'g', projectKind: 'renovation', scope: 'apartment', variant: 'full', basis: 'm2', label: 'Tout refaire', min: 1, max: 2,
+    source: { code: 'estimation-dao', title: 'Estimation D.A.O.', publisher: 'D.A.O.', kind: 'dao_rule', uri: null, publishedOn: null, accessedOn: '2026-12-26' } } as const;
+  const served: SimCatalog = { ...catalog, guides: [guide], rates: [...rates, ...Object.entries(days).map(([scope, [min, max]]) => R({ measure: 'duration', basis: 'project',
+    projectKind: scope === 'building' ? 'building' : 'other', scope: scope === 'building' ? 'housing' : scope, min, max, label: scope }))] };
+  const schedule = (answers: object) => simulate(served, validateAnswers(answers)).schedule;
+  const grows = (list: object[]) => list.map(schedule).reduce((previous, next) => {
+    assert.ok(next.totalMinDays > previous.totalMinDays && next.totalMaxDays > previous.totalMaxDays); return next; });
+  grows([30, 800, 5000].map(hangar => ({ kind: 'other', other: 'hangar', sizes: { hangar } })));
+  grows([10, 100, 2000].map(fence => ({ kind: 'other', other: 'fence', sizes: { fence } })));
+  grows([8, 32, 100].map(pool => ({ kind: 'other', other: 'pool', sizes: { pool } })));
+  grows([1, 2].map(extLevels => ({ kind: 'other', other: 'extension', extLevels, sizes: { extension: 40 } })));
+  grows([100, 3000, 20000].map(total => ({ kind: 'building', use: 'housing', sizes: { total } })));
+  grows([60, 150, 600].map(surface => ({ kind: 'construction', model: 'r1', sizes: { surface } })));
+  // La taille de référence rend la durée du barème telle quelle.
+  assert.deepEqual([schedule({ kind: 'other', other: 'hangar', sizes: { hangar: 800 } })].map(s => [s.totalMinDays, s.totalMaxDays]), [[90, 240]]);
+
+  for (const dwelling of ['house', 'apartment', null]) for (const room of ['whole', 'kitchen', 'bathroom', 'living', 'bedrooms', 'facade']) {
+    for (const condition of ['refresh', 'full', null]) {
+      const at = (size?: number) => ({ kind: 'renovation', dwelling, condition, rooms: [room], sizes: size ? { [room]: size } : {} });
+      assert.equal(schedule(at()).status, 'partial'); assert.match(schedule(at()).notes[0], /^Taille non précisée/);
+      assert.ok(schedule(at()).totalMinDays > 0);
+      grows([at(15), at(40)]);
+    }
+    const total = (condition: string) => schedule({ kind: 'renovation', dwelling, condition, rooms: [room], sizes: { [room]: 30 } }).totalMaxDays;
+    assert.ok(total('full') > total('refresh'));
+  }
+  const report = simulate(served, validateAnswers({ kind: 'renovation', dwelling: 'house', condition: 'full', rooms: ['whole', 'kitchen'], sizes: { whole: 100 } }));
+  assert.deepEqual(report.schedule.phases.map(p => p.label), ['Tout le logement — tout refaire']); // la cuisine est déjà comprise
+  assert.ok(report.sources.some(s => s.code === 'estimation-dao'));
+  const level = (hangar: number) => simulate(served, validateAnswers({ kind: 'other', other: 'hangar', sizes: { hangar } })).complexity.level;
+  assert.deepEqual([100, 800, 5000].map(level), [1, 2, 3]);
 });

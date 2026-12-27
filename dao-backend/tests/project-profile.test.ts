@@ -27,6 +27,10 @@ test('project profile: simulator answers give a housing profile without inventin
   assert.equal(simulatorProfile({ kind: 'renovation', dwelling: 'apartment', rooms: ['whole'] }).usageCode, 'unspecified');
   assert.deepEqual(simulatorProfile({ kind: 'renovation', dwelling: 'house', rooms: ['whole'] }), { usageCode: 'housing_individual', scaleCode: 'dwelling' });
   assert.deepEqual(simulatorProfile({ kind: 'renovation', dwelling: null, rooms: [] }), { usageCode: 'unspecified', scaleCode: 'unspecified' });
+  // Audit #08 : un hangar est un bâtiment, une grande extension un logement ; piscine et clôture restent de petites interventions.
+  const other = (kind: 'hangar' | 'extension' | 'pool' | 'fence', size = 0, extLevels = 1) => simulatorProfile({ kind: 'other', other: kind, extLevels, sizes: { [kind]: size } }).scaleCode;
+  assert.deepEqual([other('hangar', 5000), other('hangar'), other('hangar', 40)], ['building', 'building', 'small_works']);
+  assert.deepEqual([other('extension', 20), other('extension', 30, 2), other('pool', 100), other('fence', 300)], ['small_works', 'dwelling', 'small_works', 'small_works']);
 });
 
 test('project profile: draft update forwards usage and scale, keeps the other value, refuses unknown codes', async () => {
