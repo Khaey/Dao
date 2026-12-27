@@ -310,6 +310,14 @@ if [ -n "$ENV_PAYLOAD" ]; then
   measure env_sync sync_environment
 fi
 
+# Pages encore ouvertes sur la version précédente : garder trois jours ses fichiers à empreinte (même règle que deploy-prod.sh).
+keep_static() {
+  local from="$CURRENT/dao-frontend/.next/static" to="$RELEASE/dao-frontend/.next/static"
+  [ -d "$from" ] && [ -d "$to" ] || return 0
+  (cd "$from" && find . -type f -mtime -3 -print0 | while IFS= read -r -d '' file; do [ -e "$to/$file" ] || cp -l --parents -- "$file" "$to" || exit 1; done) || echo "DEPLOY_WARNING reason=static_not_kept" >&2
+}
+measure static_keep keep_static
+
 switch_release() {
   local next_link="$APP_ROOT/.current-${RUN_ID}-${RUN_ATTEMPT}"
   ln -s "$RELEASE" "$next_link"
