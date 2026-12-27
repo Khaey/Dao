@@ -75,10 +75,8 @@ test('création : deux réponses suffisent, et une nouvelle tentative garde le m
   await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
   await sousse(page);
   if (isMobile) {
-    // La bulle d'aide ne recouvre jamais le bouton principal, page défilée jusqu'en bas.
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const bubble = (await page.getByRole('button', { name: 'Aide D.A.O.' }).boundingBox())!, next = (await create(page).boundingBox())!;
-    expect(next.y + next.height).toBeLessThanOrEqual(bubble.y);
+    // Écran court : la bulle d'aide n'y flotte pas, elle couvrirait « Créer mon chantier ».
+    await expect(page.getByRole('button', { name: 'Aide D.A.O.' })).toBeHidden();
   }
   await create(page).click();
   await expect(page.locator('p[role="alert"]')).toContainText('aucun doublon');
@@ -236,6 +234,27 @@ test('localisation refusée : le nom du quartier suffit', async ({ page }) => {
   await create(page).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ governorate_id: 'g1', delegation_id: 'd1', locality_id: 'l1', exact_address: null });
+});
+
+test('hors de Tunisie : rien à l’ouverture, un message clair sur demande', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 48.857, longitude: 2.352 });
+  const located = page.waitForResponse('**/geo/delegations-tn.json');
+  await openLocation(page);
+  await located;
+  const locate = page.getByRole('button', { name: 'Utiliser ma position' });
+  await expect(locate).toBeEnabled();
+  await expect(page.getByText(/hors de Tunisie|zone couverte/)).toHaveCount(0);
+  await locate.click();
+  await expect(page.getByText('Vous êtes hors de Tunisie. Écrivez la ville du chantier.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Créer mon chantier' })).toBeInViewport();
+  await shot(page, '16-hors-tunisie', false);
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await page.getByTestId('entry-marketplace').click();
+  await page.getByRole('button', { name: 'استعمل بلاصتي' }).click();
+  await expect(page.getByText('إنتي خارج تونس. اكتب مدينة المرمّة.')).toBeVisible();
+  await shot(page, '17-hors-tunisie-arabe', false);
 });
 
 test('compte Client et Artisan : la bascule change l’accueil déjà affiché', async ({ page, isMobile }) => {
