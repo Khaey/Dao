@@ -62,7 +62,7 @@ export async function paymentPlansCases(db, test, { U, as }) {
     eq((await read('proA')).plan.paymentMode, 'lot_end');
     const { paymentId } = await acting('clientA', () => pay('declare', {
       awardItemId: award.id, kind: 'settlement', amountMillimes: amount, method: 'transfer',
-      paidOn: '2026-02-01', installmentNo: 1, historyComplete: true,
+      paidOn: '2026-02-01', historyComplete: true,
     }));
     eq((await read('proA')).summary.pendingMillimes, amount);
     await as('clientA', () => rejects(() => pay('confirm', { paymentId }), '42501'));
