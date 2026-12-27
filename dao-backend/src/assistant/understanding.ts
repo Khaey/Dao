@@ -62,11 +62,13 @@ export function detectProjectKind(description: string): ProjectKind | null {
 }
 
 export const GOVERNORATES = ['Ariana', 'Béja', 'Ben Arous', 'Bizerte', 'Gabès', 'Gafsa', 'Jendouba', 'Kairouan', 'Kasserine', 'Kébili', 'Le Kef', 'Mahdia', 'La Manouba', 'Médenine', 'Monastir', 'Nabeul', 'Sfax', 'Sidi Bouzid', 'Siliana', 'Sousse', 'Tataouine', 'Tozeur', 'Tunis', 'Zaghouan'];
+/** Même gouvernorat malgré l'article, l'espace ou l'accent : « La Manouba » et « Manouba », « Sidi Bouzid » et « Sidi Bou Zid ». */
+export const governorateKey = (name: string) => fold(name).trim().replace(/^(?:la|le) /, '').replace(/[^\p{L}]/gu, '');
 const CITY_TO_GOVERNORATE: Record<string, string> = {
   sahloul: 'Sousse', 'hammam sousse': 'Sousse', kantaoui: 'Sousse', 'msaken': 'Sousse', 'akouda': 'Sousse',
   hammamet: 'Nabeul', kelibia: 'Nabeul', 'korba': 'Nabeul', 'la marsa': 'Tunis', marsa: 'Tunis', carthage: 'Tunis', 'le bardo': 'Tunis',
   djerba: 'Médenine', zarzis: 'Médenine', 'el menzah': 'Ariana', 'ennasr': 'Ariana', 'la soukra': 'Ariana', 'rades': 'Ben Arous', 'ezzahra': 'Ben Arous',
-  'manouba': 'La Manouba', 'kef': 'Le Kef',
+  'manouba': 'La Manouba', 'kef': 'Le Kef', 'sidi bou zid': 'Sidi Bouzid',
 };
 
 export function detectGovernorate(description: string): { name: string; via: string } | null {
@@ -107,7 +109,9 @@ export function extractFacts(description: string): Fact[] {
   if (rooms.length) push('rooms', 'Pièces mentionnées', rooms.join(', '), 'known');
   const garage = text.match(/garage(?:\s+(?:pour\s+)?(\d|une|deux)\s+voitures?)?/);
   if (garage && !/sans garage|pas de garage/.test(text)) push('garage', 'Garage', garage[1] ? `${num(garage[1])} voiture(s)` : 'Mentionné', 'known');
-  const finish = text.match(/\b(haut standing|standing|finition\s+(?:standard|moyenne|economique|luxe|haut de gamme))\b/);
+  const fence = description.match(/\bclôture de (\d+ m[^.]*)\./i);
+  if (fence) push('fence', 'Clôture', fence[1], 'known');
+  const finish = text.match(/\b(haut standing|standing|finition\s+(?:standard|confort|premium|moyenne|economique|luxe|haut de gamme))\b/);
   if (finish) push('finish', 'Niveau de finition', finish[1].replace('finition ', ''), 'known');
   const style = text.match(/\b(traditionnel(?:le)?(?: tunisien(?:ne)?)?|moderne|contemporain(?:e)?)\b/);
   if (style) push('style', 'Style', style[1], 'known');

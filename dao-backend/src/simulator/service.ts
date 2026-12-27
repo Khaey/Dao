@@ -5,7 +5,8 @@ import { cleanText, renderEmailHtml } from '../services/emailLayout.js';
 import type { EmailConfiguration } from '../services/ResendEmailTransport.js';
 import { SIMULATOR_CONSENT_VERSION, type Answers, type Report, type SimCatalog } from './contract.js';
 import type { SimulationOrigin } from '../assistant/service.js';
-import { SimulatorInputError, assistantDescription, selectedWorkIds, simulate, validateAnswers } from './engine.js';
+import { governorateKey } from '../assistant/understanding.js';
+import { SimulatorInputError, assistantDescription, exclusions, selectedWorkIds, simulate, validateAnswers } from './engine.js';
 import { costRange, renderSimulationPdf } from './pdf.js';
 
 type Rpc = { rpc(name: string, args?: Record<string, unknown>): PromiseLike<{ data: any; error: any }> };
@@ -41,7 +42,7 @@ export function reportEmail(input: { contact: Contact; reference: string; report
   const text = [
     `Bonjour ${contact.firstName},`, '',
     `Voici le rapport complet de votre simulation D.A.O. (réf. ${input.reference}) : ${report.title}.`,
-    `${cost}${report.cost.guide ? " (repère national, hors options)" : ""}. Complexité : ${report.complexity.label}.`, '',
+    `${cost}${report.cost.guide ? ' (repère national)' : ''}${exclusions(report.cost) ? `, ${exclusions(report.cost).toLowerCase()}` : ''}. Complexité : ${report.complexity.label}.`, '',
     'Le PDF joint détaille les lots, les durées par phase, les points à vérifier et les sources des prix.',
     'Estimation indicative, non contractuelle : seuls les devis des professionnels engagent un prix.', '',
     `Pour transformer cette simulation en chantier et recevoir des offres comparables : ${registerUrl}`, '',
@@ -55,7 +56,7 @@ export function reportEmail(input: { contact: Contact; reference: string; report
     greeting: `Bonjour ${contact.firstName},`,
     paragraphs: [['Voici le rapport PDF de votre simulation : lots, coût indicatif par poste, complexité, durées par phase, points à vérifier et sources des prix.']],
     card: { label: `Réf. ${input.reference}`, title: report.title, rows: [
-      { label: 'Coût', value: report.cost.status === 'unavailable' ? 'À préciser sur devis' : costRange(report.cost) },
+      { label: 'Coût', value: report.cost.status === 'unavailable' ? 'À préciser sur devis' : [costRange(report.cost), exclusions(report.cost)].filter(Boolean).join(' · ') },
       { label: 'Complexité', value: `${report.complexity.label} (${report.complexity.level}/5)`, badge: true },
     ] },
     cta: { label: 'Créer mon chantier', url: registerUrl },
@@ -168,13 +169,13 @@ export async function claimSimulation(deps: {
     changed: original ? (original.catalogVersion !== report.catalogVersion ||
       original.reportSha256 !== recomputedReportSha256 ||
       addedWorkIds.length > 0 || removedWorkIds.length > 0) : null,
+    answers,
   };
   // A historical claim must not create even a draft with a different set of
   // selected works. Catalog/hash-only drift still goes to explicit review.
   if (original && (addedWorkIds.length || removedWorkIds.length))
     throw new SimulatorInputError('Les ouvrages de la simulation enregistrée ont évolué. Relancez la simulation pour confirmer son périmètre.');
-  const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const governorateId = answers.governorate ? (await deps.governorates()).find(g => fold(g.name_fr) === fold(answers.governorate!))?.id ?? null : null;
+  const governorateId = answers.governorate ? (await deps.governorates()).find(g => governorateKey(g.name_fr) === governorateKey(answers.governorate!))?.id ?? null : null;
   let draft = await deps.assistant.analyze(actorId, { description: assistantDescription(answers, report), projectType: answers.kind === 'renovation' ? 'renovation' : 'construction', governorateId, simulationOrigin });
   const wanted = new Set(selectedWorkIds(report));
   const known = new Set(report.lots.flatMap(l => l.works.map(w => w.id)));

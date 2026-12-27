@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { simulate, validateAnswers, SimulatorInputError, selectedWorkIds } from '../src/simulator/engine.js';
+import { assistantDescription, exclusions, simulate, validateAnswers, SimulatorInputError, selectedWorkIds } from '../src/simulator/engine.js';
 import { renderSimulationPdf, range } from '../src/simulator/pdf.js';
 import { SimulatorService, claimSimulation, validateContact, reportEmail } from '../src/simulator/service.js';
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from '../src/server/simulatorHandler.js';
 import { readFileSync } from 'node:fs';
+import { GOVERNORATES, detectGovernorate, extractFacts, governorateKey } from '../src/assistant/understanding.js';
 import { SIMULATOR_PRICE_CODES, addedEstimates, referenceRanges } from '../src/simulator/dao-estimates.js';
 import type { SimCatalog, SimRate, SimWorkPrice } from '../src/simulator/contract.js';
 
@@ -539,4 +540,84 @@ test('added works: priced from the list, equivalents only add the difference, ne
   assert.equal(price(['pool', 'piscine_en_coque']).lines[0].label, 'piscine_en_coque');
   // Sans prix dans la liste ou ouvrage inconnu : signalé, jamais une erreur.
   assert.deepEqual(price(['climatiseur_split_12_000_btu', 'ouvrage_inconnu'], {}, Object.fromEntries(workPrices.map(p => [p.code, p.amount]))).unpriced.length, 2);
+});
+
+// ---- Audit de PILOT 14 (27/12/2026) : #03, #04, #06, #07 et #14 ----
+const auditSource = { code: 'estimation-dao', title: 'Estimation', publisher: 'D.A.O.', uri: null, kind: 'dao_rule', publishedOn: null, accessedOn: '2026-12-27' };
+const auditCatalog = (): SimCatalog => {
+  const ranges = Object.keys(BEFORE).map(key => { const [projectKind, scope, variant] = key.split('.'); return { projectKind: projectKind as any, scope, variant }; });
+  const basis = (r: { projectKind: string; scope: string }) => r.projectKind === 'renovation' && ['kitchen', 'bathroom'].includes(r.scope) ? 'unit' as const : 'm2' as const;
+  const demo = (r: typeof ranges[number]) => R({ code: `d.${r.projectKind}.${r.scope}.${r.variant}`, ...r, basis: r.scope.startsWith('fence') ? 'unit' : 'm2', min: 1, max: 2, sourceCode: DEMO });
+  return { ...catalog, workPrices, sources: [{ code: DEMO, title: 'Valeur factice de démonstration, à remplacer', publisher: 'D.A.O.', uri: null, kind: 'dao_rule', publishedOn: null, accessedOn: '2026-12-21' }],
+    rates: ranges.filter(r => ['building', 'other'].includes(r.projectKind)).map(demo),
+    guides: ranges.filter(r => ['construction', 'renovation'].includes(r.projectKind)).map(r => ({ ...R({ code: `g.${r.projectKind}.${r.scope}.${r.variant}`, ...r, basis: basis(r), min: 1, max: 2 }), source: auditSource })) };
+};
+const cross = (options: Record<string, unknown[]>) => Object.entries(options).reduce<any[]>((list, [key, values]) => list.flatMap(a => values.map(v => ({ ...a, [key]: v }))), [{}]);
+
+test('audit #03: two simulations with different prices never give the assistant the same text', () => {
+  const list = auditCatalog();
+  const tier = ['standard', 'confort', 'premium'];
+  const cases = [
+    ...cross({ kind: ['other'], other: ['fence'], fenceType: ['mesh', 'wall', 'stone'], fenceHeight: ['low', 'medium', 'tall'], sizes: [{ fence: 5 }, { fence: 150 }] }),
+    ...cross({ kind: ['other'], other: ['extension'], extLevels: [1, 2], tier, sizes: [{ extension: 20 }, { extension: 60 }] }),
+    ...cross({ kind: ['other'], other: ['hangar'], hangarType: ['metal', 'precast'], sizes: [{ hangar: 200 }, { hangar: 5000 }] }),
+    ...cross({ kind: ['other'], other: ['pool'], poolType: ['concrete', 'shell'], sizes: [{ pool: 20 }, { pool: 40 }] }),
+    ...cross({ kind: ['building'], use: ['housing', 'commercial', 'office', 'mixed'], levels: [2, 8], base: ['none', 'park', 'full'], tier, sizes: [{ total: 500 }, { total: 900 }] }),
+    ...cross({ kind: ['construction'], model: ['single_storey', 'r1', 'r1_flat'], stage: ['land'], tier, wishes: [[], ['garden'], ['garage', 'kitchen']], sizes: [{ surface: 100 }, { surface: 280 }] }),
+    ...cross({ kind: ['renovation'], dwelling: ['house', 'apartment'], condition: ['refresh', 'full'], rooms: [['whole'], ['kitchen'], ['bathroom', 'kitchen'], ['facade']], sizes: [{ whole: 100, kitchen: 12, bathroom: 5, facade: 90 }] }),
+  ];
+  const seen = new Map<string, number>();
+  for (const answers of cases) {
+    const valid = validateAnswers(answers), report = simulate(list, valid), text = assistantDescription(valid, report);
+    assert.ok(report.cost.totalMin > 0, text);
+    assert.equal(seen.get(text) ?? report.cost.totalMin, report.cost.totalMin, text);
+    seen.set(text, report.cost.totalMin);
+  }
+  const fence = { kind: 'other', other: 'fence', fenceType: 'stone', fenceHeight: 'medium', sizes: { fence: 150 }, governorate: 'Sousse' };
+  const text = assistantDescription(validateAnswers(fence), simulate(list, validateAnswers(fence)));
+  assert.match(text, /Clôture de 150 m, pierre ou béton décoratif, hauteur 2 m\./);
+  assert.equal(extractFacts(text).find(f => f.key === 'fence')?.value, '150 m, pierre ou béton décoratif, hauteur 2 m');
+  const house = { kind: 'construction', model: 'r1', tier: 'premium', sizes: { surface: 150 } };
+  assert.equal(extractFacts(assistantDescription(validateAnswers(house), simulate(list, validateAnswers(house)))).find(f => f.key === 'finish')?.value, 'premium');
+});
+
+test('audit #07: the summary keeps the rooms and the level of work', () => {
+  const at = (rooms: string[], condition: string) => { const r = simulate(auditCatalog(), validateAnswers({ kind: 'renovation', dwelling: 'house', rooms, condition, sizes: { kitchen: 12, whole: 100 } })); return [r.title, ...r.summary].join(' '); };
+  assert.match(at(['kitchen'], 'full'), /À refaire entièrement : cuisine\./);
+  assert.doesNotMatch(at(['kitchen'], 'full'), /Le logement/);
+  assert.match(at(['whole'], 'refresh'), /^Rafraîchissement d’une maison/);
+  assert.match(at(['whole'], 'full'), /^Rénovation complète d’une maison/);
+});
+
+test('audit #04 and #14: exclusions next to the amount, readable sources everywhere', () => {
+  const list = auditCatalog();
+  const pdfText = (answers: object) => { const a = validateAnswers(answers), report = simulate(list, a);
+    return { report, text: Buffer.from(renderSimulationPdf({ reference: 'SIM-261227-ABCDE', firstName: 'Test', createdAt: new Date('2026-12-27'), answers: a, report, publicUrl: 'https://x' })).toString('latin1') }; };
+  for (const answers of [{ kind: 'other', other: 'fence', fenceType: 'stone', fenceHeight: 'medium', sizes: { fence: 150 } }, { kind: 'building', use: 'housing', levels: 4, base: 'none', sizes: { total: 800 } }]) {
+    const { report, text } = pdfText(answers);
+    assert.doesNotMatch(JSON.stringify(report) + text, /factice/);
+    assert.match(text, /source : D\.A\.O\./);
+    assert.equal(report.sources.length, 1);
+  }
+  const base = simulate(list, validateAnswers({ kind: 'construction', model: 'r1', sizes: { surface: 150 } })).cost;
+  assert.equal(exclusions({ ...base, unpriced: [{ code: 'x', label: 'Isolation extérieure' }] }), 'Hors isolation extérieure');
+  assert.equal(exclusions({ ...base, unpriced: [1, 2, 3].map(n => ({ code: `${n}`, label: `Poste ${n}` })) }), 'Hors poste 1 et 2 autres postes');
+  assert.equal(exclusions({ ...base, unpriced: [] }), '');
+});
+
+test('audit #06: the 24 governorates of the simulator reach the database names', async () => {
+  // Noms relevés dans la base de dao.tn le 27/12/2026.
+  const database = ['Ariana', 'Béja', 'Ben Arous', 'Bizerte', 'Gabès', 'Gafsa', 'Jendouba', 'Kairouan', 'Kasserine', 'Kebili', 'Le Kef', 'Mahdia', 'Manouba', 'Médenine', 'Monastir', 'Nabeul', 'Sfax', 'Sidi Bou Zid', 'Siliana', 'Sousse', 'Tataouine', 'Tozeur', 'Tunis', 'Zaghouan'];
+  assert.equal(new Set(database.map(governorateKey)).size, 24);
+  const reached = new Set<string>();
+  for (const governorate of GOVERNORATES) {
+    await claimSimulation({ report: async raw => { const answers = validateAnswers(raw); return { answers, report: simulate(catalog, answers) }; },
+      governorates: async () => database.map(name_fr => ({ id: name_fr, name_fr })),
+      assistant: { edit: async () => ({}), analyze: async (_actor, input) => {
+        assert.ok(input.governorateId, governorate); reached.add(input.governorateId!);
+        assert.equal((input.simulationOrigin!.answers as any).governorate, governorate);
+        return { draftId: 'd', revision: 1, proposal: { items: [] } }; } } }, 'user', { answers: { kind: 'construction', model: 'r1', governorate } });
+  }
+  assert.equal(reached.size, 24);
+  for (const name of database) assert.equal(governorateKey(detectGovernorate(`Villa à ${name}`)!.name), governorateKey(name));
 });
