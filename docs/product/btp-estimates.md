@@ -149,6 +149,10 @@ restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : 
 raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
 circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
+- **Travaux cochés en plus** (simulateur) : chacun est chiffré avec la liste, pour une quantité indicative écrite à côté du
+  montant (`addedEstimates`, `dao-estimates.ts`). Un ouvrage qui en remplace un déjà compté (parquet au lieu du carrelage)
+  n'ajoute que la différence ; s'il coûte autant ou moins, il est annoncé « sans supplément ». Sans prix dans la liste ou sans
+  surface déclarée, il reste « à préciser sur devis ».
 - **Liste unique** : Admin › Référentiel › Ouvrages (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
   mesure `work_price` ; écriture par `btp_dao_price_admin_v1` seul (Admin, révision attendue, auteur, motif facultatif, anciens
   prix conservés), effet immédiat, sans nouvelle version du catalogue. Aucun montant dans le code.

@@ -148,6 +148,104 @@ export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>) {
   return { label, basis, min, max };
 }
 
+/**
+ * Travaux cochés en plus par le visiteur (#836) : une quantité indicative par ouvrage, jamais un prix.
+ * `group` : ouvrages qui se partagent la même surface ; `replaces` : ouvrage déjà compté, seule la différence de prix s'ajoute.
+ */
+type Surfaces = { floor: number; facade: number; roof: number; pool: number; whole: boolean };
+type Added = { mix?: Mix; quantity: (s: Surfaces) => number; unit: 'm²' | 'm' | 'u'; group?: string; replaces?: string };
+/** Bassin de la liste de prix : 8 x 4 m. */
+export const POOL_AREA = 32;
+const SHELL_POOL = 'btp_work_piscine_en_coque';
+const each = (perFloor: number) => (s: Surfaces) => Math.max(1, Math.round(s.floor / perFloor));
+const part = (share: number) => (s: Surfaces) => s.floor * (s.whole ? share : 1);
+const facade = (s: Surfaces) => s.facade, roof = (s: Surfaces) => s.roof, floor = (s: Surfaces) => s.floor, windows = (s: Surfaces) => s.floor * .15;
+const ADDED: Record<string, Added> = {
+  btp_work_faux_plafond_en_plaques_de_platre: { quantity: floor, unit: 'm²' },
+  btp_work_cloison_en_plaques_de_platre: { quantity: s => s.floor * .3, unit: 'm²' },
+  btp_work_zellige_ou_marbre: { quantity: part(.3), unit: 'm²', group: 'floor', replaces: TILES },
+  btp_work_sol_stratifie_ou_parquet_flottant: { quantity: part(.4), unit: 'm²', group: 'floor', replaces: TILES },
+  btp_work_parquet_massif_ou_contrecolle: { quantity: part(.4), unit: 'm²', group: 'floor', replaces: TILES },
+  btp_work_peinture_satinee_lavable: { quantity: s => s.floor * 3.5, unit: 'm²', group: 'paint', replaces: PAINT },
+  btp_work_nettoyage_et_peinture_de_facade: { quantity: facade, unit: 'm²', group: 'facade', replaces: RENDER },
+  btp_work_isolation_des_combles: { quantity: roof, unit: 'm²' },
+  btp_work_etancheite_avec_isolation: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  btp_work_renovation_de_toiture: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  btp_work_fenetre_en_aluminium_isolante: { quantity: windows, unit: 'm²', group: 'windows', replaces: WINDOW },
+  btp_work_fenetre_en_bois: { quantity: windows, unit: 'm²', group: 'windows', replaces: WINDOW },
+  btp_work_point_d_eau: { quantity: each(40), unit: 'u' },
+  btp_work_tableau_electrique: { quantity: () => 1, unit: 'u' },
+  btp_work_climatiseur_split_12_000_btu: { quantity: each(30), unit: 'u' },
+  btp_work_placard_sur_mesure: { quantity: s => Math.max(2, s.floor / 20), unit: 'm' },
+  btp_work_pave_autobloquant: { quantity: () => 50, unit: 'm²' },
+  [SHELL_POOL]: { quantity: s => s.pool, unit: 'm²' },
+  // Ouvrages d'origine qu'une rénovation ne compte pas toujours.
+  [POOL]: { mix: { [POOL]: 1 / POOL_AREA }, quantity: s => s.pool, unit: 'm²' },
+  [TILES]: { quantity: floor, unit: 'm²', group: 'floor' },
+  [PAINT]: { quantity: s => s.floor * 3.5, unit: 'm²', group: 'paint' },
+  [RENDER]: { quantity: facade, unit: 'm²', group: 'facade' },
+  btp_work_external_insulation: { quantity: facade, unit: 'm²' },
+  [WATERPROOF]: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  [ROOF]: { quantity: roof, unit: 'm²', group: 'roof' },
+  [JOINERY]: { mix: { [WINDOW]: 1 }, quantity: windows, unit: 'm²', group: 'windows', replaces: WINDOW },
+  btp_work_opening_count: { quantity: each(15), unit: 'u' },
+  [PIPE]: { quantity: s => Math.max(10, s.floor * .5), unit: 'm', group: 'pipes' },
+  btp_work_verified_pipe_route: { quantity: s => Math.max(10, s.floor * .5), unit: 'm', group: 'pipes', replaces: PIPE },
+  [BATH]: { mix: { [FIXTURE]: 1 }, quantity: () => 3, unit: 'u', group: 'fixtures' },
+  [FIXTURE]: { quantity: () => 3, unit: 'u', group: 'fixtures', replaces: BATH },
+  [POWER]: { mix: { [POINT]: 1 }, quantity: s => Math.max(6, s.floor), unit: 'u', group: 'power' },
+  [POINT]: { quantity: s => Math.max(6, s.floor), unit: 'u', group: 'power', replaces: POWER },
+  [SCREED]: { quantity: floor, unit: 'm²' },
+  [DEMOLITION]: { mix: { [STRIP]: 1 }, quantity: floor, unit: 'm²', group: 'strip' },
+  [STRIP]: { quantity: floor, unit: 'm²', group: 'strip', replaces: DEMOLITION },
+};
+const ADDED_WISHES: Record<string, Exclude<Wish, 'pool'>> = { btp_work_garage: 'garage', btp_work_terrace: 'terrace', btp_work_garden: 'garden', [KITCHEN]: 'kitchen' };
+/** Vrai si changer ce prix change le simulateur. */
+export const usedBySimulator = (code: string) => SIMULATOR_PRICE_CODES.has(code) || code in ADDED;
+/** Une piscine en coque cochée remplace la piscine en béton. */
+export const replacesPool = (prices: Prices, codes: string[] | undefined) => !!codes?.includes(SHELL_POOL) && prices[SHELL_POOL] > 0;
+
+export type AddedScope = { rooms: Room[] | null; condition: Condition | null | undefined; dwelling: Dwelling | null | undefined; model: HouseModel | null | undefined; sizes: Partial<Record<string, number>>; removed: Set<string> };
+/**
+ * Chiffre les travaux ajoutés : `lines` en plus, `included` sans supplément (l'ouvrage remplacé, déjà compté, coûte autant ou plus),
+ * `unpriced` quand la liste n'a pas de prix.
+ */
+export function addedEstimates<W extends { code: string; label: string }>(prices: Prices, works: W[], scope: AddedScope) {
+  const { rooms, condition, sizes, removed } = scope;
+  const whole = !rooms || rooms.includes('whole');
+  const wholeHouse = whole && !!rooms && scope.dwelling === 'house';
+  const surface = !rooms ? sizes.surface : whole ? sizes.whole : rooms.reduce((sum, room) => sum + (room === 'facade' ? 0 : sizes[room] ?? REFERENCE[room] ?? 0), 0);
+  const known = surface || 100;
+  const surfaces: Surfaces = {
+    whole, floor: known, pool: sizes.pool || POOL_AREA,
+    facade: sizes.facade || (whole ? known * (scope.dwelling === 'apartment' ? .5 : 1.1) : 100),
+    roof: !whole ? 100 : rooms ? known * (wholeHouse ? .6 : 1) : known * (scope.model === 'single_storey' ? 1 : .5),
+  };
+  const counted = (code: string): boolean => !removed.has(code) && (code === WINDOW ? !rooms ? !removed.has(JOINERY) : whole && condition === 'full'
+    : includesWork(code, rooms, condition) || wholeHouse && !!condition && code in HOUSE_EXTRA[condition]);
+  const lines: Array<{ code: string; label: string; basis: string; min: number; max: number }> = [], included: W[] = [], unpriced: W[] = [];
+  const pending = works.filter(w => !counted(w.code) && !(w.code === POOL && works.some(o => o.code === SHELL_POOL && prices[SHELL_POOL] > 0)));
+  for (const work of pending) {
+    const wish = ADDED_WISHES[work.code];
+    if (wish) { const e = wishEstimate(prices, wish); lines.push({ code: work.code, label: e.label, basis: e.basis, min: e.min, max: e.max }); continue; }
+    const rule = ADDED[work.code];
+    const mix = rule?.mix ?? { [work.code]: 1 };
+    if (!rule || Object.keys(mix).some(code => !(prices[code] > 0))) { unpriced.push(work); continue; }
+    const swap = !!rule.replaces && counted(rule.replaces);
+    // Un ouvrage au forfait remplacé par son détail (points, équipements) est déjà payé.
+    const paid = !swap ? 0 : prices[rule.replaces!] > 0 ? cost(prices, { [rule.replaces!]: 1 }) : Infinity;
+    const unit = cost(prices, mix) - paid;
+    if (unit <= 0) { included.push(work); continue; }
+    const sharing = rule.group ? pending.filter(w => ADDED[w.code]?.group === rule.group).length : 1;
+    const raw = rule.quantity(surfaces) / sharing;
+    const quantity = raw > 50 && rule.unit === 'm²' ? Math.round(raw / 5) * 5 : Math.max(1, Math.round(raw));
+    const [min, max] = range(unit * quantity, unit * quantity < 5000 ? 10 : 50, .2);
+    lines.push({ code: work.code, label: work.label, min, max,
+      basis: `${rule.unit === 'u' ? `quantité : ${quantity}` : `environ ${quantity} ${rule.unit}`}${swap ? ', différence de prix' : ''}` });
+  }
+  return { lines, included, unpriced };
+}
+
 /** Repères par type de projet : quantités par m² (mètre linéaire pour une clôture, forfait pour une pièce). */
 const BUILDING_SHELL: Mix = { [STRUCTURE]: .21, [FOUNDATION]: .045, [EARTH]: .15, [WALL]: 1.1 };
 const COMMON: Mix = { [RENDER]: .7, [PAINT]: 3.2, [SCREED]: .9, [TILES]: 1.15, [WATERPROOF]: .25, [WINDOW]: .13, [DOOR]: .07, [POINT]: .8 };
