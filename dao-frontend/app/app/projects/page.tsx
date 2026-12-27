@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { Building2, Plus, Search, X } from 'lucide-react';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
+import { pendingDecisions } from '../../../lib/pending-decisions';
+import { shownPercent } from '../../../../dao-backend/src/project-journey/today';
 import { stageLabels } from '../../../lib/collaboration';
 import { effectiveProjectStatus, displayProjectStatus, approvedVersionLabel, statusLabel } from '../../../lib/utils';
 import { dossierSummary, ErrorPanel, fieldClass, Pill, primaryAction, StatusPill } from './_components/ProjectUi';
@@ -87,7 +89,7 @@ export default function Projects() {
   useEffect(() => {
     if (!rows.length) return;
     let live = true; const supabase = supabaseBrowser();
-    void Promise.all(rows.map(async row => { const { data, error: rpcError } = await supabase.rpc('project_today_v1', { p_project_id: row.id }); return !rpcError && data ? [row.id, { percent: Number(data.global_percent ?? 0), lots: Number(data.lots_total ?? 0), decisions: Number(data.decisions_pending ?? 0) }] as const : null; }))
+    void Promise.all(rows.map(async row => { const [{ data, error: rpcError }, decisions] = await Promise.all([supabase.rpc('project_today_v1', { p_project_id: row.id }), pendingDecisions(row.id)]); return !rpcError && data ? [row.id, { percent: shownPercent(Number(data.global_percent ?? 0), data.lots ?? []), lots: Number(data.lots_total ?? 0), decisions: decisions ?? Number(data.decisions_pending ?? 0) }] as const : null; }))
       .then(list => { if (live) setProgress(Object.fromEntries(list.filter(Boolean) as [string, { percent: number; lots: number; decisions: number }][])); });
     return () => { live = false; };
   }, [rows.map(row => row.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps

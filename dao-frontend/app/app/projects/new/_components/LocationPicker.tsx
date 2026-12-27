@@ -63,7 +63,7 @@ export function LocationPicker({ id, place, onChange, error, governorateOnly = f
   useEffect(() => {
     if (!('geolocation' in navigator) || !window.isSecureContext) return;
     setCanLocate(true);
-    if (!place) void navigator.permissions?.query({ name: 'geolocation' }).then(permission => { if (permission.state === 'granted' && !answered.current) void locate(); }).catch(() => undefined);
+    if (!place) void navigator.permissions?.query({ name: 'geolocation' }).then(permission => { if (permission.state === 'granted' && !answered.current) void locate(true); }).catch(() => undefined);
     // Une seule fois, à l'ouverture : ensuite, la personne décide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -78,7 +78,8 @@ export function LocationPicker({ id, place, onChange, error, governorateOnly = f
   const change = (next: Place | null) => onChange(next && governorateOnly ? { governorateId: next.governorateId, governorate: next.governorate } : next);
   function pick(next: Place) { answered.current = true; change(next); setQuery(''); setResults(null); setListing(false); setMessage(''); }
   function type(text: string) { answered.current = true; setMessage(''); setQuery(text); }
-  async function locate() {
+  /** `alone` : recherche lancée sans appui, à l'ouverture. Hors de Tunisie, elle ne dit rien : personne n'a rien demandé. */
+  async function locate(alone = false) {
     answered.current = false; setBusy(true); setMessage('');
     try {
       const [{ coords }, data, response] = await Promise.all([position(), loadTerritory(), fetch('/geo/delegations-tn.json')]);
@@ -87,7 +88,8 @@ export function LocationPicker({ id, place, onChange, error, governorateOnly = f
       const code = locateDelegation(await response.json() as Outlines, coords.latitude, coords.longitude);
       const found = code ? data.byCode.get(code) : undefined;
       if (found) pick(found);
-      else setMessage('Votre position n’est pas dans une zone couverte. Écrivez la ville du chantier.');
+      else if (code) setMessage('Votre position n’est pas dans une zone couverte. Écrivez la ville du chantier.');
+      else if (!alone) setMessage('Vous êtes hors de Tunisie. Écrivez la ville du chantier.');
     } catch (cause) {
       if (!answered.current) setMessage((cause as GeolocationPositionError)?.code === 1 ? 'La localisation est bloquée sur cet appareil. Écrivez la ville du chantier.' : 'Position introuvable. Écrivez la ville du chantier.');
     } finally { setBusy(false); }

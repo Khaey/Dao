@@ -19,6 +19,8 @@ import { day, field, label, Primary, ReasonForm, type Run } from './parts';
 import PaymentPlan, { type Agree } from './PaymentPlan';
 import HeldPayments from './HeldPayments';
 import PaymentRequests from './PaymentRequests';
+import { balanceParts } from '../../../dao-backend/src/project-journey/balance';
+import { overpaid } from './balance';
 import { heldOpen, historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
 
 const API = '/api/projects/payments';
@@ -64,6 +66,7 @@ export default function LotPayments({ projectId }: { projectId: string }) {
   const lots = snapshot?.lots ?? [];
   const current = lots.find(lot => lot.awardItemId === selected) ?? lots.find(lotNeedsAnswer) ?? lots[0] ?? null;
   const totals = useMemo(() => paymentTotals(lots), [lots]);
+  const parts = balanceParts(lots.filter(lot => lot.active).map(lot => lot.summary.balanceMillimes));
   const columns = useMemo<DataColumn<PaymentLot>[]>(() => [
     { id: 'lot', header: 'Lot', sortValue: l => l.title ?? '', cell: l => { const [Icon, color] = lotIcon(l.title ?? ''); return <span className="flex items-center gap-2.5"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="min-w-0"><span className="block font-semibold">{l.title ?? 'Lot attribué'}</span><span className="block text-xs font-normal text-ink/60">{l.contractorName}{l.active ? '' : ' · attribution terminée'}</span></span></span>; } },
     { id: 'engaged', header: 'Engagé', stackLabel: 'Engagé', align: 'right', sortValue: l => Number(l.summary.revisedMillimes), cell: l => formatMillimes(l.summary.revisedMillimes) },
@@ -82,7 +85,7 @@ export default function LotPayments({ projectId }: { projectId: string }) {
         <SummaryTile icon={<Scale size={20} />} testId="payments-engaged" value={formatMillimes(totals.revisedMillimes)} label="Engagé" hint="Devis attribués et modifications acceptées" />
         <SummaryTile icon={<CheckCircle2 size={20} />} testId="payments-paid" value={totals.known || totals.confirmedMillimes !== '0' ? formatMillimes(totals.confirmedMillimes) : 'À préciser'} label={totals.known ? 'Payé et confirmé' : 'Payé et confirmé à ce jour'} mobileLabel="Payé" hint={totals.known ? 'Historique complet' : `Historique complet : ${totals.complete}/${totals.lots} lot${totals.lots > 1 ? 's' : ''}`} />
         <SummaryTile icon={<Clock3 size={20} />} testId="payments-pending" value={formatMillimes(totals.pendingMillimes)} label="Déclaré, à confirmer" mobileLabel="À confirmer" hint={totals.disputedCount ? `${formatMillimes(totals.disputedMillimes)} contesté` : null} />
-        <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={balance(totals.balanceMillimes)} label="Solde des contrats" mobileLabel="Solde" hint={totals.known ? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
+        <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={parts ? formatMillimes(parts.remainingMillimes) : 'À préciser'} label="Reste à payer" hint={parts ? overpaid(parts) ?? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
       </div>}
       <Card className="space-y-4 p-3.5 sm:p-6">
         <SectionHeading title="Versements par lot" description={`${snapshot.lots.some(l => l.held) ? 'Suivi déclaratif, confirmé à la main.' : 'Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent.'} Le solde du contrat n’est pas une somme exigible aujourd’hui.`} />

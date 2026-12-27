@@ -162,7 +162,7 @@ test("Versements : rapprochement dans Budget et Synthèse, bilan de réception, 
   await expectNoHorizontalOverflow(client);
   await client.goto(`/app/projects/${projectId}`);
   await waitForContent(client);
-  await expect(client.getByTestId("today-money")).toContainText("Solde des contrats", { timeout: 20_000 });
+  await expect(client.getByTestId("today-money")).toContainText("Reste à payer", { timeout: 20_000 });
   await snap(client, "versements-synthese");
   await expectNoHorizontalOverflow(client);
   await client.goto(`/app/native-execution/${projectId}/reception`);

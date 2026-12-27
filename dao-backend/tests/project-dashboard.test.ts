@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aggregateDashboard, projectProofLabel, weightedPercent } from '../src/project-journey/dashboard.js';
-import type { ProjectToday, TodayLot } from '../src/project-journey/today.js';
+import { balanceParts } from '../src/project-journey/balance.js';
+import { shownPercent, type ProjectToday, type TodayLot } from '../src/project-journey/today.js';
 
 const lot = (id: string, agreed: number, percent: number): TodayLot => ({ award_item_id: id, request_id: id, title: `Lot ${id}`, contractor_name: 'X', agreed_millimes: agreed, percent, status: percent >= 100 ? 'completed' : percent > 0 ? 'in_progress' : 'not_started', progress_at: null, evidence_count: 0 });
 const today = (id: string, lots: TodayLot[], dec = 0, proofs: ProjectToday['latest_proofs'] = []): ProjectToday => ({
@@ -47,4 +48,25 @@ test('#619 tableau de bord : niveau de preuve du chantier = le plus fort de ses 
   assert.equal(projectProofLabel([l(30, 0), l(10, 2)]), 'Justificatif joint');
   const out = aggregateDashboard([{ projectId: 'a', title: 'A', projectType: 'renovation', today: today('a', [l(30, 0)]), maxDelayDays: 0 }]);
   assert.equal(out.rows[0].proof, 'Déclaré'); assert.equal(out.rows[0].projectType, 'renovation');
+});
+
+test('#992 décisions : la file complète remplace le compteur de la synthèse, un échec de lecture reste inconnu', () => {
+  const a = today('a', [lot('1', 1000, 10)], 0);
+  const read = (decisions?: number | null) => aggregateDashboard([{ projectId: 'a', title: 'Villa', today: a, maxDelayDays: 0, decisions }, { projectId: 'b', title: 'École', today: today('b', [lot('2', 1000, 0)], 0), maxDelayDays: 0, decisions: 0 }]);
+  assert.equal(read(1).decisions, 1); assert.match(read(1).headline, /1 décision vous attend\.$/);
+  assert.equal(read(0).decisions, 0);
+  assert.equal(read(null).decisions, null); assert.doesNotMatch(read(null).headline, /décision/);
+});
+
+test('#992 avancement : 100 % seulement quand tous les lots sont terminés', () => {
+  const villa = today('a', [lot('1', 200_000_000, 100)]), gate = today('b', [lot('2', 900_000, 0)]);
+  const out = aggregateDashboard([{ projectId: 'a', title: 'Villa', today: villa, maxDelayDays: 0 }, { projectId: 'b', title: 'Portail', today: gate, maxDelayDays: 0 }]);
+  assert.equal(out.percent, 99); assert.deepEqual(out.rows.map(row => row.percent), [100, 0]);
+  assert.equal(shownPercent(100, [lot('1', 1, 100), lot('2', 1, 99)]), 99); assert.equal(shownPercent(100, [lot('1', 1, 100)]), 100); assert.equal(shownPercent(42, [lot('1', 1, 0)]), 42);
+});
+
+test('#992 solde : un trop versé ne cache jamais un reste à payer', () => {
+  assert.deepEqual(balanceParts(['-1000000', '1000000']), { remainingMillimes: '1000000', overpaidMillimes: '1000000', netMillimes: '0' });
+  assert.deepEqual(balanceParts(['0', '2500']), { remainingMillimes: '2500', overpaidMillimes: '0', netMillimes: '2500' });
+  assert.equal(balanceParts(['1000', null]), null); assert.equal(balanceParts([]), null);
 });
