@@ -13,7 +13,7 @@ Les faits changent : revérifier `main`, les PR ouvertes et la CI avant d'agir. 
 | CI et `deploy-dev` | SUCCESS sur ce SHA ([run 51948878683](https://github.com/Khaey/Dao/actions/runs/51948878683)) |
 | Recette DEV | SUCCESS sur ce SHA ([automatique](https://github.com/Khaey/Dao/actions/runs/51950050510), [Excel du référentiel](https://github.com/Khaey/Dao/actions/runs/51950508009)) |
 | dao.tn | Sert ce même SHA, derrière une page d'attente avec compte à rebours. Chaque version verte de `main` y est installée automatiquement après DEV (#898). Dernier état détaillé et calendrier : [#861](https://github.com/Khaey/Dao/issues/861), guide : [production.md](../production.md) |
-| PR ouvertes | Une seule : [#975](https://github.com/Khaey/Dao/pull/975), en brouillon |
+| PR ouvertes | [#975](https://github.com/Khaey/Dao/pull/975) en brouillon et [#978](https://github.com/Khaey/Dao/pull/978), voir §3 |
 
 La règle « aucun environnement de production » de `CLAUDE.md` (05/11) est antérieure à dao.tn : depuis #861,
 dao.tn existe bien, séparé de DEV.
@@ -55,7 +55,7 @@ règles est dans [decisions.md](../decisions.md) ; ne pas refaire ces fonctions.
 
 | Responsable | Travail | Où |
 | --- | --- | --- |
-| CLAUDE Détecteur | Création d'un chantier par le Client sur un seul écran, position proposée d'abord. **Pas encore poussé sur GitHub** ; écrans à montrer au propriétaire avant fusion. Ne pas modifier `dao-frontend/app/app/projects/new/` en parallèle. | suite de #915 |
+| CLAUDE Détecteur | Création d'un chantier par le Client sur un seul écran, position proposée d'abord. Écrans à montrer au propriétaire avant fusion. Ne pas modifier `dao-frontend/app/app/projects/new/` en parallèle. | [#978](https://github.com/Khaey/Dao/pull/978), suite de #915 |
 | CLAUDE Coordinateur | Vérification finale de dao.tn, puis contrôle après l'ouverture | #861 |
 | CLAUDE Abonnements | Abonnements par profil, développés et éteints par défaut. CI verte sur `875eede`. Ne pas fusionner ni appliquer la migration avant les décisions du §4. | [#974](https://github.com/Khaey/Dao/issues/974), [#975](https://github.com/Khaey/Dao/pull/975) |
 
