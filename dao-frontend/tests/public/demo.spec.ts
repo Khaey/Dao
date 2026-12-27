@@ -49,6 +49,10 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await form.getByRole('button',{name:'Ajouter l’avancement'}).click();
   await expect(a.getByText(/Avancement du lot ajouté/)).toBeVisible();
   await capture('journal');
+  await a.getByRole('button',{name:'Versements',exact:true}).click();
+  await expect(a.locator('main')).toContainText(/16\s*200\s*TND[\s\S]*8\s*100\s*TND[\s\S]*8\s*100\s*TND/);
+  await expect(a.locator('main')).not.toContainText('Sahel Bâtiment');
+  await capture('versements-artisan');
   await page.getByRole('button',{name:'Changer de rôle'}).click();
   const c=await enter(page,'Client');
   await c.locator('a[href^="/app/projects/"]').filter({hasText:'Villa Jasmin'}).first().click();
@@ -77,6 +81,9 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   await go('Budget');
   await expect(app.getByTestId('budget-payments').locator('dd')).toHaveText(['227 900 TND','103 600 TND']);
   await expect(app.locator('main')).toContainText('Études et implantation');
+  await app.getByTestId('budget-payments').scrollIntoViewIfNeeded();
+  const tile=app.getByRole('row').filter({hasText:'Carrelage intérieur'}).filter({hasText:/8\s*100/}).first();
+  await expect(tile).toContainText(/16\s*200\s*TND[\s\S]*8\s*100\s*TND[\s\S]*8\s*100\s*TND/);
   await capture('budget');
   await go('Planning');
   await expect(app.getByTestId('planning-gantt')).toBeVisible();
@@ -118,7 +125,16 @@ test('Artisan · formulaire de devis de la publication',async({page},info)=>{
   await expect(c.getByRole('heading',{name:'Terrasse · Villa Jasmin'})).toBeVisible();
   const mine=c.getByTestId('offer-card').filter({hasText:'1 605 TND'});
   await expect(mine).toContainText('Pose antidérapante et joints sur 40 m²');
+  await expect(mine).toContainText('Délai proposé : 7 jours');
   await capture('offre-recue');
+  await page.getByRole('button',{name:'Changer de rôle'}).click();
+  const back=await enter(page,'Artisan');
+  if(info.project.name==='mobile')await back.getByRole('button',{name:'Plus',exact:true}).click();
+  await back.locator('a[href="/app/artisan"]:visible').first().click();
+  await back.locator('a[href^="/app/artisan/publications/"]').filter({hasText:'Terrasse'}).first().click();
+  await expect(back.getByText('Le contenu est désormais figé.',{exact:false})).toBeVisible();
+  await expect(back.getByRole('button',{name:'Soumettre l’offre'})).toHaveCount(0);
+  await capture('offre-figee');
 });
 
 test('Aucun écran principal vide ou refusé',async({page},info)=>{
@@ -138,6 +154,34 @@ test('Aucun écran principal vide ou refusé',async({page},info)=>{
     await capture('ecrans-'+role.toLowerCase());
     await page.getByRole('button',{name:'Changer de rôle'}).click();
   }
+});
+
+test('Message du titulaire partagé dans cet onglet seulement puis effacé',async({page,context},info)=>{
+  const capture=monitor(page,info);
+  const marker='Visite de contrôle du couloir à 10 h · 979';
+  async function thread(tab:Page,role:'Client'|'Artisan'){
+    const view=await enter(tab,role);
+    if(info.project.name==='desktop')await view.getByRole('button',{name:'Menu du profil'}).click();
+    await view.locator('a[href="/app/messages"]:visible').first().click();
+    await view.locator('a[href^="/app/messages/"]').filter({hasText:'Villa Jasmin'}).filter({hasText:role==='Client'?'Atelier Mosaïque':'Inès'}).first().click();
+    await expect(view.getByText(/Les carreaux de la terrasse/).first()).toBeVisible();
+    return view;
+  }
+  await page.goto('/demo',{waitUntil:'networkidle'});
+  const artisan=await thread(page,'Artisan');
+  await artisan.getByLabel('Votre message').fill(marker);
+  await artisan.getByRole('button',{name:'Envoyer le message'}).click();
+  await expect(artisan.getByText(marker,{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Changer de rôle'}).click();
+  const client=await thread(page,'Client');
+  await expect(client.getByText(marker,{exact:true})).toBeVisible();
+  await capture('message-recu');
+  const other=await context.newPage();
+  await other.goto('/demo',{waitUntil:'networkidle'});
+  await expect((await thread(other,'Client')).getByText(marker)).toHaveCount(0);
+  await other.close();
+  await page.getByRole('button',{name:'Recommencer'}).click();
+  await expect((await thread(page,'Client')).getByText(marker)).toHaveCount(0);
 });
 
 test('Isolation, redémarrage et expiration',async({page,browser,baseURL})=>{
