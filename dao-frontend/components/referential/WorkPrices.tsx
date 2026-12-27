@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cn } from '../../lib/utils';
 import { projectApi } from '../../lib/collaboration';
 import { formatMillimes } from '../../lib/money';
-import { SIMULATOR_PRICE_CODES, referenceRanges } from '../../../dao-backend/src/simulator/dao-estimates';
+import { usedBySimulator, referenceRanges } from '../../../dao-backend/src/simulator/dao-estimates';
 import { scaleBound } from '../../../dao-backend/src/work-import/referential';
 import { Button as BaseButton, Input } from '../ui';
 
@@ -44,7 +44,7 @@ export function PriceBlock({ store, code }: { store: Prices; code: string }) {
   if (!prices) return store.error ? null : <p role="status" className="text-sm text-black/55">Chargement du prix…</p>;
   const price = prices.find(p => p.code === code);
   if (!price) return <p className="rounded-field bg-sand p-3 text-sm">Pas de prix estimé pour cet ouvrage : il varie trop d’un chantier à l’autre.</p>;
-  const use = [code.startsWith('btp_work_') ? 'l’estimation des chantiers' : '', SIMULATOR_PRICE_CODES.has(code) ? 'le simulateur' : ''].filter(Boolean).join(' et ');
+  const use = [code.startsWith('btp_work_') ? 'l’estimation des chantiers' : '', usedBySimulator(code) ? 'le simulateur' : ''].filter(Boolean).join(' et ');
   return <section aria-label="Prix estimé" className="rounded-field border border-deck-line p-3">
     {editing ? <PriceForm key={price.revision} price={price} prices={prices} onClose={() => setEditing(false)} onStale={store.load}
       onSaved={next => { store.setPrices(next.prices); setEditing(false); setNotice('Prix enregistré.'); }} />
