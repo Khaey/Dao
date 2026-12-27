@@ -12,7 +12,15 @@ exec 9>"$APP_ROOT/.deploy.lock"
 flock -w 120 9 || { echo 'Une autre mise en ligne est en cours' >&2; exit 1; }
 link() { ln -s "$1" "$2.new-$$"; mv -Tf "$2.new-$$" "$2"; }
 release_of() { local p; p="$(readlink -f "$1" 2>/dev/null || true)"; case "$p" in "$APP_ROOT"/releases/*) [ -d "$p" ] && printf '%s' "$p" ;; esac; return 0; }
+# Une page ouverte avant la mise en ligne demande encore les fichiers de l'ancienne version : sans eux, elle affiche une erreur.
+# Leurs noms portent une empreinte, donc aucun conflit. Liens physiques, trois jours au plus.
+keep_static() { # ancienne version, nouvelle version
+  local from="$1/dao-frontend/.next/static" to="$2/dao-frontend/.next/static"
+  [ -n "$1" ] && [ "$1" != "$2" ] && [ -d "$from" ] && [ -d "$to" ] || return 0
+  (cd "$from" && find . -type f -mtime -3 -print0 | while IFS= read -r -d '' file; do [ -e "$to/$file" ] || cp -l --parents -- "$file" "$to" || exit 1; done) || echo 'DEPLOY_WARNING anciens fichiers statiques non conservés' >&2
+}
 activate() { # version : bascule, redémarre et prouve que cette version précise est servie
+  keep_static "$(release_of "$CURRENT")" "$1"
   link "$1" "$CURRENT" && service restart && service is-active >/dev/null && bash "$HERE/smoke.sh" "$LOCAL_URL" "$(cat "$1/dao-frontend/.next/BUILD_ID")"
 }
 if [ "${1:-}" = --rollback ]; then
