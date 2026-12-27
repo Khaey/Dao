@@ -109,8 +109,12 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
   const reload = useCallback(() => { setRevision(value => value + 1); }, []);
   useEffect(() => {
     // A↔B : supprimer l'ancien chantier affiché immédiatement au changement d'identité.
-    const { data: { subscription } } = supabaseBrowser().auth.onAuthStateChange(event => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+    // Supabase redit SIGNED_IN à l'ouverture et à chaque retour sur l'onglet : même personne, rien à relire.
+    let known: string | null | undefined;
+    const { data: { subscription } } = supabaseBrowser().auth.onAuthStateChange((event, session) => {
+      const person = session?.user.id ?? null, changed = known !== undefined && known !== person;
+      known = person;
+      if (changed || event === 'USER_UPDATED') {
         setState({ phase: 'loading', dto: null, message: '' });
         setSelectedId(null);
         setRevision(value => value + 1);
