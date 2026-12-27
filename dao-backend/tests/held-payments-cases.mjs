@@ -61,6 +61,25 @@ export async function heldPaymentsCases(db, test, { U, as }) {
     const lot = await read('clientA'); eq(`${lot.held.holder.name}/${lot.held.holder.accountHolder}`, 'DHMAD/Compte clients 2'); eq((await modes()).holderName, 'Banque du Sahel');
   });
 
+  await isolated('switched off, direct payments, reminders and cancellation work as before', async () => {
+    eq(Number(await one('select count(*) from public.payment_holders')), 0, 'no holder installed ');
+    eq(Number(await one(`select count(*) from dao_private.setting_overrides where key='payments.held'`)), 0, 'no setting installed ');
+    const { planOptions } = await as('clientA', () => one('select public.lot_payments_snapshot_v1($1)', [award.project_id]));
+    eq(`${planOptions.modes.includes('held')}/${planOptions.modes.includes('direct')}/${planOptions.holderName}`, 'false/true/null');
+    const blockers = () => one('select dao_private.award_cancellation_blockers($1,$2::uuid[])', [award.award_id, [award.id]]);
+    eq((await blockers()).includes('payment'), false);
+    const soon = await one(`select ((now() at time zone 'Africa/Tunis')::date + 2)::text`);
+    await agree({ payment_mode: 'monthly', installments: [{ label: 'Mois 1', due_date: soon, amount_millimes: total }] });
+    eq(await one('select dao_private.held_pending($1)', [award.award_id]), false); eq((await read('clientA')).held ?? null, null); eq((await read('proA')).canRequest, true);
+    await one('select public.send_payment_reminders()'); eq(Number(await one(`select count(*) from public.notifications where kind='payment_due_soon' and payload->>'award_id'=$1`, [award.award_id])), 2);
+    const share = (await read('proA')).installments[0].amountMillimes;
+    await as('proA', () => rpc('lot_payment_request_command_v1', 'request', { awardItemId: award.id, kind: 'settlement', label: 'Mois 1', amountMillimes: share, installmentNo: 1, ...account }));
+    await as('clientA', () => rpc('lot_payment_command_v1', 'declare', { awardItemId: award.id, kind: 'settlement', paidOn: today, method: 'transfer', amountMillimes: share, installmentNo: 1 }));
+    const [payment] = (await read('clientA')).payments; eq(`${payment.canCorrect}/${payment.canWithdraw}`, 'true/true'); eq((await blockers()).includes('payment'), true, 'a declared payment still blocks ');
+    await as('clientA', () => rpc('lot_payment_command_v1', 'withdraw', { paymentId: payment.id, reason: 'Je retire ceci' }));
+    eq(Number(await one('select (select count(*) from public.lot_held_deposits)+(select count(*) from public.lot_held_events)')), 0, 'nothing written ');
+  });
+
   await isolated('deposit, reception, checked step, payment confirmed by the Artisan', async () => {
     await start();
     const first = (await read('clientA')).held; eq(`${first.deposits.length}/${first.deposits[0].state}/${first.deposits[0].amountMillimes}/${first.holder.rib}`, `1/to_deposit/${advance}/${RIB}`);

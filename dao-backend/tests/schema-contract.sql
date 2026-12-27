@@ -103,7 +103,7 @@ BEGIN
   expected_tables := expected_tables || ARRAY['site_observation_replies'];
   expected_versions := expected_versions || ARRAY['20261231010000','20261231020000'];
   expected_versions := expected_versions || ARRAY['20261231030000','20261231040000','20261231050000','20261231060000'];
-  expected_versions := expected_versions || ARRAY['20261231090000','20270101010000'];
+  expected_versions := expected_versions || ARRAY['20261231090000','20270101020000'];
   expected_tables := expected_tables || ARRAY['payment_holders','lot_held_deposits','lot_held_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_checks'];
   expected_versions := expected_versions || ARRAY['20261231080000'];
