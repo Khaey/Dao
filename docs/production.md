@@ -100,6 +100,7 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 - Le paquet est construit avec les variables PROD, puis contrôlé (aucune référence DEV, aucune clé secrète).
 - Sur le serveur, `promote.sh` : contrôle → plan des migrations → sauvegarde vérifiée si la base existe → migrations → mise en ligne → contrôle HTTP. **Échec : l'ancienne version est remise automatiquement.**
 - **Retour arrière applicatif** : opération `rollback`, moins d'une minute, sans toucher à la base.
+- **Pages déjà ouvertes** : chaque mise en ligne (DEV et PROD) garde trois jours les fichiers `_next/static` des versions précédentes. Sans eux, un onglet ouvert avant la mise en ligne affiche « Application error ».
 - **Retour arrière SQL** : les migrations doivent rester compatibles avec la version précédente. Une migration en erreur est annulée en entier. En cas de donnée abîmée : correctif par une nouvelle migration, ou restauration.
 
 ## 8. Sauvegarde, restauration, supervision

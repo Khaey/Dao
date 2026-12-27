@@ -148,6 +148,17 @@ refused 'outcome=restored' prod env DAO_SMOKE_ATTEMPTS=10 bash "$SCRIPTS/deploy-
 [ "$(served)" = "$before" ]; bash "$HERE/smoke.sh" "$BASE" >/dev/null
 pass "$step"
 
+step='page ouverte avant une mise en ligne : ses fichiers restent servis'
+old_file="$before/dao-frontend/.next/static/chunks/repetition-ancien.js"
+prod sh -c 'echo "// ancienne version" > "$1"; mkdir -p "$2"; echo "// trop ancien" > "$2/perime.js"; touch -d "5 days ago" "$2/perime.js"' sh "$old_file" "$before/dao-frontend/.next/static/chunks/repetition"
+prod bash "$SCRIPTS/deploy-prod.sh" "$IN/good.tar.gz" "$GOOD" "$SHA" 21 | tail -1
+[ "$(served)" != "$before" ]
+curl -fsS "$BASE/_next/static/chunks/repetition-ancien.js" | grep -q 'ancienne version'
+[ ! -e "$(served)/dao-frontend/.next/static/chunks/repetition/perime.js" ]
+prod bash "$SCRIPTS/deploy-prod.sh" --rollback | tail -1
+[ "$(served)" = "$before" ]
+pass "$step"
+
 step='retour arrière manuel'
 prod bash "$SCRIPTS/deploy-prod.sh" "$IN/good.tar.gz" "$GOOD" "$SHA" 3 | tail -1
 [ "$(served)" != "$before" ]
