@@ -47,19 +47,26 @@ export async function paymentPlansCases(db, test, { U, as }) {
   // #979 — même attribution pour le contrat, le règlement, la réception et la clôture.
   await isolated('a settled award keeps its balance through acceptance and closure', async () => {
     const projectId = award.project_id;
-    const reception = (who, action, input) => as(who, () => rpc('lot_reception_command_v1', action, input));
+    // Le reset de rôle ne doit pas masquer une erreur SQL dans la transaction.
+    const acting = (who, fn) => as(who, async () => {
+      await db.exec('savepoint journey');
+      try { return await fn(); }
+      catch (error) { await db.exec('rollback to journey'); throw error; }
+      finally { await db.exec('release journey'); }
+    });
+    const reception = (who, action, input) => acting(who, () => rpc('lot_reception_command_v1', action, input));
     const budget = () => as('clientA', () => one('select public.project_budget_v1($1)', [projectId]));
     const amount = (await read('clientA')).summary.revisedMillimes;
     eq(BigInt(amount) > 0n, true);
     await agree({ payment_mode: 'lot_end' });
     eq((await read('proA')).plan.paymentMode, 'lot_end');
-    const { paymentId } = await as('clientA', () => pay('declare', {
+    const { paymentId } = await acting('clientA', () => pay('declare', {
       awardItemId: award.id, kind: 'settlement', amountMillimes: amount, method: 'transfer',
-      paidOn: '2026-02-01', historyComplete: true,
+      paidOn: '2026-02-01', installmentNo: 1, historyComplete: true,
     }));
     eq((await read('proA')).summary.pendingMillimes, amount);
     await as('clientA', () => rejects(() => pay('confirm', { paymentId }), '42501'));
-    await as('proA', () => pay('confirm', { paymentId, historyComplete: true }));
+    await acting('proA', () => pay('confirm', { paymentId, historyComplete: true }));
     const verify = async () => {
       const row = (await budget()).lots.find(l => l.awarded?.awardItemId === award.id);
       for (const summary of [row.payments, (await read('proA')).summary, (await read('clientA')).summary]) {
