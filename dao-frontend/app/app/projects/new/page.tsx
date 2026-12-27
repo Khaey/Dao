@@ -1,22 +1,20 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Building2, CalendarDays, Info, MapPin, Plus, Search, Trash2, Users, Wallet, Wand2, type LucideIcon } from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { ArrowRight, Plus, Search, Trash2, Users, Wand2, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { fetchMySettings } from '../../../../lib/settings';
 import CollaborativeProjectForm from '../../../../components/CollaborativeProjectForm';
 import { cn } from '../../../../lib/utils';
-import { projectScaleLabel, projectUsageLabel } from '../../../../../dao-backend/src/project-profile/contract';
+import type { Place } from '../../../../../dao-backend/src/territory/locate';
 import { ProjectProfileFields } from '../../../../components/project-profile/ProjectProfile';
 import { ErrorPanel } from '../_components/ProjectUi';
-import { desiredDatesLabel } from '../../../../lib/desired-dates';
 import ClientTeamProjectForm from './_components/ClientTeamProjectForm';
-import { LocationAssist } from './_components/LocationAssist';
-import { controlClass, CreationHeader, describe, Field, FormAlert, formatDay, formatTnd, Panel, StepActions, Stepper, SummaryBlock } from './_components/CreationUi';
+import { LocationPicker, placePrecision } from './_components/LocationPicker';
+import { controlClass, CreationHeader, describe, Field, focusField, FormAlert, formatTnd, MoreDetails, CreateAction, creationForm, creationScreen } from './_components/CreationUi';
 
-type Territory = { id: string; name_fr: string; governorate_id?: string; delegation_id?: string };
 type Trade = { id: string; name_fr: string };
 type LotDraft = { key: number; tradeId: string; title: string; scope: string; budget: string };
 type FieldErrors = Record<string, string>;
@@ -74,16 +72,13 @@ export default function NewProject() {
 }
 
 const lotLink = 'mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal';
-const marketplaceSteps = ['Projet', 'Localisation', 'Budget', 'Vérification'];
-const stepTitles = ['Décrivez le projet', 'Situez le chantier', 'Budget et calendrier', 'Vérifiez les informations'];
-const stepDescriptions = ['Un titre clair aide les professionnels à comprendre votre besoin.', 'La localisation publique sera limitée au territoire. L’adresse exacte se complète ensuite dans le projet privé.', 'Le budget est indicatif et exprimé en dinars tunisiens. Vous pourrez le préciser lot par lot.', 'Relisez votre dossier. Vous pourrez tout modifier et ajouter des documents ensuite.'];
-
+/**
+ * Création en un seul écran (Ahmed, 27/12/2026) : quels travaux, où, et c'est créé. Le reste est facultatif et replié.
+ */
 function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
-  const router = useRouter(); const panelRef = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ title: '', description: '', type: 'renovation', usage: 'unspecified', scale: 'unspecified', surface: '', budget: '', date: '', endDate: '', governorate: '', delegation: '', locality: '', address: '' });
-  const [governorates, setGovernorates] = useState<Territory[]>([]); const [delegations, setDelegations] = useState<Territory[]>([]); const [localities, setLocalities] = useState<Territory[]>([]);
-  const [territoryError, setTerritoryError] = useState(false);
+  const router = useRouter();
+  const [form, setForm] = useState({ title: '', description: '', type: 'other', usage: 'unspecified', scale: 'unspecified', surface: '', budget: '', date: '', endDate: '', address: '' });
+  const [place, setPlace] = useState<Place | null>(null);
   const [error, setError] = useState(''); const [fieldErrors, setFieldErrors] = useState<FieldErrors>({}); const [saving, setSaving] = useState(false);
   // Règle d'Ahmed (25/12/2026) : lots saisis = ceux-là ; aucun lot saisi = D.A.O. crée le premier depuis le projet.
   const [dated, setDated] = useState(false);
@@ -94,38 +89,29 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
   const removeLot = (key: number) => { setError(''); setLots(current => current.filter(lot => lot.key !== key)); };
   // Un seul identifiant par formulaire : une nouvelle tentative retrouve le chantier déjà créé, sans doublon.
   const creationId = useRef('');
-  const update = (key: keyof typeof form, value: string) => { setForm(current => ({ ...current, [key]: value, ...(key === 'governorate' ? { delegation: '', locality: '' } : {}), ...(key === 'delegation' ? { locality: '' } : {}) })); setFieldErrors(current => { const next = { ...current }; delete next[key]; if (key === 'date') delete next.endDate; return next; }); };
-  useEffect(() => { void (async () => { const { data, error: loadError } = await supabaseBrowser().from('governorates').select('id,name_fr').order('name_fr'); setGovernorates(data ?? []); setTerritoryError(Boolean(loadError)); })(); }, []);
+  const update = (key: keyof typeof form, value: string) => { setError(''); setForm(current => ({ ...current, [key]: value })); setFieldErrors(current => { const next = { ...current }; delete next[key]; if (key === 'date') delete next.endDate; return next; }); };
   useEffect(() => { void (async () => { const { data } = await supabaseBrowser().from('trades').select('id,name_fr').eq('active', true).order('name_fr'); setTrades(data ?? []); })(); }, []);
-  useEffect(() => { if (!form.governorate) { setDelegations([]); return; } void (async () => { const { data } = await supabaseBrowser().from('delegations').select('id,name_fr,governorate_id').eq('governorate_id', form.governorate).order('name_fr'); setDelegations(data ?? []); })(); }, [form.governorate]);
-  useEffect(() => { if (!form.delegation) { setLocalities([]); return; } void (async () => { const { data } = await supabaseBrowser().from('localities').select('id,name_fr,delegation_id').eq('delegation_id', form.delegation).order('name_fr'); setLocalities(data ?? []); })(); }, [form.delegation]);
-  const firstStepRender = useRef(true);
-  // On step change (not on first display), bring the new step to the top so mobile users see its title.
-  useEffect(() => { if (firstStepRender.current) { firstStepRender.current = false; return; } panelRef.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, [step]);
-  const selected = useMemo(() => ({ governorate: governorates.find(item => item.id === form.governorate)?.name_fr, delegation: delegations.find(item => item.id === form.delegation)?.name_fr, locality: localities.find(item => item.id === form.locality)?.name_fr }), [delegations, form.delegation, form.governorate, form.locality, governorates, localities]);
-  const fieldIds: Record<string, string> = { title: 'project-title', surface: 'project-surface', governorate: 'project-governorate', budget: 'project-budget', endDate: 'project-end' };
+  const fieldIds: Record<string, string> = { title: 'project-title', place: 'project-place', surface: 'project-surface', budget: 'project-budget', endDate: 'project-end' };
 
-  /** Validates every step up to `nextStep - 1`; the summary message keeps the wording used before (E2E). */
-  function validate(nextStep: number) {
-    setError(''); const fields: FieldErrors = {}; let message = '';
-    const set = (key: string, text: string, summary = text) => { fields[key] = text; if (!message) message = summary; };
-    if (nextStep >= 2 && !form.title.trim()) set('title', 'Indiquez un titre pour le projet.', 'Ajoutez un titre pour votre projet.');
-    if (nextStep >= 2 && form.surface && !(Number(form.surface) > 0)) set('surface', 'La surface doit être supérieure à 0.');
-    if (nextStep >= 2) lots.forEach((lot, index) => {
-      if (!lot.tradeId) set(`lot-${lot.key}-tradeId`, `Choisissez le métier du lot ${index + 1}.`);
-      if (lot.budget && !(Number(lot.budget) >= 0)) set(`lot-${lot.key}-budget`, `Le budget du lot ${index + 1} doit être un montant positif.`);
+  function validate() {
+    const fields: FieldErrors = {};
+    if (!form.title.trim()) fields.title = 'Écrivez les travaux que vous voulez faire.';
+    if (!place) fields.place = 'Indiquez où est le chantier.';
+    lots.forEach((lot, index) => {
+      if (!lot.tradeId) fields[`lot-${lot.key}-tradeId`] = `Choisissez le métier du lot ${index + 1}.`;
+      if (lot.budget && !(Number(lot.budget) >= 0)) fields[`lot-${lot.key}-budget`] = `Le budget du lot ${index + 1} doit être un montant positif.`;
     });
-    if (nextStep >= 3 && !form.governorate) set('governorate', 'Choisissez le gouvernorat du chantier.', 'Choisissez au moins un gouvernorat.');
-    if (nextStep >= 4 && form.budget && !(Number(form.budget) >= 0)) set('budget', 'Le budget doit être un montant positif.');
-    if (form.date && form.endDate && form.endDate < form.date) set('endDate', 'Choisissez une date de fin égale ou postérieure au début.', 'La date de fin doit être postérieure ou égale à la date de début.');
+    if (form.budget && !(Number(form.budget) >= 0)) fields.budget = 'Le budget doit être un montant positif.';
+    if (form.date && form.endDate && form.endDate < form.date) fields.endDate = 'La date de fin doit être postérieure ou égale à la date de début.';
+    if (form.surface && !(Number(form.surface) > 0)) fields.surface = 'La surface doit être supérieure à 0.';
     setFieldErrors(fields);
-    if (message) { setError(message); const first = Object.keys(fields)[0]; window.setTimeout(() => document.getElementById(fieldIds[first] ?? first)?.focus(), 0); return false; }
-    return true;
+    const first = Object.keys(fields)[0];
+    setError(first ? fields[first] : '');
+    if (first) focusField(fieldIds[first] ?? first);
+    return !first;
   }
-  function next() { if (validate(step + 1)) setStep(value => Math.min(4, value + 1)); }
-  function previous() { setError(''); setFieldErrors({}); setStep(value => value - 1); }
   async function submit(event: FormEvent) {
-    event.preventDefault(); if (saving || !validate(4)) return;
+    event.preventDefault(); if (saving || !validate() || !place) return;
     setSaving(true); setError('');
     try {
       const { data } = await supabaseBrowser().auth.getSession(); if (!data.session) { router.push('/auth/login'); return; }
@@ -136,8 +122,8 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
         creation_id: creationId.current, title: form.title.trim(), description: form.description.trim(),
         project_type: form.type, usage_code: form.usage, scale_code: form.scale, surface_m2: form.surface ? Number(form.surface) : null,
         desired_start_date: form.date || null, desired_end_date: form.endDate || null, indicative_budget_millimes: moneyToMillimes(form.budget),
-        governorate_id: form.governorate, delegation_id: form.delegation || null, locality_id: form.locality || null,
-        exact_address: form.address.trim() || null, trade_id: trade || null,
+        governorate_id: place.governorateId, delegation_id: place.delegationId ?? null, locality_id: place.localityId ?? null,
+        exact_address: [form.address.trim(), placePrecision(place)].filter(Boolean).join(', ') || null, trade_id: trade || null,
         lots: lots.map(lot => ({ trade_id: lot.tradeId, title: lot.title.trim(), scope: lot.scope.trim(), budget_millimes: moneyToMillimes(lot.budget) })),
       }) });
       const payload = await created.json().catch(() => ({}));
@@ -149,25 +135,16 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
     }
   }
   const budgetHint = form.budget && !fieldErrors.budget ? formatTnd(form.budget) || undefined : undefined;
-  const location = [selected.governorate, selected.delegation, selected.locality].filter(Boolean).join(' · ');
   const tradeName = (id: string) => trades.find(item => item.id === id)?.name_fr ?? 'Plusieurs métiers ou à préciser';
-  const icons = [Building2, MapPin, Wallet, Info];
-  const StepIcon = icons[step - 1];
 
-  return <section className="mx-auto max-w-3xl space-y-6">
-    <CreationHeader title="Préparons votre chantier" description="Quelques étapes simples pour créer un dossier clair, prêt à recevoir des offres." onBack={step === 1 ? onCancel : undefined} backLabel="Changer de parcours" />
-    <Stepper steps={marketplaceSteps} current={step - 1} />
-    <div ref={panelRef} className="scroll-mt-24">
-      <form noValidate onSubmit={event => { if (step < 4) { event.preventDefault(); next(); return; } void submit(event); }}>
-        <Panel title={stepTitles[step - 1]} description={step === 4 ? stepDescriptions[3] : undefined}>
-          {step !== 4 && <div className="mb-5 flex items-start gap-3 rounded-xl bg-sand/80 p-4 text-sm text-ink/75"><StepIcon size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-teal" /><p>{stepDescriptions[step - 1]}</p></div>}
-          {step === 1 && <div className="grid gap-5">
-            <Field id="project-title" label="Titre du projet" error={fieldErrors.title}><input {...describe('project-title', fieldErrors.title)} aria-label="Titre du projet" className={controlClass(fieldErrors.title)} required maxLength={200} value={form.title} onChange={event => update('title', event.target.value)} placeholder="Ex. Maison S+3 à Sahloul" /></Field>
+  return <section className={creationScreen}>
+    <CreationHeader title="Nouveau chantier" description="Deux réponses suffisent. Vous pourrez tout compléter ensuite." onBack={onCancel} backLabel="Changer de parcours" />
+    <form noValidate onSubmit={event => void submit(event)} className={creationForm}>
+      <div className="grid gap-6">
+        <Field id="project-title" label="Quels travaux voulez-vous faire ?" error={fieldErrors.title}><input {...describe('project-title', fieldErrors.title)} className={controlClass(fieldErrors.title)} required maxLength={200} value={form.title} onChange={event => update('title', event.target.value)} placeholder="Ex. Refaire la salle de bain" /></Field>
+        <LocationPicker id="project-place" place={place} error={fieldErrors.place} onChange={next => { setPlace(next); setError(''); setFieldErrors(({ place: _, ...rest }) => rest); }} />
+        <MoreDetails title="Ajouter des précisions" text="Métier, budget, dates, adresse, surface…">
             <Field id="project-description" label="Description" optional hint="Le besoin global, les pièces concernées ou vos priorités."><textarea {...describe('project-description', undefined, 'x')} aria-label="Description" className={cn(controlClass(), 'min-h-32 resize-y')} value={form.description} onChange={event => update('description', event.target.value)} placeholder="Décrivez le besoin global, les pièces concernées ou vos priorités." /></Field>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="project-type" label="Type de projet"><select id="project-type" aria-label="Type de projet" className={controlClass()} value={form.type} onChange={event => update('type', event.target.value)}>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-              <Field id="project-surface" label="Surface (m²)" optional error={fieldErrors.surface}><input {...describe('project-surface', fieldErrors.surface)} aria-label="Surface (m²)" className={controlClass(fieldErrors.surface)} type="number" inputMode="decimal" min="1" value={form.surface} onChange={event => update('surface', event.target.value)} placeholder="180" /></Field>
-            </div>
             {lots.length === 0 ? <div><Field id="project-trade" label="Métier recherché" optional hint="Vous ne savez pas ? Laissez ce choix : vous pourrez préciser plus tard.">
               <select {...describe('project-trade', undefined, 'x')} aria-label="Métier recherché" className={controlClass()} value={trade} onChange={event => setTrade(event.target.value)}><option value="">Plusieurs métiers ou je ne sais pas</option>{trades.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select>
             </Field>
@@ -183,38 +160,22 @@ function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
               </div>; })}
               <button type="button" className={lotLink} onClick={() => setLots(current => [...current, newLot()])}><Plus size={15} aria-hidden="true" />Ajouter un lot</button>
             </fieldset>}
-            <ProjectProfileFields idPrefix="project" usage={form.usage} scale={form.scale} onChange={next => setForm(current => ({ ...current, usage: next.usageCode, scale: next.scaleCode }))} />
-          </div>}
-          {step === 2 && <>
-            {territoryError && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">La liste des gouvernorats n’a pas pu être chargée. Rechargez la page pour réessayer.</p>}
-            <div className="mb-5"><LocationAssist onPick={place => { setForm(current => ({ ...current, governorate: place.governorateId, delegation: place.delegationId ?? '', locality: place.localityId ?? '' })); setFieldErrors(({ governorate: _, ...rest }) => rest); setError(''); }} /></div>
-            <div className="grid gap-5 sm:grid-cols-3">
-              <Field id="project-governorate" label="Gouvernorat" error={fieldErrors.governorate}><select {...describe('project-governorate', fieldErrors.governorate)} aria-label="Gouvernorat" required className={controlClass(fieldErrors.governorate)} value={form.governorate} onChange={event => update('governorate', event.target.value)}><option value="">Choisir…</option>{governorates.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select></Field>
-              <Field id="project-delegation" label="Délégation" optional hint={!form.governorate ? 'Choisissez d’abord le gouvernorat.' : undefined}><select {...describe('project-delegation', undefined, !form.governorate ? 'x' : undefined)} aria-label="Délégation" className={controlClass()} disabled={!form.governorate} value={form.delegation} onChange={event => update('delegation', event.target.value)}><option value="">Choisir…</option>{delegations.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select></Field>
-              <Field id="project-locality" label="Localité" optional hint={!form.delegation ? 'Choisissez d’abord la délégation.' : undefined}><select {...describe('project-locality', undefined, !form.delegation ? 'x' : undefined)} aria-label="Localité" className={controlClass()} disabled={!form.delegation} value={form.locality} onChange={event => update('locality', event.target.value)}><option value="">Choisir…</option>{localities.map(item => <option key={item.id} value={item.id}>{item.name_fr}</option>)}</select></Field>
-            </div>
-            <div className="mt-5"><Field id="project-address" label="Quartier ou adresse précise" optional hint="Votre quartier n’est pas dans la liste (ex. Sahloul 3) ? Indiquez-le ici. Information privée : réservée aux participants autorisés, jamais affichée sur l’annonce publique."><input {...describe('project-address', undefined, 'x')} aria-label="Quartier ou adresse précise" className={controlClass()} maxLength={300} autoComplete="street-address" value={form.address} onChange={event => update('address', event.target.value)} placeholder="Ex. Sahloul 3, près de la mosquée" /></Field></div>
-          </>}
-          {step === 3 && <div className="space-y-5">
             <Field id="project-budget" label="Budget indicatif (TND)" optional error={fieldErrors.budget} hint={budgetHint}><input {...describe('project-budget', fieldErrors.budget, budgetHint)} aria-label="Budget indicatif (TND)" className={controlClass(fieldErrors.budget)} type="number" inputMode="decimal" min="0" step="0.001" value={form.budget} onChange={event => update('budget', event.target.value)} placeholder="150000" /></Field>
             <fieldset><legend className="text-sm font-semibold text-ink">Quand souhaitez-vous les travaux ?</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">{([[false, 'Dès que possible', 'Les professionnels proposent leurs dates.'], [true, 'À des dates précises', 'Vous indiquez un début et, si vous voulez, une fin.']] as const).map(([value, label, text]) => <label key={label} className={cn('flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5', dated === value ? 'border-vif bg-deck-open' : 'border-black/[0.08]')}><input type="radio" name="project-when" className="mt-0.5 h-4 w-4 shrink-0 accent-vif" checked={dated === value} onChange={() => { setDated(value); if (!value) { setForm(current => ({ ...current, date: '', endDate: '' })); setFieldErrors(({ endDate: _, ...rest }) => rest); setError(''); } }} /><span><span className="block text-sm font-semibold text-ink">{label}</span><span className="mt-0.5 block text-xs text-ink/65">{text}</span></span></label>)}</div>
             </fieldset>
             {dated && <div className="grid gap-5 sm:grid-cols-2"><Field id="project-start" label="Début souhaité"><input {...describe('project-start')} aria-label="Début souhaité" className={controlClass()} type="date" value={form.date} onChange={event => update('date', event.target.value)} /></Field>
             <Field id="project-end" label="Fin souhaitée" optional error={fieldErrors.endDate}><input {...describe('project-end', fieldErrors.endDate)} aria-label="Fin souhaitée" className={controlClass(fieldErrors.endDate)} type="date" min={form.date || undefined} value={form.endDate} onChange={event => update('endDate', event.target.value)} /></Field></div>}
-          </div>}
-          {step === 4 && <div className="grid gap-3 sm:grid-cols-2">
-            <SummaryBlock title="Projet" onEdit={() => setStep(1)} editLabel="Modifier le projet"><p className="break-words font-semibold">{form.title}</p><p className="mt-0.5 text-ink/70">{types[form.type as keyof typeof types]}{form.surface ? ` · ${form.surface} m²` : ''}{form.usage !== 'unspecified' ? ` · ${projectUsageLabel(form.usage)}` : ''}{form.scale !== 'unspecified' ? ` · ${projectScaleLabel(form.scale)}` : ''}</p></SummaryBlock>
-            <SummaryBlock title="Travaux" onEdit={() => setStep(1)} editLabel="Modifier les travaux">{lots.length ? <ul className="space-y-0.5">{lots.map(lot => <li key={lot.key} className="break-words font-semibold">{lot.title.trim() || tradeName(lot.tradeId)}{lot.budget ? ` · ${formatTnd(lot.budget)}` : ''}</li>)}</ul> : <p className="font-semibold">{tradeName(trade)}</p>}</SummaryBlock>
-            <SummaryBlock title="Localisation" onEdit={() => setStep(2)} editLabel="Modifier la localisation"><p className="flex items-start gap-1.5 font-semibold"><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{location || 'À préciser'}</p>{form.address.trim() && <p className="mt-1 text-sm text-black/60">Précision privée : {form.address.trim()}</p>}</SummaryBlock>
-            <SummaryBlock title="Budget" onEdit={() => setStep(3)} editLabel="Modifier le budget"><p className="font-semibold tabular-nums">{form.budget ? formatTnd(form.budget) : 'À préciser'}</p></SummaryBlock>
-            <SummaryBlock title="Calendrier" onEdit={() => setStep(3)} editLabel="Modifier le calendrier"><p className="flex items-start gap-1.5 font-semibold"><CalendarDays size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-ink/55" />{desiredDatesLabel(form.date, form.endDate)}</p></SummaryBlock>
-            {form.description && <SummaryBlock title="Description" onEdit={() => setStep(1)} editLabel="Modifier la description"><p className="whitespace-pre-wrap text-ink/80">{form.description}</p></SummaryBlock>}
-          </div>}
-          {error && <FormAlert>{error}</FormAlert>}
-          <StepActions onPrevious={step > 1 ? previous : undefined} previousDisabled={saving} primaryLabel={step < 4 ? 'Continuer' : saving ? 'Création…' : 'Créer le projet'} busy={saving} />
-        </Panel>
-      </form>
-    </div>
+            <Field id="project-address" label="Quartier ou adresse précise" optional hint="Information privée : réservée aux participants autorisés, jamais affichée sur l’annonce publique."><input {...describe('project-address', undefined, 'x')} aria-label="Quartier ou adresse précise" className={controlClass()} maxLength={300} autoComplete="street-address" value={form.address} onChange={event => update('address', event.target.value)} placeholder="Ex. Sahloul 3, près de la mosquée" /></Field>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field id="project-type" label="Type de travaux"><select id="project-type" aria-label="Type de travaux" className={controlClass()} value={form.type} onChange={event => update('type', event.target.value)}>{Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+              <Field id="project-surface" label="Surface (m²)" optional error={fieldErrors.surface}><input {...describe('project-surface', fieldErrors.surface)} aria-label="Surface (m²)" className={controlClass(fieldErrors.surface)} type="number" inputMode="decimal" min="1" value={form.surface} onChange={event => update('surface', event.target.value)} placeholder="180" /></Field>
+            </div>
+            <ProjectProfileFields idPrefix="project" usage={form.usage} scale={form.scale} onChange={next => setForm(current => ({ ...current, usage: next.usageCode, scale: next.scaleCode }))} />
+        </MoreDetails>
+      </div>
+      {error && <FormAlert>{error}</FormAlert>}
+      <CreateAction busy={saving} />
+    </form>
   </section>;
 }

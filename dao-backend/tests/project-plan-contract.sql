@@ -78,7 +78,8 @@ begin
   if d->'activities'->>'supported'<>'true' or jsonb_array_length(d->'activities'->'items')<>0
     or d->'forecast'<>'null'::jsonb then
     raise exception 'native activities must be supported and an empty graph must remain explicit'; end if;
-  if d::text like '%1000000%' or d::text like '%900000%' then
+  -- Nombre entier exact : un identifiant aléatoire peut contenir la suite « 900000 » sans qu'aucun prix ne soit exposé.
+  if d::text ~ '\m(1000000|900000)\M' then
     raise exception 'native projection leaked a quote/award price'; end if;
   if not exists(select 1 from jsonb_array_elements(d->'lots') x
       where x->>'requestId'=r1::text and jsonb_array_length(x->'executionSubLots')=2
