@@ -368,7 +368,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 
 | Décision du propriétaire (28/12/2026) | État | Source |
 | --- | --- | --- |
-| **Un seul profil** « Architecte / Bureau d'études » : plans, contrôle, ou les deux. Le rôle `engineering` n'ouvre aucun chantier ; l'accès vient d'une mission acceptée. Jamais d'offres ni de prix par défaut. | En PR (1 sur 3) | #1014 |
+| **Un seul profil** « Architecte / Bureau d'études » : plans, contrôle, ou les deux. Le rôle `engineering` n'ouvre aucun chantier ; l'accès vient d'une mission acceptée. Jamais d'offres ni de prix par défaut. | Livré | #1014, migration `engineering_account_v1` |
 | **Contrôle du chantier** tenu au choix du Client : lui-même, un architecte externe, ou le bureau d'études de D.A.O. (payant, prix non fixé). S'il y a un bureau d'études, c'est lui qui contrôle ; le Client peut passer outre « À corriger » avec un avertissement. | À développer (2 sur 3) | #1014 |
 | **Même personne pour les plans et le contrôle** : permis. Reste interdit à l'Artisan du lot et au Gestionnaire affecté. | À développer (2 sur 3) | #1014 |
 | **Honoraires de l'architecte externe** : payés directement par le Client, sans commission de D.A.O. au début, notés à part du budget des lots. | À développer (3 sur 3) | #1014 |
