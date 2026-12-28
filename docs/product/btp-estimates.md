@@ -208,7 +208,10 @@ Admin › Référentiel › « Prix du marché » compare chaque prix D.A.O. aux
 effet **paramétrable** et **validation humaine** avant tout changement. Migration `market_prices_v1`, RPC `market_price_admin_v1` (Admin seul).
 
 - **Éteint par défaut** : sans date dans « Utiliser les devis envoyés à partir du », aucun devis n'est lu. La date ne peut pas être passée. À ne
-  choisir qu'après l'annonce de cet usage dans les Conditions et la Confidentialité, relue par le juriste.
+  choisir qu'après avoir annoncé cette même date dans les Conditions (article 5) et la Confidentialité, et retiré « n'a pas commencé » et « Aucun devis
+  n'est utilisé pour le moment » (carte de Paramètres). Ces textes attendent l'avis du juriste.
+- **Refus** : Paramètres, « Prix indicatifs de D.A.O. » (accepté par défaut). Le refus écarte tous les devis du professionnel, anciens et futurs, du
+  prochain calcul ; un prix déjà validé par un Admin ne change pas.
 - **Devis retenus** : dernière version envoyée, non retirée, par Artisan, chantier et ouvrage ; matériaux compris, HT ou TTC précisé (TTC ramené
   en HT au taux réglé), livraison non facturée en plus. Les forfaits et les postes sans ouvrage ne sont jamais comparés.
 - **Calcul** : médiane pondérée ; un Artisan compte une fois, quel que soit son nombre de devis. Poids double pour les devis de la moitié récente

@@ -67,7 +67,7 @@ export default function MarketPrices({ catalog }: { catalog: AdminCatalog }) {
       : <button type="button" aria-label={`Voir ${r.label}`} onClick={() => setOpen(r.code)} className="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-teal">Voir <ArrowRight size={15} aria-hidden="true" /></button> },
   ];
   return <DeckCard label="Prix du marché">
-    {!quotesFrom && <p className="rounded-field bg-deck-open p-3 text-sm text-ink"><strong>Aucun devis n’est encore utilisé.</strong> Quand les Conditions et la Confidentialité l’annonceront, choisissez la date de départ dans « Réglages ».</p>}
+    {!quotesFrom && <p className="rounded-field bg-deck-open p-3 text-sm text-ink"><strong>Aucun devis n’est encore utilisé.</strong> Annoncez d’abord la date de départ dans les Conditions et la Confidentialité, puis choisissez-la dans « Réglages ».</p>}
     <div><p role="status" aria-live="polite" className={notice ? 'mb-3 text-sm font-semibold text-teal' : 'sr-only'}>{notice}</p>
     <Chips label="État" value={state} onChange={setState} options={[['all', 'Tous', all.length], ['todo', 'À valider', count('todo')], ['wait', 'Pas assez de devis', count('wait')], ['ok', 'À jour', count('ok')]]} /></div>
     <Toolbar search={<SearchField label="Rechercher un ouvrage" value={query} onChange={setQuery} />} actions={<ToolButton onClick={() => { setNotice(''); setSettings(true); }}><Settings2 size={16} aria-hidden="true" />Réglages</ToolButton>}

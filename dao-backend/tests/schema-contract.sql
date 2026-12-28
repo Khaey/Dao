@@ -123,7 +123,7 @@ BEGIN
   -- #1014, étape 2 : contrôle des travaux par l'architecte ajouté par le Client.
   expected_versions := expected_versions || ARRAY['20270101170000'];
   -- #1014, étape 3 : prix de l'architecte et paiements notés.
-  expected_versions := expected_versions || ARRAY['20270101180000'];
+  expected_versions := expected_versions || ARRAY['20270101180000','20270101190000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -449,6 +449,8 @@ BEGIN
   END IF;
   -- #1012 : le prix du marché reste réservé à l'Admin, par RPC, sans lecture directe des calculs ni des décisions.
   IF has_function_privilege('anon','public.market_price_admin_v1(text,jsonb)','EXECUTE')
+     OR has_function_privilege('anon','public.my_market_prices_choice()','EXECUTE')
+     OR has_function_privilege('anon','public.set_my_market_prices_choice(boolean)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.market_price_quotes_v1()','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.market_price_rows_v1()','EXECUTE')
      OR has_table_privilege('authenticated','public.market_price_settings','SELECT')
