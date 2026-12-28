@@ -1,9 +1,9 @@
 'use client';
 
 // #900 — Contrat de travaux facultatif d'une attribution : préparer, signer sur papier ou en ligne, déposer, confirmer.
-// D.A.O. n'est pas partie au contrat. Un essai de signature en ligne n'est jamais présenté comme un contrat signé.
+// À trois parties, D.A.O. vérifie et signe en dernier ; à deux, elle n'est pas partie. Un essai de signature en ligne n'est jamais présenté comme un contrat signé.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Download, FileSignature, Laptop, Printer, Upload } from 'lucide-react';
+import { Check, Download, FileSignature, Laptop, Printer, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { formatMillimes } from '../../lib/money';
 import { contractEvent, contractState, downloadContractPdf, roleName, WORK_CONTRACTS_API, type WorkContract, type WorkContractContent, type WorkContractSnapshot } from '../../lib/work-contract';
@@ -55,19 +55,20 @@ export default function WorkContractPanel({ awardId }: { awardId: string }) {
         <StatusBadge vivid tone={contractState[contract?.state ?? 'none'].tone}><span className="max-sm:hidden">{contractState[contract?.state ?? 'none'].label}</span><span className="sm:hidden">{contractState[contract?.state ?? 'none'].short ?? contractState[contract?.state ?? 'none'].label}</span></StatusBadge>
       </div>
       <Summary content={content} />
-      {form && <PrepareForm key={contract?.id ?? 'new'} initial={contract?.content.clauses ?? ''} terms={data.basis.termsVersion !== null} replacing={Boolean(contract)} busy={busy} onCancel={contract ? () => setEditing(false) : undefined}
-        onSubmit={async clauses => { if (await run({ action: 'prepare', awardId, ...(clauses ? { clauses } : {}) }, 'Contrat préparé. Relisez le PDF, puis choisissez comment signer.')) setEditing(false); }} />}
+      {form && <PrepareForm key={contract?.id ?? 'new'} initial={contract?.content.clauses ?? ''} terms={data.basis.termsVersion !== null} replacing={Boolean(contract)} dao={data.daoSigner ?? null} startWithDao={contract ? Boolean(contract.dao) : true} busy={busy} onCancel={contract ? () => setEditing(false) : undefined}
+        onSubmit={async (clauses, withDao) => { if (await run({ action: 'prepare', awardId, ...(clauses ? { clauses } : {}), ...(withDao ? { parties: 'three' } : {}) }, 'Contrat préparé. Relisez le PDF, puis choisissez comment signer.')) setEditing(false); }} />}
       {!contract && !data.canPrepare && <p className="text-sm text-ink/70">Aucun contrat pour ces lots.</p>}
       {contract && !editing && <>
         {content.clauses && <div className="text-sm text-ink"><p className="font-bold">Conditions particulières</p><p className="mt-1 whitespace-pre-wrap break-words text-ink/80">{content.clauses}</p></div>}
-        <div className="flex flex-wrap gap-2">
+        {contract.state !== 'dao_signed' && <div className="flex flex-wrap gap-2">
           <ToolButton disabled={busy} onClick={() => void guard(() => downloadContractPdf(awardId, contract.reference))}><Download size={16} aria-hidden="true" />{contract.document ? 'PDF à signer' : 'Télécharger le PDF'}</ToolButton>
           {contract.document && contract.document.status === 'approved' && <ToolButton disabled={busy} onClick={() => void guard(async () => { window.open(await signedDocumentUrl(contract.document!.id), '_blank', 'noopener,noreferrer'); })}><Download size={16} aria-hidden="true" />Document signé</ToolButton>}
           {contract.canEdit && <ToolButton disabled={busy} onClick={() => setEditing(true)}>Modifier</ToolButton>}
-        </div>
+        </div>}
+        {contract.dao && <Signatures contract={contract} />}
         <Signing data={data} contract={contract} busy={busy} run={run} guard={guard} />
       </>}
-      <p className="text-xs text-ink/60">Contrat entre le Client et l’Artisan : D.A.O. fournit le modèle et garde le document, sans être partie au contrat ni certifier les signatures. Aucun effet automatique sur les versements ou les travaux.</p>
+      <p className="text-xs text-ink/60">{form && data.daoSigner ? 'Aucun effet automatique sur les versements ou les travaux.' : contract?.dao ? 'Contrat entre le Client, l’Artisan et D.A.O. : D.A.O. donne un avis sur les étapes et ne garde jamais l’argent. Aucun effet automatique sur les versements ou les travaux.' : <>Contrat entre le Client et l’Artisan : D.A.O. fournit le modèle et garde le document, sans être partie au contrat ni certifier les signatures. Aucun effet automatique sur les versements ou les travaux.</>}</p>
     </Card>
     {contract && <History contract={contract} />}
   </div>;
@@ -83,10 +84,25 @@ function Summary({ content }: { content: WorkContractContent }) {
   </dl>;
 }
 
-function PrepareForm({ initial, terms, replacing, busy, onSubmit, onCancel }: { initial: string; terms: boolean; replacing: boolean; busy: boolean; onSubmit: (clauses: string) => Promise<void>; onCancel?: () => void }) {
-  const [clauses, setClauses] = useState(initial);
-  return <form className="space-y-3 rounded-field border border-deck-line border-l-4 border-l-vif p-3.5" aria-label="Préparer le contrat" onSubmit={event => { event.preventDefault(); if (!busy) void onSubmit(clauses.trim()); }}>
+/** Trois signatures dans l'ordre : le Client et l'Artisan, puis D.A.O. après vérification. */
+function Signatures({ contract }: { contract: WorkContract }) {
+  const { state, document: doc, content } = contract; const dao = contract.dao!;
+  const both = ['confirmed', 'dao_review', 'dao_to_fix', 'dao_signed'].includes(state);
+  const party = (role: 'client' | 'contractor') => both ? 'Signé' : state === 'to_confirm' ? doc?.role === role ? 'Signé' : 'À confirmer' : 'À signer';
+  const steps: Array<[string, string, string]> = [['Client', content.clientName ?? 'À compléter', party('client')], ['Artisan', content.contractorName ?? 'À compléter', party('contractor')],
+    ['D.A.O.', `${dao.signer.name}, ${dao.signer.quality.toLowerCase()}`, state === 'dao_signed' ? 'Signé' : state === 'dao_review' ? 'Vérification' : state === 'dao_to_fix' ? 'À corriger' : 'Signe en dernier']];
+  return <ol aria-label="Signatures" data-testid="signatures" className="grid grid-cols-3 divide-x divide-deck-line rounded-field border border-deck-line">{steps.map(([who, name, status], index) => { const done = status === 'Signé', now = !done && status !== 'Signe en dernier'; return <li key={who} className="min-w-0 px-2.5 py-2.5 text-xs text-ink sm:flex sm:items-center sm:gap-3 sm:px-3.5">
+    <span aria-hidden="true" className={cn('grid h-7 w-7 flex-none place-items-center rounded-full text-xs font-bold max-sm:mb-1.5', done ? 'bg-deck-green text-white' : now ? 'bg-vif text-white' : 'border border-deck-line text-ink/60')}>{done ? <Check size={15} /> : index + 1}</span>
+    <span className="min-w-0"><strong className="block text-sm">{who}</strong><span className="block truncate text-ink/65 max-sm:hidden">{name}</span><span className={cn('block font-semibold', now ? 'text-teal' : 'text-ink/65')}>{status}</span></span></li>; })}</ol>;
+}
+
+function PrepareForm({ initial, terms, replacing, dao, startWithDao, busy, onSubmit, onCancel }: { initial: string; terms: boolean; replacing: boolean; dao: WorkContractSnapshot['daoSigner']; startWithDao: boolean; busy: boolean; onSubmit: (clauses: string, withDao: boolean) => Promise<void>; onCancel?: () => void }) {
+  const [clauses, setClauses] = useState(initial), [three, setThree] = useState(startWithDao);
+  const withDao = Boolean(dao) && three;
+  return <form className="space-y-3 rounded-field border border-deck-line border-l-4 border-l-vif p-3.5" aria-label="Préparer le contrat" onSubmit={event => { event.preventDefault(); if (!busy) void onSubmit(clauses.trim(), withDao); }}>
     <p className="text-sm text-ink/80">Le PDF reprend les lots et le montant attribués{terms ? ', avec les dates et les échéances que vous avez acceptées tous les deux' : '. Les dates et le paiement restent à compléter à la main'}.</p>
+    {dao && <fieldset><legend className="mb-1.5 text-xs font-semibold text-ink/75">Qui signe ?</legend><div className="grid gap-2 sm:grid-cols-2">{([[true, 'Client, Artisan et D.A.O.', 'D.A.O. vérifie tout, puis signe en dernier.'], [false, 'Client et Artisan', 'Contrat simple à deux, sans D.A.O.']] as const).map(([value, title, help]) => <label key={title} className={cn('flex cursor-pointer items-start gap-2.5 rounded-field border p-3 text-sm', three === value ? 'border-vif bg-deck-open' : 'border-deck-line')}>
+      <input type="radio" name="contract-parties" className="mt-0.5 h-4 w-4 flex-none accent-vif" checked={three === value} disabled={busy} onChange={() => setThree(value)} /><span className="min-w-0"><strong className="text-ink">{title}</strong><span className="block text-xs text-ink/65">{help}</span></span></label>)}</div></fieldset>}
     <label className={label}>Conditions particulières (facultatif)<textarea className={cn(field, 'min-h-20 sm:min-h-24')} maxLength={4000} value={clauses} disabled={busy} onChange={event => setClauses(event.target.value)} placeholder="Accès au chantier, nettoyage, matériaux fournis par le Client…" /></label>
     <div className="flex flex-wrap gap-2"><Primary type="submit" disabled={busy}>{busy ? 'Préparation…' : replacing ? 'Enregistrer la nouvelle version' : 'Préparer le contrat'}</Primary>{onCancel && <ToolButton disabled={busy} onClick={onCancel}>Annuler</ToolButton>}</div>
   </form>;
@@ -114,6 +130,10 @@ function Signing({ data, contract, busy, run, guard }: { data: WorkContractSnaps
       : <div className="space-y-2.5 text-sm text-ink"><p>Retirer ce contrat ? Le chantier continue normalement et vous pourrez en préparer un autre.</p><div className="flex flex-wrap gap-2"><Primary type="button" disabled={busy} onClick={async () => { if (await run({ action: 'withdraw', contractId: contract.id }, 'Contrat retiré. Le chantier continue sans contrat.')) setAsking(null); }}>Retirer le contrat</Primary><ToolButton disabled={busy} onClick={() => setAsking(null)}>Annuler</ToolButton></div></div>}
   </div>;
 
+  if (contract.state === 'dao_review') return <p className={cn(note, 'border-l-deck-amber')}>Le Client et l’Artisan ont signé. {contract.dao!.signer.name} vérifie le contrat, puis signe pour D.A.O. Vous serez prévenu.</p>;
+  if (contract.state === 'dao_signed') return <div className={cn(note, 'space-y-2.5 border-l-deck-green p-3.5')}><p>Contrat signé par les trois parties. {contract.dao!.signer.name}, {contract.dao!.signer.quality.toLowerCase()} de {contract.dao!.signer.company}, a signé le {day(contract.dao!.signedAt)}.</p>
+    {contract.dao!.documentId && <Primary type="button" disabled={busy} onClick={() => void guard(async () => { window.open(await signedDocumentUrl(contract.dao!.documentId!), '_blank', 'noopener,noreferrer'); })}><Download size={16} aria-hidden="true" />Contrat final</Primary>}</div>;
+
   if (contract.state === 'confirmed') return <p className={cn(note, 'border-l-deck-green')}>Le Client et l’Artisan ont tous les deux confirmé le document signé{doc ? `, déposé le ${day(doc.at)}` : ''}.</p>;
 
   if (contract.state === 'to_confirm' && doc) return <div className={cn(note, 'space-y-2.5 border-l-deck-amber p-3.5')} data-testid="contract-answer">
@@ -137,12 +157,13 @@ function Signing({ data, contract, busy, run, guard }: { data: WorkContractSnaps
 
   const box = 'flex min-w-0 flex-col gap-2.5 rounded-field border border-deck-line p-3.5 text-sm text-ink';
   return <div className="space-y-3">
+    {contract.state === 'dao_to_fix' && <p className={cn(note, 'border-l-red-600')}><strong>D.A.O. demande une correction :</strong> {contract.dao!.note} Déposez ensuite un nouveau document signé.</p>}
     {contract.state === 'disputed' && <p className={cn(note, 'border-l-red-600')}>Document contesté : {[...contract.events].reverse().find(event => event.event === 'disputed')?.reason}</p>}
     {contract.state === 'esign_tested' && <p className={cn(note, 'border-l-deck-amber')}>L’essai en ligne est terminé. Il n’a <strong>aucune valeur juridique</strong> : pour un vrai contrat, signez sur papier.</p>}
     <h3 className="text-[15px] font-bold text-ink">Comment signer ?</h3>
     <div className="grid gap-3 md:grid-cols-2">
       <div className={box} data-testid="sign-paper"><p className="flex items-center gap-2 font-bold"><Printer size={18} aria-hidden="true" className="text-vif" />Sur papier</p>
-        <p className="flex-1 text-ink/75">Imprimez le PDF, signez tous les deux, puis déposez la photo ou le scan. L’autre partie le confirme.</p>
+        <p className="flex-1 text-ink/75">Imprimez le PDF, signez tous les deux, puis déposez la photo ou le scan. L’autre partie le confirme{contract.dao ? ', puis D.A.O. vérifie et signe' : ''}.</p>
         {contract.canDeposit && <Deposit primary busy={busy} text="Déposer le contrat signé" onFile={deposit} />}</div>
       <div className={box} data-testid="sign-online"><p className="flex flex-wrap items-center gap-2 font-bold"><Laptop size={18} aria-hidden="true" className="text-vif" />En ligne{data.esign.available && data.esign.test && <StatusBadge vivid tone="waiting">Essai</StatusBadge>}</p>
         {!data.esign.available ? <p className="text-ink/75">Pas encore ouverte. En attendant, signez sur papier.</p>
