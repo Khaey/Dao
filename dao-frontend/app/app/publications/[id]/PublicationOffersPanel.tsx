@@ -8,7 +8,7 @@ import { Badge, Button, StatusBadge, useConfirm } from '../../../../components/u
 import { ToolButton } from '../../../../components/ui/layout';
 import { StaffButton } from '../../../../components/backoffice/PageChrome';
 import { Chips, LotTitle } from '../../../../components/referential/DeckTools';
-import { average, byWork, missingWorks, offerColor, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
+import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
 import { cn } from '../../../../lib/utils';
 import { commandBackoffice } from '../../../../lib/backoffice';
 import { projectApi } from '../../../../lib/collaboration';
@@ -54,11 +54,11 @@ const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? '
 const formatTnd = (value: number) => formatMillimes(value);
 
 function VerifiedBadge({ verified }: { verified: boolean }) {
-  return <StatusBadge tone={verified ? 'success' : 'waiting'}>{verified ? 'Vérifié par D.A.O.' : 'Non vérifié par D.A.O.'}</StatusBadge>;
+  return <StatusBadge vivid tone={verified ? 'success' : 'waiting'}>{verified ? 'Vérifié par D.A.O.' : 'Non vérifié par D.A.O.'}</StatusBadge>;
 }
 
-function Lead({ className, children }: { className: string; children: ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-bold text-white', className)}><Trophy aria-hidden="true" size={12} />{children}</span>;
+function Lead({ tone = 'clay', children }: { tone?: 'clay' | 'success'; children: ReactNode }) {
+  return <Badge vivid tone={tone}><Trophy aria-hidden="true" size={12} className="me-1" />{children}</Badge>;
 }
 
 export default function PublicationOffersPanel({ projectId, publicationId, lots, canManage=true, assisted=false }: { projectId: string; publicationId: string; lots: Lot[]; canManage?:boolean; assisted?:boolean }) {
@@ -302,7 +302,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
         {compare && !awarded && <Chips label={`Trier les offres du lot ${lot.safe_title}`} value={sorts[lot.id] ?? 'price'} onChange={by => sortLot(lot.id, by)} options={[['price', 'Moins cher d’abord'], ['delay', 'Plus rapide d’abord'], ...(leaders.works.length ? [['works', 'Plus complet d’abord'] as const] : [])]} />}
         {lotOffers.length === 0 ? <p className="rounded-field border border-dashed border-deck-line px-4 py-6 text-center text-sm text-black/55">Aucune offre soumise pour ce lot.</p> : <div className={cn('grid gap-3', lotOffers.length > 1 && 'md:grid-cols-2', lotOffers.length > 2 && 'xl:grid-cols-3')}>
           {ordered.map((shown, place) => {
-            const offer = lotOffers[shown.number - 1], color = offerColor(shown.number);
+            const offer = lotOffers[shown.number - 1];
             const isWinner = awarded?.bid_item_id === offer.itemId;
             const declined = !isWinner && offer.result === 'not_selected';
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
@@ -310,21 +310,21 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
             const unpriced = missingWorks(shown, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
             const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))));
             const Choose = lotOffers.length > 1 ? ToolButton : StaffButton;
-            return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border-2 bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', color.edge, isWinner && 'shadow-lg', declined && 'opacity-60')}>
-              <div className={cn('flex flex-wrap items-center gap-2 px-4 py-2.5', color.fill)}><h4 className="flex-1 text-lg font-extrabold text-white">Offre {shown.number}</h4>{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-white" />}</div>
-              <div className={cn('px-4 pb-3.5 pt-3', color.soft)}>
+            return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border border-deck-line bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', isWinner && 'border-vif shadow-lg ring-1 ring-vif', declined && 'opacity-60')}>
+              <div className="flex flex-wrap items-center gap-2 border-l-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex-1 text-lg font-bold text-ink">Offre {shown.number}</h4>{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
+              <div className="border-b border-deck-line px-4 pb-3.5 pt-3">
               <p className="text-[32px] font-extrabold leading-tight tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
-              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} number={shown.number} /><p><Trend full value={offer.priceMillimes} mean={average(lotOffers.map(item => item.priceMillimes))} /></p></div>}
+              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} /><p><Trend full value={offer.priceMillimes} mean={average(lotOffers.map(item => item.priceMillimes))} /></p></div>}
               {compare && <p className="mt-2 flex min-h-[22px] flex-wrap gap-1.5">
-                {leaders.price.includes(shown) && <Lead className="bg-[#1f7a4d]">Prix le plus bas</Lead>}{leaders.delay.includes(shown) && <Lead className="bg-deck-water">La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead className="bg-deck-paint">La plus complète</Lead>}</p>}
+                {leaders.price.includes(shown) && <Lead tone="success">Prix le plus bas</Lead>}{leaders.delay.includes(shown) && <Lead>La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead>La plus complète</Lead>}</p>}
               </div>
               <div className="flex flex-1 flex-col px-4 pb-4">
               <dl className="mt-1">
                 <OfferFact icon={Clock} label="Délai proposé" tone={compare && offer.durationDays === fastest ? 'best' : 'plain'}>{compare && <span className="me-2"><Trend value={offer.durationDays} mean={average(lotOffers.map(item => item.durationDays))} /></span>}{plural(offer.durationDays, 'jour')}</OfferFact>
                 {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{offer.priceMillimes === lowest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - lowest)}`}</OfferFact>}
                 {showTax && <OfferFact icon={ReceiptText} label="Prix" tone={tax ? 'plain' : 'unknown'}>{tax ? PRICE_TAX[tax as keyof typeof PRICE_TAX] : 'Non précisé'}</OfferFact>}
-                {showSupply && <OfferFact icon={Package} label="Matériaux" tone={supply === 'included' ? 'best' : supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
-                {showWorks && <OfferFact icon={ListChecks} label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'best'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}
+                {showSupply && <OfferFact icon={Package} label="Matériaux" tone={supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
+                {showWorks && <OfferFact icon={ListChecks} label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'plain'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}
               </dl>
               {showWorks && <WorksGauge offer={shown} works={works} />}
               {unpriced.length > 0 && <p className="mt-1.5 text-[13px] text-amber-800"><span>Sans prix :</span> <span className="font-semibold">{unpriced.map(work => work.label).join(', ')}</span></p>}
@@ -358,7 +358,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
                   <Button className="min-h-11" disabled={!canManage || saving || (assisted&&!assistanceReason.trim())} onClick={() => void award(offer)}>{saving ? 'Enregistrement…' : 'Confirmer mon choix'}</Button>
                   <Button disabled={saving} className={`min-h-11 ${ghost}`} onClick={() => setConfirming(null)}>Annuler</Button>
                 </div>
-              </div> : !awarded && <Choose disabled={blocked} className={cn('min-h-12 w-full justify-center font-bold', lotOffers.length > 1 && 'border-2 border-vif text-teal hover:bg-vif hover:text-white')} onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Choisir tous ces lots ensemble' : 'Choisir cette offre'}</Choose>}
+              </div> : !awarded && <Choose disabled={blocked} className={cn('min-h-12 w-full justify-center font-bold', lotOffers.length > 1 && 'border-vif text-teal hover:bg-vif hover:text-white')} onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Choisir tous ces lots ensemble' : 'Choisir cette offre'}</Choose>}
               </div>
               </div>
             </article>;

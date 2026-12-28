@@ -113,8 +113,8 @@ test('Client : trois offres comparées, sans cacher ce qui les rend différentes
   const offers = page.getByTestId('offer-card');
   await expect(offers).toHaveCount(3);
   await expect(page.getByRole('note')).toContainText('Ouvrages : certains n’ont pas de prix.');
-  await expect(page.locator('#offres')).toContainText('Le délai le plus court14 joursOffre 2');
-  await expect(page.locator('#offres')).toContainText('Le devis le plus complet4 sur 4Offre 2Offre 3');
+  await expect(page.locator('#offres')).toContainText('14 joursDélai le plus court · Offre 2');
+  await expect(page.locator('#offres')).toContainText('4 sur 4Devis le plus complet · Offres 2, 3');
   await expect(offers.nth(0)).toContainText('3 sur 4');
   await expect(offers.nth(0)).toContainText('Sans prix : Chape');
   await expect(offers.nth(2)).toContainText('+ 3 540 TND');

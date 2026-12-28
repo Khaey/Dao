@@ -7572,9 +7572,6 @@
   "Choisir cet Artisan pour tous ces lots ensemble ?": "تختار الصنايعي هاذا للأقسام هاذم الكلّ؟",
   "Confirmer mon choix": "نأكّد اختياري",
   "Choisir une offre, c’est choisir l’Artisan d’un lot. Ce n’est ni une signature ni un contrat : vous fixez ensuite les conditions et le calendrier avec lui.": "كي تختار عرض، راك اخترت الصنايعي متاع القسم. هاذا موش إمضاء وموش عقد: من بعد تتفاهم معاه على الشروط والمواعيد.",
-  "Le prix le plus bas": "أرخص سوم",
-  "Le délai le plus court": "أقصر مدّة",
-  "Le devis le plus complet": "أكمل دوفي",
   "Ces prix ne couvrent pas tous la même chose.": "الأسوام هاذم ما فيهمش نفس الحاجة الكلّ.",
   "HT ou TTC : ce n’est pas le même prix partout.": "بالأداء ولّا من غيرو: موش كيف كيف في العروض الكلّ.",
   "Matériaux : ils ne sont pas compris partout.": "السلعة: موش داخلة في العروض الكلّ.",
@@ -7603,5 +7600,11 @@
   "au-dessus de la moyenne": "فوق المعدّل",
   "Dans la moyenne": "في المعدّل",
   "Écart avec la moins chère": "الفرق مع الأرخص",
-  "+ {}": "+ {0}"
+  "+ {}": "+ {0}",
+  "Prix le plus bas · Offre{} {}": "أرخص سوم · العرض {1}",
+  "Délai le plus court · Offre{} {}": "أقصر مدّة · العرض {1}",
+  "Devis le plus complet · Offre{} {}": "أكمل دوفي · العرض {1}",
+  "Écart entre les offres": "الفرق بين العروض",
+  "Prix le plus bas · Offre{} {} (TND)": "أرخص سوم · العرض {1} (د.ت)",
+  "Écart entre les offres (TND)": "الفرق بين العروض (د.ت)"
 }
