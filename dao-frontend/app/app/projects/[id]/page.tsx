@@ -10,6 +10,7 @@ import { AlertCircle, Archive, ArrowRight, Building2, Camera, CalendarDays, Chec
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { Badge, Card, DataTable, Input, SectionHeading, StatCard, StatusBadge, LEAVE, UndoToast, useConfirm, useUnsavedChanges, type DataColumn } from '../../../../components/ui';
 import ProjectTeam from '../../../../components/ProjectTeam';
+import WorksControl from '../../../../components/technical-controls/WorksControl';
 import EngineeringTeam from '../../../../components/EngineeringTeam';
 import EngineeringFollowupPanel from '../../../../components/project-tabs/EngineeringFollowupPanel';
 import { isEngineeringTab } from '../../../../../dao-backend/src/project-journey/engineering-followup';
@@ -454,6 +455,7 @@ export default function ProjectDetail() {
     {activeTab === 'budget' && <BudgetTab ctx={ctx} />}
     {closedTabs.includes(activeTab) && <Card className="p-5 sm:p-6"><p className="text-sm text-ink/75">Le planning et les preuves s’ouvrent aux entreprises une fois un lot attribué.</p></Card>}
     {activeTab === 'proofs' && !closedTabs.includes('proofs') && <ProofsTab ctx={ctx} />}
+    {activeTab === 'team' && team.is_client && project.status !== 'archived' && <WorksControl projectId={id} />}
     {activeTab === 'team' && <ProjectTeam projectId={id} team={team} needsClient={!project.client_id} archived={project.status === 'archived'} lots={activeRequests.filter(request => !request.contractor_member_id).map(request => ({ id: request.id, title: request.title || 'Lot sans titre' }))} initialLotId={invitationLotId || undefined} messageTarget={messageTarget} onMessage={memberId => void openConversation(memberId)} onChange={setTeam} />}
     {activeTab === 'team' && <EngineeringTeam projectId={id} canManage={team.is_client} lots={activeRequests.map(request => ({ id: request.id, title: request.title || 'Lot' }))} />}
     {activeTab === 'planning' && !closedTabs.includes('planning') && <PlanningTab ctx={ctx} />}

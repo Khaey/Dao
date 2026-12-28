@@ -1,5 +1,6 @@
 // #1014 — Travail de l'architecte ou du bureau d'études : lectures seules, limitées par la base à ses propres missions.
 import { supabaseBrowser } from './supabase-browser';
+import { controlTasks, taskHref, type ControlledLot } from './technical-controls';
 
 export const ENGINEERING_ACTIVITIES = [
   { id: 'studies', label: 'Plans et études' },
@@ -14,7 +15,7 @@ export type ExpertMission = { id: string; project_id: string; mandate_id: string
 export type Visit = { id: string; mission_id: string; project_id: string; visited_at: string | null; status: string };
 export type EngineeringWork = {
   userId: string; practiceName: string | null; activities: EngineeringActivity[]; engineer: boolean;
-  mandates: Mandate[]; studies: Study[]; missions: ExpertMission[]; visits: Visit[]; sites: Record<string, string>;
+  mandates: Mandate[]; studies: Study[]; missions: ExpertMission[]; visits: Visit[]; sites: Record<string, string>; controlled: ControlledLot[];
 };
 
 export const mandateLive = (mandate: Mandate | undefined, now = Date.now()) => mandate?.status === 'active' && (!mandate.ends_at || Date.parse(mandate.ends_at) > now);
@@ -27,7 +28,9 @@ export async function readEngineeringWork(): Promise<EngineeringWork> {
   const { data: auth } = await db.auth.getUser();
   if (!auth.user) throw new Error('Session expirée.');
   const id = auth.user.id;
-  const [roles, professional, mandates, studies, missions, visits, sites] = await Promise.all([
+  // Les invitations envoyées à son adresse avant la création du compte deviennent des missions à accepter.
+  await db.rpc('engineering_claim_invitations_v1');
+  const [roles, professional, mandates, studies, missions, visits, sites, controlled] = await Promise.all([
     db.from('user_roles').select('role').eq('user_id', id),
     db.from('engineering_professionals').select('practice_name,activities').eq('user_id', id).maybeSingle(),
     db.from('engineering_mandates').select('id,project_id,responsibility,request_id,capabilities,status,ends_at,created_at,mandate_kind').eq('professional_id', id).order('created_at', { ascending: false }),
@@ -35,12 +38,13 @@ export async function readEngineeringWork(): Promise<EngineeringWork> {
     db.from('engineering_expert_missions').select('id,project_id,mandate_id,title,scope,status,points_to_examine,evidence_required,due_at').eq('expert_id', id).order('created_at', { ascending: false }),
     db.from('engineering_inspections').select('id,mission_id,project_id,visited_at,status').eq('expert_id', id),
     db.rpc('my_engineering_sites_v1'),
+    db.rpc('technical_controls_v1'),
   ]);
-  if ([roles, professional, mandates, studies, missions, visits, sites].some(result => result.error)) throw new Error('Vos missions sont momentanément indisponibles.');
+  if ([roles, professional, mandates, studies, missions, visits, sites, controlled].some(result => result.error)) throw new Error('Vos missions sont momentanément indisponibles.');
   return {
     userId: id, practiceName: professional.data?.practice_name ?? null, activities: (professional.data?.activities ?? []) as EngineeringActivity[],
     engineer: (roles.data ?? []).some(row => row.role === 'engineering'),
-    mandates: (mandates.data ?? []) as Mandate[], studies: (studies.data ?? []) as Study[], missions: (missions.data ?? []) as ExpertMission[], visits: (visits.data ?? []) as Visit[],
+    mandates: (mandates.data ?? []) as Mandate[], studies: (studies.data ?? []) as Study[], missions: (missions.data ?? []) as ExpertMission[], visits: (visits.data ?? []) as Visit[], controlled: (controlled.data ?? []) as ControlledLot[],
     sites: Object.fromEntries(((sites.data ?? []) as { project_id: string; title: string | null }[]).map(site => [site.project_id, site.title ?? ''])),
   };
 }
@@ -58,6 +62,8 @@ export function engineeringTasks(work: EngineeringWork, now = Date.now()): Engin
   const live = new Set(work.mandates.filter(mandate => mandateLive(mandate, now)).map(mandate => mandate.id));
   const row = (item: Study | ExpertMission) => ({ id: item.id, siteId: item.project_id, site: siteName(work, item.project_id), work: item.title, due: item.due_at });
   const tasks: EngineeringTask[] = [
+    ...controlTasks(work.controlled).map(task => ({ id: task.id, siteId: task.lot.projectId, site: task.lot.site, work: task.work, detail: task.lot.lot, kind: 'Contrôle', due: null, href: taskHref(task),
+      ...(task.kind === 'recheck' ? { state: 'À revérifier', tone: 'waiting' as const } : { state: 'À contrôler', tone: 'action' as const }) })),
     ...work.missions.filter(item => live.has(item.mandate_id) && ['to_prepare', 'in_progress'].includes(item.status)).map(item => {
       const planned = plannedVisit(work, item.id, now);
       return { ...row(item), detail: item.scope, kind: 'Contrôle', due: planned?.visited_at ?? item.due_at, href: `/app/engineering/controls#engineering-mission-${item.id}`,

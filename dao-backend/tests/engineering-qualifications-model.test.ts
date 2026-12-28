@@ -330,7 +330,13 @@ test('engineering qualifications remain private and require an explicit admin re
     evidence_required:['Photographies autorisées'],expected_result:'Rapport de visite'});
   const expertCommand=(actor:string,action:string,body:object,key:string)=>as(actor,()=>db.query<{
     engineering_expert_command:string}>('select public.engineering_expert_command($1,$2,$3)',[action,JSON.stringify(body),key]));
-  await assert.rejects(expertCommand(client,'create',missionInput(selfInspect),'expert-self-1'),{code:'42501'});
+  // #1014 (Ahmed, 28/12/2026) : le même architecte peut faire les plans et le contrôle ; l'Artisan du chantier, jamais.
+  const conflict=async()=>(await db.query('select dao_private.engineering_known_conflict($1,$2,$3) as found',[project,lot,owner])).rows[0];
+  assert.deepEqual(await conflict(),{found:false});
+  await db.exec('begin');
+  await db.query("insert into public.review_assignments(project_id,reviewer_id) values($1,$2) on conflict(project_id) do update set reviewer_id=excluded.reviewer_id",[project,owner]);
+  assert.deepEqual(await conflict(),{found:true});
+  await db.exec('rollback');
   const expert=randomUUID();
   await db.query('insert into auth.users(id,email) values($1,$2)',[expert,`${expert}@example.invalid`]);
   await as(expert,()=>declare(expert,'Expert indépendant déclaré'));

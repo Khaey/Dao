@@ -31,9 +31,9 @@ function refused(error: any): Response {
   return fail(503, 'UNAVAILABLE', 'Le carnet de chantier est momentanément indisponible. Réessayez dans un instant.');
 }
 
-export function createSitePhotosHandler({ db, service, resolveActor, signUpload, readUpload, photoUrls }: SitePhotosPorts) {
-  /** null si la photo est prête, sinon la réponse d'erreur. */
-  async function checkPhoto(documentId: string, actorId: string): Promise<Response | null> {
+/** Contrôle du contenu réel d'une photo avant tout partage : null si elle est prête, sinon la réponse d'erreur. */
+export function createPhotoCheck({ service, readUpload }: Pick<SitePhotosPorts, 'service' | 'readUpload'>) {
+  return async function checkPhoto(documentId: string, actorId: string): Promise<Response | null> {
     const check = (step: 'read' | 'approve') => service().rpc('site_photo_check_v1', { p_document_id: documentId, p_actor: actorId, p_step: step });
     const { data: file, error } = await check('read');
     if (error) return refused(error);
@@ -44,7 +44,11 @@ export function createSitePhotosHandler({ db, service, resolveActor, signUpload,
     if (!contractFileMatches(bytes, file.mime, Number(file.size))) return fail(400, 'FILE', 'Une photo est illisible. Reprenez-la.');
     const approved = await check('approve');
     return approved.error ? refused(approved.error) : null;
-  }
+  };
+}
+
+export function createSitePhotosHandler({ db, service, resolveActor, signUpload, readUpload, photoUrls }: SitePhotosPorts) {
+  const checkPhoto = createPhotoCheck({ service, readUpload });
 
   return async (request: Request) => {
     try {

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import NativeExecutionLiveTable from '../../../../components/execution-native/NativeExecutionLiveTable';
 import SiteExecutionJournal from '../../../../components/SiteExecutionJournal';
+import ControlCards from '../../../../components/technical-controls/ControlCards';
 import LotDocumentsCard from '../../../../components/documents/LotDocumentsCard';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
 import ProjectTakeoffs from '../../../../components/takeoffs/ProjectTakeoffs';
@@ -93,6 +94,7 @@ export default function ProjectFollowUpPage() {
     </nav>}
     {waiting && <Card className="p-5 text-sm text-ink/70"><p role="status">Chargement…</p></Card>}
     {current === 'planning' && !waiting && <>
+      {viewer && !viewer.staff && <ControlCards projectId={projectId} />}
       <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />
       <Link href={`/app/native-execution/${projectId}/reception`} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Bilan technique de réception (PDF) →</Link>
     </>}

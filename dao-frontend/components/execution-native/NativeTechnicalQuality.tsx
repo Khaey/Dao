@@ -30,7 +30,7 @@ export const inspectionStatus: Record<string, string> = { requested: 'Demandé',
 export const reserveStatus: Record<string, string> = { open: 'Ouverte', correction_declared: 'Correction déclarée', recheck_requested: 'Nouveau contrôle demandé', resolved_confirmed: 'Levée confirmée', reopened: 'Rouverte', withdrawn: 'Retirée' };
 export const categories: Record<string, string> = { workmanship: 'Mise en œuvre', materials: 'Matériaux', completeness: 'Ouvrage incomplet', safety: 'Sécurité', other: 'Autre' };
 export const severities: Record<string, string> = { minor: 'Mineure', moderate: 'Modérée', major: 'Majeure' };
-const roles: Record<string, string> = { client: 'Client', contractor: 'Artisan', manager: 'Gestionnaire' };
+const roles: Record<string, string> = { client: 'Client', contractor: 'Artisan', manager: 'Gestionnaire', controller: 'Architecte' };
 const pretty = (raw: string) => new Date(raw.length === 10 ? raw + 'T00:00:00Z' : raw).toLocaleDateString('fr-TN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const emptyReserve = { title: '', description: '', category: 'workmanship', severity: 'minor', location: '', target: '', dueDate: '', inspectionId: '' };
 
