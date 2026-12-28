@@ -51,6 +51,7 @@ test('site visits handlers: silent public signal, Admin read refused without ses
   const signal = createVisitHandler((...args) => { calls.push(args); });
   const post = (body: string) => signal(new Request('https://dao.test/api/public/visit', { method: 'POST', body, headers: { 'x-forwarded-for': '1.1.1.1, 10.0.0.1', 'user-agent': PHONE, 'content-length': String(body.length) } }));
   assert.equal((await post('accueil')).status, 204); assert.equal((await post('x'.repeat(500))).status, 204);
+  assert.equal((await signal(new Request('https://dao.test/api/public/visit', { method: 'POST', body: 'accueil', headers: { 'x-forwarded-for': '1.1.1.1', 'user-agent': PHONE } }))).status, 204, 'taille inconnue : ignoré');
   assert.deepEqual(calls, [['accueil', '1.1.1.1', PHONE]]);
   assert.equal((await signal(new Request('https://dao.test/api/public/visit'))).status, 405);
   const read = (actor: { id: string } | null, result: { data: any; error: any }) => createSiteVisitsAdminHandler({ rpc: async () => result }, async () => actor)(new Request('https://dao.test/api/dao/visits'));
