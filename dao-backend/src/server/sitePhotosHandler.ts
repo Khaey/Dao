@@ -1,6 +1,7 @@
 // #926 — Carnet de chantier sur téléphone : photo directe, réponses du Client et de l'Artisan, alertes.
 // Droits et états sont appliqués en base ; le serveur contrôle seulement le contenu réel de chaque photo avant de la partager.
-import { createPushIdentity, knownPushEndpoint, sendPush, type PushIdentity, type PushSubscriptionRow } from '../services/webPush.js';
+import { pushIdentity } from '../services/PhoneAlertWorker.js';
+import { knownPushEndpoint } from '../services/webPush.js';
 import { contractFileMatches } from './workContractsHandler.js';
 
 type RpcDb = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ data: any; error: any }> };
@@ -11,13 +12,11 @@ export type SitePhotosPorts = {
   readUpload: (path: string) => Promise<Uint8Array | null>;
   /** Adresses temporaires des seules photos rendues par la base à cet appelant : une requête pour tout l'écran. */
   photoUrls: (documentIds: string[]) => Promise<Record<string, string>>;
-  push?: typeof sendPush;
 };
 
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
-const PUSH_SUBJECT = 'https://dao.tn';
 const fail = (status: number, code: string, error: string, extra: object = {}) => Response.json({ error, code, ...extra }, { status, headers });
 const id = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const only = (body: Record<string, unknown>, keys: string[]) => Object.keys(body).every(key => key === 'action' || keys.includes(key));
@@ -32,42 +31,7 @@ function refused(error: any): Response {
   return fail(503, 'UNAVAILABLE', 'Le carnet de chantier est momentanément indisponible. Réessayez dans un instant.');
 }
 
-export type PhoneAlert = { kind: string; projectId: string; eventId: string; note: string; projectTitle: string; contractorName: string; photos: number; text: string | null };
-const cut = (text: string, size: number) => text.length > size ? `${text.slice(0, size - 1).trimEnd()}…` : text;
-export function alertMessage(alert: PhoneAlert, language: 'fr' | 'ar') {
-  const n = alert.photos, ar = language === 'ar';
-  const count = ar ? (n === 1 ? 'تصويرة' : n === 2 ? 'زوز تصاور' : `${n} ${n <= 10 ? 'تصاور' : 'تصويرة'}`) : `${n} photo${n > 1 ? 's' : ''}`;
-  const titles: Record<string, [string, string]> = {
-    site_photo_question: ['Question du Client', 'سؤال من الكليون'], site_photo_reported: ['Le Client signale un point', 'الكليون نبّه على حاجة'], site_photo_reply: ['Réponse de l’Artisan', 'جواب من الصنايعي'],
-  };
-  const [title, body] = alert.kind === 'site_photo'
-    ? [ar && alert.note === 'Photo du chantier' ? 'تصويرة من المرمّة' : alert.note, ar ? `${alert.contractorName} زاد ${count} في ${alert.projectTitle}.` : `${alert.contractorName} a ajouté ${count} à ${alert.projectTitle}.`]
-    : [titles[alert.kind]?.[ar ? 1 : 0] ?? 'D.A.O.', alert.text ?? alert.note];
-  // Une phrase arabe qui commence par un nom en lettres latines serait affichée de gauche à droite.
-  const line = (text: string, size: number) => ar ? `\u200f${cut(text, size)}` : cut(text, size);
-  return { title: line(title, 80), body: line(body, 180), url: `/app/carnet/${alert.projectId}?photo=${alert.eventId}`, tag: alert.eventId, lang: ar ? 'ar-TN' : 'fr', dir: ar ? 'rtl' : 'ltr' };
-}
-
-async function pushIdentity(service: RpcDb): Promise<PushIdentity> {
-  const read = async (args: Record<string, string | null>) => { const { data, error } = await service.rpc('push_identity_v1', args); if (error) throw error; return data as PushIdentity | null; };
-  const known = await read({ p_public_key: null, p_private_key: null });
-  if (known) return known;
-  const made = createPushIdentity();
-  return (await read({ p_public_key: made.publicKey, p_private_key: made.privateKey }))!;
-}
-
-export function createSitePhotosHandler({ db, service, resolveActor, signUpload, readUpload, photoUrls, push = sendPush }: SitePhotosPorts) {
-  /** Une alerte manquée ne fait jamais échouer l'envoi : la notification D.A.O. est déjà enregistrée. */
-  async function alert(eventKey: string, actorId: string) {
-    try {
-      const admin = service();
-      const { data, error } = await admin.rpc('push_alert_v1', { p_event_key: eventKey, p_actor: actorId });
-      if (error || !data) return;
-      const gone = await push(data.subscriptions as PushSubscriptionRow[], language => alertMessage(data, language), await pushIdentity(admin), PUSH_SUBJECT);
-      if (gone.length) await admin.rpc('push_forget_v1', { p_ids: gone });
-    } catch { /* l'alerte est facultative */ }
-  }
-
+export function createSitePhotosHandler({ db, service, resolveActor, signUpload, readUpload, photoUrls }: SitePhotosPorts) {
   /** null si la photo est prête, sinon la réponse d'erreur. */
   async function checkPhoto(documentId: string, actorId: string): Promise<Response | null> {
     const check = (step: 'read' | 'approve') => service().rpc('site_photo_check_v1', { p_document_id: documentId, p_actor: actorId, p_step: step });
@@ -121,7 +85,6 @@ export function createSitePhotosHandler({ db, service, resolveActor, signUpload,
         if (problem) return problem;
         const { data, error } = await db.rpc('site_photo_entry_v1', { p_award_item_id: awardItemId, p_note: note, p_place: place, p_percent: percent, p_document_ids: documentIds, p_idempotency_key: key });
         if (error) return refused(error);
-        void alert(`site_photo:${data.id}`, actor.id);
         return Response.json({ data }, { headers });
       }
       if (body.action === 'answer') {
@@ -129,14 +92,12 @@ export function createSitePhotosHandler({ db, service, resolveActor, signUpload,
         if (!only(body, ['eventId', 'outcome', 'reason', 'key']) || !id(eventId) || !['acknowledged', 'question', 'disputed'].includes(outcome) || (reason !== null && typeof reason !== 'string') || !KEY.test(String(key))) return bad();
         const { data, error } = await db.rpc('record_site_observation', { p_event_id: eventId, p_outcome: outcome, p_reason: reason, p_idempotency_key: key });
         if (error) return refused(error);
-        if (outcome !== 'acknowledged') void alert(`site_observation:${data.id}`, actor.id);
         return Response.json({ data: { id: data.id } }, { headers });
       }
       if (body.action === 'reply') {
         if (!only(body, ['observationId', 'body']) || !id(body.observationId) || typeof body.body !== 'string') return bad();
         const { data, error } = await db.rpc('site_observation_reply_v1', { p_observation_id: body.observationId, p_body: body.body });
         if (error) return refused(error);
-        void alert(`site_reply:${body.observationId}`, actor.id);
         return Response.json({ data }, { headers });
       }
       return bad();

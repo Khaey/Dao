@@ -9,7 +9,7 @@ import { cn } from '../../../lib/utils';
 import { alertState, canInstall, disableAlerts, enableAlerts, install, isApple, isInstalled, type AlertState } from '../../../lib/phone';
 
 const alertText: Record<AlertState, string> = {
-  on: 'Activées sur ce téléphone.', off: 'Pour une photo, une question ou une réponse.', blocked: 'Bloquées dans les réglages du téléphone. Autorisez D.A.O. pour les recevoir.',
+  on: 'Activées sur ce téléphone.', off: 'Vos notifications D.A.O., directement sur ce téléphone.', blocked: 'Bloquées dans les réglages du téléphone. Autorisez D.A.O. pour les recevoir.',
   'install-first': 'Ajoutez d’abord l’icône, puis ouvrez D.A.O. avec elle.', unavailable: 'Ce navigateur ne les propose pas. Vos notifications restent dans D.A.O.',
 };
 /** Écran 8 de la maquette : l'icône et les alertes, toujours facultatives. */
