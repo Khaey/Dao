@@ -1,5 +1,5 @@
 // Contrat de travaux à trois parties (décision d'Ahmed, 28/12/2026) : le Client et l'Artisan signent, puis D.A.O. vérifie et signe.
-// Texte du modèle remis à l'architecte et au juriste (27/12/2026). Les valeurs entre crochets sont des propositions, jamais des règles
+// Texte du modèle remis à l'architecte et au juriste (28/12/2026). Les valeurs entre crochets sont des propositions, jamais des règles
 // légales : leur avis se reporte ici. Une valeur connue de D.A.O. vient du contenu figé ; le reste se remplit à la main.
 import { PdfLayout, pdfDate } from './QuotePdfService.js';
 import { PDF_BLANK, pdfAmount, pdfWritable, type WorkContractDocument } from './WorkContractPdf.js';
@@ -27,7 +27,7 @@ export function threePartyContractPdf(input: WorkContractDocument): { bytes: Uin
     '2.1. Le Client donne accès au chantier et les autorisations nécessaires. Il consulte les avis, y répond, paie les étapes vérifiées et reçoit les travaux.',
     '2.2. L’Artisan réalise les travaux et en répond. Il déclare chaque étape terminée avec des photos, confirme chaque somme reçue et corrige les réserves.',
     '2.3. D.A.O. donne un avis sur chaque étape : vérifiée ou à corriger. Elle conserve le procès-verbal et aide à trouver un accord en cas de désaccord, sans juger.',
-    '2.4. D.A.O. ne réalise pas et ne dirige pas les travaux. Elle ne reçoit et ne garde jamais l’argent.',
+    '2.4. D.A.O. ne réalise pas et ne dirige pas les travaux. Elle ne reçoit et ne garde jamais l’argent des travaux.',
     '2.5. D.A.O. ne remplace ni l’architecte, ni l’ingénieur, ni le bureau de contrôle. Elle ne garantit ni le paiement par le Client, ni l’exécution par l’Artisan.']);
 
   pdf.section('Article 3. Le chantier et les travaux');
@@ -56,7 +56,8 @@ export function threePartyContractPdf(input: WorkContractDocument): { bytes: Uin
     `Dont TVA : ${LINE}`,
     '4.1. Le prix est ferme pour les travaux décrits à l’article 3.',
     '4.2. Tout travail en plus ou en moins fait l’objet d’un accord écrit du Client et de l’Artisan avant d’être réalisé. L’accord indique le nouveau prix et l’effet sur les délais. Sans cet accord, le travail en plus n’est pas dû.',
-    `4.3. Rémunération de D.A.O. pour ce contrat : ${LINE}, payée par ${LINE}.`]);
+    // Le montant reste hors du contrat : l'Artisan ne voit jamais la commission du Client.
+    '4.3. Si D.A.O. est rémunérée pour ce chantier, le Client la paie directement, par un virement séparé. Le montant est fixé dans un accord écrit entre le Client et D.A.O. Il n’est pas retiré du prix de l’Artisan, qui ne doit rien à D.A.O. au titre de ce contrat.']);
 
   pdf.section('Article 5. Les délais');
   pdf.keyValue('Début des travaux', terms?.planned_start_date ? pdfDate(terms.planned_start_date) : '____ / ____ / ________');
