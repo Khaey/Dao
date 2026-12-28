@@ -57,7 +57,7 @@ function Dashboard() {
         readMyProjects(supabase, user.id, controller.signal),
       ]);
       if (!active) return;
-      if (roles.error || profile.error) throw new Error('Espace indisponible');
+      if (roles.error || profile.error || mine.failed) throw new Error('Espace indisponible');
       const hasRole = (role: string) => roles.data.some(row => row.role === role);
       const contractorMode = hasRole('contractor') && (!hasRole('client') || profile.data?.last_workspace === 'contractor');
       setContractor(contractorMode);

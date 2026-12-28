@@ -76,6 +76,7 @@ for (const [profile, roles, narrowed] of [['le Client', ['client'], true], ['le 
     await open(page, () => 0);
     await page.route('**/rest/v1/user_roles**', route => route.fulfill({ json: roles.map(role => ({ role })) }));
     const reads: URL[] = [];
+    await page.goto('about:blank'); // L'accueil ouvert par la connexion ne compte pas.
     page.on('request', request => { const url = new URL(request.url()); if (/\/rest\/v1\/(projects|project_versions|project_requests)$/.test(url.pathname) && !url.searchParams.has('client_id')) reads.push(url); });
     await page.goto('/app/projects');
     await expect(page.getByText('Villa à Sousse').first()).toBeVisible();
