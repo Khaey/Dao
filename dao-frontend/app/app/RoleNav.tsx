@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, type LucideIcon } from 'lucide-react';
+import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { announceWorkspaceChange } from '../../lib/workspace-events';
@@ -260,6 +260,7 @@ export default function RoleNav() {
     { href: '/app/dao/reviews', label: 'Avis', icon: Star, show: staff, group: 'Relations' },
     { href: '/app/dao/support', label: 'Assistance', icon: LifeBuoy, show: staff, group: 'Relations' },
     { href: '/app/dao/users', label: 'Utilisateurs & rôles', icon: UserCog, show: admin, group: 'Gouvernance' },
+    { href: '/app/dao/visits', label: 'Visites', icon: Eye, show: admin, group: 'Gouvernance' },
     { href: '/app/dao/referential', label: 'Référentiel', icon: BookOpen, show: admin, group: 'Gouvernance' },
     { href: '/app/dao/simulator', label: 'Barème simulateur', icon: Calculator, show: admin, group: 'Gouvernance' },
     { href: '/app/dao/history', label: 'Historique', icon: History, show: staff, group: admin ? 'Gouvernance' : 'Traçabilité' },

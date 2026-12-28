@@ -62,6 +62,8 @@ import { DropboxSignTestTransport } from '../integrations/providers/dropboxSignT
 import { createHash } from 'node:crypto';
 import { SimulatorService, ResendSimulatorMailer, claimSimulation } from '../simulator/service.js';
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler, sharedCatalog } from './simulatorHandler.js';
+import { createVisitCounter } from '../services/SiteVisits.js';
+import { createSiteVisitsAdminHandler, createVisitHandler } from './siteVisitsHandler.js';
 
 function env(name: string) { const value = process.env[name]; if (!value) throw new Error(`Missing environment variable: ${name}`); return value; }
 
@@ -457,4 +459,22 @@ export function createSimulatorClaimApi(request: Request) {
 export function createSimulatorAdminApi(request: Request) {
   const { db, resolveActor } = requestScope(request);
   return createSimulatorAdminHandler(db as any, resolveActor);
+}
+
+let visitCounter: ReturnType<typeof createVisitCounter> | undefined;
+/** Visites anonymes : comptées en mémoire, écrites en base une fois par minute au plus. */
+export function createVisitApi() {
+  if (!visitCounter) {
+    visitCounter = createVisitCounter(async batch => {
+      const service = createClient(env('NEXT_PUBLIC_SUPABASE_URL'), env('DAO_SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error } = await service.rpc('record_site_visits_v1', { p_day: batch.day, p_visitors: batch.visitors, p_views: batch.views });
+      if (error) throw error;
+    });
+    setInterval(() => { void visitCounter!.flush(); }, 60_000).unref();
+  }
+  return createVisitHandler(visitCounter.record);
+}
+export function createSiteVisitsAdminApi(request: Request) {
+  const { db, resolveActor } = requestScope(request);
+  return createSiteVisitsAdminHandler(db as any, resolveActor);
 }
