@@ -23,13 +23,17 @@ export async function engineeringOfferOpinionsCases(db, test, { U, as }) {
     const request = await row('project_requests', { project_id: project });
     const rv = await row('project_request_versions', { project_id: project, request_id: request, version_no: 1, title: 'Peinture', scope: 'x', trade_id: trade });
     const lot = await row('publication_requests', { publication_id: pub, request_version_id: rv, safe_title: 'Peinture', safe_scope: 'Murs', trade_id: trade });
-    const bid = (who, price, days) => as(who, async () => {
+    // Tout se passe ici dans une seule transaction : chaque envoi reçoit sa propre heure, comme dans la réalité.
+    const bid = async (who, price, days) => { const sent = await as(who, async () => {
       const draft = await one('select to_jsonb(public.create_bid_draft($1))', [pub]);
       const item = await one('select to_jsonb(public.upsert_bid_item($1,$2,$3,$4,$5,$6,null))', [pub, draft.id, lot, price, days, `Deux couches ${who}`]);
       await one('select public.replace_bid_quote_lines($1,$2::jsonb)', [item.id, JSON.stringify([{ designation: 'Peinture', unit: 'm2', quantity_milli: 1000, unit_price_millimes: price }])]);
       await one('select to_jsonb(public.submit_bid_version($1))', [draft.id]);
-      return item.id;
+      return { item: item.id, version: draft.id };
     });
+      await db.exec('set local session_replication_role=replica'); await db.query('update public.bid_versions set submitted_at=clock_timestamp() where id=$1', [sent.version]); await db.exec('set local session_replication_role=origin');
+      return sent.item;
+    };
     const engage = async missions => { const { mandateId } = await as('clientA', () => invite(project, missions)); await as('archi', () => mandate('accept', mandateId)); return mandateId; };
     await fn({ project, pub, lot, request, bid, engage });
   } finally { await db.exec('rollback'); } });
