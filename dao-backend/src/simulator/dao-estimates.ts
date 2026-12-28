@@ -84,7 +84,7 @@ const HOUSE_FINISHES: Posts = {
 };
 const HOUSE_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2.3 };
 /** Travaux déjà compris dans le prix d'une maison neuve sans poste distinct : les cocher n'ajoute rien. */
-const HOUSE_INCLUDED = [EARTH, RENDER, FIXTURE, POINT, 'btp_work_opening_count', SCREED];
+const HOUSE_INCLUDED = [EARTH, RENDER, FIXTURE, POINT, 'btp_work_opening_count', SCREED, 'btp_work_escalier_en_beton'];
 
 const REFERENCE: Partial<Record<Room, number>> = { kitchen: 10, bathroom: 5 };
 const RANGES: Record<'living' | 'bedrooms' | 'facade', Record<Condition, [factor: number, step: number, margin: number]>> = {
@@ -179,6 +179,16 @@ const ADDED: Record<string, Added> = {
   btp_work_placard_sur_mesure: { quantity: s => Math.max(2, s.floor / 20), unit: 'm' },
   btp_work_pave_autobloquant: { quantity: () => 50, unit: 'm²' },
   [SHELL_POOL]: { quantity: s => s.pool, unit: 'm²' },
+  // Ouvrages tirés de devis tunisiens (28/12/2026) : un étage, un terrain d'environ 225 m².
+  btp_work_mur_de_cloture_enduit: { quantity: () => 60, unit: 'm' },
+  btp_work_mur_exterieur_double: { quantity: facade, unit: 'm²', group: 'walls', replaces: WALL },
+  btp_work_escalier_en_beton: { quantity: () => 1, unit: 'u' },
+  btp_work_marche_en_marbre: { quantity: () => 17, unit: 'u' },
+  btp_work_seuil_en_marbre: { quantity: each(15), unit: 'u' },
+  btp_work_enduit_monocouche: { quantity: facade, unit: 'm²', group: 'facade', replaces: RENDER },
+  btp_work_forme_de_pente_du_toit: { quantity: roof, unit: 'm²' },
+  btp_work_etancheite_liquide_avec_fibre_de_verre: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  btp_work_trottoir: { quantity: () => 20, unit: 'm' },
   // Ouvrages d'origine qu'une rénovation ne compte pas toujours.
   [POOL]: { mix: { [POOL]: 1 / POOL_AREA }, quantity: s => s.pool, unit: 'm²' },
   [TILES]: { quantity: floor, unit: 'm²', group: 'floor' },
