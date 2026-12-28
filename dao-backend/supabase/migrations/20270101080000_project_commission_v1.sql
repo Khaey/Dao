@@ -109,13 +109,23 @@ begin
 end; $$;
 create trigger commission_charge_payment after insert on public.lot_payments for each row execute function dao_private.commission_charge_payment();
 
--- due : pourcentages des versements valables, plus le montant fixe en vigueur. remaining est négatif si le Client a viré trop.
-create function dao_private.commission_balance(p_project uuid, out due bigint, out declared bigint, out confirmed bigint, out remaining bigint)
+-- Le montant fixe est dû une fois un contrat du chantier signé par le Client et l'Artisan. Une correction demandée ensuite n'y change rien ;
+-- un contrat retiré, remplacé ou d'une attribution annulée ne compte plus.
+create function dao_private.commission_contract_signed(p_project uuid) returns boolean
 language sql stable security definer set search_path='' as $$
-  select d.due, m.declared, m.confirmed, d.due - m.declared - m.confirmed from
-    (select (coalesce((select sum(c.net_millimes + c.vat_millimes) from dao_private.commission_charges c
-        where c.project_id = p_project and dao_private.lot_payment_state(c.payment_id) not in ('withdrawn','replaced','cancelled')), 0)
-      + coalesce((select t.fixed_millimes + dao_private.commission_share(t.fixed_millimes, t.vat_bps) from dao_private.commission_latest(p_project, true) t where t.mode = 'fixed'), 0))::bigint due) d,
+  select exists(select 1 from public.work_contracts c join public.awards a on a.id = c.award_id and a.status <> 'cancelled'
+    join public.work_contract_events e on e.contract_id = c.id and e.event_type = 'confirmed'
+    where c.project_id = p_project and dao_private.work_contract_state(c.id) not in ('withdrawn','replaced'));
+$$;
+
+-- due : pourcentages des versements valables, plus le montant fixe (fixed) quand il est dû. remaining est négatif si le Client a viré trop.
+create function dao_private.commission_balance(p_project uuid, out due bigint, out fixed bigint, out declared bigint, out confirmed bigint, out remaining bigint)
+language sql stable security definer set search_path='' as $$
+  select p.due + f.due, f.due, m.declared, m.confirmed, p.due + f.due - m.declared - m.confirmed from
+    (select coalesce(sum(c.net_millimes + c.vat_millimes), 0)::bigint due from dao_private.commission_charges c
+      where c.project_id = p_project and dao_private.lot_payment_state(c.payment_id) not in ('withdrawn','replaced','cancelled')) p,
+    (select coalesce((select t.fixed_millimes + dao_private.commission_share(t.fixed_millimes, t.vat_bps) from dao_private.commission_latest(p_project, true) t
+      where t.mode = 'fixed' and dao_private.commission_contract_signed(p_project)), 0)::bigint due) f,
     (select coalesce(sum(amount_millimes) filter (where state = 'declared'), 0)::bigint declared, coalesce(sum(amount_millimes) filter (where state = 'confirmed'), 0)::bigint confirmed
       from dao_private.commission_transfers where project_id = p_project) m;
 $$;
@@ -123,16 +133,29 @@ $$;
 -- Montant fixe déjà viré : la commission de ce chantier est réglée et ne se renégocie plus ici.
 create function dao_private.commission_locked(p_project uuid) returns boolean
 language sql stable security definer set search_path='' as $$
-  select coalesce((select t.mode = 'fixed' from dao_private.commission_latest(p_project, true) t), false) and (select b.remaining <= 0 from dao_private.commission_balance(p_project) b);
+  select coalesce((select t.mode = 'fixed' from dao_private.commission_latest(p_project, true) t), false)
+    and (select b.declared + b.confirmed > b.due - b.fixed from dao_private.commission_balance(p_project) b);
 $$;
 
--- Pour la signature de D.A.O. au contrat : faux tant qu'une commission fixe n'est pas acceptée puis reçue.
+-- Au moment où D.A.O. signe, après les deux parties : faux tant qu'une commission fixe n'est pas acceptée puis reçue.
 create function dao_private.commission_signature_ready(p_project_id uuid) returns boolean
 language sql stable security definer set search_path='' as $$
   select not exists(select 1 from dao_private.commission_latest(p_project_id, false) t where t.mode = 'fixed' and t.accepted_at is null)
-    and (coalesce((select t.mode <> 'fixed' from dao_private.commission_latest(p_project_id, true) t where t.id is not null), true)
-      or (select b.confirmed >= b.due from dao_private.commission_balance(p_project_id) b));
+    and (select b.fixed = 0 or b.confirmed >= b.due from dao_private.commission_balance(p_project_id) b);
 $$;
+
+create function dao_private.commission_contract_notification() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare v_project uuid; v_client uuid;
+begin
+  select c.project_id, p.client_id into v_project, v_client from public.work_contracts c join public.projects p on p.id = c.project_id where c.id = new.contract_id;
+  if (select b.fixed > 0 and b.remaining > 0 from dao_private.commission_balance(v_project) b) then
+    perform dao_private.emit_internal_notification(v_client, 'commission_due', 'commission_due:' || new.id, jsonb_build_object('project_id', v_project, 'workspace', 'client'));
+  end if;
+  return new;
+end; $$;
+create trigger commission_contract_notification after insert on public.work_contract_events
+  for each row when (new.event_type = 'confirmed') execute function dao_private.commission_contract_notification();
 
 create function dao_private.commission_json(p_project uuid, p_role text) returns jsonb
 language sql stable security definer set search_path='' as $$
@@ -242,7 +265,7 @@ begin
   a := $a$  if n.payload->>'workspace' is distinct from workspace then return false; end if;$a$;
   if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'notification_visible: anchor count changed'; end if;
   execute replace(d, a, a || $b$
-  if n.kind in ('commission_proposed','commission_confirmed','commission_rejected') then return workspace='client' and dao_private.owner(pid); end if;$b$);
+  if n.kind in ('commission_proposed','commission_due','commission_confirmed','commission_rejected') then return workspace='client' and dao_private.owner(pid); end if;$b$);
 end $$;
 
 do $$

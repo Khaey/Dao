@@ -13,7 +13,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'material_choice_to_answer' | 'material_choice_answered'
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
   | 'subscription_confirmed' | 'subscription_rejected' | 'subscription_ending'
-  | 'commission_proposed' | 'commission_confirmed' | 'commission_rejected';
+  | 'commission_proposed' | 'commission_due' | 'commission_confirmed' | 'commission_rejected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
 export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
@@ -46,7 +46,7 @@ const titles: Record<NotificationKind, string> = {
   rating_invited: 'Chantier terminé : donnez votre avis', rating_received: 'Nouvel avis client', rating_answered: 'Réponse à votre avis',
   insurance_expiring: 'Assurance : pensez à la nouvelle attestation',
   subscription_confirmed: 'Abonnement : virement reçu', subscription_rejected: 'Abonnement : virement non reçu', subscription_ending: 'Votre abonnement se termine bientôt',
-  commission_proposed: 'Commission D.A.O. : votre accord est attendu', commission_confirmed: 'Commission D.A.O. : virement reçu', commission_rejected: 'Commission D.A.O. : virement non reçu',
+  commission_proposed: 'Commission D.A.O. : votre accord est attendu', commission_due: 'Contrat signé : commission D.A.O. à payer', commission_confirmed: 'Commission D.A.O. : virement reçu', commission_rejected: 'Commission D.A.O. : virement non reçu',
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
   site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',

@@ -80,15 +80,27 @@ export async function commissionCases(db, test, { U }) {
     await rejects(() => db.query('update dao_private.commission_terms set rate_bps=1'), '23514'); await rejects(() => db.query('update dao_private.commission_transfers set amount_millimes=1'), '23514');
   });
 
-  await isolated('a fixed commission is paid once and holds the D.A.O. signature until received', async () => {
-    await account(); await set(fixed); eq(await ready(), false, 'waiting for the Client ');
-    await accept(); eq((await read()).remainingMillimes, '1428000'); eq(await ready(), false);
-    await pay('10000000'); eq((await read()).remainingMillimes, '1428000', 'no percentage on top ');
+  // Contrats posés directement : leurs règles sont prouvées par work-contracts-cases.
+  const contractEvent = (id, type, who) => db.query('insert into public.work_contract_events(contract_id,actor_id,actor_role,event_type) values($1,$2,$3,$4)', [id, U[who], who === 'clientA' ? 'client' : 'contractor', type]);
+  const noContract = async () => { for (const { id } of (await db.query(`select id from public.work_contracts where project_id=$1 and dao_private.work_contract_state(id) not in ('withdrawn','replaced')`, [projectId])).rows) await contractEvent(id, 'withdrawn', 'clientA'); };
+  const contract = async () => { const id = await one(`insert into public.work_contracts(project_id,award_id,prepared_by,reference,content,content_hash)
+    select $1,award_id,$2,'CT-'||upper(substr(md5(random()::text),1,8)),'{}'::jsonb,repeat('a',64) from public.award_items where id=$3 returning id`, [projectId, U.clientA, lot.id]); await contractEvent(id, 'prepared', 'clientA'); return id; };
+
+  await isolated('a fixed commission is due once the contract is signed by both, and holds the D.A.O. signature until received', async () => {
+    await noContract(); await account(); await set(fixed); eq(await ready(), false, 'waiting for the Client ');
+    await accept(); let c = await read(); eq(c.accepted, true); eq(c.remainingMillimes, '0', 'nothing to pay when accepting '); eq(c.locked, false);
+    await rejects(() => declare('1428000'), '23514', 'commission_changed');
+    await pay('10000000'); eq((await read()).remainingMillimes, '0', 'no percentage on top ');
+    const id = await contract(); eq((await read()).remainingMillimes, '0', 'prepared is not signed ');
+    await contractEvent(id, 'confirmed', 'proA'); eq((await read()).remainingMillimes, '1428000'); eq(await ready(), false);
+    eq(await one(`select count(*)::int from public.notifications where user_id=$1 and kind='commission_due'`, [U.clientA]), 1);
     await set({ mode: 'fixed', fixedMillimes: '1000000' }); await rejects(() => declare('1428000'), '23514', 'commission_changed');
     await set(fixed); eq((await read()).accepted, true, 'back to the accepted one ');
     await declare('1428000'); eq(await ready(), false, 'declared is not received ');
     await rejects(() => set({ mode: 'none' }), '23514', 'commission_paid');
-    const id = await one(`select id from dao_private.commission_transfers where project_id=$1 and state='declared'`, [projectId]);
-    await cmd('admin', 'confirm', { transferId: id }); eq(await ready(), true); eq((await read()).locked, true);
+    const transferId = await one(`select id from dao_private.commission_transfers where project_id=$1 and state='declared'`, [projectId]);
+    await cmd('admin', 'confirm', { transferId }); eq(await ready(), true); eq((await read()).locked, true);
+    // Contrat refait après paiement : la commission n'est pas due deux fois et reste réglée.
+    await contractEvent(id, 'replaced', 'clientA'); eq((await read()).locked, true); await contractEvent(await contract(), 'confirmed', 'proA'); eq((await read()).remainingMillimes, '0'); eq(await ready(), true);
   });
 }
