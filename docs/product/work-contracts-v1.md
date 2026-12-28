@@ -21,6 +21,7 @@ attribution par attribution, signé **sur papier ou en ligne**. Sans contrat : a
 - Le compte signataire ne signe que si le contrat porte son nom, et jamais un contrat dont il est le Client ou l'Artisan. L'Admin et lui voient tous les contrats à trois ; un autre Gestionnaire, ceux de ses dossiers.
 - Signature sur papier seulement : l'essai en ligne ne connaît que deux signataires.
 - PDF : `ThreePartyContractPdf.ts`, treize articles. Modèle non validé par un juriste : il le dit en première page, et ses valeurs entre crochets se confirment à la main.
+- Article 4.3 : le contrat dit que le Client paie D.A.O. à part, sans écrire le montant, car l'Artisan ne voit jamais la commission ([subscriptions-v1.md](subscriptions-v1.md)).
 
 ## Technique
 - À trois : `dao_contract_signers`, `dao_signer_v1`, `work_contracts_dao_v1`, `work_contract_dao_command_v1`.

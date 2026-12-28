@@ -236,6 +236,9 @@ test('simulator handlers: public API is strict; claim requires a JWT; admin pass
   const admin = createSimulatorAdminHandler({ rpc: async () => ({ data: null, error: { code: '42501' } }) }, async () => ({ id: 'u' }));
   assert.equal((await admin(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'verify', input: {} }) }))).status, 403);
   assert.equal((await admin(new Request('https://x', { method: 'POST', body: JSON.stringify({ action: 'drop' }) }))).status, 400);
+  const called: string[] = [], routed = createSimulatorAdminHandler({ rpc: async name => { called.push(name); return { data: {}, error: null }; } }, async () => ({ id: 'u' }));
+  for (const action of ['price_list', 'market_list', 'market_accept', 'market_keep', 'market_settings', 'verify']) assert.equal((await routed(new Request('https://x', { method: 'POST', body: JSON.stringify({ action, input: {} }) }))).status, 200);
+  assert.deepEqual(called, ['btp_dao_price_admin_v1', ...Array(4).fill('market_price_admin_v1'), 'btp_sim_admin_v1']);
 });
 
 test('simulator claim: simulation becomes an assistant draft with the same works', async () => {

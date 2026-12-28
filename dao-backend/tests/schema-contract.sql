@@ -117,7 +117,9 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101100000'];
   expected_versions := expected_versions || ARRAY['20270101120000'];
   -- #1014 : compte Architecte / Bureau d'études, sans accès automatique à un chantier.
-  expected_versions := expected_versions || ARRAY['20270101130000'];
+  expected_versions := expected_versions || ARRAY['20270101150000'];
+  expected_versions := expected_versions || ARRAY['20270101140000'];
+  expected_tables := expected_tables || ARRAY['market_price_settings','market_price_decisions'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -429,6 +431,14 @@ BEGIN
      OR has_function_privilege('authenticated','dao_private.btp_dao_price_write_v1(uuid,text,integer,text,text,bigint,bigint,bigint,text,text,text)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.btp_dao_price_list_v1()','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: D.A.O. price list must stay single and admin-only';
+  END IF;
+  -- #1012 : le prix du marché reste réservé à l'Admin, par RPC, sans lecture directe des calculs ni des décisions.
+  IF has_function_privilege('anon','public.market_price_admin_v1(text,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.market_price_quotes_v1()','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.market_price_rows_v1()','EXECUTE')
+     OR has_table_privilege('authenticated','public.market_price_settings','SELECT')
+     OR has_table_privilege('authenticated','public.market_price_decisions','SELECT') THEN
+    RAISE EXCEPTION 'schema contract: market prices must stay admin-only';
   END IF;
   -- #551 : tarifs et estimations écrits uniquement par RPC, jamais lisibles par anon.
   FOR missing_name IN SELECT unnest(ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events']) LOOP
