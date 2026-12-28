@@ -50,8 +50,8 @@ Pas de formule Client Pro : la commission seule donne tout. Le Client l'accepter
 - **Accord du Client** : la proposition ne s'applique qu'une fois acceptée ; l'ancienne reste en vigueur en attendant. « Sans commission » s'applique tout de suite.
 - **Pourcentage** : chaque versement déclaré garde le taux accepté ce jour-là. Une correction garde le taux d'origine ; un versement retiré, remplacé ou
   annulé ne compte plus. Un versement daté d'avant l'accord n'est pas concerné.
-- **Montant fixe** : dû une fois, quand un contrat du chantier est signé par le Client et l'Artisan ; le Client est alors prévenu. Sans contrat signé, rien n'est dû. Une fois viré, la commission du chantier ne change plus. `dao_private.commission_signature_ready(uuid)` dit si
-  D.A.O. peut signer le contrat ; le branchement se fait avec le contrat à trois signatures.
+- **Montant fixe** : dû une fois, quand un contrat du chantier est signé par le Client et l'Artisan ; le Client est alors prévenu. Sans contrat signé, rien n'est dû. Une fois viré, la commission du chantier ne change plus. Dans un contrat à trois signatures, D.A.O. ne
+  signe qu'une fois ce virement confirmé (refus `contract_commission_due`) ; elle peut toujours demander une correction.
 - **Deux virements séparés** : l'argent des travaux va à l'Artisan, la commission à D.A.O. (référence `COM-…`, propre au chantier). Le Client signale, l'Admin confirme
   ou refuse avec un motif. Un paiement par carte ne règle que l'Artisan. Le paiement unique partagé attend la réponse de Flouci.
 - Une commission due ne bloque aucun paiement. L'Artisan ne la voit jamais : lecture réservée au Client propriétaire et à l'Admin.

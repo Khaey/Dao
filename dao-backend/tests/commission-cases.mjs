@@ -83,8 +83,8 @@ export async function commissionCases(db, test, { U }) {
   // Contrats posés directement : leurs règles sont prouvées par work-contracts-cases.
   const contractEvent = (id, type, who) => db.query('insert into public.work_contract_events(contract_id,actor_id,actor_role,event_type) values($1,$2,$3,$4)', [id, U[who], who === 'clientA' ? 'client' : 'contractor', type]);
   const noContract = async () => { for (const { id } of (await db.query(`select id from public.work_contracts where project_id=$1 and dao_private.work_contract_state(id) not in ('withdrawn','replaced')`, [projectId])).rows) await contractEvent(id, 'withdrawn', 'clientA'); };
-  const contract = async () => { const id = await one(`insert into public.work_contracts(project_id,award_id,prepared_by,reference,content,content_hash)
-    select $1,award_id,$2,'CT-'||upper(substr(md5(random()::text),1,8)),'{}'::jsonb,repeat('a',64) from public.award_items where id=$3 returning id`, [projectId, U.clientA, lot.id]); await contractEvent(id, 'prepared', 'clientA'); return id; };
+  const contract = async (content = {}) => { const id = await one(`insert into public.work_contracts(project_id,award_id,prepared_by,reference,content,content_hash)
+    select $1,award_id,$2,'CT-'||upper(substr(md5(random()::text),1,8)),$4::jsonb,repeat('a',64) from public.award_items where id=$3 returning id`, [projectId, U.clientA, lot.id, JSON.stringify(content)]); await contractEvent(id, 'prepared', 'clientA'); return id; };
 
   await isolated('a fixed commission is due once the contract is signed by both, and holds the D.A.O. signature until received', async () => {
     await noContract(); await account(); await set(fixed); eq(await ready(), false, 'waiting for the Client ');
@@ -102,5 +102,23 @@ export async function commissionCases(db, test, { U }) {
     await cmd('admin', 'confirm', { transferId }); eq(await ready(), true); eq((await read()).locked, true);
     // Contrat refait après paiement : la commission n'est pas due deux fois et reste réglée.
     await contractEvent(id, 'replaced', 'clientA'); eq((await read()).locked, true); await contractEvent(await contract(), 'confirmed', 'proA'); eq((await read()).remainingMillimes, '0'); eq(await ready(), true);
+  });
+
+  await isolated('D.A.O. signs the contract only after the fixed commission, and can always ask for a correction', async () => {
+    const signerId = randomUUID(); U = { ...U, signer: signerId };
+    await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [signerId, 'signature@example.invalid']);
+    await db.query("insert into public.user_roles(user_id,role) values($1,'dao_reviewer')", [signerId]);
+    const dao = { userId: signerId, name: 'Nadia Exemple', quality: 'Gérante', company: 'D.A.O.', taxId: '0000000/A', address: 'Tunis' };
+    await as('admin', () => one('select public.dao_signer_v1($1::jsonb)', [JSON.stringify(dao)]));
+    await noContract(); await agree(fixed); const contractId = await contract({ dao }); await contractEvent(contractId, 'confirmed', 'proA');
+    await db.exec("select set_config('request.jwt.claim.sub','',true)");
+    const documentId = await one(`insert into public.documents(project_id,owner_id,object_path,original_name,mime_type,size_bytes,status,share_scope)
+      values($1,$2,$3,'final.pdf','application/pdf',1000,'approved','owner_only') returning id`, [projectId, signerId, `project/${projectId}/${randomUUID()}`]);
+    const answer = (action, input) => as('signer', () => one('select public.work_contract_dao_command_v1($1,$2::jsonb,$3)', [action, JSON.stringify({ contractId, ...input }), key()]));
+    await rejects(() => answer('dao_sign', { documentId }), '23514', 'contract_commission_due');
+    await db.exec('savepoint correction'); eq((await answer('dao_return', { reason: 'La CIN du Client manque.' })).state, 'dao_to_fix'); eq((await read()).remainingMillimes, '1428000', 'still due '); await db.exec('rollback to savepoint correction');
+    await declare('1428000'); await rejects(() => answer('dao_sign', { documentId }), '23514', 'contract_commission_due');
+    await cmd('admin', 'confirm', { transferId: await one(`select id from dao_private.commission_transfers where project_id=$1 and state='declared'`, [projectId]) });
+    eq((await answer('dao_sign', { documentId })).state, 'dao_signed');
   });
 }

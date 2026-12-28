@@ -6,6 +6,8 @@ export type Commission = CommissionTerms & {
   role: 'client' | 'admin'; termsId: string | null; accepted: boolean; inForce: CommissionTerms | null;
   /** Commission fixe déjà virée : elle ne change plus. */
   locked: boolean;
+  /** Contrat du chantier signé par le Client et l'Artisan : une commission fixe se paie dès son accord. */
+  contractSigned: boolean;
   remainingMillimes: string; declaredMillimes: string; confirmedMillimes: string;
   /** Motif du dernier virement refusé, tant qu'aucun autre n'est signalé. */
   rejected: string | null;

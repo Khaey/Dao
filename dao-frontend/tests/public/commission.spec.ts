@@ -7,7 +7,7 @@ const id = (n: number) => `20000000-0000-4000-8000-0000000000${n}`;
 const projectId = id(3), award = id(11), step = 'Gros œuvre du rez-de-chaussée';
 const account = { holder: 'D.A.O. (exemple)', rib: '10006035183598478831', reference: 'COM-1A2B3C4D' };
 const percent = { mode: 'percent', rateBps: 200, fixedMillimes: null, vatBps: 1900 }, fixed = { mode: 'fixed', rateBps: null, fixedMillimes: '1200000', vatBps: 1900 };
-const base = { role: 'client', termsId: id(31), ...percent, accepted: true, inForce: percent as object | null, locked: false, remainingMillimes: '0', declaredMillimes: '0', confirmedMillimes: '0', rejected: null as string | null, account };
+const base = { role: 'client', termsId: id(31), ...percent, accepted: true, inForce: percent as object | null, locked: false, contractSigned: false, remainingMillimes: '0', declaredMillimes: '0', confirmedMillimes: '0', rejected: null as string | null, account };
 const lot = (extra: object = {}, link: string | null = null, role = 'client') => ({ awardItemId: award, awardId: award, requestId: id(12), title: 'Maçonnerie', contractorName: 'Bâti Sahel', active: true, viewerRole: role, canDeclare: role === 'client', canStateHistory: false, canAnswerHistory: false, installments: [], validation: { validated: true, openReserves: 0 },
   summary: { agreedMillimes: '60000000', netChangesMillimes: '0', acceptedChanges: 0, revisedMillimes: '60000000', confirmedMillimes: '0', confirmedCount: 0, advanceMillimes: '0', settlementMillimes: '0', pendingMillimes: '0', pendingCount: 0, disputedMillimes: '0', disputedCount: 0, history: { state: 'complete', role: null, at: null, reason: null }, paidMillimes: '0', balanceMillimes: '60000000', maxBalanceMillimes: '60000000', works: { situations: 0, valuedMillimes: null, unpricedLines: 0, duplicatedLines: 0, overQuantityLines: 0, indicative: true } },
   payments: [], requests: [{ id: id(21), reference: 'DAO-1A2B3C4D', state: 'open', kind: 'settlement', label: step, amountMillimes: '10000000', confirmedMillimes: '0', pendingMillimes: '0', remainingMillimes: '10000000', installmentNo: null, requestedAt: '2026-12-27T09:00:00Z', account: { holder: 'Bâti Sahel', rib: '10006035183598478831', ribEnd: '8831' }, paymentLink: link, accountChanged: false, history: [], canPay: role === 'client', canRefuse: role === 'client', canWithdraw: role === 'contractor', check: null }],
@@ -60,6 +60,26 @@ test('Client reads a fixed commission before accepting it', async ({ page }) => 
   await openPayments(page, { ...base, ...fixed, accepted: false, inForce: null });
   await expect(page.getByTestId('client-commission')).toContainText('Pas de contrat signé, pas de commission.');
   await shot(page, '3c-client-accord-signature', 'client-commission');
+});
+
+test('the commission message is read in Tunisian Arabic', async ({ page }) => {
+  await openPayments(page, { ...base, ...fixed, accepted: false, inForce: null });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar')); await page.reload();
+  const card = page.getByTestId('client-commission'); await expect(card).toContainText('من غير اشتراك');
+  for (const text of ['Tout D.A.O.', 'Artisan', 'signé', 'Accepter', 'accord', 'comprise']) await expect(card).not.toContainText(text);
+  await shot(page, '3e-client-accord-arabe', 'client-commission');
+});
+
+test('a commission proposed after the signature never promises a free day', async ({ page }) => {
+  await openPayments(page, { ...base, ...fixed, accepted: false, inForce: null, contractSigned: true });
+  const card = page.getByTestId('client-commission'); await expect(card).toContainText('Contrat déjà signé : à payer après votre accord');
+  await expect(card).not.toContainText('Aujourd’hui'); await expect(card.getByRole('button', { name: 'Accepter la commission' })).toBeVisible();
+  await shot(page, '3d-client-accord-contrat-signe', 'client-commission');
+});
+
+test('a fixed commission accepted before the signature shows nothing to pay', async ({ page }) => {
+  await openPayments(page, { ...base, ...fixed, inForce: fixed });
+  await expect(page.getByTestId('payment-request')).toBeVisible(); await expect(page.getByTestId('client-commission')).toHaveCount(0);
 });
 
 test('Client pays the Artisan and D.A.O. by two transfers, declared together', async ({ page }) => {

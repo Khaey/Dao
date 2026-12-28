@@ -162,7 +162,7 @@ language sql stable security definer set search_path='' as $$
   select jsonb_build_object('role', p_role, 'termsId', t.id, 'mode', coalesce(t.mode, 'none'), 'rateBps', t.rate_bps, 'fixedMillimes', t.fixed_millimes::text, 'vatBps', coalesce(t.vat_bps, 1900),
     'accepted', t.id is null or t.accepted_at is not null,
     'inForce', case when f.mode <> 'none' then jsonb_build_object('mode', f.mode, 'rateBps', f.rate_bps, 'fixedMillimes', f.fixed_millimes::text, 'vatBps', f.vat_bps) end,
-    'locked', dao_private.commission_locked(p_project), 'remainingMillimes', b.remaining::text, 'declaredMillimes', b.declared::text, 'confirmedMillimes', b.confirmed::text,
+    'locked', dao_private.commission_locked(p_project), 'contractSigned', dao_private.commission_contract_signed(p_project), 'remainingMillimes', b.remaining::text, 'declaredMillimes', b.declared::text, 'confirmedMillimes', b.confirmed::text,
     'rejected', (select x.reason from (select state, reason from dao_private.commission_transfers where project_id = p_project order by declared_at desc limit 1) x where x.state = 'rejected'),
     'account', case when r.account_holder is not null and r.rib is not null then
       jsonb_build_object('holder', r.account_holder, 'rib', r.rib, 'reference', 'COM-' || upper(left(md5('commission:' || p_project), 8))) end)
@@ -266,6 +266,13 @@ begin
   if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'notification_visible: anchor count changed'; end if;
   execute replace(d, a, a || $b$
   if n.kind in ('commission_proposed','commission_due','commission_confirmed','commission_rejected') then return workspace='client' and dao_private.owner(pid); end if;$b$);
+  -- D.A.O. signe le contrat une fois la commission fixe reçue ; demander une correction reste toujours possible.
+  d := pg_get_functiondef('dao_private.work_contract_dao_command_v1(text,jsonb,text)'::regprocedure);
+  a := $a$    insert into public.work_contract_events(contract_id, actor_id, actor_role, event_type, document_id) values (v_id, actor, 'dao', 'dao_signed', v_doc);$a$;
+  if (length(d) - length(replace(d, a, ''))) / length(a) <> 1 then raise exception 'work_contract_dao_command_v1: anchor count changed'; end if;
+  execute replace(d, a, $b$    if not dao_private.commission_signature_ready(v_contract.project_id) then
+      raise exception using errcode='23514', message='the fixed commission is not received', hint='contract_commission_due'; end if;
+$b$ || a);
 end $$;
 
 do $$

@@ -107,3 +107,28 @@ test('work contract API (#900): PDF only for a party, Arabic clauses explained i
   const refused = await h.post({ action: 'prepare', idempotencyKey: key, awardId: A, clauses: 'التنظيف' });
   assert.equal(refused.status, 400); assert.equal((await refused.json() as any).code, 'LATIN_ONLY');
 });
+
+const dao = { name: 'Nadia Exemple', quality: 'Gérante', company: 'Société exemple', taxId: '0000000/A', address: '1 rue de l’Exemple, Tunis' };
+const three = { ...document, content: { ...document.content, dao } };
+
+test('three-party contract PDF: every article, the frozen D.A.O. signer and three signature boxes', () => {
+  const pdf = workContractPdf(three); const raw = Buffer.from(pdf.bytes).toString('latin1');
+  for (let n = 1; n <= 13; n++) assert.equal(raw.includes(`Article ${n}. `), true, `article ${n}`);
+  for (let n = 1; n <= 24; n++) assert.equal(raw.includes(`(10.${n}. `), true, `clause 10.${n}`);
+  for (const part of ['CONTRAT À TROIS PARTIES', 'Nadia Exemple', '0000000/A', '43 500 TND', 'Fin des fondations', 'Nettoyage chaque semaine.', 'relire par un juriste']) assert.equal(raw.includes(part), true, part);
+  assert.equal(raw.includes('(????)'), false); assert.equal(raw.includes('n\x92y est pas partie'), false);
+  assert.deepEqual(workContractPdf(three).bytes, pdf.bytes, 'same content, same file');
+  if (process.env.THREE_PARTY_PDF) writeFileSync(process.env.THREE_PARTY_PDF, pdf.bytes);
+});
+
+test('three-party contract API: only a known choice, a checked final copy and a written reason', async () => {
+  assert.deepEqual(normalizeWorkContractCommand({ action: 'prepare', idempotencyKey: key, awardId: A, parties: 'three' })!.input, { awardId: A, parties: 'three' });
+  for (const bad of [{ action: 'prepare', awardId: A, parties: 'four' }, { action: 'dao_return', contractId: C }, { action: 'dao_sign', contractId: C }]) assert.equal(normalizeWorkContractCommand({ idempotencyKey: key, ...bad }), null);
+  const h = harness(); assert.equal((await h.post({ action: 'dao_sign', idempotencyKey: key, contractId: C, documentId: D })).status, 200);
+  assert.deepEqual(h.calls.map(c => c[0]), ['service:work_contract_document_check_v1', 'service:work_contract_document_check_v1', 'user:work_contract_dao_command_v1']);
+  const broken = harness({ file: 'MZ' }); assert.equal((await broken.post({ action: 'dao_sign', idempotencyKey: key, contractId: C, documentId: D })).status, 400); assert.equal(broken.calls.length, 1);
+  const list = harness(); const get = (query: string) => list.handler(new Request(`https://dao.test/api/contracts/work?${query}`, { headers: { authorization: 'Bearer ok' } }));
+  assert.equal((await get('dao=all')).status, 200); assert.deepEqual(list.calls, [['user:work_contracts_dao_v1', {}]]);
+  for (const bad of ['dao=mine', `dao=all&award_id=${A}`]) assert.equal((await get(bad)).status, 400);
+  assert.equal(workContractError({ code: '42501', hint: 'contract_signer_only' }).code, 'SIGNER_ONLY');
+});
