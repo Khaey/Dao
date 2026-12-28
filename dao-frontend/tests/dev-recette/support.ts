@@ -3,6 +3,16 @@ import path from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 import { hasSession, outputRoot, ROLES, statePath, type Role } from "./roles";
 
+/**
+ * Le dépôt est public : ses rapports se téléchargent. Les listes de l'équipe arrivent donc à l'écran sans adresse
+ * e-mail ni téléphone, captures d'échec comprises ; seuls les comptes de recette gardent leur adresse, utile aux scénarios.
+ */
+export function hideContacts(text: string, kept = Object.values(ROLES).map(role => process.env[`DAO_RECETTE_${role.key}_EMAIL`]?.trim().toLowerCase())) {
+  return text
+    .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/g, address => kept.includes(address.toLowerCase()) ? address : "adresse-masquee@example.invalid")
+    .replace(/\+\d{8,15}\b/g, "+21600000000");
+}
+
 type RecetteFixtures = {
   /** Ouvre une page connectée sous le rôle demandé (contexte isolé). */
   as: (role: Role) => Promise<Page>;
@@ -37,6 +47,15 @@ export const test = base.extend<RecetteFixtures>({
         storageState: statePath(role),
       });
       contexts.push(context);
+      if (role === "admin" || role === "gestionnaire") {
+        await context.route(/\/api\/dao\/(backoffice|visits)(\?|$)/, async route => {
+          if (route.request().method() !== "GET") return route.continue();
+          const response = await route.fetch().catch(() => null);
+          // Page fermée ou serveur muet : le scénario voit la même panne que sans ce filtre.
+          if (!response) return route.abort().catch(() => undefined);
+          return route.fulfill({ response, body: hideContacts(await response.text()) }).catch(() => undefined);
+        });
+      }
       return context.newPage();
     });
     for (const context of contexts) await context.close();

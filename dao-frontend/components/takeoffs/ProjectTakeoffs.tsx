@@ -5,6 +5,8 @@
 // calcul, révisions et droits par l'API du moteur #548, budget par l'API d'estimation #551.
 // Aucune quantité, valeur par défaut ni prix n'est créé ici.
 import { timedFetch } from '../../lib/timed-fetch';
+import { signedDocumentUrl } from '../documents/dossier-model';
+import PlanTakeoff from './PlanTakeoff';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Calculator, Check, ChevronDown, ClipboardCheck, History, Link2, Plus, Ruler, Send, ShieldCheck } from 'lucide-react';
@@ -66,6 +68,7 @@ async function api(path: string, body?: unknown) {
  * mêmes dimensions, révisions et validation, jamais lus par le budget prévisionnel.
  */
 export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { projectId: string; mode?: 'forecast' | 'execution' }) {
+  const [onPlan, showPlan] = useState(false);
   const execution = mode === 'execution';
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<'forbidden' | 'session' | null>(null);
@@ -178,10 +181,23 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { proj
   if (denied === 'session') return <Card className="p-6"><p className="font-semibold text-ink">Session expirée</p><p className="mt-1 text-sm text-ink/65">Reconnectez-vous pour consulter les métrés. Aucune saisie n’a été enregistrée sans calcul.</p><Link href="/auth/login" className={cn(primaryAction, 'mt-4')}>Se reconnecter</Link></Card>;
   if (denied === 'forbidden') return <Card className="p-6"><p className="font-semibold text-ink">Accès réservé</p><p className="mt-1 text-sm text-ink/65">Les métrés et le budget prévisionnel sont réservés au client du chantier, au gestionnaire D.A.O. affecté et à l’administration D.A.O.</p></Card>;
 
+  const canMeasure = !execution && actions.canWrite && !allAwarded;
+  if (canMeasure && onPlan) return <div className="space-y-2">
+    <button className={secondaryAction} disabled={busy} onClick={() => showPlan(false)}>← Métrés</button>
+    <PlanTakeoff key={projectId} projectId={projectId} error={error} busy={busy}
+      items={lots.filter(l => !l.awarded).flatMap(l => l.items.flatMap(i => {
+        const model = i.workId && templates.get(i.workId);
+        return i.status === 'active' && i.measurable && model && i.unitCode === model.outputUnitCode
+          ? [{ id: i.id, label: l.title + ' · ' + i.label, unit: i.unitCode, precision: model.roundingScale }] : [];
+      }))}
+      save={body => command({ ...body, project_id: projectId, idempotency_key: idem('plan') }, 'Brouillon issu du plan enregistré.')} />
+  </div>;
+
   return <div className="space-y-5">
+    {canMeasure && <button className={secondaryAction} onClick={() => { setError(''); showPlan(true); }}><Ruler size={16}/> Métré sur plan</button>}
     <div className="flex items-start gap-3 rounded-2xl border border-teal/20 bg-teal/[0.06] p-4 text-sm text-ink/80" role="note">
       <Ruler size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-teal" />
-      {execution ? <p><strong>Métrés d’exécution, à partir des dimensions relevées sur le chantier.</strong> Chaque dimension garde sa provenance et chaque correction crée une révision immuable. Ils sont distincts des métrés prévisionnels, figés depuis l’attribution, et n’entrent pas dans le budget prévisionnel.</p> : <p><strong>Quantités prévisionnelles, calculées à partir de vos dimensions réelles.</strong> Chaque dimension garde sa provenance ; D.A.O. n’invente aucune valeur, n’applique aucune perte et ne lit pas les plans. Un métré compte dans le budget prévisionnel seulement une fois <strong>validé</strong>.</p>}
+      {execution ? <p><strong>Métrés d’exécution, à partir des dimensions relevées sur le chantier.</strong> Chaque dimension garde sa provenance et chaque correction crée une révision immuable. Ils sont distincts des métrés prévisionnels, figés depuis l’attribution, et n’entrent pas dans le budget prévisionnel.</p> : <p><strong>Quantités prévisionnelles, calculées à partir de vos dimensions réelles.</strong> Chaque dimension garde sa provenance ; D.A.O. n’invente aucune valeur, n’applique aucune perte. Un métré compte dans le budget prévisionnel seulement une fois <strong>validé</strong>.</p>}
     </div>
     <ValidationPolicy role={role} />
     {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
@@ -348,6 +364,26 @@ function TakeoffEditor({ work, template, takeoff, takenScopes, busy, onCancel, o
   </Card>;
 }
 
+function QuantitySource({ reference }: { reference?: string }) {
+  const [failed, setFailed] = useState(false);
+  const plan = /^Plan ([0-9a-f-]{36}) · révision [0-9a-f-]{36} V\d+ · p\. (\d+)/i.exec(reference ?? '');
+  return <div className="space-y-2 break-words">
+    <p>Quantité saisie · {reference || 'Sans référence'}</p>
+    {plan && <button className={secondaryAction} onClick={async () => {
+      setFailed(false);
+      try {
+        const url = await signedDocumentUrl(plan[1]);
+        const link = document.createElement('a');
+        link.href = url + '#page=' + plan[2];
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.click();
+      } catch { setFailed(true); }
+    }}>Ouvrir le plan d’origine · p. {plan[2]}</button>}
+    {failed && <p role="alert">Plan indisponible ou accès refusé.</p>}
+  </div>;
+}
+
 function TakeoffDetail({ takeoff, frozen, projectId, work, template, catalogVersion, role, busy, onRevise, onSubmit, onValidate }: { takeoff: Takeoff; frozen: boolean; projectId: string; work?: Work; template?: Template; catalogVersion: { id: string; code: string } | null; role: ViewerRole & { userId: string; clientId: string | null }; busy: boolean; onRevise: () => void; onSubmit: (note: string) => Promise<boolean>; onValidate: (note: string) => Promise<boolean> }) {
   const [note, setNote] = useState('');
   const cur = takeoff.current;
@@ -386,12 +422,14 @@ function TakeoffDetail({ takeoff, frozen, projectId, work, template, catalogVers
     {cur && <details className="group mt-5 rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden" open>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-semibold text-ink"><ClipboardCheck size={15} aria-hidden="true" />Calcul justifié<ChevronDown size={15} aria-hidden="true" className="ml-auto text-ink/50 transition group-open:rotate-180" /></summary>
       <div className="space-y-3 border-t border-black/[0.06] px-3.5 py-3 text-sm text-ink/80">
+        {j.entry === 'direct' ? <QuantitySource reference={j.reference} /> : <>
         <p><span className="font-semibold">Formule :</span> {formulaText(cur.formula?.ast ?? template?.formulaAst, schema)} = {sym(cur.formula?.outputUnitCode)}</p>
         <div className="overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><caption className="sr-only">Dimensions saisies et conversions</caption>
           <thead><tr className="border-b border-black/10 text-ink/60"><th className="py-1.5 pr-2 font-medium">Dimension</th><th className="py-1.5 pr-2 font-medium">Saisie</th><th className="py-1.5 pr-2 font-medium">Convertie</th><th className="py-1.5 font-medium">Provenance</th></tr></thead>
           <tbody>{Object.entries(cur.inputs ?? {}).map(([name, v]: [string, any]) => <tr key={name} className="border-b border-black/[0.05] align-top">
             <td className="py-1.5 pr-2 font-semibold">{fieldLabel(name, schema)}</td><td className="py-1.5 pr-2 tabular-nums">{fmt(v.original?.value)} {sym(v.original?.unit)}</td>
             <td className="py-1.5 pr-2 tabular-nums">{fmt(v.value)} {sym(v.unit)}</td><td className="py-1.5">{SOURCE_LABEL[v.source?.kind] ?? v.source?.kind} — {v.source?.reference}</td></tr>)}</tbody></table></div>
+        </>}
         {Array.isArray(j.steps) && j.steps.length > 0 && <div><p className="font-semibold">Opérations</p><ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs tabular-nums">{j.steps.map((s: any, i: number) => <li key={i}>{
           s.op === 'identity' ? `${fieldLabel(s.field, schema)} = ${fmt(s.value)} ${sym(s.unit)}` : s.op === 'multiply' ? `Produit = ${fmt(s.value)} ${sym(s.unit)}` : s.op === 'subtract' ? `${fmt(s.left)} − ${fmt(s.right)} = ${fmt(s.value)} ${sym(s.unit)}` : JSON.stringify(s)}</li>)}</ol></div>}
         {(cur.formula?.assumptions ?? []).length > 0 && <div><p className="font-semibold">Hypothèses du modèle</p><ul className="mt-1 list-disc pl-5 text-xs">{cur.formula.assumptions.map((a: string) => <li key={a}>{a}</li>)}</ul></div>}
