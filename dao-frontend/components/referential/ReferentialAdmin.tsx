@@ -10,6 +10,7 @@ import { formatMillimes } from '../../lib/money';
 import { Chips, DeckCard, DetailPanel, LotTitle, openMark, SearchField, SelectField, Toolbar } from './DeckTools';
 import { StaffHeader } from '../backoffice/PageChrome';
 import TradesPanel from './TradesPanel';
+import MarketPrices from './MarketPrices';
 import { useWorksExcel } from './WorksExcel';
 import { PriceBlock, priceUnit, usePrices, type Price, type Prices } from './WorkPrices';
 import {
@@ -18,9 +19,9 @@ import {
   type AdminCatalog, type BtpDependency, type BtpLot, type BtpMeasurement, type BtpRule, type BtpSubLot, type BtpVersion, type BtpWork, type ItemKind, type ProjectType, type Relevance, type Validation,
 } from '../../lib/referential';
 
-// Une seule page « Référentiel » (#547) : six onglets internes, consultation de n'importe quelle
+// Une seule page « Référentiel » (#547) : sept onglets internes, consultation de n'importe quelle
 // version, modifications uniquement dans un brouillon, publication atomique côté base.
-export const REFERENTIAL_TABS = [['metiers', 'Métiers'], ['lots', 'Lots & sous-lots'], ['ouvrages', 'Ouvrages'], ['unites', 'Unités & métrés'], ['regles', 'Règles & dépendances'], ['versions', 'Versions']] as const;
+export const REFERENTIAL_TABS = [['metiers', 'Métiers'], ['lots', 'Lots & sous-lots'], ['ouvrages', 'Ouvrages'], ['marche', 'Prix du marché'], ['unites', 'Unités & métrés'], ['regles', 'Règles & dépendances'], ['versions', 'Versions']] as const;
 export type ReferentialTab = (typeof REFERENTIAL_TABS)[number][0];
 const isTab = (value: string | null): value is ReferentialTab => REFERENTIAL_TABS.some(([id]) => id === value);
 const PROJECT_TYPES = Object.keys(projectTypeLabels) as ProjectType[];
@@ -62,13 +63,15 @@ export default function ReferentialAdmin() {
   const ctx: Ctx | null = catalog && { catalog, draft: viewed?.status === 'draft', run, selected,
     goto: (next, item) => navigate({ tab: next, item: item ?? null }), select: id => navigate({ item: id }) };
 
+  // Le prix du marché ne dépend d'aucune version : ni compteurs ni gestion des versions au-dessus de son tableau (maquette validée).
+  const market = tab === 'marche';
   if (denied) return <section className="space-y-6"><StaffHeader group="Gouvernance" title="Référentiel BTP" crumb="Référentiel" />
     <Card className="text-sm text-black/70">Réservé à l’Admin D.A.O. Le référentiel n’est pas délégable : les autres rôles le consultent seulement à travers les parcours (assistant, création de chantier).</Card></section>;
 
   return <section className="space-y-3.5" aria-labelledby="staff-page-title">
     <StaffHeader slim group="Gouvernance" title="Référentiel BTP" crumb="Référentiel"
-      description={viewed && <VersionLine viewed={viewed} />} action={catalog && <VersionActions catalog={catalog} viewed={viewed} draft={draftVersion} onView={id => navigate({ version: id, item: null })} onPrepare={() => navigate({ tab: 'versions', item: 'new' })} />} />
-    {viewed && <CatalogTiles version={viewed} />}
+      description={viewed && (market ? <>Version <strong>{viewed.code}</strong> {statusLabels[viewed.status].toLowerCase()}</> : <VersionLine viewed={viewed} />)} action={!market && catalog && <VersionActions catalog={catalog} viewed={viewed} draft={draftVersion} onView={id => navigate({ version: id, item: null })} onPrepare={() => navigate({ tab: 'versions', item: 'new' })} />} />
+    {viewed && !market && <CatalogTiles version={viewed} />}
     <nav ref={tabBar} aria-label="Rubriques du référentiel" role="tablist" className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {REFERENTIAL_TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => navigate({ tab: id, item: null })}
         className={cn('inline-flex min-h-10 shrink-0 items-center rounded-chip border px-3.5 text-sm font-semibold transition', tab === id ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{label}</button>)}
@@ -80,6 +83,7 @@ export default function ReferentialAdmin() {
         {tab === 'metiers' && <TradesTab ctx={ctx} onStatus={async m => { setStatus(m); await load(); }} onError={setError} />}
         {tab === 'lots' && <LotsTab ctx={ctx} />}
         {tab === 'ouvrages' && <WorksTab ctx={ctx} onReload={load} onDraft={id => navigate({ version: id, item: null })} />}
+        {tab === 'marche' && <MarketPrices catalog={ctx.catalog} />}
         {tab === 'unites' && <UnitsTab ctx={ctx} />}
         {tab === 'regles' && <RulesTab ctx={ctx} />}
         {tab === 'versions' && <VersionsTab ctx={ctx} onView={id => navigate({ version: id, item: null })} />}

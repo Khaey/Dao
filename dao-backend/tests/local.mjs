@@ -30,6 +30,7 @@ import { btpSimulatorCases } from './btp-simulator-cases.mjs';
 import { invitationRemindersCases } from './invitation-reminders-cases.mjs';
 import { siteVisitsCases } from './site-visits-cases.mjs';
 import { bidQuoteWorksCases } from './bid-quote-works-cases.mjs';
+import { marketPricesCases } from './market-prices-cases.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -84,7 +85,7 @@ await test('repository RLS bootstrap matches the DEV event trigger contract',asy
 });
 await test('DAO public tables keep RLS enabled without FORCE RLS',async()=>{
  const state=(await db.query(`select count(*)::int as total,count(*) filter(where not relrowsecurity)::int as rls_disabled,count(*) filter(where relforcerowsecurity)::int as forced from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')`)).rows[0];
- eq(state.total,198);eq(state.rls_disabled,0);eq(state.forced,0);
+ eq(state.total,200);eq(state.rls_disabled,0);eq(state.forced,0);
 });
 await test('canonical trade seed is idempotent by code',async()=>{
  // Replay the canonical seed, preserving newer command definitions.
@@ -753,6 +754,7 @@ await commissionCases(db,test,{U});
 await btpSimulatorCases(db,test,{as});
 await siteVisitsCases(db,test,{U,as});
 await bidQuoteWorksCases(db,test,{U,as});
+await marketPricesCases(db,test,{U,as});
 await invitationRemindersCases(db,test,{U,P,as});
 writeFileSync(new URL('./local-results.json',import.meta.url),JSON.stringify({engine:'PGlite PostgreSQL WASM',auth:'Simulated SQL sub claims; NO real JWT, NO Supabase Auth or HTTP gateway',concurrency:'NOT tested with independent sessions',fixtures:'Synthetic local only, not verified geographic seed',results,passed:results.filter(x=>x.result==='PASS').length,failed:fails},null,2));
 console.log(JSON.stringify({passed:results.length-fails,failed:fails,failures:results.filter(x=>x.result==='FAIL')}));await db.close();process.exitCode=fails?1:0;
