@@ -41,3 +41,13 @@ Contrôle en base par déclencheurs (`subscription_guard_*`, code `P0001`, indic
 ## À trancher avant la première activation
 
 Modèle et prix ; facturation (à vérifier avec un comptable) ; mention dans les conditions d'utilisation.
+
+## Commission par chantier (écrans seuls, 28/12/2026)
+
+Décisions du propriétaire (28/12/2026) : **le Client n'a pas d'abonnement, il paie une commission** ; l'Artisan et l'entreprise ont un
+abonnement. D.A.O. négocie avec le Client puis l'Admin choisit, **chantier par chantier** : un pourcentage de chaque paiement à l'Artisan,
+un montant fixe à la signature du contrat, ou aucune commission. L'abonnement Client décrit plus haut et sa limite d'un chantier sont donc à retirer.
+
+- Le Client accepte avant que la commission s'applique ; un changement ne touche pas les paiements déjà faits. L'Artisan ne la voit pas.
+- L'argent des travaux ne passe pas par D.A.O. : deux virements séparés, ou un partage fait par le prestataire de paiement (à confirmer avec Flouci).
+- Écrans : `components/commission/`, simulés par `tests/public/commission.spec.ts`. **Base et API à construire** après accord sur les écrans.

@@ -7,16 +7,17 @@ import { useTargets } from './useTargets';
 import AdminDelegations from './AdminDelegations';
 import AdminIntegrations from './AdminIntegrations';
 import {
-  SETTINGS_CATALOG, adminSettingCommand, fetchAdminHistory, fetchAdminOverview, fetchAdminPreview, formatSettingValue,
-  engineLabels, modeLabels, scopeLabels, settingLabel, sourceLabels, unitLabels, workspaceLabels, type AdminOverview, type EffectiveSettings, type SettingEvent, type SettingOverride,
+  SETTINGS_CATALOG, adminSettingCommand, paymentHolder, fetchAdminHistory, fetchAdminOverview, fetchAdminPreview, formatSettingValue,
+  engineLabels, modeLabels, scopeLabels, settingLabel, sourceLabels, unitLabels, workspaceLabels, type AdminOverview, type PaymentHolder, type EffectiveSettings, type SettingEvent, type SettingOverride,
 } from '../../lib/settings';
+import { cleanRib, showRib, validRib } from '../payments/model';
 
 type Tab = 'features' | 'payment' | 'values' | 'exceptions' | 'delegations' | 'integrations' | 'preview' | 'history' | 'fixed';
 const tabs: Array<[Tab, string]> = [['features', 'Fonctions'], ['payment', 'Paiement'], ['values', 'Règles & délais'], ['exceptions', 'Exceptions'], ['delegations', 'Délégations'], ['integrations', 'Intégrations & API'],
   ['preview', 'Simulation'], ['history', 'Historique'], ['fixed', 'Règles fixes']];
 const fixedRules = ['Attribution commerciale par lot uniquement, jamais par sous-lot.', 'Accès aux données : JWT et RLS font foi ; un paramètre ne donne jamais un accès.',
   'Suspension de compte : gérée dans Utilisateurs & rôles, pas ici.', 'Signature électronique, effets juridiques de la réception et garanties : décision séparée.',
-  'Devise TND / millimes ; fiscalité hors paramètres.', 'D.A.O. ne reçoit, ne garde et ne garantit aucun argent. Le séquestre et l’escrow attendent un prestataire agréé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
+  'Devise TND / millimes ; fiscalité hors paramètres.', 'Le logiciel ne déplace aucun argent : il garde la trace de ce que chacun a confirmé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
   'Secrets et exploitation (Supabase, e-mail, VPS, OCE) hors de l’interface produit.', 'Choix des titulaires (opt-in Artisan, coordonnées publiques, contrat par chantier) : modifiables seulement par eux.'];
 type Pending = { action: 'set' | 'clear'; input: Record<string, unknown>; summary: string } | null;
 type Def = (typeof SETTINGS_CATALOG)[number];
@@ -116,9 +117,9 @@ export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
 }
 
 const paymentGroups: Array<[string, string[]]> = [
-  ['Quand payer', ['advance', 'milestone', 'monthly', 'sub_lot', 'free']], ['Comment payer', ['checked', 'card', 'bank', 'escrow']],
+  ['Quand payer', ['advance', 'milestone', 'monthly', 'sub_lot', 'free']], ['Comment payer', ['checked', 'card', 'held']],
   ['Limites et rappels', ['advance_max_percent', 'max_installments', 'reminder_days', 'check_days']]];
-/** Paiement : le manuel ne se coupe pas ; un mode avec prestataire attend qu'il soit relié. */
+/** Paiement : le virement direct ne se coupe pas ; le reste s'active et se désactive. */
 function PaymentSettings({ active, currentOf, ask }: { active: (key: string, scope: string) => SettingOverride | undefined; currentOf: (def: Def) => number; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
   const always = (name: string, help: string) => <li key={name} className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{name}</p><p className="mt-0.5 text-xs text-black/60">{help}</p></div><Badge><Lock size={12} className="mr-1" aria-hidden="true" />Toujours actif</Badge></li>;
   return <>{paymentGroups.map(([title, keys], index) => <Card key={title} className="p-0" data-testid="payment-settings"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">{title}</h2>
@@ -127,12 +128,38 @@ function PaymentSettings({ active, currentOf, ask }: { active: (key: string, sco
       {index === 1 && always('Virement direct', 'Le Client paie l’Artisan depuis sa banque.')}
       {keys.map(key => { const def = SETTINGS_CATALOG.find(d => d.key === `payments.${key}`)!; return def.family === 'value'
         ? <PaymentLimit key={key} def={def} current={currentOf(def)} onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} />
+        : key === 'held' ? <HeldSettings key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />
         : <PaymentSwitch key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />; })}</ul></Card>)}</>;
 }
-function PaymentSwitch({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
-  return <li className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>
-    <div className="flex shrink-0 items-center gap-2.5 text-sm"><span className={on ? 'font-semibold text-teal' : 'text-black/50'}>{!def.implemented ? 'À relier' : on ? 'Actif' : 'Inactif'}</span>
-      <Switch checked={def.implemented && on} disabled={!def.implemented} label={def.label} onChange={() => ask('set', { key: def.key, scope: 'global', value: !on, locked: false }, `${def.label} : ${on ? 'désactiver' : 'activer'}`)} /></div></li>;
+const holders = [['dao', 'D.A.O.', 'L’équipe D.A.O. reçoit l’argent. Demande un agrément : voyez votre juriste avant d’activer.'], ['bank', 'Une banque', 'La banque garde l’argent sur un compte dédié.'], ['provider', 'Un prestataire', 'DHMAD ou un autre service d’escrow.']] as const;
+/** Qui garde l'argent, quand un lot choisit ce mode. Tout est confirmé à la main tant qu'aucune liaison automatique n'existe. */
+function HeldSettings({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
+  const [saved, setSaved] = useState<PaymentHolder | null>(null), [form, setForm] = useState<PaymentHolder | null>(null), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const show = (h: PaymentHolder | null) => { setSaved(h); setForm(h ? { ...h, rib: showRib(h.rib) } : { kind: 'provider', name: '', accountHolder: '', rib: '' }); };
+  useEffect(() => { let live = true; paymentHolder().then(h => { if (live) show(h); }, e => { if (live) setError(e?.message || 'Intermédiaire indisponible.'); }); return () => { live = false; }; }, []);
+  const change = (patch: Partial<PaymentHolder>) => { setMessage(''); setForm(f => f && { ...f, ...patch }); };
+  const same = Boolean(saved && form && saved.kind === form.kind && saved.name === form.name.trim() && saved.accountHolder === form.accountHolder.trim() && saved.rib === cleanRib(form.rib));
+  const ok = Boolean(form && form.name.trim().length >= 2 && form.accountHolder.trim().length >= 2 && validRib(form.rib));
+  async function save() {
+    if (!form || !ok) return; setBusy(true); setError('');
+    try { show(await paymentHolder({ kind: form.kind, name: form.name.trim(), accountHolder: form.accountHolder.trim(), rib: cleanRib(form.rib) })); setMessage('Intermédiaire enregistré. Il vaut pour les nouveaux accords.'); }
+    catch (e: any) { setError(e?.message || 'Intermédiaire non enregistré.'); } finally { setBusy(false); }
+  }
+  return <li data-testid="held-settings"><PaymentSwitch bare def={def} on={on} ask={ask} disabled={!on && !saved} />
+    {form && <form className="space-y-4 px-5 pb-4 text-sm" onSubmit={e => { e.preventDefault(); void save(); }}><fieldset><legend className="mb-2 font-semibold text-ink">Qui garde l’argent ?</legend><div className="grid gap-2 lg:grid-cols-3">{holders.map(([value, title, help]) => <label key={value} className={`flex cursor-pointer items-start gap-2.5 rounded-field border p-3 ${form.kind === value ? 'border-vif bg-deck-open' : 'border-deck-line'}`}>
+        <input type="radio" name="held-kind" className="mt-0.5 h-4 w-4 flex-none accent-vif" checked={form.kind === value} onChange={() => change(saved?.kind === value ? { ...saved, rib: showRib(saved.rib) } : { kind: value, name: value === 'dao' ? 'D.A.O.' : '', accountHolder: '', rib: '' })} /><span className="min-w-0"><strong className="text-ink">{title}</strong><span className="block text-xs text-black/60">{help}</span></span></label>)}</div></fieldset>
+      <div className="grid gap-3 lg:grid-cols-3">{([['Nom affiché', 'name', 'DHMAD'], ['Titulaire du compte', 'accountHolder', ''], ['RIB (20 chiffres)', 'rib', '']] as const).map(([text, key, hint]) => <label key={key} className="block text-xs font-semibold text-ink/75">{text}<Input className="mt-1" value={form[key]} placeholder={form.kind === 'provider' ? hint : ''} disabled={busy} maxLength={key === 'name' ? 80 : 120} onChange={e => change({ [key]: e.target.value })} /></label>)}</div>
+      {cleanRib(form.rib).length >= 20 && !validRib(form.rib) && <p className="text-xs text-red-700">RIB invalide : vérifiez les 20 chiffres sur le relevé.</p>}
+      {!saved && <p className="text-xs text-black/60">Enregistrez d’abord l’intermédiaire, puis activez ce mode.</p>}
+      {message && <p role="status" className="text-teal">{message}</p>}
+      {!same && <Button type="submit" disabled={busy || !ok}>Enregistrer</Button>}</form>}
+    {error && <p role="alert" className="px-5 pb-4 text-sm text-red-700">{error}</p>}</li>;
+}
+function PaymentSwitch({ def, on, ask, bare, disabled }: { def: Def; on: boolean; bare?: boolean; disabled?: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
+  const Row = bare ? 'div' : 'li';
+  return <Row className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>
+    <div className="flex shrink-0 items-center gap-2.5 text-sm"><span className={on ? 'font-semibold text-teal' : 'text-black/50'}>{on ? 'Actif' : 'Inactif'}</span>
+      <Switch checked={on} disabled={disabled} label={def.label} onChange={() => ask('set', { key: def.key, scope: 'global', value: !on, locked: false }, `${def.label} : ${on ? 'désactiver' : 'activer'}`)} /></div></Row>;
 }
 function PaymentLimit({ def, current, onSave }: { def: Def; current: number; onSave: (value: number) => void }) {
   const [value, setValue] = useState(String(current)); useEffect(() => setValue(String(current)), [current]);

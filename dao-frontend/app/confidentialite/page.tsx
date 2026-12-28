@@ -17,8 +17,10 @@ export default function Privacy() {
         <li><b>Chantier</b> : adresse, description, plans, photos, offres, messages, décisions, preuves de suivi. Nécessaires pour préparer et suivre les travaux.</li>
         <li><b>Rapport du simulateur</b> : nom, e-mail, téléphone et réponses, seulement si vous demandez le rapport et cochez votre accord. Sans cette demande, votre simulation reste dans votre navigateur.</li>
         <li><b>Journaux techniques</b> : adresse IP, date et page demandée, pour la sécurité et le dépannage.</li>
+        <li><b>Nombre de visites</b> : un total par jour et par page, pour savoir si le site est utilisé. Ce total ne contient ni nom, ni adresse IP, ni cookie et ne permet pas de vous reconnaître.</li>
+        <li><b>Dernière visite d’un compte</b> : date d’inscription et date de dernière activité, visibles par l’administrateur de D.A.O. seulement.</li>
       </ul>
-      <p>D.A.O. n’affiche pas de publicité, ne vend pas vos données et n’utilise aucun traceur publicitaire ou de mesure d’audience.</p>
+      <p>D.A.O. n’affiche pas de publicité, ne vend pas vos données et n’utilise aucun traceur publicitaire ni outil de mesure d’audience extérieur.</p>
     </LegalSection>
     <LegalSection title="Qui voit vos données">
       <ul>

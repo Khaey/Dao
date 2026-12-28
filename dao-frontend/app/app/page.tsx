@@ -41,6 +41,7 @@ function Dashboard() {
   const offerSignals = useClientOffers(clientIds, lots, !loading && !contractor);
   const agreements = useClientAgreements(clientIds, !loading && !contractor);
   const [failed, setFailed] = useState(false);
+  const [decisions, setDecisions] = useState<Record<string, number>>({});
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -132,6 +133,8 @@ function Dashboard() {
     else if (row.status === 'client_review') todos.push({ key: `${row.id}-cr`, title: 'Dossier envoyé à D.A.O.', detail: `${title} · en attente de prise en charge`, href: `/app/projects/${row.id}`, cta: 'Suivre le dossier', waiting: true, rank: 5 });
     else if (row.status === 'dao_review') todos.push({ key: `${row.id}-dr`, title: 'Revue D.A.O. en cours', detail: `${title} · vous serez prévenu de la décision`, href: `/app/projects/${row.id}`, cta: 'Suivre le dossier', waiting: true, rank: 5 });
     if (signal?.state === 'to_compare' && signal.publicationId) todos.push({ key: `${row.id}-offers`, title: `${signal.offers} offre${signal.offers > 1 ? 's' : ''} reçue${signal.offers > 1 ? 's' : ''} à comparer`, detail: `${title} · ${signal.lots - signal.awardedLots} lot${signal.lots - signal.awardedLots > 1 ? 's' : ''} sans Artisan choisi`, href: `/app/publications/${signal.publicationId}#offres`, cta: 'Comparer les offres', rank: 1 });
+    const waiting = decisions[row.id] ?? 0;
+    if (waiting > 0) todos.push({ key: `${row.id}-decisions`, title: waiting > 1 ? `${waiting} décisions à traiter` : '1 décision à traiter', detail: title, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Ouvrir les décisions', rank: 1 });
     for (const agreement of agreements.filter(item => item.projectId === row.id)) {
       if (agreement.state === 'none') todos.push({ key: agreement.awardId, title: 'Définir les conditions avec l’Artisan', detail: `${title} · calendrier et modalités, sans engagement juridique`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Définir les conditions', rank: 2 });
       else if (agreement.state === 'to_answer') todos.push({ key: agreement.awardId, title: 'Proposition de conditions à valider', detail: `${title} · l’Artisan attend votre réponse`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Voir la proposition', rank: 0 });
@@ -203,7 +206,7 @@ function Dashboard() {
   // (bandeau, 4 compteurs, avancement par chantier, à faire, retards). La liste « Mes chantiers » est dans le menu
   // (recherche, filtre par statut et « Nouveau chantier » y sont conservés) ; « Professionnels » et « Messages » aussi.
   if (!offersReady) return <div className="space-y-5" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-40 animate-pulse rounded-panel bg-black/[0.06]" /><div className="grid grid-cols-4 gap-2"><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /><div className="h-20 animate-pulse rounded-2xl bg-black/[0.05]" /></div></div>;
-  if (awardedRows.length > 0) return <section className="space-y-7"><DashboardOverview projects={awardedRows} aside={todoBlocks} /><ReviewInvitation /></section>;
+  if (awardedRows.length > 0) return <section className="space-y-7"><DashboardOverview projects={awardedRows} aside={todoBlocks} onDecisions={setDecisions} /><ReviewInvitation /></section>;
 
   return <section className="space-y-4">
     <ProjectHero slim photo="/simulateur/r1loc.webp" title={`Bonjour ${name}`} titleId="dashboard-title" as="h1" aside={newProject}><span data-testid="dashboard-stat-total">{rows.length} chantier{rows.length > 1 ? 's' : ''}</span>{offersReady && <> · {actions ? `${actions} action${actions > 1 ? 's' : ''} vous attend${actions > 1 ? 'ent' : ''}` : 'aucune action en attente'}</>}</ProjectHero>

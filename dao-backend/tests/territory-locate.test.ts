@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { locateDelegation, placeLabel, searchPlaces, type Outlines, type Place } from '../src/territory/locate.js';
+import { locateDelegation, missingDelegations, placeLabel, searchPlaces, type Outlines, type Place, type TerritoryNames } from '../src/territory/locate.js';
 
 const root = join(process.cwd(), '..');
 const outlines = JSON.parse(readFileSync(join(root, 'dao-frontend/public/geo/delegations-tn.json'), 'utf8')) as Outlines;
@@ -36,4 +36,17 @@ test('la recherche accepte accents absents, arabe et début de mot', () => {
   assert.deepEqual(searchPlaces(places, 'sousse').map(placeLabel), ['Sousse', 'Hammam Sousse, Sousse']);
   assert.deepEqual(searchPlaces(places, 'sahl').map(placeLabel), ['Sahloul, Hammam Sousse, Sousse']);
   assert.deepEqual(searchPlaces(places, 's'), []);
+});
+
+test('une délégation absente de la base donne quand même son lieu, avec le bon gouvernorat', () => {
+  const names = JSON.parse(readFileSync(join(root, 'dao-frontend/public/geo/delegations-tn-noms.json'), 'utf8')) as TerritoryNames;
+  assert.deepEqual(Object.keys(names).filter(code => code.length === 4).sort(), Object.keys(outlines).sort());
+  for (const [code, [name]] of Object.entries(names)) if (code.length === 4) assert.equal(name, nameOf(code)?.replaceAll("''", "'"));
+  const missing = missingDelegations(names, places.slice(0, 1), new Set(['3151']));
+  const akouda = missing.get(locateDelegation(outlines, 35.869, 10.565)!)!;
+  assert.equal(placeLabel(akouda), 'Akouda, Sousse');
+  assert.equal(akouda.delegationId, undefined);
+  assert.equal(missing.has('3151'), false);
+  assert.equal(missing.has('1151'), false);
+  assert.deepEqual(searchPlaces([...missing.values()], 'أكودة').map(placeLabel), ['Akouda, Sousse']);
 });

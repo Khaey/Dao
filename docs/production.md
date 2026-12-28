@@ -29,6 +29,13 @@ Mesure du 22/12/2026 (`perf-snapshot`, lecture seule) : processeur 2,4 %, charge
 - **Passer à un serveur dédié** avant l'ouverture publique, ou dès que l'un de ces seuils est atteint : mémoire disponible < 700 Mo,
   disque libre < 5 Go, processeur > 60 % pendant 15 minutes, plus de 100 utilisateurs actifs par jour. Même script, sans `--with-dev`, puis changement DNS.
 
+**Limites en cas d'affluence** (relevé du 26/12/2026, sans test de charge sur PROD) : la base DEV, sur la même offre gratuite, a saturé
+après trois minutes à 500 à 900 requêtes par minute (délais dépassés à 8 s), puis est revenue seule à la normale en deux minutes.
+La première limite rencontrée sera celle des e-mails : 100 par jour chez Resend (remise à zéro à minuit UTC, inscriptions, mots de passe,
+rapports et invitations confondus) et 30 par heure pour Supabase Auth (`rate_limit_email_sent`). Accueil, inscription, connexion et
+démonstration ne lisent pas la base ; le référentiel du simulateur est lu au plus une fois toutes les 10 secondes pour tous les visiteurs
+(`sharedCatalog`, `simulatorHandler.ts`), la demande de rapport relit toujours la base.
+
 ## 3. Coûts (à confirmer sur le devis au moment d'activer)
 
 | Poste | Bêta | Ouverture publique |
@@ -93,6 +100,7 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 - Le paquet est construit avec les variables PROD, puis contrôlé (aucune référence DEV, aucune clé secrète).
 - Sur le serveur, `promote.sh` : contrôle → plan des migrations → sauvegarde vérifiée si la base existe → migrations → mise en ligne → contrôle HTTP. **Échec : l'ancienne version est remise automatiquement.**
 - **Retour arrière applicatif** : opération `rollback`, moins d'une minute, sans toucher à la base.
+- **Pages déjà ouvertes** : chaque mise en ligne (DEV et PROD) garde trois jours les fichiers `_next/static` des versions précédentes. Sans eux, un onglet ouvert avant la mise en ligne affiche « Application error ».
 - **Retour arrière SQL** : les migrations doivent rester compatibles avec la version précédente. Une migration en erreur est annulée en entier. En cas de donnée abîmée : correctif par une nouvelle migration, ou restauration.
 
 ## 8. Sauvegarde, restauration, supervision
@@ -101,6 +109,7 @@ Après la bascule, `acces.sh certificat` vérifie que le nom vise ce serveur, pu
 - La base est chez Supabase et les sauvegardes sur le VPS : deux lieux distincts. Copier une sauvegarde par semaine hors du VPS.
 - Exclus : sessions et coffre des intégrations (secrets à ressaisir dans l'Admin).
 - **Restaurer** : créer un projet, appliquer les migrations au même niveau, pointer `target.json` et `dao-prod.env` dessus, `restore.sh <sauvegarde>`. `--replace-existing-data` **efface** la cible : accord d'Ahmed obligatoire. Les mots de passe sont conservés, les sessions non.
+- **Essai de restauration** : `sudo -u dao-prod bash /opt/dao-prod/current/ops/prod/essai-restauration.sh` recharge la dernière sauvegarde dans une base jetable du serveur, avec le vrai `restore.sh`, puis compare chaque table à la PROD, qui n'est que lue. N'affiche que des compteurs et efface tout. À refaire chaque mois et avant une opération risquée. Ne couvre pas la création d'un nouveau projet Supabase, jouée par la répétition.
 - « DAO supervision dao.tn » contrôle toutes les 30 minutes pages, base, HTTPS, redirection et âge de sauvegarde (< 36 h). Deux échecs ouvrent une issue assignée à Ahmed, fermée au retour à la normale.
 
 - Caddy se relance seul après un démarrage manqué (`caddy-dropin.conf`, installé par `bootstrap-prod.sh` et `acces.sh page`).

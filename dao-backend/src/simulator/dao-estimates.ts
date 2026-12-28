@@ -1,12 +1,12 @@
 /**
- * Estimations indicatives D.A.O. du simulateur (#836) : QUANTITÉS seulement, aucun prix ici.
+ * Estimations indicatives D.A.O. du simulateur (#836) : QUANTITÉS et durées seulement, aucun prix ici.
  *
  * Les prix viennent de la liste unique du référentiel (`workPrices` de la façade publique, modifiable dans
  * Admin › Référentiel › Ouvrages), la même que celle de l'estimation d'un chantier. Prix HT x quantités, petits travaux
  * +10 à 20 %, TVA de 19 %, fourchette. Hypothèses D.A.O. à ajuster par un professionnel : ni devis, ni relevé de marché.
  * Elles ne s'appliquent qu'aux estimations D.A.O. ; un prix sourcé et vérifié n'est jamais modifié.
  */
-import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
+import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type OtherKind, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
 
 /** Codes de la liste de prix. `MISC` = 100 dinars de petits travaux et fournitures divers. */
 const EARTH = 'btp_work_earthworks', FOUNDATION = 'btp_work_foundations', STRUCTURE = 'btp_work_structure', WALL = 'btp_work_masonry';
@@ -148,6 +148,104 @@ export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>) {
   return { label, basis, min, max };
 }
 
+/**
+ * Travaux cochés en plus par le visiteur (#836) : une quantité indicative par ouvrage, jamais un prix.
+ * `group` : ouvrages qui se partagent la même surface ; `replaces` : ouvrage déjà compté, seule la différence de prix s'ajoute.
+ */
+type Surfaces = { floor: number; facade: number; roof: number; pool: number; whole: boolean };
+type Added = { mix?: Mix; quantity: (s: Surfaces) => number; unit: 'm²' | 'm' | 'u'; group?: string; replaces?: string };
+/** Bassin de la liste de prix : 8 x 4 m. */
+export const POOL_AREA = 32;
+const SHELL_POOL = 'btp_work_piscine_en_coque';
+const each = (perFloor: number) => (s: Surfaces) => Math.max(1, Math.round(s.floor / perFloor));
+const part = (share: number) => (s: Surfaces) => s.floor * (s.whole ? share : 1);
+const facade = (s: Surfaces) => s.facade, roof = (s: Surfaces) => s.roof, floor = (s: Surfaces) => s.floor, windows = (s: Surfaces) => s.floor * .15;
+const ADDED: Record<string, Added> = {
+  btp_work_faux_plafond_en_plaques_de_platre: { quantity: floor, unit: 'm²' },
+  btp_work_cloison_en_plaques_de_platre: { quantity: s => s.floor * .3, unit: 'm²' },
+  btp_work_zellige_ou_marbre: { quantity: part(.3), unit: 'm²', group: 'floor', replaces: TILES },
+  btp_work_sol_stratifie_ou_parquet_flottant: { quantity: part(.4), unit: 'm²', group: 'floor', replaces: TILES },
+  btp_work_parquet_massif_ou_contrecolle: { quantity: part(.4), unit: 'm²', group: 'floor', replaces: TILES },
+  btp_work_peinture_satinee_lavable: { quantity: s => s.floor * 3.5, unit: 'm²', group: 'paint', replaces: PAINT },
+  btp_work_nettoyage_et_peinture_de_facade: { quantity: facade, unit: 'm²', group: 'facade', replaces: RENDER },
+  btp_work_isolation_des_combles: { quantity: roof, unit: 'm²' },
+  btp_work_etancheite_avec_isolation: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  btp_work_renovation_de_toiture: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  btp_work_fenetre_en_aluminium_isolante: { quantity: windows, unit: 'm²', group: 'windows', replaces: WINDOW },
+  btp_work_fenetre_en_bois: { quantity: windows, unit: 'm²', group: 'windows', replaces: WINDOW },
+  btp_work_point_d_eau: { quantity: each(40), unit: 'u' },
+  btp_work_tableau_electrique: { quantity: () => 1, unit: 'u' },
+  btp_work_climatiseur_split_12_000_btu: { quantity: each(30), unit: 'u' },
+  btp_work_placard_sur_mesure: { quantity: s => Math.max(2, s.floor / 20), unit: 'm' },
+  btp_work_pave_autobloquant: { quantity: () => 50, unit: 'm²' },
+  [SHELL_POOL]: { quantity: s => s.pool, unit: 'm²' },
+  // Ouvrages d'origine qu'une rénovation ne compte pas toujours.
+  [POOL]: { mix: { [POOL]: 1 / POOL_AREA }, quantity: s => s.pool, unit: 'm²' },
+  [TILES]: { quantity: floor, unit: 'm²', group: 'floor' },
+  [PAINT]: { quantity: s => s.floor * 3.5, unit: 'm²', group: 'paint' },
+  [RENDER]: { quantity: facade, unit: 'm²', group: 'facade' },
+  btp_work_external_insulation: { quantity: facade, unit: 'm²' },
+  [WATERPROOF]: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
+  [ROOF]: { quantity: roof, unit: 'm²', group: 'roof' },
+  [JOINERY]: { mix: { [WINDOW]: 1 }, quantity: windows, unit: 'm²', group: 'windows', replaces: WINDOW },
+  btp_work_opening_count: { quantity: each(15), unit: 'u' },
+  [PIPE]: { quantity: s => Math.max(10, s.floor * .5), unit: 'm', group: 'pipes' },
+  btp_work_verified_pipe_route: { quantity: s => Math.max(10, s.floor * .5), unit: 'm', group: 'pipes', replaces: PIPE },
+  [BATH]: { mix: { [FIXTURE]: 1 }, quantity: () => 3, unit: 'u', group: 'fixtures' },
+  [FIXTURE]: { quantity: () => 3, unit: 'u', group: 'fixtures', replaces: BATH },
+  [POWER]: { mix: { [POINT]: 1 }, quantity: s => Math.max(6, s.floor), unit: 'u', group: 'power' },
+  [POINT]: { quantity: s => Math.max(6, s.floor), unit: 'u', group: 'power', replaces: POWER },
+  [SCREED]: { quantity: floor, unit: 'm²' },
+  [DEMOLITION]: { mix: { [STRIP]: 1 }, quantity: floor, unit: 'm²', group: 'strip' },
+  [STRIP]: { quantity: floor, unit: 'm²', group: 'strip', replaces: DEMOLITION },
+};
+const ADDED_WISHES: Record<string, Exclude<Wish, 'pool'>> = { btp_work_garage: 'garage', btp_work_terrace: 'terrace', btp_work_garden: 'garden', [KITCHEN]: 'kitchen' };
+/** Vrai si changer ce prix change le simulateur. */
+export const usedBySimulator = (code: string) => SIMULATOR_PRICE_CODES.has(code) || code in ADDED;
+/** Une piscine en coque cochée remplace la piscine en béton. */
+export const replacesPool = (prices: Prices, codes: string[] | undefined) => !!codes?.includes(SHELL_POOL) && prices[SHELL_POOL] > 0;
+
+export type AddedScope = { rooms: Room[] | null; condition: Condition | null | undefined; dwelling: Dwelling | null | undefined; model: HouseModel | null | undefined; sizes: Partial<Record<string, number>>; removed: Set<string> };
+/**
+ * Chiffre les travaux ajoutés : `lines` en plus, `included` sans supplément (l'ouvrage remplacé, déjà compté, coûte autant ou plus),
+ * `unpriced` quand la liste n'a pas de prix.
+ */
+export function addedEstimates<W extends { code: string; label: string }>(prices: Prices, works: W[], scope: AddedScope) {
+  const { rooms, condition, sizes, removed } = scope;
+  const whole = !rooms || rooms.includes('whole');
+  const wholeHouse = whole && !!rooms && scope.dwelling === 'house';
+  const surface = !rooms ? sizes.surface : whole ? sizes.whole : rooms.reduce((sum, room) => sum + (room === 'facade' ? 0 : sizes[room] ?? REFERENCE[room] ?? 0), 0);
+  const known = surface || 100;
+  const surfaces: Surfaces = {
+    whole, floor: known, pool: sizes.pool || POOL_AREA,
+    facade: sizes.facade || (whole ? known * (scope.dwelling === 'apartment' ? .5 : 1.1) : 100),
+    roof: !whole ? 100 : rooms ? known * (wholeHouse ? .6 : 1) : known * (scope.model === 'single_storey' ? 1 : .5),
+  };
+  const counted = (code: string): boolean => !removed.has(code) && (code === WINDOW ? !rooms ? !removed.has(JOINERY) : whole && condition === 'full'
+    : includesWork(code, rooms, condition) || wholeHouse && !!condition && code in HOUSE_EXTRA[condition]);
+  const lines: Array<{ code: string; label: string; basis: string; min: number; max: number }> = [], included: W[] = [], unpriced: W[] = [];
+  const pending = works.filter(w => !counted(w.code) && !(w.code === POOL && works.some(o => o.code === SHELL_POOL && prices[SHELL_POOL] > 0)));
+  for (const work of pending) {
+    const wish = ADDED_WISHES[work.code];
+    if (wish) { const e = wishEstimate(prices, wish); lines.push({ code: work.code, label: e.label, basis: e.basis, min: e.min, max: e.max }); continue; }
+    const rule = ADDED[work.code];
+    const mix = rule?.mix ?? { [work.code]: 1 };
+    if (!rule || Object.keys(mix).some(code => !(prices[code] > 0))) { unpriced.push(work); continue; }
+    const swap = !!rule.replaces && counted(rule.replaces);
+    // Un ouvrage au forfait remplacé par son détail (points, équipements) est déjà payé.
+    const paid = !swap ? 0 : prices[rule.replaces!] > 0 ? cost(prices, { [rule.replaces!]: 1 }) : Infinity;
+    const unit = cost(prices, mix) - paid;
+    if (unit <= 0) { included.push(work); continue; }
+    const sharing = rule.group ? pending.filter(w => ADDED[w.code]?.group === rule.group).length : 1;
+    const raw = rule.quantity(surfaces) / sharing;
+    const quantity = raw > 50 && rule.unit === 'm²' ? Math.round(raw / 5) * 5 : Math.max(1, Math.round(raw));
+    const [min, max] = range(unit * quantity, unit * quantity < 5000 ? 10 : 50, .2);
+    lines.push({ code: work.code, label: work.label, min, max,
+      basis: `${rule.unit === 'u' ? `quantité : ${quantity}` : `environ ${quantity} ${rule.unit}`}${swap ? ', différence de prix' : ''}` });
+  }
+  return { lines, included, unpriced };
+}
+
 /** Repères par type de projet : quantités par m² (mètre linéaire pour une clôture, forfait pour une pièce). */
 const BUILDING_SHELL: Mix = { [STRUCTURE]: .21, [FOUNDATION]: .045, [EARTH]: .15, [WALL]: 1.1 };
 const COMMON: Mix = { [RENDER]: .7, [PAINT]: 3.2, [SCREED]: .9, [TILES]: 1.15, [WATERPROOF]: .25, [WINDOW]: .13, [DOOR]: .07, [POINT]: .8 };
@@ -160,7 +258,9 @@ const EXTENSION_FINISHES: Mix = { ...BUILDING_FINISHES.housing, [MISC]: .4 }; //
 const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
 const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
 const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [MISC]: 1.9 }; // fouille profonde, soutènement, réseaux
-const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .4], medium: [2, .57], tall: [2.5, .72] };
+/** Mur de clôture : chaînages et poteaux en plus d'un mur courant, calé sur des devis tunisiens de novembre 2026 (main-d'œuvre) et les matériaux. */
+const FENCE_WALL = 1.08;
+const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .57], medium: [2, .814], tall: [2.5, 1.03] };
 
 const TIER_CODES = ['standard', 'confort', 'premium'] as const;
 /** Fourchettes TTC en millimes, par « type.périmètre.variante » : seule origine des repères D.A.O. du simulateur. */
@@ -185,8 +285,8 @@ export function referenceRanges(prices: Prices): Record<string, [min: number, ma
   for (const [height, [metres, mesh]] of Object.entries(FENCES)) {
     const wall: Mix = { [WALL]: metres, [PLASTER]: 2.2 * metres, [MISC]: .25 * metres + .12 };
     out[`other.fence_mesh.${height}`] = range(value({ [MISC]: mesh }), 5, .15);
-    out[`other.fence_wall.${height}`] = range(value(wall), 5, .15);
-    out[`other.fence_stone.${height}`] = range(value({ ...wall, [MISC]: .85 * metres + .12 }), 5, .15);
+    out[`other.fence_wall.${height}`] = range(value(wall) * FENCE_WALL, 5, .15);
+    out[`other.fence_stone.${height}`] = range(value({ ...wall, [MISC]: .85 * metres + .12 }) * FENCE_WALL, 5, .15);
   }
   for (const dwelling of ['apartment', 'house'] as const) for (const condition of ['refresh', 'full'] as const)
     out[`renovation.${dwelling}.${condition}`] = range(kept(prices, wholePosts(dwelling, condition), 1, NONE) * WHOLE_FACTOR[condition], condition === 'refresh' ? 10 : 25, .15);
@@ -223,3 +323,37 @@ export function buildingFactor(use: BuildingUse | null | undefined, levels: numb
 }
 /** Arrondi d'un prix unitaire à 5 dinars. */
 export const unitPrice = (millimes: number, factor: number) => factor === 1 ? millimes : Math.round(millimes * factor / 5000) * 5000;
+
+/**
+ * Durées indicatives (#836), en jours de calendrier : une part fixe (préparation, séchages, finitions) et une part qui suit
+ * la taille, moins vite qu'elle parce que les équipes grossissent avec le chantier. Hypothèses D.A.O. à ajuster par un
+ * professionnel. Une durée du barème (Admin › Simulateur) vaut pour la taille de référence ci-dessous.
+ */
+type Pace = [reference: number, unit: 'm²' | 'm', fixed: number];
+const PACES: Record<'house' | 'building' | OtherKind | Room, Pace> = {
+  house: [150, 'm²', .4], building: [3000, 'm²', .4], extension: [60, 'm²', .4], pool: [POOL_AREA, 'm²', .4], hangar: [800, 'm²', .4], fence: [100, 'm', .2],
+  whole: [100, 'm²', .3], kitchen: [10, 'm²', .5], bathroom: [5, 'm²', .5], living: [25, 'm²', .3], bedrooms: [30, 'm²', .3], facade: [150, 'm²', .3],
+};
+export function paced(kind: keyof typeof PACES, min: number, max: number, size: number | null | undefined) {
+  const [reference, unit, fixed] = PACES[kind];
+  const factor = size ? fixed + (1 - fixed) * Math.sqrt(size / reference) : 1;
+  return { min: Math.max(1, Math.round(min * factor)), max: Math.max(1, Math.round(max * factor)), assumed: size ? '' : `${reference} ${unit}` };
+}
+/** Rénovation : jours pour la taille de référence de la pièce. */
+const RENOVATION_DAYS: Record<Room, Record<Condition, [min: number, max: number]>> = {
+  kitchen: { refresh: [7, 14], full: [21, 42] },
+  bathroom: { refresh: [5, 10], full: [14, 28] },
+  living: { refresh: [5, 12], full: [21, 35] },
+  bedrooms: { refresh: [6, 14], full: [21, 42] },
+  facade: { refresh: [10, 21], full: [28, 56] },
+  whole: { refresh: [21, 42], full: [90, 180] },
+};
+const HOUSE_DAYS = 1.25; // façade, toiture et reprises en plus d'un appartement
+/** Sans état précisé, la fourchette va du rafraîchissement à la rénovation complète. */
+export function renovationDays(room: Room, condition: Condition | null | undefined, dwelling: Dwelling | null | undefined, size: number | undefined) {
+  const days = RENOVATION_DAYS[room], factor = room === 'whole' && dwelling === 'house' ? HOUSE_DAYS : 1;
+  return paced(room, days[condition ?? 'refresh'][0] * factor, days[condition ?? 'full'][1] * factor, size);
+}
+/** Faux quand tous les travaux de la pièce ont été décochés. */
+export const roomKept = (room: Room, condition: Condition | null | undefined, removed: string[] | undefined) =>
+  !condition || Object.keys(ROOMS[room][condition]).some(code => code !== 'rest' && !removed?.includes(code));

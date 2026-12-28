@@ -17,8 +17,13 @@ import { PROJECT_FILE_ACCEPT, projectFileMime, signedDocumentUrl, uploadSignedPr
 import { WorkItemsError, workItemKey, workItemsApi } from '../work-items/workItemsApi';
 import { day, field, label, Primary, ReasonForm, type Run } from './parts';
 import PaymentPlan, { type Agree } from './PaymentPlan';
+import HeldPayments from './HeldPayments';
 import PaymentRequests from './PaymentRequests';
-import { historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
+import { balanceParts } from '../../../dao-backend/src/project-journey/balance';
+import { overpaid } from './balance';
+import { ClientCommission } from '../commission/ClientCommission';
+import { COMMISSION_API, type Commission } from '../../lib/commission';
+import { heldOpen, historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
 
 const API = '/api/projects/payments';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
@@ -44,6 +49,8 @@ export default function LotPayments({ projectId }: { projectId: string }) {
     catch (e: any) { if (e instanceof WorkItemsError && (e.status === 403 || e.status === 401)) setState('forbidden'); else { setState('error'); setError(e?.message ?? 'Versements indisponibles.'); } }
   }, [projectId]);
   useEffect(() => { void reload(); }, [reload]);
+  const [commission, setCommission] = useState<Commission | null>(null);
+  useEffect(() => { let live = true; workItemsApi<Commission>(`${COMMISSION_API}?project_id=${encodeURIComponent(projectId)}`).then(c => { if (live) setCommission(c?.mode ? c : null); }, () => undefined); return () => { live = false; }; }, [projectId]);
 
   const run: Run = async (body, done) => {
     setBusy(true); setError(''); setMessage('');
@@ -51,6 +58,13 @@ export default function LotPayments({ projectId }: { projectId: string }) {
     catch (e: any) { setError(e?.message ?? 'Opération refusée.'); if (e instanceof WorkItemsError && e.status === 409) await reload(); return false; }
     finally { setBusy(false); }
   };
+
+  async function actCommission(action: 'accept' | 'declare') {
+    setBusy(true); setError(''); setMessage('');
+    try { setCommission(await workItemsApi<Commission>(COMMISSION_API, { action, projectId, idempotencyKey: workItemKey(`commission-${action}`) })); setMessage(action === 'accept' ? 'Commission acceptée.' : 'Virement déclaré. D.A.O. vérifie son compte.'); }
+    catch (e: any) { setError(e?.message ?? 'Opération refusée.'); }
+    finally { setBusy(false); }
+  }
 
   /** Les conditions ont leur propre service : on relit ensuite les versements, même après un refus partiel. */
   const agree: Agree = async (work, done) => {
@@ -63,6 +77,7 @@ export default function LotPayments({ projectId }: { projectId: string }) {
   const lots = snapshot?.lots ?? [];
   const current = lots.find(lot => lot.awardItemId === selected) ?? lots.find(lotNeedsAnswer) ?? lots[0] ?? null;
   const totals = useMemo(() => paymentTotals(lots), [lots]);
+  const parts = balanceParts(lots.filter(lot => lot.active).map(lot => lot.summary.balanceMillimes));
   const columns = useMemo<DataColumn<PaymentLot>[]>(() => [
     { id: 'lot', header: 'Lot', sortValue: l => l.title ?? '', cell: l => { const [Icon, color] = lotIcon(l.title ?? ''); return <span className="flex items-center gap-2.5"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="min-w-0"><span className="block font-semibold">{l.title ?? 'Lot attribué'}</span><span className="block text-xs font-normal text-ink/60">{l.contractorName}{l.active ? '' : ' · attribution terminée'}</span></span></span>; } },
     { id: 'engaged', header: 'Engagé', stackLabel: 'Engagé', align: 'right', sortValue: l => Number(l.summary.revisedMillimes), cell: l => formatMillimes(l.summary.revisedMillimes) },
@@ -81,21 +96,22 @@ export default function LotPayments({ projectId }: { projectId: string }) {
         <SummaryTile icon={<Scale size={20} />} testId="payments-engaged" value={formatMillimes(totals.revisedMillimes)} label="Engagé" hint="Devis attribués et modifications acceptées" />
         <SummaryTile icon={<CheckCircle2 size={20} />} testId="payments-paid" value={totals.known || totals.confirmedMillimes !== '0' ? formatMillimes(totals.confirmedMillimes) : 'À préciser'} label={totals.known ? 'Payé et confirmé' : 'Payé et confirmé à ce jour'} mobileLabel="Payé" hint={totals.known ? 'Historique complet' : `Historique complet : ${totals.complete}/${totals.lots} lot${totals.lots > 1 ? 's' : ''}`} />
         <SummaryTile icon={<Clock3 size={20} />} testId="payments-pending" value={formatMillimes(totals.pendingMillimes)} label="Déclaré, à confirmer" mobileLabel="À confirmer" hint={totals.disputedCount ? `${formatMillimes(totals.disputedMillimes)} contesté` : null} />
-        <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={balance(totals.balanceMillimes)} label="Solde des contrats" mobileLabel="Solde" hint={totals.known ? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
+        <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={parts ? formatMillimes(parts.remainingMillimes) : 'À préciser'} label="Reste à payer" hint={parts ? overpaid(parts) ?? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
       </div>}
+      {commission && lots.some(l => l.viewerRole === 'client') && <ClientCommission commission={commission} busy={busy} onAct={action => void actCommission(action)} />}
       <Card className="space-y-4 p-3.5 sm:p-6">
-        <SectionHeading title="Versements par lot" description="Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent. Le solde du contrat n’est pas une somme exigible aujourd’hui." />
+        <SectionHeading title="Versements par lot" description={`${snapshot.lots.some(l => l.held) ? 'Suivi déclaratif, confirmé à la main.' : 'Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent.'} Le solde du contrat n’est pas une somme exigible aujourd’hui.`} />
         {message && <p role="status" data-testid="payment-message" className="rounded-field border border-deck-line border-l-4 border-l-deck-green bg-transparent px-3.5 py-2.5 text-sm text-ink">{message}</p>}
         {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
         <DataTable label="Versements par lot" rows={lots} columns={columns} rowKey={l => l.awardItemId} deck onRowActivate={l => setSelected(l.awardItemId)}
           rowActionLabel={l => `Voir les versements : ${l.title ?? 'lot attribué'}`} selectedKey={current?.awardItemId ?? null} empty="Aucun lot attribué : les versements se suivent après l’attribution." />
       </Card>
-      {current && <LotDetail key={current.awardItemId} lot={current} scroll={selected === current.awardItemId} projectId={projectId} options={snapshot.planOptions} busy={busy} run={run} agree={agree} onError={setError} />}
+      {current && <LotDetail key={current.awardItemId} lot={current} scroll={selected === current.awardItemId} projectId={projectId} options={snapshot.planOptions} commission={commission} busy={busy} run={run} agree={agree} onError={setError} />}
     </>}
   </div>;
 }
 
-function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError }: { lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
+function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError, commission }: { commission: Commission | null; lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
   const [form, setForm] = useState<null | { correct: LotPayment | null; request?: PaymentRequest }>(null);
   /** Demande en préparation : `0` sans échéance, sinon le numéro de l'échéance choisie. */
   const [asking, setAsking] = useState<number | null>(null);
@@ -115,13 +131,14 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError 
     { id: 'state', header: 'État', cell: p => <span className="flex flex-wrap gap-1.5"><StatusBadge vivid tone={paymentState[p.state].tone}>{paymentState[p.state].label}</StatusBadge>{p.pendingCancel && <StatusBadge vivid tone="waiting">Annulation demandée</StatusBadge>}</span> },
     { id: 'proof', header: 'Justificatif', hideBelow: 'sm', cell: p => p.documents.length ? `${p.documents.length} joint${p.documents.length > 1 ? 's' : ''}` : 'Aucun' },
   ];
+  const held = lot.held?.deposits.some(heldOpen);
   const line = (name: string, value: string, strong = false) => <div className="min-w-0"><dt className="text-xs text-ink/60">{name}</dt><dd className={cn('mt-0.5 tabular-nums text-ink', strong ? 'text-lg font-bold' : 'font-semibold')}>{value}</dd></div>;
   return <div ref={anchor} className="scroll-mt-20"><Card className="space-y-4 p-3.5 sm:p-6" data-testid="payment-lot" aria-label={`Versements du lot ${lot.title ?? 'attribué'}`}>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-r-field border-l-4 border-vif bg-deck-open px-3 py-3">
       <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-bold text-ink"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="min-w-0">{lot.title ?? 'Lot attribué'}<span className="block text-xs font-normal text-ink/65">{lot.contractorName}</span></span></h2>
-      {lot.canDeclare && !form && <Primary type="button" disabled={busy} onClick={() => setForm({ correct: null })}><Plus size={16} aria-hidden="true" />Déclarer un versement</Primary>}
+      {lot.canDeclare && !held && !form && <Primary type="button" disabled={busy} onClick={() => setForm({ correct: null })}><Plus size={16} aria-hidden="true" />Déclarer un versement</Primary>}
     </div>
-    <p className="text-sm text-ink/70">{roleHelp[lot.viewerRole]}</p>
+    {!held && <p className="text-sm text-ink/70">{roleHelp[lot.viewerRole]}</p>}
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-field border border-deck-line p-3.5 text-sm sm:grid-cols-3 lg:grid-cols-5" data-testid="payment-reconciliation">
       {line('Devis attribué', formatMillimes(s.agreedMillimes))}
       {line('Modifications acceptées', s.acceptedChanges ? signed(s.netChangesMillimes) : 'Aucune')}
@@ -136,7 +153,8 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError 
     </ul>}
 
     <PaymentPlan lot={lot} options={options} busy={busy} agree={agree} onAsk={setAsking} />
-    <PaymentRequests lot={lot} projectId={projectId} asking={asking} onAsking={setAsking} busy={busy} run={run} onPay={request => { setForm({ correct: null, request }); }} />
+    <HeldPayments lot={lot} projectId={projectId} busy={busy} run={run} />
+    <PaymentRequests commission={commission} lot={lot} projectId={projectId} asking={asking} onAsking={setAsking} busy={busy} run={run} onPay={request => { setForm({ correct: null, request }); }} />
 
     {history.state !== 'complete' && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm text-ink" data-testid="payment-history-state">
       {history.state === 'unknown'
@@ -175,11 +193,13 @@ async function uploadEvidence(projectId: string, file: File) {
 }
 
 function PaymentForm({ lot, projectId, correct, request, busy, onSubmit, onCancel, onError }: { lot: PaymentLot; projectId: string; correct: LotPayment | null; request: PaymentRequest | null; busy: boolean; onSubmit: (body: Record<string, unknown>) => Promise<void>; onCancel: () => void; onError: (text: string) => void }) {
-  const [kind, setKind] = useState(correct?.kind ?? request?.kind ?? 'advance');
+  // Une seule échéance convenue : le versement la concerne, et c'est un règlement sauf si elle est une avance.
+  const only = !correct && !request && lot.installments?.length === 1 ? lot.installments[0] : null;
+  const [kind, setKind] = useState<LotPayment['kind']>(correct?.kind ?? request?.kind ?? (only && only.kind !== 'advance' ? 'settlement' : 'advance'));
   const [amount, setAmount] = useState(correct || request ? String(Number(correct?.amountMillimes ?? request!.remainingMillimes) / 1000).replace('.', ',') : '');
   const [paidOn, setPaidOn] = useState(correct?.paidOn ?? '');
   const [method, setMethod] = useState<LotPayment['method']>(correct?.method ?? (request?.paymentLink ? 'card' : 'transfer'));
-  const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : '');
+  const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : only ? String(only.no) : '');
   const [note, setNote] = useState(correct?.note ?? (request ? `${request.paymentLink ? 'Paiement' : 'Virement'} ${request.reference}` : ''));
   const [reason, setReason] = useState('');
   const form = useRef<HTMLFormElement>(null);

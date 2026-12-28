@@ -55,6 +55,7 @@ export function workContractPdf(input: WorkContractDocument): { bytes: Uint8Arra
   installments.forEach((row, index) => pdf.keyValue(`${index + 1}. ${pdfWritable(row.label) || 'Échéance'}${row.due_date ? ` — ${pdfDate(row.due_date)}` : ''}`,
     row.amount_millimes ? pdfAmount(row.amount_millimes) : 'Montant non précisé'));
   if (terms?.settlement_mode === 'checked') pdf.keyValue('Moyen de paiement', 'Virement après vérification technique de l’étape');
+  if (terms?.settlement_mode === 'held') pdf.keyValue('Moyen de paiement', 'Argent confié à un intermédiaire, puis versé à l’Artisan après vérification de l’étape');
   if (terms?.settlement_mode === 'card') pdf.keyValue('Moyen de paiement', 'Carte bancaire, par le lien de l’Artisan');
   pdf.spacer(8);
   pdf.paragraph('MODALITÉS CONVENUES', pdfWritable(terms?.execution_terms));

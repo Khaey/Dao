@@ -8,6 +8,11 @@ export const ARABIC = 'ar-TN';
  */
 export const languageBoot = `try{if(localStorage.getItem('${LANGUAGE_KEY}')==='ar'){var h=document.documentElement;h.lang='${ARABIC}';h.dir='rtl';h.setAttribute('data-langue','attente');setTimeout(function(){h.removeAttribute('data-langue')},4000)}}catch(e){}`;
 
+/** React reconstruit parfois toute la page au démarrage et remet `<html lang="fr">` : la langue choisie est alors reposée. */
+export function restoreLanguage() {
+  try { if (localStorage.getItem(LANGUAGE_KEY) !== 'ar') return; } catch { return; }
+  document.documentElement.lang = ARABIC; document.documentElement.dir = 'rtl';
+}
 export function currentLanguage(): Language {
   return typeof document !== 'undefined' && document.documentElement.lang === ARABIC ? 'ar' : 'fr';
 }

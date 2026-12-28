@@ -1,6 +1,9 @@
 /** Recherche de lieu et reconnaissance d'une position (#915). Tout se calcule sur l'appareil : aucune position n'est envoyée. */
 export type Place = { governorateId: string; governorate: string; delegationId?: string; delegation?: string; localityId?: string; locality?: string; aliases?: string[] };
 
+/** Noms INS en français et en arabe, par code de gouvernorat (2 chiffres) ou de délégation (4 chiffres). */
+export type TerritoryNames = Record<string, [string, string]>;
+
 /** Contours simplifiés par code INS de délégation : écarts successifs [x, y] en millièmes de degré. */
 export type Outlines = Record<string, number[][]>;
 
@@ -14,12 +17,24 @@ export const placeLabel = (place: Place) => [...new Set([place.locality, place.d
 export function searchPlaces(places: readonly Place[], query: string, limit = 6): Place[] {
   const wanted = plain(query);
   if (wanted.length < 2) return [];
-  const level = (place: Place) => place.localityId ? 2 : place.delegationId ? 1 : 0;
+  const level = (place: Place) => place.locality ? 2 : place.delegation ? 1 : 0;
   const rank = (place: Place) => Math.min(...[placeName(place), ...(place.aliases ?? [])].map(plain).map(name =>
     name === wanted ? 0 : name.startsWith(wanted) ? 1 : ` ${name}`.includes(` ${wanted}`) ? 2 : 9));
   return places.map(place => ({ place, rank: rank(place) })).filter(entry => entry.rank < 9)
     .sort((a, b) => a.rank - b.rank || level(a.place) - level(b.place) || placeName(a.place).localeCompare(placeName(b.place), 'fr'))
     .slice(0, limit).map(entry => entry.place);
+}
+
+/**
+ * Délégations absentes de la base, rattachées à leur gouvernorat s'il y est : la position donne toujours un lieu.
+ * Sans `delegationId`, seul le gouvernorat est une donnée du référentiel ; le nom de la délégation reste une précision.
+ */
+export function missingDelegations(names: TerritoryNames, governorates: readonly Place[], known: ReadonlySet<string>): Map<string, Place> {
+  const byName = new Map(governorates.map(place => [plain(place.governorate), place]));
+  return new Map(Object.entries(names).flatMap(([code, [name, arabic]]): Array<[string, Place]> => {
+    const parent = code.length === 4 && !known.has(code) ? byName.get(plain(names[code.slice(0, 2)]?.[0] ?? '')) : undefined;
+    return parent ? [[code, { ...parent, delegation: name, aliases: [arabic] }]] : [];
+  }));
 }
 
 /** Code INS de la délégation qui contient la position. Près d'un bord ou de la côte : la plus proche, à 5 km au plus. */

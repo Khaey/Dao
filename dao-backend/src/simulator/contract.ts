@@ -6,6 +6,7 @@
  * Il n'invente aucun prix ni aucune durée : sans valeur vérifiée, la ligne est
  * « non chiffrée » et la couverture devient partielle ou indisponible.
  * Exception décidée par le propriétaire (#836) : les estimations indicatives D.A.O., calculées avec la liste de prix du référentiel (dao-estimates.ts) et signalées à l'écran.
+ * Il en va de même des durées : adaptées à la taille du chantier par D.A.O., et signalées comme telles.
  */
 export const SIMULATOR_ENGINE = { mode: 'rules' as const, version: 'simulator-rules-1' };
 export const SIMULATOR_CONSENT_VERSION = 'simulateur-2026-12-09';

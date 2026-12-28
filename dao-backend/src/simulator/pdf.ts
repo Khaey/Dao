@@ -1,4 +1,6 @@
 import type { Answers, Report } from './contract.js';
+import { exclusions } from './engine.js';
+import { OWN_GUIDE } from './contract.js';
 import { PDF_THEME, pdfTextWidth as textWidth, type PdfRgb as Rgb } from '../services/pdfTheme.js';
 
 // Rapport PDF du simulateur (#601) : PDF 1.4 autonome, polices standard Helvetica
@@ -149,8 +151,10 @@ export function renderSimulationPdf(input: { reference: string; firstName: strin
   if (report.cost.status === 'unavailable') doc.callout('Coût', 'Aucun prix vérifié ne couvre encore ce projet : D.A.O. ne publie pas d’estimation non sourcée. Les professionnels vous répondront par devis.');
   else {
     doc.callout(`Fourchette ${report.cost.tierApplies ? `— gamme ${TIER_LABEL[report.cost.tier]}` : ''}${report.cost.status === 'partial' ? ' (partielle)' : ''}`,
-      `${costRange(report.cost)}. Estimation indicative, non contractuelle.`);
-    for (const l of report.cost.lines) doc.row(l.label, report.cost.perUnit ? costRange(report.cost) : range(l.min, l.max), `${l.basis} · source : ${l.sources.join(', ')}`);
+      `${[costRange(report.cost), exclusions(report.cost).toLowerCase()].filter(Boolean).join(', ')}. Estimation indicative, non contractuelle.`);
+    // Une source se lit par son éditeur ; son titre et sa date figurent plus bas, jamais son code interne.
+    const publisher = (code: string) => report.sources.find(s => s.code === code)?.publisher ?? 'D.A.O.';
+    for (const l of report.cost.lines) doc.row(l.label, report.cost.perUnit ? costRange(report.cost) : range(l.min, l.max), `${l.basis} · source : ${[...new Set(l.sources.map(publisher))].join(', ')}`);
     doc.row(report.cost.perUnit ? 'Prix unitaire' : 'Total indicatif', costRange(report.cost), undefined, true);
   }
   if (report.cost.unpriced.length) doc.p(`Postes à préciser sur devis : ${report.cost.unpriced.map(u => u.label).join(', ')}.`, 8.5, MUTED);
@@ -183,7 +187,7 @@ export function renderSimulationPdf(input: { reference: string; firstName: strin
 
   doc.h2('Sources des prix');
   if (!report.sources.length) doc.p('Aucune source de prix utilisée.', 9, MUTED);
-  for (const s of report.sources) doc.bullet(`${s.title}`, `${s.publisher}${s.publishedOn ? `, publié le ${s.publishedOn}` : ''} · consulté le ${s.accessedOn}${s.uri ? ` · ${s.uri}` : ''}`);
+  for (const s of report.sources) doc.bullet(s.title, s.code === OWN_GUIDE ? 'Montants calculés par D.A.O. à partir de sa liste de prix, toutes taxes comprises. Ni devis, ni relevé de marché.' : `${s.publisher}${s.publishedOn ? `, publié le ${s.publishedOn}` : ''} · consulté le ${s.accessedOn}${s.uri ? ` · ${s.uri}` : ''}`);
 
   doc.h2('Et maintenant ?');
   doc.p(`Créez votre compte gratuit sur ${input.publicUrl} : votre simulation devient un brouillon de chantier découpé en lots, que vous complétez avant de recevoir des offres comparables de professionnels vérifiés.`, 9.5);

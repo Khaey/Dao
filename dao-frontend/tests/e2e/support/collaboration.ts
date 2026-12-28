@@ -51,6 +51,7 @@ export async function createCollaborative(page: Page, info: TestInfo, contractor
   const recipientName = email ? `Destinataire E2E ${randomUUID()}` : '';
   await page.goto('/app/projects/new');
   if (!contractor) await page.getByRole('button', { name: 'J’ai déjà mes artisans / entreprises' }).click();
+  if (!contractor) return createWithTeam(page, info, title, recipientName, email, stayOnInvitation);
   await page.getByLabel('Titre du chantier').fill(title);
   await page.getByLabel('Description courte').fill('Travaux existants à suivre ensemble.');
   const territory = page.getByLabel('Localisation', { exact: true });
@@ -61,37 +62,45 @@ export async function createCollaborative(page: Page, info: TestInfo, contractor
   await page.getByLabel('Situation du paiement — optionnel').selectOption('partial');
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
 
-  if (contractor) {
-    if (email) {
-      await page.getByLabel('Nom du destinataire').fill(recipientName);
-      await page.getByLabel('Email du destinataire — optionnel').fill(email);
-    } else {
-      await page.getByLabel('Nom du destinataire').fill('Client E2E sans email');
-    }
-    await page.getByRole('button', { name: 'Continuer', exact: true }).click();
-    await page.getByRole('button', { name: 'Créer et préparer l’invitation', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Invitation au chantier prête' })).toBeVisible();
-    const link = await page.getByLabel('Lien d’invitation').inputValue();
-    const href = await page.getByRole('link', { name: 'Ouvrir le chantier' }).getAttribute('href');
-    const projectId = href?.match(/\/app\/projects\/([0-9a-f-]{36})/)?.[1];
-    if (!projectId) throw new Error('Created collaboration project id is missing');
-    recordE2EValue(info, 'projects', projectId);
-    if (!stayOnInvitation) {
-      await page.getByRole('link', { name: 'Ouvrir le chantier' }).click();
-      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    }
-    return { projectId, title, link, recipientName };
+  if (email) {
+    await page.getByLabel('Nom du destinataire').fill(recipientName);
+    await page.getByLabel('Email du destinataire — optionnel').fill(email);
+  } else {
+    await page.getByLabel('Nom du destinataire').fill('Client E2E sans email');
   }
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await page.getByRole('button', { name: 'Créer et préparer l’invitation', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Invitation au chantier prête' })).toBeVisible();
+  const link = await page.getByLabel('Lien d’invitation').inputValue();
+  const href = await page.getByRole('link', { name: 'Ouvrir le chantier' }).getAttribute('href');
+  const projectId = href?.match(/\/app\/projects\/([0-9a-f-]{36})/)?.[1];
+  if (!projectId) throw new Error('Created collaboration project id is missing');
+  recordE2EValue(info, 'projects', projectId);
+  if (!stayOnInvitation) {
+    await page.getByRole('link', { name: 'Ouvrir le chantier' }).click();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  }
+  return { projectId, title, link, recipientName };
+}
 
+/** Client avec son équipe : un seul écran (#915). */
+async function createWithTeam(page: Page, info: TestInfo, title: string, recipientName: string, email: string, stayOnInvitation: boolean) {
+  await page.getByLabel('Quels travaux ?').fill(title);
+  await page.getByRole('button', { name: 'Choisir dans une liste' }).click();
+  await page.getByLabel('Gouvernorat').selectOption({ index: 1 });
   await page.getByLabel('Nom de l’artisan 1').fill(recipientName);
   await page.getByLabel('Email de l’artisan 1').fill(email);
   const trade = page.getByLabel('Métier de l’artisan 1');
   await expect(trade.getByRole('option')).not.toHaveCount(1);
   await trade.selectOption({ index: 1 });
-  await page.getByLabel('Titre du lot de l’artisan 1').fill('Lot principal E2E');
+  await page.getByText('Lot et budget').click();
+  await page.getByLabel('Nom du lot de l’artisan 1').fill('Lot principal E2E');
   await page.getByLabel('Budget du lot de l’artisan 1').fill('1500');
-  await page.getByRole('button', { name: 'Continuer', exact: true }).click();
-  await page.getByRole('button', { name: 'Créer le chantier et préparer les invitations', exact: true }).click();
+  await page.getByText('Ajouter des précisions').click();
+  await page.getByLabel('Description courte').fill('Travaux existants à suivre ensemble.');
+  await page.getByRole('radio', { name: 'Travaux en cours', exact: true }).check();
+  await page.getByLabel('Situation du paiement — optionnel').selectOption('partial');
+  await page.getByRole('button', { name: 'Créer mon chantier', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Chantier et invitations prêts' })).toBeVisible();
 
   const link = await page.getByLabel(`Lien d’invitation de ${recipientName}`).inputValue();

@@ -149,12 +149,36 @@ restent des hypothèses D.A.O. sans comparaison entre pays. Restent sans prix : 
 raccordement à l'existant (périmètre indéfini), et trois ouvrages souvent saisis comme « 1 » pour tout un logement (tableau et
 circuits, équipements sanitaires, menuiseries extérieures), dont les équivalents dénombrés ont un prix.
 
+- **Baisse générale de 30 %** (27/12/2026, choix d'Ahmed : « les prix sont très chers ») : migration `20270101030000`, une révision
+  de plus par prix, l'ancienne reste dans l'historique. Tarifs vérifiés, devis, offres et estimations enregistrées ne changent pas.
+  Seul repère tunisien trouvé pour une maison : 700 à 1 000 TND/m² sur un forum sans date (expat.com). À confirmer par l'architecte.
+- **Prix relevés d'après des devis tunisiens** (28/12/2026, accord d'Ahmed) : trois devis et des listes de main-d'œuvre et de matériaux de
+  novembre et décembre 2026, documents privés gardés hors du dépôt. Migration `20270101040000`, HT, main-d'œuvre et matériaux : maçonnerie 45,
+  enduit intérieur 19, enduit de façade 26, carrelage 60, chape 18, démolition 18, terrasse 110 TND/m². Structure, fondations et étanchéité
+  recoupent déjà ces documents. Sable, carrelage et colle restent des hypothèses ; fenêtres, portes, plomberie et électricité n'y figurent pas.
+- **Clôtures** (28/12/2026) : la moitié de prix demandée le 27/12 plaçait le mur complet au niveau de la seule main-d'œuvre. Main-d'œuvre
+  relevée : 130 à 160 TND/m (un des devis précise 2,20 m), 150 à 180 pour 2,50 m, HT. Mur enduit de 2 m : 235 à 320 TND/m, décoré :
+  330 à 445 TND/m, TTC, hors portail et fondations neuves (`FENCE_WALL`) ; le parement décoratif reste une hypothèse. Le grillage de 2 m
+  (60 à 80 TND/m) recoupe les 60 à 90 TND/m posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026).
+- **Durées** (27/12/2026, à la demande d'Ahmed) : hypothèses D.A.O. sans source de marché, à ajuster par l'architecte. Une part fixe plus
+  une part qui suit la racine carrée de la taille (`paced`, `dao-estimates.ts`). La durée du barème (Admin › Simulateur) vaut pour la
+  taille de référence : maison 150 m², bâtiment 3 000 m², extension 60 m², piscine 32 m², hangar 800 m², clôture 100 m. Les durées de
+  rénovation, absentes du barème, sont dans `RENOVATION_DAYS` ; une durée de rénovation saisie dans le barème les remplace, sans adaptation.
+- **Classement** : un hangar devient un chantier « Bâtiment » dès 100 m², une extension « Logement » dès 60 m² construits.
+- **Transmission au dossier** (audit du 27/12/2026) : le texte remis à l'assistant garde matériau, hauteur, gamme, pièces et
+  niveau de travaux ; les réponses d'origine sont jointes au brouillon (`simulationOrigin.answers`). Deux prix différents ne
+  donnent jamais le même texte (test). Un poste non chiffré est écrit à côté du montant (« Hors isolation extérieure »).
+- **Travaux cochés en plus** (simulateur) : chacun est chiffré avec la liste, pour une quantité indicative écrite à côté du
+  montant (`addedEstimates`, `dao-estimates.ts`). Un ouvrage qui en remplace un déjà compté (parquet au lieu du carrelage)
+  n'ajoute que la différence ; s'il coûte autant ou moins, il est annoncé « sans supplément ». Sans prix dans la liste ou sans
+  surface déclarée, il reste « à préciser sur devis ».
 - **Liste unique** : Admin › Référentiel › Ouvrages (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
   mesure `work_price` ; écriture par `btp_dao_price_admin_v1` seul (Admin, révision attendue, auteur, motif facultatif, anciens
   prix conservés), effet immédiat, sans nouvelle version du catalogue. Aucun montant dans le code.
 - **Excel** : même écran, « Exporter en Excel » puis « Importer un fichier Excel » (500 lignes au plus, aperçu avant d'enregistrer, tout ou
   rien, `btp_admin_import_works`). Les prix changent aussitôt ; les ouvrages ajoutés ou renommés vont dans le brouillon du référentiel,
   créé au besoin, et attendent sa publication. Une ligne absente du fichier ne supprime rien ; l'unité et le sous-lot d'un ouvrage ne changent pas.
+  Recette DEV manuelle : `tests/dev-recette/referentiel-excel-836.spec.ts` (un seul prix changé par Excel, vérifié, puis remis à l'origine).
 - **Lecteurs** : `btp_estimate_compute` (fourchette) et `btp_sim_catalog_v1` (`workPrices`, prix moyen), par
   `dao_private.btp_dao_price_list_v1()`. L'estimation ne la lit que si la demande contient `includeDaoEstimates: true` (coché par
   défaut à l'écran, absent par défaut dans l'API), en mode `reference`, sans tarif vérifié ni hypothèse privée applicable.

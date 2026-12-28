@@ -148,6 +148,17 @@ refused 'outcome=restored' prod env DAO_SMOKE_ATTEMPTS=10 bash "$SCRIPTS/deploy-
 [ "$(served)" = "$before" ]; bash "$HERE/smoke.sh" "$BASE" >/dev/null
 pass "$step"
 
+step='page ouverte avant une mise en ligne : ses fichiers restent servis'
+old_file="$before/dao-frontend/.next/static/chunks/repetition-ancien.js"
+prod sh -c 'echo "// ancienne version" > "$1"; mkdir -p "$2"; echo "// trop ancien" > "$2/perime.js"; touch -d "5 days ago" "$2/perime.js"' sh "$old_file" "$before/dao-frontend/.next/static/chunks/repetition"
+prod bash "$SCRIPTS/deploy-prod.sh" "$IN/good.tar.gz" "$GOOD" "$SHA" 21 | tail -1
+[ "$(served)" != "$before" ]
+curl -fsS "$BASE/_next/static/chunks/repetition-ancien.js" | grep -q 'ancienne version'
+[ ! -e "$(served)/dao-frontend/.next/static/chunks/repetition/perime.js" ]
+prod bash "$SCRIPTS/deploy-prod.sh" --rollback | tail -1
+[ "$(served)" = "$before" ]
+pass "$step"
+
 step='retour arrière manuel'
 prod bash "$SCRIPTS/deploy-prod.sh" "$IN/good.tar.gz" "$GOOD" "$SHA" 3 | tail -1
 [ "$(served)" != "$before" ]
@@ -179,6 +190,15 @@ else BACKUP="$(prod bash "$SCRIPTS/backup.sh" "$STATE/backups" | sed -n 's/^BACK
 if prod grep -aq 'client@dao.test' "$BACKUP/database.dump.gpg"; then false; fi
 grep -q backupAt "$STATE/public/status.json"
 pass "$step"
+
+step='essai de restauration de la sauvegarde sur une copie locale'
+if [ "$MODE" = system ]; then
+  sudo -u dao-prod -H bash "$SCRIPTS/essai-restauration.sh" | tee "$WORK/essai.txt"
+  grep -Eq '^ESSAI_RESTAURATION_PASS .* files=1 .*' "$WORK/essai.txt"
+  # Rien ne reste : ni copie, ni moteur.
+  [ -z "$(sudo find /tmp -maxdepth 1 -name 'dao-essai.*')" ]
+  pass "$step"
+fi
 
 step='migration suivante exigeant une sauvegarde récente'
 cp -r "$DEPOT/dao-backend" "$DEPOT/next"
@@ -269,6 +289,7 @@ if [ "$MODE" = system ]; then
   reads() { sudo sh -c 'export GNUPGHOME=$(mktemp -d); gpg --batch --quiet --pinentry-mode loopback --decrypt --passphrase-file "$1" "$2/database.dump.gpg" >/dev/null 2>&1' sh "$1" "$2"; }
   reads $ETC/backup.passphrase "$latest"; reads "$(sudo find $ETC -name 'backup.passphrase.2*' | sort | tail -1)" "$former"
   if reads $ETC/backup.passphrase "$former"; then false; fi
+  refused 'ESSAI_KO étape : restauration' sudo -u dao-prod -H bash "$SCRIPTS/essai-restauration.sh" "$former"
   if sudo grep -q ancienne /home/dao-prod/.ssh/authorized_keys; then false; fi
   pass "$step"
 fi

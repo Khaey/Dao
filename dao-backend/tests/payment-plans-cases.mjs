@@ -44,6 +44,60 @@ export async function paymentPlansCases(db, test, { U, as }) {
     } finally { await db.exec('rollback'); await db.exec('reset role'); }
   });
 
+  // #979 — même attribution pour le contrat, le règlement, la réception et la clôture.
+  await isolated('a settled award keeps its balance through acceptance and closure', async () => {
+    const projectId = award.project_id;
+    // Le reset de rôle ne doit pas masquer une erreur SQL dans la transaction.
+    const acting = (who, fn) => as(who, async () => {
+      await db.exec('savepoint journey');
+      try { return await fn(); }
+      catch (error) { await db.exec('rollback to journey'); throw error; }
+      finally { await db.exec('release journey'); }
+    });
+    const reception = (who, action, input) => acting(who, () => rpc('lot_reception_command_v1', action, input));
+    const budget = () => as('clientA', () => one('select public.project_budget_v1($1)', [projectId]));
+    const amount = (await read('clientA')).summary.revisedMillimes;
+    eq(BigInt(amount) > 0n, true);
+    await agree({ payment_mode: 'lot_end' });
+    eq((await read('proA')).plan.paymentMode, 'lot_end');
+    const { paymentId } = await acting('clientA', () => pay('declare', {
+      awardItemId: award.id, kind: 'settlement', amountMillimes: amount, method: 'transfer',
+      paidOn: '2026-02-01', historyComplete: true,
+    }));
+    const pending = (await read('proA')).summary;
+    eq(pending.pendingMillimes, amount);
+    eq(['stated','complete'].includes(pending.history.state), true);
+    await as('clientA', () => rejects(() => pay('confirm', { paymentId }), '42501'));
+    await acting('proA', () => pay('confirm', { paymentId, ...(pending.history.state === 'stated' ? { historyComplete: true } : {}) }));
+    const verify = async () => {
+      const row = (await budget()).lots.find(l => l.awarded?.awardItemId === award.id);
+      for (const summary of [row.payments, (await read('proA')).summary, (await read('clientA')).summary]) {
+        eq(summary.paidMillimes, amount); eq(summary.balanceMillimes, '0'); eq(summary.confirmedCount, 1);
+      }
+    };
+    await verify();
+    await reception('clientA', 'set_rule', { projectId, rule: 'agreement' });
+    const active = (await db.query(`select ai.id, cp.user_id from public.award_items ai
+      join public.contractor_profiles cp on cp.id=ai.contractor_id
+      where ai.project_id=$1 and dao_private.lot_award_active(ai.id)`, [projectId])).rows;
+    eq(active.some(l => l.id === award.id), true);
+    for (const lot of active) {
+      const holder = Object.keys(U).find(name => U[name] === lot.user_id);
+      if (!holder) throw Error('Missing fixture for awarded contractor');
+      const draft = await reception(holder, 'prepare', { awardItemId: lot.id, receivedOn: '2026-02-02' });
+      const receptionId = draft.lots.find(l => l.awardItemId === lot.id).reception.id;
+      await as(holder, () => rejects(() => rpc('lot_reception_command_v1', 'confirm', { receptionId }), '42501'));
+      const accepted = await reception('clientA', 'confirm', { receptionId });
+      eq(accepted.lots.find(l => l.awardItemId === lot.id).reception.state, 'confirmed');
+    }
+    const close = { projectId, reason: 'Solde du lot vérifié, autres points suivis séparément.' };
+    await as('proA', () => rejects(() => rpc('lot_reception_command_v1', 'close', close), '42501'));
+    eq((await reception('clientA', 'close', close)).closure.closed, true);
+    const seen = await as('proA', () => one('select public.lot_receptions_v1($1)', [projectId]));
+    eq(seen.closure.closed, true); eq(seen.closure.canReopen, false);
+    await verify();
+  });
+
   await isolated('two clicks agree on when and how to pay, a lot without a plan stays simple', async () => {
     const start = await read('clientA');
     eq(`${start.plan.paymentMode}/${start.plan.settlementMode}/${start.plan.canPropose}/${start.plan.proposal}`, 'none/direct/true/null'); eq(start.installments.length, 0);

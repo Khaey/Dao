@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import ProjectHero from '../../../components/project-tabs/ProjectHero';
-import { CopyLine, day, field, label, Primary } from '../../../components/payments/parts';
+import { CopyLine } from '../../../components/payments/CopyLine';
+import { day, field, label, Primary } from '../../../components/payments/parts';
 import { showRib } from '../../../components/payments/model';
 import { Card, DataTable, StatusBadge, ToolButton, useConfirm, type DataColumn } from '../../../components/ui';
 import { workItemsApi } from '../../../components/work-items/workItemsApi';

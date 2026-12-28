@@ -6,6 +6,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'engineering_inspection_scheduled' | 'engineering_report_available' | 'decision_expected'
   | 'payment_to_answer' | 'payment_answered' | 'payment_request_received' | 'payment_request_refused'
   | 'payment_check_verified' | 'payment_check_to_fix' | 'payment_due_soon'
+  | 'payment_held_received' | 'payment_held_missing' | 'payment_held_verified' | 'payment_held_to_fix' | 'payment_held_released' | 'payment_held_return_requested' | 'payment_held_return_answered' | 'payment_held_returned'
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
   | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
@@ -34,6 +35,8 @@ const titles: Record<NotificationKind, string> = {
   payment_to_answer: 'Versement : votre réponse est attendue', payment_answered: 'Versement : réponse reçue',
   payment_request_received: 'Demande de paiement reçue', payment_request_refused: 'Demande de paiement refusée',
   payment_check_verified: 'Étape vérifiée par D.A.O.', payment_check_to_fix: 'Étape à corriger avant paiement', payment_due_soon: 'Une échéance de paiement approche',
+  payment_held_received: 'Argent confié : dépôt reçu', payment_held_missing: 'Argent confié : dépôt non trouvé', payment_held_verified: 'Argent confié : étape vérifiée', payment_held_to_fix: 'Argent confié : étape à corriger',
+  payment_held_released: 'Argent confié : Artisan payé', payment_held_return_requested: 'Le Client demande le retour de l’argent', payment_held_return_answered: 'Retour de l’argent : réponse de l’Artisan', payment_held_returned: 'Argent confié : rendu au Client',
   agreement_to_answer: 'Conditions : votre réponse est attendue', agreement_answered: 'Conditions : réponse reçue',
   installment_to_check: 'Échéance à vérifier', installment_answered: 'Échéance : réponse du Client',
   situation_to_check: 'Situation de travaux à vérifier', situation_answered: 'Situation de travaux : réponse du Client',

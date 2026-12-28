@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import type { DelaysSnapshot } from '../execution-native/ScheduleDelays';
-import type { ProjectToday } from '../../../dao-backend/src/project-journey/today';
+import { shownPercent, type ProjectToday } from '../../../dao-backend/src/project-journey/today';
 
 export type ProjectTodayState = { ready: boolean; error: boolean; refused: boolean; data: ProjectToday | null; delays: DelaysSnapshot | null };
+
+const shown = (today: ProjectToday | null): ProjectToday | null => today && ({ ...today, global_percent: shownPercent(today.global_percent, today.lots) });
 
 export function useProjectToday(projectId: string): ProjectTodayState {
   const [state, setState] = useState<ProjectTodayState>({ ready: false, error: false, refused: false, data: null, delays: null });
@@ -17,7 +19,7 @@ export function useProjectToday(projectId: string): ProjectTodayState {
     const delaysRead = supabase.rpc('schedule_delays_v1', { p_project_id: projectId }).then(({ data, error }) => (error ? null : (data as DelaysSnapshot)), () => null);
     supabase.rpc('project_today_v1', { p_project_id: projectId }).then(async ({ data, error }) => {
       const delays = await delaysRead;
-      if (live) setState({ ready: true, error: Boolean(error), refused: error?.code === '42501', data: error ? null : (data as ProjectToday), delays });
+      if (live) setState({ ready: true, error: Boolean(error), refused: error?.code === '42501', data: error ? null : shown(data as ProjectToday | null), delays });
     }, () => { if (live) setState({ ready: true, error: true, refused: false, data: null, delays: null }); });
     return () => { live = false; };
   }, [projectId]);
