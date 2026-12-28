@@ -36,6 +36,7 @@ export function workContractError(error: any): { status: number; code: string; m
   if (hint === 'contract_no_signer') return { status: 409, code: 'NO_SIGNER', message: 'D.A.O. n’a pas encore de signataire pour ce contrat. Préparez un contrat à deux, ou réessayez plus tard.' };
   if (hint === 'contract_signer_only') return { status: 403, code: 'SIGNER_ONLY', message: 'Seul le compte signataire de D.A.O. peut vérifier et signer ce contrat.' };
   if (hint === 'contract_signer_changed') return { status: 409, code: 'SIGNER_CHANGED', message: 'Ce contrat nomme un autre signataire de D.A.O. Demandez une correction : le Client ou l’Artisan le prépare de nouveau à votre nom.' };
+  if (hint === 'contract_commission_due') return { status: 409, code: 'COMMISSION_DUE', message: 'La commission de ce chantier n’est pas encore reçue. Confirmez le virement du Client, puis signez le contrat.' };
   if (hint === 'contract_closed') return { status: 409, code: 'CLOSED', message: 'Ce contrat a changé d’état. La page a été rechargée.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Ce contrat est réservé au Client et à l’Artisan titulaire.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Contrat introuvable.' };

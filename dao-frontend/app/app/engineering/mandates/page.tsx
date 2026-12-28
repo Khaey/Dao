@@ -53,7 +53,7 @@ export default function MyEngineeringMandates() {
     const {error:commandError}=await supabaseBrowser().rpc('engineering_mandate_command',{
       p_action:accept?'accept':'decline',p_mandate_id:id,
     });
-    if(commandError)setError('Cette proposition ne peut plus être acceptée ou refusée.');else await load();
+    if(commandError)setError(commandError.hint==='subscription_limit'?commandError.message:'Cette proposition ne peut plus être acceptée ou refusée.');else await load();
     setBusy(false);
   }
   async function showScope(id:string) {

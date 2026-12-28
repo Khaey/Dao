@@ -354,8 +354,15 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Fiches publiques sans compte** (écrans validés par le propriétaire, 25/12/2026) : `/professionnels` et `/professionnels/[id]` ne montrent que les professionnels vérifiés, à la fiche approuvée, qui ont donné leur accord explicite (`web_visible`, retrait immédiat, tracé). Jamais de téléphone, d'e-mail, d'adresse, de pièce, d'offre ni de prix ; textes nettoyés de leurs coordonnées, photos servies par le serveur sans métadonnées, auteur d'avis anonyme. | Livré (#941) | #395 |
 | **Date de fin d'assurance** (25/12/2026) : facultative, saisie par le professionnel ou l'Admin. Rappel dans les notifications D.A.O. avant la fin, délai réglable (`insurance.reminder_days`, 30 jours par défaut). Aucune sanction automatique ; remplacer l'attestation ne relance pas la vérification. | Livré (#941) | #395 |
 
+## 15. Abonnements par profil (#974)
+
+| Décision | État | Source |
+| --- | --- | --- |
+| **Développer les abonnements, éteints par défaut** (relance du propriétaire, 26/12/2026) : formules par profil, virement confirmé par l'Admin, tout réglable. Client sans abonnement, avec une commission réglée chantier par chantier : pourcentage de chaque paiement ou montant fixe à la signature (28/12/2026). Aucun prélèvement, aucune coupure sans décision de l'Admin, l'existant jamais bloqué. | En PR, non fusionné | #974, [subscriptions-v1.md](product/subscriptions-v1.md) |
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
+- Prix des abonnements et commission par défaut (#974) : ceux du code sont des hypothèses, rien ne s'active avant son choix.
 - Signature électronique : fournisseur, niveau de signature, preuves, revue juridique tunisienne (#383).
 - Valeur juridique de la réception, durées légales de garantie, retenues, paiement à réception (#425 non-objectifs ; le procès-verbal entre parties est livré par #911).
 - Paiements réels, séquestre, ledger financier, fiscalité.
