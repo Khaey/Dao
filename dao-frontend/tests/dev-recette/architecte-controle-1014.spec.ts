@@ -5,11 +5,13 @@ import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./supp
 test("Client : Équipe, choix du contrôle et invitation d'un architecte", async ({ as, snap }) => {
   const page = await as("clientA");
   const projectId = await resolveOwnedFixture(page, FIXTURES.awarded);
+  const fees = page.waitForResponse(r => r.url().includes("/rpc/engineering_fees_v1") && r.request().method() === "POST");
   await page.goto(`/app/projects/${projectId}?tab=team`);
   await waitForContent(page);
   const control = page.getByRole("region", { name: "Contrôle des travaux" });
   await expect(control.getByText("Qui contrôle les travaux ?")).toBeVisible({ timeout: 20_000 });
   await expect(control.getByRole("radio", { name: /Moi-même/ })).toBeChecked();
+  expect((await fees).ok()).toBe(true);
   await snap(page, "architecte-1014-equipe");
   await control.getByRole("radio", { name: /Mon architecte ou bureau d’études/ }).check();
   await expect(control.getByRole("button", { name: "Envoyer l’invitation" })).toBeVisible();
