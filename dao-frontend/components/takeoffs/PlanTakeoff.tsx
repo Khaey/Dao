@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Card, DataTable, StatusBadge, ToolButton, Button, type DataColumn } from '../ui';
+import { Card, DataTable, StatusBadge, ToolButton, type DataColumn } from '../ui';
+import { StaffButton } from '../backoffice/PageChrome';
 import { fieldClass, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { loadDossier, currentRevision, type DossierDocument } from '../documents/dossier-model';
 import { UNIT_SYMBOLS, scopeKeyFrom } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
@@ -423,7 +424,7 @@ function Workspace({
                 Plusieurs échelles sur cette page
               </label>
               {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
-              <Button className="w-full bg-vif font-bold hover:bg-teal" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => setStep(1)}>Confirmer l’échelle</Button>
+              <StaffButton className="w-full" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => setStep(1)}>Confirmer l’échelle</StaffButton>
             </>
           )}
 
@@ -447,7 +448,7 @@ function Workspace({
                 <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: points.slice(0, -1) }))}>Annuler le dernier point</ToolButton>
                 <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: [] }))}>Effacer ce tracé</ToolButton>
               </div>
-              <Button className="w-full bg-vif font-bold hover:bg-teal" disabled={!shape} onClick={() => setStep(2)}>Voir les quantités</Button>
+              <StaffButton className="w-full" disabled={!shape} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
             </>
           )}
 
@@ -488,7 +489,7 @@ function Workspace({
               {slab && field('Épaisseur de la dalle (cm)', thickness, setThickness)}
               {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} className="bg-deck-card" empty="Aucune quantité calculable." />}
               {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
-              <Button className="w-full bg-vif font-bold hover:bg-teal" disabled={!name.trim() || !valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</Button>
+              <StaffButton className="w-full" disabled={!name.trim() || !valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</StaffButton>
               {sent.length > 0 && <StatusBadge vivid tone="success">{sent.length} quantité{sent.length > 1 ? 's' : ''} enregistrée{sent.length > 1 ? 's' : ''}</StatusBadge>}
               <button type="button" className={secondaryAction} onClick={() => { clearTraces(); setStep(1); }}>Nouveau tracé</button>
             </>
