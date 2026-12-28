@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './support/fixtures';
 import { login } from './support/flow';
 
-// #547 — une seule entrée « Référentiel » (Admin), six onglets, données réelles du catalogue
+// #547 — une seule entrée « Référentiel » (Admin), sept onglets, données réelles du catalogue
 // publié (#541), ancien onglet de Paramètres redirigé, refus des autres rôles.
 // Lecture seule : la publication d'une version est couverte par les tests SQL (tests/btp-admin-cases.mjs)
 // pour ne pas modifier le catalogue partagé par les autres scénarios.
@@ -13,7 +13,7 @@ async function navLinks(page: Page, name: string) {
   return page.getByRole('link', { name, exact: true }).filter({ visible: true });
 }
 
-test('Référentiel Admin : entrée unique, six onglets et catalogue réel', async ({ page, e2eAdmin }) => {
+test('Référentiel Admin : entrée unique, sept onglets et catalogue réel', async ({ page, e2eAdmin }) => {
   expect(e2eAdmin).toBeTruthy();
   await login(page, e2eAdmin!);
   const links = await navLinks(page, 'Référentiel');
@@ -22,7 +22,7 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await expect(page).toHaveURL(/\/app\/dao\/referential/);
   await expect(page.getByRole('heading', { name: 'Référentiel BTP', exact: true })).toBeVisible();
   const tabs = page.getByRole('tab');
-  await expect(tabs).toHaveText(['Métiers', 'Lots & sous-lots', 'Ouvrages', 'Unités & métrés', 'Règles & dépendances', 'Versions']);
+  await expect(tabs).toHaveText(['Métiers', 'Lots & sous-lots', 'Ouvrages', 'Prix du marché', 'Unités & métrés', 'Règles & dépendances', 'Versions']);
   await expect(page.locator('strong').filter({ hasText: /^TN-\d{4}\.\d+$/ }).first()).toBeVisible();
   await expect(page.getByLabel('Rechercher un métier')).toBeVisible();
 
@@ -34,6 +34,12 @@ test('Référentiel Admin : entrée unique, six onglets et catalogue réel', asy
   await expect(panel.getByText('btp_lot_earth_structure', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
   await expect(panel).toHaveCount(0);
+
+  // #1012 — éteint par défaut : la base réelle rend les prix D.A.O. sans lire aucun devis.
+  await page.getByRole('tab', { name: 'Prix du marché' }).click();
+  await expect(page.getByText('Aucun devis n’est encore utilisé.')).toBeVisible();
+  const market = page.getByRole('grid', { name: 'Prix du marché' }).getByRole('row').filter({ hasText: 'Maçonnerie et cloisons' });
+  await expect(market).toContainText('TND/m²'); await expect(market).toContainText('0 sur 5');
 
   await page.getByRole('tab', { name: 'Ouvrages' }).click();
   await page.getByLabel('Rechercher un ouvrage ou un synonyme').fill('cloison');
