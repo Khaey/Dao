@@ -343,32 +343,32 @@ function Workspace({
 
   return (
     <fieldset disabled={busy || sending} className="min-w-0 space-y-3 border-0 p-0">
-      <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-1 overflow-x-auto whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
+      <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-0.5 whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
         {['Échelle', 'Tracé', 'Quantités'].map((label, index) => (
           <button
             key={label}
             type="button"
             aria-current={step === index ? 'step' : undefined}
-            className={step === index ? 'min-h-9 shrink-0 rounded-chip bg-vif px-3 text-sm font-bold text-white' : 'min-h-9 shrink-0 rounded-chip px-3 text-sm font-semibold text-ink hover:bg-deck-closed'}
+            className={step === index ? 'min-h-9 shrink-0 rounded-chip bg-vif px-1.5 text-[11px] font-bold text-white min-[701px]:px-3 min-[701px]:text-sm' : 'min-h-9 shrink-0 rounded-chip px-1.5 text-[11px] font-semibold text-ink hover:bg-deck-closed min-[701px]:px-3 min-[701px]:text-sm'}
             disabled={index > step || (step === 2 && sent.length > 0)}
             onClick={() => {
               if (index === 0) resetCalibration();
               else if (index < step) setStep(index);
             }}
           >
-            {index + 1}. {label}
+            <span className="min-[701px]:hidden">{label}</span><span className="hidden min-[701px]:inline">{index + 1}. {label}</span>
           </button>
         ))}
-        <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-          {scale && (acceptedScale || Math.abs(scale.percent) <= 0.0001) ? <StatusBadge vivid tone="success">Échelle confirmée</StatusBadge> : <StatusBadge vivid tone="waiting">{scale ? 'Écart à confirmer' : 'Échelle à indiquer'}</StatusBadge>}
+        <span className="ml-auto flex min-w-0 shrink items-center gap-1 pl-1 min-[701px]:gap-2 min-[701px]:pl-2">
+          <span className="min-w-0 max-w-[5.5rem] truncate text-[10px] font-semibold min-[701px]:max-w-none min-[701px]:text-xs" aria-live="polite">{scale && acceptedScale ? <StatusBadge vivid tone="success">Échelle OK</StatusBadge> : <StatusBadge vivid tone="waiting">{scale ? 'À confirmer' : 'À calibrer'}</StatusBadge>}</span>
           <label className="sr-only" htmlFor="takeoff-page">Page du plan</label>
-          <select id="takeoff-page" className="min-h-9 max-w-24 rounded-chip border border-deck-line bg-deck-card px-2 text-xs font-semibold" value={page} onChange={(event) => setPage(Number(event.target.value))}>
+          <select id="takeoff-page" className="min-h-9 w-[4.25rem] shrink-0 rounded-chip border border-deck-line bg-deck-card px-1 text-[10px] font-semibold min-[701px]:w-auto min-[701px]:max-w-24 min-[701px]:px-2 min-[701px]:text-xs" value={page} onChange={(event) => setPage(Number(event.target.value))}>
             {Array.from({ length: pages }, (_, index) => <option value={index + 1} key={index}>Page {index + 1}/{pages}</option>)}
           </select>
         </span>
       </nav>
 
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
         <section aria-label="Plan à mesurer" className="min-w-0">
           <PlanViewer
             file={plan.file}
@@ -424,7 +424,7 @@ function Workspace({
                 Plusieurs échelles sur cette page
               </label>
               {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
-              <StaffButton className="w-full" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => setStep(1)}>Confirmer l’échelle</StaffButton>
+              <StaffButton className="w-full" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
             </>
           )}
 
