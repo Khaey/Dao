@@ -71,7 +71,7 @@ test("De A à Z : un chantier neuf, de la création à la clôture", async ({ as
   await artisan.getByLabel("Délai (jours)").fill("6");
   await artisan.getByLabel("Proposition technique / inclusions").fill("Dépose, étanchéité, carrelage et raccordements (test).");
   await show(artisan, "artisan-prix");
-  await artisan.getByRole("button", { name: "Soumettre l’offre" }).click();
+  await artisan.getByRole("button", { name: "Envoyer le devis" }).click();
   await expect(artisan.getByRole("heading", { name: "Offre envoyée" })).toBeVisible();
   await show(artisan, "artisan-offre-envoyee");
 

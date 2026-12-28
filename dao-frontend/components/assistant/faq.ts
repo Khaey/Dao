@@ -32,7 +32,7 @@ export const faq: FaqEntry[] = [
     answer: 'Dès que les travaux ont démarré, le bouton « Donner mon avis » apparaît sur votre tableau de bord et dans le chantier. Vous notez le travail globalement et sur cinq critères.' },
 
   { id: 'bid', audience: 'contractor', question: 'Comment répondre à un DAO ?',
-    answer: 'Dans « DAO disponibles », ouvrez un DAO, cochez « Répondre à ce lot », indiquez prix, délai et ce qui est inclus. Enregistrez un brouillon ou choisissez « Soumettre l’offre ». La vérification par D.A.O. est facultative : sans elle, votre offre porte la mention « Non vérifié par D.A.O. ».',
+    answer: 'Dans « DAO disponibles », ouvrez un DAO, cochez « Répondre à ce lot », mettez vos prix, ouvrage par ouvrage ou en un seul prix, et votre délai. Enregistrez un brouillon ou choisissez « Envoyer le devis ». La vérification par D.A.O. est facultative : sans elle, votre offre porte la mention « Non vérifié par D.A.O. ».',
     link: { href: '/app/artisan', label: 'DAO disponibles' } },
   { id: 'bid-change', audience: 'contractor', question: 'Puis-je modifier ou retirer une offre envoyée ?',
     answer: 'Une offre soumise est figée. Tant que le DAO est ouvert et qu’elle n’est pas retenue, vous pouvez « Préparer une nouvelle version » ou « Retirer l’offre » depuis le DAO ou « Mes offres ».',

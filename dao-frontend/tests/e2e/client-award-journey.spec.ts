@@ -67,11 +67,11 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
 
   const ac = await browser.newContext(), artisan = await ac.newPage();
   await login(artisan, e2eArtisan!); await artisan.goto(`/app/artisan/publications/${publicationId}`);
-  const line = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: lotTitle, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const line = artisan.getByRole('region', { name: `Prix du lot ${lotTitle}`, exact: true });
   await line.getByLabel('Prix proposé (TND)').fill('2100');
   await line.getByLabel('Délai (jours)').fill('6');
   await line.getByLabel('Proposition technique / inclusions').fill('Deux couches, finitions mates');
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   await ac.close();
 

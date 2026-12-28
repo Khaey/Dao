@@ -1,3 +1,4 @@
+import { quoteLineNotes, quoteTermsText } from '../lib/quote-line.js';
 import { DomainError } from '../lib/errors.js';
 import { PDF_THEME, pdfTextWidth } from './pdfTheme.js';
 
@@ -234,7 +235,7 @@ export class QuotePdfService {
     const itemsResult=await this.db.from('bid_items').select('id,price_millimes,duration_days,inclusions,exclusions,project_request_versions!bid_items_request_version_id_project_id_request_id_fkey(title,scope)').eq('bid_version_id',versionId).order('created_at');
     if(itemsResult.error)throw itemsResult.error;
     const itemIds=(itemsResult.data??[]).map((item:any)=>item.id);
-    const quoteResult=itemIds.length?await this.db.from('bid_quote_lines').select('bid_item_id,position,designation,unit,quantity_milli,unit_price_millimes,total_millimes').in('bid_item_id',itemIds).order('position'):{data:[],error:null};
+    const quoteResult=itemIds.length?await this.db.from('bid_quote_lines').select('*').in('bid_item_id',itemIds).order('position'):{data:[],error:null};
     if(quoteResult.error)throw quoteResult.error;
     const version=versionResult.data;
     const contractor=Array.isArray(version.contractor_profiles)?version.contractor_profiles[0]:version.contractor_profiles;
@@ -254,10 +255,11 @@ export class QuotePdfService {
       layout.paragraph('PÉRIMÈTRE',request?.scope);
       const itemQuotes=(quoteResult.data??[]).filter((quote:any)=>quote.bid_item_id===item.id);
       layout.table(itemQuotes.map((quote:any)=>({
-        designation:String(quote.designation||''),unit:String(quote.unit||''),quantity:number(Number(quote.quantity_milli)||0),
+        designation:[String(quote.designation||''),...quoteLineNotes(quote)].join(' · '),unit:String(quote.unit||''),quantity:number(Number(quote.quantity_milli)||0),
         unitPrice:money(Number(quote.unit_price_millimes)||0).replace(' TND',''),total:money(Number(quote.total_millimes)||0).replace(' TND',''),
       })));
       if(itemQuotes.length)layout.keyValue('Sous-total des postes détaillés',money(itemQuotes.reduce((sum:number,quote:any)=>sum+(Number(quote.total_millimes)||0),0)));
+      const terms=quoteTermsText(itemQuotes);if(terms.length)layout.keyValue('Prix annoncés',terms.join(' · '));
       layout.keyValue('Montant proposé du lot',money(Number(item.price_millimes)||0),true);
       layout.keyValue('Délai annoncé',`${item.duration_days} jour${Number(item.duration_days)>1?'s':''}`);
       layout.paragraph('INCLUSIONS',item.inclusions);

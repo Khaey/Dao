@@ -34,11 +34,11 @@ test('Accord avant contrat #346 réel : Client propose, Artisan attributaire acc
 
   const ac = await browser.newContext(), artisan = await ac.newPage();
   await login(artisan, e2eArtisan!); await artisan.goto(`/app/artisan/publications/${publicationId}`);
-  const line = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: lotTitle, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const line = artisan.getByRole('region', { name: `Prix du lot ${lotTitle}`, exact: true });
   await line.getByLabel('Prix proposé (TND)').fill('1500');
   await line.getByLabel('Délai (jours)').fill('12');
   await line.getByLabel('Proposition technique / inclusions').fill('Fourniture et pose');
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
 
   await page.goto(`/app/publications/${publicationId}`);

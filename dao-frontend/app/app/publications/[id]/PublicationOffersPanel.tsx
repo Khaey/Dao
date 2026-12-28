@@ -10,6 +10,7 @@ import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import AwardCancellation, { cancellationReasons } from './AwardCancellation';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
 import { settingAvailable, useMySettings } from '../../../../lib/settings';
+import { quoteLineNotes, quoteTermsText, type QuotePrecision } from '../../../../../dao-backend/src/lib/quote-line';
 
 type CounterState = {allowed:boolean;status?:'pending'|'accepted'|'declined'|null;amount_millimes?:number|null};
 const parseTnd = (input:string):number|null=>{
@@ -18,7 +19,7 @@ const parseTnd = (input:string):number|null=>{
   const val=Number(match[1])*1000+Number((match[2]||'').padEnd(3,'0'));
   return Number.isSafeInteger(val)&&val>0?val:null;
 };
-type Lot = { id: string; request_version_id: string; safe_title: string };
+type Lot = { id: string; request_version_id: string; safe_title: string; works_scope?: Array<{ id: string; label: string }> | null };
 type Offer = {
   itemId: string;
   contractorId: string;
@@ -38,7 +39,7 @@ type Award = { id: string; award_id: string; request_id: string; bid_item_id: st
 type QuoteDocument = { id:string; bid_version_id:string; original_name:string; size_bytes:number; status:string };
 type SubLotView = { bid_item_id:string; bid_version_id:string; node_key:string; position:number; title:string; scope:string|null; start_date:string|null; end_date:string|null; duration_days:number|null; budget_millimes:number|null };
 type SubLotLinkView = { bid_version_id:string; pred_kind:string; pred_ref:string; succ_kind:string; succ_ref:string };
-type QuoteLine = { id:string; bid_item_id:string; section:string; designation:string; unit:string; quantity_milli:number; unit_price_millimes:number; total_millimes:number; position:number };
+type QuoteLine = { id:string; bid_item_id:string; section:string; designation:string; unit:string; quantity_milli:number; unit_price_millimes:number; total_millimes:number; position:number; work_item_id?:string|null } & QuotePrecision;
 
 const field = 'mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
 const ghost = 'bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand';
@@ -131,7 +132,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
         .in('bid_version_id', versionIds),
       supabase.from('bid_groups').select('id,bid_version_id,indivisible').in('bid_version_id', versionIds).eq('indivisible', true),
       supabase.from('bid_documents').select('id,bid_version_id,original_name,size_bytes,status').in('bid_version_id',versionIds).eq('status','approved'),
-      supabase.from('bid_quote_lines').select('id,bid_item_id,section,designation,unit,quantity_milli,unit_price_millimes,total_millimes,position').in('bid_version_id',versionIds).order('position'),
+      supabase.from('bid_quote_lines').select('*').in('bid_version_id',versionIds).order('position'),
       supabase.from('bid_sub_lots').select('bid_item_id,bid_version_id,node_key,position,title,scope,start_date,end_date,duration_days,budget_millimes').in('bid_version_id',versionIds).order('position'),
       supabase.from('bid_sub_lot_links').select('bid_version_id,pred_kind,pred_ref,succ_kind,succ_ref').in('bid_version_id',versionIds),
     ]);
@@ -291,7 +292,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
             const gap = lowest ? Math.round(((offer.priceMillimes - lowest) / lowest) * 100) : 0;
             const tags = compare && !awarded ? [offer.priceMillimes === lowest && 'Prix le plus bas', offer.durationDays === fastest && 'Délai le plus court'].filter(Boolean) as string[] : [];
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
-            const details=quoteLines[offer.itemId]??[]; const attached=documents[offer.versionId]??[];
+            const details=quoteLines[offer.itemId]??[]; const terms=quoteTermsText(details); const unpriced=details.some(line=>line.work_item_id)?(lot.works_scope??[]).filter(work=>!details.some(line=>line.work_item_id===work.id)):[]; const attached=documents[offer.versionId]??[];
             return <article key={offer.itemId} data-testid="offer-card" className={`flex flex-col rounded-2xl border p-4 transition sm:p-5 ${isWinner ? 'border-teal/40 bg-white shadow-[0_8px_24px_rgba(184,78,11,0.10)] ring-1 ring-teal/20' : declined ? 'border-black/5 bg-sand/40 opacity-75' : 'border-black/[0.08] bg-white'}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -299,6 +300,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
                   {verified && <p className="mt-1.5"><VerifiedBadge verified={verified.has(offer.contractorId)} /></p>}
                   {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
                   <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
+                  {terms.length > 0 && <p className="flex flex-wrap gap-x-2 text-xs font-semibold text-black/60">{terms.map(term => <span key={term}>{term}</span>)}</p>}
                   {compare && gap > 0 && !awarded && <p className="text-xs font-medium text-black/50">+{gap} % par rapport à la moins chère</p>}
                 </div>
                 {isWinner && <Trophy aria-hidden="true" size={22} className="shrink-0 text-teal" />}
@@ -313,7 +315,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
                 {offer.exclusions && <div><p className="text-xs font-bold uppercase tracking-wide text-black/40">Non inclus</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-black/60">Exclusions : {offer.exclusions}</p></div>}
               </div>
               {(subLotsByItem[offer.itemId]??[]).length>0&&<div className="mt-4 rounded-xl bg-sand/55 p-3" data-testid="offer-sub-lots"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Décomposition technique proposée</p><ol className="mt-2 space-y-2">{(subLotsByItem[offer.itemId]??[]).map(sub=><li key={sub.node_key} className="rounded-lg bg-white p-2.5 text-sm"><p className="font-semibold text-ink">{sub.position}. {sub.title}</p>{sub.scope&&<p className="mt-0.5 whitespace-pre-wrap text-black/60">{sub.scope}</p>}<p className="mt-1 text-xs text-black/50">{sub.start_date&&sub.end_date?`Du ${new Date(sub.start_date).toLocaleDateString('fr-TN')} au ${new Date(sub.end_date).toLocaleDateString('fr-TN')} (${sub.duration_days} j)`:'Dates non renseignées'}{sub.budget_millimes!=null?` · ${formatTnd(Number(sub.budget_millimes))}`:''}</p></li>)}</ol>{(()=>{const own=new Map(Object.values(subLotsByItem).flat().filter(sub=>sub.bid_version_id===offer.versionId).map(sub=>[sub.node_key,sub.title]));const name=(kind:string,ref:string)=>kind==='proposal'?(own.get(ref)??'sous-lot'):kind==='lot'?'un lot du chantier':'un sous-lot officiel';const links=subLotLinksByVersion[offer.versionId]??[];return links.length>0?<><p className="mt-3 text-xs font-bold uppercase tracking-wide text-black/45">Enchaînements proposés</p><ul className="mt-1 space-y-1 text-sm text-black/65">{links.map(link=><li key={`${link.pred_kind}:${link.pred_ref}>${link.succ_kind}:${link.succ_ref}`}>{name(link.pred_kind,link.pred_ref)} → {name(link.succ_kind,link.succ_ref)}</li>)}</ul></>:null;})()}<p className="mt-2 text-xs text-black/45">Proposition de l’Artisan : elle ne modifie ni le lot ni son attribution, et le planning du chantier n’est établi qu’après attribution.</p></div>}
-              <div className="mt-4 rounded-xl bg-sand/55 p-3"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Devis</p>{details.length?<><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[430px] text-left text-xs"><thead><tr className="text-black/45"><th className="pb-1 pr-2">Poste</th><th className="pb-1 pr-2">Qté</th><th className="pb-1 pr-2">PU</th><th className="pb-1 text-right">Total</th></tr></thead><tbody>{details.map(line=><tr key={line.id} className="border-t border-black/5"><td className="py-1.5 pr-2 font-medium text-ink">{line.designation} <span className="text-black/40">· {line.unit}</span></td><td className="py-1.5 pr-2 tabular-nums">{Number(line.quantity_milli)/1000}</td><td className="py-1.5 pr-2 tabular-nums">{formatTnd(Number(line.unit_price_millimes))}</td><td className="py-1.5 text-right font-semibold tabular-nums">{formatTnd(Number(line.total_millimes))}</td></tr>)}</tbody></table></div><p className="mt-2 text-xs text-black/50">Détail structuré disponible · total réconcilié avec l’offre.</p></>:<p className="mt-1 text-xs text-black/50">Pas de détail structuré : comparez le prix global et les travaux annoncés.</p>}
+              <div className="mt-4 rounded-xl bg-sand/55 p-3"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Devis</p>{details.length?<><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[430px] text-left text-xs"><thead><tr className="text-black/45"><th className="pb-1 pr-2">Poste</th><th className="pb-1 pr-2">Qté</th><th className="pb-1 pr-2">PU</th><th className="pb-1 text-right">Total</th></tr></thead><tbody>{details.map(line=><tr key={line.id} className="border-t border-black/5"><td className="py-1.5 pr-2 font-medium text-ink">{line.designation} <span className="text-black/40">· {line.unit}</span>{quoteLineNotes(line).length>0&&<span className="flex flex-wrap gap-x-2 font-normal text-black/50">{quoteLineNotes(line).map(note=><span key={note}>{note}</span>)}</span>}</td><td className="py-1.5 pr-2 tabular-nums">{Number(line.quantity_milli)/1000}</td><td className="py-1.5 pr-2 tabular-nums">{formatTnd(Number(line.unit_price_millimes))}</td><td className="py-1.5 text-right font-semibold tabular-nums">{formatTnd(Number(line.total_millimes))}</td></tr>)}</tbody></table></div>{unpriced.length>0&&<p className="mt-2 text-xs font-semibold text-amber-800"><span>Sans prix dans ce devis :</span> <span>{unpriced.map(work=>work.label).join(', ')}</span></p>}<p className="mt-2 text-xs text-black/50">Détail structuré disponible · total réconcilié avec l’offre.</p></>:<p className="mt-1 text-xs text-black/50">Pas de détail structuré : comparez le prix global et les travaux annoncés.</p>}
               <div className="mt-2 flex flex-wrap gap-2"><Button className="min-h-9 bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand" onClick={()=>void exportQuote(offer.versionId)}>Exporter le devis PDF</Button>{attached.map(document=><Button key={document.id} className="min-h-9 bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand" onClick={()=>void downloadQuote(document.id)}>Voir {document.original_name}</Button>)}</div>{attached.length===0&&<p className="mt-2 text-xs text-black/50">Pas de devis PDF joint — l’offre reste complète en ligne.</p>}</div>
               <p className="mt-3 text-xs text-black/40">Version {offer.versionNo} · soumise le {new Date(offer.submittedAt).toLocaleDateString('fr-TN')}</p>
               {canManage&&!assisted&&!awarded&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&

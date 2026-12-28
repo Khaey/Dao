@@ -115,7 +115,7 @@ test('Artisan · formulaire de devis de la publication',async({page},info)=>{
   await app.getByLabel('Délai (jours)').first().fill('7');
   await app.getByLabel('Proposition technique / inclusions').first().fill('Pose antidérapante et joints sur 40 m²');
   await capture('offre');
-  await app.getByRole('button',{name:'Soumettre l’offre'}).click();
+  await app.getByRole('button',{name:'Envoyer le devis'}).click();
   await expect(app.getByRole('heading',{name:'Offre envoyée'})).toBeVisible();
   await capture('offre-soumise');
   // Le Client retrouve l'offre qui vient d'être envoyée et peut la retenir.
@@ -133,7 +133,7 @@ test('Artisan · formulaire de devis de la publication',async({page},info)=>{
   await back.locator('a[href="/app/artisan"]:visible').first().click();
   await back.locator('a[href^="/app/artisan/publications/"]').filter({hasText:'Terrasse'}).first().click();
   await expect(back.getByText('Le contenu est désormais figé.',{exact:false})).toBeVisible();
-  await expect(back.getByRole('button',{name:'Soumettre l’offre'})).toHaveCount(0);
+  await expect(back.getByRole('button',{name:'Envoyer le devis'})).toHaveCount(0);
   await capture('offre-figee');
 });
 

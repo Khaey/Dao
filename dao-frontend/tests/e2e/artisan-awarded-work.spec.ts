@@ -36,11 +36,11 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   const ac = await browser.newContext({ viewport }), artisan = await ac.newPage();
   await login(artisan, e2eArtisan!); await artisan.goto(`/app/artisan/publications/${publicationId}`);
-  const line = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: lotTitle, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const line = artisan.getByRole('region', { name: `Prix du lot ${lotTitle}`, exact: true });
   await line.getByLabel('Prix proposé (TND)').fill('2600');
   await line.getByLabel('Délai (jours)').fill('8');
   await line.getByLabel('Proposition technique / inclusions').fill('Pose et joints');
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   // Open lot: still listed among « DAO disponibles ».
   await artisan.goto('/app/artisan');

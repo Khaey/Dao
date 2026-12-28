@@ -30,7 +30,7 @@ export default function PublicationDetail() {
       const supabase = supabaseBrowser();
       const [publicationResult, lotResult, userResult] = await Promise.all([
         supabase.from('publications').select('id,project_id,safe_title,safe_description,visibility,status').eq('id', id).single(),
-        supabase.from('publication_requests').select('id,request_version_id,safe_title,safe_scope,trade_id,technical_scope').eq('publication_id', id),
+        supabase.from('publication_requests').select('id,request_version_id,safe_title,safe_scope,trade_id,technical_scope,works_scope').eq('publication_id', id),
         supabase.auth.getUser(),
       ]);
       if (publicationResult.error || !publicationResult.data) {
