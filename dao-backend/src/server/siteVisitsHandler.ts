@@ -5,8 +5,8 @@ const fail = (status: number, code: string, error: string) => Response.json({ er
 export function createVisitHandler(record: (page: unknown, address: string | null, agent: string | null) => unknown) {
   return async (request: Request) => {
     if (request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.');
-    // Le nom d'une page tient en quelques caractères : tout corps plus long est ignoré sans être lu.
-    if (Number(request.headers.get('content-length') ?? 0) <= 64) {
+    // Le nom d'une page tient en quelques caractères : tout corps plus long, ou de taille inconnue, est ignoré sans être lu.
+    if (Number(request.headers.get('content-length') ?? NaN) <= 64) {
       const page = (await request.text()).slice(0, 65);
       record(page, request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null, request.headers.get('user-agent'));
     }
