@@ -16,16 +16,14 @@ export async function subscriptionsCases(db, test, { U, C, gov }) {
   const rules = { enabled: true, trialDays: 30, reminderDays: 7, graceDays: 15, accountHolder: 'D.A.O.', rib: '10006035183598478831' };
   const open = async (...charged) => { await admin('set_rules', rules); for (const p of charged) await admin('set_profile', { profile: p, charged: true }); };
   const inDays = n => one(`select ((now() at time zone 'Africa/Tunis')::date + $1::int)::text`, [n]);
-  // Insertion sous l'identité du Client sans passer par la RLS : le déclencheur est le seul point testé.
-  const create = async who => { await db.query(`select set_config('request.jwt.claim.sub',$1,true)`, [U[who]]); return one('insert into public.projects(client_id) values($1) returning id', [U[who]]); };
   const pro = { profile: 'contractor', plan: 'pro' };
   const pay = { ...pro, months: 3, amountMillimes: '117000' };
 
   await isolated('off by default: no limit, no menu entry, no account shown', async () => {
-    const all = await mine('clientA'); eq(all.profiles.length > 0, true);
+    const all = await mine('proA'); eq(all.profiles.length > 0, true);
     for (const p of all.profiles) { eq(p.charged, false); eq(p.account, null); eq(p.canTry, false); }
-    eq(await as('clientA', () => one('select public.subscription_menu_v1()')), false);
-    await create('clientA'); await create('clientA');
+    eq(await as('proA', () => one('select public.subscription_menu_v1()')), false);
+    eq((await mine('clientA')).profiles.some(p => p.profile === 'client'), false, 'no Client plan ');
     await rejects(() => cmd('proA', 'declare_payment', pay), '23514', 'subscription_closed');
     await rejects(() => cmd('proA', 'start_trial', pro), '23514', 'subscription_closed');
   });
@@ -34,7 +32,7 @@ export async function subscriptionsCases(db, test, { U, C, gov }) {
     for (const who of ['clientA', 'proA']) {
       await rejects(() => as(who, () => one('select public.subscription_admin_v1()')), '42501');
       await rejects(() => admin('set_rules', rules, key(), who), '42501');
-      await rejects(() => as(who, () => one('select dao_private.subscription_limit($1,$2)', [U[who], 'client'])), '42501');
+      await rejects(() => as(who, () => one('select dao_private.subscription_limit($1,$2)', [U[who], 'contractor'])), '42501');
       await rejects(() => as(who, () => one('select count(*) from dao_private.subscription_payments')), '42501');
     }
     await rejects(() => admin('set_rules', { ...rules, rib: '10006035183598478832' }), '23514');
@@ -43,20 +41,6 @@ export async function subscriptionsCases(db, test, { U, C, gov }) {
     await rejects(() => admin('set_plan', { ...pro, priceMillimes: '0' }), '23514');
     eq((await admin('set_plan', { ...pro, priceMillimes: '45000' })).profiles[0].plans.find(p => p.plan === 'pro').priceMillimes, '45000');
     eq((await profile('proA', 'contractor')).plans.some(p => p.plan === 'company'), false, 'unbuilt plan hidden ');
-  });
-
-  await isolated('a free Client keeps every project and only a new one needs a plan', async () => {
-    await open('client');
-    const before = (await profile('clientA', 'client')).used; eq(before > 1, true);
-    await rejects(() => create('clientA'), 'P0001', 'subscription_limit');
-    eq((await profile('clientA', 'client')).used, before, 'nothing removed ');
-    await db.query(`update public.projects set status='archived' where client_id=$1`, [U.clientA]);
-    const first = await create('clientA'); await rejects(() => create('clientA'), 'P0001', 'subscription_limit');
-    await db.query(`insert into public.project_closure_events(project_id,actor_id,event_type,remaining) values($1,$2,'closed','{}')`, [first, U.clientA]);
-    await create('clientA');
-    // Un chantier ouvert par quelqu'un d'autre n'est jamais refusé.
-    await db.query(`select set_config('request.jwt.claim.sub',$1,true)`, [U.proB]); await db.query('insert into public.projects(client_id) values($1)', [U.clientA]);
-    await cmd('clientA', 'start_trial', { profile: 'client', plan: 'pro' }); await create('clientA');
   });
 
   await isolated('a free Artisan is limited on new public offers, never on invitations or revisions', async () => {

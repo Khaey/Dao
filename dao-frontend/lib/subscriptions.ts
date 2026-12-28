@@ -2,7 +2,7 @@
 import type { StatusTone } from '../components/ui';
 import { workItemKey, workItemsApi } from '../components/work-items/workItemsApi';
 
-export type SubscriptionProfile = 'contractor' | 'client' | 'engineering' | 'supplier';
+export type SubscriptionProfile = 'contractor' | 'engineering' | 'supplier';
 export type PlanKey = 'free' | 'pro' | 'company';
 export type Plan = { plan: PlanKey; priceMillimes: string; limit: number | null; ready: boolean };
 export type SubscriptionState = 'trial' | 'paid' | 'ending' | 'grace' | 'late';
@@ -18,16 +18,16 @@ export type SubscriptionRules = { enabled: boolean; trialDays: number; reminderD
 export type AdminSubscriptions = { rules: SubscriptionRules; profiles: Array<{ profile: SubscriptionProfile; charged: boolean; ready: boolean; plans: Plan[] }>; receivedMillimes: string; rows: SubscriberRow[] };
 
 export const profileName: Record<SubscriptionProfile, { short: string; full: string }> = {
-  contractor: { short: 'Artisan', full: 'Artisan et entreprise' }, client: { short: 'Client', full: 'Client' },
+  contractor: { short: 'Artisan', full: 'Artisan et entreprise' },
   engineering: { short: 'Architecte', full: 'Architecte, bureau d’études, contrôleur' }, supplier: { short: 'Fournisseur', full: 'Fournisseur et loueur' },
 };
 const names: Record<SubscriptionProfile, Partial<Record<PlanKey, string>>> = {
-  contractor: { free: 'Découverte', pro: 'Pro', company: 'Entreprise' }, client: { free: 'Gratuit', pro: 'Suivi plus' },
+  contractor: { free: 'Découverte', pro: 'Pro', company: 'Entreprise' },
   engineering: { free: 'Invité', pro: 'Pro' }, supplier: { free: 'Fiche', pro: 'Pro' },
 };
 export const planName = (profile: SubscriptionProfile, plan: PlanKey) => names[profile][plan] ?? plan;
 /** Ce que compte la limite de la formule gratuite. */
-export const limitName: Record<SubscriptionProfile, string> = { contractor: 'Offres publiques par mois', client: 'Chantiers en cours', engineering: 'Missions en même temps', supplier: '' };
+export const limitName: Record<SubscriptionProfile, string> = { contractor: 'Offres publiques par mois', engineering: 'Missions en même temps', supplier: '' };
 
 const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 /** Uniquement ce que D.A.O. fait déjà : une promesse non construite n'est pas affichée. */
@@ -35,9 +35,6 @@ export function planFeatures(profile: SubscriptionProfile, { plan, limit }: Plan
   if (profile === 'contractor') return plan === 'free'
     ? ['Fiche professionnelle', 'Réponse à toutes les invitations', limit === null ? 'Offres illimitées sur les DAO publics' : `${count(limit, 'offre', 'offres')} par mois sur les DAO publics`, 'Suivi complet des chantiers gagnés']
     : ['Tout ce que contient Découverte', 'Offres illimitées sur les DAO publics'];
-  if (profile === 'client') return plan === 'free'
-    ? [limit === null ? 'Chantiers illimités' : `${count(limit, 'chantier', 'chantiers')} en cours`, 'Publication et comparaison des offres', 'Suivi, décisions, budget et preuves']
-    : ['Tout ce que contient Gratuit', 'Plusieurs chantiers en même temps'];
   return plan === 'free'
     ? ['Réponse aux missions confiées', 'Études, visites et rapports', limit === null ? 'Missions illimitées' : `${count(limit, 'mission', 'missions')} en même temps`]
     : ['Tout ce que contient Invité', 'Missions illimitées en même temps'];

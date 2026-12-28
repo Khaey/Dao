@@ -55,9 +55,7 @@ function RequestCard({ request, projectId, validation, viewer, busy, run, onPay,
   const partial = request.state === 'partial';
   const check = request.check; const waiting = awaitsCheck(request); const fix = check?.state === 'to_fix' && waiting;
   const [early, setEarly] = useState(false);
-  const fee = request.canPay ? commissionOn(request.remainingMillimes, commission) : null;
-  /** Flouci partage lui-même le paiement : l'Artisan reçoit sa part, D.A.O. la sienne. */
-  const split = fee && request.paymentLink?.includes('flouci');
+  const fee = request.canPay ? commissionOn(request.remainingMillimes, commission?.inForce ?? null) : null;
   return <article className="space-y-3 rounded-field border border-deck-line border-l-4 border-l-vif p-3.5" data-testid="payment-request" aria-label={`Demande de paiement : ${request.label}`}>
     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2"><div className="min-w-0"><p className="text-xl font-bold tabular-nums text-ink">{formatMillimes(partial ? request.remainingMillimes : request.amountMillimes)}</p>
       <p className="break-words text-sm text-ink/75">{request.label}{request.installmentNo ? ` · échéance ${request.installmentNo}` : ''} · demandé le {day(request.requestedAt)}</p>
@@ -71,15 +69,14 @@ function RequestCard({ request, projectId, validation, viewer, busy, run, onPay,
       {validation.validated ? 'Contrôle terminé, aucune réserve ouverte.' : validation.openReserves > 0 ? `${validation.openReserves} réserve${validation.openReserves > 1 ? 's' : ''} ouverte${validation.openReserves > 1 ? 's' : ''}.` : request.kind === 'advance' ? 'Normal pour une avance.' : 'Contrôle du lot non terminé.'}</p>}
     {(!waiting || early) && request.canPay && request.accountChanged && <p role="alert" className="flex items-start gap-2 rounded-field border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"><AlertTriangle size={17} aria-hidden="true" className="mt-0.5 flex-none" /><span>Ce RIB est différent de la demande précédente. Appelez l’Artisan pour le vérifier avant de virer.</span></p>}
     {(!waiting || early) && fee && <CommissionTotal amountMillimes={request.remainingMillimes} commission={commission} />}
-    {(!waiting || early) && fee && !split && request.account?.rib && <p className="text-sm font-bold text-ink">Virement 1 : l’Artisan, {formatMillimes(request.remainingMillimes)}</p>}
-    {(!waiting || early) && !split && request.account?.rib && viewer === 'client' && request.state !== 'paying' && <dl className="divide-y divide-deck-line border-y border-deck-line text-sm">
+    {(!waiting || early) && fee && request.account?.rib && <p className="text-sm font-bold text-ink">{request.paymentLink ? 'Paiement 1' : 'Virement 1'} : l’Artisan, {formatMillimes(request.remainingMillimes)}</p>}
+    {(!waiting || early) && request.account?.rib && viewer === 'client' && request.state !== 'paying' && <dl className="divide-y divide-deck-line border-y border-deck-line text-sm">
       <CopyLine name="Titulaire du compte" value={request.account.holder} copy={request.account.holder} />
       <CopyLine name="RIB" value={showRib(request.account.rib)} copy={request.account.rib} />
       <CopyLine name="Référence à écrire dans le virement" value={request.reference} copy={request.reference} />
     </dl>}
-    {(!waiting || early) && fee && !split && <CommissionTransfer amountMillimes={request.remainingMillimes} commission={commission} />}
-    {(!waiting || early) && split && <p className="text-sm text-ink/75">Un seul paiement : Flouci envoie sa part à l’Artisan et la commission à D.A.O.</p>}
     {(!waiting || early) && request.paymentLink && viewer === 'client' && request.canPay && <p className="text-sm"><a href={request.paymentLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-teal hover:underline"><CreditCard size={17} aria-hidden="true" />Payer par carte sur {linkName(request.paymentLink)}<ExternalLink size={14} aria-hidden="true" /></a></p>}
+    {(!waiting || early) && fee && <CommissionTransfer amountMillimes={request.remainingMillimes} commission={commission} />}
     {request.account && viewer === 'contractor' && <p className="text-sm text-ink/75">Compte de {request.account.holder}, RIB se terminant par {request.account.ribEnd}. Référence du virement : <strong className="text-ink">{request.reference}</strong></p>}
     {request.state === 'paying' && <p className="text-sm text-ink/75">{viewer === 'contractor' ? `${formatMillimes(request.pendingMillimes)} déclaré par le Client. Vérifiez votre compte, puis répondez dans la liste des versements.` : `${formatMillimes(request.pendingMillimes)} déclaré. L’Artisan vérifie son compte puis confirme.`}</p>}
     {asking ? <ReasonForm title={asking === 'request_refuse' ? 'Pourquoi refusez-vous cette demande ?' : 'Pourquoi retirez-vous cette demande ?'} submit={asking === 'request_refuse' ? 'Refuser la demande' : 'Retirer la demande'} busy={busy} onCancel={() => setAsking(null)}

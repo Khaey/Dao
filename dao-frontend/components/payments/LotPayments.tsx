@@ -22,7 +22,7 @@ import PaymentRequests from './PaymentRequests';
 import { balanceParts } from '../../../dao-backend/src/project-journey/balance';
 import { overpaid } from './balance';
 import { ClientCommission } from '../commission/ClientCommission';
-import { COMMISSION_API, type Commission } from '../../lib/commission';
+import { COMMISSION_API, commissionOn, type Commission } from '../../lib/commission';
 import { heldOpen, historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
 
 const API = '/api/projects/payments';
@@ -50,19 +50,21 @@ export default function LotPayments({ projectId }: { projectId: string }) {
   }, [projectId]);
   useEffect(() => { void reload(); }, [reload]);
   const [commission, setCommission] = useState<Commission | null>(null);
-  useEffect(() => { let live = true; workItemsApi<Commission>(`${COMMISSION_API}?project_id=${encodeURIComponent(projectId)}`).then(c => { if (live) setCommission(c?.mode ? c : null); }, () => undefined); return () => { live = false; }; }, [projectId]);
+  // Réservée au Client : un refus ou une panne laisse les versements utilisables, sans commission affichée.
+  const loadCommission = useCallback(async () => { try { const c = await workItemsApi<Commission>(`${COMMISSION_API}?project_id=${encodeURIComponent(projectId)}`); setCommission(c?.role === 'client' ? c : null); } catch { setCommission(null); } }, [projectId]);
+  useEffect(() => { void loadCommission(); }, [loadCommission]);
 
   const run: Run = async (body, done) => {
     setBusy(true); setError(''); setMessage('');
-    try { setSnapshot(await workItemsApi<PaymentsSnapshot>(API, { idempotencyKey: workItemKey(`pay-${body.action}`), ...body })); setMessage(done); return true; }
+    try { setSnapshot(await workItemsApi<PaymentsSnapshot>(API, { idempotencyKey: workItemKey(`pay-${body.action}`), ...body })); setMessage(done); if (commission) await loadCommission(); return true; }
     catch (e: any) { setError(e?.message ?? 'Opération refusée.'); if (e instanceof WorkItemsError && e.status === 409) await reload(); return false; }
     finally { setBusy(false); }
   };
 
-  async function actCommission(action: 'accept' | 'declare') {
+  async function actCommission(body: { action: 'accept'; termsId: string } | { action: 'declare'; amountMillimes: string }) {
     setBusy(true); setError(''); setMessage('');
-    try { setCommission(await workItemsApi<Commission>(COMMISSION_API, { action, projectId, idempotencyKey: workItemKey(`commission-${action}`) })); setMessage(action === 'accept' ? 'Commission acceptée.' : 'Virement déclaré. D.A.O. vérifie son compte.'); }
-    catch (e: any) { setError(e?.message ?? 'Opération refusée.'); }
+    try { setCommission(await workItemsApi<Commission>(COMMISSION_API, { ...body, projectId, idempotencyKey: workItemKey(`commission-${body.action}`) })); setMessage(body.action === 'accept' ? 'Commission acceptée.' : 'Virement déclaré. D.A.O. vérifie son compte.'); }
+    catch (e: any) { setError(e?.message ?? 'Opération refusée.'); await loadCommission(); }
     finally { setBusy(false); }
   }
 
@@ -98,20 +100,20 @@ export default function LotPayments({ projectId }: { projectId: string }) {
         <SummaryTile icon={<Clock3 size={20} />} testId="payments-pending" value={formatMillimes(totals.pendingMillimes)} label="Déclaré, à confirmer" mobileLabel="À confirmer" hint={totals.disputedCount ? `${formatMillimes(totals.disputedMillimes)} contesté` : null} />
         <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={parts ? formatMillimes(parts.remainingMillimes) : 'À préciser'} label="Reste à payer" hint={parts ? overpaid(parts) ?? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
       </div>}
-      {commission && lots.some(l => l.viewerRole === 'client') && <ClientCommission commission={commission} busy={busy} onAct={action => void actCommission(action)} />}
+      {commission && <ClientCommission commission={commission} busy={busy} onAct={body => void actCommission(body)} />}
       <Card className="space-y-4 p-3.5 sm:p-6">
-        <SectionHeading title="Versements par lot" description={`${snapshot.lots.some(l => l.held) ? 'Suivi déclaratif, confirmé à la main.' : 'Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent.'} Le solde du contrat n’est pas une somme exigible aujourd’hui.`} />
+        <SectionHeading title="Versements par lot" description={`${snapshot.lots.some(l => l.held) ? 'Suivi déclaratif, confirmé à la main.' : commission?.inForce ? 'Suivi déclaratif : l’argent des travaux va directement à l’Artisan.' : 'Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent.'} Le solde du contrat n’est pas une somme exigible aujourd’hui.`} />
         {message && <p role="status" data-testid="payment-message" className="rounded-field border border-deck-line border-l-4 border-l-deck-green bg-transparent px-3.5 py-2.5 text-sm text-ink">{message}</p>}
         {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
         <DataTable label="Versements par lot" rows={lots} columns={columns} rowKey={l => l.awardItemId} deck onRowActivate={l => setSelected(l.awardItemId)}
           rowActionLabel={l => `Voir les versements : ${l.title ?? 'lot attribué'}`} selectedKey={current?.awardItemId ?? null} empty="Aucun lot attribué : les versements se suivent après l’attribution." />
       </Card>
-      {current && <LotDetail key={current.awardItemId} lot={current} scroll={selected === current.awardItemId} projectId={projectId} options={snapshot.planOptions} commission={commission} busy={busy} run={run} agree={agree} onError={setError} />}
+      {current && <LotDetail key={current.awardItemId} lot={current} scroll={selected === current.awardItemId} projectId={projectId} options={snapshot.planOptions} commission={commission} onFee={amountMillimes => void actCommission({ action: 'declare', amountMillimes })} busy={busy} run={run} agree={agree} onError={setError} />}
     </>}
   </div>;
 }
 
-function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError, commission }: { commission: Commission | null; lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
+function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError, commission, onFee }: { commission: Commission | null; onFee: (amountMillimes: string) => void; lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
   const [form, setForm] = useState<null | { correct: LotPayment | null; request?: PaymentRequest }>(null);
   /** Demande en préparation : `0` sans échéance, sinon le numéro de l'échéance choisie. */
   const [asking, setAsking] = useState<number | null>(null);
@@ -169,7 +171,10 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
     </div>}
 
     {form && <PaymentForm key={form.correct?.id ?? form.request?.id ?? 'new'} request={form.request ?? null} lot={lot} projectId={projectId} correct={form.correct} busy={busy} onError={onError} onCancel={() => setForm(null)}
-      onSubmit={async body => { if (await run(body, form.correct ? 'Correction envoyée : l’Artisan doit la confirmer. L’ancienne déclaration reste dans l’historique.' : 'Versement déclaré. Il comptera dans le payé après la confirmation de l’Artisan.')) setForm(null); }} />}
+      onSubmit={async body => { if (await run(body, form.correct ? 'Correction envoyée : l’Artisan doit la confirmer. L’ancienne déclaration reste dans l’historique.' : 'Versement déclaré. Il comptera dans le payé après la confirmation de l’Artisan.')) {
+        // « J'ai fait les deux virements » : la part de D.A.O. est signalée avec celle de l'Artisan.
+        const fee = form.request && !form.request.paymentLink ? commissionOn(String(body.amountMillimes), commission?.inForce ?? null) : null;
+        setForm(null); if (fee && fee.total > BigInt(0)) onFee(String(fee.total)); } }} />}
 
     <DataTable label={`Versements du lot ${lot.title ?? 'attribué'}`} rows={lot.payments} columns={columns} rowKey={p => p.id} deck onRowActivate={p => setOpenId(p.id)}
       rowActionLabel={p => `Ouvrir le versement de ${formatMillimes(p.amountMillimes)} du ${day(p.paidOn)}`} empty="Aucun versement déclaré sur ce lot." />

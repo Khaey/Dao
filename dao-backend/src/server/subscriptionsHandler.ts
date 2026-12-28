@@ -11,7 +11,7 @@ const text = (min: number, max: number): Check => v => typeof v === 'string' && 
 const integer = (min: number, max: number): Check => v => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const empty = (check: Check): Check => v => v === null || check(v);
 const bool: Check = v => typeof v === 'boolean', uuid: Check = v => typeof v === 'string' && UUID.test(v);
-const profile: Check = v => ['contractor', 'client', 'engineering', 'supplier'].includes(v as string);
+const profile: Check = v => ['contractor', 'engineering', 'supplier'].includes(v as string);
 const millimes: Check = v => typeof v === 'string' && /^\d{1,9}$/.test(v);
 const paid: Check = v => v === 'pro' || v === 'company';
 

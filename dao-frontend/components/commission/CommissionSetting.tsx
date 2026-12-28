@@ -2,7 +2,7 @@
 // L'Admin choisit la commission d'un chantier après en avoir parlé avec le Client.
 import { useEffect, useState, type FormEvent } from 'react';
 import { tndToMillimes } from '../../lib/bid-sub-lots';
-import { addVat, COMMISSION_API, commissionOn, parsePercent, percentText, type Commission, type CommissionMode } from '../../lib/commission';
+import { addVat, COMMISSION_API, commissionOn, parsePercent, percentText, type Commission, type CommissionMode, type CommissionTerms } from '../../lib/commission';
 import { formatMillimes } from '../../lib/money';
 import { cn } from '../../lib/utils';
 import { field, label, Primary } from '../payments/parts';
@@ -16,7 +16,7 @@ const modes: Array<{ mode: CommissionMode; name: string; help: string }> = [
 ];
 const sample = '10000000';
 
-function current(c: Commission) {
+function current(c: CommissionTerms) {
   if (c.mode === 'percent') return `${percentText(c.rateBps ?? 0)} HT à chaque paiement`;
   if (c.mode === 'fixed') return `${formatMillimes(c.fixedMillimes)} HT à la signature`;
   return 'Sans commission';
@@ -31,7 +31,7 @@ export default function CommissionSetting({ projectId }: { projectId: string }) 
   function edit() { setMode(saved!.mode); setRate(saved!.rateBps ? String(saved!.rateBps / 100).replace('.', ',') : ''); setAmount(saved!.fixedMillimes ? String(Number(saved!.fixedMillimes) / 1000).replace('.', ',') : ''); setError(''); setMessage(''); setEditing(true); }
   const rateBps = parsePercent(rate), fixed = tndToMillimes(amount.replace(/\s/g, '')), fixedOk = fixed !== null && fixed > 0;
   const ready = mode === 'none' || (mode === 'percent' ? rateBps !== null : fixedOk);
-  const parts = mode === 'percent' ? commissionOn(sample, { ...saved, mode, rateBps, accepted: true }) : mode === 'fixed' && fixedOk ? addVat(BigInt(fixed!), saved.vatBps) : null;
+  const parts = mode === 'percent' ? commissionOn(sample, { ...saved, mode, rateBps }) : mode === 'fixed' && fixedOk ? addVat(BigInt(fixed!), saved.vatBps) : null;
   async function save(event: FormEvent) {
     event.preventDefault(); if (!ready || busy) return;
     setBusy(true); setError('');
@@ -44,7 +44,7 @@ export default function CommissionSetting({ projectId }: { projectId: string }) 
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><h2 className="text-lg font-bold">Commission D.A.O.</h2>
         {!editing && <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink"><strong>{current(saved)}</strong>{saved.mode !== 'none' && <StatusBadge vivid tone={saved.accepted ? 'success' : 'waiting'}>{saved.accepted ? 'Acceptée par le Client' : 'En attente du Client'}</StatusBadge>}</p>}</div>
-      {!editing && <ToolButton onClick={edit}>Modifier</ToolButton>}
+      {!editing && (saved.locked ? <span className="text-sm text-ink/70">Déjà payée</span> : <ToolButton onClick={edit}>Modifier</ToolButton>)}
     </div>
     {message && <p role="status" className="rounded-field border border-deck-line border-l-4 border-l-deck-green px-3.5 py-2.5 text-sm text-ink">{message}</p>}
     {editing && <form onSubmit={save} className="space-y-4 text-sm" aria-label="Commission du chantier">
@@ -53,7 +53,7 @@ export default function CommissionSetting({ projectId }: { projectId: string }) 
       {mode === 'percent' && <label className={cn(label, 'max-w-xs')}>Pourcentage HT<input className={cn(field, 'tabular-nums')} inputMode="decimal" value={rate} aria-invalid={rate !== '' && rateBps === null} onChange={e => setRate(e.target.value)} placeholder="2" /></label>}
       {mode === 'fixed' && <label className={cn(label, 'max-w-xs')}>Montant fixe HT (TND)<input className={cn(field, 'tabular-nums')} inputMode="decimal" value={amount} aria-invalid={amount !== '' && !fixedOk} onChange={e => setAmount(e.target.value)} placeholder="1 200" /></label>}
       {parts && <p className="text-ink" data-testid="commission-example">{mode === 'percent' ? <>Exemple : pour {formatMillimes(sample)} versés à l’Artisan, le Client paie en plus <strong>{formatMillimes(String(parts.total))}</strong> à D.A.O., TVA comprise.</> : <>Le Client paie <strong>{formatMillimes(String(parts.total))}</strong> à D.A.O., TVA comprise, une seule fois.</>}</p>}
-      <p className="text-xs text-ink/60">Le changement vaut pour la suite. Les paiements déjà faits ne changent pas.</p>
+      <p className="text-xs text-ink/60">{saved.inForce && !saved.accepted ? `En attendant sa réponse, l’ancienne commission s’applique : ${current(saved.inForce)}. ` : ''}Le changement vaut pour la suite. Les paiements déjà faits ne changent pas.</p>
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="flex flex-wrap gap-2"><Primary type="submit" disabled={busy || !ready}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Primary><ToolButton disabled={busy} onClick={() => setEditing(false)}>Annuler</ToolButton></div>
     </form>}

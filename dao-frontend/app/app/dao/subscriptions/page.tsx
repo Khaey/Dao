@@ -10,6 +10,7 @@ import { Card, DataTable, SidePanel, StatusBadge, ToolButton, useConfirm, type D
 import { workItemsApi } from '../../../../components/work-items/workItemsApi';
 import { tndToMillimes } from '../../../../lib/bid-sub-lots';
 import { formatMillimes } from '../../../../lib/money';
+import CommissionTransfers from '../../../../components/commission/CommissionTransfers';
 import { ADMIN_API, limitName, longDay, monthsLabel, planName, profileName, stateLabel, subscriptionCommand, type AdminSubscriptions, type Plan, type SubscriberRow, type SubscriptionProfile, type SubscriptionRules } from '../../../../lib/subscriptions';
 import { cn } from '../../../../lib/utils';
 
@@ -34,12 +35,13 @@ export default function AdminSubscriptionsPage() {
   };
   const tabs = { follow: 'Suivi', rules: 'Formules et réglages' } as const;
   return <section className="space-y-3 lg:space-y-4">
-    <StaffHeader slim group="Gouvernance" title="Abonnements" description="Formules, virements et échéances. Rien n’est coupé sans votre décision." />
+    <StaffHeader slim group="Gouvernance" title="Abonnements" description="Formules, virements et échéances, commissions des Clients. Rien n’est coupé sans votre décision." />
     <div role="group" aria-label="Sections des abonnements" className="flex flex-wrap items-center gap-2">{(Object.keys(tabs) as Array<keyof typeof tabs>).map(key => <ToolButton key={key} aria-pressed={tab === key} onClick={() => setTab(key)} className={tab === key ? 'border-vif bg-vif text-white hover:bg-vif' : ''}>{tabs[key]}</ToolButton>)}
-      {data && <StatusBadge vivid tone={data.rules.enabled ? 'success' : 'neutral'}>{data.rules.enabled ? 'Abonnements activés' : 'Désactivés : tout est gratuit'}</StatusBadge>}</div>
+      {data && <StatusBadge vivid tone={data.rules.enabled ? 'success' : 'neutral'}>{data.rules.enabled ? 'Abonnements activés' : 'Abonnements désactivés'}</StatusBadge>}</div>
     {error && <Card className="space-y-3 p-4"><p role="alert" className="text-sm text-red-700">{error}</p>{!data && <ToolButton onClick={() => void load()}>Réessayer</ToolButton>}</Card>}
     <p role="status" className={status ? 'rounded-panel bg-emerald-50 p-3.5 text-sm font-semibold text-emerald-800' : 'sr-only'}>{status}</p>
     {!data && !error && <p className="text-sm text-ink/60">Chargement…</p>}
+    {tab === 'follow' && <CommissionTransfers />}
     {data && (tab === 'follow' ? <Follow data={data} busy={busy} send={send} /> : <Rules data={data} busy={busy} send={send} />)}
   </section>;
 }
@@ -57,7 +59,7 @@ function Follow({ data, busy, send }: { data: AdminSubscriptions; busy: boolean;
     { id: 'ends', header: 'Échéance', stackLabel: 'Échéance', sortValue: r => r.current?.endsOn ?? '', cell: r => <span className="whitespace-nowrap">{r.current ? longDay(r.current.endsOn) : '—'}</span> },
     { id: 'state', header: 'État', sortValue: r => r.pending ? 'a' : r.current?.state ?? '', cell: r => { const s = stateLabel[r.pending ? 'pending' : r.current?.state ?? 'free']; return <StatusBadge vivid tone={s.tone}>{s.label}</StatusBadge>; } },
     { id: 'actions', header: <span className="sr-only">Actions</span>, cell: r => <span className="flex flex-wrap gap-2 xl:flex-nowrap">
-      {r.pending && <><Primary type="button" disabled={busy} onClick={async () => { if (await ask({ title: 'Virement bien reçu ?', text: `${r.name} : ${formatMillimes(r.pending!.amountMillimes)}, référence ${r.pending!.reference}. La formule s’ouvre pour ${monthsLabel[r.pending!.months]}.`, confirm: 'Oui, reçu', danger: false })) await send({ action: 'confirm', paymentId: r.pending!.id }, `Virement confirmé pour ${r.name}.`); }}>Virement reçu</Primary>
+      {r.pending && <><ToolButton disabled={busy} onClick={async () => { if (await ask({ title: 'Virement bien reçu ?', text: `${r.name} : ${formatMillimes(r.pending!.amountMillimes)}, référence ${r.pending!.reference}. La formule s’ouvre pour ${monthsLabel[r.pending!.months]}.`, confirm: 'Oui, reçu', danger: false })) await send({ action: 'confirm', paymentId: r.pending!.id }, `Virement confirmé pour ${r.name}.`); }}>Virement reçu</ToolButton>
         <ToolButton disabled={busy} onClick={() => setRefusing({ row: r, action: 'reject' })}>Non reçu</ToolButton></>}
       {!r.pending && overdue(r) && <><ToolButton disabled={busy} onClick={() => void send({ action: 'extend', userId: r.userId, profile: r.profile, days: grace }, `${r.name} : prolongé de ${grace} jours.`)}>+ {grace} jours</ToolButton>
         <ToolButton disabled={busy} onClick={() => setRefusing({ row: r, action: 'end' })}>Repasser en gratuit</ToolButton></>}</span> },

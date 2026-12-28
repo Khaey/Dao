@@ -11,7 +11,7 @@ const outside = new RegExp([
   'app/(app/(dao|engineering|execution)|api|conditions|confidentialite|mentions-legales|auth/activate-staff)/',
   'components/(backoffice|referential|prices)/', 'components/(Oce|LegalPage|ProfessionalDossierReview|StaffInvite)',
   'components/settings/(Admin|Manager)', 'components/simulator/SimulatorRatesAdmin', 'components/reviews/ModerationQueue',
-  'components/support/SupportQueue', 'components/contracts/SignatureReadiness', 'NativeExecutionTablePrototype', 'mock-data',
+  'components/support/SupportQueue', 'components/contracts/SignatureReadiness', 'components/commission/Commission', 'NativeExecutionTablePrototype', 'mock-data',
   'lib/(backoffice|integrations|legal|referential|i18n/)', 'demo-runtime/', 'app/demo/chantier',
 ].join('|'));
 

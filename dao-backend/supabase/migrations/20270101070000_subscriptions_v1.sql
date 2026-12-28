@@ -1,7 +1,8 @@
 -- Abonnements par profil : formules, virement confirmé par l'Admin, essai, rappel et limites de la formule gratuite.
 -- Désactivé à la livraison : tant que l'Admin n'active rien, aucune limite ne s'applique et rien ne change pour personne.
 -- Aucun prélèvement ni renouvellement automatique. Une échéance dépassée est signalée ; seul l'Admin repasse un compte en gratuit.
--- Les limites portent uniquement sur une nouvelle action (chantier, offre, mission) ; l'existant reste toujours accessible.
+-- Le Client n'a pas d'abonnement : il paie une commission, réglée chantier par chantier (20270101080000).
+-- Les limites portent uniquement sur une nouvelle action (offre, mission) ; l'existant reste toujours accessible.
 begin;
 
 create table dao_private.subscription_rules (
@@ -18,15 +19,15 @@ insert into dao_private.subscription_rules default values;
 
 -- `ready` : l'espace ou les fonctions existent dans D.A.O. ; ce qui n'est pas construit ne peut pas être vendu.
 create table dao_private.subscription_profiles (
-  profile text primary key check (profile in ('contractor','client','engineering','supplier')),
+  profile text primary key check (profile in ('contractor','engineering','supplier')),
   position integer not null,
   charged boolean not null default false,
   ready boolean not null,
   check (ready or not charged)
 );
-insert into dao_private.subscription_profiles(profile, position, ready) values ('contractor',1,true), ('client',2,true), ('engineering',3,true), ('supplier',4,false);
+insert into dao_private.subscription_profiles(profile, position, ready) values ('contractor',1,true), ('engineering',2,true), ('supplier',3,false);
 
--- `use_limit` : offres publiques par mois (Artisan), chantiers en cours (Client), missions en même temps (technique) ; null = illimité.
+-- `use_limit` : offres publiques par mois (Artisan), missions en même temps (technique) ; null = illimité.
 create table dao_private.subscription_plans (
   profile text not null references dao_private.subscription_profiles,
   plan text not null check (plan in ('free','pro','company')),
@@ -39,7 +40,6 @@ create table dao_private.subscription_plans (
 );
 insert into dao_private.subscription_plans(profile, plan, price_millimes, use_limit, ready) values
   ('contractor','free',0,3,true), ('contractor','pro',39000,null,true), ('contractor','company',99000,null,false),
-  ('client','free',0,1,true), ('client','pro',29000,null,true),
   ('engineering','free',0,2,true), ('engineering','pro',59000,null,true),
   ('supplier','free',0,null,false), ('supplier','pro',49000,null,false);
 
@@ -108,7 +108,6 @@ create function dao_private.subscription_has_profile(p_user uuid, p_profile text
 language sql stable security definer set search_path='' as $$
   select case p_profile
     when 'contractor' then exists(select 1 from public.contractor_profiles where user_id = p_user)
-    when 'client' then exists(select 1 from public.user_roles where user_id = p_user and role = 'client')
     when 'engineering' then exists(select 1 from public.engineering_qualifications where user_id = p_user)
     else false end;
 $$;
@@ -123,8 +122,6 @@ $$;
 create function dao_private.subscription_used(p_user uuid, p_profile text) returns integer
 language sql stable security definer set search_path='' as $$
   select case p_profile
-    when 'client' then (select count(*)::int from public.projects p where p.client_id = p_user and p.status in ('draft','open')
-      and coalesce((select e.event_type from public.project_closure_events e where e.project_id = p.id order by e.seq desc limit 1), 'reopened') <> 'closed')
     when 'contractor' then (select count(*)::int from (
       select v.bid_id from public.bid_versions v join public.contractor_profiles c on c.id = v.contractor_id
       where c.user_id = p_user and v.submitted_at is not null and dao_private.subscription_counts_bid(v.publication_id, v.contractor_id)
@@ -152,19 +149,9 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('subscription:' || p_profile || ':' || p_user, 0));
   if dao_private.subscription_used(p_user, p_profile) < v_limit then return; end if;
   raise exception using errcode='P0001', hint='subscription_limit', message = case p_profile
-    when 'client' then 'Votre formule gratuite est déjà utilisée par un chantier en cours. Clôturez-le ou choisissez une formule dans Mon abonnement.'
     when 'contractor' then 'Vous avez envoyé toutes les offres publiques gratuites de ce mois. Vos invitations restent ouvertes ; pour les autres DAO, voyez Mon abonnement.'
     else 'Vous suivez déjà toutes les missions de la formule gratuite. Terminez-en une ou choisissez une formule dans Mon abonnement.' end;
 end; $$;
-
--- Seul le Client qui crée lui-même un chantier est concerné : ni un import technique, ni un chantier ouvert par quelqu'un d'autre.
-create function dao_private.subscription_guard_project() returns trigger
-language plpgsql security definer set search_path='' as $$
-begin
-  if new.client_id is not null and new.client_id = auth.uid() then perform dao_private.subscription_require_room(new.client_id, 'client'); end if;
-  return new;
-end; $$;
-create trigger subscription_guard_project before insert on public.projects for each row execute function dao_private.subscription_guard_project();
 
 create function dao_private.subscription_guard_bid() returns trigger
 language plpgsql security definer set search_path='' as $$

@@ -4,7 +4,7 @@ import { noSideScroll, signIn } from './support/signed-in';
 // Abonnements : écrans de l'abonné et de l'Admin, API simulée. Droits, prix et limites sont prouvés en base (subscriptions-cases).
 const id = (n: number) => `20000000-0000-4000-8000-0000000000${n}`;
 const plan = (name: string, tnd: number, limit: number | null = null, ready = true) => ({ plan: name, priceMillimes: String(tnd * 1000), limit, ready });
-const contractor = [plan('free', 0, 3), plan('pro', 39)], client = [plan('free', 0, 1), plan('pro', 29)], engineering = [plan('free', 0, 2), plan('pro', 59)];
+const contractor = [plan('free', 0, 3), plan('pro', 39)], engineering = [plan('free', 0, 2), plan('pro', 59)];
 const account = { holder: 'D.A.O. (exemple)', rib: '10006035183598478831', reference: 'ABO-1A2B3C4D' };
 const payment = (n: number, state: string, extra: object = {}) => ({ id: id(n), plan: 'pro', months: 3, amountMillimes: '117000', reference: 'ABO-1A2B3C4D', state, declaredAt: '2026-12-26T09:00:00Z', decidedAt: null, reason: null, ...extra });
 const mine = (profile: string, plans: object[], extra: object = {}) => ({ profile, charged: true, plans, current: null, used: 1, canTry: true, account, payments: [] as any[], ...extra });
@@ -31,12 +31,11 @@ async function openMine(page: Page, role: 'client' | 'contractor', profiles: any
 }
 const adminRow = (n: number, name: string, profile: string, current: object | null, pending: object | null, last: object | null) => ({ userId: id(n), profile, name, current, pending, last });
 const adminData = () => ({ rules: { enabled: true, trialDays: 30, reminderDays: 7, graceDays: 15, accountHolder: account.holder, rib: account.rib },
-  profiles: [{ profile: 'contractor', charged: true, ready: true, plans: [...contractor, plan('company', 99, null, false)] }, { profile: 'client', charged: true, ready: true, plans: client },
+  profiles: [{ profile: 'contractor', charged: true, ready: true, plans: [...contractor, plan('company', 99, null, false)] },
     { profile: 'engineering', charged: true, ready: true, plans: engineering }, { profile: 'supplier', charged: false, ready: false, plans: [plan('free', 0, null, false), plan('pro', 49, null, false)] }],
   receivedMillimes: '1107000', rows: [
     adminRow(11, 'Électricité Exemple', 'contractor', null, payment(1, 'pending'), null), adminRow(12, 'Plomberie Exemple', 'contractor', now('paid', '2027-03-14'), null, payment(2, 'confirmed')),
-    adminRow(13, 'Peinture Exemple', 'contractor', now('late', '2026-12-08'), null, payment(3, 'confirmed')), adminRow(14, 'Bureau Études Exemple', 'engineering', now('trial', '2027-01-09', 'trial'), null, null),
-    adminRow(15, 'Client Exemple', 'client', now('paid', '2027-12-02'), null, payment(4, 'confirmed', { months: 12, amountMillimes: '290000' }))] });
+    adminRow(13, 'Peinture Exemple', 'contractor', now('late', '2026-12-08'), null, payment(3, 'confirmed')), adminRow(14, 'Bureau Études Exemple', 'engineering', now('trial', '2027-01-09', 'trial'), null, null)] });
 async function openAdmin(page: Page, data = adminData()) {
   const sent: any[] = [], login = await setup(page, 'dao_admin', false);
   await page.route('**/api/dao/subscriptions', r => { if (r.request().method() === 'POST') sent.push(r.request().postDataJSON()); return r.fulfill({ json: { data } }); });
@@ -76,18 +75,12 @@ test('an Artisan chooses a plan, reads the account and reports the transfer', as
 });
 
 test('several profiles, one free trial, and an overdue plan that stays open', async ({ page }) => {
-  const sent = await openMine(page, 'client', [mine('client', client), mine('engineering', engineering, { current: now('late', '2026-12-01'), canTry: false })]);
-  await shot(page, '4-client');
-  await page.getByRole('button', { name: 'Choisir Suivi plus' }).click(); await page.getByRole('button', { name: 'Essayer 30 jours sans payer' }).click();
-  await expect(page.getByText('Votre essai a commencé.')).toBeVisible(); expect(sent[0]).toMatchObject({ action: 'start_trial', profile: 'client' });
+  const sent = await openMine(page, 'contractor', [mine('contractor', contractor), mine('engineering', engineering, { current: now('late', '2026-12-01'), canTry: false })]);
+  await shot(page, '4-deux-profils');
+  await page.getByRole('button', { name: 'Choisir Pro' }).click(); await page.getByRole('button', { name: 'Essayer 30 jours sans payer' }).click();
+  await expect(page.getByText('Votre essai a commencé.')).toBeVisible(); expect(sent[0]).toMatchObject({ action: 'start_trial', profile: 'contractor' });
   await page.getByRole('button', { name: 'Architecte' }).click();
   await expect(page.getByText(/Votre formule reste ouverte en attendant/)).toBeVisible();
-});
-
-test('a Client sees the limit before filling the form', async ({ page }) => {
-  await openMine(page, 'client', [mine('client', client)]);
-  await page.goto('/app/projects/new');
-  await expect(page.getByText(/Votre formule gratuite est déjà utilisée/)).toBeVisible(); await shot(page, '5-nouveau-chantier');
 });
 
 test('the Admin confirms a transfer, refuses with a reason and decides on a late plan', async ({ page }) => {
@@ -105,7 +98,7 @@ test('the Admin confirms a transfer, refuses with a reason and decides on a late
 test('the Admin settings: no activation without an account, unbuilt profiles locked', async ({ page }) => {
   const data = adminData(); data.rules = { ...data.rules, enabled: false, accountHolder: null as any, rib: null as any };
   const sent = await openAdmin(page, data);
-  await expect(page.getByText('Désactivés : tout est gratuit')).toBeVisible();
+  await expect(page.getByText('Abonnements désactivés')).toBeVisible();
   await page.getByRole('button', { name: 'Formules et réglages' }).click();
   await expect(page.getByRole('switch', { name: 'Abonnements' })).toBeDisabled(); await expect(page.getByRole('switch', { name: 'Fournisseur et loueur' })).toBeDisabled();
   await page.getByLabel('RIB (20 chiffres)').fill('10006035183598478832'); await expect(page.getByText(/RIB invalide/)).toBeVisible();
