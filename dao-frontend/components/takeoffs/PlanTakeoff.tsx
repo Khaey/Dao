@@ -74,6 +74,7 @@ export default function PlanTakeoff(props: Props) {
       <select
         id="takeoff-plan"
         className={fieldClass}
+        disabled={props.busy}
         value={id}
         onChange={(event) => {
           setId(event.target.value);
@@ -340,7 +341,7 @@ function Workspace({
   ];
 
   return (
-    <div className="min-w-0 space-y-3">
+    <fieldset disabled={busy || sending} className="min-w-0 space-y-3 border-0 p-0">
       <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-1 overflow-x-auto whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
         {['Échelle', 'Tracé', 'Quantités'].map((label, index) => (
           <button
@@ -494,6 +495,6 @@ function Workspace({
           )}
         </Card>
       </div>
-    </div>
+    </fieldset>
   );
 }
