@@ -552,6 +552,16 @@ test('added works: priced from the list, equivalents only add the difference, ne
   // Une seule piscine, en coque si elle est cochée.
   assert.deepEqual(price(['pool', 'piscine_en_coque']).lines.map(l => l.basis), ['environ 32 m²']);
   assert.equal(price(['pool', 'piscine_en_coque']).lines[0].label, 'piscine_en_coque');
+  // Neuf ouvrages tirés de devis (28/12/2026) : tous chiffrés en rénovation, l'escalier d'une maison neuve est déjà compris.
+  const quoted = { btp_work_mur_de_cloture_enduit: 230000, btp_work_mur_exterieur_double: 59000, btp_work_escalier_en_beton: 2850000, btp_work_marche_en_marbre: 115000, btp_work_seuil_en_marbre: 100000,
+    btp_work_enduit_monocouche: 36000, btp_work_forme_de_pente_du_toit: 30000, btp_work_etancheite_liquide_avec_fibre_de_verre: 25000, btp_work_trottoir: 70000 };
+  const nine = Object.keys(quoted).map(code => code.replace('btp_work_', ''));
+  const added = price(nine, {}, { ...prices, ...quoted });
+  assert.equal(added.lines.length + added.included.length, 9); assert.equal(added.unpriced.length, 0);
+  // 60 m × 230 TND HT, TVA de 19 %, plus ou moins 20 %.
+  assert.deepEqual([added.lines[0].basis, added.lines[0].min, added.lines[0].max], ['environ 60 m', 13150000, 19700000]);
+  const house = price(nine, { rooms: null, condition: null, dwelling: null, model: 'r1', sizes: { surface: 150 } }, { ...prices, ...quoted });
+  assert.ok(!house.lines.some(l => l.code === 'btp_work_escalier_en_beton')); assert.equal(house.unpriced.length, 0);
   // Sans prix dans la liste ou ouvrage inconnu : signalé, jamais une erreur.
   assert.deepEqual(price(['climatiseur_split_12_000_btu', 'ouvrage_inconnu'], {}, Object.fromEntries(workPrices.map(p => [p.code, p.amount]))).unpriced.length, 2);
 });
