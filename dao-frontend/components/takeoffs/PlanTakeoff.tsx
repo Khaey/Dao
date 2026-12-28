@@ -1,23 +1,42 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { Card } from '../ui';
+
+import { useEffect, useMemo, useState } from 'react';
+import { Card, DataTable, StatusBadge, ToolButton, Button, type DataColumn } from '../ui';
 import { fieldClass, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { loadDossier, currentRevision, type DossierDocument } from '../documents/dossier-model';
 import { UNIT_SYMBOLS, scopeKeyFrom } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
 import { calibration, measure, positive, finishes, type Opening, type Point } from './planGeometry';
 import PlanViewer from './PlanViewer';
 
-type Plan = { file: DossierDocument; version: number; revision: string; title: string };
+type Plan = { file: DossierDocument; version: number; revision: string; title: string; photo: boolean };
+type QuantityRow = {
+  key: string;
+  title: string;
+  unit: string;
+  value: number | null;
+  formula: string;
+  unavailable?: string;
+  displayOnly?: boolean;
+  referenceTerms?: RegExp;
+};
 type Props = {
   projectId: string;
   items: { id: string; label: string; unit: string; precision: number }[];
+  usedScopes?: { workItemId: string | null; scopeKey: string }[];
   save: (body: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
   error: string;
 };
-const action =
-  'rounded-xl bg-[#F26B1D] px-4 py-3 font-bold text-white disabled:bg-stone-200 disabled:text-stone-500';
+type ShapeKind = 'piece' | 'line' | 'slab';
+
 const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 4 });
+const formatQuantity = (n: number, precision: number) => n.toFixed(precision).replace('.', ',');
+const stableHash = (value: string) => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(36);
+};
+
 export default function PlanTakeoff(props: Props) {
   const [plans, setPlans] = useState<Plan[]>(),
     [id, setId] = useState(''),
@@ -31,12 +50,12 @@ export default function PlanTakeoff(props: Props) {
         if (active)
           setPlans(
             d.families.flatMap((f) => {
-              const r = currentRevision(f),
-                file = r?.document;
+              const revision = currentRevision(f),
+                file = revision?.document;
               return file &&
-                r.fileStatus === 'approved' &&
+                revision.fileStatus === 'approved' &&
                 ['application/pdf', 'image/jpeg', 'image/png'].includes(file.mimeType)
-                ? [{ file, version: r.revisionNo, revision: r.id, title: f.title }]
+                ? [{ file, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo' }]
                 : [];
             }),
           );
@@ -48,15 +67,16 @@ export default function PlanTakeoff(props: Props) {
       active = false;
     };
   }, [props.projectId]);
-  const plan = plans?.find((p) => p.revision === id);
+  const plan = plans?.find((candidate) => candidate.revision === id);
   return (
-    <fieldset disabled={props.busy} className="min-w-0 space-y-2 text-sm text-ink">
+    <div className="min-w-0 space-y-3 text-sm text-ink">
+      <label className="sr-only" htmlFor="takeoff-plan">Plan du dossier</label>
       <select
-        aria-label="Plan du dossier"
+        id="takeoff-plan"
         className={fieldClass}
         value={id}
-        onChange={(e) => {
-          setId(e.target.value);
+        onChange={(event) => {
+          setId(event.target.value);
           setPage(1);
           setPages(1);
         }}
@@ -65,21 +85,21 @@ export default function PlanTakeoff(props: Props) {
           {error
             ? 'Dossier indisponible'
             : !plans
-              ? 'Chargement…'
+              ? 'Chargement des plans…'
               : !plans.length
                 ? 'Ajoutez un PDF, JPG ou PNG approuvé dans Documents'
                 : 'Choisir un plan du dossier'}
         </option>
-        {plans?.map((p) => (
-          <option key={p.revision} value={p.revision}>
-            {p.title} · V{p.version} · {p.file.originalName}
+        {plans?.map((candidate) => (
+          <option key={candidate.revision} value={candidate.revision}>
+            {candidate.title} · V{candidate.version} · {candidate.file.originalName}
           </option>
         ))}
       </select>
       {plan && (
         <Workspace
           {...props}
-          key={id + ':' + page}
+          key={`${id}:${page}`}
           plan={plan}
           page={page}
           pages={pages}
@@ -87,9 +107,10 @@ export default function PlanTakeoff(props: Props) {
           setPages={setPages}
         />
       )}
-    </fieldset>
+    </div>
   );
 }
+
 function Workspace({
   plan,
   page,
@@ -97,6 +118,7 @@ function Workspace({
   setPage,
   setPages,
   items,
+  usedScopes = [],
   save,
   error,
   busy,
@@ -107,444 +129,371 @@ function Workspace({
   setPage: (n: number) => void;
   setPages: (n: number) => void;
 }) {
-  const [step, go] = useState(0),
-    [marks, setMarks] = useState<Point[]>([]),
-    [points, setPoints] = useState<Point[]>([]);
-  const [multi, setMulti] = useState(false),
-    [zone, setZone] = useState<Point[]>([]);
-  const [first, setFirst] = useState(''),
-    [second, setSecond] = useState(''),
-    [accepted, accept] = useState(false);
-  const [mode, setMode] = useState('Pièce'),
-    [name, setName] = useState('');
-  const [height, setHeight] = useState(''),
-    [thickness, setThickness] = useState('');
-  const [openings, setOpenings] = useState<Opening[]>([]),
-    [confirmed, confirm] = useState(false);
-  const [selection, select] = useState<Record<string, string>>({}),
-    [sent, setSent] = useState<string[]>([]),
-    [sending, setSending] = useState(false);
+  const [step, setStep] = useState(0);
+  const [marks, setMarks] = useState<Point[]>([]);
+  const [zone, setZone] = useState<Point[]>([]);
+  const [multipleScales, setMultipleScales] = useState(false);
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const [acceptedScale, setAcceptedScale] = useState(false);
+  const [kind, setKind] = useState<ShapeKind>('piece');
+  const [traces, setTraces] = useState<Record<ShapeKind, Point[]>>({ piece: [], line: [], slab: [] });
+  const [name, setName] = useState('');
+  const [height, setHeight] = useState('');
+  const [thickness, setThickness] = useState('');
+  const [openings, setOpenings] = useState<Opening[]>([]);
+  const [openingsConfirmed, setOpeningsConfirmed] = useState(false);
+  const [heightConfirmed, setHeightConfirmed] = useState(false);
+  const [selection, setSelection] = useState<Record<string, string>>({});
+  const [sent, setSent] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
+
   const scale = calibration(marks, first, second);
-  const line = mode === 'Ligne',
-    slab = mode === 'Dalle',
-    room = !line && !slab;
+  const points = traces[kind];
+  const line = kind === 'line';
+  const slab = kind === 'slab';
+  const room = kind === 'piece';
   const shape = scale && measure(points, scale.scale, !line);
-  const finish = shape && finishes(shape.length, height, openings, confirmed);
-  const zoning = multi && zone.length < 2;
-  const active = step ? points : zoning ? zone : marks;
-  const update = step ? setPoints : zoning ? setZone : setMarks;
-  const rows = shape
-    ? [
-        { key: 'sol', title: 'Sol', unit: 'm2', value: room ? shape.area : 0, formula: 'Contour intérieur' },
-        { key: 'ligne', title: 'Ligne', unit: 'm', value: line ? shape.length : 0, formula: 'Somme des segments' },
-        {
-          key: 'plinthe',
-          title: 'Plinthes',
-          unit: 'm',
-          value: room && finish ? finish.base : 0,
-          formula: fmt(shape.length) + ' − ' + fmt(finish?.doors ?? 0) + ' m de portes',
-        },
-        {
-          key: 'murs',
-          title: 'Murs intérieurs à enduire ou peindre',
-          unit: 'm2',
-          value: room && finish ? finish.walls : 0,
-          formula: fmt(shape.length) + ' × ' + height + ' − ' + fmt(finish?.deductions ?? 0) + ' m²',
-        },
-        {
-          key: 'dalle',
-          title: 'Dalle',
-          unit: 'm3',
-          value: slab ? (shape.area * positive(thickness)) / 100 : 0,
-          formula: fmt(shape.area) + ' m² × ' + thickness + ' cm / 100',
-        },
-      ].filter((r) => r.value > 0 && Number.isFinite(r.value))
-    : [];
-  function field(label: string, value: string, set: (v: string) => void) {
+  const zoning = multipleScales && zone.length < 2;
+  const activePoints = step === 0 ? (zoning ? zone : marks) : points;
+  const updatePoints = step === 0
+    ? (zoning ? setZone : setMarks)
+    : (next: Point[]) => setTraces((previous) => ({ ...previous, [kind]: next }));
+  const photo = plan.photo;
+
+  const rows = useMemo<QuantityRow[]>(() => {
+    if (!shape) return [];
+    if (line)
+      return [{ key: 'line', title: 'Ligne · longueur de maçonnerie', unit: 'm', value: shape.length, formula: 'Longueur de la ligne tracée', referenceTerms: /maçon|mur porteur|mur de|brique|bloc béton/i }];
+    if (slab) {
+      const volume = positive(thickness) ? (shape.area * positive(thickness)) / 100 : null;
+      return [
+        { key: 'slab-area', title: 'Surface du contour extérieur', unit: 'm2', value: shape.area, formula: 'Contour extérieur séparé · murs compris', displayOnly: true },
+        { key: 'slab-volume', title: 'Dalle · volume', unit: 'm3', value: volume, formula: `${fmt(shape.area)} m² × ${thickness || 'épaisseur à indiquer'} cm / 100`, unavailable: positive(thickness) ? undefined : 'Indiquer l’épaisseur', referenceTerms: /dalle|plancher|béton|ossature/i },
+      ];
+    }
+    const wallsReady = positive(height) > 0 && heightConfirmed && openingsConfirmed;
+    const openingsReady = openingsConfirmed && openings.every((opening) => positive(opening.width) > 0 && positive(opening.height) > 0);
+    const invalidOpeningHeight = openings.some((opening) => positive(height) > 0 && positive(opening.height) > positive(height));
+    const completedFinish = openingsReady && wallsReady ? finishes(shape.length, height, openings, true) : null;
+    const plinthsReady = openingsReady ? finishes(shape.length, '', openings, true) : null;
+    return [
+      { key: 'floor', title: 'Sol', unit: 'm2', value: shape.area, formula: 'Surface du contour intérieur', referenceTerms: /sol|carrelage|faïence|revêtement/i },
+      { key: 'walls', title: 'Murs intérieurs à enduire ou peindre', unit: 'm2', value: completedFinish?.walls ?? null, formula: `${fmt(shape.length)} m × ${height || 'hauteur à indiquer'} m − ouvertures`, unavailable: !positive(height) || !heightConfirmed ? 'Indiquer la hauteur' : !openingsConfirmed ? 'Confirmer portes et fenêtres' : !openingsReady || invalidOpeningHeight ? 'Vérifier les ouvertures' : undefined, referenceTerms: /enduit|peinture|plâtre|revêtement.*mur|mur.*(enduit|peint|plâtre)/i },
+      { key: 'baseboards', title: 'Plinthes', unit: 'm', value: plinthsReady?.base ?? null, formula: `${fmt(shape.length)} m − largeur des portes`, unavailable: !openingsConfirmed ? 'Confirmer portes et fenêtres' : !openingsReady ? 'Vérifier les ouvertures' : undefined, referenceTerms: /plinthe/i },
+    ];
+  }, [shape, line, slab, thickness, room, height, heightConfirmed, openingsConfirmed, openings]);
+
+  const eligible = (row: QuantityRow) => row.value !== null && Number.isFinite(row.value) && row.value > 0 && !row.unavailable;
+  const optionsFor = (row: QuantityRow) => items.filter((item) => item.unit === row.unit && (!row.referenceTerms || row.referenceTerms.test(item.label)));
+  const scopeFor = (row: QuantityRow) => {
+    const shapeKey = `${marks.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}|${points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}|${first}|${second}|${zone.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}`;
+    const scope = `plan-${plan.file.id.slice(0, 8)}-${plan.revision.slice(0, 8)}-${page}-${kind}-${row.key}-${stableHash(shapeKey)}`;
+    return scopeKeyFrom(scope).slice(0, 80);
+  };
+  const isUsed = (row: QuantityRow, itemId: string) => usedScopes.some(
+    (used) => used.workItemId === itemId && used.scopeKey === scopeFor(row),
+  );
+  const selectedRows = rows.filter((row) => row.key in selection && !sent.includes(row.key));
+  const matched = (row: QuantityRow) => items.find(
+    (item) => item.id === selection[row.key] && item.unit === row.unit && optionsFor(row).some((option) => option.id === item.id),
+  );
+  const valid = selectedRows.length > 0 && selectedRows.every((row) => {
+    const item = matched(row);
+    return Boolean(item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
+  });
+
+  function field(label: string, value: string, set: (value: string) => void, onEdit?: () => void) {
     return (
-      <label className="block">
+      <label className="block text-sm font-semibold text-ink">
         {label}
         <input
-          className={fieldClass}
+          className={`${fieldClass} mt-1`}
           inputMode="decimal"
           maxLength={14}
           value={value}
-          onChange={(e) => {
-            set(e.target.value);
-            accept(false);
+          onChange={(event) => {
+            set(event.target.value);
+            onEdit?.();
           }}
         />
       </label>
     );
   }
-  function reset() {
-    setPoints([]);
+
+  function clearTraces() {
+    setTraces({ piece: [], line: [], slab: [] });
     setOpenings([]);
-    confirm(false);
+    setOpeningsConfirmed(false);
     setHeight('');
+    setHeightConfirmed(false);
     setThickness('');
-    select({});
-    setSent([]);
     setName('');
+    setSelection({});
+    setSent([]);
   }
-  function recalibrate() {
-    reset();
+
+  function resetCalibration() {
+    clearTraces();
     setZone([]);
     setMarks([]);
     setFirst('');
     setSecond('');
-    accept(false);
-    go(0);
+    setAcceptedScale(false);
+    setStep(0);
   }
-  const chosen = rows.filter((r) => selection[r.key] !== undefined && !sent.includes(r.key));
-  const match = (r: (typeof rows)[number]) => items.find((i) => i.id === selection[r.key] && i.unit === r.unit);
-  const valid =
-    chosen.length > 0 &&
-    chosen.every((r) => {
-      const i = match(r);
-      return i && r.value < 1e9 && Number(r.value.toFixed(i.precision)) > 0;
-    });
+
   async function send() {
     if (!valid || !scale || sending) return;
     setSending(true);
     try {
-      for (const r of chosen) {
-        const item = match(r)!;
-        const scope = 'plan-' + r.key + '-' + scopeKeyFrom(name).slice(0, 55);
-        const reference =
-          `Plan ${plan.file.id} · révision ${plan.revision} V${plan.version} · p. ${page} · ${first} m, contrôle ${second} m (écart ${fmt(scale.percent)} %) · ${r.formula} · ${plan.title}`.slice(
-            0,
-            300,
-          );
-        if (
-          !(await save({
-            action: 'enter_quantity',
-            work_item_id: item.id,
-            scope_key: scope,
-            label: name.trim() + ' · ' + r.title,
-            reference,
-            quantity: { value: r.value.toFixed(6), unit: item.unit },
-          }))
-        )
-          break;
-        setSent((s) => [...s, r.key]);
+      for (const row of selectedRows) {
+        const item = matched(row);
+        if (!item || row.value === null || isUsed(row, item.id)) continue;
+        const reference = `Plan ${plan.file.id} · révision ${plan.revision} V${plan.version} · p. ${page} · échelle ${first} m, contrôle ${second} m, écart ${fmt(scale.percent)} % · ${row.formula} · ${plan.title}`.slice(0, 300);
+        const saved = await save({
+          action: 'enter_quantity',
+          work_item_id: item.id,
+          scope_key: scopeFor(row),
+          label: `${name.trim()} · ${row.title}`.slice(0, 160),
+          reference,
+          quantity: { value: row.value.toFixed(6), unit: item.unit },
+        });
+        if (!saved) break;
+        setSent((previous) => [...previous, row.key]);
       }
     } finally {
       setSending(false);
     }
   }
+
+  const columns: DataColumn<QuantityRow>[] = [
+    {
+      id: 'work',
+      header: 'Ouvrage et calcul',
+      cell: (row) => (
+        <div className="min-w-0">
+          <p className="font-semibold text-ink">{row.title}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink/65">{row.formula}</p>
+          {row.unavailable && <p className="mt-1 text-xs font-semibold text-ink/65">{row.unavailable}</p>}
+          {row.key === 'baseboards' && optionsFor(row).length === 0 && <StatusBadge vivid tone="neutral">Hors référentiel</StatusBadge>}
+        </div>
+      ),
+    },
+    {
+      id: 'quantity',
+      header: 'Quantité',
+      align: 'right',
+      cell: (row) => {
+        const item = matched(row);
+        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? '—' : `${item ? formatQuantity(row.value, item.precision) : fmt(row.value)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
+      },
+    },
+    {
+      id: 'keep',
+      header: 'Ajouter au brouillon',
+      cell: (row) => {
+        const options = optionsFor(row);
+        const checked = row.key in selection;
+        const chosen = matched(row);
+        const alreadyAdded = chosen ? isUsed(row, chosen.id) : false;
+        if (row.displayOnly) return <StatusBadge vivid tone="neutral">Surface calculée</StatusBadge>;
+        if (!eligible(row) && !checked) return <span className="text-xs text-ink/60">{row.unavailable ?? 'Quantité à vérifier'}</span>;
+        if (!options.length && !checked) return <span className="text-xs text-ink/60">Aucun ouvrage compatible</span>;
+        return (
+          <div className="min-w-40 space-y-2">
+            <label className="flex min-h-10 items-center gap-2 font-semibold">
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={sent.includes(row.key)}
+                onChange={(event) => {
+                  const next = { ...selection };
+                  if (event.target.checked) next[row.key] = '';
+                  else delete next[row.key];
+                  setSelection(next);
+                }}
+              />
+              Conserver
+            </label>
+            {checked && (
+              <select
+                className={fieldClass}
+                aria-label={`Ouvrage du référentiel · ${row.title}`}
+                disabled={sent.includes(row.key)}
+                value={selection[row.key]}
+                onChange={(event) => setSelection({ ...selection, [row.key]: event.target.value })}
+              >
+                <option value="">Choisir un ouvrage</option>
+                {options.map((item) => {
+                  const used = isUsed(row, item.id);
+                  return <option key={item.id} value={item.id} disabled={used}>{item.label} · {UNIT_SYMBOLS[item.unit]}{used ? ' · déjà présent' : ''}</option>;
+                })}
+              </select>
+            )}
+            {alreadyAdded && <p className="text-xs font-semibold text-ink/65">Déjà présent dans les métrés</p>}
+            {sent.includes(row.key) && <StatusBadge vivid tone="success">Brouillon enregistré</StatusBadge>}
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
-    <>
-      <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-white p-1 text-xs font-semibold sm:gap-3 sm:text-sm">
-        {['Échelle', 'Tracé', 'Surfaces', 'Métrés'].map((t, i) => (
+    <div className="min-w-0 space-y-3">
+      <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-1 overflow-x-auto whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
+        {['Échelle', 'Tracé', 'Quantités'].map((label, index) => (
           <button
-            key={t}
-            className={step === i ? 'rounded-lg bg-[#F26B1D] p-2 text-white' : 'py-2'}
-            disabled={i >= step || !!sent.length}
+            key={label}
+            type="button"
+            aria-current={step === index ? 'step' : undefined}
+            className={step === index ? 'min-h-9 shrink-0 rounded-chip bg-vif px-3 text-sm font-bold text-white' : 'min-h-9 shrink-0 rounded-chip px-3 text-sm font-semibold text-ink hover:bg-deck-closed'}
+            disabled={index > step || (step === 2 && sent.length > 0)}
             onClick={() => {
-              if (i === 0) recalibrate();
-              else {
-                go(i);
-                select({});
-              }
+              if (index === 0) resetCalibration();
+              else if (index < step) setStep(index);
             }}
           >
-            {t}
+            {index + 1}. {label}
           </button>
         ))}
-        <select
-          className="ml-auto max-w-24"
-          aria-label="Page"
-          value={page}
-          onChange={(e) => setPage(+e.target.value)}
-        >
-          {Array.from({ length: pages }, (_, i) => (
-            <option value={i + 1} key={i}>
-              P.{i + 1}/{pages}
-            </option>
-          ))}
-        </select>
-        {scale && <span title="Échelle en mètres par pixel">{fmt(scale.scale)} m/px</span>}
-      </div>
-      <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <PlanViewer
-          file={plan.file}
-          page={page}
-          onPages={setPages}
-          points={active}
-          limit={step ? 500 : zoning ? 2 : 4}
-          closed={!!step && !line}
-          zone={multi ? zone : undefined}
-          colors={!step}
-          change={
-            step > 1
-              ? undefined
-              : (p) => {
-                  if (zoning && p.length === 2 && (Math.abs(p[0].x - p[1].x) < 2 || Math.abs(p[0].y - p[1].y) < 2))
-                    return;
-                  update(p);
-                  accept(false);
-                  confirm(false);
-                }
-          }
-        />
-        <Card className="min-w-0 space-y-3 p-3 [&_button]:min-h-10">
+        <span className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+          {scale && (acceptedScale || Math.abs(scale.percent) <= 0.0001) ? <StatusBadge vivid tone="success">Échelle confirmée</StatusBadge> : <StatusBadge vivid tone="waiting">{scale ? 'Écart à confirmer' : 'Échelle à indiquer'}</StatusBadge>}
+          <label className="sr-only" htmlFor="takeoff-page">Page du plan</label>
+          <select id="takeoff-page" className="min-h-9 max-w-24 rounded-chip border border-deck-line bg-deck-card px-2 text-xs font-semibold" value={page} onChange={(event) => setPage(Number(event.target.value))}>
+            {Array.from({ length: pages }, (_, index) => <option value={index + 1} key={index}>Page {index + 1}/{pages}</option>)}
+          </select>
+        </span>
+      </nav>
+
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-label="Plan à mesurer" className="min-w-0">
+          <PlanViewer
+            file={plan.file}
+            page={page}
+            onPages={setPages}
+            points={activePoints}
+            limit={step === 0 ? (zoning ? 2 : 4) : line ? 500 : 80}
+            closed={step > 0 && !line}
+            zone={multipleScales ? zone : undefined}
+            colors={step === 0 && !zoning}
+            change={step > 1 ? undefined : (next) => {
+              if (zoning && next.length === 2 && (Math.abs(next[0].x - next[1].x) < 2 || Math.abs(next[0].y - next[1].y) < 2)) return;
+              updatePoints(next);
+              if (step > 0) {
+                setSelection({});
+                setSent([]);
+              }
+              setAcceptedScale(false);
+              setOpeningsConfirmed(false);
+              setHeightConfirmed(false);
+            }}
+          />
+        </section>
+
+        <Card className="min-w-0 space-y-3 p-4">
           {step === 0 && (
             <>
-              <h3 className="font-bold">Indiquer l’échelle</h3>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={multi}
-                  onChange={() => {
-                    setMulti(!multi);
-                    recalibrate();
-                  }}
-                />{' '}
-                Plusieurs échelles sur cette page
-              </label>
-              <p>
-                {zoning
-                  ? 'Zone à mesurer · Touchez deux angles opposés.'
-                  : marks.length < 2
-                    ? 'Touchez les deux extrémités de la première cote.'
-                    : 'Contrôlez avec une deuxième cote distincte, si possible perpendiculaire.'}
-              </p>
+              <div>
+                <h2 className="text-base font-bold">Indiquer l’échelle</h2>
+                <p className="mt-1 text-sm text-ink/65">Placez A et B sur une longueur cotée. Contrôlez avec une deuxième longueur, C et D.</p>
+              </div>
+              {multipleScales && <p className="text-xs text-ink/65">Délimitez d’abord la zone de cette échelle avec deux angles opposés.</p>}
               {!zoning && (
-                <>
-                  {field('Première cote (m)', first, setFirst)}
-                  {field('Deuxième cote (m)', second, setSecond)}
-                </>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  {field('Longueur A–B (m)', first, setFirst, () => setAcceptedScale(false))}
+                  {field('Contrôle C–D (m)', second, setSecond, () => setAcceptedScale(false))}
+                </div>
               )}
               {scale && (
-                <p>
-                  Mesure {fmt(scale.measured)} m · Écart {fmt(scale.gap)} m ({fmt(scale.percent)} %)
-                </p>
+                <div className="rounded-field bg-deck-open p-3" aria-live="polite">
+                  <p className="font-semibold">Mesuré avec A–B : {fmt(scale.measured)} m</p>
+                  <p className="mt-1 text-sm">Écart avec C–D : {fmt(scale.gap)} m ({fmt(scale.percent)} %)</p>
+                </div>
               )}
               {scale && Math.abs(scale.percent) > 0.0001 && (
-                <label className="block">
-                  <input type="checkbox" checked={accepted} onChange={(e) => accept(e.target.checked)} /> J’ai
-                  vérifié cet écart et je conserve la première cote.
+                <label className="flex items-start gap-2 text-sm">
+                  <input className="mt-1" type="checkbox" checked={acceptedScale} onChange={(event) => setAcceptedScale(event.target.checked)} />
+                  <span>J’ai vérifié l’écart et je conserve la cote A–B.</span>
                 </label>
               )}
-              <p className="text-xs">
-                Une photo oblique déforme les mesures. Changer de page ou de plan efface le tracé en cours.
-              </p>
-              <button
-                className={action}
-                disabled={!scale || (!accepted && Math.abs(scale.percent) > 0.0001)}
-                onClick={() => go(1)}
-              >
-                Valider l’échelle
-              </button>
+              <label className="flex min-h-10 items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={multipleScales} onChange={(event) => { setMultipleScales(event.target.checked); setZone([]); }} />
+                Plusieurs échelles sur cette page
+              </label>
+              {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
+              <Button className="w-full bg-vif font-bold hover:bg-teal" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => setStep(1)}>Confirmer l’échelle</Button>
             </>
           )}
+
           {step === 1 && (
             <>
-              <div className="flex gap-2">
-                {['Pièce', 'Ligne', 'Dalle'].map((t) => (
-                  <button
-                    key={t}
-                    className={'rounded-lg border px-3 ' + (mode === t ? 'border-[#F26B1D] font-bold' : '')}
-                    onClick={() => {
-                      if (mode !== t) {
-                        reset();
-                        setMode(t);
-                      }
-                    }}
-                  >
-                    {t}
-                  </button>
+              <div>
+                <h2 className="text-base font-bold">Tracer une mesure</h2>
+                <p className="mt-1 text-sm text-ink/65">Touchez chaque angle, puis déplacez un point pour le corriger.</p>
+              </div>
+              <div className="grid grid-cols-3 gap-1 rounded-field bg-deck-closed p-1" role="group" aria-label="Type de tracé">
+                {([['piece', 'Pièce'], ['line', 'Ligne'], ['slab', 'Dalle']] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={kind === value} className={kind === value ? 'min-h-10 rounded-chip bg-deck-card px-2 text-sm font-bold text-vif shadow-sm' : 'min-h-10 rounded-chip px-2 text-sm font-semibold text-ink'} onClick={() => { setKind(value); setSelection({}); setSent([]); }}>{label}</button>
                 ))}
               </div>
-              <p>
-                {slab
-                  ? 'Tracez le contour extérieur de la dalle, indépendamment de la pièce.'
-                  : line
-                    ? 'Touchez les extrémités de la ligne.'
-                    : 'Touchez chaque angle intérieur. Déplacez un point pour le corriger.'}
+              <p className="text-sm">
+                {slab ? 'Contour extérieur de dalle, séparé du contour intérieur de la pièce et facultatif. Les murs sont compris.' : line ? 'Tracez une ligne distincte, par exemple pour une maçonnerie mesurée en longueur.' : 'Contour intérieur de la pièce.'}
               </p>
-              {points.length >= (line ? 2 : 3) && !shape && (
-                <p role="alert">Tracé croisé ou dégénéré. Déplacez un point.</p>
-              )}
-            </>
-          )}
-          {!!step && shape && (
-            <p className="font-bold">
-              {!line && fmt(shape.area) + ' m² · '}
-              {fmt(shape.length)} m
-            </p>
-          )}
-          {step < 2 && (
-            <div className="flex flex-wrap gap-3">
-              <button
-                disabled={!active.length}
-                onClick={() => {
-                  update(active.slice(0, -1));
-                  accept(false);
-                }}
-              >
-                Annuler
-              </button>
-              <button onClick={() => (step ? reset() : recalibrate())}>Effacer</button>
-            </div>
-          )}
-          {(step === 1 || step === 2) && room && (
-            <>
-              <div className="flex gap-2">
-                {['Porte', 'Fenêtre'].map((type) => (
-                  <button
-                    className={secondaryAction}
-                    key={type}
-                    onClick={() => {
-                      setOpenings([...openings, { type, width: '', height: '' }]);
-                      confirm(false);
-                    }}
-                  >
-                    + {type}
-                  </button>
-                ))}
+              {!!shape && <p className="rounded-field bg-deck-open p-3 font-bold tabular-nums">{line ? `${fmt(shape.length)} m` : `${fmt(shape.area)} m² · ${fmt(shape.length)} m de tour`}</p>}
+              {points.length >= (line ? 2 : 3) && !shape && <p role="alert" className="text-sm font-semibold text-red-700">Tracé croisé ou dégénéré. Déplacez un angle.</p>}
+              <div className="flex flex-wrap gap-2">
+                <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: points.slice(0, -1) }))}>Annuler le dernier point</ToolButton>
+                <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: [] }))}>Effacer ce tracé</ToolButton>
               </div>
-              {openings.map((o, i) => (
-                <div key={i}>
-                  {o.type} {i + 1}{' '}
-                  <button
-                    onClick={() => {
-                      setOpenings(openings.filter((_, j) => j !== i));
-                      confirm(false);
-                    }}
-                  >
-                    Retirer
-                  </button>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(['width', 'height'] as const).map((k) => (
-                      <div key={k}>
-                        {field(k === 'width' ? 'Largeur (m)' : 'Hauteur (m)', o[k], (v) => {
-                          setOpenings(openings.map((a, j) => (j === i ? { ...a, [k]: v } : a)));
-                          confirm(false);
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              <Button className="w-full bg-vif font-bold hover:bg-teal" disabled={!shape} onClick={() => setStep(2)}>Voir les quantités</Button>
             </>
           )}
-          {step === 1 && (
-            <button className={action} disabled={!shape} onClick={() => go(2)}>
-              Voir les surfaces
-            </button>
-          )}
+
           {step === 2 && (
             <>
-              <label className="block">
+              <div>
+                <h2 className="text-base font-bold">Quantités à ajouter</h2>
+                <p className="mt-1 text-sm text-ink/65">Aucune ligne n’est sélectionnée. Choisissez un ouvrage du référentiel pour chaque quantité.</p>
+              </div>
+              <label className="block text-sm font-semibold text-ink">
                 Pièce ou repère
-                <input
-                  className={fieldClass}
-                  maxLength={80}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
+                <input className={`${fieldClass} mt-1`} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
               </label>
-              {slab && field('Épaisseur de la dalle (cm)', thickness, setThickness)}
               {room && (
                 <>
-                  {field('Hauteur des murs (m), facultatif', height, setHeight)}
-                  <label className="block">
-                    <input type="checkbox" checked={confirmed} onChange={(e) => confirm(e.target.checked)} />{' '}
-                    {openings.length ? 'Je confirme les ouvertures' : 'Je confirme l’absence d’ouvertures'}
-                  </label>
-                  {confirmed && !finish && <p role="alert">Vérifiez les dimensions des ouvertures.</p>}
+                  {field('Hauteur des murs (m)', height, setHeight, () => setHeightConfirmed(false))}
+                  {!!height && positive(height) > 0 && (
+                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={heightConfirmed} onChange={(event) => setHeightConfirmed(event.target.checked)} /><span>Je confirme cette hauteur.</span></label>
+                  )}
+                  <fieldset className="space-y-2 border-t border-deck-line pt-3">
+                    <legend className="text-sm font-bold">Portes et fenêtres</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {(['Porte', 'Fenêtre'] as const).map((type) => <ToolButton key={type} onClick={() => { setOpenings([...openings, { type, width: '', height: '' }]); setOpeningsConfirmed(false); }}>+ {type}</ToolButton>)}
+                    </div>
+                    {openings.map((opening, index) => (
+                      <div key={`${opening.type}-${index}`} className="rounded-field border border-deck-line p-3">
+                        <div className="mb-2 flex items-center justify-between gap-2"><p className="font-semibold">{opening.type} {index + 1}</p><button className="text-xs font-semibold text-vif underline" onClick={() => { setOpenings(openings.filter((_, position) => position !== index)); setOpeningsConfirmed(false); }}>Retirer</button></div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(['width', 'height'] as const).map((key) => <label key={key} className="text-xs font-semibold">{key === 'width' ? 'Largeur' : 'Hauteur'} (m)<input className={`${fieldClass} mt-1`} inputMode="decimal" value={opening[key]} onChange={(event) => { setOpenings(openings.map((candidate, position) => position === index ? { ...candidate, [key]: event.target.value } : candidate)); setOpeningsConfirmed(false); }} /></label>)}
+                        </div>
+                      </div>
+                    ))}
+                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={openingsConfirmed} onChange={(event) => setOpeningsConfirmed(event.target.checked)} /><span>{openings.length ? 'Je confirme les portes et fenêtres saisies.' : 'Je confirme qu’il n’y a pas de porte ni de fenêtre à déduire.'}</span></label>
+                    {openingsConfirmed && openings.some((opening) => !positive(opening.width) || !positive(opening.height)) && <p role="alert" className="text-xs font-semibold text-red-700">Saisissez la largeur et la hauteur de chaque ouverture.</p>}
+                  </fieldset>
                 </>
               )}
-              {rows.map((r) => (
-                <p key={r.key}>
-                  {r.title} · {fmt(r.value)} {UNIT_SYMBOLS[r.unit]}
-                  <br />
-                  <small>{r.formula}</small>
-                </p>
-              ))}
-              <button
-                className={action}
-                disabled={
-                  !name.trim() ||
-                  !rows.length ||
-                  (room &&
-                    ((!!height && !positive(height)) || ((!!height || !!openings.length || confirmed) && !finish)))
-                }
-                onClick={() => go(3)}
-              >
-                Voir les quantités
-              </button>
-            </>
-          )}
-          {step === 3 && (
-            <>
-              <h3 className="font-bold">
-                {name} · V{plan.version} · p. {page}
-              </h3>
-              {rows.map((r) => {
-                const options = items.filter((i) => i.unit === r.unit),
-                  item = match(r),
-                  checked = r.key in selection;
-                return (
-                  <div key={r.key} className="border-b pb-2">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={!options.length || sent.includes(r.key)}
-                        onChange={(e) => {
-                          const next = { ...selection };
-                          if (e.target.checked) next[r.key] = '';
-                          else delete next[r.key];
-                          select(next);
-                        }}
-                      />{' '}
-                      {r.title} · {item ? r.value.toFixed(item.precision).replace('.', ',') : fmt(r.value)}{' '}
-                      {UNIT_SYMBOLS[r.unit]}
-                    </label>
-                    {!options.length ? (
-                      <p>Aucun ouvrage compatible disponible.</p>
-                    ) : (
-                      checked && (
-                        <select
-                          className={fieldClass}
-                          aria-label={'Ouvrage · ' + r.title}
-                          disabled={sent.includes(r.key)}
-                          value={selection[r.key]}
-                          onChange={(e) => select({ ...selection, [r.key]: e.target.value })}
-                        >
-                          <option value="">Choisir un ouvrage</option>
-                          {options.map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {i.label} · {UNIT_SYMBOLS[i.unit]}
-                            </option>
-                          ))}
-                        </select>
-                      )
-                    )}
-                    {sent.includes(r.key) && <p role="status">Brouillon enregistré</p>}
-                  </div>
-                );
-              })}
-              {error && <p role="alert">{error}</p>}
-              <button disabled={!valid || busy || sending} className={action} onClick={send}>
-                Envoyer en brouillon
-              </button>
-              <button
-                className="block"
-                onClick={() => {
-                  reset();
-                  go(1);
-                }}
-              >
-                Nouveau tracé
-              </button>
+              {slab && field('Épaisseur de la dalle (cm)', thickness, setThickness)}
+              {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} className="bg-deck-card" empty="Aucune quantité calculable." />}
+              {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+              <Button className="w-full bg-vif font-bold hover:bg-teal" disabled={!name.trim() || !valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</Button>
+              {sent.length > 0 && <StatusBadge vivid tone="success">{sent.length} quantité{sent.length > 1 ? 's' : ''} enregistrée{sent.length > 1 ? 's' : ''}</StatusBadge>}
+              <button type="button" className={secondaryAction} onClick={() => { clearTraces(); setStep(1); }}>Nouveau tracé</button>
             </>
           )}
         </Card>
       </div>
-    </>
+    </div>
   );
 }
