@@ -68,10 +68,10 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
 
   // Client awards lot A to Artisan 1 only.
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lotASection = comparison.getByRole('heading', { name: lotA, exact: true }).locator('xpath=../..');
-  await lotASection.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lotASection.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lotASection.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lotASection.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(lotASection.getByText('Lot attribué', { exact: true })).toBeVisible();
 
   // Partial: Artisan 1 sees lot A only, the DAO stays listed with one lot still open, the offer stays « en cours ».
@@ -94,8 +94,8 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
 
   // Client awards lot B to the competitor: both lots decided.
   const lotBSection = comparison.getByRole('heading', { name: lotB, exact: true }).locator('xpath=../..');
-  await lotBSection.getByTestId('offer-card').filter({ hasText: 'Offre concurrente B' }).getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lotBSection.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lotBSection.getByTestId('offer-card').filter({ hasText: 'Offre concurrente B' }).getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lotBSection.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(lotBSection.getByText('Lot attribué', { exact: true })).toBeVisible();
 
   await second.goto('/app/projects');

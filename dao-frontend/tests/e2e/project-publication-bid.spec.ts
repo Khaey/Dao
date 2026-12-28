@@ -198,12 +198,13 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(page.getByText(project.title)).toBeVisible();
   await expect(page.getByText('12 rue de Sahloul, Sousse', { exact: true })).toHaveCount(0);
   await expect(page.getByText('client-e2e@example.invalid', { exact: true })).toHaveCount(0);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   await expect(comparison.getByTestId('offer-card')).toHaveCount(2);
   const profileLinks = comparison.getByRole('link', { name: 'Consulter la fiche professionnelle' });
   await expect(profileLinks).toHaveCount(2);
   await expect(profileLinks.first()).toHaveAttribute('href', /\/app\/professionals\/[0-9a-f-]{36}$/i);
   await expect(comparison.getByText('Version révisée avec délai actualisé.', { exact: true })).toBeVisible();
+  for (const card of await comparison.getByTestId('offer-card').all()) await card.locator('summary').click();
   await expect(comparison.getByText('Tube cuivre', { exact: false })).toBeVisible();
   await expect(comparison.getByTestId('offer-sub-lots')).toContainText('Rainures E2E');
   await expect(comparison.getByTestId('offer-card').filter({hasText:'Seconde offre concurrente complète.'}).getByTestId('offer-sub-lots')).toHaveCount(0);
@@ -213,9 +214,9 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   expect((await exportResponse).headers()['content-type']).toContain('application/pdf');
   await expect(comparison.getByText('Fourniture, pose, essais et remise en état.', { exact: true })).toHaveCount(0);
   const selectedOffer = comparison.getByTestId('offer-card').filter({ hasText: 'Seconde offre concurrente complète.' });
-  await selectedOffer.getByRole('button', { name: 'Attribuer cette offre' }).click();
+  await selectedOffer.getByRole('button', { name: 'Choisir cette offre' }).click();
   const awardResponse = page.waitForResponse(response => response.url().includes('/api/awards') && response.request().method() === 'POST');
-  await selectedOffer.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await selectedOffer.getByRole('button', { name: 'Confirmer mon choix' }).click();
   expect((await awardResponse).ok()).toBeTruthy();
   await expect(comparison.getByRole('status')).toContainText('Aucun contrat');
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
@@ -250,9 +251,9 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(comparison.getByRole('status')).toContainText('Attribution annulée');
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(0);
   await expect(comparison.getByText(/Désaccord documenté E2E/)).toBeVisible();
-  await nonSelected.getByRole('button', { name: 'Attribuer cette offre' }).click();
+  await nonSelected.getByRole('button', { name: 'Choisir cette offre' }).click();
   const reassignment = page.waitForResponse(response => response.url().endsWith('/api/awards') && response.request().method() === 'POST');
-  await nonSelected.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await nonSelected.getByRole('button', { name: 'Confirmer mon choix' }).click();
   expect((await reassignment).ok()).toBeTruthy();
   await expect(nonSelected.getByText(/Offre retenue/)).toBeVisible();
   await expect(selectedOffer.getByText('Non retenue', { exact: true })).toBeVisible();

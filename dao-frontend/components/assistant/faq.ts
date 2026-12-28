@@ -27,7 +27,7 @@ export const faq: FaqEntry[] = [
     answer: 'Utilisez « Trouver un professionnel » pour parcourir l’annuaire par métier, zone et disponibilité. Votre recherche est conservée quand vous revenez d’une fiche.',
     link: { href: '/app/professionals', label: 'Trouver un professionnel' } },
   { id: 'compare', audience: 'client', question: 'Comment comparer et choisir une offre ?',
-    answer: 'Une fois votre DAO publié, la page du DAO affiche « Comparer et attribuer les offres » : prix, délais, inclusions. L’attribution porte sur un lot et ne crée pas de contrat automatiquement.' },
+    answer: 'Une fois votre DAO publié, la page du DAO affiche « Comparer les offres » : prix, délais, matériaux, ouvrages chiffrés. Le choix porte sur un lot et ne crée pas de contrat automatiquement.' },
   { id: 'review', audience: 'client', question: 'Comment donner un avis sur un professionnel ?',
     answer: 'Dès que les travaux ont démarré, le bouton « Donner mon avis » apparaît sur votre tableau de bord et dans le chantier. Vous notez le travail globalement et sur cinq critères.' },
 

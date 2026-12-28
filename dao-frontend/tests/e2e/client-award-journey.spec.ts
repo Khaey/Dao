@@ -103,11 +103,11 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await expect(commercial).toContainText('1 lot avec des offres reçues');
   await commercial.getByRole('link', { name: /Comparer et choisir une offre/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/publications/${publicationId}#offres$`));
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   await expect(comparison).toContainText('Ce n’est ni une signature ni un contrat');
   const lot = comparison.getByRole('heading', { name: lotTitle, exact: true }).locator('xpath=../..');
-  await lot.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
 
   // Back on the chantier: the commercial result comes first, the publication status is secondary.

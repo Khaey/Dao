@@ -52,10 +52,10 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await expect(pendingCard.getByText('Soumise', { exact: true })).toBeVisible();
 
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lot = comparison.getByRole('heading', { name: lotTitle, exact: true }).locator('xpath=../..');
-  await lot.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&user_id=eq.${e2eArtisan!.id}&select=id`)).toHaveLength(0);
 

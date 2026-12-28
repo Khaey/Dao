@@ -125,7 +125,7 @@ test('Artisan · formulaire de devis de la publication',async({page},info)=>{
   await expect(c.getByRole('heading',{name:'Terrasse · Villa Jasmin'})).toBeVisible();
   const mine=c.getByTestId('offer-card').filter({hasText:'1 605 TND'});
   await expect(mine).toContainText('Pose antidérapante et joints sur 40 m²');
-  await expect(mine).toContainText('Délai proposé : 7 jours');
+  await expect(mine).toContainText('Délai proposé7 jours');
   await capture('offre-recue');
   await page.getByRole('button',{name:'Changer de rôle'}).click();
   const back=await enter(page,'Artisan');

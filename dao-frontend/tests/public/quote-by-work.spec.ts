@@ -36,7 +36,7 @@ async function open(page: Page, role: 'contractor' | 'client', tables: Record<st
 }
 async function shot(page: Page, name: string, isMobile: boolean) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  if (process.env.SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); }
+  if (process.env.SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.addStyleTag({ content: '@media (max-width:900px){nav[class*="fixed"],[class*="fixed"][class*="bottom"]{visibility:hidden}}' }); await page.waitForTimeout(300); }
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${isMobile ? 'telephone' : 'pc'}-${name}.png`, fullPage: true });
 }
 
@@ -97,21 +97,31 @@ test('Artisan : « Un seul prix » garde le devis simple', async ({ page, isMobi
   expect(sent['/api/bids/items']).toMatchObject({ price_millimes: 17000000 });
 });
 
-test('Client : ce que les prix comprennent et les ouvrages sans prix', async ({ page, isMobile }) => {
-  const line = (n: number, quantity: number, price: number, more = {}) => ({ id: `q${n}`, bid_item_id: 'i1', section: 'other', designation: works[n].label, unit: 'm²', quantity_milli: quantity * 1000, unit_price_millimes: price * 1000, total_millimes: quantity * price * 1000, position: n + 1, work_item_id: works[n].id, price_tax: 'ht', supply: 'included', quality: null, delivery: null, ...more });
+test('Client : trois offres comparées, sans cacher ce qui les rend différentes', async ({ page, isMobile }) => {
+  const line = (offer: number, n: number, quantity: number, price: number, supply = 'included', more = {}) => ({ id: `q${offer}${n}`, bid_item_id: `i${offer}`, section: 'other', designation: works[n].label, unit: 'm²', quantity_milli: quantity * 1000, unit_price_millimes: price * 1000, total_millimes: quantity * price * 1000, position: n + 1, work_item_id: works[n].id, price_tax: 'ht', supply, quality: null, delivery: null, ...more });
+  const prices = [15360, 17130, 18900], days = [21, 14, 25], pros = [1, 2, 3].map(n => `40000000-0000-4000-8000-00000000000${n}`);
   await open(page, 'client', {
     publications: publication, projects: { client_id: userId },
     publication_requests: [{ id: 'l1', request_version_id: 'rv1', trade_id: 't1', safe_title: 'Maçonnerie et enduits', safe_scope: 'Murs et enduits.', technical_scope: [], works_scope: works }],
-    publication_lot_availability: [{ publication_request_id: 'l1', request_id: 'r1', accepts_offers: true }],
-    bids: [{ id: 'b1', contractor_id: 'c1' }],
-    bid_versions: [{ id: 'v1', bid_id: 'b1', version_no: 1, status: 'submitted', validity: 'current', submitted_at: '2026-12-10T10:00:00Z', contractor_id: 'c1', publication_id: id, expires_at: '2027-12-10T10:00:00Z' }],
-    bid_items: [{ id: 'i1', bid_version_id: 'v1', request_id: 'r1', request_version_id: 'rv1', price_millimes: 15360000, duration_days: 21, inclusions: 'Ouvrages détaillés dans le devis.', exclusions: null }],
-    bid_quote_lines: [line(0, 120, 52, { quality: 'standard', delivery: 'included' }), line(1, 260, 20), line(2, 140, 28)],
+    publication_lot_availability: [{ publication_request_id: 'l1', request_id: 'r1', accepts_offers: true }], publication_verified_contractors: [pros[1], pros[2]],
+    bids: pros.map((contractor_id, n) => ({ id: `b${n}`, contractor_id })),
+    bid_versions: pros.map((_, n) => ({ id: `v${n}`, bid_id: `b${n}`, version_no: 1, status: 'submitted', validity: 'current', submitted_at: '2026-12-10T10:00:00Z', publication_id: id })),
+    bid_items: pros.map((_, n) => ({ id: `i${n}`, bid_version_id: `v${n}`, request_id: 'r1', request_version_id: 'rv1', price_millimes: prices[n] * 1000, duration_days: days[n], inclusions: n === 2 ? 'Nettoyage du chantier compris.' : 'Ouvrages détaillés dans le devis.', exclusions: n === 1 ? 'Échafaudage' : null })),
+    bid_quote_lines: [line(0, 0, 120, 52, 'included', { quality: 'standard', delivery: 'included' }), line(0, 1, 260, 20), line(0, 2, 140, 28),
+      line(1, 0, 120, 50), line(1, 1, 260, 21), line(1, 2, 140, 27), line(1, 3, 90, 21), line(2, 0, 120, 57), line(2, 1, 260, 22), line(2, 2, 140, 30), line(2, 3, 90, 24)],
   }, `/app/publications/${id}`);
-  const offer = page.getByTestId('offer-card');
-  await expect(offer).toContainText('Prix HT');
-  await expect(offer).toContainText('Matériaux compris');
-  await expect(offer).toContainText('Livraison comprise');
-  await expect(offer).toContainText('Sans prix dans ce devis : Chape');
-  await shot(page, 'devis-client', isMobile);
+  const offers = page.getByTestId('offer-card');
+  await expect(offers).toHaveCount(3);
+  await expect(page.getByRole('note')).toContainText('Ouvrages : certains n’ont pas de prix.');
+  await expect(page.locator('#offres')).toContainText('Le délai le plus courtOffre 2');
+  await expect(page.locator('#offres')).toContainText('Le devis le plus completOffre 2Offre 3');
+  await expect(offers.nth(0)).toContainText('3 sur 4');
+  await expect(offers.nth(0)).toContainText('Sans prix : Chape');
+  await expect(offers.nth(2)).toContainText('3 540 TND de plus (+23 %)');
+  await expect(page.getByRole('grid', { name: 'Prix par ouvrage du lot Maçonnerie et enduits' }).getByRole('row').filter({ hasText: 'Chape' })).toContainText('Sans prix');
+  await shot(page, 'comparer-offres', isMobile);
+  await offers.nth(0).locator('summary').click();
+  await expect(offers.nth(0).getByRole('button', { name: 'Exporter le devis PDF' })).toBeVisible();
+  await expect(offers.nth(0)).toContainText('Livraison comprise');
+  await shot(page, 'comparer-offres-devis-ouvert', isMobile);
 });

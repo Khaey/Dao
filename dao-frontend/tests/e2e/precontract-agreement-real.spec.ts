@@ -42,10 +42,10 @@ test('Accord avant contrat #346 réel : Client propose, Artisan attributaire acc
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
 
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lot = comparison.getByRole('heading', { name: lotTitle, exact: true }).locator('xpath=../..');
-  await lot.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
   const [award] = await adminRows('award_items', `project_id=eq.${project.projectId}&active=eq.true&select=award_id`);
   expect(award?.award_id).toBeTruthy();
