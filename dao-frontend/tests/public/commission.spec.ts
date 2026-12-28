@@ -48,12 +48,18 @@ test('commission amounts are whole millimes and a rate is never guessed', () => 
 test('Client accepts the percentage before it applies', async ({ page }) => {
   const sent = await openPayments(page, { ...base, accepted: false, inForce: null });
   const card = page.getByTestId('client-commission');
-  await expect(card).toContainText('2 % HT en plus de chaque paiement'); await expect(card).toContainText('238 TND');
+  await expect(card).toContainText('2 % HT'); await expect(card).toContainText('0 TND'); await expect(card).toContainText('238 TND');
   await expect(page.getByTestId('commission-total')).toHaveCount(0);
-  await shot(page, '3-client-accord');
-  await card.getByRole('button', { name: 'Accepter la commission' }).click();
+  await shot(page, '3-client-accord'); await shot(page, '3b-client-accord-pourcentage', 'client-commission');
+  await card.getByRole('button', { name: 'Accepter, sans rien payer aujourd’hui' }).click();
   await expect(page.getByTestId('commission-total')).toContainText('10 238 TND');
   await expect(card).toHaveCount(0); expect(sent[0]).toMatchObject({ action: 'accept', projectId, termsId: id(31) });
+});
+
+test('Client reads a fixed commission before accepting it', async ({ page }) => {
+  await openPayments(page, { ...base, ...fixed, accepted: false, inForce: null });
+  await expect(page.getByTestId('client-commission')).toContainText('Pas de contrat signé, pas de commission.');
+  await shot(page, '3c-client-accord-signature', 'client-commission');
 });
 
 test('Client pays the Artisan and D.A.O. by two transfers, declared together', async ({ page }) => {

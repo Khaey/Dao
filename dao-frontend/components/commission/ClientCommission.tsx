@@ -1,5 +1,6 @@
 'use client';
 // La commission D.A.O. vue par le Client : il l'accepte, puis la paie à la signature ou avec chaque paiement.
+import { CheckCircle2 } from 'lucide-react';
 import { addVat, commissionOn, percentText, type Commission } from '../../lib/commission';
 import { formatMillimes } from '../../lib/money';
 import { CopyLine } from '../payments/CopyLine';
@@ -7,6 +8,8 @@ import { showRib } from '../payments/model';
 import { Primary } from '../payments/parts';
 import { Card, StatusBadge } from '../ui';
 
+/** Uniquement ce que D.A.O. fait déjà. */
+const included = ['Autant de chantiers que vous voulez', 'Les offres des Artisans comparées côte à côte', 'Budget, étapes et photos suivis au même endroit', 'Chaque paiement suivi, avec sa preuve'];
 const amount = (value: bigint) => formatMillimes(String(value));
 const plain = (value: bigint) => String(Number(value) / 1000).replace('.', ',');
 
@@ -20,9 +23,15 @@ export function ClientCommission({ commission, busy, onAct }: { commission: Comm
   return <Card className="space-y-3 border-l-4 border-l-vif p-3.5 sm:p-6" data-testid="client-commission">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-ink">Commission D.A.O.</h2>
       <StatusBadge vivid tone={!commission.accepted || due ? 'action' : 'waiting'}>{!commission.accepted ? 'Votre accord' : due ? 'À payer' : 'Virement déclaré'}</StatusBadge></div>
-    {!commission.accepted && <><p className="text-sm text-ink">{fixed ? <><strong>{amount(fixed.total)}</strong>, TVA comprise, une seule fois à la signature du contrat.</> : <><strong>{percentText(commission.rateBps ?? 0)} HT</strong> en plus de chaque paiement à l’Artisan. Pour {formatMillimes('10000000')}, cela fait {amount(commissionOn('10000000', commission)!.total)}, TVA comprise.</>}</p>
-      <p className="text-sm text-ink/70">C’est le montant convenu avec D.A.O. pour ce chantier. Il ne changera pas sans votre accord.</p>
-      <Primary type="button" disabled={busy} onClick={() => onAct({ action: 'accept', termsId: commission.termsId! })}>Accepter la commission</Primary></>}
+    {!commission.accepted && <><p className="text-xl font-bold text-ink">Tout D.A.O. pour ce chantier, sans abonnement</p>
+      <ul className="grid gap-2 text-sm text-ink sm:grid-cols-2">{included.map(text => <li key={text} className="flex items-start gap-2"><CheckCircle2 size={18} aria-hidden="true" className="flex-none text-deck-green" />{text}</li>)}</ul>
+      <dl className="grid gap-3 rounded-field bg-deck-open p-3.5 sm:grid-cols-[auto_1fr] sm:gap-x-10">
+        <div><dt className="text-sm text-ink/75">Aujourd’hui</dt><dd className="text-2xl font-bold tabular-nums text-ink">0 TND</dd></div>
+        <div><dt className="text-sm text-ink/75">{fixed ? 'À la signature du contrat, une seule fois' : 'Ensuite, avec chaque paiement à l’Artisan'}</dt>
+          <dd className="text-2xl font-bold tabular-nums text-ink">{fixed ? amount(fixed.total) : `${percentText(commission.rateBps ?? 0)} HT`}</dd>
+          <dd className="text-sm text-ink/75">{fixed ? 'TVA comprise.' : <>Exemple : pour {formatMillimes('10000000')} payés à l’Artisan, {amount(commissionOn('10000000', commission)!.total)} pour D.A.O., TVA comprise.</>}</dd></div></dl>
+      <p className="text-sm text-ink/75">{fixed ? 'Pas de contrat signé, pas de commission.' : 'Pas de paiement à l’Artisan, pas de commission.'} Ce montant ne changera pas sans votre accord.</p>
+      <Primary type="button" disabled={busy} onClick={() => onAct({ action: 'accept', termsId: commission.termsId! })}>Accepter, sans rien payer aujourd’hui</Primary></>}
     {due && <>{commission.rejected && <p role="alert" className="text-sm text-red-700">D.A.O. n’a pas reçu le dernier virement : {commission.rejected}</p>}
       <p className="text-xl font-bold tabular-nums text-ink">{amount(remaining)}</p>
       <p className="text-sm text-ink/75">{current ? <>{amount(current.net)} et {amount(current.vat)} de TVA. D.A.O. signe le contrat après avoir reçu ce virement.</> : 'TVA comprise, pour vos paiements déjà déclarés.'}</p>
