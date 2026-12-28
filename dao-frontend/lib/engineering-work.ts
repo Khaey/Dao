@@ -1,5 +1,6 @@
 // #1014 — Travail de l'architecte ou du bureau d'études : lectures seules, limitées par la base à ses propres missions.
 import { supabaseBrowser } from './supabase-browser';
+import { readFees, type EngineeringFee } from './engineering-fees';
 import { controlTasks, taskHref, type ControlledLot } from './technical-controls';
 
 export const ENGINEERING_ACTIVITIES = [
@@ -15,7 +16,7 @@ export type ExpertMission = { id: string; project_id: string; mandate_id: string
 export type Visit = { id: string; mission_id: string; project_id: string; visited_at: string | null; status: string };
 export type EngineeringWork = {
   userId: string; practiceName: string | null; activities: EngineeringActivity[]; engineer: boolean;
-  mandates: Mandate[]; studies: Study[]; missions: ExpertMission[]; visits: Visit[]; sites: Record<string, string>; controlled: ControlledLot[];
+  mandates: Mandate[]; studies: Study[]; missions: ExpertMission[]; visits: Visit[]; sites: Record<string, string>; controlled: ControlledLot[]; fees: EngineeringFee[];
 };
 
 export const mandateLive = (mandate: Mandate | undefined, now = Date.now()) => mandate?.status === 'active' && (!mandate.ends_at || Date.parse(mandate.ends_at) > now);
@@ -30,7 +31,7 @@ export async function readEngineeringWork(): Promise<EngineeringWork> {
   const id = auth.user.id;
   // Les invitations envoyées à son adresse avant la création du compte deviennent des missions à accepter.
   await db.rpc('engineering_claim_invitations_v1');
-  const [roles, professional, mandates, studies, missions, visits, sites, controlled] = await Promise.all([
+  const [roles, professional, mandates, studies, missions, visits, sites, controlled, fees] = await Promise.all([
     db.from('user_roles').select('role').eq('user_id', id),
     db.from('engineering_professionals').select('practice_name,activities').eq('user_id', id).maybeSingle(),
     db.from('engineering_mandates').select('id,project_id,responsibility,request_id,capabilities,status,ends_at,created_at,mandate_kind').eq('professional_id', id).order('created_at', { ascending: false }),
@@ -39,12 +40,13 @@ export async function readEngineeringWork(): Promise<EngineeringWork> {
     db.from('engineering_inspections').select('id,mission_id,project_id,visited_at,status').eq('expert_id', id),
     db.rpc('my_engineering_sites_v1'),
     db.rpc('technical_controls_v1'),
+    readFees(),
   ]);
   if ([roles, professional, mandates, studies, missions, visits, sites, controlled].some(result => result.error)) throw new Error('Vos missions sont momentanément indisponibles.');
   return {
     userId: id, practiceName: professional.data?.practice_name ?? null, activities: (professional.data?.activities ?? []) as EngineeringActivity[],
     engineer: (roles.data ?? []).some(row => row.role === 'engineering'),
-    mandates: (mandates.data ?? []) as Mandate[], studies: (studies.data ?? []) as Study[], missions: (missions.data ?? []) as ExpertMission[], visits: (visits.data ?? []) as Visit[], controlled: (controlled.data ?? []) as ControlledLot[],
+    mandates: (mandates.data ?? []) as Mandate[], studies: (studies.data ?? []) as Study[], missions: (missions.data ?? []) as ExpertMission[], visits: (visits.data ?? []) as Visit[], controlled: (controlled.data ?? []) as ControlledLot[], fees,
     sites: Object.fromEntries(((sites.data ?? []) as { project_id: string; title: string | null }[]).map(site => [site.project_id, site.title ?? ''])),
   };
 }
