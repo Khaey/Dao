@@ -163,12 +163,29 @@ export class PdfLayout {
     this.y-=8;
   }
   /** Deux cadres vides côte à côte, à remplir à la main. */
-  signatures(parties:readonly [string,string],note:string){
-    const height=138;const boxWidth=(PAGE_WIDTH-84-14)/2;this.ensure(height+10);
+  /** Clauses d'un contrat : texte courant, une clause n'est jamais séparée de sa première ligne. */
+  clauses(values:readonly string[]){
+    for(const value of values){
+      const lines=this.wrap(value,PAGE_WIDTH-104,9);this.ensure(Math.min(lines.length,3)*12);
+      for(const part of lines){this.ensure(12);this.text(52,this.y,part,9);this.y-=12;}
+      this.y-=5;
+    }
+  }
+  subheading(title:string){this.ensure(46);this.y-=3;this.text(52,this.y,title,10,true,ORANGE_DARK);this.y-=16;}
+  /** Case à cocher à la main ; cochée seulement si le choix est déjà convenu. */
+  choice(value:string,checked=false){
+    const lines=this.wrap(value,PAGE_WIDTH-122,9);this.ensure(lines.length*12);
+    this.rect(52,this.y-1.5,9,9,undefined,MUTED);
+    if(checked)this.command(`${rgb(INK)} RG 1.2 w 54 ${this.y} m 59 ${this.y+6} l S 54 ${this.y+6} m 59 ${this.y} l S`);
+    for(const part of lines){this.text(68,this.y,part,9);this.y-=12;}
+    this.y-=5;
+  }
+  signatures(parties:readonly string[],note:string,names:readonly (string|null)[]=[]){
+    const height=138;const boxWidth=(PAGE_WIDTH-84-14*(parties.length-1))/parties.length;this.ensure(height+10);
     parties.forEach((title,index)=>{
       const x=42+index*(boxWidth+14);this.rect(x,this.y-height,boxWidth,height,undefined,LINE);
       this.text(x+10,this.y-16,title,10,true);this.text(x+10,this.y-30,note,7,false,MUTED);
-      this.text(x+10,this.y-52,'Nom :',9);this.text(x+10,this.y-70,'Fait à :',9);this.text(x+boxWidth/2,this.y-70,'Le :',9);this.text(x+10,this.y-88,'Signature :',9);
+      this.text(x+10,this.y-52,names[index]?`Nom : ${names[index]}`:'Nom :',9);this.text(x+10,this.y-70,'Fait à :',9);this.text(x+boxWidth/2,this.y-70,'Le :',9);this.text(x+10,this.y-88,'Signature :',9);
     });
     this.y-=height+10;
   }
@@ -180,6 +197,8 @@ export class PdfLayout {
     this.images.push(`<< /Type /XObject /Subtype /Image /Width ${size.width} /Height ${size.height} /ColorSpace /${size.components===1?'DeviceGray':'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n${Buffer.from(bytes).toString('latin1')}\nendstream`);
     this.command(`q ${w} 0 0 ${h} 42 ${(this.y-h).toFixed(1)} cm /Im${this.images.length} Do Q`);this.y-=h+10;
   }
+  /** Garde ensemble les prochains éléments : une page de signatures n'est jamais seule. */
+  keep(height:number){this.ensure(height);}
   spacer(height=8){this.y-=height;}
   finish(){
     const total=this.pages.length;

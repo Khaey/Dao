@@ -1,6 +1,7 @@
 // #900 — PDF du contrat Client–Artisan facultatif, produit depuis le contenu figé en base (jamais depuis le navigateur).
-// D.A.O. fournit une mise en page : elle n'est pas partie au contrat, ne le garantit pas et ne donne pas de conseil juridique.
+// À deux parties, D.A.O. fournit une mise en page : elle n'est pas partie au contrat et ne donne pas de conseil juridique. À trois, elle signe en dernier.
 import { PdfLayout, pdfDate, pdfPrintable } from './QuotePdfService.js';
+import { threePartyContractPdf } from './ThreePartyContractPdf.js';
 
 export type WorkContractContent = {
   projectTitle: string | null; clientName: string | null; contractorName: string | null; currency: 'TND';
@@ -9,6 +10,8 @@ export type WorkContractContent = {
   terms: null | { planned_start_date?: string | null; duration_days?: number | null; execution_terms?: string | null;
     settlement_mode?: string | null; installments?: Array<{ label?: string | null; due_date?: string | null; amount_millimes?: number | null }> };
   termsVersion: number | null; clauses?: string | null;
+  /** Contrat à trois : société et représentant de D.A.O., figés à la préparation. */
+  dao?: { name: string; quality: string; company: string; taxId: string; address: string } | null;
 };
 export type WorkContractDocument = { reference: string; content: WorkContractContent; contentHash: string; preparedAt: string };
 
@@ -22,6 +25,7 @@ export const pdfAmount = (value: string | number) => {
 };
 
 export function workContractPdf(input: WorkContractDocument): { bytes: Uint8Array; filename: string } {
+  if (input.content.dao) return threePartyContractPdf(input);
   const c = input.content; const terms = c.terms;
   const pdf = new PdfLayout(input.reference, { kind: 'Contrat de travaux', banner: 'CLIENT – ARTISAN',
     notice: `Contrat entre le Client et l’Artisan. D.A.O. n’y est pas partie. Empreinte ${input.contentHash.slice(0, 16)}` });
