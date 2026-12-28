@@ -6665,7 +6665,6 @@
  "Carnet photo": "كرّاس التصاور",
  "Une photo suffit : l’autre partie est prévenue.": "تصويرة تكفي: والطرف الآخر يوصلو إشعار.",
  "Activées sur ce téléphone.": "مفعّلة على التليفون هاذا.",
- "Pour une photo, une question ou une réponse.": "كي تجي تصويرة، سؤال ولا جواب.",
  "Bloquées dans les réglages du téléphone. Autorisez D.A.O. pour les recevoir.": "مسكّرة في إعدادات التليفون. اسمح لـ D.A.O. باش توصلك.",
  "Ajoutez d’abord l’icône, puis ouvrez D.A.O. avec elle.": "زيد الأيقونة قبل، ومن بعد حلّ D.A.O. منها.",
  "Ce navigateur ne les propose pas. Vos notifications restent dans D.A.O.": "المتصفّح هاذا ما فيهش تنبيهات. الإشعارات متاعك تبقى في D.A.O.",
@@ -7684,5 +7683,15 @@
  "Le Client vous propose : {}": "الكليون يقترح عليك: {0}",
  "Contrôle des travaux": "مراقبة الأشغال",
  "Cette proposition ne peut plus être acceptée ou refusée.": "الاقتراح هاذا ما عادش تنجّم تقبلو ولا ترفضو.",
- "Vos missions sont momentanément indisponibles.": "الخدمات متاعك موش متوفّرة توّة."
+ "Vos missions sont momentanément indisponibles.": "الخدمات متاعك موش متوفّرة توّة.",
+ "Vos notifications D.A.O., directement sur ce téléphone.": "إشعارات D.A.O. متاعك، ديراكت على التليفون هاذا.",
+ "Alertes sur le téléphone": "التنبيهات على التليفون",
+ "Recevez vos notifications D.A.O. comme celles d’une application.": "إشعارات D.A.O. توصلك كيما متاع أيّ تطبيقة.",
+ "Régler": "اضبط",
+ "Nouvelle offre reçue": "جاك عرض جديد",
+ "Votre offre est retenue": "العرض متاعك تختار",
+ "Votre offre n’est pas retenue": "العرض متاعك ما تختارش",
+ "L’attribution d’un lot est annulée": "إسناد قسم تلغى",
+ "Réponse de l’équipe D.A.O.": "جواب من فريق D.A.O.",
+ "Nouvelle demande d’assistance": "طلب مساعدة جديد"
 }

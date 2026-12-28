@@ -83,14 +83,64 @@ export async function sitePhotoJournalCases(db, test, { U, as }) {
     await as('clientA', async () => { await subscribe(); await rejects(() => subscribe('http://exemple.test'), '23514'); await rejects(() => subscribe(phone, 'xx'), '23514');
       await rejects(() => db.query('select * from dao_private.push_subscriptions'), '42501'); await rejects(() => db.query("select public.push_identity_v1(null,null)"), '42501'); });
     const event = (await as('proA', () => entry([made.documentId], { note: 'Seuil posé' }))).id;
-    const alert = await one('select public.push_alert_v1($1,$2)', [`site_photo:${event}`, U.proA]);
-    eq(alert.photos, 1); eq(alert.note, 'Seuil posé'); eq(alert.subscriptions.length, 1); eq(alert.eventId, event);
-    eq((await db.query('select public.push_alert_v1($1,$2) a', [`site_photo:${event}`, U.clientA])).rows[0].a, null, 'never to its author ');
+    const claim = () => one('select public.push_claim_v1(20)');
+    await as('clientA', () => rejects(claim, '42501'));
+    const [alert, ...others] = await claim();
+    eq(others.length, 0); eq(alert.kind, 'site_photo'); eq(alert.photos, 1); eq(alert.note, 'Seuil posé'); eq(alert.subscriptions.length, 1); eq(alert.sourceId, event); eq(alert.targetId, lot.project_id);
+    eq((await claim()).length, 0, 'sent once ');
     await as('proA', () => db.query('select public.push_unsubscribe_v1($1)', [phone])); // Pas son téléphone.
     eq(await one('select count(*)::int from dao_private.push_subscriptions'), 1);
     await as('clientB', () => subscribe(phone, 'ar')); eq(await one('select user_id from dao_private.push_subscriptions'), U.clientB);
-    eq((await db.query('select public.push_alert_v1($1,$2) a', [`site_photo:${event}`, U.proA])).rows[0].a, null, 'the phone changed hands ');
     eq((await one("select public.push_identity_v1('pub','priv')")).publicKey, 'pub'); eq((await one("select public.push_identity_v1('autre','autre')")).privateKey, 'priv');
     await as('clientB', () => db.query('select public.push_unsubscribe_v1($1)', [phone])); eq(await one('select count(*)::int from dao_private.push_subscriptions'), 0);
+  });
+
+  await isolated('phone alerts: every bell notification leaves once, only while its owner may still read it', async () => {
+    const claim = () => one('select public.push_claim_v1(50)');
+    const subscribe = who => as(who, () => db.query('select public.push_subscribe_v1($1,$2,$3,$4)', [`https://fcm.googleapis.com/fcm/send/${who}`, 'B'.repeat(87), 'a'.repeat(22), 'fr']));
+    const emit = async (user, kind, payload) => { await db.query("select set_config('request.jwt.claim.sub','',true)"); return one('insert into public.notifications(user_id,kind,event_key,payload) values($1,$2,$3,$4) returning id', [user, kind, key(), { project_id: lot.project_id, ...payload }]); };
+    await db.query('delete from dao_private.push_subscriptions'); await db.query('delete from dao_private.push_queue');
+    await emit(U.clientA, 'rating_invited', { workspace: 'client' }); eq(await one('select count(*)::int from dao_private.push_queue'), 0, 'no phone, no queue ');
+    for (const who of ['clientA', 'proA', 'admin']) await subscribe(who);
+
+    // Offre reçue : dans la cloche du Client et sur son téléphone, jamais chez un concurrent.
+    const bid = (await db.query("select v.id, v.publication_id from public.bid_versions v join public.bid_items i on i.bid_version_id=v.id join public.award_items a on a.bid_item_id=i.id where a.id=$1", [lot.id])).rows[0];
+    await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
+    const [offer] = await claim();
+    eq(await one("select coalesce(current_setting('request.jwt.claim.sub',true),'')"), '', 'the server identity is restored ');
+    eq(offer.kind, 'bid_received'); eq(offer.targetId, bid.publication_id); eq(typeof offer.projectTitle, 'string');
+    eq((await as('clientA', () => one('select public.my_notifications_s2(50,null,null,false,false)'))).rows.find(n => n.kind === 'bid_received').target_id, bid.publication_id);
+
+    // Déjà lue, plus autorisée, ou trop ancienne : rien ne part, et rien ne reste en file.
+    const read = await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
+    await db.query('update public.notifications set read_at=now() where id=$1', [read]);
+    await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: randomUUID() });
+    await emit(U.proB, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
+    await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
+    await db.query("update dao_private.push_queue set created_at=now()-interval '2 hours' where created_at=(select max(created_at) from dao_private.push_queue)");
+    eq(await one('select count(*)::int from dao_private.push_queue'), 3, 'queued ');
+    eq((await claim()).length, 0); eq(await one('select count(*)::int from dao_private.push_queue'), 0);
+
+    // Une notification en erreur ne retient pas les autres et ne revient pas.
+    await db.exec('savepoint broken');
+    const broken = await emit(U.clientA, 'rating_invited', { workspace: 'client' }); await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
+    await db.exec(`alter function dao_private.push_allowed(public.notifications) rename to push_allowed_real;
+      create function dao_private.push_allowed(n public.notifications) returns boolean language plpgsql as $$ begin if n.id='${broken}' then perform 1/0; end if; return dao_private.push_allowed_real(n); end; $$;`);
+    eq((await claim()).map(x => x.kind).join(), 'bid_received'); eq(await one('select count(*)::int from dao_private.push_queue'), 0, 'broken line removed ');
+    await db.exec('rollback to broken');
+
+    // Deux activités : l'alerte de l'autre espace part aussi.
+    await db.query("insert into public.user_roles(user_id,role) values($1,'client') on conflict do nothing", [U.proA]);
+    await db.query("update public.profiles set last_workspace='client' where user_id=$1", [U.proA]);
+    await emit(U.proA, 'contract_received', { workspace: 'contractor' }); eq((await claim()).length, 1, 'other workspace ');
+    await db.query("update public.account_states set status='suspended' where user_id=$1", [U.proA]);
+    if (!await one('select dao_private.account_active($1)', [U.proA])) { await emit(U.proA, 'contract_received', { workspace: 'contractor' }); eq((await claim()).length, 0, 'suspended '); }
+
+    // Assistance : l'équipe reçoit la demande, le demandeur reçoit la réponse.
+    const ticket = await as('clientA', () => one("select public.create_support_ticket('Mon compte','account','Bonjour',null,null,null,$1)", [`ticket-${randomUUID()}`]));
+    const [request, ...none] = await claim(); eq(request.kind, 'support_request'); eq(none.length, 0); eq(request.subscriptions[0].endpoint.endsWith('admin'), true); eq(request.targetId, ticket.id);
+    await db.query("update public.support_reads set read_at=now()-interval '1 minute' where ticket_id=$1", [ticket.id]); // Tout le test tient dans une seule transaction.
+    await as('admin', () => one('select public.reply_support_ticket($1,$2,$3)', [ticket.id, 'Bonjour, nous regardons.', `reponse-${randomUUID()}`]));
+    const [answer] = await claim(); eq(answer.kind, 'support_reply'); eq(answer.subject, 'Mon compte'); eq(answer.subscriptions[0].endpoint.endsWith('clientA'), true);
   });
 }

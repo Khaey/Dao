@@ -1,5 +1,5 @@
 /** Shared, pure S1 contract. Authorization belongs to JWT-scoped SQL RPCs. */
-export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result'
+export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result' | 'bid_received'
   | 'engineering_mandate_received' | 'engineering_mandate_accepted' | 'engineering_mandate_revoked'
   | 'engineering_study_submitted' | 'engineering_study_correction_requested'
   | 'engineering_question_received' | 'engineering_question_answered'
@@ -22,12 +22,12 @@ export type NotificationPage = { rows: NotificationItem[]; unread_count: number;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Preserve database microseconds: rounding to JS milliseconds can skip rows.
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/;
-const titles: Record<NotificationKind, string> = {
+export const notificationTitles: Record<NotificationKind, string> = {
   review_approved: 'Dossier approuvé', review_rejected: 'Dossier à corriger',
   invitation_received: 'Invitation reçue', invitation_accepted: 'Invitation acceptée',
   project_message: 'Nouveau message', invitation_expiring: 'Invitation bientôt expirée',
   rfi_question: 'Nouvelle question technique', rfi_clarification: 'Clarification technique publiée',
-  bid_result: 'Résultat de votre offre par lot',
+  bid_result: 'Résultat de votre offre par lot', bid_received: 'Nouvelle offre reçue',
   engineering_mandate_received: 'Nouvelle mission technique', engineering_mandate_accepted: 'Mission technique acceptée',
   engineering_mandate_revoked: 'Mission technique révoquée', engineering_study_submitted: 'Étude déposée',
   engineering_study_correction_requested: 'Corrections demandées', engineering_question_received: 'Question technique reçue',
@@ -85,12 +85,13 @@ export function parseNotificationQuery(query: URLSearchParams) {
 }
 export function notificationHref(kind: NotificationKind, targetId: unknown, workspace: NotificationWorkspace = 'client', sourceId?: unknown): string {
   // Never trust an href, returnTo, title or body from stored JSON.
-  if (typeof targetId !== 'string' || !uuid.test(targetId) || !Object.hasOwn(titles, kind))
+  if (typeof targetId !== 'string' || !uuid.test(targetId) || !Object.hasOwn(notificationTitles, kind))
     throw new NotificationContractError('INVALID_NOTIFICATION_DATA');
   if (kind === 'invitation_received' || kind === 'invitation_expiring') return '/app/invitations';
   if (kind === 'project_message') return `/app/messages/${targetId}`;
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
+  if (kind === 'bid_received') return `/app/publications/${targetId}#offres`;
   if (kind === 'bid_result') return '/app/artisan/offers';
   if (kind.startsWith('payment_') || kind.startsWith('commission_')) return `/app/native-execution/${targetId}?section=versements`;
   if (kind.startsWith('agreement_') || kind.startsWith('installment_')) return `/app/native-execution/${targetId}?section=conditions`;
@@ -131,14 +132,14 @@ export function notificationPage(value: unknown, limit: number): NotificationPag
   const ids = new Set<string>();
   const rows = data.rows.map((row: any): NotificationItem => {
     if (!row || typeof row !== 'object' || !uuid.test(row.id) || ids.has(row.id) || !validTimestamp(row.created_at)
-        || (row.read_at !== null && !validTimestamp(row.read_at)) || !Object.hasOwn(titles, row.kind)
+        || (row.read_at !== null && !validTimestamp(row.read_at)) || !Object.hasOwn(notificationTitles, row.kind)
         || typeof row.action_required !== 'boolean' || (row.expires_at !== null && !validTimestamp(row.expires_at))) fail();
     if (typeof row.target_id !== 'string' || !uuid.test(row.target_id)
         || (row.source_id !== undefined && row.source_id !== null && (typeof row.source_id !== 'string' || !uuid.test(row.source_id)))) fail();
     if ((row.kind === 'invitation_expiring') !== row.action_required || (row.kind === 'invitation_expiring') !== (row.expires_at !== null)) fail();
     ids.add(row.id);
     const sourceId = row.source_id ?? null;
-    return { id: row.id, kind: row.kind, title: titles[row.kind as NotificationKind], created_at: row.created_at,
+    return { id: row.id, kind: row.kind, title: notificationTitles[row.kind as NotificationKind], created_at: row.created_at,
       read_at: row.read_at, href: notificationHref(row.kind, row.target_id, data.workspace, sourceId ?? undefined),
       action_required: row.action_required, expires_at: row.expires_at, target_id: row.target_id, source_id: sourceId };
   });

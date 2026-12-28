@@ -60,7 +60,7 @@ self.addEventListener('push', event => {
   let alert = {};
   try { alert = event.data.json(); } catch { /* message illisible : alerte générale */ }
   event.waitUntil(self.registration.showNotification(alert.title || 'D.A.O.', {
-    body: alert.body || '', icon: '/icone/dao-192.png', badge: '/icone/dao-badge.png', tag: alert.tag, lang: alert.lang, dir: alert.dir,
+    body: alert.body || '', icon: '/icone/dao-192.png', badge: '/icone/dao-badge.png', tag: alert.tag, renotify: Boolean(alert.tag), lang: alert.lang, dir: alert.dir,
     data: { url: typeof alert.url === 'string' && alert.url.startsWith('/app/') ? alert.url : '/app/notifications' },
   }));
 });

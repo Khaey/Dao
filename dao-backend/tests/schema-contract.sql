@@ -115,8 +115,9 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101090000'];
   expected_tables := expected_tables || ARRAY['dao_contract_signers'];
   expected_versions := expected_versions || ARRAY['20270101100000'];
+  expected_versions := expected_versions || ARRAY['20270101120000'];
   -- #1014 : compte Architecte / Bureau d'études, sans accès automatique à un chantier.
-  expected_versions := expected_versions || ARRAY['20270101110000'];
+  expected_versions := expected_versions || ARRAY['20270101130000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -567,7 +568,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: material photo check must stay server only';
   END IF;
   -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
-  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_alert_v1(text,uuid)','public.push_forget_v1(uuid[])']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])']) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE')
        OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'schema contract: % must stay server only',missing_name;
