@@ -1,15 +1,22 @@
 'use client';
 import { formatMillimes } from '../../../../lib/money';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Info, Package, Trophy, Undo2 } from 'lucide-react';
-import { Badge, Button, Card, DataTable, StatusBadge, useConfirm, type DataColumn } from '../../../../components/ui';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Coins, Info, ListChecks, Package, ReceiptText, Trophy, Undo2 } from 'lucide-react';
+import { Badge, Button, StatusBadge, useConfirm } from '../../../../components/ui';
+import { ToolButton } from '../../../../components/ui/layout';
+import { StaffButton } from '../../../../components/backoffice/PageChrome';
+import { Chips, LotTitle } from '../../../../components/referential/DeckTools';
+import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
+import { cn } from '../../../../lib/utils';
 import { commandBackoffice } from '../../../../lib/backoffice';
 import { projectApi } from '../../../../lib/collaboration';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import AwardCancellation, { cancellationReasons } from './AwardCancellation';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
 import { settingAvailable, useMySettings } from '../../../../lib/settings';
+import { PRICE_TAX, quoteLineNotes, type QuotePrecision } from '../../../../../dao-backend/src/lib/quote-line';
 
 type CounterState = {allowed:boolean;status?:'pending'|'accepted'|'declined'|null;amount_millimes?:number|null};
 const parseTnd = (input:string):number|null=>{
@@ -18,7 +25,7 @@ const parseTnd = (input:string):number|null=>{
   const val=Number(match[1])*1000+Number((match[2]||'').padEnd(3,'0'));
   return Number.isSafeInteger(val)&&val>0?val:null;
 };
-type Lot = { id: string; request_version_id: string; safe_title: string };
+type Lot = { id: string; request_version_id: string; safe_title: string; works_scope?: Array<{ id: string; label: string }> | null };
 type Offer = {
   itemId: string;
   contractorId: string;
@@ -38,16 +45,20 @@ type Award = { id: string; award_id: string; request_id: string; bid_item_id: st
 type QuoteDocument = { id:string; bid_version_id:string; original_name:string; size_bytes:number; status:string };
 type SubLotView = { bid_item_id:string; bid_version_id:string; node_key:string; position:number; title:string; scope:string|null; start_date:string|null; end_date:string|null; duration_days:number|null; budget_millimes:number|null };
 type SubLotLinkView = { bid_version_id:string; pred_kind:string; pred_ref:string; succ_kind:string; succ_ref:string };
-type QuoteLine = { id:string; bid_item_id:string; section:string; designation:string; unit:string; quantity_milli:number; unit_price_millimes:number; total_millimes:number; position:number };
+type QuoteLine = { id:string; bid_item_id:string; section:string; designation:string; unit:string; quantity_milli:number; unit_price_millimes:number; total_millimes:number; position:number; work_item_id?:string|null } & QuotePrecision;
 
-const field = 'mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
+const field = 'mt-1.5 w-full rounded-field border border-deck-line bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
 const ghost = 'bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand';
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
 const formatTnd = (value: number) => formatMillimes(value);
 
 function VerifiedBadge({ verified }: { verified: boolean }) {
-  return <StatusBadge tone={verified ? 'success' : 'waiting'}>{verified ? 'Vérifié par D.A.O.' : 'Non vérifié par D.A.O.'}</StatusBadge>;
+  return <StatusBadge vivid tone={verified ? 'success' : 'waiting'}>{verified ? 'Vérifié par D.A.O.' : 'Non vérifié par D.A.O.'}</StatusBadge>;
+}
+
+function Lead({ tone = 'clay', children }: { tone?: 'clay' | 'success'; children: ReactNode }) {
+  return <Badge vivid tone={tone}><Trophy aria-hidden="true" size={12} className="me-1" />{children}</Badge>;
 }
 
 export default function PublicationOffersPanel({ projectId, publicationId, lots, canManage=true, assisted=false }: { projectId: string; publicationId: string; lots: Lot[]; canManage?:boolean; assisted?:boolean }) {
@@ -67,6 +78,13 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
   const [cancelReason, setCancelReason] = useState('');
   const [justAwarded, setJustAwarded] = useState<string | null>(null);
   const [ask, confirmDialog] = useConfirm();
+  const [sorts, setSorts] = useState<Record<string, OfferSort>>({});
+  // Les cartes glissent vers leur nouvelle place quand le navigateur le permet.
+  const sortLot = (lotId: string, by: OfferSort) => {
+    const apply = () => setSorts(current => ({ ...current, [lotId]: by }));
+    if (!('startViewTransition' in document) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    document.startViewTransition(() => flushSync(apply));
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [assistanceReason,setAssistanceReason]=useState('');
@@ -131,7 +149,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
         .in('bid_version_id', versionIds),
       supabase.from('bid_groups').select('id,bid_version_id,indivisible').in('bid_version_id', versionIds).eq('indivisible', true),
       supabase.from('bid_documents').select('id,bid_version_id,original_name,size_bytes,status').in('bid_version_id',versionIds).eq('status','approved'),
-      supabase.from('bid_quote_lines').select('id,bid_item_id,section,designation,unit,quantity_milli,unit_price_millimes,total_millimes,position').in('bid_version_id',versionIds).order('position'),
+      supabase.from('bid_quote_lines').select('*').in('bid_version_id',versionIds).order('position'),
       supabase.from('bid_sub_lots').select('bid_item_id,bid_version_id,node_key,position,title,scope,start_date,end_date,duration_days,budget_millimes').in('bid_version_id',versionIds).order('position'),
       supabase.from('bid_sub_lot_links').select('bid_version_id,pred_kind,pred_ref,succ_kind,succ_ref').in('bid_version_id',versionIds),
     ]);
@@ -247,15 +265,15 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
   // #346: the staff motif lives next to the decision it justifies; it is sent only with that command (never
   // shown as saved before the server confirms) and kept on screen if the command fails.
   const assistField = <label className="mt-3 block text-sm font-semibold text-ink">Motif d’intervention au nom du Client<textarea rows={2} className={field} value={assistanceReason} onChange={e=>setAssistanceReason(e.target.value)} placeholder="Demande du client, échange ou référence utile" /><span className="mt-1 block text-xs font-normal text-black/55">Obligatoire. Ce motif sera enregistré lors de la confirmation.</span></label>;
-  return <Card id="offres" className="scroll-mt-20 space-y-5 p-5 sm:p-7">
-    <h2 className="text-2xl font-bold tracking-tight text-ink">Comparer et attribuer les offres</h2>
-    <div className="flex items-start gap-2.5 rounded-2xl bg-sand/70 px-4 py-3 text-sm text-black/65"><Info aria-hidden="true" size={17} className="mt-0.5 shrink-0 text-teal" /><p><strong className="text-ink">Attribuer une offre, c’est choisir l’Artisan d’un lot.</strong> Ce n’est ni une signature ni un contrat, et les travaux ne démarrent pas : les conditions et le calendrier se conviennent ensuite avec l’Artisan. Seule la version soumise actuelle de chaque offre est comparée.</p></div>
+  return <section id="offres" aria-labelledby="offers-title" className="scroll-mt-20 space-y-4 rounded-panel border border-deck-line bg-deck-card p-3 min-[701px]:px-5 min-[701px]:py-[18px]">
+    <h2 id="offers-title" className="text-xl font-bold tracking-tight text-ink">Comparer les offres</h2>
+    <p className="flex items-start gap-2 text-sm text-[#5E584F]"><Info aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-teal" /><span>Choisir une offre, c’est choisir l’Artisan d’un lot. Ce n’est ni une signature ni un contrat : vous fixez ensuite les conditions et le calendrier avec lui.</span></p>
     {assisted&&<p className="text-sm font-medium text-teal">Actions pour le compte du client · Votre identité staff est conservée dans l’historique.</p>}
-    {!canManage&&<p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Lecture seule : seul le gestionnaire affecté ou l’Admin peut attribuer ou annuler.</p>}
-    {assisted&&canManage&&!loading&&offers.length===0&&awards.length===0&&<p className="rounded-xl bg-sand/70 px-4 py-3 text-sm text-black/65">Aucune offre à attribuer pour le moment ; un motif d’intervention pourra être renseigné au moment de la décision.</p>}
-    {loading && <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement des offres…</span>{[0, 1].map(item => <div key={item} className="h-40 animate-pulse rounded-2xl bg-black/5" />)}</div>}
-    {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-    {message && <p role="status" className="flex items-start gap-2 rounded-xl bg-teal/10 px-4 py-3 text-sm font-medium text-teal"><CheckCircle2 aria-hidden="true" size={17} className="mt-0.5 shrink-0" /><span>{message}</span></p>}
+    {!canManage&&<p className="rounded-field bg-amber-50 px-4 py-3 text-sm text-amber-900">Lecture seule : seul le gestionnaire affecté ou l’Admin peut attribuer ou annuler.</p>}
+    {assisted&&canManage&&!loading&&offers.length===0&&awards.length===0&&<p className="rounded-field bg-sand/70 px-4 py-3 text-sm text-black/65">Aucune offre à attribuer pour le moment ; un motif d’intervention pourra être renseigné au moment de la décision.</p>}
+    {loading && <div aria-busy="true" className="space-y-3"><span className="sr-only">Chargement des offres…</span>{[0, 1].map(item => <div key={item} className="h-40 animate-pulse rounded-panel bg-black/5" />)}</div>}
+    {error && <p role="alert" className="rounded-field bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+    {message && <p role="status" className="flex items-start gap-2 rounded-field bg-teal/10 px-4 py-3 text-sm font-medium text-teal"><CheckCircle2 aria-hidden="true" size={17} className="mt-0.5 shrink-0" /><span>{message}</span></p>}
     {undoable && canManage && <Button className={`min-h-11 ${ghost}`} disabled={saving} onClick={() => { setCancelReason('award_error'); setCancelling(undoable); }}><Undo2 aria-hidden="true" size={16} className="mr-2" />Je me suis trompé, annuler</Button>}
     {!loading && lots.map((lot) => {
       const lotOffers = grouped.get(lot.request_version_id) ?? [];
@@ -263,61 +281,65 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
       const lowest = lotOffers.length ? Math.min(...lotOffers.map(offer => offer.priceMillimes)) : 0;
       const fastest = lotOffers.length ? Math.min(...lotOffers.map(offer => offer.durationDays)) : 0;
       const compare = lotOffers.length > 1 && settingAvailable(settings,'client.offer_comparison');
-      return <section key={lot.id} className={`rounded-2xl border p-4 sm:p-5 ${awarded ? 'border-teal/25 bg-teal/[0.03]' : 'border-black/[0.08]'}`} aria-labelledby={`lot-${lot.id}`}>
+      const highest = Math.max(0, ...lotOffers.map(offer => offer.priceMillimes));
+      const works = lot.works_scope ?? [];
+      const compared: ComparedOffer[] = lotOffers.map((offer, index) => ({ itemId: offer.itemId, number: index + 1, priceMillimes: offer.priceMillimes, durationDays: offer.durationDays, lines: quoteLines[offer.itemId] ?? [] }));
+      // Une précision n'a sa ligne que si au moins une offre l'a donnée : les cartes restent alignées.
+      const showTax = compared.some(offer => offerTerm(offer, 'price_tax')), showSupply = compared.some(offer => offerTerm(offer, 'supply')), showWorks = works.length > 0 && compared.some(byWork);
+      const leaders = compare ? offerLeaders(compared, works) : { price: [], delay: [], works: [] };
+      const ordered = compare ? sortOffers(compared, works, sorts[lot.id] ?? 'price') : compared;
+      return <section key={lot.id} className="space-y-4 border-t border-deck-line pt-4" aria-labelledby={`lot-${lot.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h3 id={`lot-${lot.id}`} className="w-full min-w-0 break-words text-lg sm:w-auto sm:flex-1 font-bold tracking-tight text-ink">{lot.safe_title}</h3>
+          <h3 id={`lot-${lot.id}`} className="w-full min-w-0 break-words text-lg sm:w-auto sm:flex-1 font-bold tracking-tight text-ink"><LotTitle title={lot.safe_title} /></h3>
           <div className="flex flex-wrap items-center gap-2">
             {awarded && <Badge tone="teal">Lot attribué</Badge>}
             {awarded && <AgreementLinks awardId={awarded.award_id} compact />}
             {awarded && <Button disabled={!canManage || saving} className={`min-h-11 ${ghost}`} onClick={() => { setCancelReason(''); setCancelling(awarded); }}>Annuler l’attribution</Button>}
           </div>
-          <p className="w-full text-sm text-black/55">{lotOffers.length ? `${plural(lotOffers.length, 'offre')} · à partir de ${formatTnd(lowest)}` : 'En attente d’offres'}</p>
+          <p className="w-full text-sm text-black/55">{lotOffers.length ? `${plural(lotOffers.length, 'offre')} · ${lowest === highest ? formatTnd(lowest) : `de ${formatTnd(lowest)} à ${formatTnd(highest)}`}` : 'En attente d’offres'}</p>
         </div>
-        {compare && <div className="mt-4"><DataTable label={`Comparaison des offres du lot ${lot.safe_title}`} rows={lotOffers} rowKey={offer => offer.itemId}
-          columns={[
-            { id: 'rank', header: 'Offre', width: '5rem', sortValue: offer => lotOffers.indexOf(offer), cell: offer => `Offre ${lotOffers.indexOf(offer) + 1}` },
-            { id: 'price', header: 'Prix', align: 'right', sortValue: offer => offer.priceMillimes, cell: offer => <span className="whitespace-nowrap font-semibold tabular-nums">{formatTnd(offer.priceMillimes)}</span> },
-            { id: 'gap', header: 'Écart', align: 'right', hideBelow: 'sm', sortValue: offer => offer.priceMillimes, cell: offer => offer.priceMillimes === lowest ? <StatusBadge tone="success">Le plus bas</StatusBadge> : <span className="tabular-nums text-black/60">+{Math.round(((offer.priceMillimes - lowest) / lowest) * 100)} %</span> },
-            { id: 'delay', header: 'Délai', align: 'right', sortValue: offer => offer.durationDays, cell: offer => <span className="whitespace-nowrap tabular-nums">{offer.durationDays} j{offer.durationDays === fastest ? ' · le plus court' : ''}</span> },
-            ...(verified ? [{ id: 'verified', header: 'Professionnel', sortValue: (offer: Offer) => verified.has(offer.contractorId) ? 0 : 1, cell: (offer: Offer) => <VerifiedBadge verified={verified.has(offer.contractorId)} /> }] : []),
-            { id: 'excl', header: 'Exclusions', hideBelow: 'md', sortValue: offer => offer.exclusions ? 1 : 0, cell: offer => offer.exclusions ? <StatusBadge tone="waiting">Signalées</StatusBadge> : <span className="text-black/45">Aucune</span> },
-            { id: 'package', header: 'Lots ensemble', hideBelow: 'md', sortValue: offer => offer.groupId ? 1 : 0, cell: offer => offer.groupId ? <StatusBadge tone="neutral">Indivisible</StatusBadge> : <span className="text-black/45">—</span> },
-          ] satisfies DataColumn<Offer>[]} />
-          <p className="mt-1.5 text-xs text-black/50">Comparaison réservée au Client. Les détails, exclusions et l’attribution se trouvent dans les offres ci-dessous.</p></div>}
-        {lotOffers.length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-black/10 px-4 py-6 text-center text-sm text-black/55">Aucune offre soumise pour ce lot.</p> : <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          {lotOffers.map((offer, index) => {
+        {compare && !awarded && <OfferSummary offers={compared} works={works} />}
+        {compare && !awarded && <Chips label={`Trier les offres du lot ${lot.safe_title}`} value={sorts[lot.id] ?? 'price'} onChange={by => sortLot(lot.id, by)} options={[['price', 'Moins cher d’abord'], ['delay', 'Plus rapide d’abord'], ...(leaders.works.length ? [['works', 'Plus complet d’abord'] as const] : [])]} />}
+        {lotOffers.length === 0 ? <p className="rounded-field border border-dashed border-deck-line px-4 py-6 text-center text-sm text-black/55">Aucune offre soumise pour ce lot.</p> : <div className={cn('grid gap-3', lotOffers.length > 1 && 'md:grid-cols-2', lotOffers.length > 2 && 'xl:grid-cols-3')}>
+          {ordered.map((shown, place) => {
+            const offer = lotOffers[shown.number - 1];
             const isWinner = awarded?.bid_item_id === offer.itemId;
             const declined = !isWinner && offer.result === 'not_selected';
-            const gap = lowest ? Math.round(((offer.priceMillimes - lowest) / lowest) * 100) : 0;
-            const tags = compare && !awarded ? [offer.priceMillimes === lowest && 'Prix le plus bas', offer.durationDays === fastest && 'Délai le plus court'].filter(Boolean) as string[] : [];
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
-            const details=quoteLines[offer.itemId]??[]; const attached=documents[offer.versionId]??[];
-            return <article key={offer.itemId} data-testid="offer-card" className={`flex flex-col rounded-2xl border p-4 transition sm:p-5 ${isWinner ? 'border-teal/40 bg-white shadow-[0_8px_24px_rgba(184,78,11,0.10)] ring-1 ring-teal/20' : declined ? 'border-black/5 bg-sand/40 opacity-75' : 'border-black/[0.08] bg-white'}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-black/45">Offre {index + 1}</p>
-                  {verified && <p className="mt-1.5"><VerifiedBadge verified={verified.has(offer.contractorId)} /></p>}
-                  {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
-                  <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
-                  {compare && gap > 0 && !awarded && <p className="text-xs font-medium text-black/50">+{gap} % par rapport à la moins chère</p>}
-                </div>
-                {isWinner && <Trophy aria-hidden="true" size={22} className="shrink-0 text-teal" />}
+            const details = quoteLines[offer.itemId] ?? [], attached = documents[offer.versionId] ?? [];
+            const unpriced = missingWorks(shown, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
+            const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))));
+            const Choose = lotOffers.length > 1 ? ToolButton : StaffButton;
+            return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border border-deck-line bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', isWinner && 'border-vif shadow-lg ring-1 ring-vif', declined && 'opacity-60')}>
+              <div className="flex flex-wrap items-center gap-2 border-l-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex-1 text-lg font-bold text-ink">Offre {shown.number}</h4>{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
+              <div className="border-b border-deck-line px-4 pb-3.5 pt-3">
+              <p className="text-[32px] font-extrabold leading-tight tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
+              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} /><p><Trend full value={offer.priceMillimes} mean={average(lotOffers.map(item => item.priceMillimes))} /></p></div>}
+              {compare && <p className="mt-2 flex min-h-[22px] flex-wrap gap-1.5">
+                {leaders.price.includes(shown) && <Lead tone="success">Prix le plus bas</Lead>}{leaders.delay.includes(shown) && <Lead>La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead>La plus complète</Lead>}</p>}
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-2.5 py-1 text-xs font-semibold text-ink"><Clock aria-hidden="true" size={13} />Délai proposé : {offer.durationDays} jour{offer.durationDays > 1 ? 's' : ''}</span>
-                {tags.map(tag => <span key={tag} className="rounded-full bg-teal/10 px-2.5 py-1 text-xs font-semibold text-teal">{tag}</span>)}
-              </div>
-              {offer.groupId && <p className="mt-3 flex items-start gap-1.5 rounded-xl bg-clay/[0.07] px-3 py-2 text-xs font-semibold text-clay"><Package aria-hidden="true" size={14} className="mt-px shrink-0" />Lots proposés ensemble : {packageLots}</p>}
-              <div className="mt-4 space-y-3 border-t border-black/5 pt-4">
-                <div><p className="text-xs font-bold uppercase tracking-wide text-black/40">Inclus</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink">{offer.inclusions}</p></div>
-                {offer.exclusions && <div><p className="text-xs font-bold uppercase tracking-wide text-black/40">Non inclus</p><p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-black/60">Exclusions : {offer.exclusions}</p></div>}
-              </div>
-              {(subLotsByItem[offer.itemId]??[]).length>0&&<div className="mt-4 rounded-xl bg-sand/55 p-3" data-testid="offer-sub-lots"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Décomposition technique proposée</p><ol className="mt-2 space-y-2">{(subLotsByItem[offer.itemId]??[]).map(sub=><li key={sub.node_key} className="rounded-lg bg-white p-2.5 text-sm"><p className="font-semibold text-ink">{sub.position}. {sub.title}</p>{sub.scope&&<p className="mt-0.5 whitespace-pre-wrap text-black/60">{sub.scope}</p>}<p className="mt-1 text-xs text-black/50">{sub.start_date&&sub.end_date?`Du ${new Date(sub.start_date).toLocaleDateString('fr-TN')} au ${new Date(sub.end_date).toLocaleDateString('fr-TN')} (${sub.duration_days} j)`:'Dates non renseignées'}{sub.budget_millimes!=null?` · ${formatTnd(Number(sub.budget_millimes))}`:''}</p></li>)}</ol>{(()=>{const own=new Map(Object.values(subLotsByItem).flat().filter(sub=>sub.bid_version_id===offer.versionId).map(sub=>[sub.node_key,sub.title]));const name=(kind:string,ref:string)=>kind==='proposal'?(own.get(ref)??'sous-lot'):kind==='lot'?'un lot du chantier':'un sous-lot officiel';const links=subLotLinksByVersion[offer.versionId]??[];return links.length>0?<><p className="mt-3 text-xs font-bold uppercase tracking-wide text-black/45">Enchaînements proposés</p><ul className="mt-1 space-y-1 text-sm text-black/65">{links.map(link=><li key={`${link.pred_kind}:${link.pred_ref}>${link.succ_kind}:${link.succ_ref}`}>{name(link.pred_kind,link.pred_ref)} → {name(link.succ_kind,link.succ_ref)}</li>)}</ul></>:null;})()}<p className="mt-2 text-xs text-black/45">Proposition de l’Artisan : elle ne modifie ni le lot ni son attribution, et le planning du chantier n’est établi qu’après attribution.</p></div>}
-              <div className="mt-4 rounded-xl bg-sand/55 p-3"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Devis</p>{details.length?<><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[430px] text-left text-xs"><thead><tr className="text-black/45"><th className="pb-1 pr-2">Poste</th><th className="pb-1 pr-2">Qté</th><th className="pb-1 pr-2">PU</th><th className="pb-1 text-right">Total</th></tr></thead><tbody>{details.map(line=><tr key={line.id} className="border-t border-black/5"><td className="py-1.5 pr-2 font-medium text-ink">{line.designation} <span className="text-black/40">· {line.unit}</span></td><td className="py-1.5 pr-2 tabular-nums">{Number(line.quantity_milli)/1000}</td><td className="py-1.5 pr-2 tabular-nums">{formatTnd(Number(line.unit_price_millimes))}</td><td className="py-1.5 text-right font-semibold tabular-nums">{formatTnd(Number(line.total_millimes))}</td></tr>)}</tbody></table></div><p className="mt-2 text-xs text-black/50">Détail structuré disponible · total réconcilié avec l’offre.</p></>:<p className="mt-1 text-xs text-black/50">Pas de détail structuré : comparez le prix global et les travaux annoncés.</p>}
-              <div className="mt-2 flex flex-wrap gap-2"><Button className="min-h-9 bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand" onClick={()=>void exportQuote(offer.versionId)}>Exporter le devis PDF</Button>{attached.map(document=><Button key={document.id} className="min-h-9 bg-white text-ink ring-1 ring-inset ring-black/10 hover:bg-sand" onClick={()=>void downloadQuote(document.id)}>Voir {document.original_name}</Button>)}</div>{attached.length===0&&<p className="mt-2 text-xs text-black/50">Pas de devis PDF joint — l’offre reste complète en ligne.</p>}</div>
+              <div className="flex flex-1 flex-col px-4 pb-4">
+              <dl className="mt-1">
+                <OfferFact icon={Clock} label="Délai proposé" tone={compare && offer.durationDays === fastest ? 'best' : 'plain'}>{compare && <span className="me-2"><Trend value={offer.durationDays} mean={average(lotOffers.map(item => item.durationDays))} /></span>}{plural(offer.durationDays, 'jour')}</OfferFact>
+                {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{offer.priceMillimes === lowest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - lowest)}`}</OfferFact>}
+                {showTax && <OfferFact icon={ReceiptText} label="Prix" tone={tax ? 'plain' : 'unknown'}>{tax ? PRICE_TAX[tax as keyof typeof PRICE_TAX] : 'Non précisé'}</OfferFact>}
+                {showSupply && <OfferFact icon={Package} label="Matériaux" tone={supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
+                {showWorks && <OfferFact icon={ListChecks} label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'plain'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}
+              </dl>
+              {showWorks && <WorksGauge offer={shown} works={works} />}
+              {unpriced.length > 0 && <p className="mt-1.5 text-[13px] text-amber-800"><span>Sans prix :</span> <span className="font-semibold">{unpriced.map(work => work.label).join(', ')}</span></p>}
+              {offer.groupId && <p className="mt-2 flex items-start gap-1.5 rounded-field bg-deck-open px-3 py-2 text-[13px] font-semibold text-ink"><Package aria-hidden="true" size={14} className="mt-0.5 shrink-0" />Lots proposés ensemble : {packageLots}</p>}
+              {offer.inclusions && offer.inclusions !== 'Ouvrages détaillés dans le devis.' && <div className="mt-2"><p className="text-[13px] text-[#5E584F]">Inclus</p><p className="whitespace-pre-wrap break-words text-sm text-ink">{offer.inclusions}</p></div>}
+              {offer.exclusions && <div className="mt-2"><p className="text-[13px] text-[#5E584F]">Non inclus</p><p className="whitespace-pre-wrap break-words text-sm text-amber-800">{offer.exclusions}</p></div>}
+              <details className="group mt-3 border-t border-deck-line [&_summary::-webkit-details-marker]:hidden" open={lotOffers.length === 1 || undefined}><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-teal">Voir le devis complet<ChevronDown aria-hidden="true" size={16} className="ml-auto transition group-open:rotate-180" /></summary>
+              {(subLotsByItem[offer.itemId]??[]).length>0&&<div className="mb-3 rounded-field bg-sand/55 p-3" data-testid="offer-sub-lots"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Décomposition technique proposée</p><ol className="mt-2 space-y-2">{(subLotsByItem[offer.itemId]??[]).map(sub=><li key={sub.node_key} className="rounded-lg bg-white p-2.5 text-sm"><p className="font-semibold text-ink">{sub.position}. {sub.title}</p>{sub.scope&&<p className="mt-0.5 whitespace-pre-wrap text-black/60">{sub.scope}</p>}<p className="mt-1 text-xs text-black/50">{sub.start_date&&sub.end_date?`Du ${new Date(sub.start_date).toLocaleDateString('fr-TN')} au ${new Date(sub.end_date).toLocaleDateString('fr-TN')} (${sub.duration_days} j)`:'Dates non renseignées'}{sub.budget_millimes!=null?` · ${formatTnd(Number(sub.budget_millimes))}`:''}</p></li>)}</ol>{(()=>{const own=new Map(Object.values(subLotsByItem).flat().filter(sub=>sub.bid_version_id===offer.versionId).map(sub=>[sub.node_key,sub.title]));const name=(kind:string,ref:string)=>kind==='proposal'?(own.get(ref)??'sous-lot'):kind==='lot'?'un lot du chantier':'un sous-lot officiel';const links=subLotLinksByVersion[offer.versionId]??[];return links.length>0?<><p className="mt-3 text-xs font-bold uppercase tracking-wide text-black/45">Enchaînements proposés</p><ul className="mt-1 space-y-1 text-sm text-black/65">{links.map(link=><li key={`${link.pred_kind}:${link.pred_ref}>${link.succ_kind}:${link.succ_ref}`}>{name(link.pred_kind,link.pred_ref)} → {name(link.succ_kind,link.succ_ref)}</li>)}</ul></>:null;})()}<p className="mt-2 text-xs text-black/45">Proposition de l’Artisan : elle ne modifie ni le lot ni son attribution, et le planning du chantier n’est établi qu’après attribution.</p></div>}
+              <div className="rounded-field bg-sand/55 p-3">{details.length?<><div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-black/45"><th className="pb-1 pr-2">Poste</th><th className="pb-1 pr-2">Qté</th><th className="pb-1 pr-2">PU</th><th className="pb-1 text-right">Total</th></tr></thead><tbody>{details.map(line=><tr key={line.id} className="border-t border-black/5"><td className="py-1.5 pr-2 font-medium text-ink">{line.designation} <span className="text-black/40">· {line.unit}</span>{quoteLineNotes(line).length>0&&<span className="flex flex-wrap gap-x-2 font-normal text-black/50">{quoteLineNotes(line).map(note=><span key={note}>{note}</span>)}</span>}</td><td className="whitespace-nowrap py-1.5 pr-2 tabular-nums">{Number(line.quantity_milli)/1000}</td><td className="whitespace-nowrap py-1.5 pr-2 tabular-nums">{formatTnd(Number(line.unit_price_millimes))}</td><td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums">{formatTnd(Number(line.total_millimes))}</td></tr>)}</tbody></table></div></>:<p className="mt-1 text-xs text-black/50">L’Artisan a donné un seul prix pour ce lot.</p>}
+              <div className="mt-2 flex flex-wrap gap-2"><ToolButton  onClick={()=>void exportQuote(offer.versionId)}>Exporter le devis PDF</ToolButton>{attached.map(document=><ToolButton key={document.id}  onClick={()=>void downloadQuote(document.id)}>Voir {document.original_name}</ToolButton>)}</div></div>
               <p className="mt-3 text-xs text-black/40">Version {offer.versionNo} · soumise le {new Date(offer.submittedAt).toLocaleDateString('fr-TN')}</p>
+              </details>
+              {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
               {canManage&&!assisted&&!awarded&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&
-                <div className="mt-4 rounded-xl border border-teal/15 bg-teal/[0.035] p-3.5">
+                <div className="mt-4 rounded-field border border-teal/15 bg-teal/[0.035] p-3.5">
                   <p className="text-xs font-semibold text-teal">Artisan ouvert à la négociation</p>
                   {counterOptions[offer.itemId]?.status==='pending'?<p className="mt-2 text-sm text-black/65">Contre-proposition de {formatTnd(Number(counterOptions[offer.itemId].amount_millimes))} en attente de sa réponse.</p>
                   :counterOptions[offer.itemId]?.status==='accepted'?<p className="mt-2 text-sm font-semibold text-teal">Nouveau prix accepté : {formatTnd(Number(counterOptions[offer.itemId].amount_millimes))}. Il sera pris en compte à l’attribution.</p>
@@ -329,23 +351,25 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
                   </div>:<Button className={ghost} onClick={()=>{setCounterDraft(offer.itemId);setCounterAmount('');setCounterMessage('');}}>Faire une contre-proposition</Button>}
                 </div>}
                 <div className="mt-auto pt-4">
-              {isWinner ? <p className="flex items-center gap-1.5 rounded-xl bg-teal/10 px-3 py-2.5 text-sm font-semibold text-teal"><CheckCircle2 aria-hidden="true" size={16} />Offre retenue · {formatTnd(Number(awarded.agreed_millimes))}</p> : declined ? <p className="text-sm font-semibold text-black/55">Non retenue</p> : !awarded && confirming === offer.itemId ? <div className="rounded-xl border border-clay/25 bg-clay/[0.05] p-3.5">
-                <p className="flex items-start gap-2 text-sm font-medium text-ink"><AlertTriangle aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-clay" />{offer.groupId ? 'Confirmer l’attribution de tous ces lots ensemble ?' : 'Confirmer l’attribution de ce lot à cette offre ?'}</p>
+              {isWinner ? <p className="flex items-center gap-1.5 rounded-field bg-teal/10 px-3 py-2.5 text-sm font-semibold text-teal"><CheckCircle2 aria-hidden="true" size={16} />Offre retenue · {formatTnd(Number(awarded.agreed_millimes))}</p> : declined ? <p className="text-sm font-semibold text-black/55">Non retenue</p> : !awarded && confirming === offer.itemId ? <div className="rounded-field border border-clay/25 bg-clay/[0.05] p-3.5">
+                <p className="flex items-start gap-2 text-sm font-medium text-ink"><AlertTriangle aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-clay" />{offer.groupId ? 'Choisir cet Artisan pour tous ces lots ensemble ?' : 'Choisir cet Artisan pour ce lot ?'}</p>
                 {assisted && assistField}
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <Button className="min-h-11" disabled={!canManage || saving || (assisted&&!assistanceReason.trim())} onClick={() => void award(offer)}>{saving ? 'Attribution…' : 'Confirmer l’attribution'}</Button>
+                  <Button className="min-h-11" disabled={!canManage || saving || (assisted&&!assistanceReason.trim())} onClick={() => void award(offer)}>{saving ? 'Enregistrement…' : 'Confirmer mon choix'}</Button>
                   <Button disabled={saving} className={`min-h-11 ${ghost}`} onClick={() => setConfirming(null)}>Annuler</Button>
                 </div>
-              </div> : !awarded && <Button disabled={!canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))))} className="min-h-11 w-full" onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Attribuer tous ces lots ensemble' : 'Attribuer cette offre'}</Button>}
+              </div> : !awarded && <Choose disabled={blocked} className={cn('min-h-12 w-full justify-center font-bold', lotOffers.length > 1 && 'border-vif text-teal hover:bg-vif hover:text-white')} onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Choisir tous ces lots ensemble' : 'Choisir cette offre'}</Choose>}
+              </div>
               </div>
             </article>;
           })}
         </div>}
+        {compare && !awarded && <WorkPrices lotTitle={lot.safe_title} offers={compared} works={works} />}
       </section>;
     })}
     {cancelling && <AwardCancellation awardItemId={cancelling.id} initialReason={cancelReason} assisted={assisted} assistance={assistField} assistanceReason={assistanceReason} onClose={() => setCancelling(null)}
       onDone={async () => { setCancelling(null); setJustAwarded(null); setError(''); setMessage('Attribution annulée. Vous pouvez choisir une autre offre.'); await load(); }} />}
     {confirmDialog}
-    {cancellations.length > 0 && <section className="border-t border-black/5 pt-5"><h3 className="font-bold text-ink">Historique des annulations</h3><ul className="mt-3 space-y-2">{cancellations.map(event => <li key={event.id} className="break-words rounded-xl bg-sand/60 px-3.5 py-2.5 text-sm text-black/70"><span className="font-semibold text-ink">{cancellationReasons[event.reason] ?? event.reason}</span> · {new Date(event.created_at).toLocaleString('fr-TN', { hourCycle: 'h23' })}{assisted && ` · Auteur : ${event.actor_id}`}{event.comment && ` · ${event.comment}`}</li>)}</ul></section>}
-  </Card>;
+    {cancellations.length > 0 && <section className="border-t border-black/5 pt-5"><h3 className="font-bold text-ink">Historique des annulations</h3><ul className="mt-3 space-y-2">{cancellations.map(event => <li key={event.id} className="break-words rounded-field bg-sand/60 px-3.5 py-2.5 text-sm text-black/70"><span className="font-semibold text-ink">{cancellationReasons[event.reason] ?? event.reason}</span> · {new Date(event.created_at).toLocaleString('fr-TN', { hourCycle: 'h23' })}{assisted && ` · Auteur : ${event.actor_id}`}{event.comment && ` · ${event.comment}`}</li>)}</ul></section>}
+  </section>;
 }

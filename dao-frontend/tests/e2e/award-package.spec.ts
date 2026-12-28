@@ -32,23 +32,23 @@ test('Lots proposés ensemble : proposition, attribution complète, annulation e
   const lotA = artisan.getByRole('article').filter({ has: artisan.getByRole('heading', { name: 'Lot package A', exact: true }) });
   const lotB = artisan.getByRole('article').filter({ has: artisan.getByRole('heading', { name: 'Lot package B', exact: true }) });
   await lotB.getByLabel('Répondre à ce lot').uncheck();
-  const firstLine = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: 'Lot package A', exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const firstLine = artisan.getByRole('region', { name: 'Prix du lot Lot package A', exact: true });
   await firstLine.getByLabel('Prix proposé (TND)').fill('1500');
   await firstLine.getByLabel('Délai (jours)').fill('10');
   await firstLine.getByLabel('Proposition technique / inclusions').fill('Package complet Lot package A');
-  await artisan.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await artisan.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(artisan.getByRole('status')).toContainText('Brouillon enregistré');
   await artisan.reload();
   await expect(lotA.getByLabel('Répondre à ce lot')).toBeChecked();
   await expect(lotB.getByLabel('Répondre à ce lot')).not.toBeChecked();
   await lotB.getByLabel('Répondre à ce lot').check();
   const packageBox = artisan.getByLabel('Tous les lots de cette offre ensemble, sans les séparer');
-  const lineB = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: 'Lot package B', exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const lineB = artisan.getByRole('region', { name: 'Prix du lot Lot package B', exact: true });
   // #461 : 2 lots + package puis retour à 1 lot désactive l'option ; le brouillon mono-lot s'enregistre.
   await packageBox.check();
   await lotB.getByLabel('Répondre à ce lot').uncheck();
   await expect(packageBox).toHaveCount(0);
-  await artisan.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await artisan.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(artisan.getByRole('status')).toContainText('Brouillon enregistré');
   await lotB.getByLabel('Répondre à ce lot').check();
   await expect(lineB).toHaveCount(1);
@@ -56,7 +56,7 @@ test('Lots proposés ensemble : proposition, attribution complète, annulation e
   for (const title of ['Lot package A', 'Lot package B']) {
     // The proposal form and published-lot list both contain the title. Scope
     // the editable line via its labelled input, without a forced interaction.
-    const formLine = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: title, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+    const formLine = artisan.getByRole('region', { name: `Prix du lot ${title}`, exact: true });
     await expect(formLine).toHaveCount(1);
     if (title === 'Lot package B') {
       await formLine.getByLabel('Prix proposé (TND)').fill('1500');
@@ -65,15 +65,15 @@ test('Lots proposés ensemble : proposition, attribution complète, annulation e
     }
   }
   await packageBox.check();
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible(); await ac.close();
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lot = comparison.getByRole('heading', { name: 'Lot package A', exact: true }).locator('xpath=../..');
   await expect(comparison.getByTestId('offer-card')).toHaveCount(2);
-  await lot.getByRole('button', { name: 'Attribuer tous ces lots ensemble' }).click();
-  await expect(lot.getByText('Confirmer l’attribution de tous ces lots ensemble ?')).toBeVisible();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir tous ces lots ensemble' }).click();
+  await expect(lot.getByText('Choisir cet Artisan pour tous ces lots ensemble ?')).toBeVisible();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(2);
   const first = await adminRows('award_items', `project_id=eq.${project.projectId}&active=eq.true&select=id,award_id`);
   expect(first).toHaveLength(2); expect(new Set(first.map(row => row.award_id)).size).toBe(1);
@@ -82,9 +82,9 @@ test('Lots proposés ensemble : proposition, attribution complète, annulation e
   await cancellation.getByLabel('Motif d’annulation').selectOption('financing');
   await cancellation.getByRole('button', { name: 'Confirmer l’annulation' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(0);
-  await expect(lot.getByRole('button', { name: 'Attribuer tous ces lots ensemble' })).toBeVisible();
-  await lot.getByRole('button', { name: 'Attribuer tous ces lots ensemble' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await expect(lot.getByRole('button', { name: 'Choisir tous ces lots ensemble' })).toBeVisible();
+  await lot.getByRole('button', { name: 'Choisir tous ces lots ensemble' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(2);
   const history = await adminRows('award_items', `project_id=eq.${project.projectId}&select=id,active`);
   expect(history).toHaveLength(4); expect(history.filter(row => row.active)).toHaveLength(2);

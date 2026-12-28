@@ -25,7 +25,7 @@ export const INPUT_UNITS: Record<TakeoffDimension, string[]> = {
   m3: ['m3', 'l', 'cm3'],
   unit: ['unit'],
 };
-export const UNIT_SYMBOLS: Record<string, string> = { m: 'm', cm: 'cm', mm: 'mm', m2: 'm²', cm2: 'cm²', mm2: 'mm²', m3: 'm³', l: 'L', cm3: 'cm³', unit: 'u' };
+export const UNIT_SYMBOLS: Record<string, string> = { m: 'm', cm: 'cm', mm: 'mm', m2: 'm²', cm2: 'cm²', mm2: 'mm²', m3: 'm³', l: 'L', cm3: 'cm³', unit: 'u', kg: 'kg', hour: 'h', package: 'forfait' };
 
 export const SOURCE_KINDS: Array<{ kind: TakeoffSourceKind; label: string; hint: string }> = [
   { kind: 'manual', label: 'Mesure manuelle', hint: 'Ex. mesuré au mètre le 03/11' },

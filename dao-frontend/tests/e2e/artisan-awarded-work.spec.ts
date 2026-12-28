@@ -36,11 +36,11 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   const ac = await browser.newContext({ viewport }), artisan = await ac.newPage();
   await login(artisan, e2eArtisan!); await artisan.goto(`/app/artisan/publications/${publicationId}`);
-  const line = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: lotTitle, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const line = artisan.getByRole('region', { name: `Prix du lot ${lotTitle}`, exact: true });
   await line.getByLabel('Prix proposé (TND)').fill('2600');
   await line.getByLabel('Délai (jours)').fill('8');
   await line.getByLabel('Proposition technique / inclusions').fill('Pose et joints');
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   // Open lot: still listed among « DAO disponibles ».
   await artisan.goto('/app/artisan');
@@ -52,10 +52,10 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await expect(pendingCard.getByText('Soumise', { exact: true })).toBeVisible();
 
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lot = comparison.getByRole('heading', { name: lotTitle, exact: true }).locator('xpath=../..');
-  await lot.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&user_id=eq.${e2eArtisan!.id}&select=id`)).toHaveLength(0);
 

@@ -99,20 +99,20 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   const publishedLotHeading = artisan.getByRole('article').getByRole('heading', { name: project.lotTitle, exact: true });
   await expect(publishedLotHeading).toBeVisible();
   await artisan.getByLabel('Répondre à ce lot').check();
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   const validationToast = artisan.getByTestId('error-toast');
   await expect(validationToast).toContainText('Complétez le prix, le délai et la proposition technique');
   await expect(validationToast).toBeHidden({ timeout: 8000 });
   await artisan.getByLabel('Prix proposé (TND)').fill('25000');
   await artisan.getByLabel('Délai (jours)').fill('21');
   await artisan.getByLabel('Proposition technique / inclusions').fill('Fourniture, pose, essais et remise en état.');
-  await artisan.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await artisan.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(artisan.getByRole('status')).toContainText('Brouillon enregistré');
   await artisan.goto('/app/artisan');
   const draftCard = artisan.getByRole('link').filter({ hasText: project.title });
   await expect(draftCard.getByText('Brouillon', { exact: true })).toBeVisible();
   await draftCard.click();
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   // #175 recette 03/11: fr-TN defaults to a 12-hour clock; submission stamps must read 24 h (no AM/PM).
   await expect(artisan.getByText(/Version 1 soumise le/)).not.toContainText(/\b(AM|PM)\b/);
@@ -159,7 +159,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await artisan.getByLabel('Ce travail').selectOption(successorValue!);
   await artisan.locator('input[type=file][accept*="pdf"]').setInputFiles({name:'devis-v2.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')});
   await expect(artisan.getByRole('status')).toContainText('Devis PDF joint et contrôlé');
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByText(/Version 2 soumise/)).toBeVisible();
   await artisanContext.close();
   const proposedSubLots=await adminRows('bid_sub_lots',`project_id=eq.${project.projectId}&select=title,position&order=position`);
@@ -174,7 +174,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await secondArtisan.getByLabel('Prix proposé (TND)').fill('24000');
   await secondArtisan.getByLabel('Délai (jours)').fill('25');
   await secondArtisan.getByLabel('Proposition technique / inclusions').fill('Seconde offre concurrente complète.');
-  await secondArtisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await secondArtisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(secondArtisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   await secondArtisan.goto('/app/artisan/offers');
   const offerCard=secondArtisan.getByRole('grid',{name:'Mes offres'}).getByRole('row').filter({hasText:project.title});
@@ -190,7 +190,7 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await secondArtisan.getByLabel('Prix proposé (TND)').fill('24000');
   await secondArtisan.getByLabel('Délai (jours)').fill('25');
   await secondArtisan.getByLabel('Proposition technique / inclusions').fill('Seconde offre concurrente complète.');
-  await secondArtisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await secondArtisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(secondArtisan.getByText(/Version 2 soumise/)).toBeVisible();
   await secondArtisanContext.close();
 
@@ -198,12 +198,13 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(page.getByText(project.title)).toBeVisible();
   await expect(page.getByText('12 rue de Sahloul, Sousse', { exact: true })).toHaveCount(0);
   await expect(page.getByText('client-e2e@example.invalid', { exact: true })).toHaveCount(0);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   await expect(comparison.getByTestId('offer-card')).toHaveCount(2);
   const profileLinks = comparison.getByRole('link', { name: 'Consulter la fiche professionnelle' });
   await expect(profileLinks).toHaveCount(2);
   await expect(profileLinks.first()).toHaveAttribute('href', /\/app\/professionals\/[0-9a-f-]{36}$/i);
   await expect(comparison.getByText('Version révisée avec délai actualisé.', { exact: true })).toBeVisible();
+  for (const card of await comparison.getByTestId('offer-card').all()) await card.locator('summary').click();
   await expect(comparison.getByText('Tube cuivre', { exact: false })).toBeVisible();
   await expect(comparison.getByTestId('offer-sub-lots')).toContainText('Rainures E2E');
   await expect(comparison.getByTestId('offer-card').filter({hasText:'Seconde offre concurrente complète.'}).getByTestId('offer-sub-lots')).toHaveCount(0);
@@ -213,9 +214,9 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   expect((await exportResponse).headers()['content-type']).toContain('application/pdf');
   await expect(comparison.getByText('Fourniture, pose, essais et remise en état.', { exact: true })).toHaveCount(0);
   const selectedOffer = comparison.getByTestId('offer-card').filter({ hasText: 'Seconde offre concurrente complète.' });
-  await selectedOffer.getByRole('button', { name: 'Attribuer cette offre' }).click();
+  await selectedOffer.getByRole('button', { name: 'Choisir cette offre' }).click();
   const awardResponse = page.waitForResponse(response => response.url().includes('/api/awards') && response.request().method() === 'POST');
-  await selectedOffer.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await selectedOffer.getByRole('button', { name: 'Confirmer mon choix' }).click();
   expect((await awardResponse).ok()).toBeTruthy();
   await expect(comparison.getByRole('status')).toContainText('Aucun contrat');
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
@@ -250,9 +251,9 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(comparison.getByRole('status')).toContainText('Attribution annulée');
   await expect(comparison.getByText('Lot attribué', { exact: true })).toHaveCount(0);
   await expect(comparison.getByText(/Désaccord documenté E2E/)).toBeVisible();
-  await nonSelected.getByRole('button', { name: 'Attribuer cette offre' }).click();
+  await nonSelected.getByRole('button', { name: 'Choisir cette offre' }).click();
   const reassignment = page.waitForResponse(response => response.url().endsWith('/api/awards') && response.request().method() === 'POST');
-  await nonSelected.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await nonSelected.getByRole('button', { name: 'Confirmer mon choix' }).click();
   expect((await reassignment).ok()).toBeTruthy();
   await expect(nonSelected.getByText(/Offre retenue/)).toBeVisible();
   await expect(selectedOffer.getByText('Non retenue', { exact: true })).toBeVisible();

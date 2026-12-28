@@ -104,8 +104,8 @@ for (const [name, preview] of Object.entries({
   });
   const offers = page.locator('#offres');
   if (name === 'libre') {
-    await offers.getByRole('button', { name: 'Attribuer cette offre' }).click();
-    await offers.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+    await offers.getByRole('button', { name: 'Choisir cette offre' }).click();
+    await offers.getByRole('button', { name: 'Confirmer mon choix' }).click();
     const undo = offers.getByRole('button', { name: 'Je me suis trompé, annuler' });
     await undo.scrollIntoViewIfNeeded();
     await shot(page, '3-juste-attribue', info.project.name);

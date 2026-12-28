@@ -36,21 +36,21 @@ test('Suivi B2 réel : sous-lot attribué, quantité déclarée, confirmation te
 
   const ac = await browser.newContext({ viewport }), artisan = await ac.newPage();
   await login(artisan, e2eArtisan!); await artisan.goto(`/app/artisan/publications/${publicationId}`);
-  const line = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: lotTitle, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const line = artisan.getByRole('region', { name: `Prix du lot ${lotTitle}`, exact: true });
   await line.getByLabel('Prix proposé (TND)').fill('1800');
   await line.getByLabel('Délai (jours)').fill('10');
   await line.getByLabel('Proposition technique / inclusions').fill('Saignées et gaines');
   await line.locator('summary').filter({ hasText: 'Détailler ce lot (facultatif)' }).click();
   await artisan.getByRole('button', { name: 'Ajouter un sous-lot' }).click();
   await artisan.getByLabel('Sous-lot 1', { exact: true }).fill(subLot);
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
 
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lot = comparison.getByRole('heading', { name: lotTitle, exact: true }).locator('xpath=../..');
-  await lot.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
   const [awardItem] = await adminRows('award_items', `project_id=eq.${project.projectId}&active=eq.true&select=id`);
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&participation_role=eq.contractor&select=id`)).toHaveLength(0);

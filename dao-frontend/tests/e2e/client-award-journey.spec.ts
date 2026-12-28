@@ -67,11 +67,11 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
 
   const ac = await browser.newContext(), artisan = await ac.newPage();
   await login(artisan, e2eArtisan!); await artisan.goto(`/app/artisan/publications/${publicationId}`);
-  const line = artisan.locator('div.rounded-xl').filter({ has: artisan.getByRole('heading', { name: lotTitle, exact: true }) }).filter({ has: artisan.getByLabel('Prix proposé (TND)') });
+  const line = artisan.getByRole('region', { name: `Prix du lot ${lotTitle}`, exact: true });
   await line.getByLabel('Prix proposé (TND)').fill('2100');
   await line.getByLabel('Délai (jours)').fill('6');
   await line.getByLabel('Proposition technique / inclusions').fill('Deux couches, finitions mates');
-  await artisan.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await artisan.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(artisan.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   await ac.close();
 
@@ -103,11 +103,11 @@ test('Client #346 : depuis son chantier, voir les offres, choisir l’Artisan et
   await expect(commercial).toContainText('1 lot avec des offres reçues');
   await commercial.getByRole('link', { name: /Comparer et choisir une offre/ }).click();
   await expect(page).toHaveURL(new RegExp(`/app/publications/${publicationId}#offres$`));
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   await expect(comparison).toContainText('Ce n’est ni une signature ni un contrat');
   const lot = comparison.getByRole('heading', { name: lotTitle, exact: true }).locator('xpath=../..');
-  await lot.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lot.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lot.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
 
   // Back on the chantier: the commercial result comes first, the publication status is secondary.

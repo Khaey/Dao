@@ -71,17 +71,17 @@ test("De A à Z : un chantier neuf, de la création à la clôture", async ({ as
   await artisan.getByLabel("Délai (jours)").fill("6");
   await artisan.getByLabel("Proposition technique / inclusions").fill("Dépose, étanchéité, carrelage et raccordements (test).");
   await show(artisan, "artisan-prix");
-  await artisan.getByRole("button", { name: "Soumettre l’offre" }).click();
+  await artisan.getByRole("button", { name: "Envoyer le devis" }).click();
   await expect(artisan.getByRole("heading", { name: "Offre envoyée" })).toBeVisible();
   await show(artisan, "artisan-offre-envoyee");
 
   // 5. Le Client choisit l'Artisan.
   await open(client, `/app/publications/${publicationId}#offres`);
-  const comparison = client.getByRole("heading", { name: "Comparer et attribuer les offres" }).locator("..");
-  await expect(comparison.getByRole("button", { name: "Attribuer cette offre" })).toBeVisible();
+  const comparison = client.getByRole("heading", { name: "Comparer les offres" }).locator("..");
+  await expect(comparison.getByRole("button", { name: "Choisir cette offre" })).toBeVisible();
   await show(client, "client-compare");
-  await comparison.getByRole("button", { name: "Attribuer cette offre" }).click();
-  await comparison.getByRole("button", { name: "Confirmer l’attribution" }).click();
+  await comparison.getByRole("button", { name: "Choisir cette offre" }).click();
+  await comparison.getByRole("button", { name: "Confirmer mon choix" }).click();
   await expect(comparison.getByText("Lot attribué", { exact: true })).toBeVisible();
   await show(client, "client-artisan-choisi");
 

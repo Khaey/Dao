@@ -35,18 +35,18 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   const publicationId = reviewer.url().split('/').pop()!;
   recordE2EValue(info, 'publications', publicationId); await rc.close();
 
-  const offerLine = (who: typeof page, title: string) => who.locator('div.rounded-xl').filter({ has: who.getByRole('heading', { name: title, exact: true }) }).filter({ has: who.getByLabel('Prix proposé (TND)') });
+  const offerLine = (who: typeof page, title: string) => who.getByRole('region', { name: `Prix du lot ${title}`, exact: true });
   // Artisan 1 answers both lots separately (no package); Artisan 2 answers lot B only.
   const ac = await browser.newContext({ viewport }), first = await ac.newPage();
   await login(first, e2eArtisan!); await first.goto(`/app/artisan/publications/${publicationId}`);
   for (const title of [lotA, lotB]) { const line = offerLine(first, title); await line.getByLabel('Prix proposé (TND)').fill('3000'); await line.getByLabel('Délai (jours)').fill('9'); await line.getByLabel('Proposition technique / inclusions').fill(`Offre ${title}`); }
-  await first.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await first.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(first.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
   const sc = await browser.newContext({ viewport }), second = await sc.newPage();
   await login(second, e2eSecondArtisan!); await second.goto(`/app/artisan/publications/${publicationId}`);
   await second.getByRole('article').filter({ has: second.getByRole('heading', { name: lotA, exact: true }) }).getByLabel('Répondre à ce lot').uncheck();
   const secondLine = offerLine(second, lotB); await secondLine.getByLabel('Prix proposé (TND)').fill('2900'); await secondLine.getByLabel('Délai (jours)').fill('10'); await secondLine.getByLabel('Proposition technique / inclusions').fill('Offre concurrente B');
-  await second.getByRole('button', { name: 'Soumettre l’offre' }).click();
+  await second.getByRole('button', { name: 'Envoyer le devis' }).click();
   await expect(second.getByRole('heading', { name: 'Offre envoyée' })).toBeVisible();
 
   // #399: an account replacement in the same browser context must invalidate the mounted page immediately.
@@ -68,10 +68,10 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
 
   // Client awards lot A to Artisan 1 only.
   await page.goto(`/app/publications/${publicationId}`);
-  const comparison = page.getByRole('heading', { name: 'Comparer et attribuer les offres' }).locator('..');
+  const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   const lotASection = comparison.getByRole('heading', { name: lotA, exact: true }).locator('xpath=../..');
-  await lotASection.getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lotASection.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lotASection.getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lotASection.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(lotASection.getByText('Lot attribué', { exact: true })).toBeVisible();
 
   // Partial: Artisan 1 sees lot A only, the DAO stays listed with one lot still open, the offer stays « en cours ».
@@ -94,8 +94,8 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
 
   // Client awards lot B to the competitor: both lots decided.
   const lotBSection = comparison.getByRole('heading', { name: lotB, exact: true }).locator('xpath=../..');
-  await lotBSection.getByTestId('offer-card').filter({ hasText: 'Offre concurrente B' }).getByRole('button', { name: 'Attribuer cette offre' }).click();
-  await lotBSection.getByRole('button', { name: 'Confirmer l’attribution' }).click();
+  await lotBSection.getByTestId('offer-card').filter({ hasText: 'Offre concurrente B' }).getByRole('button', { name: 'Choisir cette offre' }).click();
+  await lotBSection.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(lotBSection.getByText('Lot attribué', { exact: true })).toBeVisible();
 
   await second.goto('/app/projects');

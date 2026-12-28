@@ -7,12 +7,14 @@ test('structured quote export is a private PDF with reconciled TND details',asyn
   const db={from(table:string){const rows:any={
     bid_versions:{id:'v',project_id:'chantier-1',version_no:2,submitted_at:'2026-10-19T00:00:00Z',quote_valid_until:'2026-11-19',quote_terms:'Garantie annoncée',material_references:'Cuivre certifié',contractor_profiles:{business_name:'Électricité & Bâtiment'}},
     bid_items:[{id:'i',price_millimes:1000,duration_days:2,inclusions:'Pose et essais',exclusions:null,project_request_versions:{title:'Plomberie',scope:'Rénovation complète'}}],
-    bid_quote_lines:[{bid_item_id:'i',position:1,designation:'Tube cuivre renforcé',unit:'m',quantity_milli:2500,unit_price_millimes:400,total_millimes:1000}],
+    bid_quote_lines:[{bid_item_id:'i',position:1,designation:'Tube cuivre renforcé',unit:'m',quantity_milli:2500,unit_price_millimes:400,total_millimes:1000,price_tax:'ht',supply:'included',quality:'standard',delivery:'extra'}],
   };const chain:any={select:()=>chain,eq:()=>chain,in:()=>chain,order:()=>chain,single:async()=>({data:rows[table],error:null}),then:(resolve:any)=>resolve({data:rows[table],error:null})};return chain;}};
   const result=await new QuotePdfService(db).export('v');
   assert.equal(new TextDecoder().decode(result.bytes.slice(0,8)),'%PDF-1.4');
   const source=new TextDecoder('windows-1252').decode(result.bytes);
   assert.match(source,/Tube cuivre renforcé/);
+  assert.match(source,/Standard · Livraison en plus/);
+  assert.match(source,/Prix HT · Matériaux compris/);
   assert.match(source,/Montant proposé du lot/);
   assert.match(source,/\(1 TND\)/);
   assert.match(source,/Électricité & Bâtiment/);

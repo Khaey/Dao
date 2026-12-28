@@ -10,10 +10,10 @@ import { SidePanel } from '../ui/layout';
 export function DeckCard({ label, children }: { label: string; children: ReactNode }) {
   return <section aria-label={label} className="space-y-3 rounded-panel border border-deck-line bg-deck-card p-3 min-[701px]:px-5 min-[701px]:py-[18px]">{children}</section>;
 }
-export function Chips<K extends string>({ label, value, onChange, options }: { label: string; value: K; onChange: (v: K) => void; options: ReadonlyArray<readonly [K, string, number]> }) {
+export function Chips<K extends string>({ label, value, onChange, options }: { label: string; value: K; onChange: (v: K) => void; options: ReadonlyArray<readonly [K, string, number?]> }) {
   return <div role="group" aria-label={label} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{options.map(([id, text, count]) =>
     <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)} className={cn('flex-none whitespace-nowrap rounded-chip border px-[11px] py-1.5 text-[13.5px] min-[701px]:px-3 min-[701px]:py-1 min-[701px]:text-[12.5px]',
-      value === id ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent text-ink hover:bg-sand')}>{text} <span className={value === id ? 'text-white' : 'text-ink/55'}>{count}</span></button>)}</div>;
+      value === id ? 'border-vif bg-vif font-semibold text-white' : 'border-deck-line bg-transparent text-ink hover:bg-sand')}>{text}{count != null && <> <span className={value === id ? 'text-white' : 'text-ink/55'}>{count}</span></>}</button>)}</div>;
 }
 /** Recherche, listes puis actions : une seule ligne sur ordinateur, deux sur téléphone. */
 export function Toolbar({ search, filters, actions }: { search: ReactNode; filters?: ReactNode; actions?: ReactNode }) {
