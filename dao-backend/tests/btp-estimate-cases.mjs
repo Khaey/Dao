@@ -152,7 +152,7 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     eq(catalog.every(e => Number(e.amount_min_minor) > 0 && Number(e.amount_max_minor) > Number(e.amount_min_minor)), true);
     // Une unité différente du référentiel rendrait le prix muet : tout ouvrage publié du même code doit concorder.
     eq(catalog.filter(e => works.some(w => w.code === e.work_code && w.unit_code !== e.unit_code)).length, 0);
-    eq(catalog.length, 28); eq(catalog.filter(e => e.work_code.startsWith('btp_work_')).length, 24);
+    eq(catalog.length, 36); eq(catalog.filter(e => e.work_code.startsWith('btp_work_')).length, 24);
     const painting836 = catalog.find(e => e.work_code === 'btp_work_painting');
     // Baisse générale de 30 % (27/12/2026) : une révision de plus par prix, l'ancienne gardée, rien de baissé deux fois.
     const { readFile } = await import('node:fs/promises');
@@ -163,13 +163,27 @@ export async function btpEstimateCases(db, test, { U, P, Q, gov, as }) {
     eq(of('btp_work_painting'), '11000/14000/19000 > 7500/10000/13500');
     eq(of('btp_work_structure'), '860000/1075000/1300000 > 600000/750000/900000');
     eq(of('btp_work_pool'), '36500000/48000000/57500000 > 25550000/33600000/40250000');
-    eq(lowered.length, 28); eq(lowered.filter(x => x.h.split(' > ').length === 2).length, 21);
+    eq(lowered.length, 36); eq(lowered.filter(x => x.h.split(' > ').length === 1).length, 8); eq(lowered.filter(x => x.h.split(' > ').length === 2).length, 20);
     // Puis sept prix relevés d'après des devis tunisiens : troisième révision, sans toucher aux autres.
-    eq(lowered.filter(x => x.h.split(' > ').length === 3).length, 7);
+    eq(lowered.filter(x => x.h.split(' > ').length === 3).length, 8);
     eq(of('btp_work_masonry').split(' > ').at(-1), '36000/45000/54000'); eq(of('dao_price_inner_plaster').split(' > ').at(-1), '16000/19000/23000');
     eq((await one("select count(*)::int from public.btp_sim_rate_events where event_type='revised' and note='Baisse générale de 30 % (27/12/2026)'")), 28);
     const field = await readFile(new URL('../supabase/migrations/20270101040000_btp_dao_prices_field_quotes_v1.sql', import.meta.url), 'utf8');
-    await db.exec(lowering); await db.exec(field); eq(JSON.stringify(await history()), JSON.stringify(lowered));
+    const named = await readFile(new URL('../supabase/migrations/20270101160000_btp_dao_prices_named_items_v1.sql', import.meta.url), 'utf8');
+    await db.exec(lowering); await db.exec(field); await db.exec(named); eq(JSON.stringify(await history()), JSON.stringify(lowered));
+    // « Divers » détaillé : huit prix en plus, « Divers » inchangé. Tableau électrique importé par l'Admin : corrigé une fois, sauf s'il a été modifié.
+    eq(of('dao_price_misc'), '80000/100000/120000 > 55000/70000/85000 > 55000/70000/85000'); eq(of('dao_price_metal_frame'), '142500/178500/214000');
+    for (const [start, end] of [[900000, '750000/900000/1100000 > 300000/450000/700000'], [800000, '750000/800000/1100000']]) {
+      await db.exec('begin');
+      try {
+        await db.query(`with r as (insert into public.btp_sim_rates(code,measure,project_kind,scope,variant,basis,label_fr,work_codes,position,status,current_revision,verified_revision,verified_at)
+          values('btp_work_tableau_electrique','work_price','price_list','work','all','unit','Tableau électrique',array['btp_work_tableau_electrique'],5000,'verified',1,1,now()) returning id)
+          insert into public.btp_sim_rate_revisions(rate_id,revision,value_min,value_avg,value_max,source_id,source_locator,note)
+          select r.id,1,750000,$1::bigint,1100000,s.id,'Import Excel du référentiel','Un logement' from r,public.btp_sim_sources s where s.code='liste-prix-dao'`, [start]);
+        await db.exec(named); await db.exec(named);
+        eq((await history()).find(x => x.code === 'btp_work_tableau_electrique').h, end);
+      } finally { await db.exec('rollback'); }
+    }
     await as('clientA', () => rejects(() => db.query('select * from dao_private.btp_dao_price_list_v1()'), '42501'));
     await as('clientA', async () => {
       const lines = [{ workId: painting.id, quantity: { value: '10' }, source: { kind: 'declared', reference: 'Plan' } }, { workId: masonry.id, quantity: { value: '2' }, source: { kind: 'declared', reference: 'Plan' } }];

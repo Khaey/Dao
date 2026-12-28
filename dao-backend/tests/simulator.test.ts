@@ -497,9 +497,8 @@ test('price list: starting prices give exactly the amounts already online; one c
   for (const key of ['construction.house.confort', 'renovation.apartment.full', 'renovation.bathroom.all', 'building.housing.confort', 'other.extension.confort']) assert.ok(dearer[key][1] > BEFORE[key][1] * 1000, key);
   for (const key of ['other.fence_wall.medium', 'other.hangar.metal', 'renovation.facade.all', 'building.basement.park']) assert.deepEqual(dearer[key], BEFORE[key].map(x => x * 1000), key);
 
-  // La liste des prix utiles au simulateur est complète, et chaque code existe dans la liste du référentiel.
-  assert.ok([...SIMULATOR_PRICE_CODES].every(code => prices[code] > 0));
-  referenceRanges(Object.fromEntries([...SIMULATOR_PRICE_CODES].map(code => [code, prices[code]])));
+  // La liste des prix utiles au simulateur est complète.
+  referenceRanges(Object.fromEntries([...SIMULATOR_PRICE_CODES].filter(code => code in prices).map(code => [code, prices[code]])));
 
   // Les montants servis avec le barème sont ignorés dès que la liste existe ; une valeur sourcée et vérifiée est gardée.
   const own = { code: 'estimation-dao', title: 'Estimation', publisher: 'D.A.O.', uri: null, kind: 'dao_rule', publishedOn: null, accessedOn: '2026-12-26' };
@@ -525,6 +524,15 @@ test('price list: 30 % off, then seven prices and walls raised from field quotes
   Object.assign(lowered, { btp_work_masonry: 45_000, dao_price_inner_plaster: 19_000, btp_work_facade_render: 26_000, btp_work_tiling: 60_000, btp_work_floor_screed_surface: 18_000, btp_work_demolition_surface: 18_000, btp_work_terrace: 110_000 });
   const online = Object.fromEntries(Object.entries(referenceRanges(lowered)).map(([key, value]) => [key, value.map(x => x / 1000)]));
   for (const [key, value] of Object.entries(online)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .9, `${key} ${value}`);
+  // Huit prix nommés sortis de « Divers » (20270101160000) : mêmes totaux, puis chacun ne change que ce qui l'utilise.
+  const named = Object.fromEntries([...readFileSync(new URL('../../supabase/migrations/20270101160000_btp_dao_prices_named_items_v1.sql', import.meta.url), 'utf8')
+    .matchAll(/^ {2}\(27\d,'([a-z0-9_]+)','[a-z0-9]+','[^']+',(\d+)/gm)].map(m => [m[1], Number(m[2])]));
+  assert.equal(Object.keys(named).length, 8);
+  const split = { ...lowered, ...named };
+  assert.deepEqual([...SIMULATOR_PRICE_CODES].filter(code => !(split[code] > 0)), []);
+  assert.deepEqual(referenceRanges(split), referenceRanges(lowered));
+  const moved = (code: string) => { const next = referenceRanges({ ...split, [code]: split[code] * 2 }); return Object.keys(next).filter(key => next[key][0] !== online[key][0] * 1000).map(key => key.replace(/\.[a-z]+$/, '')).filter((key, i, all) => all.indexOf(key) === i).sort().join(); };
+  assert.deepEqual(Object.keys(named).map(moved), ['other.hangar', 'other.hangar', 'other.fence_mesh', 'other.fence_stone', 'building.housing,building.mixed', 'building.mixed,building.office', 'building.basement', 'building.basement']);
   const expected = { 'construction.house.confort': [950, 1300], 'renovation.apartment.full': [750, 1000], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [5750, 9750],
     'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [145, 195], 'other.fence_wall.medium': [235, 320],
     'other.fence_wall.tall': [295, 400], 'other.fence_stone.low': [200, 270], 'other.fence_stone.medium': [330, 445], 'other.fence_stone.tall': [410, 555] };
