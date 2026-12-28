@@ -36,7 +36,7 @@ async function open(page: Page, role: 'contractor' | 'client', tables: Record<st
 }
 async function shot(page: Page, name: string, isMobile: boolean) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-  if (process.env.SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.addStyleTag({ content: '@media (max-width:900px){nav[class*="fixed"],[class*="fixed"][class*="bottom"]{visibility:hidden}}' }); await page.waitForTimeout(300); }
+  if (process.env.SHOTS) { await page.evaluate(() => window.scrollTo(0, 0)); await page.addStyleTag({ content: '@media (max-width:900px){nav[class*="fixed"],[class*="fixed"][class*="bottom"]{visibility:hidden}}' }); await page.waitForTimeout(1500); }
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${isMobile ? 'telephone' : 'pc'}-${name}.png`, fullPage: true });
 }
 
@@ -113,13 +113,19 @@ test('Client : trois offres comparées, sans cacher ce qui les rend différentes
   const offers = page.getByTestId('offer-card');
   await expect(offers).toHaveCount(3);
   await expect(page.getByRole('note')).toContainText('Ouvrages : certains n’ont pas de prix.');
-  await expect(page.locator('#offres')).toContainText('Le délai le plus courtOffre 2');
-  await expect(page.locator('#offres')).toContainText('Le devis le plus completOffre 2Offre 3');
+  await expect(page.locator('#offres')).toContainText('Le délai le plus court14 joursOffre 2');
+  await expect(page.locator('#offres')).toContainText('Le devis le plus complet4 sur 4Offre 2Offre 3');
   await expect(offers.nth(0)).toContainText('3 sur 4');
   await expect(offers.nth(0)).toContainText('Sans prix : Chape');
-  await expect(offers.nth(2)).toContainText('3 540 TND de plus (+23 %)');
+  await expect(offers.nth(2)).toContainText('+ 3 540 TND');
+  await expect(offers.nth(0)).toContainText('10 %sous la moyenne');
+  await expect(offers.nth(2)).toContainText('10 %au-dessus de la moyenne');
   await expect(page.getByRole('grid', { name: 'Prix par ouvrage du lot Maçonnerie et enduits' }).getByRole('row').filter({ hasText: 'Chape' })).toContainText('Sans prix');
   await shot(page, 'comparer-offres', isMobile);
+  await page.getByRole('button', { name: 'Plus rapide d’abord' }).click();
+  await expect(offers.nth(0).getByRole('heading')).toHaveText('Offre 2');
+  await page.getByRole('button', { name: 'Moins cher d’abord' }).click();
+  await expect(offers.nth(0).getByRole('heading')).toHaveText('Offre 1');
   await offers.nth(0).locator('summary').click();
   await expect(offers.nth(0).getByRole('button', { name: 'Exporter le devis PDF' })).toBeVisible();
   await expect(offers.nth(0)).toContainText('Livraison comprise');

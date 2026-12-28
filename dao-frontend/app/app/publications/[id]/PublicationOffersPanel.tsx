@@ -1,13 +1,14 @@
 'use client';
 import { formatMillimes } from '../../../../lib/money';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, Info, Package, Trophy, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Coins, Info, ListChecks, Package, ReceiptText, Trophy, Undo2 } from 'lucide-react';
 import { Badge, Button, StatusBadge, useConfirm } from '../../../../components/ui';
 import { ToolButton } from '../../../../components/ui/layout';
 import { StaffButton } from '../../../../components/backoffice/PageChrome';
-import { LotTitle } from '../../../../components/referential/DeckTools';
-import { byWork, missingWorks, OfferFact, OfferSummary, offerTerm, PriceBar, WorkPrices, type ComparedOffer } from '../../../../components/offers/OfferComparison';
+import { Chips, LotTitle } from '../../../../components/referential/DeckTools';
+import { average, byWork, missingWorks, offerColor, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
 import { cn } from '../../../../lib/utils';
 import { commandBackoffice } from '../../../../lib/backoffice';
 import { projectApi } from '../../../../lib/collaboration';
@@ -56,6 +57,10 @@ function VerifiedBadge({ verified }: { verified: boolean }) {
   return <StatusBadge tone={verified ? 'success' : 'waiting'}>{verified ? 'Vérifié par D.A.O.' : 'Non vérifié par D.A.O.'}</StatusBadge>;
 }
 
+function Lead({ className, children }: { className: string; children: ReactNode }) {
+  return <span className={cn('inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-bold text-white', className)}><Trophy aria-hidden="true" size={12} />{children}</span>;
+}
+
 export default function PublicationOffersPanel({ projectId, publicationId, lots, canManage=true, assisted=false }: { projectId: string; publicationId: string; lots: Lot[]; canManage?:boolean; assisted?:boolean }) {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [counterOptions,setCounterOptions]=useState<Record<string,CounterState>>({});
@@ -73,6 +78,13 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
   const [cancelReason, setCancelReason] = useState('');
   const [justAwarded, setJustAwarded] = useState<string | null>(null);
   const [ask, confirmDialog] = useConfirm();
+  const [sorts, setSorts] = useState<Record<string, OfferSort>>({});
+  // Les cartes glissent vers leur nouvelle place quand le navigateur le permet.
+  const sortLot = (lotId: string, by: OfferSort) => {
+    const apply = () => setSorts(current => ({ ...current, [lotId]: by }));
+    if (!('startViewTransition' in document) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+    document.startViewTransition(() => flushSync(apply));
+  };
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [assistanceReason,setAssistanceReason]=useState('');
@@ -271,9 +283,11 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
       const compare = lotOffers.length > 1 && settingAvailable(settings,'client.offer_comparison');
       const highest = Math.max(0, ...lotOffers.map(offer => offer.priceMillimes));
       const works = lot.works_scope ?? [];
-      const compared: ComparedOffer[] = lotOffers.map(offer => ({ itemId: offer.itemId, priceMillimes: offer.priceMillimes, durationDays: offer.durationDays, lines: quoteLines[offer.itemId] ?? [] }));
+      const compared: ComparedOffer[] = lotOffers.map((offer, index) => ({ itemId: offer.itemId, number: index + 1, priceMillimes: offer.priceMillimes, durationDays: offer.durationDays, lines: quoteLines[offer.itemId] ?? [] }));
       // Une précision n'a sa ligne que si au moins une offre l'a donnée : les cartes restent alignées.
       const showTax = compared.some(offer => offerTerm(offer, 'price_tax')), showSupply = compared.some(offer => offerTerm(offer, 'supply')), showWorks = works.length > 0 && compared.some(byWork);
+      const leaders = compare ? offerLeaders(compared, works) : { price: [], delay: [], works: [] };
+      const ordered = compare ? sortOffers(compared, works, sorts[lot.id] ?? 'price') : compared;
       return <section key={lot.id} className="space-y-4 border-t border-deck-line pt-4" aria-labelledby={`lot-${lot.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h3 id={`lot-${lot.id}`} className="w-full min-w-0 break-words text-lg sm:w-auto sm:flex-1 font-bold tracking-tight text-ink"><LotTitle title={lot.safe_title} /></h3>
@@ -285,37 +299,45 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           <p className="w-full text-sm text-black/55">{lotOffers.length ? `${plural(lotOffers.length, 'offre')} · ${lowest === highest ? formatTnd(lowest) : `de ${formatTnd(lowest)} à ${formatTnd(highest)}`}` : 'En attente d’offres'}</p>
         </div>
         {compare && !awarded && <OfferSummary offers={compared} works={works} />}
+        {compare && !awarded && <Chips label={`Trier les offres du lot ${lot.safe_title}`} value={sorts[lot.id] ?? 'price'} onChange={by => sortLot(lot.id, by)} options={[['price', 'Moins cher d’abord'], ['delay', 'Plus rapide d’abord'], ...(leaders.works.length ? [['works', 'Plus complet d’abord'] as const] : [])]} />}
         {lotOffers.length === 0 ? <p className="rounded-field border border-dashed border-deck-line px-4 py-6 text-center text-sm text-black/55">Aucune offre soumise pour ce lot.</p> : <div className={cn('grid gap-3', lotOffers.length > 1 && 'md:grid-cols-2', lotOffers.length > 2 && 'xl:grid-cols-3')}>
-          {lotOffers.map((offer, index) => {
+          {ordered.map((shown, place) => {
+            const offer = lotOffers[shown.number - 1], color = offerColor(shown.number);
             const isWinner = awarded?.bid_item_id === offer.itemId;
             const declined = !isWinner && offer.result === 'not_selected';
-            const gap = lowest ? Math.round(((offer.priceMillimes - lowest) / lowest) * 100) : 0;
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
-            const details = quoteLines[offer.itemId] ?? [], attached = documents[offer.versionId] ?? [], shown = compared[index];
+            const details = quoteLines[offer.itemId] ?? [], attached = documents[offer.versionId] ?? [];
             const unpriced = missingWorks(shown, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
             const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))));
             const Choose = lotOffers.length > 1 ? ToolButton : StaffButton;
-            return <article key={offer.itemId} data-testid="offer-card" className={cn('flex flex-col rounded-panel border bg-white p-4', isWinner ? 'border-vif ring-1 ring-vif' : 'border-deck-line', declined && 'bg-transparent opacity-75')}>
-              <div className="flex flex-wrap items-center gap-2"><h4 className="flex-1 text-base font-bold text-ink">Offre {index + 1}</h4>{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
-              <p className="mt-2 text-[28px] font-extrabold leading-tight tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
-              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} lowest={lowest} /><p className={cn('text-[13px]', gap > 0 ? 'text-[#5E584F]' : 'font-semibold text-emerald-800')}>{offer.priceMillimes === lowest ? 'Prix le plus bas' : `${formatTnd(offer.priceMillimes - lowest)} de plus (+${gap} %)`}</p></div>}
-              <dl className="mt-3 border-t border-deck-line">
-                <OfferFact label="Délai proposé" tone={compare && offer.durationDays === fastest ? 'best' : 'plain'}>{plural(offer.durationDays, 'jour')}</OfferFact>
-                {showTax && <OfferFact label="Prix" tone={tax ? 'plain' : 'unknown'}>{tax ? PRICE_TAX[tax as keyof typeof PRICE_TAX] : 'Non précisé'}</OfferFact>}
-                {showSupply && <OfferFact label="Matériaux" tone={supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
-                {showWorks && <OfferFact label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'plain'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}
+            return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border-2 bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', color.edge, isWinner && 'shadow-lg', declined && 'opacity-60')}>
+              <div className={cn('flex flex-wrap items-center gap-2 px-4 py-2.5', color.fill)}><h4 className="flex-1 text-lg font-extrabold text-white">Offre {shown.number}</h4>{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-white" />}</div>
+              <div className={cn('px-4 pb-3.5 pt-3', color.soft)}>
+              <p className="text-[32px] font-extrabold leading-tight tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
+              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} number={shown.number} /><p><Trend full value={offer.priceMillimes} mean={average(lotOffers.map(item => item.priceMillimes))} /></p></div>}
+              {compare && <p className="mt-2 flex min-h-[22px] flex-wrap gap-1.5">
+                {leaders.price.includes(shown) && <Lead className="bg-[#1f7a4d]">Prix le plus bas</Lead>}{leaders.delay.includes(shown) && <Lead className="bg-deck-water">La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead className="bg-deck-paint">La plus complète</Lead>}</p>}
+              </div>
+              <div className="flex flex-1 flex-col px-4 pb-4">
+              <dl className="mt-1">
+                <OfferFact icon={Clock} label="Délai proposé" tone={compare && offer.durationDays === fastest ? 'best' : 'plain'}>{compare && <span className="me-2"><Trend value={offer.durationDays} mean={average(lotOffers.map(item => item.durationDays))} /></span>}{plural(offer.durationDays, 'jour')}</OfferFact>
+                {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{offer.priceMillimes === lowest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - lowest)}`}</OfferFact>}
+                {showTax && <OfferFact icon={ReceiptText} label="Prix" tone={tax ? 'plain' : 'unknown'}>{tax ? PRICE_TAX[tax as keyof typeof PRICE_TAX] : 'Non précisé'}</OfferFact>}
+                {showSupply && <OfferFact icon={Package} label="Matériaux" tone={supply === 'included' ? 'best' : supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
+                {showWorks && <OfferFact icon={ListChecks} label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'best'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}
               </dl>
-              {unpriced.length > 0 && <p className="text-[13px] text-amber-800"><span>Sans prix :</span> <span className="font-semibold">{unpriced.map(work => work.label).join(', ')}</span></p>}
+              {showWorks && <WorksGauge offer={shown} works={works} />}
+              {unpriced.length > 0 && <p className="mt-1.5 text-[13px] text-amber-800"><span>Sans prix :</span> <span className="font-semibold">{unpriced.map(work => work.label).join(', ')}</span></p>}
               {offer.groupId && <p className="mt-2 flex items-start gap-1.5 rounded-field bg-deck-open px-3 py-2 text-[13px] font-semibold text-ink"><Package aria-hidden="true" size={14} className="mt-0.5 shrink-0" />Lots proposés ensemble : {packageLots}</p>}
               {offer.inclusions && offer.inclusions !== 'Ouvrages détaillés dans le devis.' && <div className="mt-2"><p className="text-[13px] text-[#5E584F]">Inclus</p><p className="whitespace-pre-wrap break-words text-sm text-ink">{offer.inclusions}</p></div>}
               {offer.exclusions && <div className="mt-2"><p className="text-[13px] text-[#5E584F]">Non inclus</p><p className="whitespace-pre-wrap break-words text-sm text-amber-800">{offer.exclusions}</p></div>}
-              {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="mt-3 flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
               <details className="group mt-3 border-t border-deck-line [&_summary::-webkit-details-marker]:hidden" open={lotOffers.length === 1 || undefined}><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-teal">Voir le devis complet<ChevronDown aria-hidden="true" size={16} className="ml-auto transition group-open:rotate-180" /></summary>
               {(subLotsByItem[offer.itemId]??[]).length>0&&<div className="mb-3 rounded-field bg-sand/55 p-3" data-testid="offer-sub-lots"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Décomposition technique proposée</p><ol className="mt-2 space-y-2">{(subLotsByItem[offer.itemId]??[]).map(sub=><li key={sub.node_key} className="rounded-lg bg-white p-2.5 text-sm"><p className="font-semibold text-ink">{sub.position}. {sub.title}</p>{sub.scope&&<p className="mt-0.5 whitespace-pre-wrap text-black/60">{sub.scope}</p>}<p className="mt-1 text-xs text-black/50">{sub.start_date&&sub.end_date?`Du ${new Date(sub.start_date).toLocaleDateString('fr-TN')} au ${new Date(sub.end_date).toLocaleDateString('fr-TN')} (${sub.duration_days} j)`:'Dates non renseignées'}{sub.budget_millimes!=null?` · ${formatTnd(Number(sub.budget_millimes))}`:''}</p></li>)}</ol>{(()=>{const own=new Map(Object.values(subLotsByItem).flat().filter(sub=>sub.bid_version_id===offer.versionId).map(sub=>[sub.node_key,sub.title]));const name=(kind:string,ref:string)=>kind==='proposal'?(own.get(ref)??'sous-lot'):kind==='lot'?'un lot du chantier':'un sous-lot officiel';const links=subLotLinksByVersion[offer.versionId]??[];return links.length>0?<><p className="mt-3 text-xs font-bold uppercase tracking-wide text-black/45">Enchaînements proposés</p><ul className="mt-1 space-y-1 text-sm text-black/65">{links.map(link=><li key={`${link.pred_kind}:${link.pred_ref}>${link.succ_kind}:${link.succ_ref}`}>{name(link.pred_kind,link.pred_ref)} → {name(link.succ_kind,link.succ_ref)}</li>)}</ul></>:null;})()}<p className="mt-2 text-xs text-black/45">Proposition de l’Artisan : elle ne modifie ni le lot ni son attribution, et le planning du chantier n’est établi qu’après attribution.</p></div>}
               <div className="rounded-field bg-sand/55 p-3">{details.length?<><div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-black/45"><th className="pb-1 pr-2">Poste</th><th className="pb-1 pr-2">Qté</th><th className="pb-1 pr-2">PU</th><th className="pb-1 text-right">Total</th></tr></thead><tbody>{details.map(line=><tr key={line.id} className="border-t border-black/5"><td className="py-1.5 pr-2 font-medium text-ink">{line.designation} <span className="text-black/40">· {line.unit}</span>{quoteLineNotes(line).length>0&&<span className="flex flex-wrap gap-x-2 font-normal text-black/50">{quoteLineNotes(line).map(note=><span key={note}>{note}</span>)}</span>}</td><td className="whitespace-nowrap py-1.5 pr-2 tabular-nums">{Number(line.quantity_milli)/1000}</td><td className="whitespace-nowrap py-1.5 pr-2 tabular-nums">{formatTnd(Number(line.unit_price_millimes))}</td><td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums">{formatTnd(Number(line.total_millimes))}</td></tr>)}</tbody></table></div></>:<p className="mt-1 text-xs text-black/50">L’Artisan a donné un seul prix pour ce lot.</p>}
               <div className="mt-2 flex flex-wrap gap-2"><ToolButton  onClick={()=>void exportQuote(offer.versionId)}>Exporter le devis PDF</ToolButton>{attached.map(document=><ToolButton key={document.id}  onClick={()=>void downloadQuote(document.id)}>Voir {document.original_name}</ToolButton>)}</div></div>
               <p className="mt-3 text-xs text-black/40">Version {offer.versionNo} · soumise le {new Date(offer.submittedAt).toLocaleDateString('fr-TN')}</p>
               </details>
+              {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
               {canManage&&!assisted&&!awarded&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&
                 <div className="mt-4 rounded-field border border-teal/15 bg-teal/[0.035] p-3.5">
                   <p className="text-xs font-semibold text-teal">Artisan ouvert à la négociation</p>
@@ -336,7 +358,8 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
                   <Button className="min-h-11" disabled={!canManage || saving || (assisted&&!assistanceReason.trim())} onClick={() => void award(offer)}>{saving ? 'Enregistrement…' : 'Confirmer mon choix'}</Button>
                   <Button disabled={saving} className={`min-h-11 ${ghost}`} onClick={() => setConfirming(null)}>Annuler</Button>
                 </div>
-              </div> : !awarded && <Choose disabled={blocked} className="min-h-11 w-full justify-center" onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Choisir tous ces lots ensemble' : 'Choisir cette offre'}</Choose>}
+              </div> : !awarded && <Choose disabled={blocked} className={cn('min-h-12 w-full justify-center font-bold', lotOffers.length > 1 && 'border-2 border-vif text-teal hover:bg-vif hover:text-white')} onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Choisir tous ces lots ensemble' : 'Choisir cette offre'}</Choose>}
+              </div>
               </div>
             </article>;
           })}
