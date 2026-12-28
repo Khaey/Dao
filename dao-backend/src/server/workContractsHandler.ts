@@ -20,8 +20,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const UNAVAILABLE = 'Contrats temporairement indisponibles.';
 const FIELDS = {
-  prepare: ['awardId', 'clauses'], deposit: ['contractId', 'documentId'], confirm: ['contractId'], dispute: ['contractId', 'reason'],
+  prepare: ['awardId', 'clauses', 'parties'], deposit: ['contractId', 'documentId'], confirm: ['contractId'], dispute: ['contractId', 'reason'],
   withdraw: ['contractId', 'reason'], esign_send: ['contractId'], esign_refresh: ['contractId'], esign_cancel: ['contractId'],
+  dao_sign: ['contractId', 'documentId'], dao_return: ['contractId', 'reason'],
 } as const;
 export type WorkContractAction = keyof typeof FIELDS;
 
@@ -32,6 +33,9 @@ export function workContractError(error: any): { status: number; code: string; m
   if (hint === 'contract_award_closed') return { status: 409, code: 'AWARD_CLOSED', message: 'Cette attribution n’est plus active : son contrat est en lecture seule.' };
   if (hint === 'contract_esign_unavailable') return { status: 409, code: 'ESIGN_UNAVAILABLE', message: 'La signature en ligne n’est pas ouverte. La signature sur papier reste possible.' };
   if (hint === 'contract_esign_limit') return { status: 429, code: 'ESIGN_LIMIT', message: 'Trois essais ont déjà été envoyés aujourd’hui pour ce contrat. Réessayez demain ou signez sur papier.' };
+  if (hint === 'contract_no_signer') return { status: 409, code: 'NO_SIGNER', message: 'D.A.O. n’a pas encore de signataire pour ce contrat. Préparez un contrat à deux, ou réessayez plus tard.' };
+  if (hint === 'contract_signer_only') return { status: 403, code: 'SIGNER_ONLY', message: 'Seul le compte signataire de D.A.O. peut vérifier et signer ce contrat.' };
+  if (hint === 'contract_signer_changed') return { status: 409, code: 'SIGNER_CHANGED', message: 'Ce contrat nomme un autre signataire de D.A.O. Demandez une correction : le Client ou l’Artisan le prépare de nouveau à votre nom.' };
   if (hint === 'contract_closed') return { status: 409, code: 'CLOSED', message: 'Ce contrat a changé d’état. La page a été rechargée.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Ce contrat est réservé au Client et à l’Artisan titulaire.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Contrat introuvable.' };
@@ -51,9 +55,10 @@ export function normalizeWorkContractCommand(body: unknown): { action: WorkContr
   for (const field of fields) {
     const value = input[field];
     if (field.endsWith('Id')) { if (typeof value !== 'string' || !UUID.test(value)) return null; out[field] = value.toLowerCase(); continue; }
-    if (value == null || value === '') { if (action === 'dispute') return null; continue; }
+    if (value == null || value === '') { if (action === 'dispute' || action === 'dao_return') return null; continue; }
     if (typeof value !== 'string') return null;
     const text = value.trim();
+    if (field === 'parties' && text !== 'three') return null;
     if (field === 'reason' ? text.length < 5 || text.length > 2000 : text.length > 4000) return null;
     if (text) out[field] = text;
   }
@@ -124,6 +129,11 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
       if (!actor) return fail(401, 'UNAUTHENTICATED', 'Authentification requise.');
       if (request.method === 'GET') {
         const query = new URL(request.url).searchParams;
+        // Équipe D.A.O. : contrats à trois parties ; la base décide de ce que chacun voit.
+        if (query.get('dao') === 'all' && [...query.keys()].length === 1) {
+          const { data, error } = await db.rpc('work_contracts_dao_v1', {});
+          return error ? error.code === '42501' ? fail(403, 'FORBIDDEN', 'Cette liste est réservée à l’équipe D.A.O.') : refused(error) : Response.json({ data }, { headers });
+        }
         const awardId = query.get('award_id'); const format = query.get('format');
         if ([...query.keys()].some(key => !['award_id', 'format'].includes(key)) || (awardId !== null && !UUID.test(awardId)) || (format !== null && (format !== 'pdf' || !awardId)))
           return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
@@ -159,7 +169,7 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
         if (typeof viewAwardId !== 'string' || !UUID.test(viewAwardId)) return fail(400, 'BAD_REQUEST', 'Demande invalide.');
         return await electronic(command.action, command.input.contractId, viewAwardId.toLowerCase(), actor.id);
       }
-      if (command.action === 'deposit') {
+      if (command.action === 'deposit' || command.action === 'dao_sign') {
         const check = (step: 'read' | 'approve') => service().rpc('work_contract_document_check_v1', { p_contract_id: command.input.contractId, p_document_id: command.input.documentId, p_actor: actor.id, p_step: step });
         const { data: file, error: unread } = await check('read');
         if (unread) return refused(unread);
@@ -169,6 +179,10 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
           const approved = await check('approve');
           if (approved.error) return refused(approved.error);
         }
+      }
+      if (command.action === 'dao_sign' || command.action === 'dao_return') {
+        const { data, error } = await db.rpc('work_contract_dao_command_v1', { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
+        return error ? refused(error) : Response.json({ data }, { headers });
       }
       let pending: { ref: string; apiKey: string } | null = null;
       if (command.action === 'esign_cancel') {

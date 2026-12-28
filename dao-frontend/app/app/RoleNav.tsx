@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, type LucideIcon } from 'lucide-react';
+import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileSignature, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { announceWorkspaceChange } from '../../lib/workspace-events';
@@ -253,6 +253,7 @@ export default function RoleNav() {
     { href: '/app/dao/tracking', label: 'Suivi terrain', icon: Activity, show: staff, group: 'Dossiers' },
     { href: '/app/dao/payment-checks', label: 'Étapes à vérifier', icon: BadgeCheck, show: staff, group: 'Dossiers' },
     { href: '/app/dao/held-payments', label: 'Argent confié', icon: Landmark, show: staff, group: 'Dossiers' },
+    { href: '/app/dao/contracts', label: 'Contrats à signer', icon: FileSignature, show: staff, group: 'Dossiers' },
     { href: '/app/dao/publications', label: 'Publications', icon: Megaphone, show: staff, group: 'Dossiers' },
     { href: '/app/contracts', label: 'Mes contrats', icon: FileText, show: has('client') || has('contractor') || admin, group: staff ? 'Dossiers' : undefined },
     { href: '/app/dao/professionals', label: 'Professionnels', icon: HardHat, show: staff, group: 'Relations' },

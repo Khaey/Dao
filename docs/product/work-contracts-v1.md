@@ -11,10 +11,19 @@ attribution par attribution, signé **sur papier ou en ligne**. Sans contrat : a
   Au dépôt, le serveur vérifie seul la taille et le vrai type du fichier (`work_contract_document_check_v1`, réservé au serveur), sans attendre un Gestionnaire. Ce n'est ni un antivirus ni une vérification des signatures : celle-ci revient à l'autre partie.
 - **En ligne** : proposé seulement si la connexion Dropbox Sign d'essai (#509) existe et que son dernier contrôle a réussi.
   Artisan puis Client, trois essais par jour et par attribution. L'état final est `esign_tested`, jamais « signé » ; le papier reste ouvert.
-- D.A.O. n'est ni partie ni garante. Aucun effet sur l'attribution, les versements, le suivi ou `contracts` (dossier tripartite).
+- À deux parties, D.A.O. n'est ni partie ni garante. À trois : voir ci-dessous. Aucun effet sur l'attribution, les versements, le suivi ou `contracts` (dossier tripartite).
 - Données réservées aux deux parties. Le CIN et l'adresse ne sont pas demandés : ils se remplissent à la main sur le PDF.
 
+## Contrat à trois signatures (#1007, Ahmed, 28/12/2026)
+- L'Admin coche le compte signataire dans Utilisateurs & rôles. Un seul à la fois ; un compte suspendu ou sorti de l'équipe ne signe plus.
+- À la préparation, le choix « Client, Artisan et D.A.O. » fige la société et le représentant dans le contrat. Sans signataire, seul le contrat à deux est proposé.
+- Après la confirmation des deux parties, le contrat attend D.A.O. (`dao_review`). Le compte signataire dépose l'exemplaire final (`dao_signed`) ou demande une correction (`dao_to_fix`) ; les parties déposent alors un nouveau document.
+- Le compte signataire ne signe que si le contrat porte son nom, et jamais un contrat dont il est le Client ou l'Artisan. L'Admin et lui voient tous les contrats à trois ; un autre Gestionnaire, ceux de ses dossiers.
+- Signature sur papier seulement : l'essai en ligne ne connaît que deux signataires.
+- PDF : `ThreePartyContractPdf.ts`, treize articles. Modèle non validé par un juriste : il le dit en première page, et ses valeurs entre crochets se confirment à la main.
+
 ## Technique
+- À trois : `dao_contract_signers`, `dao_signer_v1`, `work_contracts_dao_v1`, `work_contract_dao_command_v1`.
 - Tables append-only `work_contracts` et `work_contract_events` ; l'état est celui du dernier événement.
 - RPC `work_contracts_v1(award)` et `work_contract_command_v1` (JWT) ; `work_contract_esign_context_v1` et
   `work_contract_esign_record_v1` réservées au serveur : clé et adresses ne reviennent jamais au navigateur.

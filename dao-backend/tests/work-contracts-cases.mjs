@@ -97,6 +97,75 @@ export async function workContractsCases(db, test, { U, as }) {
     eq(kinds.some(n => ![U.clientA, U.proA].includes(n.user_id)), false); eq(kinds.filter(n => n.kind === 'contract_answered').length, 2);
   });
 
+  await test('work contracts: D.A.O. signs last, through the one signer account the Admin ticked', async () => {
+    await db.exec('begin');
+    try {
+      const guarded = async (fn, code, hint) => { await db.exec('savepoint s'); await rejects(fn, code, hint); await db.exec('rollback to s'); };
+      const no = (who, fn, code, hint) => as(who, () => guarded(fn, code, hint));
+      const setSigner = (input = null) => one('select public.dao_signer_v1($1::jsonb)', [input && JSON.stringify(input)]);
+      const signerRpc = (who, input) => as(who, () => setSigner(input));
+      const dao = (action, input, k = key()) => one('select public.work_contract_dao_command_v1($1,$2::jsonb,$3)', [action, JSON.stringify(input), k]);
+      const rows = () => one('select public.work_contracts_dao_v1()'); const list = who => as(who, rows);
+      U.reviewer = randomUUID();
+      await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [U.reviewer, 'signataire@example.invalid']);
+      await db.query("insert into public.user_roles(user_id,role) values($1,'dao_reviewer')", [U.reviewer]);
+      await db.query(`insert into public.work_contract_events(contract_id,actor_id,actor_role,event_type) values($1,$2,'client','withdrawn')`, [contract.id, U.clientA]);
+      eq((await read('clientA', award.id)).daoSigner, null);
+      await no('clientA', () => send('prepare', { awardId: award.id, parties: 'three' }), '23514', 'contract_no_signer');
+
+      // Seul l'Admin choisit, et seulement un compte de l'équipe.
+      const signer = { userId: U.reviewer, name: ' Nadia  Exemple ', quality: 'Gérante', company: 'Société exemple', taxId: '0000000/A', address: '1 rue de l’Exemple' };
+      for (const who of ['clientA', 'proA']) await no(who, () => setSigner(), '42501');
+      await no('reviewer', () => setSigner(signer), '42501');
+      for (const bad of [{ userId: U.clientA }, { company: '' }, { rib: 'x' }, { userId: 'x' }]) await no('admin', () => setSigner({ ...signer, ...bad }), '22023');
+      eq((await signerRpc('admin', signer)).signer.name, 'Nadia Exemple'); await signerRpc('admin', signer);
+      eq(await one('select count(*)::int from public.dao_contract_signers'), 1, 'same signer, no new line ');
+      await no('admin', () => db.query('select * from public.dao_contract_signers'), '42501');
+      eq(JSON.stringify((await read('proA', award.id)).daoSigner).includes('0000000'), false, 'tax id stays out of the choice ');
+
+      await no('clientA', () => send('prepare', { awardId: award.id, parties: 'two' }), '22023');
+      const made = (await as('clientA', () => send('prepare', { awardId: award.id, parties: 'three' }))).contract; const id = made.id;
+      eq(made.content.dao.taxId, '0000000/A'); eq(made.content.dao.userId, undefined); eq(made.canEsign, false); eq(made.dao.signedAt, null);
+      eq((await list('reviewer')).rows.find(r => r.contractId === id).state, 'parties');
+      for (const who of ['clientA', 'proB']) await no(who, rows, '42501');
+      // Le serveur agit sans identité : aucun droit de l'équipe ne l'aide ni ne le gêne.
+      const server = () => db.query("select set_config('request.jwt.claim.sub','',false)");
+      const signed = async () => { await server(); const file = await doc('clientA', 'approved'); await as('clientA', () => send('deposit', { contractId: id, documentId: file })); return (await as('proA', () => send('confirm', { contractId: id }))).contract; };
+      await no('reviewer', () => dao('dao_return', { contractId: id, reason: 'Trop tôt pour répondre' }), '23514', 'contract_closed');
+      eq((await signed()).state, 'dao_review');
+
+      // Personne d'autre ne signe : ni l'Admin, ni les parties, ni D.A.O. avec le document d'une partie.
+      const upload = () => one('select public.work_contract_document_v1($1,$2,$3,$4)', [id, 'final.pdf', 'application/pdf', 1000]);
+      for (const who of ['admin', 'clientB']) await no(who, upload, '42501');
+      for (const who of ['clientA', 'proA']) await no(who, upload, '23514', 'contract_closed');
+      for (const who of ['admin', 'clientA', 'proA']) await no(who, () => dao('dao_return', { contractId: id, reason: 'Je ne suis pas le signataire' }), '42501', 'contract_signer_only');
+      await no('reviewer', () => send('confirm', { contractId: id }), '42501');
+      await no('reviewer', () => dao('dao_return', { contractId: id, reason: 'non' }), '22023');
+      await as('reviewer', () => dao('dao_return', { contractId: id, reason: 'La CIN du Client manque.' }));
+      let now = (await read('proA', award.id)).contract; eq(now.state, 'dao_to_fix'); eq(now.dao.note, 'La CIN du Client manque.'); eq(now.canDeposit && now.canEdit, true);
+      eq((await signed()).state, 'dao_review', 'a second copy can be confirmed ');
+
+      const final = await as('reviewer', upload);
+      const check = async step => { await server(); return one('select public.work_contract_document_check_v1($1,$2,$3,$4)', [id, final.documentId, U.reviewer, step]); };
+      await no('reviewer', () => dao('dao_sign', { contractId: id, documentId: final.documentId }), '42501');
+      eq((await check('approve')).status, 'approved');
+      await no('reviewer', () => dao('dao_sign', { contractId: id, documentId: now.document.id }), '42501');
+      await signerRpc('admin', { ...signer, name: 'Autre Gérant' });
+      await no('reviewer', () => dao('dao_sign', { contractId: id, documentId: final.documentId }), '23514', 'contract_signer_changed'); await signerRpc('admin', signer);
+      eq((await one('select dao_private.award_cancellation_blockers($1,array[]::uuid[])', [award.id])).includes('signed_contract'), true);
+      const k = key(); eq((await as('reviewer', () => dao('dao_sign', { contractId: id, documentId: final.documentId }, k))).state, 'dao_signed');
+      eq((await as('reviewer', () => dao('dao_sign', { contractId: id, documentId: final.documentId }, k))).state, 'dao_signed', 'replay ');
+      now = (await read('clientA', award.id)).contract; eq(now.state, 'dao_signed'); eq(now.dao.documentId, final.documentId); eq(now.canEdit || now.canDeposit || now.canWithdraw, false);
+      for (const who of ['clientA', 'proA']) eq(await as(who, () => one('select count(*)::int from public.documents where id=$1', [final.documentId])), 1, `${who} reads the final copy `);
+      eq(await as('proB', () => one('select count(*)::int from public.documents where id=$1', [final.documentId])), 0);
+      const told = (await db.query(`select n.user_id from public.notifications n join public.work_contract_events e on e.id::text=n.payload->>'event_id' where e.contract_id=$1 and e.actor_role='dao'`, [id])).rows.map(r => r.user_id);
+      eq(told.length, 4); eq(told.every(u => [U.clientA, U.proA].includes(u)), true);
+      const row = (await list('admin')).rows.find(r => r.contractId === id); eq(row.state, 'dao_signed'); eq(row.finalDocumentId, final.documentId); eq((await list('admin')).canSign, false);
+      eq((await signerRpc('admin', { userId: U.reviewer, remove: true })).signer, null); eq((await list('reviewer')).canSign, false);
+      eq(await steps(), before, 'no effect on award or payments ');
+    } finally { await db.exec('rollback'); delete U.reviewer; }
+  });
+
   await test('work contracts: an online trial is reserved once, limited, and never counts as signed', async () => {
     await db.exec('begin');
     try {

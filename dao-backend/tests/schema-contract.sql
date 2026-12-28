@@ -110,6 +110,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101030000','20270101040000'];
   expected_versions := expected_versions || ARRAY['20261231070000'];
   expected_versions := expected_versions || ARRAY['20270101050000'];
+  expected_versions := expected_versions || ARRAY['20270101060000'];
+  expected_tables := expected_tables || ARRAY['dao_contract_signers'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -507,6 +509,9 @@ BEGIN
     'public.work_contracts_v1(uuid)',
     'public.work_contract_command_v1(text,jsonb,text)',
     'public.work_contract_document_v1(uuid,text,text,bigint)',
+    'public.dao_signer_v1(jsonb)',
+    'public.work_contract_dao_command_v1(text,jsonb,text)',
+    'public.work_contracts_dao_v1()',
     'public.lot_receptions_v1(uuid)',
     'public.lot_reception_command_v1(text,jsonb,text)',
     'public.lot_reception_document_v1(uuid,text,text,bigint)',
