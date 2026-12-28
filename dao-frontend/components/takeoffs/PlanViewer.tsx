@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Move, Plus, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { ToolButton } from '../ui';
 import { signedDocumentUrl, type DossierDocument } from '../documents/dossier-model';
 import { distance, type Point } from './planGeometry';
 
@@ -135,7 +137,7 @@ export default function PlanViewer({
     <div className="min-w-0">
       <div className="relative overflow-hidden rounded-xl border bg-white">
         <svg
-          className="h-[44dvh] w-full touch-none lg:h-[62vh]"
+          className="h-[50dvh] min-h-72 w-full touch-none lg:h-[68vh]"
           aria-label="Plan à mesurer"
           viewBox={rotated ? '0 0 ' + h + ' ' + w : '0 0 ' + w + ' ' + h}
           onPointerDown={(e) => {
@@ -188,24 +190,28 @@ export default function PlanViewer({
                 y={Math.min(zone[0].y, zone[1].y)}
                 width={Math.abs(zone[0].x - zone[1].x)}
                 height={Math.abs(zone[0].y - zone[1].y)}
-                fill="#00808012"
-                stroke="teal"
+                className="fill-teal/10 stroke-teal"
                 strokeWidth={radius / 3}
               />
             )}
-            <g stroke="#F26B1D" strokeWidth={radius / 2} fill="none">
+            <g className="stroke-vif" strokeWidth={radius / 2} fill="none">
               {colors ? (
                 <>
                   <polyline points={path(displayed.slice(0, 2))} />
-                  <polyline stroke="teal" points={path(displayed.slice(2))} />
+                  <polyline className="stroke-teal" points={path(displayed.slice(2))} />
                 </>
               ) : closed ? (
-                <polygon points={path(displayed)} fill="#F26B1D22" />
+                <polygon points={path(displayed)} className="fill-vif/15" />
               ) : (
                 <polyline points={path(displayed)} />
               )}
               {displayed.map((p, i) => (
-                <circle key={i} cx={p.x} cy={p.y} r={radius} fill="white" />
+                <g key={i}>
+                  <circle cx={p.x} cy={p.y} r={radius} fill="white" />
+                  <text x={p.x + radius * 1.2} y={p.y - radius * 1.2} className="fill-ink stroke-none" fontSize={radius * 1.8} fontWeight="700">
+                    {colors ? ['A', 'B', 'C', 'D'][i] : `${i + 1}`}
+                  </text>
+                </g>
               ))}
             </g>
           </g>
@@ -219,29 +225,16 @@ export default function PlanViewer({
             <g transform={`rotate(${angle}) scale(${(1 / radius) * 10}) translate(${-cursor.x} ${-cursor.y})`}>
               <image href={url} width={w} height={h} />
             </g>
-            <path d="M-14 0H14 M0 -14V14" stroke="#F26B1D" />
+            <path d="M-14 0H14 M0 -14V14" className="stroke-vif" />
           </svg>
         )}
       </div>
-      <div className="flex flex-wrap gap-3 text-sm font-semibold [&>button]:min-h-11 [&>button]:px-2">
-        <button aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}>
-          −
-        </button>
-        <button
-          onClick={() => {
-            setOffset({ x: 0, y: 0 });
-            setZoom(1);
-          }}
-        >
-          Recentrer
-        </button>
-        <button aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}>
-          +
-        </button>
-        <button onClick={() => setAngle((angle + 90) % 360)}>↻ 90°</button>
-        <button aria-pressed={pan} onClick={() => setPan(!pan)}>
-          {pan ? 'Reprendre la visée' : 'Déplacer le plan'}
-        </button>
+      <div className="mt-2 flex flex-wrap gap-2 rounded-field border border-deck-line bg-deck-card p-2 text-sm font-semibold">
+        <ToolButton aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
+        <ToolButton onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden />Recentrer</ToolButton>
+        <ToolButton aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
+        <ToolButton onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />Tourner 90°</ToolButton>
+        <ToolButton aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={15} aria-hidden />{pan ? 'Reprendre la visée' : 'Déplacer le plan'}</ToolButton>
       </div>
     </div>
   );
