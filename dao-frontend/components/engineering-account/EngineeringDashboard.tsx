@@ -50,6 +50,6 @@ export default function EngineeringDashboard({ name }: { name: string }) {
     {proposals.map(mandate => <MandateProposal key={mandate.id} mandate={mandate} work={work} onAnswered={load} onError={setError} />)}
     <Card className="space-y-3 p-4"><h2 className="text-lg font-bold tracking-tight text-ink">À faire</h2>
       {tasks.length ? <DataTable deck label="À faire" rows={tasks} columns={columns} rowKey={row => row.id} groupBy={row => ({ key: row.siteId, label: row.site })} groupNoun={['tâche', 'tâches']} />
-        : <p className="text-sm text-black/60">{work.mandates.some(mandate => mandateLive(mandate)) ? 'Rien à faire pour le moment.' : 'Aucune mission pour le moment. Quand un Client vous ajoute à son chantier, sa proposition arrive ici.'}</p>}</Card>
+        : <p className="text-sm text-black/60">{work.mandates.some(mandate => mandateLive(mandate)) ? 'Rien à faire pour le moment.' : proposals.length ? 'Répondez à la proposition ci-dessus pour commencer.' : 'Aucune mission pour le moment. Quand un Client vous ajoute à son chantier, sa proposition arrive ici.'}</p>}</Card>
   </section>;
 }

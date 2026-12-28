@@ -258,6 +258,7 @@ export default function RoleNav() {
     { href: '/app/engineering/mandates', label: 'Mes chantiers', icon: FolderKanban, show: engineer },
     { href: '/app/engineering/controls', label: 'Contrôles et visites', icon: ClipboardCheck, show: engineer },
     { href: '/app/engineering/studies', label: 'Plans et études', icon: DraftingCompass, show: engineer },
+    { href: '/app/engineering/payments', label: 'Mes paiements', icon: Wallet, show: engineer },
     { href: '/app/engineering/qualifications', label: 'Mon dossier', icon: BadgeCheck, show: engineer },
     { href: '/app/dao', label: 'Tableau de bord', icon: LayoutDashboard, show: staff },
     { href: '/app/projects', label: 'Mes chantiers', icon: FolderKanban, show: has('client') || has('contractor') },

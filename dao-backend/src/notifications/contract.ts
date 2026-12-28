@@ -13,6 +13,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'material_choice_to_answer' | 'material_choice_answered'
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
   | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
+  | 'engineering_mandate_priced' | 'engineering_mandate_price_answered' | 'engineering_mandate_paid' | 'engineering_mandate_payment_disputed'
   | 'subscription_confirmed' | 'subscription_rejected' | 'subscription_ending'
   | 'commission_proposed' | 'commission_due' | 'commission_confirmed' | 'commission_rejected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
@@ -51,6 +52,8 @@ export const notificationTitles: Record<NotificationKind, string> = {
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
   site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
   technical_control_requested: 'Travail à contrôler', technical_control_correction: 'Correction à revérifier', technical_control_result: 'Contrôle de l’architecte : résultat',
+  engineering_mandate_priced: 'Prix de l’architecte à accepter', engineering_mandate_price_answered: 'Votre prix : réponse du Client',
+  engineering_mandate_paid: 'Paiement noté : à confirmer', engineering_mandate_payment_disputed: 'Architecte : paiement non reçu',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
 };
 export class NotificationContractError extends Error {
@@ -121,6 +124,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
     const anchor = kind.startsWith('engineering_mandate') ? 'mandate'
       : kind.startsWith('engineering_study') ? 'study'
       : kind.startsWith('engineering_question') ? 'question' : 'inspection';
+    if (kind === 'engineering_mandate_paid') return `/app/engineering/payments#engineering-mandate-${source}`;
     if (workspace === 'contractor') {
       const query = anchor === 'mandate' ? 'mandate' : anchor === 'study' ? 'study'
         : anchor === 'question' ? 'question' : 'inspection';

@@ -7,10 +7,12 @@ import { Card, Input, StatusBadge, ToolButton, useConfirm } from '../ui';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
 import { CONTROL_LABEL, inviteArchitect, MISSIONS, missionLabel, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
+import { readFees, type EngineeringFee } from '../../lib/engineering-fees';
+import FeeCard from '../engineering-account/FeeCard';
 import { RoundIcon, soft, Title } from './parts';
 
 type Person = { user_id: string; name: string };
-const states = { proposed: ['Réponse attendue', 'waiting'], active: ['Mission en cours', 'success'], declined: ['Mission refusée', 'neutral'], waiting: ['Invitation envoyée', 'waiting'] } as const;
+const states = { proposed: ['Prix attendu', 'waiting'], active: ['Mission en cours', 'success'], declined: ['Mission refusée', 'neutral'], waiting: ['Invitation envoyée', 'waiting'] } as const;
 const choices = [
   { id: 'me', icon: UserRound, title: 'Moi-même', text: 'Je vérifie les travaux et je signale ce qui est à corriger.', price: 'Gratuit' },
   { id: 'architect', icon: DraftingCompass, title: 'Mon architecte ou bureau d’études', text: 'Je l’ajoute au chantier. Il contrôle à ma place.', price: 'Prix convenu avec lui' },
@@ -57,16 +59,18 @@ function InviteForm({ projectId, control, onSent, onCancel }: { projectId: strin
 
 /** Équipe, côté Client : qui contrôle les travaux, et ce qui est confié à un architecte ou à un bureau d'études. */
 export default function WorksControl({ projectId }: { projectId: string }) {
-  const [team, setTeam] = useState<EngineeringTeamView | null>(null);
+  const [team, setTeam] = useState<EngineeringTeamView | null>(null); const [fees, setFees] = useState<EngineeringFee[]>([]);
   const [wanted, setWanted] = useState(false); const [extra, setExtra] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [ask, dialog] = useConfirm();
-  const load = useCallback(async () => { try { setTeam(await readTeam(projectId)); setError(''); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
+  const load = useCallback(async () => { try { const [now, prices] = await Promise.all([readTeam(projectId), readFees(projectId)]); setFees(prices); setTeam(now); setError(''); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
   useEffect(() => { void load(); }, [load]);
   // Une notification vise une mission précise de cette liste.
   useEffect(() => { if (team && window.location.hash.startsWith('#engineering-mandate-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [team]);
   if (!team) return error ? <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><ToolButton onClick={() => void load()}>Réessayer</ToolButton></Card> : null;
 
   const rows = [...team.missions.map(item => ({ ...item, open: item.status !== 'declined' })), ...team.waiting.map(item => ({ ...item, name: item.email, status: 'waiting' as const, open: true }))];
+  // Une mission terminée reste affichée tant qu'elle porte un prix accepté : ses paiements ne disparaissent pas.
+  const ended = fees.filter(fee => fee.offer?.state === 'accepted' && !['proposed', 'active'].includes(fee.status));
   const controller = rows.find(row => row.open && row.missions.includes('control'));
   const architect = Boolean(controller) || wanted;
   async function stop(row: typeof rows[number]) {
@@ -87,8 +91,13 @@ export default function WorksControl({ projectId }: { projectId: string }) {
     </Card>
     {message && <p role="status" className="rounded-panel border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{message}</p>}
     {error && <p role="alert" className="rounded-panel border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
-    {rows.map(row => <Card key={row.id} id={`engineering-mandate-${row.id}`} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 p-4"><div className="flex min-w-0 flex-[1_1_260px] items-center gap-3"><RoundIcon><DraftingCompass size={18} /></RoundIcon><div className="min-w-0"><p className="break-words font-bold" translate="no">{row.name}</p><p className={soft}>{row.missions.map((mission, i) => <span key={mission}>{i > 0 && ', '}<span>{missionLabel(mission)}</span></span>)}</p>{row.accordRequired && <p className={soft}>Son accord est obligatoire</p>}</div></div>
-      <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between"><StatusBadge vivid tone={states[row.status][1]}>{states[row.status][0]}</StatusBadge>{row.open && <ToolButton className="min-h-11" onClick={() => void stop(row)}>{row.status === 'active' ? 'Arrêter la mission' : 'Annuler'}</ToolButton>}</div></Card>)}
+    {rows.map(row => { const fee = fees.find(item => item.mandateId === row.id);
+      const stopping = row.open && <ToolButton className="min-h-11" onClick={() => void stop(row)}>{row.status === 'active' ? 'Arrêter la mission' : 'Annuler'}</ToolButton>;
+      if (fee?.offer && row.open) return <FeeCard key={row.id} fee={fee} role="client" onChanged={load} action={stopping} hint={row.accordRequired && <p className={soft}>Son accord est obligatoire</p>}
+        state={row.status === 'active' ? fee.offer.state === 'open' ? ['Prix à accepter', 'waiting'] : ['Mission en cours', 'success'] : fee.offer.state === 'open' ? ['Prix à accepter', 'waiting'] : ['Nouveau prix attendu', 'neutral']} />;
+      return <Card key={row.id} id={`engineering-mandate-${row.id}`} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 p-4"><div className="flex min-w-0 flex-[1_1_260px] items-center gap-3"><RoundIcon><DraftingCompass size={18} /></RoundIcon><div className="min-w-0"><p className="break-words font-bold" translate="no">{row.name}</p><p className={soft}>{row.missions.map((mission, i) => <span key={mission}>{i > 0 && ', '}<span>{missionLabel(mission)}</span></span>)}</p>{row.accordRequired && <p className={soft}>Son accord est obligatoire</p>}</div></div>
+      <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between"><StatusBadge vivid tone={states[row.status][1]}>{states[row.status][0]}</StatusBadge>{stopping}</div></Card>; })}
+    {ended.map(fee => <FeeCard key={fee.mandateId} fee={fee} role="client" onChanged={load} state={['Mission arrêtée', 'neutral']} />)}
     {wanted && !controller && <InviteForm key="control" projectId={projectId} control onSent={sent} />}
     {!wanted && (extra ? <InviteForm key="extra" projectId={projectId} control={false} onSent={sent} onCancel={() => setExtra(false)} />
       : <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, planning, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); setExtra(true); }}>Ajouter un architecte</ToolButton></Card>)}
