@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 205,
-  "expectedDevCount": 240,
+  "expectedGitCount": 206,
+  "expectedDevCount": 241,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -2391,6 +2391,17 @@
         }
       ],
       "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270101120000_phone_alerts_for_every_notification_v1.sql",
+      "gitBlob": "bf9d6450ac22be802d146c91113748eb18705684",
+      "dev": [
+        {
+          "version": "20261228180004",
+          "name": "phone_alerts_for_every_notification_v1_20270101120000"
+        }
+      ],
+      "provenance": "named-replay:#1027"
     }
   ],
   "ledgerOnly": [
