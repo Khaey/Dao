@@ -8,18 +8,22 @@
  */
 import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type OtherKind, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
 
-/** Codes de la liste de prix. `MISC` = 100 dinars de petits travaux et fournitures divers. */
+/** Codes de la liste de prix. `MISC` = petits travaux et fournitures divers ; les gros postes ont leur prix propre (`NAMED`). */
 const EARTH = 'btp_work_earthworks', FOUNDATION = 'btp_work_foundations', STRUCTURE = 'btp_work_structure', WALL = 'btp_work_masonry';
 const WATERPROOF = 'btp_work_waterproofing', ROOF = 'btp_work_roof_waterproofing_surface', RENDER = 'btp_work_facade_render', SCREED = 'btp_work_floor_screed_surface';
 const TILES = 'btp_work_tiling', PAINT = 'btp_work_painting', PIPE = 'btp_work_water_network', POINT = 'btp_work_electrical_point_count';
 const FIXTURE = 'btp_work_sanitary_fixture_count', STRIP = 'btp_work_demolition_surface', KITCHEN = 'btp_work_kitchen', POOL = 'btp_work_pool';
 const PLASTER = 'dao_price_inner_plaster', WINDOW = 'dao_price_aluminium_window', DOOR = 'dao_price_inner_door', MISC = 'dao_price_misc';
+const METAL = 'dao_price_metal_frame', PRECAST = 'dao_price_precast_fitout', MESH = 'dao_price_mesh_fence', CLADDING = 'dao_price_fence_cladding';
+const COMMON_PARTS = 'dao_price_common_parts', OFFICE = 'dao_price_office_fitout', RETAINING = 'dao_price_basement_works', BASEMENT_FITOUT = 'dao_price_basement_fitout';
+/** Prix sortis de « Divers » le 28/12/2026, en nombre de `MISC` : ne sert que si la liste reçue date d'avant leur création. */
+const NAMED: Record<string, number> = { [METAL]: 2.55, [PRECAST]: 2.4, [MESH]: .814, [CLADDING]: .6, [COMMON_PARTS]: .55, [OFFICE]: 2, [RETAINING]: 1.9, [BASEMENT_FITOUT]: 2 };
 /** Ouvrages du référentiel saisis au forfait : cochés ou décochés ici, chiffrés avec les prix dénombrés ci-dessus. */
 const POWER = 'btp_work_electrical_network', BATH = 'btp_work_bathroom_equipment', DEMOLITION = 'btp_work_selective_demolition', JOINERY = 'btp_work_external_joinery';
 
 /** Prix de la liste dont dépend le simulateur (les autres ne servent qu'à l'estimation d'un chantier). */
 export const SIMULATOR_PRICE_CODES = new Set([EARTH, FOUNDATION, STRUCTURE, WALL, WATERPROOF, ROOF, RENDER, SCREED, TILES, PAINT, PIPE, POINT, FIXTURE, STRIP, KITCHEN, POOL,
-  PLASTER, WINDOW, DOOR, MISC, 'btp_work_garage', 'btp_work_terrace', 'btp_work_garden']);
+  PLASTER, WINDOW, DOOR, MISC, ...Object.keys(NAMED), 'btp_work_garage', 'btp_work_terrace', 'btp_work_garden']);
 
 /** Prix moyens HT en millimes, par code de la liste. */
 export type Prices = Record<string, number>;
@@ -30,9 +34,10 @@ type Mix = Record<string, number | [fixed: number, perM2: number]>;
 function cost(prices: Prices, mix: Mix, area = 1) {
   let sum = 0;
   for (const [code, quantity] of Object.entries(mix)) {
-    if (!(prices[code] > 0)) throw new Error(`Prix absent de la liste : ${code}`);
+    const price = prices[code] ?? prices[MISC] * NAMED[code];
+    if (!(price > 0)) throw new Error(`Prix absent de la liste : ${code}`);
     const [fixed, perM2] = typeof quantity === 'number' ? [0, quantity] : quantity;
-    sum += prices[code] / 1000 * (fixed + perM2 * area);
+    sum += price / 1000 * (fixed + perM2 * area);
   }
   return sum;
 }
@@ -259,18 +264,20 @@ export function addedEstimates<W extends { code: string; label: string }>(prices
 /** Repères par type de projet : quantités par m² (mètre linéaire pour une clôture, forfait pour une pièce). */
 const BUILDING_SHELL: Mix = { [STRUCTURE]: .21, [FOUNDATION]: .045, [EARTH]: .15, [WALL]: 1.1 };
 const COMMON: Mix = { [RENDER]: .7, [PAINT]: 3.2, [SCREED]: .9, [TILES]: 1.15, [WATERPROOF]: .25, [WINDOW]: .13, [DOOR]: .07, [POINT]: .8 };
+/** Logement sans ascenseur ni parties communes : aussi celui d'une extension. */
+const DWELLING: Mix = { ...COMMON, [PLASTER]: 2.4, [PIPE]: 1.2, [FIXTURE]: .044, [KITCHEN]: .002551, [MISC]: .4 };
 const BUILDING_FINISHES: Record<Exclude<BuildingUse, 'mixed'>, Mix> = {
-  housing: { ...COMMON, [PLASTER]: 2.4, [PIPE]: 1.2, [FIXTURE]: .044, [KITCHEN]: .002551, [MISC]: .95 },
+  housing: { ...DWELLING, [COMMON_PARTS]: 1 },
   commercial: { ...COMMON, [PLASTER]: 1.5, [PIPE]: .4, [FIXTURE]: .014667, [MISC]: .53 },               // moins de cloisons, sanitaires et cuisines
-  office: { ...COMMON, [PLASTER]: 2.4, [PIPE]: 1.2, [FIXTURE]: .044, [MISC]: 2.4 },                   // climatisation, faux plafonds et réseaux
+  office: { ...COMMON, [PLASTER]: 2.4, [PIPE]: 1.2, [FIXTURE]: .044, [MISC]: .4, [OFFICE]: 1 },
 };
-const EXTENSION_FINISHES: Mix = { ...BUILDING_FINISHES.housing, [MISC]: .4 }; // sans ascenseur ni parties communes, raccord à l'existant
 const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
 const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
-const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [MISC]: 1.9 }; // fouille profonde, soutènement, réseaux
+const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [RETAINING]: 1 }; // fouille profonde
 /** Mur de clôture : chaînages et poteaux en plus d'un mur courant, calé sur des devis tunisiens de novembre 2026 (main-d'œuvre) et les matériaux. */
 const FENCE_WALL = 1.08;
-const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .57], medium: [2, .814], tall: [2.5, 1.03] };
+/** Hauteur en mètres ; grillage : part du prix d'une clôture grillagée de 2 m. */
+const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .7], medium: [2, 1], tall: [2.5, 1.265] };
 
 const TIER_CODES = ['standard', 'confort', 'premium'] as const;
 /** Fourchettes TTC en millimes, par « type.périmètre.variante » : seule origine des repères D.A.O. du simulateur. */
@@ -281,22 +288,21 @@ export function referenceRanges(prices: Prices): Record<string, [min: number, ma
     const finish = (mix: Mix, extra = SITE, shell = BUILDING_SHELL) => (value(shell) + value(mix) * BUILDING_TIER[tier]) * extra;
     const uses = { housing: finish(BUILDING_FINISHES.housing), commercial: finish(BUILDING_FINISHES.commercial), office: finish(BUILDING_FINISHES.office) };
     for (const [use, amount] of Object.entries({ ...uses, mixed: .6 * uses.housing + .2 * uses.commercial + .2 * uses.office })) out[`building.${use}.${tier}`] = range(amount, 25, .15);
-    out[`other.extension.${tier}`] = range(finish(EXTENSION_FINISHES, SITE * 1.15, EXTENSION_SHELL), 25, .15); // petit chantier : +15 %
+    out[`other.extension.${tier}`] = range(finish(DWELLING, SITE * 1.15, EXTENSION_SHELL), 25, .15); // petit chantier : +15 %
     out[`construction.house.${tier}`] = range(houseCost(prices, tier, NONE) * HOUSE_SITE, 25, .15);
   }
   out['building.basement.park'] = range(value(BASEMENT) * SITE, 25, .15);
-  out['building.basement.full'] = range(value({ ...BASEMENT, [MISC]: 3.9 }) * SITE, 25, .15);
+  out['building.basement.full'] = range(value({ ...BASEMENT, [BASEMENT_FITOUT]: 1 }) * SITE, 25, .15);
   // La piscine de la liste mesure 8 x 4 m : 32 m² de bassin. La coque coûte 3 % de plus au m².
   out['other.pool.concrete'] = range(value({ [POOL]: 1 / 32 }), 25, .15);
   out['other.pool.shell'] = range(value({ [POOL]: 1.03 / 32 }), 25, .15);
-  // Métal : ossature et couverture comptées en fournitures. Béton préfabriqué : bâtiment fermé, portes et réseaux.
-  out['other.hangar.metal'] = range(value({ [MISC]: 2.55, [FOUNDATION]: .06, [STRUCTURE]: .0558 }) * 1.05, 25, .15);
-  out['other.hangar.precast'] = range(value({ [STRUCTURE]: .372093, [MISC]: 2.4 }) * SITE, 25, .15);
+  out['other.hangar.metal'] = range(value({ [METAL]: 1, [FOUNDATION]: .06, [STRUCTURE]: .0558 }) * 1.05, 25, .15);
+  out['other.hangar.precast'] = range(value({ [STRUCTURE]: .372093, [PRECAST]: 1 }) * SITE, 25, .15);
   for (const [height, [metres, mesh]] of Object.entries(FENCES)) {
     const wall: Mix = { [WALL]: metres, [PLASTER]: 2.2 * metres, [MISC]: .25 * metres + .12 };
-    out[`other.fence_mesh.${height}`] = range(value({ [MISC]: mesh }), 5, .15);
+    out[`other.fence_mesh.${height}`] = range(value({ [MESH]: mesh }), 5, .15);
     out[`other.fence_wall.${height}`] = range(value(wall) * FENCE_WALL, 5, .15);
-    out[`other.fence_stone.${height}`] = range(value({ ...wall, [MISC]: .85 * metres + .12 }) * FENCE_WALL, 5, .15);
+    out[`other.fence_stone.${height}`] = range(value({ ...wall, [CLADDING]: metres }) * FENCE_WALL, 5, .15);
   }
   for (const dwelling of ['apartment', 'house'] as const) for (const condition of ['refresh', 'full'] as const)
     out[`renovation.${dwelling}.${condition}`] = range(kept(prices, wholePosts(dwelling, condition), 1, NONE) * WHOLE_FACTOR[condition], condition === 'refresh' ? 10 : 25, .15);

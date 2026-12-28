@@ -160,6 +160,12 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
   relevée : 130 à 160 TND/m (un des devis précise 2,20 m), 150 à 180 pour 2,50 m, HT. Mur enduit de 2 m : 235 à 320 TND/m, décoré :
   330 à 445 TND/m, TTC, hors portail et fondations neuves (`FENCE_WALL`) ; le parement décoratif reste une hypothèse. Le grillage de 2 m
   (60 à 80 TND/m) recoupe les 60 à 90 TND/m posés annoncés par Fabre Metal (fabre-metal.com, consulté le 27/12/2026).
+- **« Divers » détaillé** (28/12/2026, accord d'Ahmed, migration `20270101160000`) : huit prix nommés (charpente métallique, fermeture d'un
+  hangar en béton, grillage, habillage de clôture, ascenseur et parties communes, équipement de bureaux, sous-sol en deux prix) reprennent
+  la part qu'ils avaient dans « Divers », sans changer les totaux. « Divers » ne garde que les petits travaux.
+- **Tableau électrique et escalier en béton** (même date) : 450 au lieu de 900 TND HT, d'après des prix affichés par des sites tunisiens
+  (de 150 à 500 TND le plus souvent, un guide va de 600 à 2 800) ; 2 400 au lieu de 2 850 TND HT, entre deux listes de main-d'œuvre
+  (1 200 à 1 500 et 2 000 à 2 500 TND, matériaux en plus). Les autres prix du gros œuvre recoupent la seconde liste à 10 % près.
 - **Durées** (27/12/2026, à la demande d'Ahmed) : hypothèses D.A.O. sans source de marché, à ajuster par l'architecte. Une part fixe plus
   une part qui suit la racine carrée de la taille (`paced`, `dao-estimates.ts`). La durée du barème (Admin › Simulateur) vaut pour la
   taille de référence : maison 150 m², bâtiment 3 000 m², extension 60 m², piscine 32 m², hangar 800 m², clôture 100 m. Les durées de
