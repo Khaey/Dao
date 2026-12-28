@@ -11,19 +11,21 @@ test('Échelle indépendante, écart et contrôle des cotes', () => {
   for (const bad of ['', '0', '-1', 'Infinity', '1e5']) expect(positive(bad)).toBe(0);
 });
 test('Pièce en L, lignes et refus des croisements', () => {
-  const l = points([0, 0], [500, 0], [500, 250], [300, 250], [300, 400], [0, 400]);
-  expect(measure(l, 0.01)).toEqual({ area: 17, length: 18 });
-  expect(measure(l.reverse(), 0.01)?.area).toBe(17);
+  const l = points([0, 0], [350, 0], [350, 260], [180, 260], [180, 400], [0, 400]);
+  expect(measure(l, 0.01)?.area).toBeCloseTo(11.62);
+  expect(measure(l, 0.01)?.length).toBeCloseTo(15);
+  expect(measure(l.reverse(), 0.01)?.area).toBeCloseTo(11.62);
   expect(measure(room.slice(0, 3), 0.01, false)?.length).toBe(9);
   expect(measure([room[0], room[2], room[1], room[3]], 0.01)).toBeNull();
   expect(measure([...room, room[0]], 0.01)).toBeNull();
 });
-test('Dalle avec murs de 20 cm, contour séparé obligatoire', () => {
+test('Dalle avec murs compris, contour extérieur séparé du contour de pièce', () => {
   expect(measure(room, 0.01)?.area).toBe(20);
   expect(measure([], 0.01)).toBeNull();
-  const outer = measure(points([-20, -20], [520, -20], [520, 420], [-20, 420]), 0.01)!;
-  expect(outer.area).toBeCloseTo(23.76);
-  expect((outer.area * 15) / 100).toBeCloseTo(3.564);
+  const outer = measure(points([0, 0], [1210, 0], [1210, 880], [0, 880]), 0.01)!;
+  expect(outer.area).toBeCloseTo(106.48);
+  expect((outer.area * 15) / 100).toBeCloseTo(15.972);
+  expect(Number(((outer.area * 15) / 100).toFixed(2))).toBe(15.97);
 });
 test('Finitions, confirmation explicite et ouvertures impossibles', () => {
   const openings = [
@@ -33,4 +35,15 @@ test('Finitions, confirmation explicite et ouvertures impossibles', () => {
   expect(finishes(18, '2,5', openings, false)).toBeNull();
   expect(finishes(18, '2,5', openings, true)).toMatchObject({ base: 17.1, walls: 42 });
   expect(finishes(18, '1', openings, true)).toBeNull();
+});
+test('Séjour 5 × 4 m : sol, tour, plinthes et murs après ouvertures', () => {
+  const measured = measure(room, 0.01)!;
+  const finish = finishes(measured.length, '2,5', [
+    { type: 'Porte', width: '0,90', height: '2' },
+    { type: 'Fenêtre', width: '1,20', height: '1' },
+  ], true)!;
+  expect(measured.area).toBe(20);
+  expect(measured.length).toBe(18);
+  expect(finish.base).toBeCloseTo(17.1);
+  expect(finish.walls).toBe(42);
 });
