@@ -123,6 +123,9 @@ et ne sont pas utilisés ici.
 - Pas de trace ni de vidéo (une trace contient les cookies). Le dépôt est public : les artefacts sont
   téléchargeables par tout compte GitHub connecté pendant 14 jours. Ne jamais capturer un écran qui
   affiche un secret, un jeton ou une donnée réelle.
+- Les listes de l'équipe (Admin, Gestionnaire) sont affichées sans adresse e-mail ni téléphone pendant une recette
+  (`hideContacts`, `tests/dev-recette/support.ts`), sauf l'adresse des comptes de recette. Un nouvel écran qui montre des
+  coordonnées ajoute son API à ce filtre.
 - Le DEV est partagé : un scénario qui écrit doit créer sa propre fixture fictive, nommée
   `RECETTE jj/mm — … (test, ne pas traiter)`, et ne jamais supprimer ni réinitialiser des données. Pas de
   signature, paiement ou séquestre.

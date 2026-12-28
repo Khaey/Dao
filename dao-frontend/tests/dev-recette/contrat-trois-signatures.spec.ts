@@ -53,6 +53,12 @@ test("Contrat à trois : signataire coché, deux signatures, correction demandé
     await form.getByRole("button", { name: "Enregistrer le signataire" }).click();
     await expect(form.getByRole("status")).toContainText("Compte signataire enregistré");
   }
+  // Les captures du dépôt public se téléchargent : l'adresse du compte n'y paraît pas.
+  await admin.evaluate(address => {
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) texts.currentNode.nodeValue = texts.currentNode.nodeValue!.replaceAll(address, "compte de test");
+    document.querySelectorAll("input").forEach(input => { if (input.value === address) input.style.visibility = "hidden"; });
+  }, email);
   await snap(admin, "signataire-admin");
 
   await client.goto("/app/contracts");
