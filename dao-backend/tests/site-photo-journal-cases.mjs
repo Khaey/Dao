@@ -98,7 +98,7 @@ export async function sitePhotoJournalCases(db, test, { U, as }) {
   await isolated('phone alerts: every bell notification leaves once, only while its owner may still read it', async () => {
     const claim = () => one('select public.push_claim_v1(50)');
     const subscribe = who => as(who, () => db.query('select public.push_subscribe_v1($1,$2,$3,$4)', [`https://fcm.googleapis.com/fcm/send/${who}`, 'B'.repeat(87), 'a'.repeat(22), 'fr']));
-    const emit = (user, kind, payload) => one('insert into public.notifications(user_id,kind,event_key,payload) values($1,$2,$3,$4) returning id', [user, kind, key(), { project_id: lot.project_id, ...payload }]);
+    const emit = async (user, kind, payload) => { await db.query("select set_config('request.jwt.claim.sub','',true)"); return one('insert into public.notifications(user_id,kind,event_key,payload) values($1,$2,$3,$4) returning id', [user, kind, key(), { project_id: lot.project_id, ...payload }]); };
     await db.query('delete from dao_private.push_subscriptions'); await db.query('delete from dao_private.push_queue');
     await emit(U.clientA, 'rating_invited', { workspace: 'client' }); eq(await one('select count(*)::int from dao_private.push_queue'), 0, 'no phone, no queue ');
     for (const who of ['clientA', 'proA', 'admin']) await subscribe(who);
@@ -106,7 +106,6 @@ export async function sitePhotoJournalCases(db, test, { U, as }) {
     // Offre reçue : dans la cloche du Client et sur son téléphone, jamais chez un concurrent.
     const bid = (await db.query("select v.id, v.publication_id from public.bid_versions v join public.bid_items i on i.bid_version_id=v.id join public.award_items a on a.bid_item_id=i.id where a.id=$1", [lot.id])).rows[0];
     await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
-    await db.query("select set_config('request.jwt.claim.sub','',true)");
     const [offer] = await claim();
     eq(await one("select coalesce(current_setting('request.jwt.claim.sub',true),'')"), '', 'the server identity is restored ');
     eq(offer.kind, 'bid_received'); eq(offer.targetId, bid.publication_id); eq(typeof offer.projectTitle, 'string');
@@ -119,7 +118,16 @@ export async function sitePhotoJournalCases(db, test, { U, as }) {
     await emit(U.proB, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
     await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
     await db.query("update dao_private.push_queue set created_at=now()-interval '2 hours' where created_at=(select max(created_at) from dao_private.push_queue)");
+    eq(await one('select count(*)::int from dao_private.push_queue'), 3, 'queued ');
     eq((await claim()).length, 0); eq(await one('select count(*)::int from dao_private.push_queue'), 0);
+
+    // Une notification en erreur ne retient pas les autres et ne revient pas.
+    await db.exec('savepoint broken');
+    const broken = await emit(U.clientA, 'rating_invited', { workspace: 'client' }); await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
+    await db.exec(`alter function dao_private.push_allowed(public.notifications) rename to push_allowed_real;
+      create function dao_private.push_allowed(n public.notifications) returns boolean language plpgsql as $$ begin if n.id='${broken}' then perform 1/0; end if; return dao_private.push_allowed_real(n); end; $$;`);
+    eq((await claim()).map(x => x.kind).join(), 'bid_received'); eq(await one('select count(*)::int from dao_private.push_queue'), 0, 'broken line removed ');
+    await db.exec('rollback to broken');
 
     // Deux activités : l'alerte de l'autre espace part aussi.
     await db.query("insert into public.user_roles(user_id,role) values($1,'client') on conflict do nothing", [U.proA]);

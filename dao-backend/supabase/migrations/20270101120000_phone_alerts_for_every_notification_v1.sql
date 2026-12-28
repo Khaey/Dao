@@ -159,29 +159,33 @@ begin
       select id from dao_private.push_queue order by created_at,id limit least(greatest(coalesce(p_limit,20),1),50) for update skip locked) returning *)
     select * from taken where created_at>now()-interval '1 hour' order by created_at,id
   loop
-    v_alert:=null;
-    if q.notification_id is not null then
-      select * into n from public.notifications where id=q.notification_id;
-      if not dao_private.push_allowed(n) then continue; end if;
-      v_alert:=jsonb_build_object('id',n.id,'kind',n.kind,'targetId',dao_private.notification_target(n.kind,n.payload),'sourceId',dao_private.notification_source(n.kind,n.payload),
-        'workspace',coalesce(n.payload->>'workspace','client'),'result',n.payload->>'result',
-        'projectTitle',(select title from public.project_versions where project_id=dao_private.notification_uuid(n.payload->>'project_id') order by version_no desc limit 1));
-      if n.kind like 'site\_photo%' then
-        select v_alert||jsonb_build_object('note',e.note,'contractorName',cp.business_name,
-          'photos',(select count(*) from public.site_log_evidence x where x.event_id=e.id),
-          'text',case when n.kind='site_photo_reply' then (select r.body from public.site_observation_replies r where r.event_id=e.id and 'site_reply:'||r.observation_id=n.event_key)
-            when n.kind<>'site_photo' then (select o.reason from public.site_client_observations o where o.event_id=e.id and 'site_observation:'||o.id=n.event_key) end)
-        into v_alert from public.site_log_events e join public.award_items ai on ai.id=e.award_item_id join public.contractor_profiles cp on cp.id=ai.contractor_id
-        where e.id=dao_private.notification_uuid(n.payload->>'event_id');
+    -- Une ligne en erreur sort de la file sans alerte : elle ne bloque jamais celles des autres.
+    begin
+      v_alert:=null;
+      if q.notification_id is not null then
+        select * into n from public.notifications where id=q.notification_id;
+        if not dao_private.push_allowed(n) then continue; end if;
+        v_alert:=jsonb_build_object('id',n.id,'kind',n.kind,'targetId',dao_private.notification_target(n.kind,n.payload),'sourceId',dao_private.notification_source(n.kind,n.payload),
+          'workspace',coalesce(n.payload->>'workspace','client'),'result',n.payload->>'result',
+          'projectTitle',(select title from public.project_versions where project_id=dao_private.notification_uuid(n.payload->>'project_id') order by version_no desc limit 1));
+        if n.kind like 'site\_photo%' then
+          select v_alert||jsonb_build_object('note',e.note,'contractorName',cp.business_name,
+            'photos',(select count(*) from public.site_log_evidence x where x.event_id=e.id),
+            'text',case when n.kind='site_photo_reply' then (select r.body from public.site_observation_replies r where r.event_id=e.id and 'site_reply:'||r.observation_id=n.event_key)
+              when n.kind<>'site_photo' then (select o.reason from public.site_client_observations o where o.event_id=e.id and 'site_observation:'||o.id=n.event_key) end)
+          into v_alert from public.site_log_events e join public.award_items ai on ai.id=e.award_item_id join public.contractor_profiles cp on cp.id=ai.contractor_id
+          where e.id=dao_private.notification_uuid(n.payload->>'event_id');
+        end if;
+      elsif dao_private.account_active(q.user_id) then
+        select jsonb_build_object('id',m.id,'kind',case when m.author_role='requester' then 'support_request' else 'support_reply' end,'targetId',t.id,'subject',t.subject)
+          into v_alert from public.support_messages m join public.support_tickets t on t.id=m.ticket_id
+          where m.id=q.support_message_id and not exists(select 1 from public.support_reads r where r.ticket_id=t.id and r.user_id=q.user_id and r.read_at>=m.created_at);
       end if;
-    elsif dao_private.account_active(q.user_id) then
-      select jsonb_build_object('id',m.id,'kind',case when m.author_role='requester' then 'support_request' else 'support_reply' end,'targetId',t.id,'subject',t.subject)
-        into v_alert from public.support_messages m join public.support_tickets t on t.id=m.ticket_id
-        where m.id=q.support_message_id and not exists(select 1 from public.support_reads r where r.ticket_id=t.id and r.user_id=q.user_id and r.read_at>=m.created_at);
-    end if;
-    if v_alert is null then continue; end if;
-    v_out:=v_out||coalesce((select jsonb_build_array(v_alert||jsonb_build_object('subscriptions',jsonb_agg(jsonb_build_object('id',s.id,'endpoint',s.endpoint,'p256dh',s.p256dh,'auth',s.auth,'language',s.language))))
-      from dao_private.push_subscriptions s where s.user_id=q.user_id having count(*)>0),'[]'::jsonb);
+      if v_alert is null then continue; end if;
+      v_out:=v_out||coalesce((select jsonb_build_array(v_alert||jsonb_build_object('subscriptions',jsonb_agg(jsonb_build_object('id',s.id,'endpoint',s.endpoint,'p256dh',s.p256dh,'auth',s.auth,'language',s.language))))
+        from dao_private.push_subscriptions s where s.user_id=q.user_id having count(*)>0),'[]'::jsonb);
+    exception when others then raise warning 'push alert % skipped: %',q.id,sqlstate;
+    end;
   end loop;
   return v_out;
 end; $$;

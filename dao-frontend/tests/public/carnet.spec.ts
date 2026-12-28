@@ -122,8 +122,10 @@ test('ouvrir une alerte marque sa notification comme lue et garde l’écran', a
   await expect(page.getByTestId('carnet-thread')).toBeVisible();
   await expect.poll(() => read).toEqual([{ id: uuid(70) }]);
   await expect(page).toHaveURL(new RegExp(`/app/carnet/${project}\\?photo=${uuid(2)}$`));
+  await page.context().route('**/api/notifications?view=preferences', route => route.fulfill({ json: { data: { workspace: 'client', invitation_expiring: true } } }));
   await page.goto('/app/notifications/preferences');
   await expect(page.getByRole('heading', { name: 'Alertes sur le téléphone' })).toBeVisible();
+  await expect(page.getByRole('switch')).toHaveText('Activé');
   await noOverflow(page); await shot(page, '13-preferences');
   await page.getByRole('link', { name: 'Régler' }).click();
   await expect(page).toHaveURL(/\/app\/telephone$/);
