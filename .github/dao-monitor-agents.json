@@ -426,6 +426,12 @@
       "agent": "CLAUDE Carnet",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 974,
+      "agent": "CLAUDE Abonnements",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }

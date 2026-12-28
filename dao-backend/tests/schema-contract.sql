@@ -104,6 +104,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261231010000','20261231020000'];
   expected_versions := expected_versions || ARRAY['20261231030000','20261231040000','20261231050000','20261231060000'];
   expected_versions := expected_versions || ARRAY['20261231090000','20270101020000'];
+  expected_versions := expected_versions || ARRAY['20270101070000','20270101080000'];
   expected_tables := expected_tables || ARRAY['payment_holders','lot_held_deposits','lot_held_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_checks'];
   expected_versions := expected_versions || ARRAY['20261231080000'];
@@ -506,6 +507,14 @@ BEGIN
     'public.lot_held_command_v1(text,jsonb,text)',
     'public.held_payments_v1(uuid)',
     'public.payment_holder_v1(jsonb)',
+    'public.subscription_mine_v1()',
+    'public.subscription_menu_v1()',
+    'public.subscription_command_v1(text,jsonb,text)',
+    'public.subscription_admin_v1()',
+    'public.subscription_admin_command_v1(text,jsonb,text)',
+    'public.commission_v1(uuid)',
+    'public.commission_admin_v1()',
+    'public.commission_command_v1(text,jsonb,text)',
     'public.project_payment_status_v1(uuid)',
     'public.work_contracts_v1(uuid)',
     'public.work_contract_command_v1(text,jsonb,text)',
@@ -839,6 +848,11 @@ BEGIN
     'public.send_insurance_reminders()',
     'public.send_payment_reminders()',
     'public.send_invitation_reminders()',
+    'public.send_subscription_reminders()',
+    'dao_private.subscription_limit(uuid,text)',
+    'dao_private.subscription_json(uuid,text)',
+    'dao_private.commission_json(uuid,text)',
+    'dao_private.commission_signature_ready(uuid)',
     'dao_private.can_read_contractor_reviews(uuid)',
     'dao_private.review_author_label(uuid)',
     'dao_private.contains_contact(text)',
