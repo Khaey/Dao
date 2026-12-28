@@ -108,3 +108,9 @@ test('langue remise à « fr » pendant le démarrage : la page repasse en arabe
   await expect(page.locator('main h1, main h2').first()).toHaveText(/[\u0600-\u06ff]/);
   expect(await page.evaluate(() => (window as unknown as { reset?: boolean }).reset)).toBe(true);
 });
+
+// #993 : sans Fragment à clé, une page arrivée pendant la reprise du HTML fait reconstruire tout l'écran par React.
+test('la page est isolée de son cadre dans ce que reçoit le navigateur', async ({ request }) => {
+  const html = (await (await request.get('/app/telephone')).text()).replaceAll('\\"', '"');
+  expect(html.match(/"\$","\$[0-9a-f]+","page",\{"children":/g)).toHaveLength(2);
+});
