@@ -172,6 +172,10 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
   montant (`addedEstimates`, `dao-estimates.ts`). Un ouvrage qui en remplace un déjà compté (parquet au lieu du carrelage)
   n'ajoute que la différence ; s'il coûte autant ou moins, il est annoncé « sans supplément ». Sans prix dans la liste ou sans
   surface déclarée, il reste « à préciser sur devis ».
+- **Neuf ouvrages tirés de devis tunisiens** (28/12/2026, accord d'Ahmed), en prix complet HT : mur de clôture enduit de 2 m 230 TND/m, mur
+  extérieur double 59 TND/m², escalier en béton 2 850 TND, marche en marbre 115, seuil en marbre 100, enduit monocouche 36 TND/m², forme de
+  pente 30 TND/m², étanchéité liquide 25 TND/m², trottoir 70 TND/m. Main-d'œuvre relevée ; marbre, monocouche et produit d'étanchéité sont des
+  hypothèses. Quantités du simulateur dans `ADDED` ; ajout par Admin › Référentiel (import Excel), pas par migration.
 - **Liste unique** : Admin › Référentiel › Ouvrages (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
   mesure `work_price` ; écriture par `btp_dao_price_admin_v1` seul (Admin, révision attendue, auteur, motif facultatif, anciens
   prix conservés), effet immédiat, sans nouvelle version du catalogue. Aucun montant dans le code.
