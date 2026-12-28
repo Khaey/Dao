@@ -35,15 +35,15 @@ export default function EngineeringDashboard({ name }: { name: string }) {
 
   const tasks = engineeringTasks(work);
   const count = (state: string) => String(tasks.filter(task => task.state === state).length);
-  const controls = tasks.filter(task => task.kind === 'Contrôle' && task.state !== 'Visite prévue').length;
-  const studies = tasks.filter(task => task.kind === 'Plans et études' && task.state !== 'À corriger').length;
+  const controls = tasks.filter(task => task.kind === 'Contrôle' && !['Visite prévue', 'À revérifier'].includes(task.state)).length;
+  const studies = tasks.filter(task => task.kind === 'Plans et études').length;
   const proposals = work.mandates.filter(mandate => mandate.status === 'proposed' && (!mandate.ends_at || Date.parse(mandate.ends_at) > Date.now()));
   return <section className="space-y-3.5" aria-labelledby="dashboard-title">
     {hero}
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     <div className={summaryGrid}>
       <SummaryTile icon={<ClipboardCheck size={20} />} value={String(controls)} label={controls > 1 ? 'Travaux à contrôler' : 'Travail à contrôler'} mobileLabel="À contrôler" />
-      <SummaryTile icon={<RotateCw size={20} />} value={count('À corriger')} label="Plan à corriger" mobileLabel="À corriger" />
+      <SummaryTile icon={<RotateCw size={20} />} value={count('À revérifier')} label={Number(count('À revérifier')) > 1 ? 'Corrections à revérifier' : 'Correction à revérifier'} mobileLabel="À revérifier" />
       <SummaryTile icon={<CalendarDays size={20} />} value={count('Visite prévue')} label="Visite prévue" mobileLabel="Visite" />
       <SummaryTile icon={<DraftingCompass size={20} />} value={String(studies)} label="Étude en cours" mobileLabel="Étude" />
     </div>

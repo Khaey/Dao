@@ -1,5 +1,6 @@
-import EngineeringWorkPage from '../../../../components/engineering-account/EngineeringWorkPage';
+import { Suspense } from 'react';
+import EngineeringControls from '../../../../components/engineering-account/EngineeringControls';
 
 export default function Page() {
-  return <EngineeringWorkPage view="controls" />;
+  return <Suspense><EngineeringControls /></Suspense>;
 }

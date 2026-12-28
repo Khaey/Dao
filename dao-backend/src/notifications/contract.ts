@@ -12,6 +12,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'rating_invited' | 'rating_received' | 'rating_answered'
   | 'material_choice_to_answer' | 'material_choice_answered'
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
+  | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
   | 'subscription_confirmed' | 'subscription_rejected' | 'subscription_ending'
   | 'commission_proposed' | 'commission_due' | 'commission_confirmed' | 'commission_rejected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
@@ -49,6 +50,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   commission_proposed: 'Commission D.A.O. : votre accord est attendu', commission_due: 'Contrat signé : commission D.A.O. à payer', commission_confirmed: 'Commission D.A.O. : virement reçu', commission_rejected: 'Commission D.A.O. : virement non reçu',
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
   site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
+  technical_control_requested: 'Travail à contrôler', technical_control_correction: 'Correction à revérifier', technical_control_result: 'Contrôle de l’architecte : résultat',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
 };
 export class NotificationContractError extends Error {
@@ -103,6 +105,11 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind.startsWith('material_choice_')) {
     const choice = notificationId(sourceId);
     return workspace === 'contractor' ? `/app/native-execution/${targetId}?section=choix&choix=${choice}` : `/app/projects/${targetId}?tab=decisions&choix=${choice}`;
+  }
+  if (kind.startsWith('technical_control_')) {
+    const control = notificationId(sourceId);
+    if (kind !== 'technical_control_result') return `/app/engineering/controls?controle=${control}`;
+    return workspace === 'contractor' ? `/app/native-execution/${targetId}?controle=${control}` : `/app/projects/${targetId}?tab=works&controle=${control}`;
   }
   if (kind.startsWith('site_photo')) return `/app/carnet/${targetId}?photo=${notificationId(sourceId)}`;
   if (kind.startsWith('situation_')) return `/app/native-execution/${targetId}`;

@@ -185,3 +185,31 @@ export async function sendProjectReportEmail(input: ProjectReportEmail, config: 
     if (typeof result.id !== 'string' || !result.id) throw new Error('Email not accepted');
   } catch { throw new DomainError('Le rapport n’a pas pu être envoyé par e-mail.', 'EMAIL_DELIVERY'); }
 }
+
+// #1014 — un Client confie une mission à un architecte ou à un bureau d'études qui n'a pas encore de compte. Aucun lien
+// personnel : la mission l'attend dans son espace dès que cette adresse est confirmée.
+export type MissionInvitationEmail = { invitationId: string; to: string; inviterName: string; title: string; missions: string[] };
+export function missionInvitationMessage(input: MissionInvitationEmail, config: EmailConfiguration) {
+  const title = cleanText(input.title) || 'Chantier', inviterName = inviterLabel(input.inviterName), missions = input.missions.join(', ');
+  const url = `${config.publicUrl}/auth/register`;
+  const how = `Créez votre compte « Architecte / Bureau d’études » avec cette adresse, ${input.to}. La mission vous attend dans votre espace pendant 30 jours : vous l’acceptez ou la refusez.`;
+  const text = ['Bonjour,', '', `${inviterName} souhaite vous confier une mission sur D.A.O.`, '', `Chantier : ${title}`, `Missions : ${missions}`, '', how, '', `Créer mon compte : ${url}`, '', 'D.A.O', ''].join('\n');
+  const html = renderEmailHtml({
+    title: 'Mission proposée sur D.A.O', preheader: `${inviterName} souhaite vous confier une mission sur ${title}.`, eyebrow: 'Mission proposée',
+    heading: 'Un Client souhaite vous confier une mission', greeting: 'Bonjour,',
+    paragraphs: [[{ strong: inviterName }, ' vous propose une mission sur son chantier.']],
+    card: { label: 'Chantier', title, rows: [{ label: 'Missions', value: missions }] },
+    cta: { label: 'Créer mon compte', url }, ctaNote: how,
+    footnotes: ['Vous n’êtes pas concerné ? Ignorez cet e-mail, rien ne sera créé.'],
+    reason: 'Vous recevez cet e-mail car un Client D.A.O a indiqué votre adresse pour une mission.',
+  });
+  return { from: config.from, to: [input.to], subject: 'Une mission vous est proposée sur D.A.O', text, html };
+}
+export async function sendMissionInvitationEmail(input: MissionInvitationEmail, config: EmailConfiguration, request: typeof fetch = fetch) {
+  const response = await request('https://api.resend.com/emails', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `mission-invitation-email/${input.invitationId}` },
+    body: JSON.stringify(missionInvitationMessage(input, config)),
+  });
+  if (!response.ok) throw new DomainError(invitationEmailFailure, 'EMAIL_DELIVERY');
+}

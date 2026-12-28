@@ -10,6 +10,7 @@ import EngineeringLocalObservation from '../EngineeringLocalObservation';
 import EngineeringSchedule from '../EngineeringSchedule';
 import EngineeringStudyFiles from '../EngineeringStudyFiles';
 import EngineeringStudyQuestions from '../EngineeringStudyQuestions';
+import ControlledLots from './ControlledLots';
 import MandateProposal from './MandateProposal';
 
 type View = 'sites' | 'controls' | 'studies';
@@ -117,7 +118,8 @@ export default function EngineeringWorkPage({ view }: { view: View }) {
         {local.length > 0 && <Card className="space-y-3 p-4 lg:p-5"><SectionHeading title="Visites du représentant local" description="Les constats sont datés et transmis au Client. Ils ne valident ni travaux, ni contrat, ni paiement." />{local.map(mandate => <div key={mandate.id}><p className="font-semibold">{siteName(work, mandate.project_id)}</p><EngineeringLocalObservation mandateId={mandate.id} /></div>)}</Card>}
       </>}
       {(view === 'studies' || everything) && list('Plans et études', 'Aucune étude confiée.', work.studies.map(studyItem))}
-      {(view === 'controls' || everything) && list(view === 'controls' ? hero.title : 'Contrôles', 'Aucun contrôle confié.', work.missions.map(missionItem))}
+      {(view === 'controls' || everything) && (work.controlled.length > 0 ? <ControlledLots work={work} /> : null)}
+      {(view === 'controls' || everything) && (work.missions.length > 0 || !work.controlled.length) && list(work.controlled.length ? 'Autres missions de contrôle' : view === 'controls' ? hero.title : 'Contrôles', 'Aucun contrôle confié.', work.missions.map(missionItem))}
     </>}
   </section>;
 }

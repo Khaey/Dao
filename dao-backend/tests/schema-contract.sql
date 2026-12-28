@@ -120,6 +120,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101150000'];
   expected_versions := expected_versions || ARRAY['20270101140000'];
   expected_tables := expected_tables || ARRAY['market_price_settings','market_price_decisions'];
+  -- #1014, étape 2 : contrôle des travaux par l'architecte ajouté par le Client.
+  expected_versions := expected_versions || ARRAY['20270101170000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -219,6 +221,12 @@ BEGIN
       'public.initialize_my_engineering_account(text,text,text,text[])',
       'public.update_my_engineering_profile(text,text[])',
       'public.my_engineering_sites_v1()',
+      'public.technical_controls_v1(uuid)',
+      'public.submit_technical_control_v1(jsonb,text)',
+      'public.engineering_invite_v1(uuid,text,uuid,text[],boolean)',
+      'public.engineering_team_v1(uuid)',
+      'public.engineering_invitation_cancel_v1(uuid)',
+      'public.engineering_claim_invitations_v1()',
       'dao_private.initialize_registration_account(text,text,text,text)',
       'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text)',
       'public.issue_project_invitation(uuid,text,text,boolean)',
