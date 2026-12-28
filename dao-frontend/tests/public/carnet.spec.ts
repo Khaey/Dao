@@ -114,6 +114,21 @@ test('le Client regarde la photo, dit « J’ai vu » et pose une question', asy
   await noOverflow(page); await shot(page, '8-telephone');
 });
 
+test('ouvrir une alerte marque sa notification comme lue et garde l’écran', async ({ page }) => {
+  await open(page, 'client');
+  const read: unknown[] = [];
+  await page.context().route('**/api/notifications', route => { if (route.request().method() === 'PATCH') { read.push(route.request().postDataJSON()); return route.fulfill({ json: { data: { acknowledged: true } } }); } return route.fallback(); });
+  await page.goto(`/app/carnet/${project}?photo=${uuid(2)}&alerte=${uuid(70)}`);
+  await expect(page.getByTestId('carnet-thread')).toBeVisible();
+  await expect.poll(() => read).toEqual([{ id: uuid(70) }]);
+  await expect(page).toHaveURL(new RegExp(`/app/carnet/${project}\\?photo=${uuid(2)}$`));
+  await page.goto('/app/notifications/preferences');
+  await expect(page.getByRole('heading', { name: 'Alertes sur le téléphone' })).toBeVisible();
+  await noOverflow(page); await shot(page, '13-preferences');
+  await page.getByRole('link', { name: 'Régler' }).click();
+  await expect(page).toHaveURL(/\/app\/telephone$/);
+});
+
 test('en arabe : rien en français, aucun débordement', async ({ page }) => {
   await open(page, 'contractor');
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));

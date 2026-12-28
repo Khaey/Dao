@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { alertMessage, createPhoneAlertsHandler, createSitePhotosHandler } from '../src/server/sitePhotosHandler.js';
+import { createPhoneAlertsHandler, createSitePhotosHandler } from '../src/server/sitePhotosHandler.js';
+import { notificationTitles, type NotificationKind } from '../src/notifications/contract.js';
+import { alertMessage, drainPhoneAlerts, type PhoneAlert } from '../src/services/PhoneAlertWorker.js';
 import { createPushIdentity, encryptPush, knownPushEndpoint, sendPush, vapidAuthorization } from '../src/services/webPush.js';
 
 const id = '11111111-1111-4111-8111-111111111111', other = '22222222-2222-4222-8222-222222222222';
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 1, 2]);
 type Call = [string, Record<string, unknown>];
-function setup(options: { file?: Uint8Array | null; status?: string; alert?: object | null; entryError?: object } = {}) {
-  const user: Call[] = [], admin: Call[] = [], pushed: unknown[] = [];
+function setup(options: { file?: Uint8Array | null; status?: string; entryError?: object } = {}) {
+  const user: Call[] = [], admin: Call[] = [];
   const db = { rpc: async (name: string, args: Record<string, unknown>) => { user.push([name, args]);
     if (name === 'site_photo_upload_v1') return { data: { documentId: id, path: 'project/x/y.jpg', status: options.status ?? 'quarantined' }, error: null };
     if (name === 'site_photo_entry_v1' && options.entryError) return { data: null, error: options.entryError };
@@ -18,15 +20,14 @@ function setup(options: { file?: Uint8Array | null; status?: string; alert?: obj
     return { data: { id, projectId: id }, error: null }; } };
   const service = () => ({ rpc: async (name: string, args: Record<string, unknown>) => { admin.push([name, args]);
     if (name === 'site_photo_check_v1') return { data: { status: options.status ?? 'quarantined', path: 'p', mime: 'image/jpeg', size: jpeg.length }, error: null };
-    if (name === 'push_alert_v1') return { data: options.alert ?? null, error: null };
     if (name === 'push_identity_v1') return { data: args.p_public_key ? { publicKey: args.p_public_key, privateKey: args.p_private_key } : null, error: null };
     return { data: null, error: null }; } });
   const ports = { db, service, resolveActor: async (header: string | null) => header ? { id: other } : null, signUpload: async (path: string) => `jeton:${path}`,
-    readUpload: async () => options.file === undefined ? jpeg : options.file, photoUrls: async (ids: string[]) => Object.fromEntries(ids.map(key => [key, `lien:${key}`])), push: (async (rows: unknown[]) => { pushed.push(rows); return ['mort']; }) as unknown as typeof sendPush };
+    readUpload: async () => options.file === undefined ? jpeg : options.file, photoUrls: async (ids: string[]) => Object.fromEntries(ids.map(key => [key, `lien:${key}`])) };
   const handler = createSitePhotosHandler(ports);
   const post = (body: unknown, signed = true) => handler(new Request('https://dao.test/api', { method: 'POST', body: JSON.stringify(body), headers: signed ? { authorization: 'Bearer x' } : {} }));
   const get = (query: string) => handler(new Request(`https://dao.test/api?${query}`, { headers: { authorization: 'Bearer x' } }));
-  return { user, admin, pushed, post, get, ports };
+  return { user, admin, post, get, ports };
 }
 const send = { action: 'send', awardItemId: id, note: 'Seuil posé', documentIds: [id], key: 'envoi-12345678' };
 
@@ -62,17 +63,34 @@ test('the journal cursor keeps database microseconds', async () => {
   assert.equal(s.user[1][1].p_before_created_at, '2026-12-25T10:00:00.123456+00:00');
   assert.equal((await s.get('project_id=x')).status, 400); assert.equal((await s.get(`project_id=${id}&before=hier`)).status, 400);
 });
-test('an alert follows the entry and forgets ended phones, without delaying the answer', async () => {
-  const s = setup({ alert: { kind: 'site_photo', subscriptions: [{ id }] } });
-  assert.equal((await s.post(send)).status, 200);
-  await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(s.pushed.length, 1); assert.deepEqual(s.admin.at(-1), ['push_forget_v1', { p_ids: ['mort'] }]);
+const photo: PhoneAlert = { id: other, kind: 'site_photo', targetId: id, sourceId: other, workspace: 'client', note: 'Salle de bain terminée', projectTitle: 'Villa Ennasr', contractorName: 'Atelier Mosaïque', photos: 2, text: null };
+test('the queue is emptied, every alert is sent once and ended phones are forgotten', async () => {
+  const calls: Call[] = [], pushed: string[] = [], queue = [[{ ...photo, subscriptions: [{ id }] }, { id, kind: 'inconnu', targetId: id, subscriptions: [{ id }] }], []];
+  const db = { rpc: async (name: string, args: Record<string, unknown>) => { calls.push([name, args]);
+    return { data: name === 'push_claim_v1' ? queue.shift() : name === 'push_identity_v1' ? { publicKey: 'p', privateKey: 'k' } : null, error: null }; } };
+  const push = (async (_rows: unknown[], message: (language: 'fr' | 'ar') => { title: string }) => { pushed.push(message('fr').title); return ['mort']; }) as unknown as typeof sendPush;
+  assert.equal(await drainPhoneAlerts(db, undefined, push), 2);
+  assert.deepEqual(pushed, ['Salle de bain terminée'], 'an unknown kind never blocks the others');
+  assert.deepEqual(calls.find(call => call[0] === 'push_forget_v1')![1], { p_ids: ['mort'] });
+  await assert.rejects(() => drainPhoneAlerts({ rpc: async () => ({ data: null, error: new Error('x') }) }, undefined, push));
 });
 test('alert texts are short, in the language of the phone', () => {
-  const alert = { kind: 'site_photo', projectId: id, eventId: other, note: 'Salle de bain terminée', projectTitle: 'Villa Ennasr', contractorName: 'Atelier Mosaïque', photos: 2, text: null };
-  const fr = alertMessage(alert, 'fr');
-  assert.equal(fr.title, 'Salle de bain terminée'); assert.equal(fr.body, 'Atelier Mosaïque a ajouté 2 photos à Villa Ennasr.'); assert.equal(fr.url, `/app/carnet/${id}?photo=${other}`);
-  assert.ok(alertMessage(alert, 'ar').body.includes('زوز تصاور')); assert.equal(alertMessage({ ...alert, kind: 'site_photo_question', text: 'x'.repeat(400) }, 'fr').body.length, 180);
+  const fr = alertMessage(photo, 'fr');
+  assert.equal(fr.title, 'Salle de bain terminée'); assert.equal(fr.body, 'Atelier Mosaïque a ajouté 2 photos à Villa Ennasr.'); assert.equal(fr.url, `/app/carnet/${id}?photo=${other}&alerte=${other}`);
+  assert.ok(alertMessage(photo, 'ar').body.includes('زوز تصاور')); assert.equal(alertMessage({ ...photo, kind: 'site_photo_question', text: 'x'.repeat(400) }, 'fr').body.length, 180);
+});
+test('every bell notification has an alert: its title, its project and the screen it opens', () => {
+  for (const kind of Object.keys(notificationTitles) as NotificationKind[]) {
+    const message = alertMessage({ id, kind, targetId: id, sourceId: other, workspace: 'contractor', projectTitle: 'Villa Ennasr', note: 'Seuil posé', contractorName: 'A', photos: 1 }, 'fr');
+    assert.ok(message.title && message.tag, kind); assert.ok(message.url.startsWith('/app/') && message.url.includes(`alerte=${id}`), kind);
+  }
+  const make = (more: Partial<PhoneAlert>) => alertMessage({ id, kind: 'bid_result', targetId: other, workspace: 'contractor', projectTitle: 'Villa Ennasr', ...more }, 'fr');
+  assert.equal(make({ result: 'selected' }).title, 'Votre offre est retenue'); assert.equal(make({ result: 'autre' }).title, 'Résultat de votre offre par lot'); assert.equal(make({}).body, 'Villa Ennasr');
+  assert.equal(make({ kind: 'bid_received' }).url, `/app/publications/${other}?alerte=${id}#offres`);
+  assert.equal(make({ kind: 'project_message' }).tag, other, 'one alert per conversation');
+  assert.deepEqual([make({ kind: 'support_reply', subject: 'Mon compte' }).url, make({ kind: 'support_request' }).url], ['/app/messages?onglet=assistance', `/app/dao/support?ticket=${other}`]);
+  const ar = alertMessage({ id, kind: 'bid_received', targetId: other, projectTitle: 'Villa' }, 'ar', text => text === 'Nouvelle offre reçue' ? 'جاك عرض جديد' : text);
+  assert.equal(ar.title, '\u200fجاك عرض جديد'); assert.equal(ar.dir, 'rtl');
 });
 test('only known push services can be reached', () => {
   for (const url of ['https://fcm.googleapis.com/fcm/send/a', 'https://web.push.apple.com/a', 'https://updates.push.services.mozilla.com/wpush/v2/a', 'https://wns2-par02p.notify.windows.com/w/?token=a']) assert.ok(knownPushEndpoint(url), url);
@@ -121,7 +139,7 @@ test('toucher une alerte ouvre la photo, même si D.A.O. dort en arrière-plan',
 });
 
 test('alerte en arabe : sens de lecture forcé et phrase par défaut traduite', () => {
-  const message = alertMessage({ kind: 'site_photo', projectId: 'p', eventId: 'e', note: 'Photo du chantier', projectTitle: 'Villa', contractorName: 'LOGICLAB', photos: 1, text: null }, 'ar');
+  const message = alertMessage({ ...photo, note: 'Photo du chantier', projectTitle: 'Villa', contractorName: 'LOGICLAB', photos: 1, text: null }, 'ar');
   assert.equal(message.title, '\u200fتصويرة من المرمّة');
   assert.ok(message.body.startsWith('\u200fLOGICLAB'));
 });

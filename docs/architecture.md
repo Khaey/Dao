@@ -204,4 +204,8 @@ français ; ce que saisissent les utilisateurs n'est jamais traduit.
   photos et les carnets gardés ; un envoi en attente reste lié à son compte.
 - **Alertes** : `services/webPush.ts` (RFC 8291/8292, `node:crypto`, adresses des seuls services connus). La paire de
   clés est créée par le serveur au premier usage, dans `dao_private.push_identity`. Une alerte manquée ne bloque rien.
+- **Toute notification part en alerte (#1027)** : un déclencheur sur `notifications` (et sur `support_messages`) remplit
+  `dao_private.push_queue` pour les comptes abonnés ; `PhoneAlertWorker` la vide toutes les 10 s (`push_claim_v1`), après avoir
+  revérifié que le destinataire peut lire la notification. Un nouveau type de notification n'a donc rien à ajouter :
+  titre et lien viennent de `notifications/contract.ts`, l'arabe du dictionnaire. Aucun envoi rejoué ; l'e-mail reste à part.
 - Contrôles : `tests/public/carnet.spec.ts`, `tests/site-photo-journal-cases.mjs`, `tests/site-photos-handler.test.ts`.
