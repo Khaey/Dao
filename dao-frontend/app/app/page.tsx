@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { WORKSPACE_CHANGED_EVENT } from '../../lib/workspace-events';
 import { ArrowRight, ChevronRight, ClipboardCheck, FolderPlus, Hourglass, Inbox, Mail, MessageSquare, Plus, Search } from 'lucide-react';
+import { projectScope, readMyProjects } from '../../lib/my-projects';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { Badge, Card } from '../../components/ui';
 import { stageLabels } from '../../lib/collaboration';
@@ -47,16 +48,13 @@ function Dashboard() {
     const controller = new AbortController();
     const supabase = supabaseBrowser();
     async function load() {
-      const projectData = Promise.all([
-        supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage').order('created_at', { ascending: false }).abortSignal(controller.signal),
-        supabase.from('project_versions').select('project_id,title,status,version_no').order('version_no', { ascending: false }).abortSignal(controller.signal),
-      ]);
       const { data: { user }, error } = await supabase.auth.getUser();
       if (!active) return;
       if (error || !user) throw new Error('Session indisponible');
-      const [roles, profile] = await Promise.all([
+      const [roles, profile, mine] = await Promise.all([
         supabase.from('user_roles').select('role').eq('user_id', user.id).abortSignal(controller.signal),
         supabase.from('profiles').select('display_name,last_workspace').eq('user_id', user.id).abortSignal(controller.signal).maybeSingle(),
+        readMyProjects(supabase, user.id, controller.signal),
       ]);
       if (!active) return;
       if (roles.error || profile.error) throw new Error('Espace indisponible');
@@ -65,9 +63,14 @@ function Dashboard() {
       setContractor(contractorMode);
       setName(profile.data?.display_name ?? user.user_metadata?.display_name ?? user.email?.split('@')[0] ?? '');
 
-      const [[projects, versions], requests] = await Promise.all([
-        projectData,
-        contractorMode ? null : supabase.from('project_requests').select('id,project_id').neq('status', 'withdrawn').abortSignal(controller.signal),
+      const ids = projectScope(roles.data.map(row => row.role), mine.ids);
+      const projectRows = supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage');
+      const versionRows = supabase.from('project_versions').select('project_id,title,status,version_no');
+      const requestRows = supabase.from('project_requests').select('id,project_id').neq('status', 'withdrawn');
+      const [projects, versions, requests] = await Promise.all([
+        (ids ? projectRows.in('id', ids) : projectRows).order('created_at', { ascending: false }).abortSignal(controller.signal),
+        (ids ? versionRows.in('project_id', ids) : versionRows).order('version_no', { ascending: false }).abortSignal(controller.signal),
+        contractorMode ? null : (ids ? requestRows.in('project_id', ids) : requestRows).abortSignal(controller.signal),
       ]);
       if (!active) return;
       if (projects.error || versions.error || requests?.error) throw new Error('Chantiers indisponibles');
