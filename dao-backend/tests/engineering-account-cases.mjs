@@ -47,7 +47,11 @@ export async function engineeringAccountCases(db, test, { U, P, as }) {
     eq((await as('archi', sites))[0].project_id, P);
     eq((await one(`select count(*)::int n from public.notifications where user_id=$1 and kind='engineering_mandate_received'`, [U.archi])).n, 1);
     await as('archi', async () => eq((await one('select count(*)::int n from public.notifications')).n, 1));
+    // L'alerte du téléphone (#1027) suit la même règle : il reçoit la sienne, et plus rien une fois la mission annulée.
+    const phone = async () => (await one(`select dao_private.push_allowed(n) ok from public.notifications n where user_id=$1 and kind='engineering_mandate_received'`, [U.archi])).ok;
+    eq(await phone(), true);
     await as('archi', () => db.query(`select public.engineering_mandate_command('decline',$1)`, [mandate]));
+    eq(await phone(), false);
     eq(await seen(), { projects: 0, offers: 0, members: 0, sites: 0 });
   });
 }
