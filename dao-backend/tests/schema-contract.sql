@@ -112,6 +112,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20261231070000'];
   expected_versions := expected_versions || ARRAY['20270101050000'];
   expected_versions := expected_versions || ARRAY['20270101060000'];
+  expected_versions := expected_versions || ARRAY['20270101090000'];
   expected_tables := expected_tables || ARRAY['dao_contract_signers'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
@@ -846,6 +847,7 @@ BEGIN
     'public.web_professional_photo(uuid)',
     'public.send_insurance_reminders()',
     'public.send_payment_reminders()',
+    'public.send_invitation_reminders()',
     'public.send_subscription_reminders()',
     'dao_private.subscription_limit(uuid,text)',
     'dao_private.subscription_json(uuid,text)',
