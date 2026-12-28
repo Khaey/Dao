@@ -249,7 +249,7 @@ export default function RoleNav() {
     ? pathname===href||pathname.startsWith('/app/artisan/publications/')
     : href==='/app/contracts' && /^\/app\/awards\/[^/]+\/contrat$/.test(pathname) ? true
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
-  // Architecte / Bureau d'études (#1014) : son menu ne contient ni appels d'offres, ni offres, ni prix. Un compte qui est aussi Client ou Artisan garde son menu.
+  // Architecte / Bureau d'études (#1014) : son menu ne contient pas d'appels d'offres. Un compte qui est aussi Client ou Artisan garde son menu.
   const engineer = !staff && has('engineering') && !has('client') && !has('contractor');
   // Staff links are grouped by intent: Admin governs the platform, Gestionnaire moves dossiers forward.
   const admin = has('dao_admin');
@@ -258,6 +258,7 @@ export default function RoleNav() {
     { href: '/app/engineering/mandates', label: 'Mes chantiers', icon: FolderKanban, show: engineer },
     { href: '/app/engineering/controls', label: 'Contrôles et visites', icon: ClipboardCheck, show: engineer },
     { href: '/app/engineering/studies', label: 'Plans et études', icon: DraftingCompass, show: engineer },
+    { href: '/app/engineering/offers', label: 'Avis sur les offres', icon: ReceiptText, show: engineer },
     { href: '/app/engineering/payments', label: 'Mes paiements', icon: Wallet, show: engineer },
     { href: '/app/engineering/qualifications', label: 'Mon dossier', icon: BadgeCheck, show: engineer },
     { href: '/app/dao', label: 'Tableau de bord', icon: LayoutDashboard, show: staff },

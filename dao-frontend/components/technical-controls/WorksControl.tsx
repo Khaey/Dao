@@ -6,7 +6,7 @@ import { StaffButton } from '../backoffice/PageChrome';
 import { Card, Input, StatusBadge, ToolButton, useConfirm } from '../ui';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
-import { CONTROL_LABEL, inviteArchitect, MISSIONS, missionLabel, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
+import { CONTROL_LABEL, inviteArchitect, MISSIONS, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
 import { readFees, type EngineeringFee } from '../../lib/engineering-fees';
 import FeeCard from '../engineering-account/FeeCard';
 import { RoundIcon, soft, Title } from './parts';
@@ -24,7 +24,7 @@ function Tick({ label, hint, on, onChange }: { label: string; hint?: string; on:
 
 function InviteForm({ projectId, control, onSent, onCancel }: { projectId: string; control: boolean; onSent: (message: string) => Promise<void>; onCancel?: () => void }) {
   const [email, setEmail] = useState(''); const [person, setPerson] = useState(''); const [people, setPeople] = useState<Person[] | null>(null);
-  const [missions, setMissions] = useState<string[]>([]); const [accord, setAccord] = useState(false);
+  const [missions, setMissions] = useState<string[]>([]); const [accord, setAccord] = useState(false); const [prices, setPrices] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   async function openDirectory() {
     setError(''); const { data, error: problem } = await supabaseBrowser().rpc('engineering_professional_directory');
@@ -32,7 +32,7 @@ function InviteForm({ projectId, control, onSent, onCancel }: { projectId: strin
   }
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('');
-    const chosen = [...(control ? ['control'] : []), ...missions];
+    const chosen = [...(control ? ['control'] : []), ...missions, ...(missions.includes('offers') && prices ? ['offer_prices'] : [])];
     if (!chosen.length) { setError('Cochez au moins une mission.'); return; }
     if (people ? !person : !email.trim()) { setError(people ? 'Choisissez un architecte.' : 'Écrivez son adresse e-mail.'); return; }
     setBusy(true);
@@ -50,7 +50,8 @@ function InviteForm({ projectId, control, onSent, onCancel }: { projectId: strin
       {control && <div className="border-t border-deck-line pt-2"><Tick label="Son accord est obligatoire" hint="Sans lui, une réserve ne peut pas être levée." on={accord} onChange={() => setAccord(value => !value)} /></div>}</div>
     <div className="space-y-2"><Title hint="Cochez seulement ce que vous lui confiez.">Ses missions</Title>
       {control && <div className="flex items-center gap-3 rounded-field bg-deck-open px-3 py-2.5 text-sm font-semibold"><Check size={18} aria-hidden="true" className="text-teal" />{CONTROL_LABEL}</div>}
-      <div className="grid gap-x-6 sm:grid-cols-2">{MISSIONS.map(item => <Tick key={item.id} label={item.label} on={missions.includes(item.id)} onChange={() => setMissions(now => now.includes(item.id) ? now.filter(id => id !== item.id) : [...now, item.id])} />)}</div></div>
+      <div className="grid gap-x-6 sm:grid-cols-2">{MISSIONS.map(item => <Tick key={item.id} label={item.label} on={missions.includes(item.id)} onChange={() => setMissions(now => now.includes(item.id) ? now.filter(id => id !== item.id) : [...now, item.id])} />)}</div>
+      {missions.includes('offers') && <div className="border-t border-deck-line pt-2"><Tick label={PRICES_LABEL} hint="Sinon, il voit le contenu et les délais des offres, sans les prix." on={prices} onChange={() => setPrices(value => !value)} /></div>}</div>
   </div>
     {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
     <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-deck-line pt-3">{onCancel && <ToolButton className="min-h-11 max-sm:flex-1 max-sm:justify-center" onClick={onCancel}>Annuler</ToolButton>}<StaffButton disabled={busy} className="min-h-11 max-sm:flex-1">{busy ? 'Envoi…' : 'Envoyer l’invitation'}</StaffButton></div>
@@ -100,6 +101,6 @@ export default function WorksControl({ projectId }: { projectId: string }) {
     {ended.map(fee => <FeeCard key={fee.mandateId} fee={fee} role="client" onChanged={load} state={['Mission arrêtée', 'neutral']} />)}
     {wanted && !controller && <InviteForm key="control" projectId={projectId} control onSent={sent} />}
     {!wanted && (extra ? <InviteForm key="extra" projectId={projectId} control={false} onSent={sent} onCancel={() => setExtra(false)} />
-      : <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, planning, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); setExtra(true); }}>Ajouter un architecte</ToolButton></Card>)}
+      : <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); setExtra(true); }}>Ajouter un architecte</ToolButton></Card>)}
   </section>;
 }

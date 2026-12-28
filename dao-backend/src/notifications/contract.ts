@@ -14,6 +14,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
   | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
   | 'engineering_mandate_priced' | 'engineering_mandate_price_answered' | 'engineering_mandate_paid' | 'engineering_mandate_payment_disputed'
+  | 'offer_opinion_requested' | 'offer_opinion_received'
   | 'subscription_confirmed' | 'subscription_rejected' | 'subscription_ending'
   | 'commission_proposed' | 'commission_due' | 'commission_confirmed' | 'commission_rejected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
@@ -54,6 +55,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   technical_control_requested: 'Travail à contrôler', technical_control_correction: 'Correction à revérifier', technical_control_result: 'Contrôle de l’architecte : résultat',
   engineering_mandate_priced: 'Prix de l’architecte à accepter', engineering_mandate_price_answered: 'Votre prix : réponse du Client',
   engineering_mandate_paid: 'Paiement noté : à confirmer', engineering_mandate_payment_disputed: 'Architecte : paiement non reçu',
+  offer_opinion_requested: 'Offre reçue : votre avis est attendu', offer_opinion_received: 'Avis de l’architecte sur les offres',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
 };
 export class NotificationContractError extends Error {
@@ -96,7 +98,8 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind === 'project_message') return `/app/messages/${targetId}`;
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
-  if (kind === 'bid_received') return `/app/publications/${targetId}#offres`;
+  if (kind === 'offer_opinion_requested') return '/app/engineering/offers';
+  if (kind === 'bid_received' || kind === 'offer_opinion_received') return `/app/publications/${targetId}#offres`;
   if (kind === 'bid_result') return '/app/artisan/offers';
   if (kind.startsWith('payment_') || kind.startsWith('commission_')) return `/app/native-execution/${targetId}?section=versements`;
   if (kind.startsWith('agreement_') || kind.startsWith('installment_')) return `/app/native-execution/${targetId}?section=conditions`;

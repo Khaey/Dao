@@ -124,6 +124,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101170000'];
   -- #1014, étape 3 : prix de l'architecte et paiements notés.
   expected_versions := expected_versions || ARRAY['20270101180000'];
+  -- #1014 : avis de l'architecte sur les offres.
+  expected_versions := expected_versions || ARRAY['20270101200000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -228,6 +230,9 @@ BEGIN
       'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',
       'public.engineering_fee_payment_answer_v1(uuid,text,text)',
       'public.engineering_fees_v1(uuid)',
+      'public.engineering_offers_v1()',
+      'public.engineering_offer_opinion_submit_v1(jsonb,text)',
+      'public.offer_opinions_v1(uuid)',
       'public.technical_controls_v1(uuid)',
       'public.submit_technical_control_v1(jsonb,text)',
       'public.engineering_invite_v1(uuid,text,uuid,text[],boolean)',
