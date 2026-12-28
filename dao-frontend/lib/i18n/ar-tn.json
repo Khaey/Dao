@@ -7625,7 +7625,7 @@
  "{} tâches": "{0} خدمات",
  "tâches": "خدمات",
  "Travaux à contrôler": "أشغال للمراقبة",
- "Travail à contrôler": "شغل للمراقبة",
+ "Travail à contrôler": "أشغال للمراقبة",
  "plans et contrôle": "بلانات ومراقبة",
  "Étude en cours": "دراسة جارية",
  "Étude": "دراسة",
@@ -7634,7 +7634,7 @@
  "Visite": "زيارة",
  "contrôle des travaux": "مراقبة الأشغال",
  "Pour le": "لتاريخ",
- "Aucune mission pour le moment. Quand un Client vous ajoute à son chantier, sa proposition arrive ici.": "ما فمّا حتى خدمة توّا. كي كليون يزيدك لمرمّتو، اقتراحو يوصلك هنا.",
+ "Aucune mission pour le moment. Quand un Client vous ajoute à son chantier, sa proposition arrive ici.": "ما فمّا حتّى خدمة توّة. كي كليون يزيدك لمرمّتو، اقتراحو يوصلك هوني.",
  "Cochez ce que vous faites. Le Client choisit ensuite les missions qu’il vous confie.": "علّم على اللي تخدم فيه. ومن بعد الكليون يختار الخدمات اللي يعطيهملك.",
  "Votre cabinet, vos activités et vos compétences.": "البيرو متاعك، نشاطاتك وكفاءاتك.",
  "Enregistrement impossible. Réessayez.": "ما نجّمناش نسجّلو. عاود جرّب.",
@@ -7683,6 +7683,6 @@
  "Nouvelle mission : {}": "خدمة جديدة: {0}",
  "Le Client vous propose : {}": "الكليون يقترح عليك: {0}",
  "Contrôle des travaux": "مراقبة الأشغال",
- "Cette proposition ne peut plus être acceptée ou refusée.": "الاقتراح هذا ما عادش تنجّم تقبلو ولا ترفضو.",
- "Vos missions sont momentanément indisponibles.": "الخدمات متاعك موش متاحة توّا."
+ "Cette proposition ne peut plus être acceptée ou refusée.": "الاقتراح هاذا ما عادش تنجّم تقبلو ولا ترفضو.",
+ "Vos missions sont momentanément indisponibles.": "الخدمات متاعك موش متوفّرة توّة."
 }

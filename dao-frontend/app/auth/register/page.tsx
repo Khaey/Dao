@@ -204,8 +204,8 @@ export default function Register() {
                     <input className="mt-1 short:mt-0.5 lg:short:mt-1 accent-teal" type="radio" name="account_type" value={value} checked={accountType === value} onChange={() => setAccountType(value)} required />
                     <span><span className="block text-sm font-semibold leading-6 short:leading-5 lg:text-base lg:leading-6">{title}</span>{!(value === 'engineering' && accountType === value) && <span className="sr-only text-[13px] leading-[1.35] text-ink/60 sm:not-sr-only sm:block">{text}</span>}</span>
                   </label>
-                  {value === 'engineering' && accountType === value && <div role="group" aria-label="Vos activités" className="flex flex-wrap gap-x-5 pb-1.5 short:pb-0.5 pl-[30px] pr-2.5 lg:pl-[35px]">
-                    {ENGINEERING_ACTIVITIES.map(activity => <label key={activity.id} className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-[13px] font-medium">
+                  {value === 'engineering' && accountType === value && <div role="group" aria-label="Vos activités" className="flex flex-wrap gap-x-2.5 sm:gap-x-5 pb-1.5 short:pb-0.5 pl-[30px] pr-1 sm:pr-2.5 lg:pl-[35px]">
+                    {ENGINEERING_ACTIVITIES.map(activity => <label key={activity.id} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 sm:gap-2 text-[13px] font-medium">
                       <input type="checkbox" checked={activities.includes(activity.id)} onChange={() => setActivities(now => toggleActivity(now, activity.id))} className="h-4 w-4 accent-teal" />{activity.label}</label>)}
                   </div>}
                 </div>
