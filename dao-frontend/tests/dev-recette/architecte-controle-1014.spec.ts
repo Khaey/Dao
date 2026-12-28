@@ -1,0 +1,31 @@
+import { FIXTURES, resolveOwnedFixture } from "./transaction-fixtures";
+import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+
+// #1014 — lecture seule : le Client voit qui contrôle ses travaux, l'Artisan garde ses écrans ; aucune invitation envoyée.
+test("Client : Équipe, choix du contrôle et invitation d'un architecte", async ({ as, snap }) => {
+  const page = await as("clientA");
+  const projectId = await resolveOwnedFixture(page, FIXTURES.awarded);
+  await page.goto(`/app/projects/${projectId}?tab=team`);
+  await waitForContent(page);
+  const control = page.getByRole("region", { name: "Contrôle des travaux" });
+  await expect(control.getByText("Qui contrôle les travaux ?")).toBeVisible({ timeout: 20_000 });
+  await expect(control.getByRole("radio", { name: /Moi-même/ })).toBeChecked();
+  await snap(page, "architecte-1014-equipe");
+  await control.getByRole("radio", { name: /Mon architecte ou bureau d’études/ }).check();
+  await expect(control.getByRole("button", { name: "Envoyer l’invitation" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await snap(page, "architecte-1014-invitation");
+});
+
+test("Client et Artisan : le contrôle des travaux se lit sur la vraie base", async ({ as, snap }) => {
+  const client = await as("clientA"), artisan = await as("artisanA");
+  const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
+  for (const [page, name] of [[client, "client"], [artisan, "artisan"]] as const) {
+    const answer = page.waitForResponse(r => r.url().includes("/api/projects/technical-controls"));
+    await page.goto(`/app/native-execution/${projectId}`);
+    await waitForContent(page);
+    expect((await answer).ok()).toBe(true);
+    await expectNoHorizontalOverflow(page);
+    await snap(page, `architecte-1014-travaux-${name}`);
+  }
+});
