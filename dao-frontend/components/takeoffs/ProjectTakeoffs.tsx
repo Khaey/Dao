@@ -67,8 +67,10 @@ async function api(path: string, body?: unknown) {
  * mode « execution » (#577, 07/11/2026) : métrés d'exécution des lots attribués, dans le suivi du chantier ;
  * mêmes dimensions, révisions et validation, jamais lus par le budget prévisionnel.
  */
-export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { projectId: string; mode?: 'forecast' | 'execution' }) {
-  const [onPlan, showPlan] = useState(false);
+export default function ProjectTakeoffs({ projectId, mode = 'forecast', planView, onPlanViewChange }: { projectId: string; mode?: 'forecast' | 'execution'; planView?: boolean; onPlanViewChange?: (active: boolean) => void }) {
+  const [localPlanView, setLocalPlanView] = useState(false);
+  const onPlan = planView ?? localPlanView;
+  const showPlan = (active: boolean) => { setLocalPlanView(active); onPlanViewChange?.(active); };
   const execution = mode === 'execution';
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<'forbidden' | 'session' | null>(null);
@@ -183,8 +185,8 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { proj
 
   const canMeasure = !execution && actions.canWrite && !allAwarded;
   if (canMeasure && onPlan) return <div className="space-y-2">
-    <button className={secondaryAction} disabled={busy} onClick={() => showPlan(false)}>← Métrés</button>
-    <PlanTakeoff key={projectId} projectId={projectId} error={error} busy={busy}
+      <PlanTakeoff key={projectId} projectId={projectId} error={error} busy={busy}
+      usedScopes={takeoffs.map(t => ({ workItemId: t.workItemId, scopeKey: t.scopeKey }))}
       items={lots.filter(l => !l.awarded).flatMap(l => l.items.flatMap(i => {
         const model = i.workId && templates.get(i.workId);
         return i.status === 'active' && i.measurable && model && i.unitCode === model.outputUnitCode
