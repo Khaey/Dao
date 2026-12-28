@@ -16,7 +16,7 @@ vérifiée, toute estimation en mode « référence » est **indisponible** et l
 | `btp_works`, `btp_units` : ids canoniques stables entre versions | Réutilisés : un tarif référence `(work_id, catalog_version_id, unit_code)`. |
 | `project_assistant_scope_links` (#543) | Réutilisés comme périmètre (lignes « quantité inconnue »). |
 | Métrés `btp_takeoffs` (#548) | Lus par contrat (révision **validée** seulement) si la table existe ; valeur envoyée par le client ignorée. |
-| Offres/devis (`bid_items`, `bid_quote_lines`) | **Jamais** utilisés comme barème (prix négociés et confidentiels). |
+| Offres/devis (`bid_items`, `bid_quote_lines`) | **Jamais** lus par le moteur ni utilisés comme barème (prix négociés et confidentiels). Seule exception, décidée par un Admin prix par prix : [Prix du marché](#prix-du-marché-1012). |
 | Budgets indicatifs saisis par le Client | Inchangés, non mélangés. |
 | OCE | Aucune base de coûts exploitable ; OCE reste facultatif. |
 
@@ -195,3 +195,22 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
 **Suite** : l'architecte corrige une liste de 32 prix préremplie, avec autorisation écrite d'utilisation. Ses corrections
 se saisissent dans Admin › Référentiel › Ouvrages. Pour le registre par ouvrage, chaque relevé devient une source
 `real` (`human_entry`) datée et localisée, vérifiée par **deux Admins différents** ; cette saisie n'existe que par l'API.
+
+## Prix du marché (#1012)
+
+Admin › Référentiel › « Prix du marché » compare chaque prix D.A.O. aux devis par ouvrage des Artisans. Règle du propriétaire (28/12/2026) :
+effet **paramétrable** et **validation humaine** avant tout changement. Migration `market_prices_v1`, RPC `market_price_admin_v1` (Admin seul).
+
+- **Éteint par défaut** : sans date dans « Utiliser les devis envoyés à partir du », aucun devis n'est lu. La date ne peut pas être passée. À ne
+  choisir qu'après l'annonce de cet usage dans les Conditions et la Confidentialité, relue par le juriste.
+- **Devis retenus** : dernière version envoyée, non retirée, par Artisan, chantier et ouvrage ; matériaux compris, HT ou TTC précisé (TTC ramené
+  en HT au taux réglé), livraison non facturée en plus. Les forfaits et les postes sans ouvrage ne sont jamais comparés.
+- **Calcul** : médiane pondérée ; un Artisan compte une fois, quel que soit son nombre de devis. Poids double pour les devis de la moitié récente
+  de la période, retenus par un Client, puis réceptionnés avec un versement confirmé (réglable). Un prix à plus de 1,5 fois le milieu, ou à moins des deux tiers, est écarté et compté.
+- **Comptes liés** : même téléphone, matricule fiscal ou registre = un seul Artisan ; un compte lié au Client du chantier est ignoré.
+- **Seuils réglables** : 5 Artisans (3 au minimum, pour ne révéler aucun prix), 3 chantiers, 12 mois, écart de 10 %, changement de 20 % au plus en une fois.
+- **Confiance** : « bonne » seulement si une source indépendante récente (tarif vérifié ou devis papier) concorde et sans mouvement brusque ; sinon « moyenne ».
+- **Décision** : « Accepter ce prix » écrit une révision de la liste unique (auteur, ancien prix conservé) ; les mêmes devis ne peuvent pas pousser le prix
+  une seconde fois. « Garder » ne repropose que si les devis bougent encore. Réglages et décisions sont en historique ajout seul.
+- Région et gamme : prix séparés affichés dans la fiche avec le minimum d'Artisans ; la liste D.A.O. garde un seul prix national.
+- **À faire avec l'analyse Client** : ne pas compter un prix revu après l'analyse montrée au Client.
