@@ -115,6 +115,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101090000'];
   expected_tables := expected_tables || ARRAY['dao_contract_signers'];
   expected_versions := expected_versions || ARRAY['20270101100000'];
+  -- #1014 : compte Architecte / Bureau d'études, sans accès automatique à un chantier.
+  expected_versions := expected_versions || ARRAY['20270101110000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -211,6 +213,9 @@ BEGIN
     FROM unnest(ARRAY[
       'public.create_project_draft(text,numeric,date,bigint,uuid,uuid,uuid)',
       'public.initialize_my_account(text,text,text,text)',
+      'public.initialize_my_engineering_account(text,text,text,text[])',
+      'public.update_my_engineering_profile(text,text[])',
+      'public.my_engineering_sites_v1()',
       'dao_private.initialize_registration_account(text,text,text,text)',
       'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text)',
       'public.issue_project_invitation(uuid,text,text,boolean)',
