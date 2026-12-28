@@ -44,6 +44,16 @@ test('profile initialization forwards only the public client/contractor choice t
   assert.notEqual(calls[0].user_id,'forged');
 });
 
+test('engineering registration needs one known activity and ignores anything else in the request (#1014)', async()=>{
+  const calls:any[]=[];
+  const api=createDaoApi({ projects:{}, publications:{}, bids:{}, awards:{}, documents:{}, profiles:{initializeEngineering:async(input:any)=>{calls.push(input);return input;}} } as any, async()=>({id:'server-user'}));
+  const post=(body:unknown)=>api.initializeProfile(new Request('http://localhost/api/profile',{method:'POST',body:JSON.stringify(body),headers:{authorization:'Bearer jwt','content-type':'application/json'}}));
+  for(const activities of [undefined,[],['admin'],'studies']) assert.equal((await post({account_type:'engineering',activities})).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await post({account_type:'engineering',display_name:'Archi',business_name:'  ',activities:['studies','control','studies','admin'],user_id:'forged'})).status,200);
+  assert.deepEqual(calls[0],{display_name:'Archi',phone_e164:null,practice_name:null,activities:['studies','control']});
+});
+
 test('P2.1 package/cancellation endpoints require actor identity and preserve SQL denial codes',async()=>{
   const services:any={projects:{},publications:{},bids:{configurePackage:async()=>{throw {code:'42501',message:'denied'};}},awards:{cancel:async()=>{throw {code:'22023',message:'motif obligatoire'};}},documents:{}};
   const anonymous=createDaoApi(services,async()=>null as any);

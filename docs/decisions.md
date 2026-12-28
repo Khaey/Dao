@@ -364,6 +364,15 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | --- | --- | --- |
 | **Développer les abonnements, éteints par défaut** (relance du propriétaire, 26/12/2026) : formules par profil, virement confirmé par l'Admin, tout réglable. Client sans abonnement, avec une commission réglée chantier par chantier : pourcentage de chaque paiement ou montant fixe à la signature (28/12/2026). Aucun prélèvement, aucune coupure sans décision de l'Admin, l'existant jamais bloqué. | En PR, non fusionné | #974, [subscriptions-v1.md](product/subscriptions-v1.md) |
 
+## 16. Compte Architecte / Bureau d'études (#1014)
+
+| Décision du propriétaire (28/12/2026) | État | Source |
+| --- | --- | --- |
+| **Un seul profil** « Architecte / Bureau d'études » : plans, contrôle, ou les deux. Le rôle `engineering` n'ouvre aucun chantier ; l'accès vient d'une mission acceptée. Jamais d'offres ni de prix par défaut. | En PR (1 sur 3) | #1014 |
+| **Contrôle du chantier** tenu au choix du Client : lui-même, un architecte externe, ou le bureau d'études de D.A.O. (payant, prix non fixé). S'il y a un bureau d'études, c'est lui qui contrôle ; le Client peut passer outre « À corriger » avec un avertissement. | À développer (2 sur 3) | #1014 |
+| **Même personne pour les plans et le contrôle** : permis. Reste interdit à l'Artisan du lot et au Gestionnaire affecté. | À développer (2 sur 3) | #1014 |
+| **Honoraires de l'architecte externe** : payés directement par le Client, sans commission de D.A.O. au début, notés à part du budget des lots. | À développer (3 sur 3) | #1014 |
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Prix des abonnements et commission par défaut (#974) : ceux du code sont des hypothèses, rien ne s'active avant son choix.

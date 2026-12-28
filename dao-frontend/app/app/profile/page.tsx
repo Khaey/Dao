@@ -12,9 +12,9 @@ import { effectiveProjectStatus } from '../../../lib/utils';
 import ContractorProfileSummary from '../../../components/ContractorProfileSummary';
 
 type RoleRow = { role: string }; type ProjectRow = { id: string; status: string | null };
-const roleLabels: Record<string, string> = { client: 'Espace client', contractor: 'Espace artisan', dao_reviewer: 'Revue DAO', dao_admin: 'Administration DAO' };
-const roleDescriptions: Record<string, string> = { client: 'Préparer vos projets et suivre vos lots.', contractor: 'Consulter les DAO et envoyer vos offres.', dao_reviewer: 'Contrôler les dossiers avant publication.', dao_admin: 'Administrer la plateforme D.A.O.' };
-const order = ['client', 'contractor', 'dao_reviewer', 'dao_admin'];
+const roleLabels: Record<string, string> = { client: 'Espace client', contractor: 'Espace artisan', engineering: 'Espace architecte', dao_reviewer: 'Revue DAO', dao_admin: 'Administration DAO' };
+const roleDescriptions: Record<string, string> = { client: 'Préparer vos projets et suivre vos lots.', contractor: 'Consulter les DAO et envoyer vos offres.', engineering: 'Préparer les plans et contrôler les travaux.', dao_reviewer: 'Contrôler les dossiers avant publication.', dao_admin: 'Administrer la plateforme D.A.O.' };
+const order = ['client', 'contractor', 'engineering', 'dao_reviewer', 'dao_admin'];
 
 function errorFrom(body: unknown, fallback: string) { return body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' ? body.error : fallback; }
 

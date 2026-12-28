@@ -12,6 +12,18 @@ export class ProfileService {
     return data;
   }
 
+  /** Compte, cabinet et activités dans la même transaction (#1014). */
+  async initializeEngineering(input: Record<string, unknown>) {
+    const { data, error } = await this.db.rpc('initialize_my_engineering_account', {
+      p_display_name: input.display_name ?? null,
+      p_phone_e164: input.phone_e164 ?? null,
+      p_practice_name: input.practice_name ?? null,
+      p_activities: input.activities,
+    });
+    if (error) throw error;
+    return data;
+  }
+
   async update(input: Record<string, unknown>) {
     const { data, error } = await this.db.rpc('update_my_profile', {
       p_display_name: input.display_name ?? null,

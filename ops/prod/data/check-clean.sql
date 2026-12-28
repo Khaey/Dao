@@ -12,7 +12,8 @@ with allowed(phase,name) as (
     'public.btp_sim_sources','public.btp_sim_rates','public.btp_sim_rate_revisions','public.btp_sim_rate_events',
     'public.engineering_checklist_templates','public.engineering_checklist_points',
     'dao_private.provider_manifests','dao_private.provider_legal_entities','dao_private.provider_registry_state',
-    'dao_private.setting_definitions','dao_private.settings_state']) n
+    'dao_private.setting_definitions','dao_private.settings_state','public.market_price_settings',
+    'dao_private.subscription_rules','dao_private.subscription_profiles','dao_private.subscription_plans']) n
   union all select 'launch',n from unnest(array['public.profiles','public.user_roles','dao_private.btp_catalog_events','auth.users','auth.identities']) n
 ), counts as (
   select n.nspname||'.'||c.relname as name,

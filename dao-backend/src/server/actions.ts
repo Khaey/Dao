@@ -198,8 +198,20 @@ export async function deleteProjectDocument(s: BackendServices, actor: Authentic
   return s.documents.deleteProjectDocument(documentId);
 }
 
+const isEngineeringActivity = (value: unknown): value is 'studies' | 'control' => value === 'studies' || value === 'control';
+
 export async function initializeProfile(s: BackendServices, actor: AuthenticatedActor, input: Record<string, unknown> = {}) {
   requireActor(actor);
+  if (input.account_type === 'engineering') {
+    const activities = Array.isArray(input.activities) ? [...new Set(input.activities)].filter(isEngineeringActivity) : [];
+    if (!activities.length) throw new DomainError('Cochez au moins une activité : plans et études, ou contrôle des travaux', 'BAD_REQUEST');
+    return s.profiles.initializeEngineering({
+      display_name: input.display_name,
+      phone_e164: normalizeOptionalPhone(input.phone_e164),
+      practice_name: typeof input.business_name === 'string' ? input.business_name.trim() || null : null,
+      activities,
+    });
+  }
   if (input.account_type !== 'client' && input.account_type !== 'contractor') {
     throw new DomainError('Type de compte invalide', 'BAD_REQUEST');
   }
