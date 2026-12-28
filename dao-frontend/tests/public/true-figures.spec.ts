@@ -70,3 +70,20 @@ test('argent : reste à payer et trop versé séparés, puis une panne dite avec
   state.broken = false; await failed.getByRole('button', { name: 'Réessayer' }).click();
   await expect(money).toBeVisible();
 });
+
+for (const [profile, roles, narrowed] of [['le Client', ['client'], true], ['le Gestionnaire', ['dao_reviewer'], false]] as const) {
+  test(`chantiers lus par ${profile} : ${narrowed ? 'seulement les siens' : 'tous, sans restriction'}`, async ({ page }) => {
+    await open(page, () => 0);
+    await page.route('**/rest/v1/user_roles**', route => route.fulfill({ json: roles.map(role => ({ role })) }));
+    const reads: URL[] = [];
+    await page.goto('about:blank'); // L'accueil ouvert par la connexion ne compte pas.
+    page.on('request', request => { const url = new URL(request.url()); if (/\/rest\/v1\/(projects|project_versions|project_requests)$/.test(url.pathname) && !url.searchParams.has('client_id')) reads.push(url); });
+    await page.goto('/app/projects');
+    await expect(page.getByText('Villa à Sousse').first()).toBeVisible();
+    const filters = (table: string, column: string) => reads.filter(url => url.pathname.endsWith(`/${table}`) && url.searchParams.has('order') || url.pathname.endsWith(`/${table}`) && url.searchParams.has('status')).map(url => url.searchParams.get(column));
+    for (const [table, column] of [['projects', 'id'], ['project_versions', 'project_id'], ['project_requests', 'project_id']]) {
+      expect(filters(table, column).length).toBeGreaterThan(0);
+      for (const filter of filters(table, column)) expect(filter).toBe(narrowed ? `in.(${id})` : null);
+    }
+  });
+}
