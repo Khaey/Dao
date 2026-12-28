@@ -71,6 +71,7 @@ test('a card payment covers the Artisan only: the commission stays to be transfe
   await openPayments(page, base, 'https://app.flouci.com/pay/exemple');
   const request = page.getByTestId('payment-request');
   await expect(request).toContainText('Paiement 1 : l’Artisan'); await expect(request).toContainText('Virement 2 : D.A.O., 238 TND');
+  await shot(page, '5-client-carte', 'payment-request');
 });
 
 test('Client pays what is left after a refused transfer', async ({ page }) => {
