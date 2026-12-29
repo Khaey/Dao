@@ -223,3 +223,18 @@ effet **paramétrable** et **validation humaine** avant tout changement. Migrati
   une seconde fois. « Garder » ne repropose que si les devis bougent encore. Réglages et décisions sont en historique ajout seul.
 - Région et gamme : prix séparés affichés dans la fiche avec le minimum d'Artisans ; la liste D.A.O. garde un seul prix national.
 - **À faire avec l'analyse Client** : ne pas compter un prix revu après l'analyse montrée au Client.
+
+## Réglages d'une maison dans le simulateur (29/12/2026)
+
+Le parcours ne pose aucune question de plus. Le rapport propose des tailles et des nombres, et le visiteur les change dans « Ajustez votre projet » :
+le total suit aussitôt. Règles dans `dao-backend/src/simulator/dao-estimates.ts` (`sitePlan`, `usualRooms`), à relire par un architecte.
+
+- **Tailles proposées** : garage 1 voiture par logement (2 dès 250 m² par logement, 20 m² chacune), terrasse 15 % de la surface (15 à 150 m²),
+  jardin deux tiers de la surface (50 à 600 m²), bassin de 32 m² pour toutes les maisons, une cuisine par logement (6 à 10 m de meubles).
+- **Terrain facultatif** : s'il est donné, terrasse, bassin et jardin proposés se partagent la place libre au sol. Une taille fixée par le visiteur
+  est toujours respectée ; si tout ne tient pas, le rapport le signale. Emprise de la maison : la surface de plain-pied, la moitié avec un étage.
+- **Cuisine** : environ 20 000 TND TTC pour 10 m en confort (repère du propriétaire), moitié en standard, 1,75 fois en premium (hypothèses).
+- **Pas de double comptage** : le prix au m² D.A.O. ne contient ni les options, ni les meubles de cuisine (test dédié). Les prix « clés en main » publiés
+  peuvent les contenir : avant de relever le prix au m² d'après eux, retirer la cuisine ou l'option. Les chambres et salles de bain habituelles sont
+  comprises ; seul l'écart avec elles change le prix, à surface égale.
+- Prix au m² inchangés, en attente de l'architecte.

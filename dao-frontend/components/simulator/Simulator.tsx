@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { exclusions, simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
+import { MessageCircleQuestion, Pencil } from 'lucide-react';
+import { WISH_WORKS, exclusions, simulate, siteScope, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
-import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
-import { dwellingsOf, usualRooms } from '../../../dao-backend/src/simulator/dao-estimates';
+import { OWN_GUIDE, SIZE_LIMITS, type Answers, type Report, type SimCatalog, type SizeKey, type Wish } from '../../../dao-backend/src/simulator/contract';
+import { dwellingsOf, sitePlan, usualRooms } from '../../../dao-backend/src/simulator/dao-estimates';
+import { Button } from '../ui';
 import { savePendingSimulation } from './storage';
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
@@ -82,8 +84,9 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'months_6_12', l: 'Dans 6 à 12 mois', d: 'Je prends le temps' },
     { v: 'later', l: 'Je me renseigne', d: 'Pour voir ce que cela implique' }] },
 };
-type CountKey = 'bedroomCount' | 'bathroomCount';
-type AreaKey = Exclude<SizeKey, CountKey>;
+/** Précisions réglées dans le rapport, jamais demandées pendant les questions. */
+type DetailKey = 'bedroomCount' | 'bathroomCount' | 'kitchenCount' | 'garageCars' | 'land' | 'terrace' | 'garden';
+type AreaKey = Exclude<SizeKey, DetailKey>;
 const SIZES: Record<AreaKey, { l: string; i: string; vals: number[]; unit?: string; hint?: string }> = {
   surface: { l: 'Surface habitable', i: 'plainpied', vals: [120, 160, 200, 280] },
   pool: { l: 'Bassin de la piscine', i: 'piscine', vals: [24, 32, 50] },
@@ -110,6 +113,7 @@ const flow = (a: Partial<Answers>): StepId[] => !a.kind ? ['kind']
   : a.kind === 'building' ? ['kind', 'use', 'levels', 'sizes', 'base', 'place']
   : a.kind === 'other' ? ['kind', 'other', ...(a.other ? OTHER_FLOWS[a.other] : []), ...(a.other ? ['place' as StepId] : [])]
   : a.kind === 'construction' ? ['kind', 'model', 'stage', 'sizes', 'wishes', 'place', 'timing'] : ['kind', 'dwelling', 'rooms', 'condition', 'sizes', 'place', 'timing'];
+const DETAILS: DetailKey[] = ['bedroomCount', 'bathroomCount', 'kitchenCount', 'garageCars', 'land', 'terrace', 'garden'];
 const sizeKeys = (a: Partial<Answers>): AreaKey[] => a.kind === 'building' ? ['total']
   : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as AreaKey] : [])
   : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as AreaKey] : [])]
@@ -224,6 +228,11 @@ export default function Simulator() {
     if (selected) { removed.delete(code); added.add(code); } else { added.delete(code); removed.add(code); }
     return { ...a, removed: [...removed], added: [...added] };
   });
+  const toggleWish = (wish: Wish) => setAnswers(a => {
+    const work = WISH_WORKS[wish], drop = (list?: string[]) => (list ?? []).filter(v => v !== work), on = siteScope(a).wishes.includes(wish);
+    return { ...a, removed: drop(a.removed), added: drop(a.added), wishes: on ? (a.wishes ?? []).filter(w => w !== wish) : [...new Set([...(a.wishes ?? []), wish])] };
+  });
+  const resetSizes = () => setAnswers(a => ({ ...a, sizes: { surface: a.sizes?.surface, land: a.sizes?.land } }));
   const setSize = (key: SizeKey, value: number | null) => setAnswers(a => ({ ...a, sizes: { ...(a.sizes ?? {}), [key]: value ?? undefined } }));
 
   async function submitContact(event: React.FormEvent) {
@@ -250,10 +259,12 @@ export default function Simulator() {
   }
 
   const header = (label: string, step = 0, total = 0) => <header className="sticky top-0 z-30 border-b border-ink/10 bg-sand/95 backdrop-blur">
-    <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:px-6">
+    <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-5 py-3 sm:gap-4 md:px-6">
       <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
       <span className="text-sm font-semibold text-ink/70">{label}</span>
-      {history.length ? <button onClick={back} className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>← Retour</button> : <Link href="/" className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>Quitter</Link>}
+      <div className="flex items-center gap-1">{history.length ? <button onClick={back} className={`whitespace-nowrap rounded-control px-2 py-2 text-sm font-semibold text-ink hover:bg-ink/5 sm:px-3 ${focus}`}>← Retour</button> : <Link href="/" className={`whitespace-nowrap rounded-control px-2 py-2 text-sm font-semibold text-ink hover:bg-ink/5 sm:px-3 ${focus}`}>Quitter</Link>}
+        {/* Sous 1280 px, l’aide s’ouvre d’ici : aucune bulle ne flotte au-dessus des boutons (même règle que la barre de l’espace connecté). */}
+        <button type="button" onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))} aria-label="Aide D.A.O." aria-haspopup="dialog" className={`grid h-11 w-11 shrink-0 place-items-center rounded-control text-teal hover:bg-ink/5 xl:hidden ${focus}`}><MessageCircleQuestion aria-hidden="true" size={22} /></button></div>
     </div>
     {total ? <div className="h-1 bg-ink/10" aria-hidden="true"><div className="h-1 bg-teal transition-all" style={{ width: `${Math.round(step / total * 100)}%` }} /></div> : null}
   </header>;
@@ -270,8 +281,7 @@ export default function Simulator() {
     const sub = id === 'sizes' ? 'Un ordre de grandeur suffit. Vous pourrez le modifier dans le rapport.' : id === 'place' ? 'Pour vous mettre en relation avec des professionnels de votre région.' : OPTIONS[id].s;
     if (id === 'sizes') {
       showNext = true; hint = 'Modifiable dans le rapport';
-      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}
-        {answers.kind === 'construction' && answers.sizes?.surface ? <RoomCounts answers={answers} onChange={setSize} /> : null}</div>;
+      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}</div>;
     } else if (id === 'place') {
       showNext = true; canContinue = !!answers.governorate; hint = answers.governorate ? `Chantier à ${answers.governorate}` : 'Choisissez un gouvernorat';
       body = <div>
@@ -339,7 +349,8 @@ export default function Simulator() {
   const isExtra = (code: string) => /^estimate\.(construction|renovation\.added)\./.test(code);
   const extrasPriced = report.cost.lines.some(l => isExtra(l.code));
   const houseCost = (bound: 'min' | 'max') => report.cost.lines.filter(l => !isExtra(l.code)).reduce((sum, l) => sum + l[bound], 0);
-  const missingSizes = sizeKeys(answers).filter(k => !answers.sizes?.[k]);
+  const configurable = answers.kind === 'construction' && !!report.cost.guide && !report.cost.perUnit && !!answers.sizes?.surface && report.sources.some(s => s.code === OWN_GUIDE);
+  const missingSizes = configurable ? [] : sizeKeys(answers).filter(k => !answers.sizes?.[k]);
   const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
     className={`rounded-panel border-2 bg-white p-4 text-left ${tab === id ? 'border-teal' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
     <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold [overflow-wrap:anywhere]">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
@@ -391,7 +402,7 @@ export default function Simulator() {
   }
 
   return <div className="min-h-screen bg-sand pb-24 text-ink">
-    {header('Rapport de simulation')}
+    {header('Votre rapport')}
     <section className="border-b border-ink/10 bg-white">
       <div className="mx-auto max-w-6xl px-5 py-8 md:px-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -399,7 +410,7 @@ export default function Simulator() {
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
             {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
-          {limited ? <p className="shrink-0 rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
+          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`hidden shrink-0 rounded-xl bg-teal px-6 py-3.5 lg:block font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
@@ -427,6 +438,7 @@ export default function Simulator() {
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
             </div>
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
+            {configurable ? <ProjectSettings answers={answers} total={costValue} onSize={setSize} onWish={toggleWish} onReset={resetSizes} /> : null}
             {report.cost.guide && <p role="note" className="mt-4 rounded-card bg-sand p-3 text-sm text-ink/85">{report.cost.notes[0]} {report.cost.perUnit && report.cost.notes[1]}</p>}
             {fenceScenario && <p className="mt-4 text-sm text-ink/80">{report.cost.notes[0]}</p>}
             {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Montants calculés par D.A.O.</b> Toutes taxes comprises, pas encore relus par un professionnel.</p> : null}
@@ -458,12 +470,12 @@ export default function Simulator() {
         <h2 className="text-xl font-bold">Votre rapport complet</h2>
         <p className="mt-1 text-sm text-ink/65">Un PDF à garder et à montrer aux professionnels.</p>
         <ul className="mt-4 space-y-2 text-sm">{['Coût par poste et ses sources', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
-        {limited ? <p className="mt-5 w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`mt-5 w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir mon rapport PDF</button>}
-        {limited ? null : <p className="mt-2 text-center text-xs text-ink/60">Gratuit, par e-mail</p>}
+        {limited ? <p className="mt-5 hidden w-full rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`mt-5 hidden w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark lg:block ${focus}`}>Recevoir mon rapport PDF</button>}
+        {limited ? null : <p className="mt-2 hidden text-center text-xs text-ink/60 lg:block">Gratuit, par e-mail</p>}
         <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
       </aside>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 pr-20 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button>}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="min-h-12 w-full text-base">Recevoir le rapport complet (PDF)</Button>}</div>
   </div>;
 }
 
@@ -485,19 +497,44 @@ function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: AreaK
     </div></div>;
 }
 
-/** Nombres proposés d'office selon la surface : rien à remplir, le visiteur les change seulement s'il le souhaite. */
-function RoomCounts({ answers, onChange }: { answers: Partial<Answers>; onChange: (key: CountKey, value: number) => void }) {
-  const usual = usualRooms(answers.sizes!.surface!, dwellingsOf(answers.model));
-  const rows: Array<[CountKey, string, number]> = [['bedroomCount', 'Chambres', 40], ['bathroomCount', 'Salles de bain', 30]];
-  const button = `grid h-11 w-11 place-items-center rounded-full border-2 border-ink/15 bg-white text-xl font-semibold hover:border-ink/40 disabled:opacity-40 ${focus}`;
-  return <div className="rounded-panel border border-ink/10 bg-white p-4">
-    <b>Chambres et salles de bain</b><small className="block text-sm text-ink/60">Proposées selon la surface. Changez-les si besoin.</small>
-    <div className="mt-3 grid gap-3 sm:grid-cols-2">{rows.map(([key, label, max]) => { const value = answers.sizes?.[key] ?? usual[key];
-      return <div key={key} role="group" aria-label={label} className="flex items-center justify-between gap-3 rounded-card bg-sand px-4 py-2"><span className="font-semibold">{label}</span>
-        <span className="flex items-center gap-2"><button type="button" aria-label="Moins" disabled={value <= 1} onClick={() => onChange(key, value - 1)} className={button}>−</button>
-          <output className="w-8 text-center text-lg font-bold tabular-nums">{value}</output>
-          <button type="button" aria-label="Plus" disabled={value >= max} onClick={() => onChange(key, value + 1)} className={button}>+</button></span></div>; })}</div>
-  </div>;
+const round = `grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/20 bg-white text-xl font-semibold hover:border-ink/40 disabled:opacity-40 ${focus}`;
+function Stepper({ label, value, limits: [min, max], onChange }: { label: string; value: number; limits: [number, number]; onChange: (value: number) => void }) {
+  return <div role="group" aria-label={label} className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}</span>
+    <span className="flex items-center gap-1"><button type="button" aria-label="Moins" disabled={value <= min} onClick={() => onChange(value - 1)} className={round}>−</button>
+      <output className="w-9 text-center text-lg font-bold tabular-nums">{value}</output>
+      <button type="button" aria-label="Plus" disabled={value >= max} onClick={() => onChange(value + 1)} className={round}>+</button></span></div>;
+}
+function AreaField({ label, value, limits: [min, max], onChange }: { label: string; value: number | undefined; limits: [number, number]; onChange: (value: number | null) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const bad = !!draft && (Number(draft) < min || Number(draft) > max);
+  return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m²`}</small> : null}</span>
+    <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="numeric" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
+      onChange={e => { const text = e.target.value.replace(/\D/g, '').slice(0, 5), n = Number(text); setDraft(text); if (!text) onChange(null); else if (n >= min && n <= max) onChange(n); }}
+      onBlur={() => setDraft(null)} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
+}
+
+/** Réglages du projet dans le rapport : tout est déjà proposé, chaque changement recalcule le budget aussitôt. */
+function ProjectSettings({ answers, total, onSize, onWish, onReset }: { answers: Partial<Answers>; total: string; onSize: (key: SizeKey, value: number | null) => void; onWish: (wish: Wish) => void; onReset: () => void }) {
+  const scope = siteScope(answers), plan = sitePlan(scope), usual = usualRooms(scope.surface!, dwellingsOf(answers.model)), sizes = answers.sizes ?? {};
+  const has = (wish: Wish) => scope.wishes.includes(wish);
+  const stepper = (key: DetailKey, label: string, proposed: number) => <Stepper label={label} value={sizes[key] ?? proposed} limits={SIZE_LIMITS[key]} onChange={v => onSize(key, v)} />;
+  const area = (key: SizeKey, label: string, value: number | undefined) => <AreaField label={label} value={value} limits={SIZE_LIMITS[key]} onChange={v => { if (key !== 'surface' || v) onSize(key, v); }} />;
+  const changed = [...DETAILS, 'pool' as const].some(key => key !== 'land' && sizes[key]);
+  return <section aria-labelledby="sim-reglages" className="mt-6 rounded-panel border border-ink/10 bg-white p-4 md:p-5">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2 id="sim-reglages" className="text-lg font-bold">Ajustez votre projet</h2>
+      {changed ? <button type="button" onClick={onReset} className={`min-h-11 text-sm font-semibold text-teal underline ${focus}`}>Revenir aux valeurs proposées</button> : null}</div>
+    <p className="text-sm text-ink/65">Tout est déjà proposé. Le prix suit chaque changement.</p>
+    <div role="group" aria-label="Options" className="mt-3 flex flex-wrap gap-2">{OPTIONS.wishes.opts.map(o => { const on = has(o.v as Wish);
+      return <button key={o.v} type="button" aria-pressed={on} onClick={() => onWish(o.v as Wish)} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${on ? 'border-teal bg-teal/5 text-tealdark' : 'border-ink/20 bg-white text-ink/70 hover:border-ink/40'} ${focus}`}><span aria-hidden="true">{on ? '✓ ' : '+ '}</span><span>{o.l}</span></button>; })}</div>
+    <div className="mt-3 grid gap-x-10 sm:grid-cols-2 [&>*]:border-t [&>*]:border-ink/10">
+      {area('surface', 'Surface habitable', sizes.surface)}{area('land', 'Terrain', sizes.land)}
+      {stepper('bedroomCount', 'Chambres', usual.bedroomCount)}{stepper('bathroomCount', 'Salles de bain', usual.bathroomCount)}
+      {has('kitchen') ? stepper('kitchenCount', 'Cuisines équipées', plan.kitchens) : null}{has('garage') ? stepper('garageCars', 'Voitures au garage', plan.cars) : null}
+      {has('terrace') ? area('terrace', 'Terrasse', plan.terrace) : null}{has('garden') ? area('garden', 'Jardin', plan.garden) : null}{has('pool') ? area('pool', 'Bassin de la piscine', plan.pool) : null}
+    </div>
+    {plan.over ? <p role="status" className="mt-3 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85">{`La maison et ses options occupent environ ${plan.used} m² au sol, pour un terrain de ${sizes.land} m².`}</p> : null}
+    <p aria-live="polite" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-ink/10 pt-3 text-lg font-bold"><span>Total indicatif</span><span className="whitespace-nowrap">{total}</span></p>
+  </section>;
 }
 
 function CostBars({ report }: { report: Report }) {
@@ -544,5 +581,5 @@ function Trail({ answers, steps, current, onEdit }: { answers: Partial<Answers>;
   const end = current ? steps.indexOf(current) : steps.length;
   const chips = steps.slice(0, end).map(s => [s, TRAIL_LABELS[s]?.(answers)] as const).filter(([, l]) => l);
   if (!chips.length) return null;
-  return <div className="mb-6 mt-4 flex flex-wrap gap-2">{chips.map(([s, l]) => <button key={s} onClick={() => onEdit(s)} className={`rounded-full border border-ink/15 bg-white px-3 py-1.5 text-sm hover:border-ink/40 ${focus}`}>{l} <span aria-hidden="true" className="text-ink/40">✎</span><span className="sr-only"> (modifier)</span></button>)}</div>;
+  return <div className={`mt-4 flex flex-wrap gap-2 ${current ? 'mb-6' : 'lg:mb-6'}`}>{chips.map(([s, l]) => <button key={s} onClick={() => onEdit(s)} className={`inline-flex max-w-full items-center gap-2 rounded-[1.25rem] border border-ink/15 bg-white px-3 py-1.5 text-left text-sm hover:border-ink/40 ${focus}`}><span className="min-w-0">{l}</span><Pencil aria-hidden="true" size={14} className="shrink-0 text-ink/50" /><span className="sr-only"> (modifier)</span></button>)}</div>;
 }

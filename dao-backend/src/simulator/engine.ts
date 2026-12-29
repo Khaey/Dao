@@ -3,7 +3,7 @@ import {
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SimSource, type SizeKey, type Tier, type Wish,
 } from './contract.js';
-import { HOUSE_MODEL_FACTOR, addedEstimates, applyPrices, buildingFactor, dwellingsOf, houseShare, includesWork, optionSizes, paced, pricesOf, renovationDays, replacesPool, roomCountLines, roomEstimate, roomKept, unitPrice, usualRooms, wholeShare, wishEstimate } from './dao-estimates.js';
+import { HOUSE_MODEL_FACTOR, addedEstimates, applyPrices, buildingFactor, dwellingsOf, houseShare, includesWork, paced, pricesOf, renovationDays, replacesPool, roomCountLines, roomEstimate, roomKept, sitePlan, unitPrice, usualRooms, wholeShare, wishEstimate, type SiteScope } from './dao-estimates.js';
 import { publishedNatureCovered } from '../btp-reference/nature-evidence.js';
 
 export class SimulatorInputError extends Error {}
@@ -103,7 +103,7 @@ export function validateAnswers(raw: unknown): Answers {
 
 // Règles du simulateur : réponses → ouvrages du référentiel publié (par code stable).
 // Un code absent du référentiel publié est ignoré : rien n'est inventé.
-const WISH_WORKS: Record<string, string> = {
+export const WISH_WORKS: Record<string, string> = {
   pool: 'btp_work_pool', garage: 'btp_work_garage', terrace: 'btp_work_terrace', garden: 'btp_work_garden', kitchen: 'btp_work_kitchen',
 };
 const CONSTRUCTION_ALWAYS = ['btp_work_tiling', 'btp_work_external_joinery', 'btp_work_bathroom_equipment'];
@@ -330,6 +330,10 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
 // Guides are published references or D.A.O. estimates (kind dao_rule, #836).
 // Keep published guides distinct from approved benchmarks. Use the same
 // calculation rules, but never mix their totals or claim work-level coverage.
+export function siteScope(a: Partial<Answers>): SiteScope {
+  const wishes = (Object.keys(WISH_WORKS) as Wish[]).filter(w => !a.removed?.includes(WISH_WORKS[w]) && (a.wishes?.includes(w) || a.added?.includes(WISH_WORKS[w])));
+  return { surface: a.sizes?.surface, model: a.model, wishes, sizes: a.sizes ?? {} };
+}
 function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], original: Report['cost']): Report['cost'] {
   if (original.status !== 'unavailable' || (a.kind !== 'construction' && a.kind !== 'renovation')) return original;
   const rates: SimRate[] = (catalog.guides ?? [])
@@ -377,17 +381,18 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
   if (own && house && !cost.perUnit) {
     for (const l of roomCountLines(prices, a.tier ?? 'confort', a.sizes ?? {}, dwellingsOf(a.model)))
       cost.lines.push({ ...l, code: `estimate.construction.${l.code}`, lotCodes: [], sources: [OWN_GUIDE], tierDependent: true });
+    const site = siteScope(a), plan = sitePlan(site);
     for (const wish of Object.keys(WISH_WORKS) as Wish[]) {
       const work = WISH_WORKS[wish];
-      if (a.removed?.includes(work) || !(a.wishes?.includes(wish) || a.added?.includes(work))) continue;
+      if (!site.wishes.includes(wish)) continue;
       if (wish === 'pool' && replacesPool(prices, a.added)) continue;
-      const extra = (code: string, label: string, basis: string, min: number, max: number, source: string) =>
-        cost.lines.push({ code, label, lotCodes: [], min, max, basis, sources: [source], tierDependent: false });
-      if (wish !== 'pool') { const e = wishEstimate(prices, wish, a.sizes?.surface, dwellingsOf(a.model)); extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE); continue; }
+      const extra = (code: string, label: string, basis: string, min: number, max: number, source: string, tierDependent = false) =>
+        cost.lines.push({ code, label, lotCodes: [], min, max, basis, sources: [source], tierDependent });
+      if (wish !== 'pool') { const e = wishEstimate(prices, wish, plan, a.tier ?? 'confort'); extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE, wish === 'kitchen'); continue; }
       const rate = catalog.rates.find(r => r.measure === 'cost' && r.projectKind === 'other' && r.scope === 'pool' && r.variant === 'concrete');
-      // Surface non précisée : bassin courant, pour que la demande ait toujours un prix.
-      const area = a.sizes?.pool || optionSizes(a.sizes?.surface).pool;
-      if (rate) extra('estimate.construction.pool', 'Piscine en béton', a.sizes?.pool ? `bassin de ${area} m²` : `bassin courant de ${area} m², surface à préciser`, rate.min * area, rate.max * area, rate.sourceCode);
+      // Surface non précisée : bassin proposé, pour que la demande ait toujours un prix.
+      const area = plan.pool;
+      if (rate) extra('estimate.construction.pool', 'Piscine en béton', a.sizes?.pool ? `bassin de ${area} m²` : `bassin de ${area} m² proposé`, rate.min * area, rate.max * area, rate.sourceCode);
       else cost.unpriced.push({ code: 'pool', label: 'Piscine' });
     }
   }
@@ -415,7 +420,7 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
       + (rate.min / 1000).toLocaleString('fr-FR') + ' à ' + (rate.max / 1000).toLocaleString('fr-FR') + ' TND/m²';
   }
   cost.notes = [house
-    ? own ? 'Repère national sur la surface habitable totale, tous niveaux confondus. Terrain et études à prévoir séparément.'
+    ? own ? 'Repère national sur la surface habitable totale, tous niveaux confondus. À prévoir en plus : terrain, études, permis, raccordements, clôture, climatisation et électroménager.'
       : 'Repère national sur la surface habitable totale, tous niveaux confondus. Terrain, études et options comme le jardin à prévoir séparément.'
     : 'Repère national de rénovation. Les pièces comprises dans le logement entier ne sont pas ajoutées une seconde fois.'];
   if (cost.lines.some(l => (catalog.guides ?? []).some(g => g.source.kind === 'dao_rule' && l.sources.includes(g.source.code)))) cost.notes[0] += ' Montants calculés par D.A.O., toutes taxes comprises, pas encore relus par un professionnel.';
@@ -525,7 +530,10 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
   if (a.kind === 'construction') {
     if (a.stage === 'idea' || a.stage === 'land') out.push({ title: 'Autorisation de bâtir', detail: 'À obtenir avant le démarrage du gros œuvre.', who: 'Architecte et commune' });
     if (!a.sizes?.surface) out.push({ title: 'Surface habitable', detail: 'Non précisée : le coût ne peut pas être calculé.', who: 'Vous' });
-    if (a.wishes?.includes('pool') && !a.sizes?.pool) out.push({ title: 'Surface du bassin', detail: 'Non précisée : à donner pour affiner le prix de la piscine.', who: 'Vous' });
+    if (cost.unpriced.some(u => u.code === WISH_WORKS.pool || u.code === 'pool') && a.wishes?.includes('pool') && !a.sizes?.pool) out.push({ title: 'Surface du bassin', detail: 'Non précisée : la piscine n’est pas chiffrée.', who: 'Vous' });
+    const site = siteScope(a), plan = sitePlan(site), outdoor = site.wishes.some(w => w !== 'kitchen');
+    if (a.sizes?.surface && outdoor && plan.over) out.push({ title: 'Place sur le terrain', detail: `La maison et ses options occupent environ ${plan.used} m² au sol, pour un terrain de ${a.sizes.land} m².`, who: 'Vous' });
+    else if (outdoor && !a.sizes?.land) out.push({ title: 'Surface du terrain', detail: 'Non précisée : vérifiez que les options tiennent sur votre terrain.', who: 'Vous' });
   } else {
     if (a.condition === 'full') out.push({ title: 'Diagnostic de l’existant', detail: 'Réseaux, humidité et structure à contrôler avant de chiffrer.', who: 'Professionnel ou bureau d’études' });
     for (const room of a.rooms ?? []) if (!a.sizes?.[room] && (room === 'whole' || room === 'living' || room === 'bedrooms' || room === 'facade')) {
@@ -569,6 +577,7 @@ function summary(a: Answers): string[] {
   if (a.kind === 'construction') {
     if (a.sizes?.surface) {
       out.push(`Surface habitable déclarée : ${a.sizes.surface} m².`);
+      if (a.sizes.land) out.push(`Terrain déclaré : ${a.sizes.land} m².`);
       const usual = usualRooms(a.sizes.surface, dwellingsOf(a.model)), beds = a.sizes.bedroomCount ?? usual.bedroomCount, baths = a.sizes.bathroomCount ?? usual.bathroomCount;
       out.push(`${beds} chambre${beds > 1 ? 's' : ''} et ${baths} salle${baths > 1 ? 's' : ''} de bain${a.sizes.bedroomCount || a.sizes.bathroomCount ? '' : ', nombres habituels pour cette surface'}.`);
     }

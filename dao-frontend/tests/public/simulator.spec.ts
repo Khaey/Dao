@@ -70,7 +70,7 @@ test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail
   await page.getByRole('tab', { name: 'Coût' }).click();
   await expect(panel.getByText('Architecte et ingénieur')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Recevoir mon rapport PDF' }).click();
+  await page.getByRole('button', { name: /^Recevoir .*rapport.*PDF/ }).first().click();
   await page.getByLabel('Prénom').fill('Sami');
   await page.getByLabel('Nom', { exact: true }).fill('Ben Ali');
   await page.getByLabel('Téléphone mobile').fill('+216 98 123 456');
@@ -122,7 +122,7 @@ test('simulateur : ouverture limitée, le prix s’affiche sans demander de coor
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
   await expect(page.getByRole('tabpanel').getByText('108 000 – 135 000')).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText('Rapport PDF : bientôt disponible').first()).toBeVisible();
+  await expect(page.getByText('Rapport PDF : bientôt disponible').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /PDF/ })).toHaveCount(0);
   expect(posts).toHaveLength(0);
 });
@@ -249,4 +249,63 @@ test('simulateur : piscine sans prix vérifié : estimation indisponible, jamais
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByRole('tabpanel').getByText('Estimation indisponible pour l’instant')).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('body')).not.toContainText(/\d TND/);
+});
+
+test('simulateur : sur téléphone, un seul bouton PDF en pleine largeur et aucune bulle par-dessus', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'mise en page du téléphone');
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: catalog } }));
+  await page.goto('/simulateur?projet=construction');
+  await page.getByRole('button', { name: /Villa avec étage/ }).click();
+  await page.getByRole('button', { name: /J’ai le terrain/ }).click();
+  await page.getByRole('button', { name: '200 m²' }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  for (const wish of [/^Piscine/, /^Garage/, /^Terrasse/, /^Jardin/, /^Cuisine équipée/]) await page.getByRole('button', { name: wish }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Sfax/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
+  await expect(page.getByRole('tabpanel')).toBeVisible({ timeout: 10_000 });
+
+  const pdf = page.getByRole('button', { name: /rapport.*PDF/ });
+  await expect(pdf).toHaveCount(1);
+  const box = (await pdf.boundingBox())!;
+  expect(box.x).toBeCloseTo(390 - box.x - box.width, 0);
+  expect(box.width).toBeGreaterThan(340);
+  // le crayon reste sur la ligne du libellé, à sa droite
+  const chip = page.getByRole('button', { name: /Piscine, .*\(modifier\)/ });
+  const [text, pencil] = [(await chip.locator('span').first().boundingBox())!, (await chip.locator('svg').boundingBox())!];
+  expect(pencil.x).toBeGreaterThanOrEqual(text.x + text.width);
+  // l’aide reste accessible, dans l’en-tête
+  await page.getByRole('button', { name: 'Aide D.A.O.' }).click();
+  await expect(page.getByRole('dialog', { name: 'Aide D.A.O.' })).toBeVisible();
+});
+
+test('simulateur : le projet se règle dans le rapport et le total suit', async ({ page }) => {
+  const source = { code: 'estimation-dao', title: 'Test', publisher: 'D.A.O.', kind: 'dao_rule', uri: null, publishedOn: null, accessedOn: '2026-12-29' };
+  const codes = ['earthworks', 'foundations', 'structure', 'masonry', 'waterproofing', 'roof_waterproofing_surface', 'facade_render', 'floor_screed_surface', 'tiling', 'painting', 'water_network',
+    'electrical_point_count', 'sanitary_fixture_count', 'demolition_surface', 'kitchen', 'pool', 'garage', 'terrace', 'garden'].map(c => `btp_work_${c}`).concat(['inner_plaster', 'aluminium_window', 'inner_door', 'misc'].map(c => `dao_price_${c}`));
+  const own = { ...catalog, rates: [], sources: [], workPrices: codes.map(code => ({ code, unitCode: 'm2', amount: 100000 })),
+    guides: [{ code: 'g', projectKind: 'construction', scope: 'house', variant: 'confort', basis: 'm2', label: 'Maison', min: 1000000, max: 1200000, source }] };
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: own } }));
+  await page.addInitScript(() => { if (!sessionStorage.getItem('dao-simulateur-session')) sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ screen: 'report',
+    answers: { kind: 'construction', model: 'single_storey', tier: 'confort', sizes: { surface: 150 }, rooms: [], wishes: ['garden'], governorate: 'Sousse' } })); });
+  await page.goto('/simulateur');
+  const settings = page.getByRole('region', { name: 'Ajustez votre projet' });
+  const total = settings.locator('p', { hasText: 'Total indicatif' });
+  await expect(settings.getByLabel('Jardin')).toHaveValue('100');
+  await expect(settings.getByRole('group', { name: 'Chambres' })).toContainText('3');
+  const proposed = await total.innerText();
+  await settings.getByRole('group', { name: 'Salles de bain' }).getByRole('button', { name: 'Plus' }).click();
+  await expect(total).not.toHaveText(proposed);
+  // le jardin proposé prend la place qui reste ; un jardin trop grand est signalé
+  await settings.getByLabel('Terrain').fill('200');
+  await expect(settings.getByLabel('Jardin')).toHaveValue('50');
+  await settings.getByLabel('Jardin').fill('90');
+  await expect(settings.getByText(/240 m² au sol, pour un terrain de 200 m²/)).toBeVisible();
+  await settings.getByLabel('Terrain').fill('');
+  await settings.getByRole('button', { name: 'Revenir aux valeurs proposées' }).click();
+  await expect(total).toHaveText(proposed, { useInnerText: true });
+  await settings.getByRole('group', { name: 'Options' }).getByRole('button', { name: /Jardin/ }).click();
+  await expect(settings.getByLabel('Jardin')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
