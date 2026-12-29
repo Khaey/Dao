@@ -430,12 +430,19 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   for (const [room, [small, large]] of Object.entries(sizes)) {
     const at = (condition: string, size?: number) => cost({ kind: 'renovation', dwelling: 'apartment', rooms: [room], condition, sizes: size ? { [room]: size } : {} });
     assert.ok(at('refresh', large).totalMax < at('full', large).totalMin, `${room} : rafraîchir coûte nettement moins que tout refaire`);
+    // Rénovation moyenne (29/12/2026) : toujours entre les deux autres niveaux, sans repère publié.
+    for (const size of [small, large, undefined]) for (const end of ['totalMin', 'totalMax'] as const)
+      assert.ok(at('refresh', size)[end] < at('medium', size)[end] && at('medium', size)[end] < at('full', size)[end], `${room} moyenne`);
     assert.ok(at('full', small).totalMax < at('full', large).totalMax, `${room} : la surface compte`);
     assert.ok(at('refresh', small).totalMax < at('refresh', large).totalMax);
     assert.notEqual(at('refresh').totalMin, at('full').totalMin, `${room} : même sans surface`);
     assert.equal(at('full', small).status, 'complete');
   }
-  assert.equal(cost({ kind: 'renovation', dwelling: 'apartment', rooms: ['kitchen'], condition: 'full', sizes: { kitchen: 10 } }).totalMin, 8000000);
+  assert.equal(cost({ kind: 'renovation', dwelling: 'apartment', rooms: ['kitchen'], condition: 'full', sizes: { kitchen: 10 } }).totalMin, 26500000);
+  const whole = (condition: string, extra = {}) => cost({ kind: 'renovation', dwelling: 'apartment', rooms: ['whole'], condition, sizes: { whole: 100 }, ...extra });
+  assert.ok(whole('refresh').totalMax < whole('medium').totalMin && whole('medium').totalMax < whole('full').totalMin);
+  assert.ok(whole('medium', { removed: ['btp_work_painting'] }).totalMin < whole('medium').totalMin);
+  assert.equal(whole('medium').status, 'complete');
   assert.equal(cost({ kind: 'renovation', dwelling: 'apartment', rooms: ['whole', 'kitchen'], condition: 'full', sizes: { whole: 100 } }).lines.length, 1);
 
   const house = { kind: 'construction', model: 'r1', stage: 'land', sizes: { surface: 200, pool: 32 } };
@@ -455,8 +462,8 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   // Bassin non précisé : 8 x 4 m proposé, quelle que soit la maison ; la demande a toujours un prix.
   const wish = (name: string, sizes: object, model = 'r1') => cost({ ...house, model, wishes: [name], sizes }).lines.find((l: { code: string }) => l.code === `estimate.construction.${name}`)!;
   for (const surface of [100, 301, 1000]) assert.equal(wish('pool', { surface }).min, 32 * 1525000);
-  // Terrasse, jardin et cuisine grandissent avec la maison, et sans saut : 1 m² de plus ne change presque rien.
-  for (const name of ['terrace', 'garden', 'kitchen']) {
+  // Terrasse et jardin grandissent avec la maison, et sans saut : 1 m² de plus ne change presque rien.
+  for (const name of ['terrace', 'garden']) {
     assert.ok(wish(name, { surface: 300 }).min > wish(name, { surface: 90 }).min, name);
     for (let s = 60; s < 700; s++) { const step = wish(name, { surface: s + 1 }).min - wish(name, { surface: s }).min; assert.ok(step >= 0 && step < 2500000, `${name} ${s}`); }
   }
@@ -468,8 +475,9 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   assert.equal(plan({ land: 206, pool: 50 }).pool, 50); assert.equal(plan({ land: 206, pool: 50 }).over, true);
   const crowded = simulate(own, validateAnswers({ ...house, model: 'single_storey', wishes: ['pool'], sizes: { surface: 200, land: 206, pool: 50 } }));
   assert.ok(crowded.checks.some(c => c.title === 'Place sur le terrain'));
-  // Cuisine : une par logement, modifiable, et selon la gamme ; environ 20 000 TND TTC en confort pour 10 m de meubles.
+  // Cuisine : 10 m de meubles pour toutes les maisons, une par logement, modifiable, et selon la gamme ; environ 20 000 TND TTC en confort pour 10 m de meubles.
   const kitchen = wish('kitchen', { surface: 150 });
+  for (const surface of [70, 100, 400]) assert.equal(wish('kitchen', { surface }).min, kitchen.min);
   assert.ok(Math.abs(wish('kitchen', { surface: 300 }, 'r1_flat').min - 2 * kitchen.min) <= 500000); // arrondi
   assert.equal(wish('kitchen', { surface: 300, kitchenCount: 1 }, 'r1_flat').min, kitchen.min);
   const byTier = (tier: 'standard' | 'premium') => wishEstimate(pricesOf(own)!, 'kitchen', sitePlan({ wishes: ['kitchen'] }), tier);
@@ -508,6 +516,7 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
 });
 
 // Repères en ligne avant la liste de prix unique (26/12/2026), en dinars : prix de départ inchangés, montants inchangés.
+// Cuisine : 10 m de meubles depuis le 29/12/2026 (accord du propriétaire).
 // Clôtures : quantités revues le 28/12/2026 d'après des devis, voir le test suivant pour les montants en ligne.
 const BEFORE: Record<string, [number, number]> = {
   'building.basement.full': [1100, 1475], 'building.basement.park': [875, 1200], 'building.commercial.confort': [1000, 1350], 'building.commercial.premium': [1325, 1775], 'building.commercial.standard':
@@ -518,7 +527,7 @@ const BEFORE: Record<string, [number, number]> = {
   'other.fence_stone.low': [250, 335], 'other.fence_stone.medium': [405, 545], 'other.fence_stone.tall': [500, 680], 'other.fence_wall.low': [170, 230], 'other.fence_wall.medium': [275, 370],
   'other.fence_wall.tall': [340, 455], 'other.hangar.metal': [375, 525], 'other.hangar.precast': [700, 925], 'other.pool.concrete': [1525, 2050], 'other.pool.shell': [1575, 2125],
   'renovation.apartment.full': [975, 1300], 'renovation.apartment.refresh': [340, 460], 'renovation.bathroom.all': [7250, 12000], 'renovation.facade.all': [45, 65], 'renovation.house.full': [1175,
-  1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [8000, 13250],
+  1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [26500, 44000],
 };
 test('price list: starting prices give exactly the amounts already online; one change moves only what uses it', () => {
   const prices = Object.fromEntries(workPrices.map(p => [p.code, p.amount]));
@@ -564,7 +573,7 @@ test('price list: 30 % off, then seven prices and walls raised from field quotes
   assert.deepEqual(referenceRanges(split), referenceRanges(lowered));
   const moved = (code: string) => { const next = referenceRanges({ ...split, [code]: split[code] * 2 }); return Object.keys(next).filter(key => next[key][0] !== online[key][0] * 1000).map(key => key.replace(/\.[a-z]+$/, '')).filter((key, i, all) => all.indexOf(key) === i).sort().join(); };
   assert.deepEqual(Object.keys(named).map(moved), ['other.hangar', 'other.hangar', 'other.fence_mesh', 'other.fence_stone', 'building.housing,building.mixed', 'building.mixed,building.office', 'building.basement', 'building.basement']);
-  const expected = { 'construction.house.confort': [950, 1300], 'renovation.apartment.full': [750, 1000], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [5750, 9750],
+  const expected = { 'construction.house.confort': [950, 1300], 'renovation.apartment.full': [750, 1000], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [18750, 31250],
     'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [145, 195], 'other.fence_wall.medium': [235, 320],
     'other.fence_wall.tall': [295, 400], 'other.fence_stone.low': [200, 270], 'other.fence_stone.medium': [330, 445], 'other.fence_stone.tall': [410, 555] };
   for (const [key, value] of Object.entries(expected)) assert.deepEqual(online[key], value, key);
@@ -630,7 +639,7 @@ test('audit #03: two simulations with different prices never give the assistant 
     ...cross({ kind: ['other'], other: ['pool'], poolType: ['concrete', 'shell'], sizes: [{ pool: 20 }, { pool: 40 }] }),
     ...cross({ kind: ['building'], use: ['housing', 'commercial', 'office', 'mixed'], levels: [2, 8], base: ['none', 'park', 'full'], tier, sizes: [{ total: 500 }, { total: 900 }] }),
     ...cross({ kind: ['construction'], model: ['single_storey', 'r1', 'r1_flat'], stage: ['land'], tier, wishes: [[], ['garden'], ['garage', 'kitchen']], sizes: [{ surface: 100 }, { surface: 280 }] }),
-    ...cross({ kind: ['renovation'], dwelling: ['house', 'apartment'], condition: ['refresh', 'full'], rooms: [['whole'], ['kitchen'], ['bathroom', 'kitchen'], ['facade']], sizes: [{ whole: 100, kitchen: 12, bathroom: 5, facade: 90 }] }),
+    ...cross({ kind: ['renovation'], dwelling: ['house', 'apartment'], condition: ['refresh', 'medium', 'full'], rooms: [['whole'], ['kitchen'], ['bathroom', 'kitchen'], ['facade']], sizes: [{ whole: 100, kitchen: 12, bathroom: 5, facade: 90 }] }),
   ];
   const seen = new Map<string, number>();
   for (const answers of cases) {
@@ -653,6 +662,8 @@ test('audit #07: the summary keeps the rooms and the level of work', () => {
   assert.doesNotMatch(at(['kitchen'], 'full'), /Le logement/);
   assert.match(at(['whole'], 'refresh'), /^Rafraîchissement d’une maison/);
   assert.match(at(['whole'], 'full'), /^Rénovation complète d’une maison/);
+  assert.match(at(['whole'], 'medium'), /^Rénovation moyenne d’une maison.*Le logement demande une rénovation moyenne\./);
+  assert.match(at(['kitchen'], 'medium'), /Rénovation moyenne : cuisine\./);
 });
 
 test('audit #04 and #14: exclusions next to the amount, readable sources everywhere', () => {
@@ -707,14 +718,14 @@ test('audit #08 to #10: every project gets a duration that grows with its size',
   assert.deepEqual([schedule({ kind: 'other', other: 'hangar', sizes: { hangar: 800 } })].map(s => [s.totalMinDays, s.totalMaxDays]), [[90, 240]]);
 
   for (const dwelling of ['house', 'apartment', null]) for (const room of ['whole', 'kitchen', 'bathroom', 'living', 'bedrooms', 'facade']) {
-    for (const condition of ['refresh', 'full', null]) {
+    for (const condition of ['refresh', 'medium', 'full', null]) {
       const at = (size?: number) => ({ kind: 'renovation', dwelling, condition, rooms: [room], sizes: size ? { [room]: size } : {} });
       assert.equal(schedule(at()).status, 'partial'); assert.match(schedule(at()).notes[0], /^Taille non précisée/);
       assert.ok(schedule(at()).totalMinDays > 0);
       grows([at(15), at(40)]);
     }
     const total = (condition: string) => schedule({ kind: 'renovation', dwelling, condition, rooms: [room], sizes: { [room]: 30 } }).totalMaxDays;
-    assert.ok(total('full') > total('refresh'));
+    assert.ok(total('full') > total('medium') && total('medium') > total('refresh'));
   }
   const report = simulate(served, validateAnswers({ kind: 'renovation', dwelling: 'house', condition: 'full', rooms: ['whole', 'kitchen'], sizes: { whole: 100 } }));
   assert.deepEqual(report.schedule.phases.map(p => p.label), ['Tout le logement — tout refaire']); // la cuisine est déjà comprise

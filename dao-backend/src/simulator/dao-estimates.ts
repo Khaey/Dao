@@ -51,10 +51,12 @@ const range = (value: number, step: number, margin: number): [number, number] =>
  * `rest` regroupe ce qui n'a pas d'ouvrage propre (réparations, portes, évacuation) et suit la pièce.
  */
 type Posts = Record<string, Mix>;
-const ROOMS: Record<Room, Record<Condition, Posts>> = {
+/** Cuisine : meubles proposés partout (accord du propriétaire, 29/12/2026) ; le prix de la liste vaut pour 4 m environ. */
+const KITCHEN_LENGTH = 10, KITCHEN_METRE = .245;
+const LEVELS: Record<Room, Record<'refresh' | 'full', Posts>> = {
   kitchen: { // hors électroménager
     refresh: { [PIPE]: { [PIPE]: [12.8571429, 0] }, [POWER]: { [POINT]: [3.3333333, 0] }, [TILES]: { [TILES]: .4666667 }, [PAINT]: { [PAINT]: 2.1428571 }, [KITCHEN]: { [KITCHEN]: .0071429 }, rest: { [MISC]: [3, 0] } },
-    full: { [DEMOLITION]: { [STRIP]: [22.2222222, 0] }, [PIPE]: { [PIPE]: [17.1428571, 0] }, [POWER]: { [POINT]: [10, 0] }, [TILES]: { [TILES]: 1.3333333 }, [PAINT]: { [PAINT]: 2.1428571 }, [KITCHEN]: { [KITCHEN]: [.244898, .0285714] } },
+    full: { [DEMOLITION]: { [STRIP]: [22.2222222, 0] }, [PIPE]: { [PIPE]: [17.1428571, 0] }, [POWER]: { [POINT]: [10, 0] }, [TILES]: { [TILES]: 1.3333333 }, [PAINT]: { [PAINT]: 2.1428571 }, [KITCHEN]: { [KITCHEN]: [KITCHEN_LENGTH * KITCHEN_METRE, 0] } },
   },
   bathroom: {
     refresh: { [DEMOLITION]: { [STRIP]: [8.3333333, 0] }, [PIPE]: { [PIPE]: [7.1428571, 0] }, [BATH]: { [FIXTURE]: [.9333333, 0] }, [TILES]: { [TILES]: 1.6 }, [PAINT]: { [PAINT]: 6.4285714 }, rest: { [MISC]: [1, 0] } },
@@ -76,11 +78,24 @@ const ROOMS: Record<Room, Record<Condition, Posts>> = {
   },
 };
 /** Façade, toiture et reprises, en plus, pour une maison entière. */
-const HOUSE_EXTRA: Record<Condition, Mix> = {
+const HOUSE_LEVELS: Record<'refresh' | 'full', Mix> = {
   refresh: { [RENDER]: 1.1666667, [ROOF]: .3191489 },
   full: { [RENDER]: 1.9333333, [ROOF]: .6382979, [STRUCTURE]: .0744186 },
 };
-const WHOLE_FACTOR: Record<Condition, number> = { refresh: 1.15, full: 1.18 };
+/**
+ * Rénovation moyenne (accord du propriétaire, 29/12/2026) : une partie des quantités de la rénovation complète, le reste au niveau
+ * « rafraîchir ». Part calée sur un seul budget réel d'architecte : à relire par un professionnel.
+ */
+const MEDIUM = .44;
+const pair = (q: Mix[string] = 0) => typeof q === 'number' ? [0, q] : q;
+const halfway = (light: Mix = {}, full: Mix = {}): Mix => Object.fromEntries([...new Set([...Object.keys(light), ...Object.keys(full)])].map(code => {
+  const [a, b] = [pair(light[code]), pair(full[code])];
+  return [code, [0, 1].map(i => a[i] + (b[i] - a[i]) * MEDIUM) as [number, number]];
+}));
+const ROOMS = Object.fromEntries(Object.entries(LEVELS).map(([room, { refresh, full }]) => [room, { refresh, full,
+  medium: Object.fromEntries([...new Set([...Object.keys(refresh), ...Object.keys(full)])].map(work => [work, halfway(refresh[work], full[work])])) }])) as Record<Room, Record<Condition, Posts>>;
+const HOUSE_EXTRA: Record<Condition, Mix> = { ...HOUSE_LEVELS, medium: halfway(HOUSE_LEVELS.refresh, HOUSE_LEVELS.full) };
+const WHOLE_FACTOR: Record<Condition, number> = { refresh: 1.15, medium: 1.165, full: 1.18 };
 /** Maison neuve, par m² : gros œuvre, puis finitions (multipliées selon la gamme). */
 const HOUSE_SHELL: Posts = { [FOUNDATION]: { [FOUNDATION]: .12 }, [STRUCTURE]: { [STRUCTURE]: .24 }, [WALL]: { [WALL]: 1.5 }, rest: { [EARTH]: .454545 } };
 const HOUSE_FINISHES: Posts = {
@@ -93,9 +108,9 @@ const HOUSE_INCLUDED = [EARTH, RENDER, FIXTURE, POINT, 'btp_work_opening_count',
 
 const REFERENCE: Partial<Record<Room, number>> = { kitchen: 10, bathroom: 5 };
 const RANGES: Record<'living' | 'bedrooms' | 'facade', Record<Condition, [factor: number, step: number, margin: number]>> = {
-  living: { refresh: [1.15, 10, .15], full: [1.2, 10, .15] },
-  bedrooms: { refresh: [1.15, 10, .15], full: [1.2, 5, .15] },
-  facade: { refresh: [1.1, 5, .2], full: [1.1, 5, .2] },
+  living: { refresh: [1.15, 10, .15], medium: [1.175, 10, .15], full: [1.2, 10, .15] },
+  bedrooms: { refresh: [1.15, 10, .15], medium: [1.175, 10, .15], full: [1.2, 5, .15] },
+  facade: { refresh: [1.1, 5, .2], medium: [1.1, 5, .2], full: [1.1, 5, .2] },
 };
 
 /** Coût des postes conservés ; zéro quand tous les travaux de la pièce sont décochés. */
@@ -120,6 +135,9 @@ const wholePosts = (dwelling: Dwelling, condition: Condition): Posts => {
   // Les quantités de la maison s'ajoutent au reste : codes distincts dans les deux mélanges, sans écrasement.
   return dwelling === 'house' ? { ...posts, rest: { ...posts.rest, ...HOUSE_EXTRA[condition] } } : posts;
 };
+/** Prix TTC au m² d'un logement entier, façade et toiture comprises pour une maison. */
+export const wholeRange = (prices: Prices, dwelling: Dwelling, condition: Condition) =>
+  range(kept(prices, wholePosts(dwelling, condition), 1, NONE) * WHOLE_FACTOR[condition], condition === 'full' ? 25 : 10, .15);
 /** Part du repère « logement entier » conservée après les travaux décochés. */
 export function wholeShare(prices: Prices, dwelling: Dwelling, condition: Condition, removed: Set<string>) {
   const posts = wholePosts(dwelling, condition);
@@ -170,7 +188,7 @@ export function sitePlan({ surface = 150, model, wishes, sizes = {} }: SiteScope
     if (open('garden', 'garden')) garden = between(5, left > 60 ? Math.floor(left / 10) * 10 : Math.floor(left), 600);
   }
   const used = footprint + (has('garage') ? cars * CAR_AREA : 0) + (has('terrace') ? terrace : 0) + (has('pool') ? pool : 0) + (has('garden') ? garden : 0);
-  return { cars, garage: cars * CAR_AREA, terrace, pool, garden, kitchens: sizes.kitchenCount ?? dwellings, kitchenLength: Math.round(between(6, each / 15, 10)), used, over: !!land && used > land };
+  return { cars, garage: cars * CAR_AREA, terrace, pool, garden, kitchens: sizes.kitchenCount ?? dwellings, kitchenLength: KITCHEN_LENGTH, used, over: !!land && used > land };
 }
 export type SitePlan = ReturnType<typeof sitePlan>;
 export const dwellingsOf = (model: HouseModel | null | undefined) => model === 'r1_flat' ? 2 : 1;
@@ -206,8 +224,7 @@ export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>, plan: 
     terrace: ['Terrasse', `terrasse carrelée d’environ ${terrace} m²`, { btp_work_terrace: terrace * 1.111152 }],
     // Terre, gazon et plantations simples dans le prix de la liste ; arrosage, arbres et allées en plus.
     garden: ['Jardin', `environ ${garden} m² : terre, gazon, arrosage, plantations`, { btp_work_garden: garden * 3.2 }],
-    // Le prix de la liste vaut pour 4 m de meubles.
-    kitchen: ['Cuisine équipée', `${kitchens > 1 ? `${kitchens} cuisines d’environ` : 'environ'} ${kitchenLength} m de meubles, hors électroménager`, { [KITCHEN]: kitchenLength * .245 * kitchens * KITCHEN_TIER[tier] }],
+    kitchen: ['Cuisine équipée', `${kitchens > 1 ? `${kitchens} cuisines d’environ` : 'environ'} ${kitchenLength} m de meubles, hors électroménager`, { [KITCHEN]: kitchenLength * KITCHEN_METRE * kitchens * KITCHEN_TIER[tier] }],
   }[wish] as [string, string, Mix];
   const [min, max] = range(cost(prices, mix), 250, .2);
   return { label, basis, min, max };
@@ -363,7 +380,7 @@ export function referenceRanges(prices: Prices): Record<string, [min: number, ma
     out[`other.fence_stone.${height}`] = range(value({ ...wall, [CLADDING]: metres }) * FENCE_WALL, 5, .15);
   }
   for (const dwelling of ['apartment', 'house'] as const) for (const condition of ['refresh', 'full'] as const)
-    out[`renovation.${dwelling}.${condition}`] = range(kept(prices, wholePosts(dwelling, condition), 1, NONE) * WHOLE_FACTOR[condition], condition === 'refresh' ? 10 : 25, .15);
+    out[`renovation.${dwelling}.${condition}`] = wholeRange(prices, dwelling, condition);
   for (const room of ['kitchen', 'bathroom'] as const) { const e = roomEstimate(prices, room, 'full', undefined, NONE)!; out[`renovation.${room}.all`] = [e.min, e.max]; }
   out['renovation.facade.all'] = range(value({ [RENDER]: 1.366667 }) * 1.1, 5, .2);
   return out;
@@ -415,12 +432,12 @@ export function paced(kind: keyof typeof PACES, min: number, max: number, size: 
 }
 /** Rénovation : jours pour la taille de référence de la pièce. */
 const RENOVATION_DAYS: Record<Room, Record<Condition, [min: number, max: number]>> = {
-  kitchen: { refresh: [7, 14], full: [21, 42] },
-  bathroom: { refresh: [5, 10], full: [14, 28] },
-  living: { refresh: [5, 12], full: [21, 35] },
-  bedrooms: { refresh: [6, 14], full: [21, 42] },
-  facade: { refresh: [10, 21], full: [28, 56] },
-  whole: { refresh: [21, 42], full: [90, 180] },
+  kitchen: { refresh: [7, 14], medium: [14, 28], full: [21, 42] },
+  bathroom: { refresh: [5, 10], medium: [9, 18], full: [14, 28] },
+  living: { refresh: [5, 12], medium: [12, 22], full: [21, 35] },
+  bedrooms: { refresh: [6, 14], medium: [13, 26], full: [21, 42] },
+  facade: { refresh: [10, 21], medium: [18, 36], full: [28, 56] },
+  whole: { refresh: [21, 42], medium: [50, 90], full: [90, 180] },
 };
 const HOUSE_DAYS = 1.25; // façade, toiture et reprises en plus d'un appartement
 /** Sans état précisé, la fourchette va du rafraîchissement à la rénovation complète. */
