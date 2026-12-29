@@ -37,7 +37,7 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 function ShareLinks({ projectId }: { projectId: string }) {
   const [shares, setShares] = useState<Share[]>([]);
   const [created, setCreated] = useState<Created[]>([]);
-  const [days, setDays] = useState(14);
+  const [days, setDays] = useState<number | null>(null);
   const [hideAmounts, setHideAmounts] = useState(false);
   const [recipients, setRecipients] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,8 +48,8 @@ function ShareLinks({ projectId }: { projectId: string }) {
   const run = async (input: Record<string, unknown>) => {
     setBusy(true); setError('');
     try {
-      const r = await workItemsApi<{ created?: Created[]; shares: Share[] }>('/api/projects/report-share', { projectId, ...input });
-      setShares(r.shares); setState('ready'); if (r.created) setCreated(r.created);
+      const r = await workItemsApi<{ created?: Created[]; shares: Share[]; defaultDays?: number }>('/api/projects/report-share', { projectId, ...input });
+      setShares(r.shares); setState('ready'); setDays(now => now ?? r.defaultDays ?? 14); if (r.created) setCreated(r.created);
     } catch (e: any) { if (e instanceof WorkItemsError && e.status === 403) setState('forbidden'); else setError(e?.message ?? 'Opération refusée.'); }
     finally { setBusy(false); }
   };
@@ -64,9 +64,9 @@ function ShareLinks({ projectId }: { projectId: string }) {
     </label>
     {invalid && <p role="alert" className="text-sm text-red-700">Adresse e-mail invalide, ou plus de cinq destinataires.</p>}
     <div className="flex flex-wrap items-center gap-3">
-      <label className="text-sm text-ink/70">Validité <select className="ml-1 min-h-11 rounded-xl border border-black/10 px-3" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 14, 30].map(d => <option key={d} value={d}>{d} jours</option>)}</select></label>
+      <label className="text-sm text-ink/70">Validité <select className="ml-1 min-h-11 rounded-xl border border-black/10 px-3" value={days ?? 14} onChange={e => setDays(Number(e.target.value))}>{[...new Set([7, 14, 30, days ?? 14])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d} jour{d > 1 ? 's' : ''}</option>)}</select></label>
       <label className="flex min-h-11 items-center gap-2 text-sm text-ink/70"><input type="checkbox" checked={hideAmounts} onChange={e => setHideAmounts(e.target.checked)} />Masquer les montants</label>
-      <button type="button" disabled={busy || invalid || active.length + Math.max(list.length, 1) > 5} className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => run({ action: 'create', days, hideAmounts, ...(list.length ? { recipients: list } : {}) }).then(() => setRecipients(''))}>{list.length ? 'Envoyer le rapport' : 'Créer un lien'}</button>
+      <button type="button" disabled={busy || invalid || active.length + Math.max(list.length, 1) > 5} className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => run({ action: 'create', days: days ?? 14, hideAmounts, ...(list.length ? { recipients: list } : {}) }).then(() => setRecipients(''))}>{list.length ? 'Envoyer le rapport' : 'Créer un lien'}</button>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {created.map(c => <p key={c.shareId} className="break-all rounded-xl bg-sand p-3 text-sm" data-testid="report-share-result">

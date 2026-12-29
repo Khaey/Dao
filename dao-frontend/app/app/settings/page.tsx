@@ -3,14 +3,17 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
+import { Bell, ChevronRight, Languages, LockKeyhole, Smartphone, UserRound, type LucideIcon } from 'lucide-react';
 import { Card } from '../../../components/ui';
 import CounterOfferPreference from '../../../components/artisan/CounterOfferPreference';
 import MarketPricesChoice from '../../../components/artisan/MarketPricesChoice';
 import MyOptions from '../../../components/settings/MyOptions';
 import { useMySettings } from '../../../lib/settings';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { type AppRole } from '../../../lib/roles';
+import { isDaoStaff, type AppRole } from '../../../lib/roles';
+import { StaffHeader } from '../../../components/backoffice/PageChrome';
+import ProjectHero from '../../../components/project-tabs/ProjectHero';
+import LanguageSwitch from '../../../components/i18n/LanguageSwitch';
 import SettingsTabs, { usePlatformTab } from '../../../components/SettingsTabs';
 
 export default function SettingsPage() {
@@ -42,29 +45,24 @@ export default function SettingsPage() {
 
   if (!ready) return error ? <p role="alert">{error}</p> : <p role="status">Chargement des paramètres…</p>;
 
-  return <>{platform && <div className="mx-auto mb-5 max-w-5xl"><SettingsTabs platform={platform} current="/app/settings" /></div>}<section className="mx-auto max-w-5xl space-y-6" aria-labelledby="settings-title">
-    <div>
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Mon espace</p>
-      <h1 id="settings-title" className="mt-2 text-3xl font-bold tracking-tight">Paramètres</h1>
-      <p className="mt-2 text-sm text-black/55">Un seul compte personnel pour tous vos espaces D.A.O.</p>
-    </div>
-    {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-    <div className="grid gap-4 sm:grid-cols-2">
-      {[
-        { href: '/app/profile#identity', title: 'Mon compte et coordonnées', description: 'Consulter votre email et modifier votre nom affiché ou votre téléphone.', icon: UserRound },
-        { href: '/app/profile#security', title: 'Sécurité du compte', description: 'Changer votre mot de passe et gérer votre connexion.', icon: LockKeyhole },
-      ].map(({ href, title, description, icon: Icon }) => <Link key={href} href={href} className="rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal/30">
-        <Card className="h-full transition hover:border-teal/40">
-          <Icon size={22} className="text-teal" aria-hidden="true" />
-          <h2 className="mt-4 text-lg font-bold">{title}</h2>
-          <p className="mt-2 text-sm text-black/55">{description}</p>
-          <ArrowRight size={18} className="mt-5 text-teal" aria-hidden="true" />
-        </Card>
-      </Link>)}
-    </div>
+  const staff = isDaoStaff(roles);
+  const rows: Array<{ href: string; title: string; description: string; icon: LucideIcon; show: boolean }> = [
+    { href: '/app/profile#identity', title: 'Mon compte et coordonnées', description: 'Nom affiché, e-mail et téléphone.', icon: UserRound, show: true },
+    { href: '/app/profile#security', title: 'Sécurité du compte', description: 'Changer le mot de passe.', icon: LockKeyhole, show: true },
+    { href: '/app/telephone', title: 'Alertes sur ce téléphone', description: 'Recevoir les notifications et ajouter l’icône.', icon: Smartphone, show: !staff },
+    { href: '/app/notifications/preferences', title: 'Rappels', description: 'Choisir les rappels facultatifs.', icon: Bell, show: roles.includes('client') || roles.includes('contractor') },
+  ];
+
+  return <div className="mx-auto max-w-3xl space-y-3 lg:space-y-4">
+    {staff ? <StaffHeader slim group="Gouvernance" title="Paramètres" description="Vos réglages personnels." /> : <ProjectHero slim back={{ href: '/app', label: 'Tableau de bord' }} photo="/simulateur/idee.webp" title="Paramètres" titleId="settings-title" as="h1">Un seul compte pour tous vos espaces D.A.O.</ProjectHero>}
+    {platform && <SettingsTabs platform={platform} current="/app/settings" />}
+    {error && <p role="alert" className="rounded-field bg-red-50 p-3.5 text-sm text-red-700">{error}</p>}
+    <Card className="p-0"><ul className="divide-y divide-deck-line">
+      {rows.filter(item => item.show).map(({ href, title, description, icon: Icon }) => <li key={href}><Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-deck-closed">
+        <Icon size={20} className="shrink-0 text-vif" aria-hidden="true" /><span className="min-w-0 flex-1"><span className="block font-semibold text-ink">{title}</span><span className="block text-[13px] text-ink/65">{description}</span></span><ChevronRight size={18} className="shrink-0 text-ink/45" aria-hidden="true" /></Link></li>)}
+      {!staff && <li className="flex items-center gap-3 px-4 py-2"><Languages size={20} className="shrink-0 text-vif" aria-hidden="true" /><span className="min-w-0 flex-1 font-semibold text-ink">Langue</span><LanguageSwitch className="min-h-10 rounded-field border border-deck-line px-3 text-sm font-semibold text-ink hover:bg-deck-closed" /></li>}
+    </ul></Card>
     {roles.includes('contractor') && <><CounterOfferPreference /><MarketPricesChoice /></>}
     <MyOptions settings={settings} />
-    {/* Spaces (dashboard, chantiers, dossier professionnel, Admin settings) live in the menu only: no duplicate shortcuts here. */}
-    {roles.includes('client') && roles.includes('contractor') && <p className="text-sm text-black/55">Utilisez les boutons Client et Artisan du menu pour choisir votre espace. Vos coordonnées et votre mot de passe restent les mêmes.</p>}
-  </section></>;
+  </div>;
 }

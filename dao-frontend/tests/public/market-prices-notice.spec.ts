@@ -53,7 +53,7 @@ test('Artisan : refuse, puis accepte de nouveau ; un échec ne change pas le cho
   expect(state.allowed).toBe(false);
   state.fail = true;
   await choice.click();
-  await expect(page.getByRole('region', { name: 'Paramètres' }).getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await expect(choice).not.toBeChecked();
   state.fail = false;
   await choice.click();
