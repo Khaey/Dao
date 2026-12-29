@@ -69,7 +69,7 @@ export function ProjectTreeView({ title, current, decisionCount, href, onNavigat
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
-function MobileTabBar({ pathname, staff, client, engineer, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; onMore: () => void }) {
+function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; supplier: boolean; onMore: () => void }) {
   const tab = useSearchParams().get('tab');
   // Le carnet du Client reste dans son chantier ; un Artisan titulaire n'est pas toujours membre du chantier.
   const carnet = client ? CARNET_PATH.exec(pathname) : null;
@@ -88,6 +88,9 @@ function MobileTabBar({ pathname, staff, client, engineer, onMore }: { pathname:
       ...(engineer ? [
         { key: 'projects', label: 'Mes chantiers', href: '/app/engineering/mandates', icon: FolderKanban, on: pathname === '/app/engineering/mandates' },
         { key: 'controls', label: 'Contrôles', href: '/app/engineering/controls', icon: ClipboardCheck, on: pathname === '/app/engineering/controls' },
+      ] : supplier ? [
+        { key: 'file', label: 'Mon dossier', href: '/app/fournisseur/dossier', icon: BadgeCheck, on: pathname === '/app/fournisseur/dossier' },
+        { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
       ] : [
       { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
@@ -188,7 +191,7 @@ export default function RoleNav() {
 
   useEffect(() => { setOpen(false); }, [pathname]);
   // Unread D.A.O. support replies (Client/Artisan). Silent when the support API is not deployed or fails.
-  const supportUser = ready && !roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor') || roles.includes('engineering'));
+  const supportUser = ready && !roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor') || roles.includes('engineering') || roles.includes('supplier'));
   // Abonnements éteints ou sans objet pour cette personne : aucune entrée de menu.
   useEffect(() => {
     if (!supportUser) return;
@@ -251,16 +254,19 @@ export default function RoleNav() {
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
   // Architecte / Bureau d'études (#1014) : son menu ne contient pas d'appels d'offres. Un compte qui est aussi Client ou Artisan garde son menu.
   const engineer = !staff && has('engineering') && !has('client') && !has('contractor');
+  // Fournisseur / Loueur (#1088) : ni chantiers, ni appels d'offres ; il ne voit que ce qu'on lui demande.
+  const supplier = !staff && has('supplier') && !has('client') && !has('contractor');
   // Staff links are grouped by intent: Admin governs the platform, Gestionnaire moves dossiers forward.
   const admin = has('dao_admin');
   const links: Array<{ href: string; label: string; icon: LucideIcon; show: boolean; group?: string }> = [
-    { href: '/app', label: 'Tableau de bord', icon: LayoutDashboard, show: !staff && (has('client') || has('contractor') || engineer) },
+    { href: '/app', label: 'Tableau de bord', icon: LayoutDashboard, show: !staff && (has('client') || has('contractor') || engineer || supplier) },
     { href: '/app/engineering/mandates', label: 'Mes chantiers', icon: FolderKanban, show: engineer },
     { href: '/app/engineering/controls', label: 'Contrôles et visites', icon: ClipboardCheck, show: engineer },
     { href: '/app/engineering/studies', label: 'Plans et études', icon: DraftingCompass, show: engineer },
     { href: '/app/engineering/offers', label: 'Avis sur les offres', icon: ReceiptText, show: engineer },
     { href: '/app/engineering/payments', label: 'Mes paiements', icon: Wallet, show: engineer },
     { href: '/app/engineering/qualifications', label: 'Mon dossier', icon: BadgeCheck, show: engineer },
+    { href: '/app/fournisseur/dossier', label: 'Mon dossier', icon: BadgeCheck, show: supplier },
     { href: '/app/dao', label: 'Tableau de bord', icon: LayoutDashboard, show: staff },
     { href: '/app/projects', label: 'Mes chantiers', icon: FolderKanban, show: has('client') || has('contractor') },
     { href: '/app/artisan', label: 'DAO disponibles', icon: HardHat, show: has('contractor') },
@@ -268,7 +274,7 @@ export default function RoleNav() {
     { href: '/app/artisan/profile', label: 'Mon dossier', icon: BadgeCheck, show: has('contractor') },
     { href: '/app/professionals', label: 'Professionnels', icon: HardHat, show: has('client') },
     { href: '/app/invitations', label: 'Mes invitations', icon: Mail, show: !staff && (has('client') || has('contractor')) },
-    { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor') || engineer) },
+    { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor') || engineer || supplier) },
     { href: '/app/abonnement', label: 'Mon abonnement', icon: BadgeDollarSign, show: supportUser && subscriptions },
     { href: '/app/dao/review', label: 'Revues', icon: ClipboardCheck, show: staff, group: 'Dossiers' },
     { href: '/app/dao/projects', label: 'Chantiers', icon: FolderKanban, show: staff, group: 'Dossiers' },
@@ -348,7 +354,7 @@ export default function RoleNav() {
         <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
       </div>
     </header>}
-    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} onMore={() => setOpen(true)} /></Suspense>
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} supplier={supplier} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card'].join(' ')}>
       <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
        <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>

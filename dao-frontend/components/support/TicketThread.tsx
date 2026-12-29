@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react';
 import { Send } from 'lucide-react';
 import { formatSupportDate, LIMITS, replyToTicket, SupportUnavailable, ticketStatusLabels, staffStatusLabels, type SupportMessage, type SupportTicket, type TicketStatus } from '../../lib/support-client';
+import { createSendKey } from '../../lib/send-key';
 
 const tones: Record<TicketStatus, string> = {
   open: 'bg-teal/10 text-teal', waiting_staff: 'bg-sand text-ink', waiting_user: 'bg-clay/10 text-clay', resolved: 'bg-ink/[0.06] text-ink/70', closed: 'bg-ink/[0.06] text-ink/60',
@@ -18,6 +19,7 @@ export default function TicketThread({ ticket, messages, viewer, onSent }: {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [sendKey] = useState(createSendKey);
   const closed = ticket.status === 'closed';
 
   async function send(event: FormEvent) {
@@ -25,7 +27,7 @@ export default function TicketThread({ ticket, messages, viewer, onSent }: {
     const text = body.trim();
     if (!text) return;
     setSending(true); setError('');
-    try { await replyToTicket(ticket.id, text); setBody(''); await onSent(); }
+    try { await replyToTicket(ticket.id, text, sendKey.for(`${ticket.id} ${text}`)); sendKey.done(); setBody(''); await onSent(); }
     catch (exception) { setError(exception instanceof SupportUnavailable ? 'L’assistance est momentanément indisponible. Votre message n’a pas été envoyé.' : (exception as Error).message); }
     finally { setSending(false); }
   }

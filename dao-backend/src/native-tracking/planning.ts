@@ -138,7 +138,17 @@ export function calculateNativeForecast(
     }
   }
   if (order.length !== nodes.length) {
-    const cycleNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0).sort();
+    // Une tâche est dans la boucle si elle dépend d'elle-même ; celles qui en sont seulement bloquées n'y figurent pas.
+    const reachesItself = (id: string) => {
+      const seen = new Set<string>(); const pending = [...outgoing.get(id)!];
+      while (pending.length) {
+        const current = pending.pop()!;
+        if (current === id) return true;
+        if (!seen.has(current)) { seen.add(current); pending.push(...outgoing.get(current)!); }
+      }
+      return false;
+    };
+    const cycleNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && reachesItself(id)).sort();
     return base('cycle', { cycleNodeIds });
   }
 

@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 10;
+export const SETTINGS_CATALOG_VERSION = 12;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -119,6 +119,12 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
     implemented: true, enforcedBy: ['material_choice_command_v1'], label: 'Choix des matériaux par le Client',
     help: 'Activé : l’Artisan titulaire d’un lot peut montrer des options au Client. Désactivé : aucun nouveau choix ; ceux déjà envoyés restent consultables.' }),
 
+  // #1088 : comptes Fournisseur / Loueur, éteints tant que l'Admin ne les ouvre pas. Éteindre ferme l'inscription
+  // et les nouvelles demandes ; un compte existant garde son espace.
+  capability({ key: 'suppliers.accounts', scopes: ['global'], workspaces: ['contractor'], delegable: false, default: false,
+    implemented: true, enforcedBy: ['supplier_open_v1', 'initialize_my_supplier_account'], label: 'Comptes Fournisseur / Loueur',
+    help: 'Activé : l’inscription propose « Fournisseur / Loueur ». Désactivé : aucune nouvelle inscription ; les comptes existants restent ouverts.' }),
+
   // Façons de payer un lot (décision d'Ahmed, 26/12/2026) : « Par lot » et « Virement direct » restent toujours disponibles et
   // n'ont donc pas de réglage. Prospectif : un échéancier déjà convenu garde son mode.
   // « Argent confié » (27/12/2026) : l'intermédiaire (D.A.O., banque ou prestataire) se choisit dans la même rubrique ; éteint par défaut.
@@ -183,6 +189,15 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'payments.check_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 3,
     workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
     enforcedBy: ['lot_payment_check_json'], label: 'Délai de vérification', help: 'Ensuite, le Client peut payer sans attendre D.A.O.' }),
+  value({ key: 'notifications.answer_reminder_days', type: { kind: 'int', min: 1, max: 14, unit: 'day' }, default: 2,
+    workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['send_answer_reminders'], label: 'Rappel d’une réponse attendue', help: 'Un seul rappel par demande restée sans réponse.' }),
+  value({ key: 'notifications.quiet_from_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 21,
+    workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : début de la nuit', help: 'Heure de Tunis. Les alertes attendent la fin de la nuit.' }),
+  value({ key: 'notifications.quiet_until_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 7,
+    workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : fin de la nuit', help: 'Heure de Tunis. La même heure au début et à la fin supprime la pause.' }),
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis' }),
