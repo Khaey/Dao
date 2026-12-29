@@ -25,7 +25,7 @@ export type ReceptionLot = {
 export type Remaining = { lots: number; withoutReception: number; openReserves: number; unknownBalance: number; unsettled: number; pendingPayments: number };
 export type ReceptionSnapshot = {
   projectId: string; rule: Rule; lots: ReceptionLot[];
-  closure: { closed: boolean; at: string | null; reason: string | null; /** `null` pour un Artisan : les autres lots ne le regardent pas. */ remaining: Remaining | null; canSetRule: boolean; canClose: boolean; canReopen: boolean };
+  closure: { closed: boolean; at: string | null; reason: string | null; /** `null` pour un Artisan : les autres lots ne le regardent pas. */ remaining: Remaining | null; remainingAtClosure?: Remaining | null; canSetRule: boolean; canClose: boolean; canReopen: boolean };
 };
 
 export const RECEPTION_API = '/api/projects/reception';
