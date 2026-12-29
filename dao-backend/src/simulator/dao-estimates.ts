@@ -278,6 +278,21 @@ const ADDED: Record<string, Added> = {
   btp_work_forme_de_pente_du_toit: { quantity: roof, unit: 'm²' },
   btp_work_etancheite_liquide_avec_fibre_de_verre: { quantity: roof, unit: 'm²', group: 'roof', replaces: ROOF },
   btp_work_trottoir: { quantity: () => 20, unit: 'm' },
+  // Ouvrages tirés des devis d'un chantier réel (29/12/2026) : quantités de ce chantier, une maison d'environ 166 m².
+  btp_work_wc_exterieur: { quantity: () => 1, unit: 'u' },
+  btp_work_portail_coulissant: { quantity: () => 1, unit: 'u' },
+  btp_work_volet_roulant_electrique: { quantity: each(15), unit: 'u' },
+  btp_work_porte_en_aluminium: { quantity: () => 1, unit: 'u' },
+  btp_work_plancher_en_hourdis: { quantity: () => 12, unit: 'm²' },
+  btp_work_plinthe_de_carrelage: { quantity: s => s.floor * .7, unit: 'm' },
+  btp_work_plinthe_d_escalier_en_marbre: { quantity: () => 14, unit: 'm' },
+  btp_work_finition_de_cage_d_escalier: { quantity: () => 25, unit: 'm²' },
+  btp_work_arc_decoratif: { quantity: () => 2, unit: 'u' },
+  btp_work_corniche_en_platre: { quantity: () => 20, unit: 'm' },
+  btp_work_nettoyage_de_fin_de_chantier: { quantity: () => 1, unit: 'u' },
+  btp_work_evacuation_des_gravats: { quantity: () => 1, unit: 'u' },
+  btp_work_enduit_gravietto: { quantity: facade, unit: 'm²' },
+  btp_work_mastic_interieur: { quantity: s => s.floor * 2.5, unit: 'm²' },
   // Ouvrages d'origine qu'une rénovation ne compte pas toujours.
   [POOL]: { mix: { [POOL]: 1 / POOL_AREA }, quantity: s => s.pool, unit: 'm²' },
   [TILES]: { quantity: floor, unit: 'm²', group: 'floor' },
@@ -358,8 +373,8 @@ const BUILDING_FINISHES: Record<Exclude<BuildingUse, 'mixed'>, Mix> = {
 const EXTENSION_SHELL: Mix = { ...BUILDING_SHELL, [EARTH]: .604545 };
 const BUILDING_TIER: Record<Tier, number> = { standard: 1, confort: 1.35, premium: 2 };
 const BASEMENT: Mix = { [EARTH]: 4.7727, [STRUCTURE]: .42, [WATERPROOF]: 1.4043, [RETAINING]: 1 }; // fouille profonde
-/** Mur de clôture : chaînages et poteaux en plus d'un mur courant, calé sur des devis tunisiens de novembre 2026 (main-d'œuvre) et les matériaux. */
-const FENCE_WALL = 1.08;
+/** Mur de clôture : chaînages et poteaux en plus d'un mur courant, calé sur trois devis tunisiens de novembre 2026 ; suit le mur de clôture enduit de la liste (310 TND HT/m à 2 m). */
+const FENCE_WALL = 1.455, FENCE_CLADDING = 1.08;
 /** Hauteur en mètres ; grillage : part du prix d'une clôture grillagée de 2 m. */
 const FENCES: Record<string, [metres: number, mesh: number]> = { low: [1.2, .7], medium: [2, 1], tall: [2.5, 1.265] };
 
@@ -386,7 +401,7 @@ export function referenceRanges(prices: Prices): Record<string, [min: number, ma
     const wall: Mix = { [WALL]: metres, [PLASTER]: 2.2 * metres, [MISC]: .25 * metres + .12 };
     out[`other.fence_mesh.${height}`] = range(value({ [MESH]: mesh }), 5, .15);
     out[`other.fence_wall.${height}`] = range(value(wall) * FENCE_WALL, 5, .15);
-    out[`other.fence_stone.${height}`] = range(value({ ...wall, [CLADDING]: metres }) * FENCE_WALL, 5, .15);
+    out[`other.fence_stone.${height}`] = range(value(wall) * FENCE_WALL + value({ [CLADDING]: metres }) * FENCE_CLADDING, 5, .15);
   }
   for (const dwelling of ['apartment', 'house'] as const) for (const condition of ['refresh', 'full'] as const)
     out[`renovation.${dwelling}.${condition}`] = wholeRange(prices, dwelling, condition);
