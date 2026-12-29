@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircleQuestion, Pencil } from 'lucide-react';
-import { exclusions, simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
+import { WISH_WORKS, exclusions, simulate, siteScope, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
-import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
+import { OWN_GUIDE, SIZE_LIMITS, type Answers, type Report, type SimCatalog, type SizeKey, type Wish } from '../../../dao-backend/src/simulator/contract';
+import { dwellingsOf, sitePlan, usualRooms } from '../../../dao-backend/src/simulator/dao-estimates';
 import { Button } from '../ui';
 import { savePendingSimulation } from './storage';
 
@@ -83,7 +84,10 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'months_6_12', l: 'Dans 6 à 12 mois', d: 'Je prends le temps' },
     { v: 'later', l: 'Je me renseigne', d: 'Pour voir ce que cela implique' }] },
 };
-const SIZES: Record<SizeKey, { l: string; i: string; vals: number[]; unit?: string; hint?: string }> = {
+/** Précisions réglées dans le rapport, jamais demandées pendant les questions. */
+type DetailKey = 'bedroomCount' | 'bathroomCount' | 'kitchenCount' | 'garageCars' | 'land' | 'terrace' | 'garden';
+type AreaKey = Exclude<SizeKey, DetailKey>;
+const SIZES: Record<AreaKey, { l: string; i: string; vals: number[]; unit?: string; hint?: string }> = {
   surface: { l: 'Surface habitable', i: 'plainpied', vals: [120, 160, 200, 280] },
   pool: { l: 'Bassin de la piscine', i: 'piscine', vals: [24, 32, 50] },
   whole: { l: 'Tout le logement', i: 'veranda', vals: [80, 120, 180] },
@@ -109,10 +113,11 @@ const flow = (a: Partial<Answers>): StepId[] => !a.kind ? ['kind']
   : a.kind === 'building' ? ['kind', 'use', 'levels', 'sizes', 'base', 'place']
   : a.kind === 'other' ? ['kind', 'other', ...(a.other ? OTHER_FLOWS[a.other] : []), ...(a.other ? ['place' as StepId] : [])]
   : a.kind === 'construction' ? ['kind', 'model', 'stage', 'sizes', 'wishes', 'place', 'timing'] : ['kind', 'dwelling', 'rooms', 'condition', 'sizes', 'place', 'timing'];
-const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'building' ? ['total']
-  : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as SizeKey] : [])
-  : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
-  : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as SizeKey] : [])] : (a.rooms ?? []) as SizeKey[];
+const DETAILS: DetailKey[] = ['bedroomCount', 'bathroomCount', 'kitchenCount', 'garageCars', 'land', 'terrace', 'garden'];
+const sizeKeys = (a: Partial<Answers>): AreaKey[] => a.kind === 'building' ? ['total']
+  : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as AreaKey] : [])
+  : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as AreaKey] : [])]
+  : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as AreaKey] : [])] : (a.rooms ?? []) as AreaKey[];
 /** Ouverture limitée de dao.tn : témoin posé par le serveur web, qui refuse lui-même tout envoi. */
 const isLimited = () => document.cookie.split('; ').includes('dao_vitrine=1');
 const flowFirst = (kind: string): StepId => kind === 'construction' ? 'model' : kind === 'renovation' ? 'dwelling' : kind === 'building' ? 'use' : 'other';
@@ -223,6 +228,11 @@ export default function Simulator() {
     if (selected) { removed.delete(code); added.add(code); } else { added.delete(code); removed.add(code); }
     return { ...a, removed: [...removed], added: [...added] };
   });
+  const toggleWish = (wish: Wish) => setAnswers(a => {
+    const work = WISH_WORKS[wish], drop = (list?: string[]) => (list ?? []).filter(v => v !== work), on = siteScope(a).wishes.includes(wish);
+    return { ...a, removed: drop(a.removed), added: drop(a.added), wishes: on ? (a.wishes ?? []).filter(w => w !== wish) : [...new Set([...(a.wishes ?? []), wish])] };
+  });
+  const resetSizes = () => setAnswers(a => ({ ...a, sizes: { surface: a.sizes?.surface, land: a.sizes?.land } }));
   const setSize = (key: SizeKey, value: number | null) => setAnswers(a => ({ ...a, sizes: { ...(a.sizes ?? {}), [key]: value ?? undefined } }));
 
   async function submitContact(event: React.FormEvent) {
@@ -339,7 +349,8 @@ export default function Simulator() {
   const isExtra = (code: string) => /^estimate\.(construction|renovation\.added)\./.test(code);
   const extrasPriced = report.cost.lines.some(l => isExtra(l.code));
   const houseCost = (bound: 'min' | 'max') => report.cost.lines.filter(l => !isExtra(l.code)).reduce((sum, l) => sum + l[bound], 0);
-  const missingSizes = sizeKeys(answers).filter(k => !answers.sizes?.[k]);
+  const configurable = answers.kind === 'construction' && !!report.cost.guide && !report.cost.perUnit && !!answers.sizes?.surface && report.sources.some(s => s.code === OWN_GUIDE);
+  const missingSizes = configurable ? [] : sizeKeys(answers).filter(k => !answers.sizes?.[k]);
   const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
     className={`rounded-panel border-2 bg-white p-4 text-left ${tab === id ? 'border-teal' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
     <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold [overflow-wrap:anywhere]">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
@@ -427,6 +438,7 @@ export default function Simulator() {
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
             </div>
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
+            {configurable ? <ProjectSettings answers={answers} total={costValue} onSize={setSize} onWish={toggleWish} onReset={resetSizes} /> : null}
             {report.cost.guide && <p role="note" className="mt-4 rounded-card bg-sand p-3 text-sm text-ink/85">{report.cost.notes[0]} {report.cost.perUnit && report.cost.notes[1]}</p>}
             {fenceScenario && <p className="mt-4 text-sm text-ink/80">{report.cost.notes[0]}</p>}
             {report.cost.demo ? <p role="note" className="mt-4 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85"><b>Montants calculés par D.A.O.</b> Toutes taxes comprises, pas encore relus par un professionnel.</p> : null}
@@ -471,7 +483,7 @@ function Field({ label, onChange, ...props }: { label: string; onChange: (value:
   return <label className="block text-sm font-semibold">{label}<input {...props} onChange={e => onChange(e.target.value)} className={`mt-1.5 block min-h-12 w-full rounded-control border border-ink/20 bg-white px-3 text-base font-normal ${focus}`} /></label>;
 }
 
-function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
+function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: AreaKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
   const size = SIZES[sizeKey];
   const unit = size.unit ?? 'm²';
   const [custom, setCustom] = useState('');
@@ -485,12 +497,52 @@ function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeK
     </div></div>;
 }
 
+const round = `grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/20 bg-white text-xl font-semibold hover:border-ink/40 disabled:opacity-40 ${focus}`;
+function Stepper({ label, value, limits: [min, max], onChange }: { label: string; value: number; limits: [number, number]; onChange: (value: number) => void }) {
+  return <div role="group" aria-label={label} className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}</span>
+    <span className="flex items-center gap-1"><button type="button" aria-label="Moins" disabled={value <= min} onClick={() => onChange(value - 1)} className={round}>−</button>
+      <output className="w-9 text-center text-lg font-bold tabular-nums">{value}</output>
+      <button type="button" aria-label="Plus" disabled={value >= max} onClick={() => onChange(value + 1)} className={round}>+</button></span></div>;
+}
+function AreaField({ label, value, limits: [min, max], onChange }: { label: string; value: number | undefined; limits: [number, number]; onChange: (value: number | null) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const bad = !!draft && (Number(draft) < min || Number(draft) > max);
+  return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m²`}</small> : null}</span>
+    <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="numeric" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
+      onChange={e => { const text = e.target.value.replace(/\D/g, '').slice(0, 5), n = Number(text); setDraft(text); if (!text) onChange(null); else if (n >= min && n <= max) onChange(n); }}
+      onBlur={() => setDraft(null)} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
+}
+
+/** Réglages du projet dans le rapport : tout est déjà proposé, chaque changement recalcule le budget aussitôt. */
+function ProjectSettings({ answers, total, onSize, onWish, onReset }: { answers: Partial<Answers>; total: string; onSize: (key: SizeKey, value: number | null) => void; onWish: (wish: Wish) => void; onReset: () => void }) {
+  const scope = siteScope(answers), plan = sitePlan(scope), usual = usualRooms(scope.surface!, dwellingsOf(answers.model)), sizes = answers.sizes ?? {};
+  const has = (wish: Wish) => scope.wishes.includes(wish);
+  const stepper = (key: DetailKey, label: string, proposed: number) => <Stepper label={label} value={sizes[key] ?? proposed} limits={SIZE_LIMITS[key]} onChange={v => onSize(key, v)} />;
+  const area = (key: SizeKey, label: string, value: number | undefined) => <AreaField label={label} value={value} limits={SIZE_LIMITS[key]} onChange={v => { if (key !== 'surface' || v) onSize(key, v); }} />;
+  const changed = [...DETAILS, 'pool' as const].some(key => key !== 'land' && sizes[key]);
+  return <section aria-labelledby="sim-reglages" className="mt-6 rounded-panel border border-ink/10 bg-white p-4 md:p-5">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2 id="sim-reglages" className="text-lg font-bold">Ajustez votre projet</h2>
+      {changed ? <button type="button" onClick={onReset} className={`min-h-11 text-sm font-semibold text-teal underline ${focus}`}>Revenir aux valeurs proposées</button> : null}</div>
+    <p className="text-sm text-ink/65">Tout est déjà proposé. Le prix suit chaque changement.</p>
+    <div role="group" aria-label="Options" className="mt-3 flex flex-wrap gap-2">{OPTIONS.wishes.opts.map(o => { const on = has(o.v as Wish);
+      return <button key={o.v} type="button" aria-pressed={on} onClick={() => onWish(o.v as Wish)} className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${on ? 'border-teal bg-teal/5 text-tealdark' : 'border-ink/20 bg-white text-ink/70 hover:border-ink/40'} ${focus}`}><span aria-hidden="true">{on ? '✓ ' : '+ '}</span><span>{o.l}</span></button>; })}</div>
+    <div className="mt-3 grid gap-x-10 sm:grid-cols-2 [&>*]:border-t [&>*]:border-ink/10">
+      {area('surface', 'Surface habitable', sizes.surface)}{area('land', 'Terrain', sizes.land)}
+      {stepper('bedroomCount', 'Chambres', usual.bedroomCount)}{stepper('bathroomCount', 'Salles de bain', usual.bathroomCount)}
+      {has('kitchen') ? stepper('kitchenCount', 'Cuisines équipées', plan.kitchens) : null}{has('garage') ? stepper('garageCars', 'Voitures au garage', plan.cars) : null}
+      {has('terrace') ? area('terrace', 'Terrasse', plan.terrace) : null}{has('garden') ? area('garden', 'Jardin', plan.garden) : null}{has('pool') ? area('pool', 'Bassin de la piscine', plan.pool) : null}
+    </div>
+    {plan.over ? <p role="status" className="mt-3 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85">{`La maison et ses options occupent environ ${plan.used} m² au sol, pour un terrain de ${sizes.land} m².`}</p> : null}
+    <p aria-live="polite" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-ink/10 pt-3 text-lg font-bold"><span>Total indicatif</span><span className="whitespace-nowrap">{total}</span></p>
+  </section>;
+}
+
 function CostBars({ report }: { report: Report }) {
   const max = Math.max(1, ...report.cost.lines.map(l => l.max));
   return <ul className="mt-6 space-y-3">{report.cost.lines.map(l => <li key={l.code} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[220px_1fr_auto]">
     <span className="text-sm font-semibold sm:order-1">{l.label}<small className="block font-normal text-ink/55">{l.basis}</small></span>
     <b className="max-w-[42vw] text-right text-sm sm:order-3">{report.cost.perUnit ? costRange(report.cost) : kt(l.min) + ' – ' + kt(l.max)}</b>
-    <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${l.max / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${l.min / max * 100}%` }} /></span>
+    <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${Math.max(0, l.max) / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${Math.max(0, l.min) / max * 100}%` }} /></span>
   </li>)}<li className="flex flex-wrap justify-between border-t border-ink/10 pt-3 font-bold"><span>{report.cost.perUnit ? "Prix unitaire" : "Total indicatif"}</span><span>{costRange(report.cost)}</span></li></ul>;
 }
 

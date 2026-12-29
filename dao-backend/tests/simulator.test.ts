@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assistantDescription, exclusions, simulate, validateAnswers, SimulatorInputError, selectedWorkIds } from '../src/simulator/engine.js';
+import { assistantDescription, exclusions, simulate, validateAnswers, SimulatorInputError, selectedWorkIds, WISH_WORKS } from '../src/simulator/engine.js';
 import { renderSimulationPdf, range } from '../src/simulator/pdf.js';
 import { SimulatorService, claimSimulation, validateContact, reportEmail } from '../src/simulator/service.js';
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from '../src/server/simulatorHandler.js';
 import { readFileSync } from 'node:fs';
 import { GOVERNORATES, detectGovernorate, extractFacts, governorateKey } from '../src/assistant/understanding.js';
-import { SIMULATOR_PRICE_CODES, addedEstimates, referenceRanges } from '../src/simulator/dao-estimates.js';
+import { SIMULATOR_PRICE_CODES, addedEstimates, includesWork, referenceRanges, pricesOf, sitePlan, usualRooms, wishEstimate } from '../src/simulator/dao-estimates.js';
 import type { SimCatalog, SimRate, SimWorkPrice } from '../src/simulator/contract.js';
 
 // Liste de prix du référentiel, telle que la migration la crée : (position, code, unité, libellé, prix moyen…).
@@ -403,8 +403,8 @@ test('national guides: Tunis 280 m², renovation, missing dimensions and priorit
   // #836 : une estimation D.A.O. sans lien est chiffrée et présentée comme telle, jamais comme un guide cité.
   const own = { ...source, code:'estimation-dao', publisher:'D.A.O.', uri:null, kind:'dao_rule' };
   const estimated = simulate({ ...sample, workPrices, guides: guides.map(g => ({ ...g, source: own })) }, a);
-  // Deux logements : 1 300 (liste de prix) × 1,05 = 1 365 TND/m², plus le jardin demandé au forfait.
-  assert.equal(estimated.cost.totalMin, 280 * 1365000 + 4500000);
+  // Deux logements : 1 300 (liste de prix) × 1,05 = 1 365 TND/m², plus un jardin de 190 m², à la taille de la maison.
+  assert.equal(estimated.cost.totalMin, 280 * 1365000 + 14500000);
   assert.match(estimated.cost.notes[0], /calculés par D\.A\.O\..*pas encore relus par un professionnel/);
   assert.doesNotMatch(report.cost.notes[0], /calculés par D\.A\.O\./);
   assert.equal(simulate({ ...sample, guides: guides.map(g => ({ ...g, source: { ...own, kind:'market_survey' } })) }, a).cost.status,'unavailable');
@@ -452,7 +452,38 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   for (const wish of ['pool', 'garage', 'terrace', 'garden', 'kitchen']) assert.ok(cost({ ...house, wishes: [wish] }).totalMin > base.totalMin, wish);
   assert.equal(cost({ ...house, wishes: ['pool'] }).totalMin, 260000000 + 32 * 1525000);
   assert.equal(cost({ ...house, wishes: ['pool'], removed: ['btp_work_pool'] }).totalMin, base.totalMin);
-  assert.deepEqual(cost({ ...house, wishes: ['pool'], sizes: { surface: 200 } }).unpriced.map(u => u.code), ['pool']);
+  // Bassin non précisé : 8 x 4 m proposé, quelle que soit la maison ; la demande a toujours un prix.
+  const wish = (name: string, sizes: object, model = 'r1') => cost({ ...house, model, wishes: [name], sizes }).lines.find((l: { code: string }) => l.code === `estimate.construction.${name}`)!;
+  for (const surface of [100, 301, 1000]) assert.equal(wish('pool', { surface }).min, 32 * 1525000);
+  // Terrasse, jardin et cuisine grandissent avec la maison, et sans saut : 1 m² de plus ne change presque rien.
+  for (const name of ['terrace', 'garden', 'kitchen']) {
+    assert.ok(wish(name, { surface: 300 }).min > wish(name, { surface: 90 }).min, name);
+    for (let s = 60; s < 700; s++) { const step = wish(name, { surface: s + 1 }).min - wish(name, { surface: s }).min; assert.ok(step >= 0 && step < 2500000, `${name} ${s}`); }
+  }
+  const plan = (sizes: object, wishes = ['pool', 'garage', 'terrace', 'garden'], model = 'single_storey') => sitePlan({ surface: 150, model: model as 'r1', wishes: wishes as [], sizes });
+  assert.deepEqual([plan({}).cars, plan({ garageCars: 3 }).garage, plan({}, [], 'r1_flat').cars, plan({}, [], 'r1_flat').kitchens], [1, 60, 2, 2]);
+  // Terrain connu : les options proposées tiennent sur le terrain ; ce que le visiteur fixe est respecté, et signalé si cela déborde.
+  for (const land of [206, 250, 400, 1000]) { const p = plan({ land }); assert.ok(p.used <= land && !p.over, `${land} ${p.used}`); }
+  assert.equal(plan({ land: 400, pool: 32 }).garden, 170);
+  assert.equal(plan({ land: 206, pool: 50 }).pool, 50); assert.equal(plan({ land: 206, pool: 50 }).over, true);
+  const crowded = simulate(own, validateAnswers({ ...house, model: 'single_storey', wishes: ['pool'], sizes: { surface: 200, land: 206, pool: 50 } }));
+  assert.ok(crowded.checks.some(c => c.title === 'Place sur le terrain'));
+  // Cuisine : une par logement, modifiable, et selon la gamme ; environ 20 000 TND TTC en confort pour 10 m de meubles.
+  const kitchen = wish('kitchen', { surface: 150 });
+  assert.ok(Math.abs(wish('kitchen', { surface: 300 }, 'r1_flat').min - 2 * kitchen.min) <= 500000); // arrondi
+  assert.equal(wish('kitchen', { surface: 300, kitchenCount: 1 }, 'r1_flat').min, kitchen.min);
+  const byTier = (tier: 'standard' | 'premium') => wishEstimate(pricesOf(own)!, 'kitchen', sitePlan({ wishes: ['kitchen'] }), tier);
+  assert.ok(byTier('standard').max < kitchen.min && byTier('premium').min > kitchen.max);
+  // Aucun double comptage : le prix au m² ne contient ni les options, ni les meubles de cuisine.
+  for (const code of Object.values(WISH_WORKS)) assert.equal(includesWork(code, null, null), false, code);
+  // Chambres et salles de bain : les nombres habituels sont déjà dans le prix au m² ; seul l'écart compte, dans les deux sens.
+  assert.deepEqual([100, 150, 300, 1000].map(s => Object.values(usualRooms(s))), [[2, 2], [3, 2], [5, 3], [6, 4]]);
+  const rooms = (sizes: object) => cost({ ...house, sizes: { surface: 150, ...sizes } });
+  assert.deepEqual(rooms({ bedroomCount: 3, bathroomCount: 2 }).lines, rooms({}).lines);
+  const more = rooms({ bathroomCount: 3 }), less = rooms({ bathroomCount: 1 }), usualCost = rooms({});
+  assert.equal(more.totalMin - usualCost.totalMin, usualCost.totalMin - less.totalMin); assert.ok(more.totalMin > usualCost.totalMin);
+  assert.ok(rooms({ bedroomCount: 4 }).totalMax > usualCost.totalMax);
+  for (const bad of [0, 31, 1.5, '2']) assert.throws(() => validateAnswers({ ...house, sizes: { surface: 150, bathroomCount: bad } }), SimulatorInputError);
 
   // Décocher un travail retire son poste, le recocher rend le prix ; un travail ajouté hors prix est signalé.
   const flat = { kind: 'renovation', dwelling: 'apartment', condition: 'full', rooms: ['whole'], sizes: { whole: 100, kitchen: 12 } };

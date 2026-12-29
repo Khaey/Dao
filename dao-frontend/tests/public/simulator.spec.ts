@@ -279,3 +279,33 @@ test('simulateur : sur téléphone, un seul bouton PDF en pleine largeur et aucu
   await page.getByRole('button', { name: 'Aide D.A.O.' }).click();
   await expect(page.getByRole('dialog', { name: 'Aide D.A.O.' })).toBeVisible();
 });
+
+test('simulateur : le projet se règle dans le rapport et le total suit', async ({ page }) => {
+  const source = { code: 'estimation-dao', title: 'Test', publisher: 'D.A.O.', kind: 'dao_rule', uri: null, publishedOn: null, accessedOn: '2026-12-29' };
+  const codes = ['earthworks', 'foundations', 'structure', 'masonry', 'waterproofing', 'roof_waterproofing_surface', 'facade_render', 'floor_screed_surface', 'tiling', 'painting', 'water_network',
+    'electrical_point_count', 'sanitary_fixture_count', 'demolition_surface', 'kitchen', 'pool', 'garage', 'terrace', 'garden'].map(c => `btp_work_${c}`).concat(['inner_plaster', 'aluminium_window', 'inner_door', 'misc'].map(c => `dao_price_${c}`));
+  const own = { ...catalog, rates: [], sources: [], workPrices: codes.map(code => ({ code, unitCode: 'm2', amount: 100000 })),
+    guides: [{ code: 'g', projectKind: 'construction', scope: 'house', variant: 'confort', basis: 'm2', label: 'Maison', min: 1000000, max: 1200000, source }] };
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: own } }));
+  await page.addInitScript(() => { if (!sessionStorage.getItem('dao-simulateur-session')) sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ screen: 'report',
+    answers: { kind: 'construction', model: 'single_storey', tier: 'confort', sizes: { surface: 150 }, rooms: [], wishes: ['garden'], governorate: 'Sousse' } })); });
+  await page.goto('/simulateur');
+  const settings = page.getByRole('region', { name: 'Ajustez votre projet' });
+  const total = settings.locator('p', { hasText: 'Total indicatif' });
+  await expect(settings.getByLabel('Jardin')).toHaveValue('100');
+  await expect(settings.getByRole('group', { name: 'Chambres' })).toContainText('3');
+  const proposed = await total.innerText();
+  await settings.getByRole('group', { name: 'Salles de bain' }).getByRole('button', { name: 'Plus' }).click();
+  await expect(total).not.toHaveText(proposed);
+  // le jardin proposé prend la place qui reste ; un jardin trop grand est signalé
+  await settings.getByLabel('Terrain').fill('200');
+  await expect(settings.getByLabel('Jardin')).toHaveValue('50');
+  await settings.getByLabel('Jardin').fill('90');
+  await expect(settings.getByText(/240 m² au sol, pour un terrain de 200 m²/)).toBeVisible();
+  await settings.getByLabel('Terrain').fill('');
+  await settings.getByRole('button', { name: 'Revenir aux valeurs proposées' }).click();
+  await expect(total).toHaveText(proposed, { useInnerText: true });
+  await settings.getByRole('group', { name: 'Options' }).getByRole('button', { name: /Jardin/ }).click();
+  await expect(settings.getByLabel('Jardin')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
