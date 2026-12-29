@@ -50,8 +50,12 @@ export default function ThreadPage() {
   async function send(event?: FormEvent) {
     event?.preventDefault(); if (!body.trim() || sending) return;
     setSending(true); setError(''); const value = body; setBody('');
-    try { await api('/api/messages', { method: 'POST', body: JSON.stringify({ conversation_id: id, body: value, idempotency_key: crypto.randomUUID() }) }); await load(); }
-    catch (e: any) { setBody(value); setError(e.message); } finally { setSending(false); input.current?.focus(); }
+    if (pendingSend.current?.body !== value) pendingSend.current = { body: value, key: crypto.randomUUID() };
+    try {
+      await api('/api/messages', { method: 'POST', body: JSON.stringify({ conversation_id: id, body: value, idempotency_key: pendingSend.current.key }) });
+      pendingSend.current = null;
+      await load();
+    } catch (e: any) { setBody(value); setError(e.message); } finally { setSending(false); input.current?.focus(); }
   }
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); }
