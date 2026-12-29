@@ -121,7 +121,7 @@ for (const [name, preview] of Object.entries({
   } else {
     await offers.getByRole('button', { name: 'Annuler l’attribution', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Attribution impossible à annuler' });
-    await expect(dialog.getByRole('link', { name: name === 'versement' ? 'Voir les versements' : 'Voir le contrat' })).toBeVisible();
+    await expect(dialog.getByRole('link', { name: name === 'versement' ? 'Voir les paiements' : 'Voir le contrat' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Confirmer l’annulation' })).toHaveCount(0);
     await shot(page, `5-bloque-${name}`, info.project.name);
     await page.keyboard.press('Escape');

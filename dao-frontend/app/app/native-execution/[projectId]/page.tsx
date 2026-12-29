@@ -23,7 +23,7 @@ import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 
 type Section = 'planning' | 'journal' | 'metres' | 'perimetre' | 'choix' | 'versements' | 'reception' | 'documents' | 'conditions';
 type ProjectDocument = { id: string; owner_id: string; original_name: string; status: string; share_scope: string };
-const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Quantités réalisées', perimetre: 'Modifications des travaux', choix: 'Choix du Client', versements: 'Versements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions' };
+const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Quantités réalisées', perimetre: 'Modifications des travaux', choix: 'Choix du Client', versements: 'Paiements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions' };
 
 /**
  * « Suivi du chantier » (#387 phase 2): the single entry for following works. Every existing module stays, grouped in

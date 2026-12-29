@@ -12,7 +12,7 @@ async function openPayments(page: Page, projectId: string) {
   await waitForContent(page);
   const section = page.getByTestId("lot-payments");
   await section.waitFor();
-  await expect(section.getByText("Chargement des versements…")).toHaveCount(0, { timeout: 20_000 });
+  await expect(section.getByText("Chargement des paiements…")).toHaveCount(0, { timeout: 20_000 });
   return section;
 }
 
@@ -21,8 +21,8 @@ test("Façons de payer : étapes vérifiées, demande, avis de D.A.O. et retour 
   const subject = syntheticLabel("Étape", testInfo.project.name);
   const client = await as("clientA"), admin = await as("admin");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
-  const lotTitle = (await (await openPayments(client, projectId)).getByTestId("payment-lot").getAttribute("aria-label"))!.replace("Versements du lot ", "");
-  const row = `Voir les versements : ${lotTitle}`;
+  const lotTitle = (await (await openPayments(client, projectId)).getByTestId("payment-lot").getAttribute("aria-label"))!.replace("Paiements du lot ", "");
+  const row = `Voir les paiements : ${lotTitle}`;
   const openLot = async (page: Page) => {
     await (await openPayments(page, projectId)).getByRole("row", { name: row, exact: true }).click();
     return page.getByTestId("payment-lot");
