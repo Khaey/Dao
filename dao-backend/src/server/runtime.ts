@@ -57,6 +57,7 @@ import { createSubscriptionsHandler } from './subscriptionsHandler.js';
 import { createCommissionHandler } from './commissionHandler.js';
 import { createTechnicalControlsHandler } from './technicalControlsHandler.js';
 import { createSupplyInvitationsHandler } from './supplyInvitationsHandler.js';
+import { createSupplyPhotosHandler } from './supplyPhotosHandler.js';
 import { createPhoneAlertsHandler, createSitePhotosHandler } from './sitePhotosHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
@@ -212,6 +213,15 @@ export function createTechnicalControlsApi(request:Request) {
 export function createSupplyInvitationsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createSupplyInvitationsHandler({db:db as any,resolveActor,sendInvitation:input=>sendSupplyInvitationEmail(input,emailConfiguration())});
+}
+/** #1088: photos of rented equipment, private to the two parties of the order. */
+export function createSupplyPhotosApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const {service,readUpload}=uploadedPhotos();
+  const files=()=>service().storage.from('dao-private');
+  return createSupplyPhotosHandler({db:db as any,service,resolveActor,readUpload,
+    signUpload:async path=>{const {data,error}=await files().createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},
+    signRead:async paths=>{const {data}=await files().createSignedUrls(paths,3600);return Object.fromEntries((data??[]).flatMap((link:any)=>link.signedUrl?[[link.path,link.signedUrl]]:[]));}});
 }
 export function createSitePhotosApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
