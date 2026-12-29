@@ -154,7 +154,8 @@ export async function sitePhotoJournalCases(db, test, { U, as }) {
     const emit = async (user, kind, payload = {}, at = null) => { await db.query("select set_config('request.jwt.claim.sub','',true)"); const id = await one('insert into public.notifications(user_id,kind,event_key,payload,created_at) values($1,$2,$3,$4,coalesce($5::timestamptz,now())) returning id', [user, kind, key(), { project_id: lot.project_id, workspace: 'client', ...payload }, at]); if (at) await db.query('update dao_private.push_queue set created_at=$2 where notification_id=$1', [id, at]); return id; };
     await db.query('delete from dao_private.push_subscriptions'); await db.query('delete from dao_private.push_queue');
     await as('clientA', () => db.query('select public.push_subscribe_v1($1,$2,$3,$4)', ['https://fcm.googleapis.com/fcm/send/x', 'B'.repeat(87), 'a'.repeat(22), 'fr']));
-    const bid = (await db.query("select v.id, v.publication_id from public.bid_versions v join public.bid_items i on i.bid_version_id=v.id join public.award_items a on a.bid_item_id=i.id where a.id=$1", [lot.id])).rows[0];
+    // Les offres du jeu d'essai ont la même date d'envoi : prendre celle que le rappel tient pour la dernière, pas une au hasard.
+    const bid = (await db.query("select l.id, l.publication_id from public.bid_versions v join public.bid_items i on i.bid_version_id=v.id join public.award_items a on a.bid_item_id=i.id join public.bid_versions l on l.project_id=v.project_id and l.publication_id is not distinct from v.publication_id and l.status='submitted' where a.id=$1 order by l.submitted_at desc, l.id desc limit 1", [lot.id])).rows[0];
     const offer = { publication_id: bid.publication_id, bid_version_id: bid.id };
 
     // Choix : tout est actif au départ ; une famille coupée ne part plus, la cloche garde la notification.
