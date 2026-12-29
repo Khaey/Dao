@@ -42,11 +42,12 @@ export async function answerReserve(input: { awardItemId: string; reserve: Contr
 }
 
 export const MISSIONS = [
-  { id: 'plans', label: 'Plans et études' }, { id: 'quantities', label: 'Métrés et estimation' }, { id: 'planning', label: 'Planning et coordination' },
+  { id: 'plans', label: 'Plans et études' }, { id: 'quantities', label: 'Métrés et estimation' }, { id: 'offers', label: 'Avis sur les offres reçues' }, { id: 'planning', label: 'Planning et coordination' },
   { id: 'reception', label: 'Aide à la réception' }, { id: 'permit', label: 'Dossier de permis de construire' },
 ] as const;
 export const CONTROL_LABEL = 'Contrôle des travaux';
-export const missionLabel = (id: string) => id === 'control' ? CONTROL_LABEL : MISSIONS.find(item => item.id === id)?.label ?? id;
+export const PRICES_LABEL = 'Il peut voir les prix';
+export const missionLabel = (id: string) => id === 'control' ? CONTROL_LABEL : id === 'offer_prices' ? 'Prix des offres visibles' : MISSIONS.find(item => item.id === id)?.label ?? id;
 export type TeamMission = { id: string; name: string; status: 'proposed' | 'active' | 'declined'; missions: string[]; accordRequired: boolean; createdAt: string };
 export type WaitingInvitation = { id: string; email: string; missions: string[]; accordRequired: boolean; createdAt: string };
 export type EngineeringTeamView = { missions: TeamMission[]; waiting: WaitingInvitation[] };

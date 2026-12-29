@@ -6,8 +6,10 @@ import { createPhotoCheck, type SitePhotosPorts } from './sitePhotosHandler.js';
 export type TechnicalControlsPorts = Pick<SitePhotosPorts, 'db' | 'service' | 'resolveActor' | 'readUpload' | 'photoUrls'> & { sendInvitation: (input: MissionInvitationEmail) => Promise<void> };
 
 export const missionLabels: Record<string, string> = {
-  control: 'Contrôle des travaux', plans: 'Plans et études', quantities: 'Métrés et estimation', planning: 'Planning et coordination', reception: 'Aide à la réception', permit: 'Dossier de permis de construire',
+  control: 'Contrôle des travaux', plans: 'Plans et études', quantities: 'Métrés et estimation', offers: 'Avis sur les offres reçues', planning: 'Planning et coordination', reception: 'Aide à la réception', permit: 'Dossier de permis de construire',
 };
+// Le droit de voir les prix accompagne l'avis : ce n'est pas une mission de plus dans l'e-mail.
+const missionChoices = [...Object.keys(missionLabels), 'offer_prices'];
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Authorization' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,90}$/;
@@ -83,12 +85,12 @@ export function createTechnicalControlsHandler({ db, service, resolveActor, read
       if (body.action === 'invite') {
         const { projectId, email = null, professionalId = null, missions, accordRequired = false } = body;
         if (!only(body, ['projectId', 'email', 'professionalId', 'missions', 'accordRequired']) || !id(projectId) || (email !== null && typeof email !== 'string') || !optionalId(professionalId)
-          || !Array.isArray(missions) || !missions.every(mission => typeof mission === 'string' && Object.hasOwn(missionLabels, mission)) || typeof accordRequired !== 'boolean') return bad();
+          || !Array.isArray(missions) || !missions.every(mission => missionChoices.includes(mission)) || typeof accordRequired !== 'boolean') return bad();
         const { data, error } = await db.rpc('engineering_invite_v1', { p_project_id: projectId, p_email: email, p_professional_id: professionalId, p_missions: missions, p_accord_required: accordRequired });
         if (error) return refused(error);
         if (data.state !== 'waiting') return Response.json({ data: { state: 'proposed' } }, { headers });
         // L'invitation existe déjà : un e-mail non parti est dit au Client, jamais présenté comme envoyé.
-        const sent = await sendInvitation({ invitationId: data.invitationId, to: data.email, inviterName: data.inviterName ?? '', title: data.title, missions: missions.map(mission => missionLabels[mission]) }).then(() => true, () => false);
+        const sent = await sendInvitation({ invitationId: data.invitationId, to: data.email, inviterName: data.inviterName ?? '', title: data.title, missions: missions.flatMap(mission => missionLabels[mission] ?? []) }).then(() => true, () => false);
         return Response.json({ data: { state: 'waiting', sent } }, { headers });
       }
       return bad();

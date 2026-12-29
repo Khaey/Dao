@@ -237,6 +237,7 @@ function rpc(name:string,args:Row):unknown {
         status:!client||!paid?null:lots.every(l=>Number(l.confirmedMillimes)>=Number(l.revisedMillimes))?'paid':'partial'};}
     case 'engineering_followup_v1':return {version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
     case 'engineering_fees_v1':return [];
+    case 'offer_opinions_v1':return [];
     case 'engineering_team_v1':return {missions:[],waiting:[]};
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
     case 'project_decisions_v1':return decisions(site);
