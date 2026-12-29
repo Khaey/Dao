@@ -89,7 +89,7 @@ test('Client pays the Artisan and D.A.O. by two transfers, declared together', a
   await expect(page.getByText('l’argent des travaux va directement à l’Artisan')).toBeVisible();
   await shot(page, '4-client-virement', 'payment-request');
   await request.getByRole('button', { name: 'J’ai fait les deux virements' }).click();
-  const form = page.getByTestId('payment-form'); await form.getByLabel('Date du versement').fill('2026-12-27'); await form.getByRole('button', { name: 'Déclarer' }).click();
+  const form = page.getByTestId('payment-form'); await form.getByLabel('Date du paiement').fill('2026-12-27'); await form.getByRole('button', { name: 'Noter' }).click();
   await expect(page.getByTestId('client-commission')).toContainText('238 TND déclarés'); expect(sent[0]).toMatchObject({ action: 'declare', amountMillimes: '238000' });
 });
 

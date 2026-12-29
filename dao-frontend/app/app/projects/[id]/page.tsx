@@ -394,7 +394,7 @@ export default function ProjectDetail() {
     <DecisionNavigationPublisher projectId={id} count={decisionCount} closed={closedTabs} folded={folded} />
     {activeTab === 'today'
       ? awarded && synth.data
-        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={finished ? <StatusBadge vivid tone="success">Terminé</StatusBadge> : <ProgressRing percent={synth.data.global_percent} />}>{finished ? 'Chantier clôturé. Les versements et les garanties restent accessibles.' : synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
+        ? <ProjectHero photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1" row large aside={finished ? <StatusBadge vivid tone="success">Terminé</StatusBadge> : <ProgressRing percent={synth.data.global_percent} />}>{finished ? 'Chantier clôturé. Les paiements et les garanties restent accessibles.' : synthesisHeadline({ ...synth.data, decisions_pending: decisionCount ?? 0 }, maxDelay)}</ProjectHero>
         : <ProjectHero slim back={{ href: '/app/projects', label: 'Mes chantiers', mobileOnly: true }} photo={defaultProjectPhoto(project.project_type)} title={projectTitle} titleId="project-title" as="h1">
           {synth.ready && <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/85" aria-label="Informations du chantier">
             <li className="flex min-w-0 items-center gap-1.5"><MapPin size={15} aria-hidden="true" className="shrink-0 text-white/60" /><span data-testid="project-location" className="min-w-0 break-words">{location || 'Localisation à préciser'}</span></li>

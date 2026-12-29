@@ -49,7 +49,7 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await form.getByRole('button',{name:'Ajouter l’avancement'}).click();
   await expect(a.getByText(/Avancement du lot ajouté/)).toBeVisible();
   await capture('journal');
-  await a.getByRole('button',{name:'Versements',exact:true}).click();
+  await a.getByRole('button',{name:'Paiements',exact:true}).click();
   await expect(a.locator('main')).toContainText(/16\s*200\s*TND[\s\S]*8\s*100\s*TND[\s\S]*8\s*100\s*TND/);
   await expect(a.locator('main')).not.toContainText('Sahel Bâtiment');
   await capture('versements-artisan');

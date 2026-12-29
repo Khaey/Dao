@@ -38,7 +38,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   engineering_study_correction_requested: 'Corrections demandées', engineering_question_received: 'Question technique reçue',
   engineering_question_answered: 'Réponse technique disponible', engineering_inspection_scheduled: 'Visite technique programmée',
   engineering_report_available: 'Rapport technique disponible', decision_expected: 'Décision attendue',
-  payment_to_answer: 'Versement : votre réponse est attendue', payment_answered: 'Versement : réponse reçue',
+  payment_to_answer: 'Paiement : votre réponse est attendue', payment_answered: 'Paiement : réponse reçue',
   payment_request_received: 'Demande de paiement reçue', payment_request_refused: 'Demande de paiement refusée',
   payment_check_verified: 'Étape vérifiée par D.A.O.', payment_check_to_fix: 'Étape à corriger avant paiement', payment_due_soon: 'Une échéance de paiement approche',
   payment_held_received: 'Argent confié : dépôt reçu', payment_held_missing: 'Argent confié : dépôt non trouvé', payment_held_verified: 'Argent confié : étape vérifiée', payment_held_to_fix: 'Argent confié : étape à corriger',
