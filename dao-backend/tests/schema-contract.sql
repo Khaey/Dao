@@ -142,6 +142,8 @@ BEGIN
   -- Avenant à un contrat signé (#1083).
   expected_versions := expected_versions || ARRAY['20270102083000'];
   expected_versions := expected_versions || ARRAY['20270102090000'];
+  -- #1088 : compte Fournisseur / Loueur, éteint par défaut.
+  expected_versions := expected_versions || ARRAY['20270102100000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -241,6 +243,11 @@ BEGIN
       'public.initialize_my_engineering_account(text,text,text,text[])',
       'public.update_my_engineering_profile(text,text[])',
       'public.my_engineering_sites_v1()',
+      'public.supplier_open_v1()',
+      'public.initialize_my_supplier_account(text,text,text,text[])',
+      'public.my_supplier_profile_v1()',
+      'public.update_my_supplier_profile_v1(text,text[])',
+      'public.my_supplier_depot_v1(jsonb)',
       'public.engineering_fee_offer_v1(uuid,text,bigint,jsonb)',
       'public.engineering_fee_answer_v1(uuid,boolean)',
       'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',

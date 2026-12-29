@@ -383,6 +383,16 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Mission ajoutée à un architecte déjà présent** : la case « Contrôle des travaux » et la question « Qui contrôle ? » sont un seul choix. Le Client confie le contrôle à l'architecte déjà sur le chantier en un bouton ; c'est une mission de plus, acceptée à part et avec son propre prix, l'ancien prix ne change pas. La même mission n'est jamais confiée deux fois à la même personne. | Livré | #1014, migration `engineering_added_mission_v1` |
 | **Demande de prix au bureau d'études de D.A.O.** : l'Admin choisit, dans la fiche d'un compte Architecte, celui qui contrôle pour D.A.O. ; sans compte choisi, le Client ne voit pas ce choix. Le Client demande un prix depuis « Qui contrôle ? » et contrôle lui-même en attendant ; la mission ne commence jamais sans prix accepté. Le Client paie D.A.O. et le note ici : rien d'automatique. | Livré | #1014, migration `engineering_dao_office_v1` |
 
+## 17. Compte Fournisseur / Loueur (#1088)
+
+| Décision du propriétaire (29/12/2026) | État | Source |
+| --- | --- | --- |
+| **Un seul profil** « Fournisseur / Loueur » : vente, location, ou les deux ; plusieurs dépôts, chacun avec ses gouvernorats livrés. Le rôle `supplier` n'ouvre aucun chantier et n'en rend jamais membre. Le profil est rattaché au compte, pour qu'un Artisan puisse plus tard être aussi Loueur. | En PR (1 sur 4) | #1088, migration `supplier_account_v1` |
+| **Ouverture par l'Admin** : réglage `suppliers.accounts`, éteint par défaut. Éteint, l'inscription ne propose pas ce compte ; les comptes existants restent ouverts. | En PR (1 sur 4) | #1088 |
+| **Deux entrées, sans catalogue** : avant l'attribution, l'Artisan demande des prix pour préparer son devis, sans engagement ; après, il commande et suit. Ses prix d'achat restent confidentiels. | À développer (2 sur 4) | #1088 |
+| **Coût global engagé** du Client = contrats des Artisans + ses achats + ses locations, hors cautions, sans double compte. Aucune commission sur les achats directs au début. | À développer (3 sur 4) | #1088 |
+| **Location** : prolongation, état au départ et au retour, caution notée. | À développer (4 sur 4) | #1088 |
+
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 
 - Prix des abonnements et commission par défaut (#974) : ceux du code sont des hypothèses, rien ne s'active avant son choix.
