@@ -12,7 +12,9 @@ export const professionalTypeNames: Record<string, string> = {
 export type AvailabilityState = 'now' | 'soon' | 'to_discuss' | 'unavailable';
 type AvailabilityInput = { availability?: string | null; available_from?: string | null };
 
-const today = () => new Date().toISOString().slice(0, 10);
+import { tunisCalendarDay } from '../lib/tunis-calendar';
+
+const today = () => tunisCalendarDay();
 
 /** Effective availability: a scheduled date that has passed means available now. */
 export function availabilityOf(row: AvailabilityInput): AvailabilityState {
