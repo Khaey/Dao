@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tunisCalendarDay } from '../../dao-frontend/lib/tunis-calendar.js';
+import { tunisCalendarDay } from '../src/project-journey/tunis-calendar.js';
 
 test('D.A.O. calendar day follows Africa/Tunis across UTC midnight', () => {
   assert.equal(tunisCalendarDay(new Date('2026-12-28T23:30:00.000Z')), '2026-12-29');
