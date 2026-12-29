@@ -1,3 +1,4 @@
+import { openSettingsTopic } from '../settings-topic';
 import type { Page } from "@playwright/test";
 import { FIXTURES, resolveOwnedFixture, syntheticLabel } from "./transaction-fixtures";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
@@ -110,7 +111,7 @@ test("Façons de payer : étapes vérifiées, demande, avis de D.A.O. et retour 
 
   await admin.goto("/app/dao/settings");
   await waitForContent(admin);
-  await admin.getByRole("button", { name: "Paiement", exact: true }).click();
+  await openSettingsTopic(admin, "Paiement");
   await expect(admin.getByRole("switch", { name: "Argent confié à un intermédiaire" })).toHaveAttribute("aria-checked", "false");
   await snap(admin, "reglages-paiement-admin");
 });

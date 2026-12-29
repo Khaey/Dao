@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
+import { useOpenServices } from '../../../lib/open-services';
 import { ENGINEERING_ACTIVITIES, toggleActivity, type EngineeringActivity } from '../../../lib/engineering-work';
 import { SUPPLIER_ACTIVITIES, readSupplierOpen, type SupplierActivity } from '../../../lib/supplier';
 import { isLinkToken, keepLink } from '../../../lib/supply';
@@ -55,6 +56,7 @@ export default function Register() {
   const [fromMission, setFromMission] = useState(false);
   const [fromSupply, setFromSupply] = useState(false);
   const [supplyLink, setSupplyLink] = useState('');
+  const engineeringOpen = useOpenServices().engineering;
 
   useEffect(() => { void readSupplierOpen().then(setSupplierOpen); }, []);
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function Register() {
     setSaving(false);
   }
 
-  const choices = accountChoices.filter(choice => choice.value !== 'supplier' || supplierOpen);
+  const choices = accountChoices.filter(choice => choice.value === 'supplier' ? supplierOpen : choice.value !== 'engineering' || engineeringOpen || fromMission);
   const withActivities = (value: string) => value === 'engineering' || value === 'supplier';
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
   const emailLocked = fromMission || (fromSupply && !supplyLink) || Boolean(invitation?.recipient_email);

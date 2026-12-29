@@ -1,3 +1,4 @@
+import { openSettingsTopic } from '../settings-topic';
 import type { Page } from "@playwright/test";
 import { FIXTURES, resolveOwnedFixture } from "./transaction-fixtures";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
@@ -48,7 +49,7 @@ test("Argent confié : dépôt, réception, correction, retour au Client et mode
   const settings = async () => {
     await admin.goto("/app/dao/settings");
     await waitForContent(admin);
-    await admin.getByRole("button", { name: "Paiement", exact: true }).click();
+    await openSettingsTopic(admin, "Paiement");
     const toggle = admin.getByRole("switch", { name: MODE });
     await expect(admin.getByLabel("Nom affiché")).toBeVisible();
     return toggle;

@@ -1,132 +1,197 @@
 'use client';
+import Link from 'next/link';
 import { StaffButton as Button, StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Lock, Search } from 'lucide-react';
+import { ChevronRight, History as HistoryIcon, ListChecks, Lock, ShieldCheck, SlidersHorizontal, UserCog, UserSearch, type LucideIcon } from 'lucide-react';
 import { Badge, Card, DataTable, Input, Switch, type DataColumn } from '../ui';
+import { Chips, DeckCard, DetailPanel, SearchField } from '../referential/DeckTools';
+import { cn } from '../../lib/utils';
 import { useTargets } from './useTargets';
 import AdminDelegations from './AdminDelegations';
 import AdminIntegrations from './AdminIntegrations';
+import { topics, type TopicId, type TopicLink } from './topics';
 import {
-  SETTINGS_CATALOG, adminSettingCommand, paymentHolder, fetchAdminHistory, fetchAdminOverview, fetchAdminPreview, formatSettingValue,
+  SETTINGS_CATALOG, adminSettingCommand, definitionOf, paymentHolder, fetchAdminHistory, fetchAdminOverview, fetchAdminPreview, formatSettingValue,
   engineLabels, modeLabels, scopeLabels, settingLabel, sourceLabels, unitLabels, workspaceLabels, type AdminOverview, type PaymentHolder, type EffectiveSettings, type SettingEvent, type SettingOverride,
 } from '../../lib/settings';
 import { cleanRib, showRib, validRib } from '../payments/model';
 
-type Tab = 'features' | 'payment' | 'values' | 'exceptions' | 'delegations' | 'integrations' | 'preview' | 'history' | 'fixed';
-const tabs: Array<[Tab, string]> = [['features', 'Fonctions'], ['payment', 'Paiement'], ['values', 'Règles & délais'], ['exceptions', 'Exceptions'], ['delegations', 'Délégations'], ['integrations', 'Intégrations & API'],
-  ['preview', 'Simulation'], ['history', 'Historique'], ['fixed', 'Règles fixes']];
+type Tool = 'exceptions' | 'delegations' | 'preview' | 'history' | 'fixed';
+type View = TopicId | Tool;
+const tools: Array<[Tool, string, LucideIcon]> = [['exceptions', 'Exceptions', ListChecks], ['delegations', 'Délégations', UserCog], ['preview', 'Vérifier un compte', UserSearch], ['history', 'Historique', HistoryIcon], ['fixed', 'Règles fixes', ShieldCheck]];
 const fixedRules = ['Attribution commerciale par lot uniquement, jamais par sous-lot.', 'Accès aux données : JWT et RLS font foi ; un paramètre ne donne jamais un accès.',
-  'Suspension de compte : gérée dans Utilisateurs & rôles, pas ici.', 'Signature électronique, effets juridiques de la réception et garanties : décision séparée.',
-  'Devise TND / millimes ; fiscalité hors paramètres.', 'Le logiciel ne déplace aucun argent : il garde la trace de ce que chacun a confirmé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
+  'Suspension de compte : gérée dans Utilisateurs & rôles, pas ici.', 'Effets juridiques de la signature, de la réception et des garanties : décision séparée.',
+  'Devise TND, comptée en millimes.', 'Le logiciel ne déplace aucun argent : il garde la trace de ce que chacun a confirmé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
   'Secrets et exploitation (Supabase, e-mail, VPS, OCE) hors de l’interface produit.', 'Choix des titulaires (opt-in Artisan, coordonnées publiques, contrat par chantier) : modifiables seulement par eux.'];
-type Pending = { action: 'set' | 'clear'; input: Record<string, unknown>; summary: string } | null;
 type Def = (typeof SETTINGS_CATALOG)[number];
-const sections: Array<{ title: string; items: Tab[] }> = [
-  { title: 'Réglages', items: ['features', 'payment', 'values'] },
-  { title: 'Cas particuliers', items: ['exceptions', 'delegations'] },
-  { title: 'Prestataires', items: ['integrations'] },
-  { title: 'Contrôle', items: ['preview', 'history', 'fixed'] },
-];
-const tabLabel = Object.fromEntries(tabs) as Record<Tab, string>;
-// Capabilities grouped by business area so the Admin scans a short list instead of one long wall of cards.
-const areaOf = (key: string) => key.startsWith('suppliers.') ? 'Fournisseurs et loueurs' : key.startsWith('takeoffs.') ? 'Métrés et estimation' : key.startsWith('moderation.') ? 'Modération des profils' : key.startsWith('bids.') ? 'Offres et devis' : key.startsWith('contract.') ? 'Conditions et contrats' : key.startsWith('client.offer') ? 'Offres et devis' : 'Publication et invitations';
-const areas = ['Publication et invitations', 'Offres et devis', 'Conditions et contrats', 'Métrés et estimation', 'Fournisseurs et loueurs', 'Modération des profils'];
-/** Les réglages de paiement ont leur propre rubrique. */
-const isPayment = (def: { key: string }) => def.key.startsWith('payments.');
+type Ask = (action: 'set' | 'clear', input: Record<string, unknown>, summary: string) => void;
+type Active = (key: string, scope: string, ws?: string | null) => SettingOverride | undefined;
+type RowProps = { overview: AdminOverview; active: Active; ask: Ask; onExceptions: () => void };
+type Pending = { action: 'set' | 'clear'; input: Record<string, unknown>; summary: string } | null;
+/** Réglage courant : appliqué tout de suite, avec « Annuler ». Le motif reste demandé pour un réglage sensible ou une exception. */
+const QUICK_REASON = 'Changé depuis Paramètres, sans motif saisi';
 const normalize = (text: string) => text.toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const valueText = (def: Def, value: any) => def.type.kind === 'boolean' ? (value ? 'activé' : 'désactivé') : formatSettingValue(def.key, value);
 
 export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
-  const [tab, setTab] = useState<Tab>('features'), [data, setData] = useState<AdminOverview | null>(null), [error, setError] = useState(''), [status, setStatus] = useState('');
+  const [view, setView] = useState<View>('create'), [data, setData] = useState<AdminOverview | null>(null), [error, setError] = useState(''), [status, setStatus] = useState('');
+  const [undo, setUndo] = useState<(() => void) | null>(null), [changedOnly, setChangedOnly] = useState(false);
   const [pending, setPending] = useState<Pending>(null), [reason, setReason] = useState(''), [saving, setSaving] = useState(false), [query, setQuery] = useState('');
   const load = useCallback(async () => { setError(''); try { setData(await fetchAdminOverview()); } catch (e: any) { setError(e.message || 'Chargement impossible.'); } }, []);
   useEffect(() => { void load(); }, [load]);
-  const active = useCallback((key: string, scope: string, ws: string | null = null, user: string | null = null, project: string | null = null) =>
-    data?.overrides.find(o => o.key === key && o.scope === scope && o.workspace === ws && o.user_id === user && o.project_id === project), [data]);
-  function ask(action: 'set' | 'clear', input: Record<string, unknown>, summary: string) {
-    const current = active(String(input.key), String(input.scope), (input.workspace as string) ?? null, (input.user_id as string) ?? null, (input.project_id as string) ?? null);
-    setPending({ action, input: { ...input, expected_override_id: current?.id ?? null }, summary }); setReason(''); setStatus('');
+  const find = (key: string, scope: string, ws: string | null = null, user: string | null = null, project: string | null = null) =>
+    data?.overrides.find(o => o.key === key && o.scope === scope && o.workspace === ws && o.user_id === user && o.project_id === project);
+  const active: Active = (key, scope, ws = null) => find(key, scope, ws);
+  const say = (text: string) => { setUndo(null); setStatus(text); };
+  async function run(change: NonNullable<Pending>, why: string, before?: SettingOverride) {
+    setSaving(true); setError(''); say('');
+    try {
+      const done = await adminSettingCommand(change.action, { ...change.input, reason: why }); setPending(null);
+      setStatus(`${change.summary}. Enregistré.`);
+      if (why === QUICK_REASON) setUndo(() => () => void run({ action: before ? 'set' : 'clear', summary: 'Changement annulé',
+        input: { key: change.input.key, scope: 'global', ...(before ? { value: before.value, locked: before.locked } : {}), expected_override_id: done?.override_id ?? null } }, 'Changement annulé'));
+      await load();
+    } catch (e: any) { setError(e.message || 'Modification refusée.'); } finally { setSaving(false); }
   }
-  async function confirm() {
-    if (!pending) return; setSaving(true); setError('');
-    try { await adminSettingCommand(pending.action, { ...pending.input, reason }); setStatus('Modification enregistrée et historisée.'); setPending(null); await load(); }
-    catch (e: any) { setError(e.message || 'Modification refusée.'); } finally { setSaving(false); }
-  }
-  const definitions = useMemo(() => new Map((data?.definitions ?? []).map(d => [d.key, d])), [data]);
-  const matches = (def: Def) => !query.trim() || normalize(def.label).includes(normalize(query.trim()));
-  const capabilities = SETTINGS_CATALOG.filter(d => d.family === 'capability' && !isPayment(d) && matches(d)), values = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'int' && !isPayment(d) && matches(d));
-  const choices = SETTINGS_CATALOG.filter(d => d.family === 'value' && d.type.kind === 'enum' && matches(d));
-  const searchable = tab === 'features' || tab === 'values';
-  return <section className="space-y-6" aria-labelledby="staff-page-title">
-    <StaffHeader group="Gouvernance" title="Paramètres D.A.O" crumb="Paramètres" description="Chaque changement s’applique aux nouvelles actions uniquement : offres, accords, contrats et dossiers existants ne sont jamais réécrits. Motif obligatoire, historique complet." />
+  const ask: Ask = (action, input, summary) => {
+    if (saving) return;
+    const before = find(String(input.key), String(input.scope), (input.workspace as string) ?? null, (input.user_id as string) ?? null, (input.project_id as string) ?? null);
+    const change = { action, input: { ...input, expected_override_id: before?.id ?? null }, summary };
+    if (action === 'set' && input.scope === 'global' && !input.locked && !before?.locked && definitionOf(String(input.key))?.sensitivity === 'normal') { void run(change, QUICK_REASON, before); return; }
+    setPending(change); setReason(''); say('');
+  };
+  const open = (next: View) => { setView(next); setQuery(''); setChangedOnly(false); say(''); };
+  const changed = useMemo(() => new Set((data?.overrides ?? []).filter(o => (o.scope === 'global' && (o.locked || JSON.stringify(o.value) !== JSON.stringify(definitionOf(o.key)?.default))) || o.scope === 'role').map(o => o.key)), [data]);
+  const words = normalize(query.trim()), filtering = !!words || changedOnly;
+  const hit = (...texts: Array<string | undefined>) => !words || texts.some(text => text && normalize(text).includes(words));
+  const shown = topics.filter(topic => filtering || topic.id === view).map(topic => ({ ...topic,
+    groups: topic.groups.map(group => ({ ...group, keys: group.keys.filter(key => !filtering || (!changedOnly || changed.has(key)) && hit(settingLabel(key), definitionOf(key)?.help, group.title, topic.title)) })).filter(group => group.keys.length),
+    links: (topic.links ?? []).filter(link => !filtering || !changedOnly && hit(link.label, link.help, topic.title)) })).filter(topic => !filtering || topic.groups.length || topic.links.length);
+  const isTopic = topics.some(topic => topic.id === view);
+  const row: RowProps | null = data && { overview: data, active, ask, onExceptions: () => open('exceptions') };
+  const entry = (id: View, label: string, Icon: LucideIcon) => <button key={id} type="button" aria-current={!filtering && view === id ? 'page' : undefined} onClick={() => open(id)}
+    className={cn('flex min-h-10 w-full items-center gap-2.5 rounded-field px-3 text-left text-sm transition', !filtering && view === id ? 'bg-vif font-semibold text-white' : 'font-medium text-ink/75 hover:bg-deck-closed hover:text-ink')}><Icon size={17} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />{label}</button>;
+  return <section className="space-y-3 lg:space-y-4" aria-labelledby="staff-page-title">
+    <StaffHeader slim group="Gouvernance" title="Paramètres D.A.O" crumb="Paramètres" description="Un changement vaut pour la suite. Ce qui existe déjà ne bouge pas." />
     {tabs}
-    {data && <p className="text-xs text-black/55">Catalogue v{data.catalog_version} · version {data.version}</p>}
-    <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <nav aria-label="Rubriques des paramètres" className="flex gap-1 overflow-x-auto pb-1 lg:sticky lg:top-6 lg:flex-col lg:self-start lg:overflow-visible">
-        {sections.map(section => <div key={section.title} className="contents lg:block lg:space-y-1 lg:pb-3">
-          <p aria-hidden="true" className="hidden px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-black/35 lg:block">{section.title}</p>
-          {section.items.map(id => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}
-            className={`min-h-10 shrink-0 rounded-xl px-3 text-left text-sm font-semibold transition lg:w-full ${tab === id ? 'bg-vif text-white' : 'text-black/60 hover:bg-white hover:text-ink'}`}>{tabLabel[id]}</button>)}
-        </div>)}
+    <div className="grid gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-5">
+      <nav aria-label="Rubriques des paramètres" className="hidden space-y-1 self-start rounded-panel border border-deck-line bg-deck-card p-2 lg:sticky lg:top-4 lg:block">
+        {topics.map(topic => entry(topic.id, topic.title, topic.icon))}
+        <p className="border-t border-deck-line px-3 pb-1 pt-3 text-xs font-semibold text-ink/60">Cas particuliers et contrôle</p>
+        {tools.map(([id, label, Icon]) => entry(id, label, Icon))}
       </nav>
-      <div className="min-w-0 space-y-4">
-        {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-        <p role="status" aria-live="polite" className={status ? 'rounded-xl bg-teal/10 p-3 text-sm text-teal' : 'sr-only'}>{status}</p>
-        {searchable && <label className="relative block"><span className="sr-only">Rechercher un réglage</span><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-black/35" />
-          <Input className="pl-10" placeholder="Rechercher un réglage…" value={query} onChange={e => setQuery(e.target.value)} /></label>}
-        {!data ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-2xl bg-black/5" />)}</div> : <>
-          {tab === 'payment' && <PaymentSettings active={active} ask={ask} currentOf={def => Number(definitions.get(def.key)?.global_value ?? def.default)} />}
-          {tab === 'features' && (capabilities.length === 0 ? <Card className="border-dashed text-sm text-black/60">Aucun réglage ne correspond à « {query} ».</Card>
-            : areas.map(area => {
-              const rows = capabilities.filter(def => areaOf(def.key) === area);
-              if (!rows.length) return null;
-              return <Card key={area} className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">{area}</h2>
-                <ul className="divide-y divide-black/5">{rows.map(def => <CapabilityRow key={def.key} def={def} overview={data} active={active} ask={ask} />)}</ul></Card>;
-            }))}
-          {tab === 'values' && (values.length + choices.length === 0 ? <Card className="border-dashed text-sm text-black/60">Aucun réglage ne correspond à « {query} ».</Card>
-            : <>{values.length > 0 && <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">Délais et limites</h2><ul className="divide-y divide-black/5">{values.map(def => <ValueRow key={def.key} def={def} current={definitions.get(def.key)?.global_value ?? (def.default as number)} overridden={!!active(def.key, 'global')}
-              onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} onReset={() => ask('clear', { key: def.key, scope: 'global' }, `${def.label} : revenir à ${def.default}`)} />)}</ul></Card>}
-              {choices.length > 0 && <Card className="p-0"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">Assistant BTP</h2><ul className="divide-y divide-black/5">{choices.map(def => {
-                const global = active(def.key, 'global'), current = String(global ? global.value : def.default);
-                return <ChoiceRow key={def.key} def={def} current={current} overridden={!!global}
-                  onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${engineLabels[value] ?? value}`)}
-                  onReset={() => ask('clear', { key: def.key, scope: 'global' }, `${def.label} : revenir à ${engineLabels[String(def.default)] ?? def.default}`)} />;
-              })}</ul></Card>}</>)}
-          {tab === 'exceptions' && <Exceptions overview={data} ask={ask} />}
-          {tab === 'delegations' && <AdminDelegations onStatus={setStatus} />}
-          {tab === 'integrations' && <AdminIntegrations onStatus={setStatus} />}
-          {tab === 'preview' && <Preview />}
-          {tab === 'history' && <History />}
-          {tab === 'fixed' && <Card><h2 className="font-bold">Règles fixes (non configurables)</h2><ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-black/70">{fixedRules.map(r => <li key={r}>{r}</li>)}</ul></Card>}
-        </>}
+      <div className="min-w-0 space-y-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+          <SearchField label="Rechercher un réglage" value={query} onChange={setQuery} />
+          <Chips label="Filtrer les réglages" value={changedOnly ? 'changed' : 'all'} onChange={value => setChangedOnly(value === 'changed')} options={[['all', 'Tous'], ['changed', 'Modifiés', changed.size]]} />
+          <div className="col-span-2 lg:hidden"><select aria-label="Rubrique" value={view} onChange={e => open(e.target.value as View)} className="min-h-11 w-full rounded-field border border-deck-line bg-deck-card px-3 text-[15px] font-semibold text-ink">
+            <optgroup label="Réglages">{topics.map(topic => <option key={topic.id} value={topic.id}>{topic.title}</option>)}</optgroup>
+            <optgroup label="Cas particuliers et contrôle">{tools.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</optgroup></select></div>
+        </div>
+        {error && <p role="alert" className="rounded-field bg-red-50 p-3.5 text-sm text-red-800">{error}</p>}
+        <div className={status ? 'flex items-center justify-between gap-3 rounded-field border border-deck-line border-l-4 border-l-deck-green bg-deck-card px-3.5 py-2 text-sm text-ink' : 'sr-only'}><p role="status" aria-live="polite">{status}</p>
+          {undo && <button type="button" disabled={saving} onClick={undo} className="min-h-9 shrink-0 font-semibold text-teal hover:underline">Annuler</button>}</div>
+        {!row || !data ? !error && <div aria-busy="true" className="space-y-2"><p role="status" className="sr-only">Chargement…</p>{[0, 1, 2].map(k => <div key={k} className="h-16 animate-pulse rounded-panel bg-black/5" />)}</div>
+          : filtering || isTopic ? <>
+            {filtering && !shown.length && <DeckCard label="Aucun résultat"><p className="text-sm text-ink/70">{changedOnly ? 'Aucun réglage modifié : D.A.O. utilise partout ses valeurs de départ.' : `Aucun réglage ne correspond à « ${query} ».`}</p></DeckCard>}
+            {shown.map(topic => <DeckCard key={topic.id} label={topic.title}>
+              <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><topic.icon size={19} aria-hidden="true" className="text-vif" />{topic.title}</h2>
+              {topic.groups.map(group => <div key={group.title} data-testid={topic.id === 'payment' ? 'payment-settings' : undefined}>
+                <h3 className="rounded-field bg-deck-closed px-3 py-1.5 text-[13px] font-bold text-ink">{group.title}</h3>
+                <ul className="divide-y divide-deck-line">
+                  {!filtering && group.title === 'Quand payer' && <Always name="Par lot" help="En une fois, quand le lot est terminé." />}
+                  {!filtering && group.title === 'Comment payer' && <Always name="Virement direct" help="Le Client paie l’Artisan depuis sa banque." />}
+                  {group.keys.map(key => { const def = definitionOf(key)!; return key === 'payments.held' ? <HeldSettings key={key} def={def} row={row} /> : <SettingRow key={key} def={def} {...row} />; })}
+                </ul></div>)}
+              {topic.links.length > 0 && <div>{topic.groups.length > 0 && <h3 className="rounded-field bg-deck-closed px-3 py-1.5 text-[13px] font-bold text-ink">Réglé sur un autre écran</h3>}
+                <ul className="divide-y divide-deck-line">{topic.links.map(link => <LinkRow key={link.label} {...link} />)}</ul></div>}
+              {topic.id === 'integrations' && !filtering && <AdminIntegrations onStatus={say} />}
+            </DeckCard>)}
+          </> : <>
+            {view === 'exceptions' && <Exceptions overview={data} ask={ask} />}
+            {view === 'delegations' && <AdminDelegations onStatus={say} />}
+            {view === 'preview' && <Preview />}
+            {view === 'history' && <History />}
+            {view === 'fixed' && <Card><h2 className="font-bold">Règles fixes</h2><p className="mt-1 text-sm text-ink/70">Personne ne peut les changer ici.</p><ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink/80">{fixedRules.map(r => <li key={r}>{r}</li>)}</ul></Card>}
+          </>}
       </div>
     </div>
     {pending && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-4 sm:items-center">
       <Card role="dialog" aria-modal="true" aria-labelledby="pending-title" className="w-full max-w-lg space-y-3"><h2 id="pending-title" className="font-bold">Confirmer : {pending.summary}</h2>
-        <p className="text-sm text-black/60">Effet sur les nouvelles actions uniquement. Les éléments déjà créés restent visibles et terminables.</p>
-        <label className="block text-sm font-semibold">Motif (obligatoire)<textarea autoFocus value={reason} onChange={e => setReason(e.target.value)} maxLength={500} rows={2} className="mt-1 w-full rounded-xl border border-black/10 p-3 text-sm" /></label>
-        <div className="flex flex-wrap gap-2"><Button type="button" disabled={saving || reason.trim().length < 5} onClick={() => void confirm()}>{saving ? 'Enregistrement…' : 'Confirmer'}</Button>
-          <button type="button" className="min-h-10 rounded-xl px-4 text-sm font-semibold ring-1 ring-black/10 hover:bg-sand" onClick={() => setPending(null)}>Annuler</button></div></Card></div>}
+        <p className="text-sm text-ink/70">Vaut pour les nouvelles actions. Ce qui existe déjà ne bouge pas.</p>
+        <label className="block text-sm font-semibold">Motif (obligatoire)<textarea autoFocus value={reason} onChange={e => setReason(e.target.value)} maxLength={500} rows={2} className="mt-1 w-full rounded-field border border-deck-line bg-transparent p-3 text-sm" /></label>
+        <div className="flex flex-wrap gap-2"><Button type="button" disabled={saving || reason.trim().length < 5} onClick={() => void run(pending, reason)}>{saving ? 'Enregistrement…' : 'Confirmer'}</Button>
+          <button type="button" className="min-h-10 rounded-field border border-deck-line px-4 text-sm font-semibold hover:bg-sand" onClick={() => setPending(null)}>Annuler</button></div></Card></div>}
   </section>;
 }
 
-const paymentGroups: Array<[string, string[]]> = [
-  ['Quand payer', ['advance', 'milestone', 'monthly', 'sub_lot', 'free']], ['Comment payer', ['checked', 'card', 'held']],
-  ['Limites et rappels', ['advance_max_percent', 'max_installments', 'reminder_days', 'check_days']]];
-/** Paiement : le virement direct ne se coupe pas ; le reste s'active et se désactive. */
-function PaymentSettings({ active, currentOf, ask }: { active: (key: string, scope: string) => SettingOverride | undefined; currentOf: (def: Def) => number; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
-  const always = (name: string, help: string) => <li key={name} className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{name}</p><p className="mt-0.5 text-xs text-black/60">{help}</p></div><Badge><Lock size={12} className="mr-1" aria-hidden="true" />Toujours actif</Badge></li>;
-  return <>{paymentGroups.map(([title, keys], index) => <Card key={title} className="p-0" data-testid="payment-settings"><h2 className="border-b border-black/5 px-5 py-3 text-sm font-bold text-ink">{title}</h2>
-    <ul className="divide-y divide-black/5">
-      {index === 0 && always('Par lot', 'En une fois, quand le lot est terminé.')}
-      {index === 1 && always('Virement direct', 'Le Client paie l’Artisan depuis sa banque.')}
-      {keys.map(key => { const def = SETTINGS_CATALOG.find(d => d.key === `payments.${key}`)!; return def.family === 'value'
-        ? <PaymentLimit key={key} def={def} current={currentOf(def)} onSave={value => ask('set', { key: def.key, scope: 'global', value }, `${def.label} : ${value} ${unitLabels[(def.type as any).unit]}`)} />
-        : key === 'held' ? <HeldSettings key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />
-        : <PaymentSwitch key={key} def={def} on={(active(def.key, 'global')?.value ?? def.default) === true} ask={ask} />; })}</ul></Card>)}</>;
+function Always({ name, help }: { name: string; help: string }) {
+  return <li className="flex items-center gap-3 px-3 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{name}</p><p className="mt-0.5 text-[13px] text-ink/65">{help}</p></div><span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-ink/65"><Lock size={13} aria-hidden="true" />Toujours actif</span></li>;
 }
+function LinkRow({ href, label, help }: TopicLink) {
+  return <li><Link href={href} className="flex items-center gap-3 rounded-field px-3 py-3 hover:bg-deck-closed"><span className="min-w-0 flex-1"><span className="block font-semibold text-ink">{label}</span><span className="mt-0.5 block text-[13px] text-ink/65">{help}</span></span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-ink/45" /></Link></li>;
+}
+
+/** Une ligne : le nom, une phrase, la commande. Le reste est dans « Plus d’options ». */
+function SettingRow({ def, active, ask, overview, onExceptions, bare = false, disabled = false }: RowProps & { def: Def; bare?: boolean; disabled?: boolean }) {
+  const Row = bare ? 'div' : 'li', type = def.type, global = active(def.key, 'global'), current = global ? global.value : def.default, [more, setMore] = useState(false);
+  const exceptions = overview.overrides.filter(o => o.key === def.key && o.scope !== 'global').length;
+  const isChanged = !!global && JSON.stringify(global.value) !== JSON.stringify(def.default);
+  const set = (value: unknown) => ask('set', { key: def.key, scope: 'global', value, locked: false }, `${def.label} : ${valueText(def, value)}`);
+  const wide = type.kind !== 'boolean';
+  return <Row className={cn('flex gap-x-3 gap-y-2 px-3 py-3', wide ? 'flex-wrap items-center' : 'items-center')}>
+    <div className={cn('min-w-0 flex-1', wide && 'basis-full sm:basis-52')}><p className="font-semibold text-ink">{def.label}
+      {(isChanged || global?.locked || exceptions > 0) && <span className="ml-2 inline-flex flex-wrap gap-1.5 align-middle">{isChanged && <Badge tone="clay">Modifié</Badge>}{global?.locked && <Badge tone="red">Verrouillé</Badge>}{exceptions > 0 && <Badge>{exceptions} exception{exceptions > 1 ? 's' : ''}</Badge>}</span>}</p>
+      {def.help && <p className="mt-0.5 text-[13px] text-ink/65">{def.help}</p>}</div>
+    <div className={cn('flex items-center gap-2', wide ? 'min-w-0 max-sm:w-full max-sm:justify-between sm:shrink-0' : 'shrink-0')}>
+      {type.kind === 'boolean' && <Switch checked={current === true} disabled={disabled} label={def.label} onChange={() => set(current !== true)} />}
+      {type.kind === 'int' && <NumberField def={def} current={Number(current)} onSave={set} />}
+      {type.kind === 'enum' && <select aria-label={def.label} value={String(current)} onChange={e => set(e.target.value)} className="min-h-10 min-w-0 rounded-field border border-deck-line bg-transparent px-3 text-sm">{type.values.map(v => <option key={v} value={v}>{engineLabels[v] ?? v}</option>)}</select>}
+      {type.kind === 'enum_set' && <fieldset className="flex flex-wrap gap-2"><legend className="sr-only">{def.label}</legend>{type.values.map(mode => {
+        const list: string[] = Array.isArray(current) ? current : [], on = list.includes(mode), next = type.values.filter(m => m === mode ? !on : list.includes(m));
+        return <label key={mode} className={cn('flex min-h-9 items-center gap-2 rounded-chip border px-2.5 text-[13.5px]', on ? 'border-vif bg-deck-open text-ink' : 'border-deck-line text-ink/70')}>
+          <input type="checkbox" className="h-4 w-4 accent-vif" checked={on} disabled={next.length < type.minItems} onChange={() => set(next)} />{modeLabels[mode]}</label>; })}</fieldset>}
+      <button type="button" aria-label={`Plus d’options : ${def.label}`} title="Plus d’options" onClick={() => setMore(true)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-field text-ink/55 hover:bg-deck-closed hover:text-ink"><SlidersHorizontal size={16} aria-hidden="true" /></button>
+    </div>
+    {more && <SettingDetail {...{ def, active, ask, overview }} exceptions={exceptions} onExceptions={onExceptions} onClose={() => setMore(false)} />}
+  </Row>;
+}
+function NumberField({ def, current, onSave }: { def: Def; current: number; onSave: (value: number) => void }) {
+  const [value, setValue] = useState(String(current)); useEffect(() => setValue(String(current)), [current]);
+  const type = def.type as { min: number; max: number; unit: string }, n = Number(value), valid = value.trim() !== '' && Number.isInteger(n) && n >= type.min && n <= type.max;
+  return <form className="flex flex-wrap items-center gap-2 text-sm sm:justify-end" onSubmit={e => { e.preventDefault(); if (valid && n !== current) onSave(n); }}>
+    <Input type="number" aria-label={def.label} title={`De ${type.min} à ${type.max}`} min={type.min} max={type.max} value={value} aria-invalid={!valid} onChange={e => setValue(e.target.value)} className="w-[4.5rem] px-2 py-2 text-center tabular-nums" /><span className="text-[13px] sm:w-[4.5rem] text-ink/65">{unitLabels[type.unit]}</span>
+    {!valid ? <span className="text-xs text-red-700">De {type.min} à {type.max}</span> : n !== current && <Button type="submit">Enregistrer</Button>}</form>;
+}
+function SettingDetail({ def, active, ask, exceptions, onExceptions, onClose }: Pick<RowProps, 'active' | 'ask' | 'overview' | 'onExceptions'> & { def: Def; exceptions: number; onClose: () => void }) {
+  const global = active(def.key, 'global'), type = def.type, current = global ? global.value : def.default;
+  // La fenêtre se ferme avant la confirmation : une seule question à l'écran.
+  const go: Ask = (...change) => { onClose(); ask(...change); };
+  const line = 'flex items-start justify-between gap-4 py-2.5', action = 'min-h-10 w-full rounded-field border border-deck-line px-3 text-left text-sm font-semibold text-ink hover:bg-deck-closed';
+  const individual = def.scopes.some(scope => scope === 'account' || scope === 'project');
+  return <DetailPanel kicker="Plus d’options" title={def.label} sub={def.help} onClose={onClose}><div className="space-y-5 text-sm">
+    <dl className="divide-y divide-deck-line border-y border-deck-line text-ink">
+      <div className={line}><dt className="text-ink/65">Aujourd’hui</dt><dd className="text-right font-semibold">{formatSettingValue(def.key, current)}</dd></div>
+      <div className={line}><dt className="text-ink/65">Au départ</dt><dd className="text-right">{formatSettingValue(def.key, def.default)}</dd></div>
+      {type.kind === 'int' && <div className={line}><dt className="text-ink/65">Permis</dt><dd>de {type.min} à {type.max} {unitLabels[type.unit]}</dd></div>}
+      <div className={line}><dt className="text-ink/65">Concerne</dt><dd className="text-right">{def.workspaces.map(w => workspaceLabels[w]).join(', ')}</dd></div>
+      <div className={line}><dt className="text-ink/65">Prend effet</dt><dd className="text-right">{def.effect === 'live' ? 'tout de suite' : 'pour les nouvelles actions'}</dd></div>
+      {global && <div className={line}><dt className="text-ink/65">Dernier motif</dt><dd className="min-w-0 break-words text-right">{global.reason}</dd></div>}
+    </dl>
+    {def.scopes.includes('role') && type.kind === 'boolean' && def.workspaces.length > 1 && <div className="space-y-2"><h3 className="font-bold text-ink">Régler par profil</h3>{def.workspaces.map(ws => { const role = active(def.key, 'role', ws);
+      return <label key={ws} className="flex items-center justify-between gap-3">{workspaceLabels[ws]}<select value={role ? String(role.value) : 'inherit'} className="min-h-10 rounded-field border border-deck-line bg-transparent px-3" onChange={e => e.target.value === 'inherit' ? go('clear', { key: def.key, scope: 'role', workspace: ws }, `${def.label} (${workspaceLabels[ws]}) : comme tout le monde`)
+        : go('set', { key: def.key, scope: 'role', workspace: ws, value: e.target.value === 'true' }, `${def.label} (${workspaceLabels[ws]}) : ${e.target.value === 'true' ? 'activé' : 'désactivé'}`)}><option value="inherit">Comme tout le monde</option><option value="true">Activé</option><option value="false">Désactivé</option></select></label>; })}</div>}
+    <div className="space-y-2">
+      {individual && <button type="button" className={action} onClick={() => { onClose(); onExceptions(); }}>{exceptions ? `Voir les exceptions (${exceptions})` : 'Faire une exception pour un compte ou un chantier'}</button>}
+      {type.kind === 'boolean' && individual && <button type="button" className={action} onClick={() => go('set', { key: def.key, scope: 'global', value: current, locked: !global?.locked }, `${def.label} : ${global?.locked ? 'autoriser les exceptions' : 'interdire toute exception'}`)}>{global?.locked ? 'Autoriser de nouveau les exceptions' : 'Interdire toute exception (verrouiller)'}</button>}
+      {global && <button type="button" className={action} onClick={() => go('clear', { key: def.key, scope: 'global' }, `${def.label} : valeur de départ`)}>Revenir à la valeur de départ</button>}
+    </div></div></DetailPanel>;
+}
+
 const holders = [['dao', 'D.A.O.', 'L’équipe D.A.O. reçoit l’argent. Demande un agrément : voyez votre juriste avant d’activer.'], ['bank', 'Une banque', 'La banque garde l’argent sur un compte dédié.'], ['provider', 'Un prestataire', 'DHMAD ou un autre service d’escrow.']] as const;
 /** Qui garde l'argent, quand un lot choisit ce mode. Tout est confirmé à la main tant qu'aucune liaison automatique n'existe. */
-function HeldSettings({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
+function HeldSettings({ def, row }: { def: Def; row: RowProps }) {
+  const on = (row.active(def.key, 'global')?.value ?? def.default) === true;
   const [saved, setSaved] = useState<PaymentHolder | null>(null), [form, setForm] = useState<PaymentHolder | null>(null), [message, setMessage] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const show = (h: PaymentHolder | null) => { setSaved(h); setForm(h ? { ...h, rib: showRib(h.rib) } : { kind: 'provider', name: '', accountHolder: '', rib: '' }); };
   useEffect(() => { let live = true; paymentHolder().then(h => { if (live) show(h); }, e => { if (live) setError(e?.message || 'Intermédiaire indisponible.'); }); return () => { live = false; }; }, []);
@@ -138,7 +203,7 @@ function HeldSettings({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' 
     try { show(await paymentHolder({ kind: form.kind, name: form.name.trim(), accountHolder: form.accountHolder.trim(), rib: cleanRib(form.rib) })); setMessage('Intermédiaire enregistré. Il vaut pour les nouveaux accords.'); }
     catch (e: any) { setError(e?.message || 'Intermédiaire non enregistré.'); } finally { setBusy(false); }
   }
-  return <li data-testid="held-settings"><PaymentSwitch bare def={def} on={on} ask={ask} disabled={!on && !saved} />
+  return <li data-testid="held-settings"><SettingRow bare def={def} {...row} disabled={!on && !saved} />
     {form && <form className="space-y-4 px-5 pb-4 text-sm" onSubmit={e => { e.preventDefault(); void save(); }}><fieldset><legend className="mb-2 font-semibold text-ink">Qui garde l’argent ?</legend><div className="grid gap-2 lg:grid-cols-3">{holders.map(([value, title, help]) => <label key={value} className={`flex cursor-pointer items-start gap-2.5 rounded-field border p-3 ${form.kind === value ? 'border-vif bg-deck-open' : 'border-deck-line'}`}>
         <input type="radio" name="held-kind" className="mt-0.5 h-4 w-4 flex-none accent-vif" checked={form.kind === value} onChange={() => change(saved?.kind === value ? { ...saved, rib: showRib(saved.rib) } : { kind: value, name: value === 'dao' ? 'D.A.O.' : '', accountHolder: '', rib: '' })} /><span className="min-w-0"><strong className="text-ink">{title}</strong><span className="block text-xs text-black/60">{help}</span></span></label>)}</div></fieldset>
       <div className="grid gap-3 lg:grid-cols-3">{([['Nom affiché', 'name', 'DHMAD'], ['Titulaire du compte', 'accountHolder', ''], ['RIB (20 chiffres)', 'rib', '']] as const).map(([text, key, hint]) => <label key={key} className="block text-xs font-semibold text-ink/75">{text}<Input className="mt-1" value={form[key]} placeholder={form.kind === 'provider' ? hint : ''} disabled={busy} maxLength={key === 'name' ? 80 : 120} onChange={e => change({ [key]: e.target.value })} /></label>)}</div>
@@ -148,88 +213,8 @@ function HeldSettings({ def, on, ask }: { def: Def; on: boolean; ask: (a: 'set' 
       {!same && <Button type="submit" disabled={busy || !ok}>Enregistrer</Button>}</form>}
     {error && <p role="alert" className="px-5 pb-4 text-sm text-red-700">{error}</p>}</li>;
 }
-function PaymentSwitch({ def, on, ask, bare, disabled }: { def: Def; on: boolean; bare?: boolean; disabled?: boolean; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
-  const Row = bare ? 'div' : 'li';
-  return <Row className="flex items-center gap-3 px-5 py-3"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>
-    <div className="flex shrink-0 items-center gap-2.5 text-sm"><span className={on ? 'font-semibold text-teal' : 'text-black/50'}>{on ? 'Actif' : 'Inactif'}</span>
-      <Switch checked={on} disabled={disabled} label={def.label} onChange={() => ask('set', { key: def.key, scope: 'global', value: !on, locked: false }, `${def.label} : ${on ? 'désactiver' : 'activer'}`)} /></div></Row>;
-}
-function PaymentLimit({ def, current, onSave }: { def: Def; current: number; onSave: (value: number) => void }) {
-  const [value, setValue] = useState(String(current)); useEffect(() => setValue(String(current)), [current]);
-  const type = def.type as { min: number; max: number; unit: string }, n = Number(value), valid = value.trim() !== '' && Number.isInteger(n) && n >= type.min && n <= type.max;
-  return <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3"><div className="min-w-40 flex-1"><p className="font-semibold text-ink">{def.label}</p><p className="mt-0.5 text-xs text-black/60">{def.help}</p></div>
-    <form className="flex shrink-0 items-center gap-2.5 text-sm" onSubmit={e => { e.preventDefault(); if (valid && n !== current) onSave(n); }}>
-      <Input type="number" aria-label={def.label} min={type.min} max={type.max} value={value} aria-invalid={!valid} onChange={e => setValue(e.target.value)} className="w-20 text-center tabular-nums" /><span className="w-16 text-black/60">{unitLabels[type.unit]}</span>
-      {n !== current && <Button type="submit" disabled={!valid}>Enregistrer</Button>}</form></li>;
-}
 
-function CapabilityRow({ def, overview, active, ask }: { def: Def; overview: AdminOverview; active: (key: string, scope: string, ws?: string | null) => SettingOverride | undefined; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
-  const global = active(def.key, 'global'), exceptions = overview.overrides.filter(o => o.key === def.key && ['account', 'project'].includes(o.scope)).length;
-  const current = global ? global.value : def.default;
-  const roleRows = def.scopes.includes('role') && def.type.kind === 'boolean' && def.workspaces.length > 1;
-  return <li className={`flex gap-3 px-5 py-4 sm:flex-row sm:items-start ${def.type.kind === 'enum_set' ? 'flex-col' : 'flex-row items-start'}`}>
-    <div className="min-w-0 flex-1">
-      <p className="font-semibold text-ink">{def.label}</p>
-      {def.help && <p className="mt-0.5 text-xs text-black/60">{def.help}</p>}
-      <p className="mt-0.5 text-xs text-black/50">{def.workspaces.map(w => workspaceLabels[w]).join(' · ')}{def.ownerChoice ? ' · + consentement de l’Artisan' : ''}{def.delegable ? ' · délégable' : ''}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {global && <Badge tone="clay">Modifié pour la plateforme</Badge>}
-        {global?.locked && <Badge tone="red"><Lock size={12} className="mr-1" aria-hidden="true" />Verrouillé</Badge>}
-        {exceptions > 0 && <Badge>{exceptions} exception{exceptions > 1 ? 's' : ''}</Badge>}
-        {global && <button type="button" className="min-h-8 px-1 text-xs font-semibold text-teal hover:underline" onClick={() => ask('clear', { key: def.key, scope: 'global' }, `${def.label} : revenir à la valeur par défaut`)}>Rétablir le défaut</button>}
-        {def.type.kind === 'boolean' && <button type="button" className="min-h-8 px-1 text-xs font-semibold text-black/55 hover:text-ink hover:underline" onClick={() => ask('set', { key: def.key, scope: 'global', value: current, locked: !global?.locked }, `${def.label} : ${global?.locked ? 'déverrouiller' : 'verrouiller (coupe toutes les exceptions)'}`)}>{global?.locked ? 'Déverrouiller' : 'Verrouiller'}</button>}
-      </div>
-      {roleRows && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-black/60"><span className="font-semibold">Par espace :</span>{def.workspaces.map(ws => {
-        const role = active(def.key, 'role', ws);
-        return <label key={ws} className="flex items-center gap-1.5">{workspaceLabels[ws]}<select value={role ? String(role.value) : 'inherit'} className="min-h-8 rounded-lg border border-black/10 bg-white px-2 py-1 text-xs"
-          onChange={e => e.target.value === 'inherit' ? ask('clear', { key: def.key, scope: 'role', workspace: ws }, `${def.label} (${workspaceLabels[ws]}) : hériter`) : ask('set', { key: def.key, scope: 'role', workspace: ws, value: e.target.value === 'true' }, `${def.label} (${workspaceLabels[ws]}) : ${e.target.value === 'true' ? 'actif' : 'restreint'}`)}>
-          <option value="inherit">Hérite</option><option value="true">Actif</option><option value="false">Restreint</option></select></label>;
-      })}</div>}
-    </div>
-    <div className="flex shrink-0 items-center gap-3 sm:pt-0.5">
-      {def.type.kind === 'enum_set' ? <fieldset className="flex flex-wrap gap-2"><legend className="sr-only">{def.label}</legend>{def.type.values.map(mode => {
-          const list: string[] = Array.isArray(current) ? current : [], on = list.includes(mode), next = on ? list.filter(m => m !== mode) : [...list, mode];
-          return <label key={mode} className={`flex min-h-9 items-center gap-2 rounded-lg border px-2.5 text-sm ${on ? 'border-teal/40 bg-teal/[0.06] text-ink' : 'border-black/10 text-black/60'}`}>
-            <input type="checkbox" className="h-4 w-4 accent-teal" checked={on} disabled={!next.length}
-              onChange={() => ask('set', { key: def.key, scope: 'global', value: (def.type as any).values.filter((m: string) => next.includes(m)) }, `${def.label} : ${on ? 'retirer' : 'ajouter'} « ${modeLabels[mode]} »`)} />{modeLabels[mode]}</label>;
-        })}</fieldset>
-        : <><span className={`text-sm font-semibold ${current === false ? 'text-clay' : 'text-teal'}`}>{current === false ? 'Restreint' : 'Actif'}</span>
-          <Switch checked={current !== false} label={`${def.label} sur la plateforme`} onChange={() => ask('set', { key: def.key, scope: 'global', value: current === false, locked: false }, `${def.label} : ${current === false ? 'activer' : 'restreindre'} sur la plateforme`)} /></>}
-    </div>
-  </li>;
-}
-
-function ChoiceRow({ def, current, overridden, onSave, onReset }: { def: any; current: string; overridden: boolean; onSave: (v: string) => void; onReset: () => void }) {
-  const [value, setValue] = useState(current); useEffect(() => setValue(current), [current]);
-  return <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-    <div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p>
-      {def.help && <p className="mt-0.5 text-xs text-black/60">{def.help}</p>}
-      <p className="mt-0.5 text-xs text-black/50">Défaut : {engineLabels[def.default] ?? def.default} · {def.effect === 'live' ? 'effet immédiat' : 'nouveaux dossiers uniquement'} · clé dans Intégrations & API</p>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">{overridden && <Badge tone="clay">Modifié pour la plateforme</Badge>}
-        {overridden && <button type="button" className="min-h-8 px-1 text-xs font-semibold text-teal hover:underline" onClick={onReset}>Rétablir le défaut</button>}</div></div>
-    <div className="flex shrink-0 flex-wrap items-center gap-2"><label className="text-sm"><span className="sr-only">{def.label}</span>
-      <select value={value} onChange={e => setValue(e.target.value)} className="min-h-10 rounded-xl border border-black/10 bg-white px-3 py-2 text-sm">
-        {def.type.values.map((v: string) => <option key={v} value={v}>{engineLabels[v] ?? v}</option>)}</select></label>
-      <Button type="button" disabled={value === current} onClick={() => onSave(value)}>Enregistrer</Button></div>
-  </li>;
-}
-
-function ValueRow({ def, current, overridden, onSave, onReset }: { def: any; current: number; overridden: boolean; onSave: (v: number) => void; onReset: () => void }) {
-  const [value, setValue] = useState(String(current)); useEffect(() => setValue(String(current)), [current]);
-  const n = Number(value), valid = Number.isInteger(n) && n >= def.type.min && n <= def.type.max && n !== current;
-  return <li className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-    <div className="min-w-0 flex-1"><p className="font-semibold text-ink">{def.label}</p>
-      <p className="mt-0.5 text-xs text-black/50">Défaut {def.default} · bornes {def.type.min}–{def.type.max} {unitLabels[def.type.unit]} · {def.effect === 'live' ? 'effet immédiat' : 'nouveaux dossiers uniquement'}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">{overridden && <Badge tone="clay">Modifié pour la plateforme</Badge>}
-        {overridden && <button type="button" className="min-h-8 px-1 text-xs font-semibold text-teal hover:underline" onClick={onReset}>Rétablir le défaut</button>}</div></div>
-    <div className="flex shrink-0 items-center gap-2"><label className="flex items-center gap-2 text-sm"><span className="sr-only">{def.label}</span>
-      <Input type="number" min={def.type.min} max={def.type.max} value={value} onChange={e => setValue(e.target.value)} className="w-24 py-2 text-right tabular-nums" /><span className="text-black/55">{unitLabels[def.type.unit]}</span></label>
-      <Button type="button" disabled={!valid} onClick={() => onSave(n)}>Enregistrer</Button></div>
-  </li>;
-}
-
-
-function Exceptions({ overview, ask }: { overview: AdminOverview; ask: (a: 'set' | 'clear', i: Record<string, unknown>, s: string) => void }) {
+function Exceptions({ overview, ask }: { overview: AdminOverview; ask: Ask }) {
   const { targets, error } = useTargets();
   const keys = SETTINGS_CATALOG.filter(d => d.family === 'capability' && d.implemented && d.scopes.some(s => s === 'account' || s === 'project'));
   const [form, setForm] = useState({ key: keys[0]?.key ?? '', scope: 'account', target: '', workspace: '', value: 'false', until: '', modes: [] as string[] });

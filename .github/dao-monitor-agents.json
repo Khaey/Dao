@@ -444,6 +444,12 @@
       "agent": "CLAUDE Fournisseur",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 1091,
+      "agent": "CLAUDE Paramètres",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
