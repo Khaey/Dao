@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { formatSupportDate, LIMITS, replyToTicket, SupportUnavailable, ticketStatusLabels, staffStatusLabels, type SupportMessage, type SupportTicket, type TicketStatus } from '../../lib/support-client';
 
@@ -18,6 +18,7 @@ export default function TicketThread({ ticket, messages, viewer, onSent }: {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const pending = useRef<{ body: string; key: string } | null>(null);
   const closed = ticket.status === 'closed';
 
   async function send(event: FormEvent) {
@@ -25,7 +26,8 @@ export default function TicketThread({ ticket, messages, viewer, onSent }: {
     const text = body.trim();
     if (!text) return;
     setSending(true); setError('');
-    try { await replyToTicket(ticket.id, text); setBody(''); await onSent(); }
+    if (pending.current?.body !== text) pending.current = { body: text, key: crypto.randomUUID() };
+    try { await replyToTicket(ticket.id, text, pending.current.key); pending.current = null; setBody(''); await onSent(); }
     catch (exception) { setError(exception instanceof SupportUnavailable ? 'L’assistance est momentanément indisponible. Votre message n’a pas été envoyé.' : (exception as Error).message); }
     finally { setSending(false); }
   }
