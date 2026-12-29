@@ -108,8 +108,8 @@ export async function sitePhotoJournalCases(db, test, { U, as }) {
     await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });
     const [offer] = await claim();
     eq(await one("select coalesce(current_setting('request.jwt.claim.sub',true),'')"), '', 'the server identity is restored ');
-    eq(offer.kind, 'bid_received'); eq(offer.targetId, bid.publication_id); eq(typeof offer.projectTitle, 'string');
-    eq((await as('clientA', () => one('select public.my_notifications_s2(50,null,null,false,false)'))).rows.find(n => n.kind === 'bid_received').target_id, bid.publication_id);
+    eq(offer.kind, 'bid_received'); eq(offer.targetId, bid.publication_id ?? lot.project_id); eq(offer.sourceId, bid.publication_id ? null : bid.id, 'private offer '); eq(typeof offer.projectTitle, 'string');
+    eq((await as('clientA', () => one('select public.my_notifications_s2(50,null,null,false,false)'))).rows.find(n => n.kind === 'bid_received').target_id, bid.publication_id ?? lot.project_id);
 
     // Déjà lue, plus autorisée, ou trop ancienne : rien ne part, et rien ne reste en file.
     const read = await emit(U.clientA, 'bid_received', { workspace: 'client', publication_id: bid.publication_id, bid_version_id: bid.id });

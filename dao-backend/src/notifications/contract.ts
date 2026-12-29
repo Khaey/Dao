@@ -99,6 +99,8 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
   if (kind === 'offer_opinion_requested') return '/app/engineering/offers';
+  // Offre privée : aucune publication, la source le dit ; la cible est alors le chantier.
+  if (kind === 'bid_received' && sourceId != null) return `/app/projects/${targetId}?tab=decisions#direct-offers`;
   if (kind === 'bid_received' || kind === 'offer_opinion_received') return `/app/publications/${targetId}#offres`;
   if (kind === 'bid_result') return '/app/artisan/offers';
   if (kind.startsWith('payment_') || kind.startsWith('commission_')) return `/app/native-execution/${targetId}?section=versements`;
