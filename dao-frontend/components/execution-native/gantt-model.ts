@@ -25,7 +25,7 @@ export interface GanttRow {
   finishVarianceDays: number | null;
   incomplete: boolean;
   inCycle: boolean;
-  blockedByCycle: boolean;
+  blockedByCycle?: boolean;
   milestones: GanttMilestone[];
 }
 export interface GanttDependency { id: string; from: string; to: string; state: string; supported: boolean }
