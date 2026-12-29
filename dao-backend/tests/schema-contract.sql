@@ -144,6 +144,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102090000'];
   -- #1088 : compte Fournisseur / Loueur, éteint par défaut.
   expected_versions := expected_versions || ARRAY['20270102100000'];
+  -- #1088 : demandes de prix, commandes, livraisons et paiements notés.
+  expected_versions := expected_versions || ARRAY['20270102110000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -248,6 +250,20 @@ BEGIN
       'public.my_supplier_profile_v1()',
       'public.update_my_supplier_profile_v1(text,text[])',
       'public.my_supplier_depot_v1(jsonb)',
+      'public.supply_suppliers_v1(uuid,text,uuid)',
+      'public.supply_request_v1(jsonb)',
+      'public.supply_invite_v1(uuid,text)',
+      'public.supply_claim_v1(text)',
+      'public.supply_quote_v1(jsonb)',
+      'public.supply_keep_v1(uuid,uuid,boolean)',
+      'public.supply_order_v1(uuid,text)',
+      'public.supply_delivery_v1(uuid,date,jsonb,text)',
+      'public.supply_issue_v1(uuid,text,text,text)',
+      'public.supply_issue_answer_v1(uuid,text,text)',
+      'public.supply_payment_v1(uuid,bigint,date,text,text)',
+      'public.supply_payment_answer_v1(uuid,text)',
+      'public.supply_buyer_v1(uuid)',
+      'public.supply_supplier_v1()',
       'public.engineering_fee_offer_v1(uuid,text,bigint,jsonb)',
       'public.engineering_fee_answer_v1(uuid,boolean)',
       'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',

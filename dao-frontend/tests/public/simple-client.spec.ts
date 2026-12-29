@@ -194,6 +194,21 @@ test('travaux engagés : le menu complet revient tout seul', async ({ page, isMo
   await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 10);
 });
 
+// #1088 — Exemple d'Ahmed : 30 000 de pose + 45 000 de matériaux + 2 000 de location = 77 000 TND, la caution et l'achat annulé à part.
+test('achats du Client : le coût global engagé compte chaque somme une seule fois', async ({ page, isMobile }) => {
+  await signIn(page, { lots: true, dates: true, started: true });
+  const order = (kind: string, totalMillimes: string, cancelled = false) => ({ id: `${kind}${totalMillimes}`, kind, totalMillimes, cancelled, issues: [], payments: [], lines: [], deliveries: [] });
+  const request = (orders: object[], role = 'client') => ({ id: String(Math.random()), role, title: 'Ciment', kind: 'sale', closed: false, items: [], quotes: [], orders });
+  await page.route('**/rest/v1/rpc/supply_buyer_v1', route => route.fulfill({ json: { projectId: id, role: 'client', canAsk: true, site: 'Maison', governorateId: 'g1', place: 'Sousse', lots: [], requests: [request([order('sale', '45000000')]), request([order('rent', '2000000')]), request([order('sale', '9000000', true)]), request([order('sale', '7000000')], 'contractor')] } }));
+  await page.route('**/api/projects/budget**', route => route.fulfill({ json: { data: { projectId: id, nonContractual: true, planned: { available: false }, awarded: { count: 1, amountMillimes: '30000000' }, acceptedChanges: { acceptedCount: 0, netMillimes: '0', plusMillimes: '0', minusMillimes: '0' }, revisedAwardedMillimes: '30000000', situations: { byStatus: {}, quantityOnly: true }, lots: [] } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const tiles = page.getByTestId('global-cost'); await expect(tiles).toBeVisible();
+  for (const amount of [/77\s000/, /30\s000/, /45\s000/, /2\s000/]) await expect(tiles.getByText(amount).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Demander un prix' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await shot(page, `budget-${isMobile ? 'mobile' : 'pc'}`);
+});
+
 test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {
   await signIn(page, { lots: true, dates: false });
   await page.goto(`/app/projects/${id}/review`);

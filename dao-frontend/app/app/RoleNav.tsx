@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileSignature, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, BadgeDollarSign, DraftingCompass, type LucideIcon } from 'lucide-react';
+import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileSignature, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, BadgeDollarSign, DraftingCompass, Truck, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { announceWorkspaceChange } from '../../lib/workspace-events';
@@ -89,8 +89,8 @@ function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: {
         { key: 'projects', label: 'Mes chantiers', href: '/app/engineering/mandates', icon: FolderKanban, on: pathname === '/app/engineering/mandates' },
         { key: 'controls', label: 'Contrôles', href: '/app/engineering/controls', icon: ClipboardCheck, on: pathname === '/app/engineering/controls' },
       ] : supplier ? [
-        { key: 'file', label: 'Mon dossier', href: '/app/fournisseur/dossier', icon: BadgeCheck, on: pathname === '/app/fournisseur/dossier' },
-        { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
+        { key: 'requests', label: 'Demandes', href: '/app/fournisseur/demandes', icon: Inbox, on: pathname.startsWith('/app/fournisseur/demandes') },
+        { key: 'orders', label: 'Commandes', href: '/app/fournisseur/commandes', icon: Truck, on: pathname.startsWith('/app/fournisseur/commandes') },
       ] : [
       { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
@@ -266,6 +266,8 @@ export default function RoleNav() {
     { href: '/app/engineering/offers', label: 'Avis sur les offres', icon: ReceiptText, show: engineer },
     { href: '/app/engineering/payments', label: 'Mes paiements', icon: Wallet, show: engineer },
     { href: '/app/engineering/qualifications', label: 'Mon dossier', icon: BadgeCheck, show: engineer },
+    { href: '/app/fournisseur/demandes', label: 'Demandes de prix', icon: Inbox, show: supplier },
+    { href: '/app/fournisseur/commandes', label: 'Commandes', icon: Truck, show: supplier },
     { href: '/app/fournisseur/dossier', label: 'Mon dossier', icon: BadgeCheck, show: supplier },
     { href: '/app/dao', label: 'Tableau de bord', icon: LayoutDashboard, show: staff },
     { href: '/app/projects', label: 'Mes chantiers', icon: FolderKanban, show: has('client') || has('contractor') },

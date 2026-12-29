@@ -14,6 +14,7 @@ import { ToolButton } from '../../../../../components/ui/layout';
 import { StaffButton } from '../../../../../components/backoffice/PageChrome';
 import { DeckCard, LotTitle } from '../../../../../components/referential/DeckTools';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
+import { SupplyCard } from '../../../../../components/supply/BuyerPages';
 import QuoteByWork, { deckField } from '../../../../../components/artisan/QuoteByWork';
 import { decimalToMilli, hasPrice, lineTotal, quoteLineFromRow, quotePayload, quoteProblem, quoteRows, quoteTotal, type QuoteLine } from '../../../../../lib/bid-quote';
 import { SubLotLinksEditor, SubLotsEditor } from '../../../../../components/artisan/BidSubLots';
@@ -309,6 +310,7 @@ export default function ArtisanPublicationDetail() {
   ];
   return <section className="mx-auto max-w-6xl space-y-3.5">{confirmDialog}
     <ProjectHero slim as="h1" photo="/simulateur/construire.webp" title="Mon devis" back={{ href: '/app/artisan', label: 'DAO disponibles' }}><span>{publication.safe_title}</span>{hint && <> · <span>{hint.text}</span></>}</ProjectHero>
+    <SupplyCard projectId={publication.project_id} />
     <DeckCard label="Le chantier">
       <div className="flex flex-wrap items-center gap-2"><Badge>{visibilityLabel[publication.visibility] ?? 'DAO'}</Badge><Badge tone={closed ? 'red' : 'teal'}>{closed ? 'Fermé' : 'Ouvert'}</Badge></div>
       {publication.safe_description && <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{publication.safe_description}</p>}

@@ -9,6 +9,7 @@ import { Button, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
 import { ENGINEERING_ACTIVITIES, toggleActivity, type EngineeringActivity } from '../../../lib/engineering-work';
 import { SUPPLIER_ACTIVITIES, readSupplierOpen, type SupplierActivity } from '../../../lib/supplier';
+import { isLinkToken, keepLink } from '../../../lib/supply';
 import { signUpErrorMessage, type SignUpAnswers } from '../../../lib/account-setup';
 import { readPendingSimulation } from '../../../components/simulator/storage';
 
@@ -52,6 +53,8 @@ export default function Register() {
   const [awaiting, setAwaiting] = useState(false);
   const [resent, setResent] = useState('');
   const [fromMission, setFromMission] = useState(false);
+  const [fromSupply, setFromSupply] = useState(false);
+  const [supplyLink, setSupplyLink] = useState('');
 
   useEffect(() => { void readSupplierOpen().then(setSupplierOpen); }, []);
   useEffect(() => {
@@ -72,6 +75,13 @@ export default function Register() {
       setFromMission(true);
       setAccountType('engineering');
       setEmail(missionEmail);
+    }
+    // Demande de prix (#1088) : son adresse, si elle a été invitée par e-mail, ou le lien reçu, gardé jusqu'à la création du compte.
+    const supplierLink = new URLSearchParams(window.location.hash.slice(1)).get('fournisseur')?.trim() ?? '';
+    if (!target && supplierLink) {
+      if (/^[^\s@]+@[^\s@]+$/.test(supplierLink)) setEmail(supplierLink);
+      else if (isLinkToken(supplierLink)) { keepLink(supplierLink); setSupplyLink(supplierLink); }
+      setAccountType('supplier'); setFromSupply(true);
     }
     if (!target) {
       setCheckingInvitation(false);
@@ -128,7 +138,7 @@ export default function Register() {
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: answers, emailRedirectTo: confirmationUrl() },
+      options: { data: { ...answers, ...(supplyLink ? { supply_link: supplyLink } : {}) }, emailRedirectTo: confirmationUrl() },
     });
     if (signUpError) {
       setError(signUpErrorMessage(signUpError));
@@ -168,7 +178,7 @@ export default function Register() {
   const choices = accountChoices.filter(choice => choice.value !== 'supplier' || supplierOpen);
   const withActivities = (value: string) => value === 'engineering' || value === 'supplier';
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
-  const emailLocked = fromMission || Boolean(invitation?.recipient_email);
+  const emailLocked = fromMission || (fromSupply && !supplyLink) || Boolean(invitation?.recipient_email);
   const loginHref = returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/auth/login';
 
   return <main className="flex min-h-dvh flex-col bg-sand text-ink">
