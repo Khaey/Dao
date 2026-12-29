@@ -11,7 +11,7 @@ import { answerPayment, answerPrice, feeLines, notePayment, readAmount, showAmou
 import { formatMillimes } from '../../lib/money';
 import { DAO_OFFICE, missionLabel } from '../../lib/technical-controls';
 import { cn } from '../../lib/utils';
-import { tunisCalendarDay } from '../../lib/tunis-calendar';
+import { tunisCalendarDay } from '../../../dao-backend/src/project-journey/tunis-calendar';
 
 const row = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-deck-line px-4 py-3 text-sm lg:px-5';
 const today = () => tunisCalendarDay();
