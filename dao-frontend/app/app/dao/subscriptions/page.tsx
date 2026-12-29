@@ -5,7 +5,7 @@ import { StaffHeader } from '../../../../components/backoffice/PageChrome';
 import SummaryTile, { summaryGrid } from '../../../../components/project-tabs/SummaryTile';
 import { day, field, label, Primary, ReasonForm } from '../../../../components/payments/parts';
 import { showRib, validRib } from '../../../../components/payments/model';
-import { Switch } from '../../../../components/settings/AdminSettings';
+import { Switch } from '../../../../components/ui';
 import { Card, DataTable, SidePanel, StatusBadge, ToolButton, useConfirm, type DataColumn } from '../../../../components/ui';
 import { workItemsApi } from '../../../../components/work-items/workItemsApi';
 import { tndToMillimes } from '../../../../lib/bid-sub-lots';

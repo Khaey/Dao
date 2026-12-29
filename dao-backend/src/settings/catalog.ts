@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 11;
+export const SETTINGS_CATALOG_VERSION = 12;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -189,6 +189,15 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'payments.check_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 3,
     workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
     enforcedBy: ['lot_payment_check_json'], label: 'Délai de vérification', help: 'Ensuite, le Client peut payer sans attendre D.A.O.' }),
+  value({ key: 'notifications.answer_reminder_days', type: { kind: 'int', min: 1, max: 14, unit: 'day' }, default: 2,
+    workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['send_answer_reminders'], label: 'Rappel d’une réponse attendue', help: 'Un seul rappel par demande restée sans réponse.' }),
+  value({ key: 'notifications.quiet_from_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 21,
+    workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : début de la nuit', help: 'Heure de Tunis. Les alertes attendent la fin de la nuit.' }),
+  value({ key: 'notifications.quiet_until_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 7,
+    workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : fin de la nuit', help: 'Heure de Tunis. La même heure au début et à la fin supprime la pause.' }),
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis' }),

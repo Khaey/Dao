@@ -114,8 +114,17 @@ export function createPhoneAlertsHandler({ db, service, resolveActor }: Pick<Sit
   return async (request: Request) => {
     try {
       if (!await resolveActor(request.headers.get('authorization'))) return fail(401, 'UNAUTHENTICATED', 'Session expirée. Reconnectez-vous.');
+      if (request.method === 'GET' && new URL(request.url).searchParams.get('view') === 'preferences') {
+        const { data, error } = await db.rpc('push_preferences_v1', {});
+        return error ? refused(error) : Response.json({ data }, { headers });
+      }
       if (request.method === 'GET') return Response.json({ data: { publicKey: (await pushIdentity(service())).publicKey } }, { headers });
       const body: any = await request.json().catch(() => null);
+      if (request.method === 'PATCH') {
+        if (!only(body, ['muted', 'quiet']) || !Array.isArray(body.muted) || body.muted.length > 5 || body.muted.some((family: unknown) => typeof family !== 'string') || typeof body.quiet !== 'boolean') return fail(400, 'BAD_REQUEST', 'Choix invalide.');
+        const { data, error } = await db.rpc('push_preferences_update_v1', { p_muted: body.muted, p_quiet: body.quiet });
+        return error ? refused(error) : Response.json({ data }, { headers });
+      }
       if (!knownPushEndpoint(body?.endpoint)) return fail(400, 'BAD_REQUEST', 'Ce navigateur ne permet pas les alertes D.A.O.');
       const { error } = request.method === 'DELETE' ? await db.rpc('push_unsubscribe_v1', { p_endpoint: body.endpoint })
         : await db.rpc('push_subscribe_v1', { p_endpoint: body.endpoint, p_p256dh: String(body.p256dh ?? ''), p_auth: String(body.auth ?? ''), p_language: body.language === 'ar' ? 'ar' : 'fr' });

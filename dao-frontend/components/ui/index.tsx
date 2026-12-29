@@ -21,6 +21,13 @@ export function Badge({ children, tone = 'neutral', vivid = false }: { children:
   return <span className={cn('inline-flex items-center rounded-control px-2 py-0.5 text-xs font-semibold', vivid ? full[tone] : tones[tone])}>{children}</span>;
 }
 
+export function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: () => void }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange}
+    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25 disabled:opacity-50 ${checked ? 'bg-teal' : 'bg-black/20'}`}>
+    <span aria-hidden="true" className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+  </button>;
+}
+
 export function SectionHeading({ eyebrow, title, description, action }: { eyebrow?: string; title: string; description?: string; action?: React.ReactNode }) {
   return <div className="flex flex-wrap items-end justify-between gap-3"><div>{eyebrow && <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">{eyebrow}</p>}<h2 className="mt-1 text-xl font-bold tracking-tight text-ink">{title}</h2>{description && <p className="mt-1 max-w-2xl text-sm text-black/55">{description}</p>}</div>{action}</div>;
 }

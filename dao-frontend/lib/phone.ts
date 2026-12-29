@@ -38,10 +38,10 @@ export async function alertState(): Promise<AlertState> {
   if (Notification.permission === 'denied') return 'blocked';
   return Notification.permission === 'granted' && await currentSubscription() ? 'on' : 'off';
 }
-async function send(method: 'GET' | 'POST' | 'DELETE', body?: object) {
+async function send(method: 'GET' | 'POST' | 'DELETE' | 'PATCH', body?: object, query = '') {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await timedFetch('/api/phone-alerts', { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const response = await timedFetch(`/api/phone-alerts${query}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || 'Les alertes ne peuvent pas être activées pour le moment. Réessayez.');
   return payload.data;
@@ -67,6 +67,16 @@ export async function disableAlerts(): Promise<AlertState> {
   if (subscription) { await send('DELETE', { endpoint: subscription.endpoint }).catch(() => undefined); await subscription.unsubscribe(); }
   return alertState();
 }
+/** Choix du compte : ils portent seulement sur les alertes, la cloche garde tout. */
+export type AlertFamily = 'argent' | 'offres' | 'messages' | 'chantier' | 'photos';
+export type AlertChoices = { muted: AlertFamily[]; quiet: boolean; quietFrom: number; quietUntil: number };
+export const readAlertChoices = () => send('GET', undefined, '?view=preferences') as Promise<AlertChoices>;
+export const saveAlertChoices = ({ muted, quiet }: Pick<AlertChoices, 'muted' | 'quiet'>) => send('PATCH', { muted, quiet }) as Promise<AlertChoices>;
+
+/** Après une publication ou une offre envoyée : le moment où une alerte devient utile (AlertOffer l'affiche, ou non). */
+export const ALERT_OFFER = 'dao:proposer-alertes';
+export const offerAlerts = (moment: 'publication' | 'offre') => window.dispatchEvent(new CustomEvent(ALERT_OFFER, { detail: moment }));
+
 /** Avant une déconnexion : ce téléphone ne reçoit plus les alertes du compte et oublie ce qu'il a lu. Les envois en attente restent. */
 export async function releasePhone() {
   const work = async () => {

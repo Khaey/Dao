@@ -2,7 +2,7 @@
 import { StaffButton as Button, StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Lock, Search } from 'lucide-react';
-import { Badge, Card, DataTable, Input, type DataColumn } from '../ui';
+import { Badge, Card, DataTable, Input, Switch, type DataColumn } from '../ui';
 import { useTargets } from './useTargets';
 import AdminDelegations from './AdminDelegations';
 import AdminIntegrations from './AdminIntegrations';
@@ -34,13 +34,6 @@ const areas = ['Publication et invitations', 'Offres et devis', 'Conditions et c
 /** Les réglages de paiement ont leur propre rubrique. */
 const isPayment = (def: { key: string }) => def.key.startsWith('payments.');
 const normalize = (text: string) => text.toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-export function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: () => void }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange}
-    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25 disabled:opacity-50 ${checked ? 'bg-teal' : 'bg-black/20'}`}>
-    <span aria-hidden="true" className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
-  </button>;
-}
 
 export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>('features'), [data, setData] = useState<AdminOverview | null>(null), [error, setError] = useState(''), [status, setStatus] = useState('');
