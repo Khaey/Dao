@@ -44,7 +44,7 @@ function Dashboard() {
   const offerSignals = useClientOffers(clientIds, lots, !loading && !contractor);
   const agreements = useClientAgreements(clientIds, !loading && !contractor);
   const [failed, setFailed] = useState(false);
-  const [decisions, setDecisions] = useState<Record<string, number>>({});
+  const [decisions, setDecisions] = useState<Record<string, number | null>>({});
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -140,8 +140,9 @@ function Dashboard() {
     else if (row.status === 'client_review') todos.push({ key: `${row.id}-cr`, title: 'Dossier envoyé à D.A.O.', detail: `${title} · en attente de prise en charge`, href: `/app/projects/${row.id}`, cta: 'Suivre le dossier', waiting: true, rank: 5 });
     else if (row.status === 'dao_review') todos.push({ key: `${row.id}-dr`, title: 'Revue D.A.O. en cours', detail: `${title} · vous serez prévenu de la décision`, href: `/app/projects/${row.id}`, cta: 'Suivre le dossier', waiting: true, rank: 5 });
     if (signal?.state === 'to_compare' && signal.publicationId) todos.push({ key: `${row.id}-offers`, title: `${signal.offers} offre${signal.offers > 1 ? 's' : ''} reçue${signal.offers > 1 ? 's' : ''} à comparer`, detail: `${title} · ${signal.lots - signal.awardedLots} lot${signal.lots - signal.awardedLots > 1 ? 's' : ''} sans Artisan choisi`, href: `/app/publications/${signal.publicationId}#offres`, cta: 'Comparer les offres', rank: 1 });
-    const waiting = decisions[row.id] ?? 0;
-    if (waiting > 0) todos.push({ key: `${row.id}-decisions`, title: waiting > 1 ? `${waiting} décisions à traiter` : '1 décision à traiter', detail: title, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Ouvrir les décisions', rank: 1 });
+    const waiting = decisions[row.id];
+    if (waiting === null) todos.push({ key: `${row.id}-decisions-check`, title: 'Vérification des décisions incomplète', detail: `${title} · la lecture a échoué`, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Réessayer', rank: 0 });
+    else if (waiting != null && waiting > 0) todos.push({ key: `${row.id}-decisions`, title: waiting > 1 ? `${waiting} décisions à traiter` : '1 décision à traiter', detail: title, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Ouvrir les décisions', rank: 1 });
     for (const agreement of agreements.filter(item => item.projectId === row.id)) {
       if (agreement.state === 'none') todos.push({ key: agreement.awardId, title: 'Définir les conditions avec l’Artisan', detail: `${title} · calendrier et modalités, sans engagement juridique`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Définir les conditions', rank: 2 });
       else if (agreement.state === 'to_answer') todos.push({ key: agreement.awardId, title: 'Proposition de conditions à valider', detail: `${title} · l’Artisan attend votre réponse`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Voir la proposition', rank: 0 });
