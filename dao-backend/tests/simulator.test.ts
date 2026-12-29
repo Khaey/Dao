@@ -541,13 +541,17 @@ const BEFORE: Record<string, [number, number]> = {
   'renovation.apartment.full': [975, 1300], 'renovation.apartment.refresh': [340, 460], 'renovation.bathroom.all': [7250, 12000], 'renovation.facade.all': [45, 65], 'renovation.house.full': [1175,
   1575], 'renovation.house.refresh': [400, 540], 'renovation.kitchen.all': [26500, 44000],
 };
+// Clôture en mur (29/12/2026) : quantité relevée d'après trois devis ; seuls ces repères ont bougé depuis l'origine.
+const wallFence = (key: string) => /^other\.fence_(wall|stone)\./.test(key);
 test('price list: starting prices give exactly the amounts already online; one change moves only what uses it', () => {
   const prices = Object.fromEntries(workPrices.map(p => [p.code, p.amount]));
   assert.equal(workPrices.length, 28);
-  assert.deepEqual(Object.fromEntries(Object.entries(referenceRanges(prices)).map(([k, v]) => [k, v.map(x => x / 1000)]).sort()), Object.fromEntries(Object.entries(BEFORE).sort()));
+  const start = referenceRanges(prices);
+  assert.deepEqual(Object.fromEntries(Object.entries(start).filter(([k]) => !wallFence(k)).map(([k, v]) => [k, v.map(x => x / 1000)]).sort()), Object.fromEntries(Object.entries(BEFORE).filter(([k]) => !wallFence(k)).sort()));
+  for (const key of Object.keys(BEFORE).filter(wallFence)) assert.ok(start[key][0] / 1000 / BEFORE[key][0] > 1.15 && start[key][0] / 1000 / BEFORE[key][0] < 1.4, key);
   const dearer = referenceRanges({ ...prices, btp_work_tiling: prices.btp_work_tiling * 1.4 });
   for (const key of ['construction.house.confort', 'renovation.apartment.full', 'renovation.bathroom.all', 'building.housing.confort', 'other.extension.confort']) assert.ok(dearer[key][1] > BEFORE[key][1] * 1000, key);
-  for (const key of ['other.fence_wall.medium', 'other.hangar.metal', 'renovation.facade.all', 'building.basement.park']) assert.deepEqual(dearer[key], BEFORE[key].map(x => x * 1000), key);
+  for (const key of ['other.fence_wall.medium', 'other.hangar.metal', 'renovation.facade.all', 'building.basement.park']) assert.deepEqual(dearer[key], start[key], key);
 
   // La liste des prix utiles au simulateur est complète.
   referenceRanges(Object.fromEntries([...SIMULATOR_PRICE_CODES].filter(code => code in prices).map(code => [code, prices[code]])));
@@ -575,7 +579,7 @@ test('price list: 30 % off, then seven prices and walls raised from field quotes
   const lowered = Object.fromEntries(workPrices.map(p => { const step = p.amount < 100_000 ? 500 : p.amount < 1_000_000 ? 5_000 : 50_000; return [p.code, Math.round(p.amount * 7 / 10 / step) * step]; }));
   Object.assign(lowered, { btp_work_masonry: 45_000, dao_price_inner_plaster: 19_000, btp_work_facade_render: 26_000, btp_work_tiling: 60_000, btp_work_floor_screed_surface: 18_000, btp_work_demolition_surface: 18_000, btp_work_terrace: 110_000 });
   const online = Object.fromEntries(Object.entries(referenceRanges(lowered)).map(([key, value]) => [key, value.map(x => x / 1000)]));
-  for (const [key, value] of Object.entries(online)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .9, `${key} ${value}`);
+  for (const [key, value] of Object.entries(online)) if (!wallFence(key)) for (const i of [0, 1]) assert.ok(value[i] / BEFORE[key][i] > .64 && value[i] / BEFORE[key][i] < .9, `${key} ${value}`);
   // Huit prix nommés sortis de « Divers » (20270101160000) : mêmes totaux, puis chacun ne change que ce qui l'utilise.
   const named = Object.fromEntries([...readFileSync(new URL('../../supabase/migrations/20270101160000_btp_dao_prices_named_items_v1.sql', import.meta.url), 'utf8')
     .matchAll(/^ {2}\(27\d,'([a-z0-9_]+)','[a-z0-9]+','[^']+',(\d+)/gm)].map(m => [m[1], Number(m[2])]));
@@ -586,8 +590,8 @@ test('price list: 30 % off, then seven prices and walls raised from field quotes
   const moved = (code: string) => { const next = referenceRanges({ ...split, [code]: split[code] * 2 }); return Object.keys(next).filter(key => next[key][0] !== online[key][0] * 1000).map(key => key.replace(/\.[a-z]+$/, '')).filter((key, i, all) => all.indexOf(key) === i).sort().join(); };
   assert.deepEqual(Object.keys(named).map(moved), ['other.hangar', 'other.hangar', 'other.fence_mesh', 'other.fence_stone', 'building.housing,building.mixed', 'building.mixed,building.office', 'building.basement', 'building.basement']);
   const expected = { 'construction.house.confort': [950, 1300], 'renovation.apartment.full': [750, 1000], 'other.hangar.metal': [275, 350], 'renovation.kitchen.all': [18750, 31250],
-    'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [145, 195], 'other.fence_wall.medium': [235, 320],
-    'other.fence_wall.tall': [295, 400], 'other.fence_stone.low': [200, 270], 'other.fence_stone.medium': [330, 445], 'other.fence_stone.tall': [410, 555] };
+    'other.fence_mesh.low': [40, 55], 'other.fence_mesh.medium': [60, 80], 'other.fence_mesh.tall': [75, 100], 'other.fence_wall.low': [195, 265], 'other.fence_wall.medium': [320, 430],
+    'other.fence_wall.tall': [395, 535], 'other.fence_stone.low': [250, 340], 'other.fence_stone.medium': [410, 555], 'other.fence_stone.tall': [510, 690] };
   for (const [key, value] of Object.entries(expected)) assert.deepEqual(online[key], value, key);
 });
 
@@ -625,6 +629,15 @@ test('added works: priced from the list, equivalents only add the difference, ne
   assert.deepEqual([added.lines[0].basis, added.lines[0].min, added.lines[0].max], ['environ 60 m', 13150000, 19700000]);
   const house = price(nine, { rooms: null, condition: null, dwelling: null, model: 'r1', sizes: { surface: 150 } }, { ...prices, ...quoted });
   assert.ok(!house.lines.some(l => l.code === 'btp_work_escalier_en_beton')); assert.equal(house.unpriced.length, 0);
+  // Ouvrages de la migration du 29/12/2026 : chacun a un prix et une quantité, en rénovation comme en construction.
+  const quotes = Object.fromEntries([...readFileSync(new URL('../../supabase/migrations/20270102020000_btp_quotes_works_v1.sql', import.meta.url), 'utf8')
+    .matchAll(/^ {6}\(\d+,'(btp_work_[a-z0-9_]+)','btp_sub_[a-z_]+','[^']+','[a-z0-9]+',\d+(?:::bigint)?,(\d+)/gm)].map(m => [m[1], Number(m[2])]));
+  const fresh = Object.keys(quotes).map(code => code.replace('btp_work_', ''));
+  assert.equal(fresh.length, 14);
+  for (const scope of [{}, { rooms: null, condition: null, dwelling: null, model: 'r1', sizes: { surface: 150 } }]) {
+    const priced = price(fresh, scope, { ...prices, ...quotes });
+    assert.equal(priced.lines.length, fresh.length); assert.equal(priced.unpriced.length, 0);
+  }
   // Sans prix dans la liste ou ouvrage inconnu : signalé, jamais une erreur.
   assert.deepEqual(price(['climatiseur_split_12_000_btu', 'ouvrage_inconnu'], {}, Object.fromEntries(workPrices.map(p => [p.code, p.amount]))).unpriced.length, 2);
 });
