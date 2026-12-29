@@ -8,9 +8,11 @@ type RpcDb = { rpc(name: string, args: Record<string, unknown>): PromiseLike<{ d
 export type Language = 'fr' | 'ar';
 export type Translate = (text: string) => string;
 export type PhoneAlert = {
-  id: string; kind: NotificationKind | 'support_request' | 'support_reply'; targetId: string; sourceId?: string | null; workspace?: NotificationWorkspace;
+  id: string; kind: NotificationKind | 'support_request' | 'support_reply' | 'night_summary'; targetId: string; sourceId?: string | null; workspace?: NotificationWorkspace;
   projectTitle?: string | null; result?: string | null; subject?: string;
   note?: string; contractorName?: string; photos?: number; text?: string | null;
+  /** Rappel unique d'une réponse attendue ; photos regroupées ; nombre d'alertes de la nuit. */
+  reminder?: boolean; grouped?: boolean; count?: number;
 };
 const PUSH_SUBJECT = 'https://dao.tn';
 const EVERY_MS = 10_000, BATCH = 20;
@@ -21,6 +23,7 @@ const cut = (text: string, size: number) => text.length > size ? `${text.slice(0
 function photoText(alert: PhoneAlert, ar: boolean): [string, string] {
   const n = alert.photos ?? 1, note = alert.note ?? '', project = alert.projectTitle ?? 'Chantier';
   const count = ar ? (n === 1 ? 'تصويرة' : n === 2 ? 'زوز تصاور' : `${n} ${n <= 10 ? 'تصاور' : 'تصويرة'}`) : `${n} photo${n > 1 ? 's' : ''}`;
+  if (alert.grouped) return [ar ? 'تصاور جدد من المرمّة' : 'Nouvelles photos du chantier', ar ? `زادو ${count} في ${project}.` : `${count} ajoutées à ${project}.`];
   if (alert.kind === 'site_photo') return [ar && note === 'Photo du chantier' ? 'تصويرة من المرمّة' : note, ar ? `${alert.contractorName} زاد ${count} في ${project}.` : `${alert.contractorName} a ajouté ${count} à ${project}.`];
   const titles: Record<string, [string, string]> = {
     site_photo_question: ['Question du Client', 'سؤال من الكليون'], site_photo_reported: ['Le Client signale un point', 'الكليون نبّه على حاجة'], site_photo_reply: ['Réponse de l’Artisan', 'جواب من الصنايعي'],
@@ -32,13 +35,15 @@ function photoText(alert: PhoneAlert, ar: boolean): [string, string] {
 export function alertMessage(alert: PhoneAlert, language: Language, arabic: Translate = text => text) {
   const ar = language === 'ar', say = (text: string) => ar ? arabic(text) : text;
   let title: string, body: string, href: string, tag = alert.id;
-  if (alert.kind === 'support_request' || alert.kind === 'support_reply') {
+  if (alert.kind === 'night_summary') { title = ar ? `${alert.count} إشعارات جدد` : `${alert.count} nouvelles notifications`; body = say('Arrivées pendant la nuit.'); href = '/app/notifications'; tag = 'nuit'; }
+  else if (alert.kind === 'support_request' || alert.kind === 'support_reply') {
     title = say(alert.kind === 'support_reply' ? 'Réponse de l’équipe D.A.O.' : 'Nouvelle demande d’assistance'); body = alert.subject ?? '';
     href = alert.kind === 'support_reply' ? '/app/messages?onglet=assistance' : `/app/dao/support?ticket=${alert.targetId}`; tag = alert.targetId;
   } else {
     href = notificationHref(alert.kind, alert.targetId, alert.workspace, alert.sourceId ?? undefined);
     if (alert.kind.startsWith('site_photo')) { [title, body] = photoText(alert, ar); tag = alert.sourceId!; }
     else { title = say((alert.kind === 'bid_result' && bidResults[alert.result ?? '']) || notificationTitles[alert.kind]); body = alert.projectTitle ?? ''; }
+    if (alert.reminder) title = `${say('Rappel')} : ${title}`;
     if (alert.kind === 'project_message') tag = alert.targetId; // Une seule alerte par conversation, la dernière.
     // L'écran ouvert depuis l'alerte marque la notification comme lue (PhoneRuntime).
     const url = new URL(href, PUSH_SUBJECT); url.searchParams.set('alerte', alert.id); href = url.pathname + url.search + url.hash;

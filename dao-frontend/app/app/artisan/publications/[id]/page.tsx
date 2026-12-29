@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
+import { offerAlerts } from '../../../../../lib/phone';
 import { CalendarClock, CalendarDays, CheckCircle2, ChevronDown, Clock, Download, FileText, Hammer, HelpCircle, Lock, Package, Paperclip, Plus, Ruler, Send, Trash2, Wallet } from 'lucide-react';
 import { Badge, useConfirm, useUnsavedChanges } from '../../../../../components/ui';
 import { ToolButton } from '../../../../../components/ui/layout';
@@ -266,7 +267,7 @@ export default function ArtisanPublicationDetail() {
         const submitResponse = await fetch('/api/bids/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ version_id: versionId }) });
         const submitBody = await submitResponse.json();
         if (!submitResponse.ok) throw new Error(submitBody.error || 'Soumission de l’offre refusée.');
-        setVersion(submitBody.data); setMessage('Votre offre a été soumise. Elle est maintenant figée et visible par le client selon ses droits.');
+        setVersion(submitBody.data); setMessage('Votre offre a été soumise. Elle est maintenant figée et visible par le client selon ses droits.');offerAlerts('offre');
       } else setMessage('Brouillon enregistré. Vous pouvez encore le modifier avant la soumission.');
       await load();
     } catch (cause: any) { setError(cause?.message || 'Une erreur est survenue.'); } finally { setSaving(false); }
