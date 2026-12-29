@@ -117,7 +117,7 @@ test('simulateur : ouverture limitée, le prix s’affiche sans demander de coor
   await page.getByRole('button', { name: /J’ai le terrain/ }).click();
   await page.getByRole('button', { name: '200 m²' }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Passer' }).click();
   await page.getByRole('button', { name: /^Nabeul/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
@@ -160,7 +160,7 @@ test('simulateur : onglet ouvert réactualise la façade et retire les anciens m
   await page.getByRole('button', { name: /J’ai le terrain/ }).click();
   await page.getByRole('button', { name: '200 m²' }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: 'Passer' }).click();
   await page.getByRole('button', { name: /^Nabeul/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
@@ -221,6 +221,10 @@ test('simulateur : l’écran 1 propose 4 cartes photo et chaque parcours se ter
   await expect(panel.getByText(/pas encore relus par un professionnel/)).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Lots et travaux' })).toHaveCount(0);
   await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
+  // Le nombre exact de niveaux se règle dans le rapport : 1 500 m² sur 5 niveaux = 300 m² d'emprise.
+  const settings = page.getByRole('region', { name: 'Ajustez votre projet' });
+  await settings.getByRole('group', { name: 'Nombre de niveaux' }).getByRole('button', { name: 'Plus' }).click();
+  await expect(panel.getByText(/^300 m² d’emprise/)).toBeVisible();
 });
 
 test('simulateur : clôture chiffrée au mètre linéaire', async ({ page }) => {
@@ -297,9 +301,9 @@ test('simulateur : le projet se règle dans le rapport et le total suit', async 
   const proposed = await total.innerText();
   await settings.getByRole('group', { name: 'Salles de bain' }).getByRole('button', { name: 'Plus' }).click();
   await expect(total).not.toHaveText(proposed);
-  // le jardin proposé prend la place qui reste ; un jardin trop grand est signalé
+  // le jardin proposé tient dans la place qui reste, accès compris ; un jardin trop grand est signalé
   await settings.getByLabel('Terrain').fill('200');
-  await expect(settings.getByLabel('Jardin')).toHaveValue('50');
+  await expect(settings.getByLabel('Jardin')).toHaveValue('30');
   await settings.getByLabel('Jardin').fill('90');
   await expect(settings.getByText(/240 m² au sol, pour un terrain de 200 m²/)).toBeVisible();
   await settings.getByLabel('Terrain').fill('');
@@ -308,4 +312,25 @@ test('simulateur : le projet se règle dans le rapport et le total suit', async 
   await settings.getByRole('group', { name: 'Options' }).getByRole('button', { name: /Jardin/ }).click();
   await expect(settings.getByLabel('Jardin')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('simulateur : choix sans doublon, « Passer » sans choix seulement, fin jamais annoncée trop tôt', async ({ page }) => {
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: demoCatalog } }));
+  await page.goto('/simulateur');
+  await page.getByRole('button', { name: /Autre construction/ }).click();
+  await expect(page.getByText('Question 2', { exact: true })).toBeVisible();
+  await expect(page.getByText(/dernière question/)).toHaveCount(0);
+  await page.getByRole('button', { name: '← Retour' }).click();
+  await page.getByRole('button', { name: /Rénover mon logement/ }).click();
+  await page.getByRole('button', { name: /Une maison/ }).click();
+  const room = (name: RegExp) => page.getByRole('button', { name });
+  for (const name of [/^✓?Cuisine/, /^✓?Chambres/, /^✓?Façade/, /Tout le logement/]) await room(name).click();
+  await expect(page.locator('main button[aria-pressed="true"]')).toHaveCount(2); // tout le logement et la façade
+  await room(/^✓?Cuisine/).click();
+  await expect(room(/Tout le logement/)).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/simulateur?projet=construction');
+  await room(/Villa avec étage/).click(); await room(/J’ai une idée/).click(); await room(/^Continuer$/).click();
+  await expect(room(/^Continuer$/)).toHaveCount(0); await expect(room(/^Passer$/)).toBeVisible();
+  await room(/Jardin/).click();
+  await expect(room(/^Passer$/)).toHaveCount(0); await expect(room(/^Continuer$/)).toBeVisible();
 });

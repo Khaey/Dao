@@ -12,8 +12,15 @@ test('le moteur traduit les textes, les valeurs et les pluriels, et laisse les n
   expect(clean(translate('Mes chantiers'))).toBe('مرمّاتي');
   expect(clean(translate('  Mes chantiers  '))).toContain('مرمّاتي');
   expect(translate('Atelier Mosaïque')).toBeFalsy();
+  // Résumé du simulateur : chaque phrase est traduite, durées comprises (recette du 29/12/2026).
+  for (const [text, expected] of [['3 à 8 mois', 'من 3 لـ 8 أشهرة'], ['18 à 30 mois', 'من 18 لـ 30 شهر'], ['2 à 9 semaines', 'من 2 لـ 9 جمعات']]) expect(clean(translate(text))).toBe(expected);
+  for (const text of ['Vous avez le terrain ; les plans restent à faire. Envies : piscine, garage. Vous suivrez le chantier depuis l’étranger. Démarrage souhaité dans 3 à 6 mois.',
+    'À rafraîchir : cuisine, salle de bain. Surfaces déclarées : cuisine 12 m², salle de bain 6 m². Vous suivrez le chantier depuis l’étranger.',
+    'Taille non précisée : durée donnée pour environ 150 m². Durées estimées par D.A.O. selon la taille du chantier, à confirmer par un professionnel.',
+    'Clôture, mur en parpaings enduit, hauteur 2 m. Démarrage plus tard, sans date.']) expect(clean(translate(text)).replace('D.A.O', ''), text).not.toMatch(/[A-Za-zÀ-ÿ]{2}/);
   expect(clean(translate('Villa de plain-pied à Tunis'))).toBe('فيلّا أرضي في تونس');
   expect(clean(translate('120 m²'))).toBe('120 م²');
+  expect(translate('1 227 000 TND à 1 637 000 TND')).toBe('\u20661 227 000 – 1 637 000\u2069 د.ت');
   for (const label of ['Plans architecturaux', 'Terrassement et gros œuvre', 'Réseaux alimentation et évacuation']) expect(translate(label), label).toMatch(/[\u0600-\u06ff]/);
   expect(clean(translate('2. État'))).toBe('2. الحالة');
   for (const state of ['À signer', 'Signé déposé, à confirmer', 'Confirmé par les deux', 'Document contesté', 'Essai en ligne en cours', 'Retiré', 'Remplacé']) expect(translate(state), state).toMatch(/[\u0600-\u06ff]/);

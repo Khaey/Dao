@@ -540,6 +540,7 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
     if (cost.unpriced.some(u => u.code === WISH_WORKS.pool || u.code === 'pool') && a.wishes?.includes('pool') && !a.sizes?.pool) out.push({ title: 'Surface du bassin', detail: 'Non précisée : la piscine n’est pas chiffrée.', who: 'Vous' });
     const site = siteScope(a), plan = sitePlan(site), outdoor = site.wishes.some(w => w !== 'kitchen');
     if (a.sizes?.surface && outdoor && plan.over) out.push({ title: 'Place sur le terrain', detail: `La maison et ses options occupent environ ${plan.used} m² au sol, pour un terrain de ${a.sizes.land} m².`, who: 'Vous' });
+    else if (a.sizes?.surface && outdoor && plan.tight) out.push({ title: 'Accès et reculs', detail: `Il ne reste qu’environ ${plan.free} m² libres sur le terrain : accès et reculs à vérifier.`, who: 'Architecte et commune' });
     else if (outdoor && !a.sizes?.land) out.push({ title: 'Surface du terrain', detail: 'Non précisée : vérifiez que les options tiennent sur votre terrain.', who: 'Vous' });
   } else {
     if (a.condition === 'full' || a.condition === 'medium') out.push({ title: 'Diagnostic de l’existant', detail: 'Réseaux, humidité et structure à contrôler avant de chiffrer.', who: 'Professionnel ou bureau d’études' });

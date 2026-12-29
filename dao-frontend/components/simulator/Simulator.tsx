@@ -221,7 +221,11 @@ export default function Simulator() {
   };
   const toggle = (id: 'rooms' | 'wishes', value: string) => setAnswers(a => {
     const list = new Set<string>((a[id] as string[] | undefined) ?? []);
-    if (list.has(value)) list.delete(value); else list.add(value);
+    if (list.has(value)) list.delete(value); else {
+      // « Tout le logement » comprend déjà les pièces intérieures : jamais les deux à la fois. La façade reste à part.
+      if (id === 'rooms' && value !== 'facade') for (const room of [...list]) if (room !== 'facade' && (room === 'whole' || value === 'whole')) list.delete(room);
+      list.add(value);
+    }
     return { ...a, [id]: [...list] };
   });
   const toggleWork = (code: string, selected: boolean) => setAnswers(a => {
@@ -275,8 +279,9 @@ export default function Simulator() {
   // ---------- Questions ----------
   if ((steps as string[]).includes(screen) || screen === 'kind') {
     const id = screen as StepId;
-    const step = steps.indexOf(id) + 1, total = steps.length > 1 ? steps.length : 6;
-    const isLast = step === total;
+    const step = steps.indexOf(id) + 1, known = steps.length > 1 && (answers.kind !== 'other' || !!answers.other), total = known ? steps.length : 6;
+    // Tant que le parcours n'est pas choisi, le nombre de questions n'est pas annoncé.
+    const isLast = known && step === total;
     let body: React.ReactNode = null, canContinue = true, hint = '', showNext = false, optional = false;
     const title = id === 'sizes' ? 'Quelles dimensions, à peu près ?' : id === 'place' ? 'Où se trouve le chantier ?' : OPTIONS[id].t;
     const sub = id === 'sizes' ? 'Un ordre de grandeur suffit. Vous pourrez le modifier dans le rapport.' : id === 'place' ? 'Pour vous mettre en relation avec des professionnels de votre région.' : OPTIONS[id].s;
@@ -307,7 +312,7 @@ export default function Simulator() {
       </button>)}</div>;
     }
     return <div className="min-h-screen bg-sand pb-28 text-ink">
-      {header(`Question ${step} sur ${total}`, step, total)}
+      {header(known ? `Question ${step} sur ${total}` : `Question ${step}`, step, total)}
       <main className="mx-auto max-w-6xl px-5 py-8 md:px-6 md:py-12">
         <Trail answers={answers} steps={steps} current={id} onEdit={s => go(s)} />
         <p className="text-sm font-semibold uppercase tracking-[.2em] text-teal">Simulation gratuite · {isLast ? 'dernière question' : `environ ${Math.max(1, Math.ceil((total - step) * 0.3))} min`}</p>
@@ -317,8 +322,7 @@ export default function Simulator() {
       </main>
       {showNext ? <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 backdrop-blur"><div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-5 py-3 md:px-6">
         <span className="mr-auto text-sm text-ink/60">{hint}</span>
-        {optional ? <button onClick={() => go(nextOf(id))} className={`rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Passer</button> : null}
-        <button disabled={!canContinue} onClick={() => go(nextOf(id))} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white hover:bg-tealdark disabled:opacity-40 ${focus}`}>Continuer</button>
+        <button disabled={!canContinue} onClick={() => go(nextOf(id))} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white hover:bg-tealdark disabled:opacity-40 ${focus}`}>{optional && !answers.wishes?.length ? 'Passer' : 'Continuer'}</button>
       </div></div> : null}
     </div>;
   }
@@ -439,6 +443,7 @@ export default function Simulator() {
                 {TIERS.map(([k, l]) => <button key={k} aria-pressed={answers.tier === k} onClick={() => set({ tier: k })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${answers.tier === k ? 'bg-white text-teal shadow-sm' : 'text-ink/60'} ${focus}`}>{l}</button>)}</div></div> : null}
             </div>
             {missingSizes.map(k => <div key={k} className="mt-4 rounded-card bg-teal/5 p-4"><SizeRow sizeKey={k} value={undefined} onChange={v => setSize(k, v)} compact /></div>)}
+            {answers.kind === 'building' && answers.sizes?.total && answers.levels && report.cost.lines.length ? <BuildingSettings total={costValue} area={answers.sizes.total} levels={answers.levels} onArea={v => { if (v) setSize('total', v); }} onLevels={levels => set({ levels })} /> : null}
             {configurable ? <ProjectSettings answers={answers} total={costValue} onSize={setSize} onWish={toggleWish} onReset={resetSizes} /> : null}
             {report.cost.guide && <p role="note" className="mt-4 rounded-card bg-sand p-3 text-sm text-ink/85">{report.cost.notes[0]} {report.cost.perUnit && report.cost.notes[1]}</p>}
             {fenceScenario && <p className="mt-4 text-sm text-ink/80">{report.cost.notes[0]}</p>}
@@ -533,7 +538,19 @@ function ProjectSettings({ answers, total, onSize, onWish, onReset }: { answers:
       {has('kitchen') ? stepper('kitchenCount', 'Cuisines équipées', plan.kitchens) : null}{has('garage') ? stepper('garageCars', 'Voitures au garage', plan.cars) : null}
       {has('terrace') ? area('terrace', 'Terrasse', plan.terrace) : null}{has('garden') ? area('garden', 'Jardin', plan.garden) : null}{has('pool') ? area('pool', 'Bassin de la piscine', plan.pool) : null}
     </div>
-    {plan.over ? <p role="status" className="mt-3 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85">{`La maison et ses options occupent environ ${plan.used} m² au sol, pour un terrain de ${sizes.land} m².`}</p> : null}
+    {plan.over || plan.tight ? <p role="status" className="mt-3 rounded-card border border-amber-300 bg-amber-50 p-3 text-sm text-ink/85">{plan.over ? `La maison et ses options occupent environ ${plan.used} m² au sol, pour un terrain de ${sizes.land} m².` : `Il ne reste qu’environ ${plan.free} m² libres sur le terrain : accès et reculs à vérifier.`}</p> : null}
+    <p aria-live="polite" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-ink/10 pt-3 text-lg font-bold"><span>Total indicatif</span><span className="whitespace-nowrap">{total}</span></p>
+  </section>;
+}
+
+/** Bâtiment : la question donne un ordre de grandeur, le nombre exact de niveaux se règle ici. */
+function BuildingSettings({ total, area, levels, onArea, onLevels }: { total: string; area: number; levels: number; onArea: (value: number | null) => void; onLevels: (value: number) => void }) {
+  return <section aria-labelledby="sim-reglages" className="mt-6 rounded-panel border border-ink/10 bg-white p-4 md:p-5">
+    <h2 id="sim-reglages" className="text-lg font-bold">Ajustez votre projet</h2>
+    <p className="text-sm text-ink/65">Indiquez le nombre exact de niveaux : le prix suit chaque changement.</p>
+    <div className="mt-3 grid gap-x-10 sm:grid-cols-2 [&>*]:border-t [&>*]:border-ink/10">
+      <AreaField label="Surface totale construite" value={area} limits={SIZE_LIMITS.total} onChange={onArea} />
+      <Stepper label="Nombre de niveaux" value={levels} limits={[1, 30]} onChange={onLevels} /></div>
     <p aria-live="polite" className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 border-t border-ink/10 pt-3 text-lg font-bold"><span>Total indicatif</span><span className="whitespace-nowrap">{total}</span></p>
   </section>;
 }
@@ -542,7 +559,7 @@ function CostBars({ report }: { report: Report }) {
   const max = Math.max(1, ...report.cost.lines.map(l => l.max));
   return <ul className="mt-6 space-y-3">{report.cost.lines.map(l => <li key={l.code} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[220px_1fr_auto]">
     <span className="text-sm font-semibold sm:order-1">{l.label}<small className="block font-normal text-ink/55">{l.basis}</small></span>
-    <b className="max-w-[42vw] text-right text-sm sm:order-3">{report.cost.perUnit ? costRange(report.cost) : kt(l.min) + ' – ' + kt(l.max)}</b>
+    <b dir={report.cost.perUnit ? undefined : 'ltr'} className="max-w-[42vw] text-right text-sm sm:order-3">{report.cost.perUnit ? costRange(report.cost) : kt(l.min) + ' – ' + kt(l.max)}</b>
     <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${Math.max(0, l.max) / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${Math.max(0, l.min) / max * 100}%` }} /></span>
   </li>)}<li className="flex flex-wrap justify-between border-t border-ink/10 pt-3 font-bold"><span>{report.cost.perUnit ? "Prix unitaire" : "Total indicatif"}</span><span>{costRange(report.cost)}</span></li></ul>;
 }
@@ -569,7 +586,7 @@ const TRAIL_LABELS: Partial<Record<StepId, (a: Partial<Answers>) => string | nul
   wishes: a => a.wishes?.length ? OPTIONS.wishes.opts.filter(o => a.wishes!.includes(o.v as any)).map(o => o.l).join(', ') : null,
   place: a => a.governorate ?? null,
   use: a => a.use ? OPTIONS.use.opts.find(o => o.v === a.use)!.l : null,
-  levels: a => a.levels ? OPTIONS.levels.opts.find(o => o.v === String(a.levels))?.l ?? `${a.levels} niveaux` : null,
+  levels: a => a.levels ? `${a.levels} niveau${a.levels > 1 ? 'x' : ''}` : null, // le nombre utilisé par le calcul, réglable dans le rapport
   base: a => a.base ? OPTIONS.base.opts.find(o => o.v === a.base)!.l : null,
   other: a => a.other ? OPTIONS.other.opts.find(o => o.v === a.other)!.l : null,
   extLevels: a => a.extLevels ? OPTIONS.extLevels.opts.find(o => o.v === String(a.extLevels))!.l : null,

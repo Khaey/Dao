@@ -17,6 +17,9 @@ const DAYS: Record<string, string> = {
   lundi: 'الاثنين', mardi: 'الثلاثاء', mercredi: 'الأربعاء', jeudi: 'الخميس', vendredi: 'الجمعة', samedi: 'السبت', dimanche: 'الأحد',
   lun: 'الاثنين', mar: 'الثلاثاء', mer: 'الأربعاء', jeu: 'الخميس', ven: 'الجمعة', sam: 'السبت', dim: 'الأحد',
 };
+const PERIODS: Record<string, [one: string, two: string, few: string, many: string]> = {
+  semaine: ['جمعة وحدة', 'جمعتين', 'جمعات', 'جمعة'], mois: ['شهر واحد', 'شهرين', 'أشهرة', 'شهر'], jour: ['نهار واحد', 'يومين', 'أيام', 'يوم'],
+};
 const normalize = (text: string) => text.replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const words = (text: string) => text.toLowerCase().match(/[a-zà-ÿœ]{3,}/g) ?? [];
@@ -34,10 +37,19 @@ function plural(value: string, forms: string[]) {
 function formatted(text: string): string | null {
   let match = /^([+−-]?[\d ]+(?:[.,]\d+)?(?: ?[–-] ?[\d ]+(?:[.,]\d+)?)?) ?TND$/.exec(text);
   if (match) return `${LRI}${match[1].trim()}${PDI} د.ت`;
+  // Une fourchette se lit d'un bloc : isolés séparément, les groupes de chiffres du second montant s'inversaient.
+  match = /^([\d ]+) TND à ([\d ]+) TND$/.exec(text);
+  if (match) return `${LRI}${match[1]} – ${match[2]}${PDI} د.ت`;
   match = /^([+−-]?\d+(?:[.,]\d+)?) ?%$/.exec(text);
   if (match) return `${LRI}${match[1]}%${PDI}`;
   match = /^(\d[\d .,]*) ?m²$/.exec(text);
   if (match) return `${LRI}${match[1].trim()}${PDI} م²`;
+  match = /^(\d+)(?: à (\d+))? (semaine|mois|jour)s?$/.exec(text);
+  if (match && (match[2] || match[3] !== 'jour')) {
+    const last = Number(match[2] ?? match[1]), [one, two, few, many] = PERIODS[match[3]];
+    const unit = last >= 3 && last <= 10 ? few : many;
+    return match[2] ? `من ${match[1]} لـ ${match[2]} ${last === 2 ? few : unit}` : last === 1 ? one : last === 2 ? two : `${LRI}${last}${PDI} ${unit}`;
+  }
   match = /^([+−-]?)(\d+) ?(?:j|jours?)$/.exec(text);
   if (match) return Number(match[2]) === 1 && !match[1] ? 'نهار واحد' : `${LRI}${match[1]}${match[2]}${PDI} ${Number(match[2]) >= 3 && Number(match[2]) <= 10 ? 'أيام' : 'يوم'}`;
   if (/\d/.test(text) || text.toLowerCase().replace('.', '') in MONTHS) {
@@ -92,6 +104,12 @@ export function createTranslator(dictionary: Dictionary) {
       const match = template.pattern.exec(text);
       if (match && (template.weight > 8 || match.slice(1).every(value => value.length <= 60)) && template.counts.every(index => /^[+−-]?\d[\d .,]*$/.test(match[index + 1].trim()))) { best = { match, template }; break; }
     }
+    // Un résumé de plusieurs phrases se traduit phrase par phrase, plutôt que d'avaler la suite dans la valeur d'un modèle.
+    const sentences = text.split(/(?<=[.?!]) (?=[A-ZÀ-Ý\d])/);
+    if (sentences.length > 1 && (!best || best.match.slice(1).some(value => /[.?!] [A-ZÀ-Ý\d]/.test(value)))) {
+      const done = sentences.map(sentence => find(sentence, depth + 1));
+      if (done.every(sentence => sentence !== null)) return done.join(' ');
+    }
     if (best) {
       const { match, template } = best;
       return template.output.replace(/\{(\d+)(?::([^}]*))?\}/g, (_, index: string, forms?: string) => {
@@ -109,10 +127,10 @@ export function createTranslator(dictionary: Dictionary) {
       const enough = [', ', ' à ', ' et '].includes(separator) ? done.every(part => part !== null) : done.some(part => part !== null);
       if (enough) return parts.map((part, index) => done[index] ?? isolate(part)).join(JOINERS[separator] ?? separator);
     }
-    const sentences = text.split(/(?<=[.?!]) (?=[A-ZÀ-Ý\d])/);
-    if (sentences.length > 1) {
-      const done = sentences.map(sentence => find(sentence, depth + 1));
-      if (done.every(sentence => sentence !== null)) return done.join(' ');
+    const measured = /^([^\d,:]+) (\d[\d ]* m²)$/.exec(text);
+    if (measured) {
+      const label = find(measured[1], depth + 1);
+      if (label !== null) return `${label} ${formatted(measured[2])}`;
     }
     const wrapped = /^((?:\d+[.)] )?[·:—–•↳(←+\s]*)(.*?)([\s·:;,.…→)]*)$/.exec(text);
     if (wrapped && (wrapped[1] || wrapped[3]) && wrapped[2] !== text) {
