@@ -11,6 +11,8 @@ test("Client : Équipe, choix du contrôle et invitation d'un architecte", async
   const control = page.getByRole("region", { name: "Contrôle des travaux" });
   await expect(control.getByText("Qui contrôle les travaux ?")).toBeVisible({ timeout: 20_000 });
   await expect(control.getByRole("radio", { name: /Moi-même/ })).toBeChecked();
+  // Tant que l'Admin n'a choisi personne pour D.A.O., le Client ne voit que deux choix ; ensuite, trois.
+  expect([2, 3]).toContain(await control.getByRole("radio").count());
   expect((await fees).ok()).toBe(true);
   await snap(page, "architecte-1014-equipe");
   await control.getByRole("radio", { name: /Mon architecte ou bureau d’études/ }).check();
