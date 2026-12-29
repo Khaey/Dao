@@ -35,7 +35,7 @@ export async function engineeringControlCases(db, test, { U, as }) {
     for (const who of ['proA', 'clientB', 'archi', 'admin']) await as(who, () => rejects(() => invite(), '42501'));
     await as('clientA', async () => {
       await rejects(() => invite({ missions: [] }), '22023', 'mission_empty');
-      await rejects(() => invite({ missions: ['offers'] }), '22023', 'mission_empty');
+      await rejects(() => invite({ missions: ['offer_prices'] }), '22023', 'mission_empty');
       await rejects(() => invite({ email: 'pas-une-adresse' }), '22023', 'mission_email');
       eq((await invite({ missions: ['control', 'plans'], accord: true })).state, 'proposed');
       await rejects(() => invite(), '23514', 'mission_exists');

@@ -35,10 +35,10 @@ test('invalid commands and refusals stay closed and never leak details', async (
   assert.equal((await setup({ error: { code: '42501', hint: 'mission_conflict' } }).post({ action: 'invite', projectId: id, missions: ['control'], email: 'a@b.tn' })).status, 409);
 });
 test('an e-mail is sent only to someone without an account, and a failure is reported', async () => {
-  const invite = { action: 'invite', projectId: id, email: 'a@b.tn', missions: ['control', 'plans'] };
+  const invite = { action: 'invite', projectId: id, email: 'a@b.tn', missions: ['control', 'plans', 'offers', 'offer_prices'] };
   const waiting = { state: 'waiting', invitationId: id, email: 'a@b.tn', title: 'Villa', inviterName: 'Leïla' };
   const sent = setup({ answer: waiting }); assert.deepEqual((await (await sent.post(invite)).json()).data, { state: 'waiting', sent: true });
-  assert.deepEqual(sent.mails[0].missions, ['Contrôle des travaux', 'Plans et études']);
+  assert.deepEqual(sent.mails[0].missions, ['Contrôle des travaux', 'Plans et études', 'Avis sur les offres reçues']);
   const failed = await setup({ answer: waiting, mail: false }).post(invite); assert.deepEqual((await failed.json()).data, { state: 'waiting', sent: false });
   const known = setup({ answer: { state: 'proposed', mandateId: id } }); assert.deepEqual((await (await known.post(invite)).json()).data, { state: 'proposed' }); assert.equal(known.mails.length, 0);
   const mail = missionInvitationMessage(sent.mails[0], { apiKey: 'x', from: 'D.A.O <a@b.tn>', publicUrl: 'https://dao.test' });
