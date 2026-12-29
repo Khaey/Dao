@@ -15,6 +15,8 @@ test("Client : Équipe, choix du contrôle et invitation d'un architecte", async
   await snap(page, "architecte-1014-equipe");
   await control.getByRole("radio", { name: /Mon architecte ou bureau d’études/ }).check();
   await expect(control.getByRole("button", { name: "Envoyer l’invitation" })).toBeVisible();
+  // La case et la question du haut sont un seul choix.
+  await expect(control.getByRole("checkbox", { name: "Contrôle des travaux" })).toBeChecked();
   const prices = control.getByRole("checkbox", { name: /Il peut voir les prix/ });
   await expect(prices).toHaveCount(0);
   await control.getByRole("checkbox", { name: /Avis sur les offres reçues/ }).check();
