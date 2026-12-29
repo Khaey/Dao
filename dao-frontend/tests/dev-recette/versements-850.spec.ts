@@ -7,13 +7,13 @@ import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./supp
 // les montants du lot reviennent à leur valeur de départ et l'historique reste. Aucun mouvement d'argent.
 
 const millimes = (text: string) => { const m = /([\d\s\u00a0\u202f]+(?:,\d{1,3})?)\s*TND/.exec(text); return m ? Math.round(Number(m[1].replace(/\s/g, "").replace(",", ".")) * 1000) : null; };
-const LEFTOVER = /^RECETTE .*Versement .*\(test, ne pas traiter\)$/;
+const LEFTOVER = /^RECETTE .*(?:Versement|Paiement) .*\(test, ne pas traiter\)$/;
 async function openPayments(page: Page, projectId: string) {
   await page.goto(`/app/native-execution/${projectId}?section=versements`);
   await waitForContent(page);
   const section = page.getByTestId("lot-payments");
   await section.waitFor();
-  await expect(section.getByText("Chargement des versements…")).toHaveCount(0, { timeout: 20_000 });
+  await expect(section.getByText("Chargement des paiements…")).toHaveCount(0, { timeout: 20_000 });
   return section;
 }
 // #880 : situation du paiement du chantier, calculée d'après les versements (Planning › Suivi déclaratif).
@@ -26,44 +26,44 @@ async function openTracking(page: Page, projectId: string) {
 }
 const figure = (detail: Locator, name: string) => detail.getByTestId("payment-reconciliation").locator("div").filter({ has: detail.page().getByText(name, { exact: true }) }).locator("dd");
 
-test("Versements : déclaration en attente, confirmation, solde, rechargement et annulation", async ({ as, snap }, testInfo) => {
-  const note = syntheticLabel("Versement", testInfo.project.name);
+test("Paiements : déclaration en attente, confirmation, solde, rechargement et annulation", async ({ as, snap }, testInfo) => {
+  const note = syntheticLabel("Paiement", testInfo.project.name);
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
   let section = await openPayments(client, projectId);
   let detail = section.getByTestId("payment-lot");
   const lotName = (await detail.getAttribute("aria-label"))!;
-  const lotTitle = lotName.replace("Versements du lot ", "");
+  const lotTitle = lotName.replace("Paiements du lot ", "");
 
   // L'Artisan titulaire du lot ouvert ; l'autre Artisan ne doit pas voir ce lot.
   const holders: Page[] = [];
   for (const role of ["artisanA", "artisanB"] as const) {
     const page = await as(role);
     const own = await openPayments(page, projectId);
-    if (await own.getByRole("row", { name: `Voir les versements : ${lotTitle}`, exact: true }).count()) holders.push(page);
+    if (await own.getByRole("row", { name: `Voir les paiements : ${lotTitle}`, exact: true }).count()) holders.push(page);
     else await expect(page.locator("main")).not.toContainText(lotTitle);
   }
   expect(holders, "un seul Artisan de recette est titulaire du lot").toHaveLength(1);
   const artisan = holders[0];
   const openLot = async (page: Page) => {
     const own = await openPayments(page, projectId);
-    await own.getByRole("row", { name: `Voir les versements : ${lotTitle}`, exact: true }).click();
+    await own.getByRole("row", { name: `Voir les paiements : ${lotTitle}`, exact: true }).click();
     return own.getByTestId("payment-lot");
   };
 
   // Un passage interrompu laisse ses versements fictifs ouverts : les solder d'abord, par les mêmes gestes.
   const openLeftover = async (page: Page, state: string) => {
     const lot = await openLot(page);
-    const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le versement/ }).filter({ hasText: state });
+    const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le paiement/ }).filter({ hasText: state });
     for (let i = 0; i < await rows.count(); i++) {
       await rows.nth(i).click();
-      const panel = page.getByRole("dialog", { name: "Détail du versement" });
+      const panel = page.getByRole("dialog", { name: "Détail du paiement" });
       if (await panel.getByText(LEFTOVER).count()) return panel;
       await panel.getByRole("button", { name: "Fermer" }).click();
     }
     return null;
   };
-  const cancelLabel = "Pourquoi annuler ce versement confirmé ?";
+  const cancelLabel = "Pourquoi annuler ce paiement confirmé ?";
   for (let left; (left = await openLeftover(client, "À confirmer"));) {
     await left.getByRole("button", { name: "Retirer" }).click();
     await left.getByLabel("Pourquoi retirez-vous cette déclaration ?").fill("Reste d'une recette interrompue (test)");
@@ -83,10 +83,10 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
 
   const before = millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0;
   const engaged = millimes(await figure(detail, "Engagé").innerText())!;
-  await detail.getByRole("button", { name: "Déclarer un versement" }).click();
+  await detail.getByRole("button", { name: "Noter un paiement" }).click();
   const form = detail.getByTestId("payment-form");
   await form.getByLabel("Montant versé (TND)").fill("2 100");
-  await form.getByLabel("Date du versement").fill("2026-12-01");
+  await form.getByLabel("Date du paiement").fill("2026-12-01");
   await form.getByLabel(/^Note/).fill(note);
   await form.getByRole("button", { name: "Déclarer", exact: true }).click();
   await expect(section.getByTestId("payment-message")).toContainText("après la confirmation de l’Artisan");
@@ -98,14 +98,14 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
 
   // La ligne la plus récente à confirmer est ouverte et vérifiée par sa note unique.
   const openPayment = async (page: Page, lot: Locator, state: string) => {
-    const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le versement/ }).filter({ hasText: state });
+    const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le paiement/ }).filter({ hasText: state });
     for (let i = 0; i < await rows.count(); i++) {
       await rows.nth(i).click();
-      const panel = page.getByRole("dialog", { name: "Détail du versement" });
+      const panel = page.getByRole("dialog", { name: "Détail du paiement" });
       if (await panel.getByText(note, { exact: true }).count()) return panel;
       await panel.getByRole("button", { name: "Fermer" }).click();
     }
-    throw new Error("Versement de recette introuvable");
+    throw new Error("Paiement de recette introuvable");
   };
   let own = await openLot(artisan);
   let panel = await openPayment(artisan, own, "À confirmer");
@@ -115,8 +115,8 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
 
   // Historique complet : attesté par une partie, confirmé par l'autre (une seule fois par lot).
   detail = await openLot(client);
-  if (await detail.getByRole("button", { name: "Tous les versements sont saisis" }).count()) {
-    await detail.getByRole("button", { name: "Tous les versements sont saisis" }).click();
+  if (await detail.getByRole("button", { name: "Tous les paiements sont saisis" }).count()) {
+    await detail.getByRole("button", { name: "Tous les paiements sont saisis" }).click();
     own = await openLot(artisan);
     await own.getByRole("button", { name: "Oui, l’historique est complet" }).click();
     await expect(artisan.getByTestId("payment-message")).toContainText("Historique complet");
@@ -126,7 +126,7 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
   for (let i = 0; i < 2; i++) {
     detail = await openLot(client);
     expect(millimes(await figure(detail, "Payé et confirmé").innerText())).toBe(before + 2_100_000);
-    expect(millimes(await figure(detail, "Solde du contrat").innerText())).toBe(Math.abs(engaged - before - 2_100_000));
+    expect(millimes(await figure(detail, "Reste à payer").innerText())).toBe(Math.abs(engaged - before - 2_100_000));
   }
   await snap(client, "versement-confirme-client");
   await expect((await openTracking(client, projectId)).getByTestId("payment-status-auto")).toContainText("Partiellement payé");
@@ -152,12 +152,12 @@ test("Versements : déclaration en attente, confirmation, solde, rechargement et
   expect(millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0).toBe(before);
 });
 
-test("Versements : rapprochement dans Budget et Synthèse, bilan de réception, refus d’un tiers", async ({ as, snap }) => {
+test("Paiements : rapprochement dans Budget et Synthèse, bilan de réception, refus d’un tiers", async ({ as, snap }) => {
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
   await client.goto(`/app/projects/${projectId}?tab=budget`);
   await waitForContent(client);
-  await expect(client.getByTestId("budget-payments").getByRole("link", { name: /Versements et justificatifs/ })).toBeVisible({ timeout: 20_000 });
+  await expect(client.getByTestId("budget-payments").getByRole("link", { name: /Paiements et justificatifs/ })).toBeVisible({ timeout: 20_000 });
   await snap(client, "versements-budget");
   await expectNoHorizontalOverflow(client);
   await client.goto(`/app/projects/${projectId}`);
@@ -175,32 +175,32 @@ test("Versements : rapprochement dans Budget et Synthèse, bilan de réception, 
 
   const stranger = await as("clientB");
   const section = await openPayments(stranger, projectId);
-  await expect(section).toContainText("Les versements sont réservés");
+  await expect(section).toContainText("Les paiements sont réservés");
   await expect(section).not.toContainText("TND");
 });
 
 // #992 : un trop versé sur un lot ne cache pas ce qui reste à payer sur un autre. Les deux versements sont ensuite annulés.
-test("Versements : reste à payer et trop versé séparés entre deux lots", async ({ as, snap }, testInfo) => {
+test("Paiements : reste à payer et trop versé séparés entre deux lots", async ({ as, snap }, testInfo) => {
   // Deux lots, deux Artisans, puis remise en état : plus long que les autres scénarios, surtout quand DEV est lent.
   test.setTimeout(300_000);
-  const note = syntheticLabel("Versement", testInfo.project.name);
+  const note = syntheticLabel("Paiement", testInfo.project.name);
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
-  const lots = (await openPayments(client, projectId)).getByRole("grid", { name: "Versements par lot" }).getByRole("row", { name: /^Voir les versements : / });
+  const lots = (await openPayments(client, projectId)).getByRole("grid", { name: "Paiements par lot" }).getByRole("row", { name: /^Voir les paiements : / });
   const names = await lots.evaluateAll(rows => rows.map(row => row.getAttribute("aria-label")!));
   expect(names, "le chantier de recette a deux lots attribués").toHaveLength(2);
   const openLot = async (page: Page, name: string) => {
     const section = await openPayments(page, projectId);
     await section.getByRole("row", { name, exact: true }).click();
     const detail = section.getByTestId("payment-lot");
-    await expect(detail).toHaveAccessibleName(name.replace("Voir les versements : ", "Versements du lot "));
+    await expect(detail).toHaveAccessibleName(name.replace("Voir les paiements : ", "Paiements du lot "));
     return detail;
   };
   const openPayment = async (page: Page, name: string, state: string) => {
-    const rows = (await openLot(page, name)).getByRole("grid").getByRole("row", { name: /^Ouvrir le versement/ }).filter({ hasText: state });
+    const rows = (await openLot(page, name)).getByRole("grid").getByRole("row", { name: /^Ouvrir le paiement/ }).filter({ hasText: state });
     for (let i = 0; i < await rows.count(); i++) {
       await rows.nth(i).click();
-      const panel = page.getByRole("dialog", { name: "Détail du versement" });
+      const panel = page.getByRole("dialog", { name: "Détail du paiement" });
       if (await panel.getByText(note, { exact: true }).count()) return panel;
       await panel.getByRole("button", { name: "Fermer" }).click();
     }
@@ -222,17 +222,17 @@ test("Versements : reste à payer et trop versé séparés entre deux lots", asy
       const artisan = await holderOf(name);
       let detail = await openLot(client, name);
       const due = millimes(await figure(detail, "Engagé").innerText())! - (millimes(await figure(detail, "Payé et confirmé").innerText()) ?? 0);
-      await detail.getByRole("button", { name: "Déclarer un versement" }).click();
+      await detail.getByRole("button", { name: "Noter un paiement" }).click();
       const form = detail.getByTestId("payment-form");
       await form.getByLabel("Montant versé (TND)").fill(String((due + (index ? -1_000_000 : 1_000_000)) / 1000));
-      await form.getByLabel("Date du versement").fill("2026-12-01");
+      await form.getByLabel("Date du paiement").fill("2026-12-01");
       await form.getByLabel(/^Note/).fill(note);
       await form.getByRole("button", { name: "Déclarer", exact: true }).click();
       await expect(client.getByTestId("payment-message")).toContainText("après la confirmation de l’Artisan");
       await (await openPayment(artisan, name, "À confirmer"))!.getByRole("button", { name: "J’ai reçu ce montant" }).click();
       await expect(artisan.getByTestId("payment-message")).toContainText("Réception confirmée");
       detail = await openLot(client, name);
-      const attest = detail.getByRole("button", { name: "Tous les versements sont saisis" });
+      const attest = detail.getByRole("button", { name: "Tous les paiements sont saisis" });
       if (await attest.count()) {
         await attest.click();
         await (await openLot(artisan, name)).getByRole("button", { name: "Oui, l’historique est complet" }).click();
@@ -262,7 +262,7 @@ test("Versements : reste à payer et trop versé séparés entre deux lots", asy
       const confirmed = await openPayment(client, name, "Confirmé");
       if (!confirmed) continue;
       await confirmed.getByRole("button", { name: "Demander l’annulation" }).click();
-      await confirmed.getByLabel("Pourquoi annuler ce versement confirmé ?").fill("Fin de recette #992 (test, ne pas traiter)");
+      await confirmed.getByLabel("Pourquoi annuler ce paiement confirmé ?").fill("Fin de recette #992 (test, ne pas traiter)");
       await confirmed.getByRole("button", { name: "Demander l’annulation" }).click();
       await expect(client.getByTestId("payment-message")).toContainText("Demande envoyée");
       const artisan = await holderOf(name);

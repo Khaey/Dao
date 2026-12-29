@@ -62,7 +62,7 @@ function ProfileMenu() {
       const roles = ((rows ?? []) as { role: string }[]).map(row => row.role);
       const works = roles.includes('client') || roles.includes('contractor');
       setInvited(works);
-      setPersonal(!roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (works || roles.includes('engineering')));
+      setPersonal(!roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (works || roles.includes('engineering') || roles.includes('supplier')));
     }).catch(() => setEmail(''));
   }, []);
   useEffect(() => setOpen(false), [pathname]);

@@ -20,9 +20,15 @@ export class MessageService {
 
   listMessages(conversationId: string, before?: string | null, limit = 30) {
     if (!conversationId) throw new DomainError('Conversation requise', 'BAD_REQUEST');
-    return this.command('list_conversation_messages', {
+    const [beforeAt, beforeId] = before?.includes('|') ? before.split('|', 2) : [before || null, null];
+    if (beforeAt && !Number.isFinite(Date.parse(beforeAt))) throw new DomainError('Curseur de messages invalide', 'BAD_REQUEST');
+    if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId)) {
+      throw new DomainError('Curseur de messages invalide', 'BAD_REQUEST');
+    }
+    return this.command('list_conversation_messages_page', {
       p_conversation_id: conversationId,
-      p_before: before || null,
+      p_before: beforeAt || null,
+      p_before_id: beforeId,
       p_limit: Math.min(Math.max(Number(limit) || 30, 1), 50),
     });
   }
@@ -36,8 +42,13 @@ export class MessageService {
     });
   }
 
-  markRead(conversationId: string) {
+  markRead(conversationId: string, messageIds: string[]) {
     if (!conversationId) throw new DomainError('Conversation requise', 'BAD_REQUEST');
-    return this.command('mark_conversation_read', { p_conversation_id: conversationId });
+    const safeIds = [...new Set(messageIds)].filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 50);
+    if (safeIds.length === 0) return Promise.resolve(0);
+    return this.command('mark_conversation_messages_read', {
+      p_conversation_id: conversationId,
+      p_message_ids: safeIds,
+    });
   }
 }

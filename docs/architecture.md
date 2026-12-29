@@ -208,4 +208,10 @@ français ; ce que saisissent les utilisateurs n'est jamais traduit.
   `dao_private.push_queue` pour les comptes abonnés ; `PhoneAlertWorker` la vide toutes les 10 s (`push_claim_v1`), après avoir
   revérifié que le destinataire peut lire la notification. Un nouveau type de notification n'a donc rien à ajouter :
   titre et lien viennent de `notifications/contract.ts`, l'arabe du dictionnaire. Aucun envoi rejoué ; l'e-mail reste à part.
-- Contrôles : `tests/public/carnet.spec.ts`, `tests/site-photo-journal-cases.mjs`, `tests/site-photos-handler.test.ts`.
+- **Choix, nuit, photos et rappel (#1027)** : `push_preferences` garde les familles coupées et le silence de nuit du compte ;
+  sans ligne, tout part. `push_family` range un type inconnu dans « Suivi du chantier ». `push_due` reporte à la fin de la nuit
+  (heure de Tunis, réglages `notifications.quiet_*`) ; plus de trois alertes de la nuit en font une. Les photos d'un chantier
+  attendent deux minutes de calme (`group_key`). `send_answer_reminders`, appelé chaque heure, rappelle une seule fois
+  (`notifications.reminded_at`) ce que `notification_awaits_answer` dit encore sans réponse après `notifications.answer_reminder_days`.
+  `offerAlerts()` propose l'activation après une publication ou une offre (`AlertOffer`, téléphone seulement, une fois par mois).
+- Contrôles : `tests/public/notifications-compact.spec.ts`, `tests/public/carnet.spec.ts`, `tests/site-photo-journal-cases.mjs`, `tests/site-photos-handler.test.ts`.

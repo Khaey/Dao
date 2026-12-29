@@ -65,7 +65,7 @@ test('argent : reste à payer et trop versé séparés, puis une panne dite avec
     await expect(money.locator('dl > div').filter({ hasText: name })).toContainText(value.replace(/ /g, '\u00a0'));
   state.broken = true; await page.reload();
   const failed = page.getByTestId('today-money-error');
-  await expect(failed).toContainText('Les versements n’ont pas pu être chargés.');
+  await expect(failed).toContainText('Les paiements n’ont pas pu être chargés.');
   await noSideScroll(page);
   state.broken = false; await failed.getByRole('button', { name: 'Réessayer' }).click();
   await expect(money).toBeVisible();

@@ -1,3 +1,4 @@
+import { openSettingsTopic } from '../settings-topic';
 import { expect, test, type Page } from '@playwright/test';
 import { advancePercent, planLines, planReady, toInstallments, type PlanInput } from '../../lib/payment-plan';
 import { noSideScroll, signIn } from './support/signed-in';
@@ -131,7 +132,7 @@ test('D.A.O. checks a step and the Admin sets what is offered', async ({ page })
   await page.getByRole('button', { name: 'À corriger' }).click(); await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'Étape vérifiée' }).click();
   await expect.poll(() => sent[0]).toMatchObject({ action: 'check_verify', requestId: id(21) });
-  await page.goto('/app/dao/settings'); await page.getByRole('button', { name: 'Paiement', exact: true }).click();
+  await page.goto('/app/dao/settings'); await openSettingsTopic(page, 'Paiement');
   await expect(page.getByTestId('payment-settings').first()).toBeVisible(); await shot(page, '4-admin-reglages');
   for (const name of [/Carte/i, /Argent confié/i]) await expect(page.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'false');
 });
@@ -191,7 +192,7 @@ test('D.A.O. confirms deposits and payments, and the Admin chooses the holder', 
   if (process.env.PAYMENT_SHOTS) await page.screenshot({ path: `${process.env.PAYMENT_SHOTS}/10-equipe-payer-${test.info().project.name}.png` });
   await page.getByRole('button', { name: 'Artisan payé' }).click();
   await expect.poll(() => sent[0]).toMatchObject({ action: 'held_release', reference: 'VIR-88213' });
-  await page.goto('/app/dao/settings'); await page.getByRole('button', { name: 'Paiement', exact: true }).click();
+  await page.goto('/app/dao/settings'); await openSettingsTopic(page, 'Paiement');
   const toggle = page.getByRole('switch', { name: 'Argent confié à un intermédiaire' }); await expect(toggle).toBeDisabled();
   await page.getByLabel('Nom affiché').fill('DHMAD'); await page.getByLabel('Titulaire du compte').fill('Compte clients DHMAD'); await page.getByLabel(/RIB/).fill('10 006 0351835984788 31');
   await page.getByTestId('held-settings').getByRole('button', { name: 'Enregistrer' }).click();
