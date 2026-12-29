@@ -27,6 +27,36 @@ test('messaging: live memberships, idempotence, notifications and revocation',as
  const notification=await admin.from('notifications').select('user_id,kind,payload,read_at').eq('kind','project_message').eq('payload->>message_id',sent.data.id);assert.ifError(notification.error);assert.equal(notification.data!.length,1);assert.equal(notification.data![0].user_id,pro.id);assert.equal(notification.data![0].read_at,null);assert.equal(notification.data![0].payload.body,undefined);
  const visible=await pro.db.rpc('list_conversation_messages',{p_conversation_id:opened.data,p_before:null,p_limit:30});assert.ifError(visible.error);assert.equal(visible.data.length,1);const hidden=await other.db.rpc('list_conversation_messages',{p_conversation_id:opened.data,p_before:null,p_limit:30});assert.ok(hidden.error);
  const marked=await pro.db.rpc('mark_conversation_read',{p_conversation_id:opened.data});assert.ifError(marked.error);assert.equal(marked.data,1);
+
+ const paginationMember=await admin.from('project_members').insert({project_id:project.data!.id,user_id:other.id,participation_role:'contractor'}).select('id').single();assert.ifError(paginationMember.error);
+ const paginationOpened=await owner.db.rpc('open_project_conversation',{p_project_id:project.data!.id,p_contractor_id:otherCp.data!.id});assert.ifError(paginationOpened.error);const paginationConversation=paginationOpened.data;
+ async function addUnread(count:number,createdAt:string){
+  const messages=Array.from({length:count},(_,index)=>({conversation_id:paginationConversation,author_id:owner.id,body:`Pagination ${index}`,created_at:createdAt}));
+  const inserted=await admin.from('messages').insert(messages).select('id,created_at');assert.ifError(inserted.error);
+  const notices=inserted.data!.map((message:any)=>({user_id:other.id,kind:'project_message',payload:{conversation_id:paginationConversation,project_id:project.data!.id,message_id:message.id}}));
+  assert.ifError((await admin.from('notifications').insert(notices)).error);
+  return inserted.data as {id:string;created_at:string}[];
+ }
+ async function pageBefore(cursor?:{id:string;created_at:string}){
+  const result=await other.db.rpc('list_conversation_messages_page',{p_conversation_id:paginationConversation,p_before:cursor?.created_at??null,p_before_id:cursor?.id??null,p_limit:50});assert.ifError(result.error);return result.data as {id:string;created_at:string}[];
+ }
+ async function acknowledge(ids:string[]){
+  const result=await other.db.rpc('mark_conversation_messages_read',{p_conversation_id:paginationConversation,p_message_ids:ids});assert.ifError(result.error);return result.data as number;
+ }
+ async function unreadCount(){
+  const result=await admin.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',other.id).eq('kind','project_message').eq('payload->>conversation_id',paginationConversation).is('read_at',null);assert.ifError(result.error);return result.count??0;
+ }
+ const at=(minutes:number)=>new Date(Date.now()+minutes*60_000).toISOString();
+ const first49=await addUnread(49,at(1));assert.equal((await pageBefore()).length,49);assert.equal(await acknowledge(first49.map(message=>message.id)),49);assert.equal(await unreadCount(),0);
+ await addUnread(1,at(2));const page50=await pageBefore();assert.equal(page50.length,50);assert.equal(await acknowledge(page50.map(message=>message.id)),1);assert.equal(await unreadCount(),0);
+ const sameTimestamp=at(3);await addUnread(51,sameTimestamp);const page1=await pageBefore();assert.equal(page1.length,50);
+ assert.deepEqual(page1.map(message=>message.id),[...page1].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)).map(message=>message.id));
+ const late=await addUnread(1,at(4));const page2=await pageBefore(page1[0]);assert.equal(page2.length,1);assert.ok(!page1.some(message=>message.id===page2[0].id));
+ assert.equal(await acknowledge(page1.map(message=>message.id)),50);assert.equal(await unreadCount(),2);
+ assert.equal(await acknowledge(page2.map(message=>message.id)),1);assert.equal(await unreadCount(),1);
+ const remaining=await admin.from('notifications').select('payload').eq('user_id',other.id).eq('kind','project_message').eq('payload->>conversation_id',paginationConversation).is('read_at',null);assert.ifError(remaining.error);assert.deepEqual(remaining.data!.map((notice:any)=>notice.payload.message_id),[late[0].id]);
+ const deniedPage=await staff.db.rpc('list_conversation_messages_page',{p_conversation_id:paginationConversation,p_before:null,p_before_id:null,p_limit:50});assert.ok(deniedPage.error);assert.equal(deniedPage.error.code,'42501');
+ const deniedAck=await staff.db.rpc('mark_conversation_messages_read',{p_conversation_id:paginationConversation,p_message_ids:late.map(message=>message.id)});assert.ok(deniedAck.error);assert.equal(deniedAck.error.code,'42501');
  const tooLong=await owner.db.rpc('send_conversation_message',{p_conversation_id:opened.data,p_body:'x'.repeat(4001),p_idempotency_key:randomUUID()});assert.ok(tooLong.error);assert.equal(tooLong.error.code,'22023');
  assert.ok((await admin.from('messages').update({body:'changed'}).eq('id',sent.data.id)).error);assert.ok((await admin.from('messages').delete().eq('id',sent.data.id)).error);
  assert.ifError((await admin.from('project_members').update({status:'revoked',revoked_at:new Date().toISOString()}).eq('id',member.data!.id)).error);
