@@ -47,7 +47,7 @@ export function journeyPhase(input: JourneyInput): JourneyPhase {
     return (DOSSIER.includes(status) ? status : 'draft') as JourneyPhase;
   }
   const awarded = input.awardedLots ?? 0;
-  if (awarded > 0 && input.stage === 'completed') return 'completed';
+  if (awarded > 0 && input.stage === 'completed' && input.lots != null && input.lots > 0 && awarded >= input.lots) return 'completed';
   if (awarded > 0 && (input.stage === 'in_progress' || input.stage === 'started')) return 'works';
   if (awarded > 0) return input.lots != null && awarded >= input.lots ? 'awarded' : 'partially_awarded';
   return input.projectStatus === 'closed' ? 'closed' : 'published';
@@ -70,7 +70,10 @@ export function phaseLabel(input: JourneyInput): string {
     case 'approved': return 'Prêt à publier';
     case 'published': return 'Publié';
     case 'closed': return 'Publication clôturée';
-    case 'partially_awarded': return input.lots != null ? awardedLotsLabel(input.awardedLots ?? 0, input.lots) : 'Partiellement attribué';
+    case 'partially_awarded': {
+      const awarded = input.lots != null ? awardedLotsLabel(input.awardedLots ?? 0, input.lots) : 'Partiellement attribué';
+      return input.stage === 'completed' ? `Travaux terminés · ${awarded}` : awarded;
+    }
     case 'awarded': return input.lots === 1 ? 'Artisan choisi' : 'Tous les lots attribués';
     case 'works': return 'Travaux en cours';
     case 'completed': return 'Travaux terminés';
@@ -108,9 +111,13 @@ export function nextStep(role: JourneyRole, input: JourneyInput): JourneyStep {
         ? { text: 'Comparez les offres reçues et attribuez lot par lot.', owner: 'you' }
         : { text: 'Publication en ligne : en attente d’offres des Artisans.', owner: 'none' };
       case 'closed': return { text: 'Publication clôturée sans lot attribué.', owner: 'none' };
-      case 'partially_awarded': return input.offersToCompare
-        ? { text: `Comparez les offres des lots restants${remaining != null ? ` (${plural(remaining, 'lot')})` : ''} et attribuez-les ; convenez des conditions avec les Artisans retenus.`, owner: 'you' }
-        : { text: `${remaining != null ? `${plural(remaining, 'lot')} sans Artisan, en attente d’offres` : 'Lots restants en attente d’offres'} ; convenez des conditions avec les Artisans retenus.`, owner: 'you' };
+      case 'partially_awarded': return input.stage === 'completed'
+        ? input.offersToCompare
+          ? { text: `Travaux terminés sur les lots attribués. Comparez les offres des lots restants${remaining != null ? ` (${plural(remaining, 'lot')})` : ''} et traitez chacun avant de clôturer le dossier.`, owner: 'you' }
+          : { text: `Travaux terminés sur les lots attribués. ${remaining != null ? `${plural(remaining, 'lot')} sans Artisan` : 'Lots restants sans Artisan'} : la consultation reste à traiter avant la clôture du dossier.`, owner: 'you' }
+        : input.offersToCompare
+          ? { text: `Comparez les offres des lots restants${remaining != null ? ` (${plural(remaining, 'lot')})` : ''} et attribuez-les ; convenez des conditions avec les Artisans retenus.`, owner: 'you' }
+          : { text: `${remaining != null ? `${plural(remaining, 'lot')} sans Artisan, en attente d’offres` : 'Lots restants en attente d’offres'} ; convenez des conditions avec les Artisans retenus.`, owner: 'you' };
       case 'awarded': return { text: 'Convenez des conditions avec les Artisans retenus, puis suivez le chantier.', owner: 'you' };
       case 'works': return { text: 'Suivez l’avancement dans le suivi du chantier.', owner: 'you' };
       case 'completed': return { text: 'Travaux terminés : le suivi et les documents restent consultables.', owner: 'none' };

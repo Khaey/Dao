@@ -8,7 +8,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'payment_check_verified' | 'payment_check_to_fix' | 'payment_due_soon'
   | 'payment_held_received' | 'payment_held_missing' | 'payment_held_verified' | 'payment_held_to_fix' | 'payment_held_released' | 'payment_held_return_requested' | 'payment_held_return_answered' | 'payment_held_returned'
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
-  | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
+  | 'contract_suggested' | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
   | 'material_choice_to_answer' | 'material_choice_answered'
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
@@ -46,7 +46,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   agreement_to_answer: 'Conditions : votre réponse est attendue', agreement_answered: 'Conditions : réponse reçue',
   installment_to_check: 'Échéance à vérifier', installment_answered: 'Échéance : réponse du Client',
   situation_to_check: 'Situation de travaux à vérifier', situation_answered: 'Situation de travaux : réponse du Client',
-  contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
+  contract_suggested: 'Artisan choisi : vous pouvez préparer le contrat', contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
   reception_to_answer: 'Procès-verbal de réception : votre réponse est attendue', reception_answered: 'Procès-verbal de réception : réponse reçue',
   rating_invited: 'Chantier terminé : donnez votre avis', rating_received: 'Nouvel avis client', rating_answered: 'Réponse à votre avis',
   insurance_expiring: 'Assurance : pensez à la nouvelle attestation',

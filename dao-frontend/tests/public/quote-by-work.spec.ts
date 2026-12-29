@@ -40,6 +40,18 @@ async function shot(page: Page, name: string, isMobile: boolean) {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${isMobile ? 'telephone' : 'pc'}-${name}.png`, fullPage: true });
 }
 
+test('Artisan : un devis neuf reprend ses habitudes, modifiables', async ({ page }) => {
+  await open(page, 'contractor', {
+    contractor_profiles: { verification_status: 'verified' }, publications: publication, my_account_preferences_v1: { priceTax: 'ht', quoteDays: 30 },
+    publication_requests: [{ id: 'l1', request_version_id: 'rv1', trade_id: 't1', safe_title: 'Maçonnerie et enduits', safe_scope: 'Murs et enduits.', technical_scope: [], works_scope: works }],
+    trades: [{ id: 't1', name_fr: 'Maçonnerie' }], publication_lot_availability: [{ publication_request_id: 'l1', accepts_offers: true }],
+  }, `/app/artisan/publications/${id}`);
+  const lot = page.getByRole('region', { name: 'Prix du lot Maçonnerie et enduits' }), tax = lot.getByRole('button', { name: 'HT', exact: true });
+  await expect(tax).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Validité annoncée du devis')).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date(Date.now() + 30 * 864e5)));
+  await lot.getByRole('button', { name: 'TTC', exact: true }).click(); await expect(tax).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('Artisan : prix par ouvrage, total calculé, ouvrage sans prix laissé de côté', async ({ page, isMobile }) => {
   const sent = await open(page, 'contractor', {
     contractor_profiles: { verification_status: 'verified' }, publications: publication,

@@ -26,6 +26,8 @@ test('attribution is computed per lot, never as a global fictitious state', () =
   assert.equal(phaseLabel(published({ lots: 1, awardedLots: 1 })), 'Artisan choisi');
   // Unknown lot count: partial wording, never « tous ».
   assert.equal(phaseLabel(published({ lots: null, awardedLots: 1 })), 'Partiellement attribué');
+  assert.equal(journeyPhase(published({ awardedLots: 1, stage: 'completed' })), 'partially_awarded');
+  assert.equal(phaseLabel(published({ awardedLots: 1, stage: 'completed' })), 'Travaux terminés · 1 lot sur 2 attribué');
   // Unknown attribution: no attribution is claimed.
   assert.equal(journeyPhase(published({ awardedLots: null })), 'published');
   // An attributed lot on a closed publication stays attributed.
@@ -34,7 +36,8 @@ test('attribution is computed per lot, never as a global fictitious state', () =
 
 test('works phases require a real attribution', () => {
   assert.equal(journeyPhase(published({ awardedLots: 2, stage: 'in_progress' })), 'works');
-  assert.equal(journeyPhase(published({ awardedLots: 1, stage: 'completed' })), 'completed');
+  assert.equal(journeyPhase(published({ awardedLots: 2, stage: 'completed' })), 'completed');
+  assert.equal(journeyPhase(published({ lots: null, awardedLots: 2, stage: 'completed' })), 'partially_awarded');
   assert.equal(journeyPhase(published({ awardedLots: 0, stage: 'in_progress' })), 'published');
   assert.equal(phaseTone('partially_awarded'), 'clay');
   assert.equal(phaseTone('awarded'), 'teal');
@@ -61,6 +64,8 @@ test('Client next step after publication depends on offers and remaining lots', 
   assert.equal(nextStep('client', published({ offersToCompare: true })).text, 'Comparez les offres reçues et attribuez lot par lot.');
   assert.equal(nextStep('client', published()).owner, 'none');
   assert.match(nextStep('client', published({ awardedLots: 1, offersToCompare: true })).text, /lots restants \(1 lot\)/);
+  assert.match(nextStep('client', published({ awardedLots: 1, stage: 'completed', offersToCompare: true })).text, /^Travaux terminés sur les lots attribués/);
+  assert.match(nextStep('client', published({ awardedLots: 1, stage: 'completed' })).text, /consultation reste à traiter/);
   assert.match(nextStep('client', published({ lots: 3, awardedLots: 1 })).text, /^2 lots sans Artisan/);
   assert.match(nextStep('client', published({ awardedLots: 2 })).text, /conditions/);
   assert.match(nextStep('client', published({ awardedLots: 2, stage: 'in_progress' })).text, /suivi du chantier/);

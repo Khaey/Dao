@@ -52,16 +52,17 @@ export const missionLabel = (id: string) => id === 'control' ? CONTROL_LABEL : i
 export type TeamMission = { id: string; professionalId?: string; name: string; daoOffice?: boolean; status: 'proposed' | 'active' | 'declined'; missions: string[]; accordRequired: boolean; createdAt: string };
 export type WaitingInvitation = { id: string; email: string; missions: string[]; accordRequired: boolean; createdAt: string };
 /** `daoOffice` : D.A.O. a désigné un compte et peut contrôler ce chantier. */
-export type EngineeringTeamView = { daoOffice?: boolean; missions: TeamMission[]; waiting: WaitingInvitation[] };
+export type EngineeringTeamView = { daoOffice?: boolean; wish?: 'architect' | 'dao' | null; missions: TeamMission[]; waiting: WaitingInvitation[] };
 export async function readTeam(projectId: string): Promise<EngineeringTeamView> {
   const { data, error } = await supabaseBrowser().rpc('engineering_team_v1', { p_project_id: projectId });
   if (error) throw new Error('L’équipe technique est momentanément indisponible.');
   return data as EngineeringTeamView;
 }
 /** Demande sans engagement : la mission ne s'ouvre qu'avec un prix accepté par le Client. */
+export const forgetWish = async (projectId: string) => { await supabaseBrowser().rpc('forget_project_controller_wish_v1', { p_project_id: projectId }); };
 export async function askDaoPrice(projectId: string) {
   const { error } = await supabaseBrowser().rpc('engineering_dao_request_v1', { p_project_id: projectId });
-  if (error) throw new Error(error.hint === 'office_unavailable' ? 'D.A.O. ne peut pas contrôler ce chantier pour le moment.' : error.hint === 'mission_control_taken' ? 'Quelqu’un contrôle déjà ce chantier. Actualisez la page.' : 'La demande n’est pas partie. Réessayez.');
+  if (error) throw new Error(['office_unavailable', 'mission_paused'].includes(error.hint ?? '') ? 'D.A.O. ne peut pas contrôler ce chantier pour le moment.' : error.hint === 'mission_control_taken' ? 'Quelqu’un contrôle déjà ce chantier. Actualisez la page.' : 'La demande n’est pas partie. Réessayez.');
 }
 /** Compte qui contrôle les chantiers pour D.A.O. ; sans argument, lecture seule. Réservé à l'Admin. */
 export async function daoOffice(input: { userId: string; active: boolean } | null = null): Promise<string | null> {
