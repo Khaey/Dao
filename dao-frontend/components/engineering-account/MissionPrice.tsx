@@ -9,16 +9,17 @@ import { soft, Title } from '../technical-controls/parts';
 import { Card, Input, ToolButton } from '../ui';
 import { readAmount, readFees, sendPrice, share, showAmount, usualPayments, type EngineeringFee } from '../../lib/engineering-fees';
 import { formatMillimes } from '../../lib/money';
+import { preferencesOrNull } from '../../lib/account-preferences';
 import { missionLabel } from '../../lib/technical-controls';
 import { cn } from '../../lib/utils';
 
 type Part = { key: string; label: string; amount: string };
 const part = (label = '', amount = ''): Part => ({ key: crypto.randomUUID(), label, amount });
 
-function PriceForm({ fee }: { fee: EngineeringFee }) {
+function PriceForm({ fee, visit }: { fee: EngineeringFee; /** Son prix habituel, écrit dans Paramètres. */ visit: string }) {
   const router = useRouter(), previous = fee.offer;
-  const [kind, setKind] = useState(previous?.kind ?? 'fixed');
-  const [total, setTotal] = useState(previous ? showAmount(previous.amountMillimes) : '');
+  const [kind, setKind] = useState(previous?.kind ?? (visit && fee.missions.includes('control') ? 'visit' : 'fixed'));
+  const [total, setTotal] = useState(previous ? showAmount(previous.amountMillimes) : fee.missions.includes('control') ? visit : '');
   const [parts, setParts] = useState<Part[]>(() => previous?.installments.length ? previous.installments.map(item => part(item.label, showAmount(item.amountMillimes))) : usualPayments(fee.missions).map(label => part(label)));
   // Parts égales tant que l'architecte n'a pas écrit lui-même un montant.
   const [own, setOwn] = useState(Boolean(previous?.installments.length));
@@ -38,7 +39,7 @@ function PriceForm({ fee }: { fee: EngineeringFee }) {
     catch (problem) { setError((problem as Error).message); setBusy(false); }
   }
   return <Card className="p-4"><form onSubmit={submit} className="space-y-4"><Title hint="Le Client l’accepte avant le début de votre mission.">Votre prix</Title>
-    <div className="grid grid-cols-2 gap-2">{([['fixed', 'Montant fixe'], ['visit', 'Prix par visite']] as const).map(([id, text]) => <label key={id} className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 rounded-field border px-3 text-sm font-semibold focus-within:ring-4 focus-within:ring-teal/15', kind === id ? 'border-vif bg-deck-open/60' : 'border-deck-line hover:bg-sand')}><input type="radio" name="fee-kind" checked={kind === id} onChange={() => setKind(id)} className="h-4 w-4 accent-vif" />{text}</label>)}</div>
+    <div className="grid grid-cols-2 gap-2">{([['fixed', 'Montant fixe'], ['visit', 'Prix par visite']] as const).map(([id, text]) => <label key={id} className={cn('flex min-h-11 cursor-pointer items-center gap-2.5 rounded-field border px-3 text-sm font-semibold focus-within:ring-4 focus-within:ring-teal/15', kind === id ? 'border-vif bg-deck-open/60' : 'border-deck-line hover:bg-sand')}><input type="radio" name="fee-kind" checked={kind === id} onChange={() => { setKind(id); setTotal(now => id === 'visit' ? now || visit : now === visit ? '' : now); }} className="h-4 w-4 accent-vif" />{text}</label>)}</div>
     <label className="block text-sm font-semibold">{kind === 'fixed' ? 'Montant total (TND)' : 'Prix d’une visite (TND)'}<Input inputMode="decimal" className="mt-1.5 bg-white font-bold" value={total} onChange={event => setTotal(event.target.value)} /></label>
     {kind === 'fixed' ? <fieldset className="min-w-0"><legend className="mb-1.5 text-sm font-semibold">Quand être payé</legend>
       <ul className="overflow-hidden rounded-field border border-deck-line">{parts.map((item, index) => <li key={item.key} className={cn('flex items-center gap-1 px-1.5 py-1', index > 0 && 'border-t border-deck-line')}>
@@ -56,8 +57,8 @@ function PriceForm({ fee }: { fee: EngineeringFee }) {
 /** L'architecte donne son prix pour une mission proposée. */
 export default function MissionPrice() {
   const id = useSearchParams().get('mission');
-  const [fees, setFees] = useState<EngineeringFee[] | null>(null); const [error, setError] = useState('');
-  const load = useCallback(async () => { try { setFees(await readFees()); setError(''); } catch (problem) { setError((problem as Error).message); } }, []);
+  const [fees, setFees] = useState<EngineeringFee[] | null>(null); const [visit, setVisit] = useState(''); const [error, setError] = useState('');
+  const load = useCallback(async () => { try { const [rows, mine] = await Promise.all([readFees(), preferencesOrNull()]); setVisit(mine?.visitMillimes ? showAmount(mine.visitMillimes) : ''); setFees(rows); setError(''); } catch (problem) { setError((problem as Error).message); } }, []);
   useEffect(() => { void load(); }, [load]);
   const fee = fees?.find(item => item.mandateId === id && ['proposed', 'active'].includes(item.status) && item.offer?.state !== 'accepted');
   return <section className="space-y-3.5" aria-labelledby="price-title"><ProjectHero slim as="h1" titleId="price-title" back={{ href: '/app', label: 'Tableau de bord' }} photo="/simulateur/plans.webp" title="Votre prix"><span translate="no">{fee?.site}</span></ProjectHero>
@@ -65,6 +66,6 @@ export default function MissionPrice() {
       : !fees ? <div aria-busy="true"><p role="status" className="sr-only">Chargement de la mission…</p><div className="h-40 animate-pulse rounded-panel bg-black/[0.06]" /></div>
       : !fee ? <Card className="p-4"><p className="text-sm text-ink/75">Cette mission n’attend plus de prix.</p></Card>
       : <div className="grid items-start gap-3.5 lg:grid-cols-[1fr_1.6fr]"><Card className="space-y-2 p-4"><Title>Le Client vous confie</Title>{fee.missions.map(mission => <p key={mission} className="flex items-center gap-3 rounded-field bg-deck-open px-3 py-2.5 text-sm font-semibold"><Check size={18} aria-hidden="true" className="text-teal" /><span>{missionLabel(mission)}</span></p>)}</Card>
-        <PriceForm key={fee.mandateId} fee={fee} /></div>}
+        <PriceForm key={fee.mandateId} fee={fee} visit={visit} /></div>}
   </section>;
 }

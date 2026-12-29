@@ -334,3 +334,15 @@ test('compte D.A.O. : ni refus inutile sur les préférences, ni retour vers l�
   await page.goto(`/app/professionals/${id}`);
   await expect(page.getByRole('link', { name: 'Retour aux professionnels' }).first()).toHaveAttribute('href', '/app/dao/professionals');
 });
+
+test('Équipe : le souhait des Paramètres ouvre le bon choix, sans inviter personne', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false }); const calls: string[] = []; let wish: string | null = 'architect';
+  await page.route('**/rest/v1/rpc/open_services_v1', route => route.fulfill({ json: { engineering: true, reviews: true } }));
+  await page.route('**/rest/v1/rpc/engineering_team_v1', route => route.fulfill({ json: { daoOffice: false, wish, missions: [], waiting: [] } }));
+  await page.route('**/rest/v1/rpc/engineering_fees_v1', route => route.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/{engineering_invite_v1,forget_project_controller_wish_v1}', route => { calls.push(route.request().url().split('/').pop()!); wish = null; return route.fulfill({ json: null }); });
+  await page.goto(`/app/projects/${id}?tab=team`); const control = page.getByRole('region', { name: 'Contrôle des travaux' }), radio = control.getByRole('radio');
+  await expect(radio.nth(1)).toBeChecked(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toBeVisible(); expect(calls).toEqual([]);
+  await radio.nth(0).check(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toHaveCount(0); expect(calls).toEqual(['forget_project_controller_wish_v1']);
+  await page.reload(); await expect(radio.nth(0)).toBeChecked();
+});
