@@ -25,11 +25,11 @@ async function shot(page: Page, name: string, isMobile: boolean) {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${isMobile ? 'telephone' : 'pc'}-${name}.png` });
 }
 
-test('Conditions et Confidentialité annoncent l’usage des devis, sans date de départ', async ({ page, isMobile }) => {
+test('Conditions et Confidentialité annoncent l’usage des devis, avec la date de départ', async ({ page, isMobile }) => {
   await page.goto('/conditions');
   const terms = page.getByRole('heading', { name: '5. Prix des devis et prix indicatifs' });
   await expect(terms).toBeVisible();
-  await expect(page.getByText('Cette utilisation n’a pas commencé')).toBeVisible();
+  await expect(page.getByText(/partir du 29 décembre 2026/)).toBeVisible();
   await expect(page.getByRole('heading', { name: '10. Droit applicable' })).toBeVisible();
   await terms.scrollIntoViewIfNeeded(); await terms.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 90));
   await shot(page, 'conditions', isMobile);

@@ -17,14 +17,14 @@ test('Admin : Prix du marché, liste et réglages', async ({ as, snap }) => {
   await expect(panel).toHaveCount(0);
 });
 
-test('Conditions et Confidentialité annoncent l’usage des devis, sans date de départ', async ({ as, snap }) => {
+test('Conditions et Confidentialité annoncent l’usage des devis, avec la date de départ', async ({ as, snap }) => {
   const page = await as('artisanA');
   await page.goto('/conditions');
   await expect(page.getByRole('heading', { name: '5. Prix des devis et prix indicatifs' })).toBeVisible();
-  await expect(page.getByText('Cette utilisation n’a pas commencé')).toBeVisible();
+  await expect(page.getByText(/partir du 29 décembre 2026/)).toBeVisible();
   await page.goto('/confidentialite');
   await expect(page.getByText('Prix des devis', { exact: true })).toBeVisible();
-  await expect(page.getByText('Cette utilisation n’a pas commencé')).toBeVisible();
+  await expect(page.getByText(/partir du 29 décembre 2026/)).toBeVisible();
   await snap(page, 'prix-devis-confidentialite');
 });
 

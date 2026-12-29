@@ -18,7 +18,7 @@ export default function Terms() {
       </ul>
     </LegalSection>
     <LegalSection title="3. Estimations du simulateur">
-      <p>Les prix et durées affichés par le simulateur sont indicatifs et non contractuels. Ils donnent un ordre de grandeur à partir de vos réponses et de sources publiques ou, lorsque c’est signalé, de valeurs de démonstration. Ils pourront aussi s’appuyer sur les devis reçus sur D.A.O., comme expliqué à l’article 5. Seul le devis d’un professionnel engage son auteur.</p>
+      <p>Les prix et durées affichés par le simulateur sont indicatifs et non contractuels. Ils donnent un ordre de grandeur à partir de vos réponses et de sources publiques ou, lorsque c’est signalé, de valeurs de démonstration. Ils peuvent aussi s’appuyer sur les devis reçus sur D.A.O., comme expliqué à l’article 5. Seul le devis d’un professionnel engage son auteur.</p>
     </LegalSection>
     <LegalSection title="4. Offres, choix et suivi">
       <ul>
@@ -29,7 +29,7 @@ export default function Terms() {
       </ul>
     </LegalSection>
     <LegalSection title="5. Prix des devis et prix indicatifs">
-      <p>D.A.O. pourra utiliser les prix par ouvrage des devis envoyés sur la plateforme pour tenir à jour ses prix indicatifs. Cette utilisation n’a pas commencé : sa date de départ sera annoncée ici. Les devis envoyés avant cette date ne seront pas utilisés.</p>
+      <p>À partir du 29 décembre 2026, D.A.O. peut utiliser les prix par ouvrage des devis envoyés sur la plateforme pour tenir à jour ses prix indicatifs. Les devis envoyés avant cette date ne sont pas utilisés.</p>
       <ul>
         <li>Un prix tiré des devis n’est proposé que s’il repose sur plusieurs professionnels et plusieurs chantiers. Un administrateur de D.A.O. le valide avant tout changement.</li>
         <li>D.A.O. ne montre ni le devis ni le nom d’un professionnel à ses concurrents. Les prix publiés restent indicatifs et n’obligent personne à les appliquer.</li>
