@@ -67,10 +67,11 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'bathroom', l: 'Salle de bain', d: 'Douche, sanitaires, carrelage', i: 'sdb' },
     { v: 'living', l: 'Séjour', d: 'Sol, peinture, éclairage', i: 'sejour' },
     { v: 'bedrooms', l: 'Chambres', d: 'Sol, peinture, prises', i: 'chambre' },
-    { v: 'whole', l: 'Tout le logement', d: 'Une rénovation complète', i: 'veranda' },
+    { v: 'whole', l: 'Tout le logement', d: 'Toutes les pièces', i: 'veranda' },
     { v: 'facade', l: 'Façade', d: 'Enduit, peinture extérieure', i: 'facade' }] },
-  condition: { t: 'Quelle rénovation envisagez-vous ?', s: 'Votre impression suffit.', cols: 'sm:grid-cols-2', opts: [
+  condition: { t: 'Quelle rénovation envisagez-vous ?', s: 'Votre impression suffit.', cols: 'sm:grid-cols-3', opts: [
     { v: 'refresh', l: 'Rafraîchir', d: 'Peinture, sols, petits aménagements', i: 'rafraichir' },
+    { v: 'medium', l: 'Rénovation moyenne', d: 'Sols, peinture, une partie des réseaux', i: 'moderniser' },
     { v: 'full', l: 'Tout refaire', d: 'Réseaux, sanitaires, mises aux normes', i: 'refaire' }] },
   wishes: { t: 'Des envies en plus ?', s: 'Facultatif : ajoutez-les maintenant ou plus tard.', multi: true, optional: true, cols: 'grid-cols-2 lg:grid-cols-5', opts: [
     { v: 'pool', l: 'Piscine', d: 'Le grand classique', i: 'piscine' },
