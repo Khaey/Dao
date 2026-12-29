@@ -154,7 +154,7 @@ export type ViewerRole = { isOwner: boolean; isAdmin: boolean; isAssignedManager
 export function takeoffActions(role: ViewerRole, takeoff: { status: TakeoffStatus; currentStatus: 'calculated' | 'insufficient_data' | null } | null) {
   const canWrite = role.isOwner || role.isAdmin || role.isAssignedManager;
   const canValidateRole = role.isOwner ? role.clientCanValidate === true : role.isAdmin || role.isAssignedManager;
-  const validationRightsUnknown = role.isOwner && role.clientCanValidate == null;
+  const validationRightsUnknown = role.isOwner && role.clientCanValidate === null;
   return {
     canWrite,
     canCalculate: canWrite,
