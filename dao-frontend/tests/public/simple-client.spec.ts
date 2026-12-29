@@ -127,7 +127,12 @@ test('création avec son équipe : un seul écran, le lot prend le nom du métie
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, '3-equipe');
   await create(page).click();
-  await expect.poll(() => posts.length).toBe(1);
+  // Réponse perdue : le nouvel essai porte le même identifiant, le serveur ne crée pas de second chantier.
+  await expect(page.locator('p[role="alert"]')).toContainText('aucun doublon');
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[0].creation_id).toBeTruthy();
+  expect(posts[1]).toEqual(posts[0]);
   expect(posts[0]).toMatchObject({ project_origin: 'client_existing_team', title: 'Rénover l’appartement', governorate_id: 'g1', project_stage: 'not_started', team: [{ recipient_name: 'Sami', lot_title: 'Plomberie', budget_millimes: null, can_view_private_details: false }] });
 });
 

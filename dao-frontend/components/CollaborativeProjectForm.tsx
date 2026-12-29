@@ -28,6 +28,8 @@ const moneyToMillimes = (value: string) => value.trim() === '' ? null : Math.rou
 
 export default function CollaborativeProjectForm({ contractor }: { contractor: boolean }) {
   const nextArtisanKey = useRef(2);
+  // Même identifiant à chaque essai : une réponse perdue ne crée pas un second chantier.
+  const creationId = useRef('');
   const [step, setStep] = useState(1);
   const [title, setTitle] = useState(''); const [description, setDescription] = useState('');
   const [governorate, setGovernorate] = useState(''); const [territories, setTerritories] = useState<{ id: string; name_fr: string }[]>([]);
@@ -108,11 +110,13 @@ export default function CollaborativeProjectForm({ contractor }: { contractor: b
   async function create(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(''); setCopied(false); setCopiedInvitationId('');
     try {
+      creationId.current ||= crypto.randomUUID();
       if (!contractor) {
         const teamError = validateTeam();
         if (teamError) throw new Error(teamError);
         const result = await projectApi<{ id: string; invitations: any[] }>('/api/projects', {
           project_origin: 'client_existing_team',
+          creation_id: creationId.current,
           title: title.trim(),
           description: description.trim(),
           governorate_id: governorate,
@@ -145,6 +149,7 @@ export default function CollaborativeProjectForm({ contractor }: { contractor: b
       // must never create a duplicate contractor-created project.
       const id = projectId || (await projectApi('/api/projects', {
         project_origin: 'contractor_existing_client',
+        creation_id: creationId.current,
         title: title.trim(), description: description.trim(), governorate_id: governorate,
         project_stage: stage, payment_status: payment,
       })).id;
@@ -159,7 +164,8 @@ export default function CollaborativeProjectForm({ contractor }: { contractor: b
       setLink(`${window.location.origin}/invite/${invite.token}`);
       setInvitation({ id: invite.id, token: invite.token, hasEmail: Boolean(email.trim()) });
     } catch (exception: any) {
-      setError(exception.message);
+      const offline = exception instanceof TypeError || /fetch|network/i.test(String(exception?.message));
+      setError(offline ? 'La connexion a été interrompue. Réessayez : aucun doublon ne sera créé.' : exception.message);
     } finally {
       setSaving(false);
     }

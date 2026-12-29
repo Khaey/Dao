@@ -39,7 +39,11 @@ test('collaborative creation never forwards browser client or initiator identiti
   const response=await api.createProject(request({project_origin:'contractor_existing_client',title:'Chantier',description:'Description',governorate_id:'territory',client_id:'forged',initiator_id:'forged',role:'dao_admin'}));
   assert.equal(response.status,200);assert.equal(call.name,'create_collaborative_project');
   assert.equal('p_client_id' in call.input,false);assert.equal('p_initiator_id' in call.input,false);assert.equal('role' in call.input,false);
-  assert.equal(call.input.p_origin,'contractor_existing_client');
+  assert.equal(call.input.p_origin,'contractor_existing_client');assert.equal(call.input.p_project_id,null);
+  await projects.create({project_origin:'contractor_existing_client',creation_id:'p'});
+  assert.equal(call.input.p_project_id,'p');
+  await projects.create({project_origin:'client_existing_team',creation_id:'q',team:[{}]});
+  assert.equal(call.name,'create_client_existing_team_project');assert.equal(call.input.p_project_id,'q');
 });
 test('legacy marketplace creation preserves the existing RPC contract',async()=> {
   let call:any;

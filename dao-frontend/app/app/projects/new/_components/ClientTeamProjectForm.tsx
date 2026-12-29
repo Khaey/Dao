@@ -30,6 +30,8 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => void }) {
   const nextArtisanKey = useRef(2);
+  // Même identifiant à chaque essai : une réponse perdue ne crée pas un second chantier.
+  const creationId = useRef('');
   const [title, setTitle] = useState(''); const [description, setDescription] = useState('');
   const [place, setPlace] = useState<Place | null>(null);
   const [trades, setTrades] = useState<Trade[]>([]); const [referenceError, setReferenceError] = useState(false);
@@ -73,8 +75,10 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
     if (message || !place) { setError(message); const [key, field] = Object.keys(fields)[0].split('.'); focusField(field ? `artisan-${key}-${field}` : key); return; }
     setSaving(true); setError(''); setCopiedInvitationId('');
     try {
+      creationId.current ||= crypto.randomUUID();
       const result = await projectApi<{ id: string; invitations: any[] }>('/api/projects', {
         project_origin: 'client_existing_team',
+        creation_id: creationId.current,
         title: title.trim(),
         description: description.trim(),
         governorate_id: place.governorateId,
@@ -90,11 +94,12 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
         })),
       });
       setProjectId(result.id);
+      // Nouvel essai alors que chaque artisan a déjà répondu : plus aucun lien à montrer, on ouvre le chantier.
+      if (!result.invitations?.length) { window.location.assign(`/app/projects/${result.id}?tab=team`); return; }
       setTeamInvitations((result.invitations ?? []).map(item => ({ id: item.id, token: item.token, recipientName: item.recipient_name, email: item.recipient_email, lotTitle: item.lot_title, requestId: item.request_id, link: `${window.location.origin}/invite/${item.token}` })));
     } catch (exception: any) {
-      // A network failure may hide a creation that succeeded: never encourage a blind retry.
       const offline = exception instanceof TypeError || /fetch|network/i.test(String(exception?.message));
-      setError(offline ? 'La connexion a été interrompue. Vérifiez dans Mes chantiers si le chantier a été créé avant de réessayer.' : exception.message || 'Création impossible pour le moment.');
+      setError(offline ? 'La connexion a été interrompue. Réessayez : aucun doublon ne sera créé.' : exception.message || 'Création impossible pour le moment.');
     } finally { setSaving(false); }
   }
 

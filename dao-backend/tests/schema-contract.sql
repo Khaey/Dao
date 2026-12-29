@@ -132,6 +132,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101220000'];
   -- #1012 : date de départ des prix tirés des devis.
   expected_versions := expected_versions || ARRAY['20270101230000'];
+  expected_versions := expected_versions || ARRAY['20270102000000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -246,11 +247,11 @@ BEGIN
       'public.engineering_invitation_cancel_v1(uuid)',
       'public.engineering_claim_invitations_v1()',
       'dao_private.initialize_registration_account(text,text,text,text)',
-      'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text)',
+      'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text,uuid)',
       'public.issue_project_invitation(uuid,text,text,boolean)',
       'public.issue_project_invitation(uuid,text,text,text,boolean)',
       'public.issue_project_invitation(uuid,text,text,text,uuid,boolean)',
-      'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb)',
+      'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb,uuid)',
       'public.preview_project_invitation(text)',
       'public.project_invitation_registration_context(text)',
       'public.respond_project_invitation(text,boolean)',
@@ -766,11 +767,11 @@ BEGIN
   END LOOP;
   IF has_table_privilege('authenticated','public.bid_item_results','INSERT') OR has_table_privilege('authenticated','public.award_cancellations','INSERT') OR has_column_privilege('authenticated','public.bid_item_results','source_award_item_id','SELECT') THEN RAISE EXCEPTION 'P2.1 history writes or competing source award exposed'; END IF;
   FOR missing_name IN SELECT unnest(ARRAY[
-    'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text)',
+    'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text,uuid)',
     'public.issue_project_invitation(uuid,text,text,boolean)',
     'public.issue_project_invitation(uuid,text,text,text,boolean)',
     'public.issue_project_invitation(uuid,text,text,text,uuid,boolean)',
-    'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb)',
+    'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb,uuid)',
     'public.respond_project_invitation(text,boolean)',
     'public.revoke_project_invitation(uuid)',
     'public.update_project_member(uuid,boolean,boolean)',
