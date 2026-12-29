@@ -12,7 +12,7 @@ async function openPayments(page: Page, projectId: string) {
   await waitForContent(page);
   const section = page.getByTestId("lot-payments");
   await section.waitFor();
-  await expect(section.getByText("Chargement des versements…")).toHaveCount(0, { timeout: 20_000 });
+  await expect(section.getByText("Chargement des paiements…")).toHaveCount(0, { timeout: 20_000 });
   return section;
 }
 
@@ -20,8 +20,8 @@ test("Demande de paiement : envoi, RIB, virement déclaré, retrait et refus", a
   const subject = syntheticLabel("Demande", testInfo.project.name);
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
-  const lotTitle = (await (await openPayments(client, projectId)).getByTestId("payment-lot").getAttribute("aria-label"))!.replace("Versements du lot ", "");
-  const row = `Voir les versements : ${lotTitle}`;
+  const lotTitle = (await (await openPayments(client, projectId)).getByTestId("payment-lot").getAttribute("aria-label"))!.replace("Paiements du lot ", "");
+  const row = `Voir les paiements : ${lotTitle}`;
   const openLot = async (page: Page) => {
     const own = await openPayments(page, projectId);
     await own.getByRole("row", { name: row, exact: true }).click();
@@ -60,14 +60,14 @@ test("Demande de paiement : envoi, RIB, virement déclaré, retrait et refus", a
   await card.getByRole("button", { name: "J’ai fait le virement" }).click();
   const declare = lot.getByTestId("payment-form");
   await expect(declare.getByLabel("Montant versé (TND)")).toHaveValue("1");
-  await declare.getByLabel("Date du versement").fill("2026-12-01");
+  await declare.getByLabel("Date du paiement").fill("2026-12-01");
   await declare.getByLabel(/^Note/).fill(subject);
   await declare.getByRole("button", { name: "Déclarer", exact: true }).click();
   await expect(card).toContainText("Paiement à confirmer");
 
   // Retrait de la déclaration : la demande redevient à payer, puis le Client la refuse.
-  const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le versement/ }).filter({ hasText: "À confirmer" });
-  const panel = client.getByRole("dialog", { name: "Détail du versement" });
+  const rows = lot.getByRole("grid").getByRole("row", { name: /^Ouvrir le paiement/ }).filter({ hasText: "À confirmer" });
+  const panel = client.getByRole("dialog", { name: "Détail du paiement" });
   for (let i = 0; i < await rows.count(); i++) {
     await rows.nth(i).click();
     if (await panel.getByText(subject, { exact: true }).count()) break;
