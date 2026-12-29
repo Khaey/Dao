@@ -55,3 +55,21 @@ test('a two-party contract keeps two signatures, and an unchanged price stays un
   await open(page, { dao: false, total: '42000000' }); const box = page.getByTestId('amendments');
   await box.getByRole('button', { name: 'Préparer un avenant' }).click(); await expect(box).toContainText('Le Client et l’Artisan signent l’avenant.'); await expect(box).toContainText('Inchangé');
 });
+test('the amendment reads in Tunisian Arabic', async ({ page }) => {
+  await open(page, { items: [amendment('dao_signed', { document: file, dao: { signer, signedAt: later, documentId: id(17), note: null }, events: [step('prepared', 'client', later), step('dao_signed', 'dao', later)] }), amendment('draft', draft)] });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar')); await page.reload(); await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const box = page.getByTestId('amendments'); await expect(box).toContainText('الملاحق'); await page.waitForTimeout(400);
+  // Restent en français : les textes et les noms saisis, le PDF et D.A.O.
+  const left = (await page.getByTestId('work-contract').innerText()).split('\n').filter(line => /[a-zà-ÿ]{3}/i.test(line.replace(/Villa R\+1 à Sousse|Gros œuvre|Leïla Trabelsi|Bâti Sahel|Nadia Ben Salah|Gérante|Société exemple|PDF|D\.A\.O\./gi, '')) && line !== changes);
+  expect(left).toEqual([]); await shot(page, '6-arabe');
+});
+test('D.A.O. checks the amendment against its contract before signing', async ({ page }) => {
+  await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
+  await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
+  await page.route('**/api/contracts/work**', r => r.fulfill({ json: { data: { signer, canSign: true, rows: [{ contractId: id(16), reference: 'AV-5E6F7A8B', projectTitle: content.projectTitle, lots: ['Gros œuvre'], clientName: content.clientName, contractorName: content.contractorName,
+    totalMillimes: '43500000', state: 'dao_review', at: later, documentId: id(14), finalDocumentId: null, note: null, amendment: { number: 1, changes, extraDays: 6, previousMillimes: '42000000', contractReference: 'CT-1A2B3C4D' } }] } } }));
+  await signIn(page, 'dao_admin', 'Nadia'); await page.goto('/app/dao/contracts'); await expect(page.getByText('Avenant n° 1')).toBeVisible(); await shot(page, '5-equipe-liste'); await page.getByText('Villa R+1 à Sousse').first().click();
+  const panel = page.getByRole('dialog'); for (const text of ['CT-1A2B3C4D', changes, '+6 jours', 'Montant avant']) await expect(panel).toContainText(text);
+  await expect(panel.getByRole('checkbox')).toHaveCount(4); for (const box of await panel.getByRole('checkbox').all()) await box.check();
+  await expect(panel.getByLabel('Signer et déposer')).toBeEnabled(); if (process.env.CONTRACT_SHOTS) await page.screenshot({ path: `${process.env.CONTRACT_SHOTS}/5-equipe-signer-${test.info().project.name}.png` });
+});

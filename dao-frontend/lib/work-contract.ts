@@ -28,7 +28,7 @@ export type WorkContractSnapshot = {
 };
 export type WorkContractRow = {
   awardId: string; projectId: string; projectTitle: string | null; viewerRole: ContractRole; otherParty: string | null; lots: string[] | null;
-  totalMillimes: string; reference: string | null; state: WorkContractState | 'none'; mine: boolean; open: boolean;
+  totalMillimes: string; reference: string | null; state: WorkContractState | 'none'; mine: boolean; open: boolean; amendment?: { number: number; state: WorkContractState; mine: boolean } | null;
 };
 
 export const WORK_CONTRACTS_API = '/api/contracts/work';
