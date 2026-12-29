@@ -29,8 +29,8 @@ const sections: Array<{ title: string; items: Tab[] }> = [
 ];
 const tabLabel = Object.fromEntries(tabs) as Record<Tab, string>;
 // Capabilities grouped by business area so the Admin scans a short list instead of one long wall of cards.
-const areaOf = (key: string) => key.startsWith('takeoffs.') ? 'Métrés et estimation' : key.startsWith('moderation.') ? 'Modération des profils' : key.startsWith('bids.') ? 'Offres et devis' : key.startsWith('contract.') ? 'Conditions et contrats' : key.startsWith('client.offer') ? 'Offres et devis' : 'Publication et invitations';
-const areas = ['Publication et invitations', 'Offres et devis', 'Conditions et contrats', 'Métrés et estimation', 'Modération des profils'];
+const areaOf = (key: string) => key.startsWith('suppliers.') ? 'Fournisseurs et loueurs' : key.startsWith('takeoffs.') ? 'Métrés et estimation' : key.startsWith('moderation.') ? 'Modération des profils' : key.startsWith('bids.') ? 'Offres et devis' : key.startsWith('contract.') ? 'Conditions et contrats' : key.startsWith('client.offer') ? 'Offres et devis' : 'Publication et invitations';
+const areas = ['Publication et invitations', 'Offres et devis', 'Conditions et contrats', 'Métrés et estimation', 'Fournisseurs et loueurs', 'Modération des profils'];
 /** Les réglages de paiement ont leur propre rubrique. */
 const isPayment = (def: { key: string }) => def.key.startsWith('payments.');
 const normalize = (text: string) => text.toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');

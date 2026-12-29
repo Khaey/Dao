@@ -438,6 +438,12 @@
       "agent": "CLAUDE Architecte",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 1088,
+      "agent": "CLAUDE Fournisseur",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
