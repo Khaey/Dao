@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 12;
+export const SETTINGS_CATALOG_VERSION = 13;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -61,63 +61,63 @@ const federated = (d: Omit<SettingDefinition, 'family' | 'scopes' | 'delegable' 
 export const SETTINGS_CATALOG: SettingDefinition[] = [
   // 4.1 Capabilities (11)
   capability({ key: 'client.invite_professionals', scopes: ['global', 'role', 'account', 'project'], workspaces: ['client'],
-    delegable: true, implemented: true, enforcedBy: ['issue_project_invitation'], label: 'Inviter des professionnels' }),
+    delegable: true, implemented: true, enforcedBy: ['issue_project_invitation'], label: 'Inviter des professionnels', help: 'Le Client invite un Artisan précis sur son chantier.' }),
   { key: 'publication.visibility_modes', family: 'capability', type: { kind: 'enum_set', values: ['public', 'targeted', 'invite_only'], minItems: 1 },
     default: ['public', 'targeted', 'invite_only'], scopes: ['global', 'role', 'account'], workspaces: ['client'], delegable: true,
     effect: 'prospective', sensitivity: 'normal', requires: [], conditions: [], implemented: true,
-    enforcedBy: ['publish_project'], label: 'Modes de publication' },
+    enforcedBy: ['publish_project'], label: 'Modes de publication', help: 'Façons de publier un chantier proposées au Client.' },
   capability({ key: 'bids.rfi', scopes: ['global', 'role', 'project'], workspaces: ['client', 'contractor'], delegable: true,
-    implemented: true, enforcedBy: ['create_rfi_question'], label: 'Questions avant devis (RFI)' }),
+    implemented: true, enforcedBy: ['create_rfi_question'], label: 'Questions avant devis', help: 'L’Artisan pose une question avant de chiffrer.' }),
   capability({ key: 'bids.counter_proposals', scopes: ['global', 'role', 'account', 'project'], workspaces: ['client', 'contractor'],
     delegable: true, ownerChoice: 'pref.contractor.counter_offers_optin', implemented: true,
-    enforcedBy: ['propose_bid_counter'], label: 'Contre-propositions' }),
+    enforcedBy: ['propose_bid_counter'], label: 'Contre-propositions', help: 'Le Client propose un autre montant, si l’Artisan l’a accepté dans ses paramètres.' }),
   capability({ key: 'bids.multi_lot', scopes: ['global', 'role', 'project'], workspaces: ['contractor'], delegable: false,
-    implemented: true, enforcedBy: ['configure_bid_package'], label: 'Offres multi-lots' }),
+    implemented: true, enforcedBy: ['configure_bid_package'], label: 'Offres multi-lots', help: 'L’Artisan répond à plusieurs lots avec une seule offre.' }),
   // #463: prior D.A.O. review of edits to an already published réalisation. OFF = such an edit
   // stays published. New réalisations, identity, legal data, files and suspensions stay gated.
   capability({ key: 'moderation.portfolio_edit_review', scopes: ['global'], workspaces: ['contractor'], delegable: false,
     sensitivity: 'sensitive', implemented: true, enforcedBy: ['settings_portfolio_republish'],
-    label: 'Contrôle D.A.O. des réalisations publiées modifiées' }),
+    label: 'Relecture des réalisations modifiées', help: 'L’équipe relit une réalisation modifiée avant de la remettre en ligne.' }),
   // #395: approved pieces required before « Vérifié par D.A.O. ». Owner decision 25/12/2026: identity and proof
   // of activity by default, adjustable by the Admin, never empty. Already verified professionals keep their badge.
   { key: 'moderation.badge_pieces', family: 'capability', type: { kind: 'enum_set', values: ['identity', 'activity', 'insurance'], minItems: 1 },
     default: ['identity', 'activity'], scopes: ['global'], workspaces: ['contractor'], delegable: false,
     effect: 'prospective', sensitivity: 'sensitive', requires: [], conditions: [], implemented: true,
     enforcedBy: ['require_verification_pieces'], label: 'Pièces exigées pour « Vérifié par D.A.O. »',
-    help: 'Le badge est refusé tant qu’une pièce cochée n’est pas approuvée. Une pièce décochée reste demandée, sans bloquer. Les professionnels déjà vérifiés gardent leur badge.' },
+    help: 'Pièces à approuver avant de donner le badge. Les professionnels déjà vérifiés gardent le leur.' },
   capability({ key: 'bids.quote_pdf', scopes: ['global', 'role', 'account'], workspaces: ['contractor'], delegable: true,
-    implemented: true, enforcedBy: ['DocumentService.bid_documents'], label: 'Devis PDF joint' }),
+    implemented: true, enforcedBy: ['DocumentService.bid_documents'], label: 'Devis PDF joint', help: 'L’Artisan joint son propre devis à son offre.' }),
   capability({ key: 'bids.quote_lines', scopes: ['global', 'role', 'account'], workspaces: ['contractor'], delegable: true,
-    implemented: true, enforcedBy: ['replace_bid_quote_lines'], label: 'Devis détaillé' }),
+    implemented: true, enforcedBy: ['replace_bid_quote_lines'], label: 'Devis détaillé', help: 'L’Artisan détaille son prix ligne par ligne.' }),
   capability({ key: 'bids.proposed_sub_lots', scopes: ['global', 'role', 'account'], workspaces: ['contractor'], delegable: true,
-    implemented: true, enforcedBy: ['replace_bid_sub_lots'], label: 'Sous-lots techniques proposés' }),
+    implemented: true, enforcedBy: ['replace_bid_sub_lots'], label: 'Sous-lots proposés par l’Artisan', help: 'L’Artisan découpe son travail en étapes dans son offre.' }),
   capability({ key: 'client.offer_comparison', scopes: ['global', 'role', 'account', 'project'], workspaces: ['client'], delegable: true,
-    implemented: true, enforcedBy: [], label: 'Comparaison des offres' }),
+    implemented: true, enforcedBy: [], label: 'Comparaison des offres', help: 'Le Client voit les offres reçues côte à côte.' }),
   capability({ key: 'contract.preparation_after_award', scopes: ['global', 'role', 'account'], workspaces: ['client'], delegable: false,
     sensitivity: 'sensitive', conditions: ['contract_runtime_enabled'], implemented: true,
-    enforcedBy: ['set_project_contract_enabled'], label: 'Option contrat après attribution' }),
+    enforcedBy: ['set_project_contract_enabled'], label: 'Contrat après attribution', help: 'Le Client peut préparer un contrat après avoir choisi l’Artisan.' }),
   capability({ key: 'contract.precontract_agreement', scopes: ['global', 'role', 'project'], workspaces: ['client', 'contractor'],
     delegable: false, sensitivity: 'sensitive', implemented: true, enforcedBy: ['propose_precontract_agreement'],
-    label: 'Accord précontractuel facultatif' }),
+    label: 'Conditions convenues avant les travaux', help: 'Client et Artisan fixent les dates et le paiement avant de commencer.' }),
   // #556 §5.1: who may validate a forecast takeoff (métré). Default OFF = today's rule (assigned
   // manager or Admin only). ON (global or per chantier, Admin) = the project's Client may also
   // validate the takeoffs of their own chantier; each validation records its basis (append-only).
   capability({ key: 'takeoffs.client_validation', scopes: ['global', 'project'], workspaces: ['client'], delegable: false,
     default: false, sensitivity: 'sensitive', implemented: true, enforcedBy: ['btp_takeoff_command_v1'],
     label: 'Validation des métrés par le Client',
-    help: 'Désactivé : seul le gestionnaire affecté au chantier ou un Admin valide un métré. Activé : le Client peut aussi valider ses propres métrés (validation tracée).' }),
+    help: 'Sinon, seuls le Gestionnaire du chantier et l’Admin les valident.' }),
 
   // #577: entry point « Avec l'assistant » on « Créer un chantier ». Default ON. OFF hides the entry and
   // refuses new assistant drafts; manual creation (lots, optional sub-lots, works) always stays available.
   capability({ key: 'client.project_assistant', scopes: ['global', 'role', 'account'], workspaces: ['client'], delegable: false,
     implemented: true, enforcedBy: ['save_project_assistant_draft_v1'], label: 'Assistant de création de chantier',
-    help: 'Activé : « Créer un chantier » propose l’assistant et la création manuelle. Désactivé : seule la création manuelle reste proposée ; les brouillons existants restent consultables.' }),
+    help: 'Le Client décrit son projet et l’assistant prépare les lots. La création manuelle reste toujours possible.' }),
 
   // #936: the awarded Artisan may ask the Client to pick a finish. Default ON, invisible while unused. OFF refuses
   // new choices only; choices already sent can still be answered.
   capability({ key: 'materials.client_choice', scopes: ['global', 'role', 'project'], workspaces: ['contractor'], delegable: false,
     implemented: true, enforcedBy: ['material_choice_command_v1'], label: 'Choix des matériaux par le Client',
-    help: 'Activé : l’Artisan titulaire d’un lot peut montrer des options au Client. Désactivé : aucun nouveau choix ; ceux déjà envoyés restent consultables.' }),
+    help: 'L’Artisan montre des options, le Client touche celle qu’il préfère.' }),
 
   // #1088 : comptes Fournisseur / Loueur, éteints tant que l'Admin ne les ouvre pas. Éteindre ferme l'inscription
   // et les nouvelles demandes ; un compte existant garde son espace.
@@ -156,27 +156,27 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   // 4.2 Bounded values (6) + catalogue (1)
   value({ key: 'publication.default_submission_days', type: { kind: 'int', min: 7, max: 90, unit: 'day' }, default: 30,
     workspaces: ['client'], effect: 'prospective', sensitivity: 'normal', implemented: true,
-    enforcedBy: ['submit_bid_version'], label: 'Délai de soumission par défaut' }),
+    enforcedBy: ['submit_bid_version'], label: 'Validité d’une offre', help: 'Quand la publication n’a pas de date limite.' }),
   value({ key: 'invitations.ttl_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 7,
     workspaces: ['client', 'contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
-    enforcedBy: ['issue_project_invitation'], label: 'Validité des invitations' }),
+    enforcedBy: ['issue_project_invitation'], label: 'Validité des invitations', help: 'Ensuite, l’invitation expire.' }),
   value({ key: 'invitations.reminder_hours_before', type: { kind: 'int', min: 1, max: 72, unit: 'hour' }, default: 24,
     workspaces: ['client', 'contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     lessThan: { key: 'invitations.ttl_days', factor: 24 }, enforcedBy: ['generate_invitation_expiry_reminders'],
-    label: 'Rappel avant expiration d’une invitation' }),
+    label: 'Rappel avant la fin d’une invitation', help: 'Prévient la personne invitée qui n’a pas répondu.' }),
   value({ key: 'messaging.max_per_minute', type: { kind: 'int', min: 5, max: 60, unit: 'per_minute' }, default: 20,
     workspaces: ALL, effect: 'live', sensitivity: 'sensitive', implemented: true,
-    enforcedBy: ['send_conversation_message'], label: 'Messages par minute (anti-spam)' }),
+    enforcedBy: ['send_conversation_message'], label: 'Messages par minute', help: 'Maximum par personne, contre les envois abusifs.' }),
   value({ key: 'materials.max_options', type: { kind: 'int', min: 2, max: 6, unit: 'option' }, default: 4,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
-    enforcedBy: ['material_choice_command_v1'], label: 'Options montrées au Client pour un matériau (maximum)' }),
+    enforcedBy: ['material_choice_command_v1'], label: 'Options par matériau', help: 'Nombre maximal de choix pour un même matériau.' }),
   // A6: physical ceiling is the current 20 MB application limit; never raised blindly.
   value({ key: 'uploads.max_file_mb', type: { kind: 'int', min: 1, max: 20, unit: 'megabyte' }, default: 20,
     workspaces: ALL, effect: 'prospective', sensitivity: 'sensitive', implemented: true,
-    enforcedBy: ['DocumentService', 'professionalHandler', 'RfiDocumentService'], label: 'Taille maximale des fichiers' }),
+    enforcedBy: ['DocumentService', 'professionalHandler', 'RfiDocumentService'], label: 'Taille maximale des fichiers', help: 'Pour chaque document ou photo envoyé.' }),
   value({ key: 'insurance.reminder_days', type: { kind: 'int', min: 1, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
-    enforcedBy: ['send_insurance_reminders'], label: 'Rappel avant la fin d’une assurance' }),
+    enforcedBy: ['send_insurance_reminders'], label: 'Rappel avant la fin d’une assurance', help: 'Prévient l’Artisan pour qu’il la renouvelle.' }),
   value({ key: 'payments.advance_max_percent', type: { kind: 'int', min: 1, max: 100, unit: 'percent' }, default: 30,
     workspaces: ['client', 'contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['precontract_payment_rules'], label: 'Avance maximale', help: 'Part du montant du lot.' }),
@@ -198,16 +198,36 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'notifications.quiet_until_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 7,
     workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
     enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : fin de la nuit', help: 'Heure de Tunis. La même heure au début et à la fin supprime la pause.' }),
+  // Réglages manquants (choix d'Ahmed, 29/12/2026). Les valeurs d'origine gardent le comportement d'avant.
+  // Commission : lue seulement par la commande de l'Admin, donc envoyée à aucun espace (workspaces vide).
+  capability({ key: 'engineering.accounts', scopes: ['global'], workspaces: ['client'], delegable: false, implemented: true,
+    enforcedBy: ['initialize_my_engineering_account', 'engineering_invite_v1', 'engineering_mandate_command'], label: 'Comptes Architecte / Bureau d’études',
+    help: 'Désactivé : ni inscription ni nouvelle mission. Les missions en cours continuent.' }),
+  capability({ key: 'reviews.enabled', scopes: ['global'], workspaces: ['client'], delegable: false, implemented: true,
+    enforcedBy: ['submit_contractor_review', 'my_review_opportunities'], label: 'Avis des Clients',
+    help: 'Désactivé : aucun nouvel avis. Ceux déjà donnés restent visibles.' }),
+  value({ key: 'receptions.default_rule', type: { kind: 'enum', values: ['none', 'agreement', 'signed'] }, default: 'none',
+    workspaces: ['client'], effect: 'prospective', sensitivity: 'normal', implemented: true, enforcedBy: ['project_default_reception_rule'],
+    label: 'Procès-verbal des nouveaux chantiers', help: 'Le Client peut le changer sur son chantier.' }),
+  value({ key: 'reports.share_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 14,
+    workspaces: ['client', 'staff'], effect: 'prospective', sensitivity: 'normal', implemented: true, enforcedBy: ['project_report_share_command_v1'],
+    label: 'Durée d’un rapport partagé', help: 'Durée proposée d’abord. Le Client peut en choisir une autre.' }),
+  value({ key: 'commission.default_percent', type: { kind: 'int', min: 0, max: 20, unit: 'percent' }, default: 0,
+    workspaces: [], effect: 'prospective', sensitivity: 'normal', implemented: true, enforcedBy: ['commission_v1'],
+    label: 'Commission suggérée', help: 'Remplit d’avance la fiche du chantier. Vous confirmez toujours, puis le Client accepte. 0 : aucune.' }),
+  value({ key: 'commission.vat_percent', type: { kind: 'int', min: 0, max: 30, unit: 'percent' }, default: 19,
+    workspaces: [], effect: 'prospective', sensitivity: 'sensitive', implemented: true, enforcedBy: ['commission_command_v1'],
+    label: 'TVA de la commission', help: 'Pour les prochaines commissions. Une commission acceptée garde sa TVA.' }),
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
-    enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis' }),
+    enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis', help: 'Temps laissé à l’Artisan pour corriger sa réponse.' }),
   // #620: engine of the BTP assistant (#543). Owner decision 12/12/2026: cheapest model by default.
   // 'rules' = deterministic engine only. A model is used only when an Anthropic key is stored in the
   // server vault (Intégrations & API); otherwise, and on any error, the assistant silently falls back to rules.
   value({ key: 'assistant.ai_model', type: { kind: 'enum', values: ['rules', 'claude-haiku-5-5', 'claude-sonnet-5-5'] },
     default: 'claude-haiku-5-5', workspaces: ['staff'], effect: 'live', sensitivity: 'sensitive', implemented: true,
     enforcedBy: ['assistant_ai_runtime_v1', 'ProjectAssistantService'], label: 'Moteur de l’assistant BTP',
-    help: 'L’IA repère seulement les éléments du référentiel cités dans la description ; le moteur à règles construit la proposition. Sans clé Anthropic dans Intégrations & API, ou en cas d’erreur, le moteur à règles est utilisé.' }),
+    help: 'L’IA comprend mieux la description du Client. Sans clé Anthropic dans Prestataires, les règles fixes prennent le relais.' }),
   { key: 'catalog.trades.active', family: 'catalog', type: { kind: 'boolean' }, default: true, scopes: ['global'],
     workspaces: ['staff'], delegable: false, effect: 'prospective', sensitivity: 'sensitive', requires: [], conditions: [],
     source: 'public.trades.active', implemented: true, enforcedBy: ['trades'], label: 'Métiers actifs' },

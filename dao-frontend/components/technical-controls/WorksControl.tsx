@@ -8,6 +8,7 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
 import { askDaoPrice, CONTROL_LABEL, DAO_OFFICE, inviteArchitect, MISSIONS, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
 import { readFees, type EngineeringFee } from '../../lib/engineering-fees';
+import { useOpenServices } from '../../lib/open-services';
 import FeeCard from '../engineering-account/FeeCard';
 import { RoundIcon, soft, Title } from './parts';
 
@@ -50,7 +51,7 @@ function InviteForm({ projectId, control, onControl, onSent, onCancel }: { proje
       {people ? people.length ? <label className="block text-sm font-semibold">Architecte<select value={person} onChange={event => setPerson(event.target.value)} className="mt-1.5 min-h-[46px] w-full rounded-field border border-deck-line bg-white px-3 text-sm font-normal"><option value="">Choisir</option>{people.map(item => <option key={item.user_id} value={item.user_id} translate="no">{item.name}</option>)}</select></label> : <p className="text-sm text-ink/70">Aucun architecte dans l’annuaire pour le moment.</p>
         : <label className="block text-sm font-semibold">E-mail<Input type="email" autoComplete="off" maxLength={320} className="mt-1.5 font-normal" value={email} onChange={event => setEmail(event.target.value)} /></label>}
       <button type="button" className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline" onClick={() => { if (people) { setPeople(null); setPerson(''); } else void openDirectory(); }}>{people ? 'Écrire son e-mail' : 'Choisir dans l’annuaire'}</button>
-      {control && <div className="border-t border-deck-line pt-2"><Tick label="Son accord est obligatoire" hint="Sans lui, une réserve ne peut pas être levée." on={accord} onChange={() => setAccord(value => !value)} /></div>}</div>
+      {control && <div className="border-t border-deck-line pt-2"><Tick label="Son accord est obligatoire" hint="Vous ne pourrez pas lever une réserve sans lui." on={accord} onChange={() => setAccord(value => !value)} /></div>}</div>
     <div className="space-y-2"><Title hint="Cochez seulement ce que vous lui confiez.">Ses missions</Title>
       <div className="grid gap-x-6 sm:grid-cols-2">{onControl && <Tick label={CONTROL_LABEL} on={control} onChange={onControl} />}{MISSIONS.map(item => <Tick key={item.id} label={item.label} on={missions.includes(item.id)} onChange={() => setMissions(now => now.includes(item.id) ? now.filter(id => id !== item.id) : [...now, item.id])} />)}</div>
       {missions.includes('offers') && <div className="border-t border-deck-line pt-2"><Tick label={PRICES_LABEL} hint="Sinon, il voit le contenu et les délais des offres, sans les prix." on={prices} onChange={() => setPrices(value => !value)} /></div>}</div>
@@ -75,7 +76,7 @@ function KnownArchitects({ projectId, people, onSent, onOther }: { projectId: st
   return <Card className="space-y-3 p-4 lg:p-5"><Title hint="Il accepte ou refuse, et peut vous proposer un prix pour cette mission.">Lui confier aussi le contrôle ?</Title>
     {people.map(person => <div key={person.key} className="flex flex-wrap items-center justify-between gap-3 border-t border-deck-line pt-3"><div className="flex min-w-0 flex-[1_1_220px] items-center gap-3"><RoundIcon><DraftingCompass size={18} /></RoundIcon><div className="min-w-0"><p className="break-words font-bold" translate="no">{person.name}</p><p className={soft}>Déjà sur ce chantier</p></div></div>
       <StaffButton type="button" disabled={Boolean(busy)} className="min-h-11 max-sm:w-full" onClick={() => void give(person)}>{busy === person.key ? 'Envoi…' : 'Confier le contrôle'}</StaffButton></div>)}
-    <div className="border-t border-deck-line pt-2"><Tick label="Son accord est obligatoire" hint="Sans lui, une réserve ne peut pas être levée." on={accord} onChange={() => setAccord(value => !value)} /></div>
+    <div className="border-t border-deck-line pt-2"><Tick label="Son accord est obligatoire" hint="Vous ne pourrez pas lever une réserve sans lui." on={accord} onChange={() => setAccord(value => !value)} /></div>
     {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
     <button type="button" className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline" onClick={onOther}>Inviter un autre architecte</button>
   </Card>;
@@ -97,6 +98,7 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   const [team, setTeam] = useState<EngineeringTeamView | null>(null); const [fees, setFees] = useState<EngineeringFee[]>([]);
   const [pick, setPick] = useState<Choice>('me'); const [extra, setExtra] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [ask, dialog] = useConfirm();
+  const open = useOpenServices().engineering;
   const load = useCallback(async () => { try { const [now, prices] = await Promise.all([readTeam(projectId), readFees(projectId)]); setFees(prices); setTeam(now); setError(''); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
   useEffect(() => { void load(); }, [load]);
   // Une notification vise une mission précise de cette liste.
@@ -108,7 +110,7 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   const ended = fees.filter(fee => fee.offer?.state === 'accepted' && !['proposed', 'active'].includes(fee.status));
   const controller = rows.find(row => row.open && row.missions.includes('control'));
   const chosen: Choice = controller ? controller.daoOffice ? 'dao' : 'architect' : pick, wanted = pick === 'architect';
-  const offered = choices.filter(({ id }) => id !== 'dao' || team.daoOffice || chosen === 'dao');
+  const offered = choices.filter(({ id }) => id === 'dao' ? team.daoOffice || chosen === 'dao' : id === 'me' || open || chosen === 'architect');
   const known: Known[] = [...team.missions.filter(item => item.status !== 'declined' && item.professionalId && !item.daoOffice).map(item => ({ key: item.professionalId!, name: item.name, professionalId: item.professionalId!, email: null, missions: item.missions })),
     ...team.waiting.map(item => ({ key: item.id, name: item.email, professionalId: null, email: item.email, missions: item.missions }))].filter((item, i, all) => all.findIndex(entry => entry.key === item.key) === i);
   async function stop(row: typeof rows[number], next: Choice = 'me') {
@@ -125,7 +127,7 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   const sent = async (text: string) => { setMessage(text); setPick('me'); setExtra(false); await load(); };
   const choose = (id: Choice) => { setMessage(''); if (id === chosen) return; if (controller) { void stop(controller, id); return; } setPick(id); setExtra(false); };
   return <section aria-label="Contrôle des travaux" className="space-y-3.5">{dialog}
-    <Card className="space-y-3 p-4 lg:p-5"><Title hint="Vous gardez toujours la décision finale.">Qui contrôle les travaux ?</Title>
+    <Card className="space-y-3 p-4 lg:p-5"><Title hint="Vous pouvez changer à tout moment.">Qui contrôle les travaux ?</Title>
       <div className={cn('grid gap-2 lg:gap-3', offered.length > 2 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>{offered.map(({ id, icon: Icon, title, text, price }) => { const on = id === chosen; return <label key={id} className={cn('flex cursor-pointer items-start gap-3 rounded-tile border p-3 focus-within:ring-4 focus-within:ring-teal/15 lg:p-4', on ? 'border-vif bg-deck-open/60' : 'border-deck-line hover:bg-sand')}>
         <RoundIcon><Icon size={18} /></RoundIcon><span className="min-w-0 flex-1"><b className="block text-[15px] leading-snug">{title}</b><span className={cn(soft, 'mt-0.5 block')}>{text}</span><span className="mt-1.5 block text-[13px] font-semibold text-teal">{price}</span></span>
         <input type="radio" name="works-control" checked={on} onChange={() => choose(id)} className="mt-1 h-4 w-4 accent-vif" /></label>; })}</div>
@@ -142,6 +144,6 @@ export default function WorksControl({ projectId }: { projectId: string }) {
     {extra || wanted && !controller && !known.length ? <InviteForm projectId={projectId} control={wanted} onControl={controller ? undefined : () => setPick(value => value === 'architect' ? 'me' : 'architect')} onSent={sent} onCancel={() => { setExtra(false); setPick('me'); }} />
       : wanted && !controller ? <KnownArchitects projectId={projectId} people={known} onSent={sent} onOther={() => setExtra(true)} />
       : <>{pick === 'dao' && !controller && <AskDao projectId={projectId} onSent={sent} />}
-        <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); if (pick === 'dao') setPick('me'); setExtra(true); }}>Ajouter un architecte</ToolButton></Card></>}
+        {open && <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); if (pick === 'dao') setPick('me'); setExtra(true); }}>Ajouter un architecte</ToolButton></Card>}</>}
   </section>;
 }

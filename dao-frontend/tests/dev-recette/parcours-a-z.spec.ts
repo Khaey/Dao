@@ -127,28 +127,28 @@ test("De A à Z : un chantier neuf, de la création à la clôture", async ({ as
     return lot;
   };
   let lot = await payments(client);
-  await lot.getByRole("button", { name: "Déclarer un versement" }).click();
+  await lot.getByRole("button", { name: "Noter un paiement" }).click();
   const form = lot.getByTestId("payment-form");
   await form.getByLabel("Montant versé (TND)").fill(PRICE);
-  await form.getByLabel("Date du versement").fill(new Date().toISOString().slice(0, 10));
+  await form.getByLabel("Date du paiement").fill(new Date().toISOString().slice(0, 10));
   await show(client, "client-versement");
   await form.getByRole("button", { name: "Déclarer", exact: true }).click();
   await expect(client.getByTestId("payment-message")).toContainText("après la confirmation de l’Artisan");
   lot = await payments(artisan);
-  await lot.getByRole("row", { name: /^Ouvrir le versement/ }).first().click();
-  const received = artisan.getByRole("dialog", { name: "Détail du versement" });
+  await lot.getByRole("row", { name: /^Ouvrir le paiement/ }).first().click();
+  const received = artisan.getByRole("dialog", { name: "Détail du paiement" });
   await expect(received.getByRole("button", { name: "J’ai reçu ce montant" })).toBeVisible();
   await show(artisan, "artisan-versement-a-confirmer");
   await received.getByRole("button", { name: "J’ai reçu ce montant" }).click();
   await expect(artisan.getByTestId("payment-message")).toContainText("Réception confirmée");
   lot = await payments(client);
-  await lot.getByRole("button", { name: "Tous les versements sont saisis" }).click();
-  await expect(lot.getByRole("button", { name: "Tous les versements sont saisis" })).toHaveCount(0);
+  await lot.getByRole("button", { name: "Tous les paiements sont saisis" }).click();
+  await expect(lot.getByRole("button", { name: "Tous les paiements sont saisis" })).toHaveCount(0);
   lot = await payments(artisan);
   await lot.getByRole("button", { name: "Oui, l’historique est complet" }).click();
   await expect(artisan.getByTestId("payment-message")).toContainText("Historique complet");
   lot = await payments(client);
-  await expect(lot.getByTestId("payment-reconciliation")).toContainText(/Solde du contrat\s*0\sTND/);
+  await expect(lot.getByTestId("payment-reconciliation")).toContainText(/Reste à payer\s*0\sTND/);
   await show(client, "client-tout-est-paye");
 
   // 9. Réception : procès-verbal demandé par le Client, envoyé par l'Artisan, accepté par le Client.

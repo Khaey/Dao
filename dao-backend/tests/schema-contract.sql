@@ -135,6 +135,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102000000','20270102010000'];
   -- #1014 : prix demandé au bureau d'études de D.A.O.
   expected_versions := expected_versions || ARRAY['20270102040000'];
+  expected_versions := expected_versions || ARRAY['20270102050000'];
   -- #1012 : analyse des devis pour le Client, fermée par défaut.
   expected_versions := expected_versions || ARRAY['20270102060000'];
   expected_versions := expected_versions || ARRAY['20270102070000'];
@@ -145,6 +146,7 @@ BEGIN
   -- #1088 : compte Fournisseur / Loueur, éteint par défaut.
   expected_versions := expected_versions || ARRAY['20270102100000'];
   expected_versions := expected_versions || ARRAY['20270102110000'];
+  expected_versions := expected_versions || ARRAY['20270102120000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -311,8 +313,10 @@ BEGIN
       'public.open_project_member_conversation(uuid,uuid)',
       'public.list_my_conversations()',
       'public.list_conversation_messages(uuid,timestamptz,integer)',
+      'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
       'public.send_conversation_message(uuid,text,uuid)',
       'public.mark_conversation_read(uuid)',
+      'public.mark_conversation_messages_read(uuid,uuid[])',
       'public.my_notifications(integer,timestamptz,uuid,boolean)',
       'public.my_unread_notification_count()',
       'public.mark_my_notification_read(uuid)',
@@ -825,8 +829,10 @@ BEGIN
     'public.open_project_member_conversation(uuid,uuid)',
     'public.list_my_conversations()',
     'public.list_conversation_messages(uuid,timestamptz,integer)',
+    'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
     'public.send_conversation_message(uuid,text,uuid)',
-    'public.mark_conversation_read(uuid)'
+    'public.mark_conversation_read(uuid)',
+    'public.mark_conversation_messages_read(uuid,uuid[])'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'messaging RPC grant mismatch: %',missing_name;

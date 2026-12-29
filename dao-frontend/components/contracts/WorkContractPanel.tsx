@@ -69,7 +69,7 @@ export default function WorkContractPanel({ awardId }: { awardId: string }) {
         <Signing data={data} contract={contract} busy={busy} run={run} guard={guard} />
         {(data.canAmend || Boolean(data.amendments?.length)) && <Amendments data={data} busy={busy} run={run} guard={guard} />}
       </>}
-      <p className="text-xs text-ink/60">{form && data.daoSigner ? 'Aucun effet automatique sur les versements ou les travaux.' : contract?.dao ? 'Contrat entre le Client, l’Artisan et D.A.O. : D.A.O. donne un avis sur les étapes et ne garde jamais l’argent. Aucun effet automatique sur les versements ou les travaux.' : <>Contrat entre le Client et l’Artisan : D.A.O. fournit le modèle et garde le document, sans être partie au contrat ni certifier les signatures. Aucun effet automatique sur les versements ou les travaux.</>}</p>
+      <p className="text-xs text-ink/60">{form && data.daoSigner ? 'Aucun effet automatique sur les paiements ou les travaux.' : contract?.dao ? 'Contrat entre le Client, l’Artisan et D.A.O. : D.A.O. donne un avis sur les étapes et ne garde jamais l’argent. Aucun effet automatique sur les paiements ou les travaux.' : <>Contrat entre le Client et l’Artisan : D.A.O. fournit le modèle et garde le document, sans être partie au contrat ni certifier les signatures. Aucun effet automatique sur les paiements ou les travaux.</>}</p>
     </Card>
     {contract && <History contract={contract} amendments={data.amendments ?? []} />}
   </div>;
