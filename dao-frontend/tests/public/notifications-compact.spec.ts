@@ -52,6 +52,7 @@ test('une ligne par notification, les identiques réunies, toute la ligne ouvre'
   await expect(items).toHaveCount(9); await expect(page.getByLabel('9 notifications non lues', { exact: true })).toBeVisible();
   await expect(items.nth(1)).toContainText('Rappel : votre réponse est attendue'); await expect(items.nth(2)).toContainText('×5');
   for (const box of await Promise.all((await items.all()).map(item => item.boundingBox()))) expect(box!.height).toBeLessThanOrEqual(84);
+  for (const button of await page.locator('section[aria-labelledby="notifications-title"]').getByRole('button').all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44); // Tenu au doigt.
   await noOverflow(page); await shot(page, '1-notifications');
   await page.getByRole('button', { name: 'Marquer comme lue : Nouvelles photos du chantier' }).click();
   await expect.poll(() => [...state.read].sort()).toEqual([3, 4, 5, 6, 7].map(uuid)); // Tout le groupe, rien d'autre.
