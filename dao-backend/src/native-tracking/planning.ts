@@ -77,42 +77,6 @@ function duration(node: NativePlanningNode): number | null {
 const finish = (start: number, span: number) => start + Math.max(0, span - 1);
 
 /** Compute one project-wide calendar-day FS/0 plan without supplying missing dates or durations. */
-/** Les membres d'une boucle sont les nœuds de composantes fortement connexes cycliques. */
-function classifyCycles(ids: string[], outgoing: Map<string, string[]>, incoming: Map<string, string[]>) {
-  const visited = new Set<string>();
-  const finished: string[] = [];
-  for (const root of ids) {
-    if (visited.has(root)) continue;
-    visited.add(root);
-    const stack: Array<{ id: string; next: number }> = [{ id: root, next: 0 }];
-    while (stack.length) {
-      const frame = stack[stack.length - 1];
-      const neighbors = outgoing.get(frame.id) ?? [];
-      if (frame.next < neighbors.length) {
-        const next = neighbors[frame.next++];
-        if (!visited.has(next)) { visited.add(next); stack.push({ id: next, next: 0 }); }
-      } else { finished.push(frame.id); stack.pop(); }
-    }
-  }
-  const assigned = new Set<string>();
-  const cyclic = new Set<string>();
-  for (const root of finished.reverse()) {
-    if (assigned.has(root)) continue;
-    const component: string[] = [], stack = [root]; assigned.add(root);
-    while (stack.length) {
-      const current = stack.pop()!; component.push(current);
-      for (const next of incoming.get(current) ?? []) if (!assigned.has(next)) { assigned.add(next); stack.push(next); }
-    }
-    if (component.length > 1 || (outgoing.get(root) ?? []).includes(root)) component.forEach(id => cyclic.add(id));
-  }
-  const blocked = new Set<string>(), pending = [...cyclic];
-  while (pending.length) {
-    const current = pending.pop()!;
-    for (const next of outgoing.get(current) ?? []) if (!cyclic.has(next) && !blocked.has(next)) { blocked.add(next); pending.push(next); }
-  }
-  return { cycleNodeIds: [...cyclic].sort(), cycleBlockedNodeIds: [...blocked].sort() };
-}
-
 export function calculateNativeForecast(
   nodes: NativePlanningNode[],
   dependencies: NativePlanningDependency[],
@@ -175,8 +139,21 @@ export function calculateNativeForecast(
     }
   }
   if (order.length !== nodes.length) {
-    const classification = classifyCycles([...byId.keys()], outgoing, incoming);
-    return base('cycle', classification);
+    // Une tâche est dans la boucle si elle dépend d'elle-même ; celles qui en sont seulement bloquées n'y figurent pas.
+    const reachesItself = (id: string) => {
+      const seen = new Set<string>(); const pending = [...outgoing.get(id)!];
+      while (pending.length) {
+        const current = pending.pop()!;
+        if (current === id) return true;
+        if (!seen.has(current)) { seen.add(current); pending.push(...outgoing.get(current)!); }
+      }
+      return false;
+    };
+    const cycleNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && reachesItself(id)).sort();
+    // Les autres activités non dépilées dépendent d’une boucle en amont.
+    const members = new Set(cycleNodeIds);
+    const cycleBlockedNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && !members.has(id)).sort();
+    return base('cycle', { cycleNodeIds, cycleBlockedNodeIds });
   }
 
   const spans = new Map<string, number | null>();

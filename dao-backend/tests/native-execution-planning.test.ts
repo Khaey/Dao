@@ -44,6 +44,23 @@ test('native CPM reports cycles and unsupported effective relations explicitly',
   assert.deepEqual(unsupported.unsupportedDependencyIds, ['ab']);
 });
 
+test('#979 only real loop members are reported, on every four-task graph', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  const pairs = ids.flatMap(from => ids.filter(to => to !== from).map(to => [from, to] as const));
+  const nodes = ids.map(id => node(id, '2026-01-01', '2026-01-01'));
+  for (let mask = 0; mask < 4096; mask++) {
+    const edges = pairs.filter((_, bit) => mask & (1 << bit));
+    const reach = new Set(edges.map(([from, to]) => from + to));
+    for (const k of ids) for (const i of ids) for (const j of ids) if (reach.has(i + k) && reach.has(k + j)) reach.add(i + j);
+    const expected = ids.filter(id => reach.has(id + id));
+    const result = calculateNativeForecast(nodes, edges.map(([from, to]) => ({ id: from + to, from, to, state: 'effective', relation: 'FS', lagDays: 0 })));
+    assert.deepEqual(result.cycleNodeIds, expected, `graph ${mask}`);
+    const blocked = ids.filter(id => !expected.includes(id) && expected.some(source => reach.has(source + id)));
+    assert.deepEqual(result.cycleBlockedNodeIds, blocked, `downstream graph ${mask}`);
+    assert.equal(result.state === 'cycle', expected.length > 0);
+  }
+});
+
 test('native project forecast resolves cross-lot dependency aliases across the full project graph', () => {
   const lot = (requestId: string, start: string, durationDays: number, dependencies: any[] = []) => ({
     requestId, title: requestId, dates: {
@@ -107,34 +124,4 @@ test('lot-only unresolved dependency still marks project forecast incomplete', (
   const forecast = projectNativeForecast([page]);
   assert.equal(forecast.state, 'incomplete');
   assert.deepEqual(forecast.unresolvedDependencyIds, ['unresolved-edge']);
-});
-
-test('native CPM separates cycle members from activities blocked downstream', () => {
-  const nodes = ['a', 'b', 'c', 'd'].map(id => node(id, '2026-01-01', '2026-01-01'));
-  const links = [
-    { id: 'ab', from: 'a', to: 'b', state: 'effective' as const, relation: 'FS', lagDays: 0 },
-    { id: 'ba', from: 'b', to: 'a', state: 'effective' as const, relation: 'FS', lagDays: 0 },
-    { id: 'bc', from: 'b', to: 'c', state: 'effective' as const, relation: 'FS', lagDays: 0 },
-  ];
-  const result = calculateNativeForecast(nodes, links);
-  assert.deepEqual(result.cycleNodeIds, ['a', 'b']);
-  assert.deepEqual(result.cycleBlockedNodeIds, ['c']);
-  assert.equal(result.cycleBlockedNodeIds.includes('d'), false);
-});
-
-test('native CPM cycle classification matches reachability for all 4,096 four-node graphs', () => {
-  const ids = ['a', 'b', 'c', 'd'];
-  const pairs = ids.flatMap(from => ids.filter(to => to !== from).map(to => ({ from, to })));
-  const nodes = ids.map(id => node(id, '2026-01-01', '2026-01-01'));
-  for (let mask = 0; mask < 4096; mask++) {
-    const edges = pairs.filter((_, bit) => mask & (1 << bit));
-    const reach = new Map(ids.map(id => [id, new Set<string>()]));
-    for (const edge of edges) reach.get(edge.from)!.add(edge.to);
-    for (const via of ids) for (const from of ids) if (reach.get(from)!.has(via)) for (const to of reach.get(via)!) reach.get(from)!.add(to);
-    const cycle = ids.filter(id => reach.get(id)!.has(id));
-    const blocked = ids.filter(id => !cycle.includes(id) && cycle.some(member => reach.get(member)!.has(id)));
-    const result = calculateNativeForecast(nodes, edges.map((edge, index) => ({ id: String(index), ...edge, state: 'effective' as const, relation: 'FS', lagDays: 0 })));
-    assert.deepEqual(result.cycleNodeIds, cycle, `cycle members for mask ${mask}`);
-    assert.deepEqual(result.cycleBlockedNodeIds, blocked, `downstream nodes for mask ${mask}`);
-  }
 });
