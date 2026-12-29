@@ -11,9 +11,10 @@ import { answerPayment, answerPrice, feeLines, notePayment, readAmount, showAmou
 import { formatMillimes } from '../../lib/money';
 import { DAO_OFFICE, missionLabel } from '../../lib/technical-controls';
 import { cn } from '../../lib/utils';
+import { tunisCalendarDay } from '../../lib/tunis-calendar';
 
 const row = 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-deck-line px-4 py-3 text-sm lg:px-5';
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+const today = () => tunisCalendarDay();
 const paidState: Record<FeePayment['state'], [string, StatusTone]> = { declared: ['À confirmer', 'waiting'], confirmed: ['Payé', 'success'], disputed: ['Non reçu', 'problem'] };
 
 export const Missions = ({ ids }: { ids: string[] }) => <>{ids.map((id, i) => <span key={id}>{i > 0 && ', '}<span>{missionLabel(id)}</span></span>)}</>;
