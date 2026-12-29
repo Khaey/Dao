@@ -21,7 +21,7 @@ test('#619 tableau de bord : agrégation, compteurs et accroche sans retard inve
   const out = aggregateDashboard([{ projectId: 'a', title: 'Villa', today: a, maxDelayDays: 6 }, { projectId: 'b', title: 'École', today: b, maxDelayDays: 0 }]);
   assert.equal(out.projects, 2); assert.equal(out.percent, 65); assert.equal(out.lotsRunning, 1); assert.equal(out.lotsDone, 1); assert.equal(out.decisions, 3);
   assert.equal(out.maxDelayDays, 6); assert.equal(out.delayProject, 'Villa'); assert.equal(out.delayKnown, true);
-  assert.equal(out.headline, '2 chantiers en cours à 65 % en moyenne pondérée par les montants. Retard maximal connu : 6 jours (Villa), sur 1 chantier vérifié sur 2. 3 décisions vous attendent.');
+  assert.equal(out.headline, '2 chantiers en cours à 65 % en moyenne pondérée par les montants. Retard maximal connu : 6 jours (Villa), sur 2 chantiers vérifiés sur 2. 3 décisions vous attendent.');
 });
 
 test('#619 tableau de bord : retard inconnu n\'est pas zéro, chantier sans lot ignoré', () => {
