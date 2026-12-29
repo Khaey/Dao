@@ -208,7 +208,7 @@ export default function Register() {
       </section>
 
       <section aria-labelledby="register-title" className="flex items-center justify-center px-5 pb-3 pt-2 short:pb-2 short:pt-1.5 sm:px-10 lg:py-3 lg:short:py-1.5">
-        <div className="w-full max-w-[460px] lg:max-w-[540px]">
+        <div className={`w-full max-w-[460px] ${supplierOpen ? 'lg:max-w-[580px]' : 'lg:max-w-[540px]'}`}>
           <Link href="/" className={`hidden min-h-8 items-center lg:inline-flex lg:short:min-h-7 gap-2 rounded-md text-sm text-ink/65 hover:text-ink ${focus}`}><span aria-hidden="true">←</span>Retour à l’accueil</Link>
           <p className="sr-only">Inscription</p>
           <h1 id="register-title" className="text-2xl font-bold leading-[1.1] tracking-tight short:text-xl lg:mt-1 lg:text-4xl lg:short:mt-0 lg:short:text-3xl">{awaiting ? 'Confirmez votre adresse' : 'Créer votre espace'}</h1>
@@ -234,7 +234,7 @@ export default function Register() {
                 <div key={value} className={`rounded-xl border bg-[#fffdf9] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal ${withActivities(value) ? supplierOpen ? 'col-span-2 lg:col-span-1' : 'col-span-2' : ''} ${accountType === value ? 'border-teal bg-teal/5' : 'border-line hover:border-teal/50'}`}>
                   <label className={`flex cursor-pointer items-start gap-2 px-2.5 pt-2 short:pt-1.5 lg:gap-2.5 lg:px-3 ${withActivities(value) && accountType === value ? '' : 'pb-2 short:pb-1.5'}`}>
                     <input className="mt-1 short:mt-0.5 lg:short:mt-1 accent-teal" type="radio" name="account_type" value={value} checked={accountType === value} onChange={() => setAccountType(value)} required />
-                    <span><span className="block text-sm font-semibold leading-6 short:leading-5 lg:text-base lg:leading-6">{title}</span>{!(withActivities(value) && accountType === value) && <span className="sr-only text-[13px] leading-[1.35] text-ink/60 sm:not-sr-only sm:block">{text}</span>}</span>
+                    <span><span className={`block text-sm font-semibold leading-6 short:leading-5 lg:leading-6 ${supplierOpen ? 'lg:tracking-tight' : 'lg:text-base'}`}>{title}</span>{!(withActivities(value) && accountType === value) && <span className="sr-only text-[13px] leading-[1.35] text-ink/60 sm:not-sr-only sm:block">{text}</span>}</span>
                   </label>
                   {value === 'engineering' && accountType === value && <div role="group" aria-label="Vos activités" className="flex flex-wrap gap-x-2.5 sm:gap-x-5 pb-1.5 short:pb-0.5 lg:pb-0.5 pl-[30px] pr-1 sm:pr-2.5 lg:pl-[35px]">
                     {ENGINEERING_ACTIVITIES.map(activity => <label key={activity.id} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 sm:gap-2 text-[13px] lg:min-h-[22px] font-medium">
