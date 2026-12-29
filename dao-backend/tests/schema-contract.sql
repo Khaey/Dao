@@ -813,7 +813,7 @@ BEGIN
     'public.list_conversation_messages(uuid,timestamptz,integer)',
     'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
     'public.send_conversation_message(uuid,text,uuid)',
-    'public.mark_conversation_read(uuid)'
+    'public.mark_conversation_read(uuid)',
     'public.mark_conversation_messages_read(uuid,uuid[])'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
