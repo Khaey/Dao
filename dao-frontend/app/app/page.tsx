@@ -16,6 +16,7 @@ import { useClientOffers } from '../../components/projects/offer-signals';
 import { readAgreement } from '../../lib/precontract';
 import ReviewInvitation from './_components/ReviewInvitation';
 import EngineeringDashboard from '../../components/engineering-account/EngineeringDashboard';
+import SupplierDashboard from '../../components/supplier/SupplierDashboard';
 import DashboardOverview from '../../components/dashboard/DashboardOverview';
 import { AwardedProjects, useAwardedWork } from '../../components/artisan/AwardedWork';
 import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/presentation';
@@ -37,6 +38,7 @@ export default function DashboardPage() {
 function Dashboard() {
   const [contractor, setContractor] = useState(false);
   const [engineer, setEngineer] = useState(false);
+  const [supplier, setSupplier] = useState(false);
   const awarded = useAwardedWork(contractor);
   const [name, setName] = useState(''); const [rows, setRows] = useState<Row[]>([]); const [loading, setLoading] = useState(true);
   const [lots, setLots] = useState<{ id: string; project_id: string }[]>([]); const [showAll, setShowAll] = useState(false); const [statusFilter, setStatusFilter] = useState<string | null>(null);
@@ -65,6 +67,7 @@ function Dashboard() {
       setContractor(contractorMode);
       setName(profile.data?.display_name ?? user.user_metadata?.display_name ?? user.email?.split('@')[0] ?? '');
 
+      if (hasRole('supplier') && !hasRole('client') && !hasRole('contractor')) { setSupplier(true); setLoading(false); return; }
       if (hasRole('engineering') && !hasRole('client') && !hasRole('contractor')) { setEngineer(true); setLoading(false); return; }
       const ids = projectScope(roles.data.map(row => row.role), mine.ids);
       const projectRows = supabase.from('projects').select('id,status,project_type,surface_m2,indicative_budget_millimes,created_at,client_id,initiator_id,project_origin,project_stage');
@@ -89,6 +92,7 @@ function Dashboard() {
   const retry = <div role="alert">Chargement impossible. <button type="button" className="min-h-11 font-bold text-teal underline" onClick={() => window.location.reload()}>Réessayer</button></div>;
   if (failed && !contractor) return retry;
   if (loading && !contractor) return <div className="space-y-6" aria-busy="true"><p role="status" className="sr-only">Chargement du tableau de bord…</p><div className="h-10 w-64 animate-pulse rounded-xl bg-black/5" /><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((key) => <div key={key} className="h-28 animate-pulse rounded-2xl bg-black/5" />)}</div><div className="h-36 animate-pulse rounded-2xl bg-black/5" /></div>;
+  if (supplier) return <SupplierDashboard />;
   if (engineer) return <EngineeringDashboard name={name} />;
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 

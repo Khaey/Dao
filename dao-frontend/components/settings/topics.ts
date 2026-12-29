@@ -25,7 +25,7 @@ export const topics: Topic[] = [
   ], links: [{ href: '/app/dao/users', label: 'Signataire de D.A.O.', help: 'La personne qui signe les contrats pour D.A.O. Ouvrez son compte pour la choisir.' }] },
   { id: 'works', title: 'Travaux', icon: HardHat, groups: [
     { title: 'Métrés', keys: ['takeoffs.client_validation'] },
-    { title: 'Contrôle et réception', keys: ['engineering.accounts', 'receptions.default_rule'] },
+    { title: 'Réception', keys: ['receptions.default_rule'] },
     { title: 'Matériaux', keys: ['materials.client_choice', 'materials.max_options'] },
   ], links: [{ href: '/app/dao/users', label: 'Architecte de D.A.O.', help: 'Le compte qui contrôle les travaux pour D.A.O. Ouvrez son compte pour le choisir.' }] },
   { id: 'payment', title: 'Paiement', icon: Wallet, groups: [
@@ -34,6 +34,7 @@ export const topics: Topic[] = [
     { title: 'Limites et rappels', keys: ['payments.advance_max_percent', 'payments.max_installments', 'payments.reminder_days', 'payments.check_days'] },
   ] },
   { id: 'pros', title: 'Professionnels et avis', icon: BadgeCheck, groups: [
+    { title: 'Comptes ouverts', keys: ['engineering.accounts', 'suppliers.accounts'] },
     { title: 'Vérification', keys: ['moderation.badge_pieces', 'moderation.portfolio_edit_review', 'insurance.reminder_days'] },
     { title: 'Avis', keys: ['reviews.enabled', 'reviews.response_edit_days'] },
   ] },

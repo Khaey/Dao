@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 12;
+export const SETTINGS_CATALOG_VERSION = 13;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -118,6 +118,12 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   capability({ key: 'materials.client_choice', scopes: ['global', 'role', 'project'], workspaces: ['contractor'], delegable: false,
     implemented: true, enforcedBy: ['material_choice_command_v1'], label: 'Choix des matériaux par le Client',
     help: 'L’Artisan montre des options, le Client touche celle qu’il préfère.' }),
+
+  // #1088 : comptes Fournisseur / Loueur, éteints tant que l'Admin ne les ouvre pas. Éteindre ferme l'inscription
+  // et les nouvelles demandes ; un compte existant garde son espace.
+  capability({ key: 'suppliers.accounts', scopes: ['global'], workspaces: ['contractor'], delegable: false, default: false,
+    implemented: true, enforcedBy: ['supplier_open_v1', 'initialize_my_supplier_account'], label: 'Comptes Fournisseur / Loueur',
+    help: 'Activé : l’inscription propose « Fournisseur / Loueur ». Désactivé : aucune nouvelle inscription ; les comptes existants restent ouverts.' }),
 
   // Façons de payer un lot (décision d'Ahmed, 26/12/2026) : « Par lot » et « Virement direct » restent toujours disponibles et
   // n'ont donc pas de réglage. Prospectif : un échéancier déjà convenu garde son mode.
