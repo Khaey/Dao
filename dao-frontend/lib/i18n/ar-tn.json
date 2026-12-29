@@ -5868,7 +5868,7 @@
  "Chambres en moins": "بيوت نوم ناقصة",
  "Salles de bain en plus": "بانوات زايدين",
  "Salles de bain en moins": "بانوات ناقصين",
- "{} chambre{} et {} salle{} de bain, nombres habituels pour cette surface.": "{0:بيت نوم واحد|بيوت نوم|بيت نوم} و{2:بانو واحد|بانوات|بانو}، العدد العادي للمساحة هذي.",
+ "{} chambre{} et {} salle{} de bain, nombres habituels pour cette surface.": "{0:بيت نوم واحد|بيوت نوم|بيت نوم} و{2:بانو واحد|بانوات|بانو}، العدد العادي للمساحة هاذي.",
  "{} chambre{} et {} salle{} de bain.": "{0:بيت نوم واحد|بيوت نوم|بيت نوم} و{2:بانو واحد|بانوات|بانو}.",
  "environ {} m²": "قريب {0} م²",
  "environ {} m": "قريب {0} متر",
