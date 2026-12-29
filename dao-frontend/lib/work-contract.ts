@@ -7,8 +7,10 @@ export type ContractRole = 'client' | 'contractor';
 export type WorkContractState = 'draft' | 'to_confirm' | 'confirmed' | 'disputed' | 'esign_sending' | 'esign_sent' | 'esign_tested' | 'dao_review' | 'dao_to_fix' | 'dao_signed' | 'withdrawn' | 'replaced';
 export type WorkContractContent = {
   projectTitle: string | null; clientName: string | null; contractorName: string | null; agreedMillimes: string; changesMillimes: string; totalMillimes: string;
-  lots: Array<{ title: string; amountMillimes: string; durationDays: number | null }>; termsVersion: number | null; clauses?: string | null;
+  lots: Array<{ title: string; amountMillimes: string; durationDays: number | null }>; termsVersion: number | null; clauses?: string | null; amendment?: Amendment | null;
 };
+/** Avenant : modifie un contrat déjà signé, qui reste intact. Le montant vient des modifications acceptées, jamais d'une saisie. */
+export type Amendment = { number: number; changes: string; extraDays: number | null; previousMillimes: string };
 /** Troisième signature : le compte signataire vérifie le contrat signé par les deux parties, puis dépose l'exemplaire final. */
 export type DaoSigner = { userId: string; name: string; quality: string; company: string; taxId: string; address: string };
 export type DaoSignature = { signer: Pick<DaoSigner, 'name' | 'quality' | 'company'>; signedAt: string | null; documentId: string | null; note: string | null };
@@ -22,6 +24,7 @@ export type WorkContract = {
 export type WorkContractSnapshot = {
   awardId: string; projectId: string; viewerRole: ContractRole; open: boolean; basis: WorkContractContent; contract: WorkContract | null;
   esign: { available: boolean; test: boolean }; esignSigned?: number; canPrepare: boolean; daoSigner?: Pick<DaoSigner, 'name' | 'quality' | 'company'> | null; previous: Array<{ id: string; reference: string; state: WorkContractState; preparedAt: string }>;
+  canAmend?: boolean; amendments?: WorkContract[]; amendmentBasis?: { number: number; previousMillimes: string; totalMillimes: string } | null;
 };
 export type WorkContractRow = {
   awardId: string; projectId: string; projectTitle: string | null; viewerRole: ContractRole; otherParty: string | null; lots: string[] | null;
@@ -42,6 +45,7 @@ export const contractEvent: Record<string, string> = {
   esign_sent: 'Essai envoyé par e-mail', esign_completed: 'Essai en ligne terminé, sans valeur juridique', esign_cancelled: 'Essai en ligne arrêté',
   dao_returned: 'a demandé une correction', dao_signed: 'a vérifié et signé le contrat',
 };
+export const amendmentEvent: Record<string, string> = { prepared: 'a préparé l’avenant', replaced: 'a modifié cet avenant', withdrawn: 'a retiré l’avenant', dao_signed: 'a vérifié et signé l’avenant' };
 export const roleName: Record<ContractRole | 'dao', string> = { client: 'Le Client', contractor: 'L’Artisan', dao: 'D.A.O.' };
 
 /** Compte qui signe pour D.A.O. ; sans argument, lecture seule. `null` : aucun signataire, les nouveaux contrats restent à deux parties. */
@@ -52,13 +56,13 @@ export async function daoSigner(input: DaoSigner | { userId: string; remove: tru
 }
 
 /** Le PDF demande la session : il est lu puis enregistré, jamais ouvert par une adresse publique. */
-export async function downloadContractPdf(awardId: string, reference: string) {
+export async function downloadContractPdf(awardId: string, reference: string, amendmentId?: string) {
   const { data } = await supabaseBrowser().auth.getSession();
   if (!data.session) throw new Error('Session expirée. Reconnectez-vous.');
-  const response = await timedFetch(`${WORK_CONTRACTS_API}?award_id=${encodeURIComponent(awardId)}&format=pdf`, { headers: { Authorization: 'Bearer ' + data.session.access_token } });
+  const response = await timedFetch(`${WORK_CONTRACTS_API}?award_id=${encodeURIComponent(awardId)}&format=pdf${amendmentId ? `&amendment_id=${encodeURIComponent(amendmentId)}` : ''}`, { headers: { Authorization: 'Bearer ' + data.session.access_token } });
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? 'Le PDF n’est pas disponible.');
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
-  link.href = url; link.download = `contrat-${reference.toLowerCase()}.pdf`; link.click();
+  link.href = url; link.download = `${amendmentId ? 'avenant' : 'contrat'}-${reference.toLowerCase()}.pdf`; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
