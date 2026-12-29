@@ -6,7 +6,7 @@ import { SimulatorService, claimSimulation, validateContact, reportEmail } from 
 import { createSimulatorAdminHandler, createSimulatorClaimHandler, createSimulatorPublicHandler } from '../src/server/simulatorHandler.js';
 import { readFileSync } from 'node:fs';
 import { GOVERNORATES, detectGovernorate, extractFacts, governorateKey } from '../src/assistant/understanding.js';
-import { SIMULATOR_PRICE_CODES, addedEstimates, referenceRanges } from '../src/simulator/dao-estimates.js';
+import { SIMULATOR_PRICE_CODES, addedEstimates, optionSizes, referenceRanges, usualRooms } from '../src/simulator/dao-estimates.js';
 import type { SimCatalog, SimRate, SimWorkPrice } from '../src/simulator/contract.js';
 
 // Liste de prix du référentiel, telle que la migration la crée : (position, code, unité, libellé, prix moyen…).
@@ -452,7 +452,22 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   for (const wish of ['pool', 'garage', 'terrace', 'garden', 'kitchen']) assert.ok(cost({ ...house, wishes: [wish] }).totalMin > base.totalMin, wish);
   assert.equal(cost({ ...house, wishes: ['pool'] }).totalMin, 260000000 + 32 * 1525000);
   assert.equal(cost({ ...house, wishes: ['pool'], removed: ['btp_work_pool'] }).totalMin, base.totalMin);
-  assert.deepEqual(cost({ ...house, wishes: ['pool'], sizes: { surface: 200 } }).unpriced.map(u => u.code), ['pool']);
+  // Surface du bassin inconnue : un bassin courant, plus grand pour une grande maison, donc toujours un prix.
+  const wish = (name: string, sizes: object, model = 'r1') => cost({ ...house, model, wishes: [name], sizes }).lines.find((l: { code: string }) => l.code === `estimate.construction.${name}`)!;
+  assert.equal(wish('pool', { surface: 200 }).min, 32 * 1525000);
+  assert.equal(wish('pool', { surface: 1000 }).min, 72 * 1525000);
+  // Chaque option grandit avec la maison, sans dépasser une taille courante ; deux logements ont deux cuisines.
+  for (const name of ['garage', 'terrace', 'garden']) for (const [small, large] of [[100, 300], [300, 1000]]) assert.ok(wish(name, { surface: large }).min > wish(name, { surface: small }).min, name);
+  assert.deepEqual(optionSizes(2000), { ...optionSizes(1000), garage: 80, terrace: 150, garden: 600 });
+  assert.equal(wish('kitchen', { surface: 300 }, 'r1_flat').min, 2 * wish('kitchen', { surface: 300 }).min);
+  // Chambres et salles de bain : les nombres habituels sont déjà dans le prix au m² ; seul l'écart compte, dans les deux sens.
+  assert.deepEqual([100, 150, 300, 1000].map(s => Object.values(usualRooms(s))), [[2, 2], [3, 2], [5, 3], [6, 4]]);
+  const rooms = (sizes: object) => cost({ ...house, sizes: { surface: 150, ...sizes } });
+  assert.deepEqual(rooms({ bedroomCount: 3, bathroomCount: 2 }).lines, rooms({}).lines);
+  const more = rooms({ bathroomCount: 3 }), less = rooms({ bathroomCount: 1 }), usualCost = rooms({});
+  assert.equal(more.totalMin - usualCost.totalMin, usualCost.totalMin - less.totalMin); assert.ok(more.totalMin > usualCost.totalMin);
+  assert.ok(rooms({ bedroomCount: 4 }).totalMax > usualCost.totalMax);
+  for (const bad of [0, 31, 1.5, '2']) assert.throws(() => validateAnswers({ ...house, sizes: { surface: 150, bathroomCount: bad } }), SimulatorInputError);
 
   // Décocher un travail retire son poste, le recocher rend le prix ; un travail ajouté hors prix est signalé.
   const flat = { kind: 'renovation', dwelling: 'apartment', condition: 'full', rooms: ['whole'], sizes: { whole: 100, kitchen: 12 } };

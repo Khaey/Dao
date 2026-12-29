@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { exclusions, simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
 import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
+import { dwellingsOf, usualRooms } from '../../../dao-backend/src/simulator/dao-estimates';
 import { savePendingSimulation } from './storage';
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
@@ -81,7 +82,9 @@ const OPTIONS: Record<Exclude<StepId, 'sizes' | 'place'>, { t: string; s: string
     { v: 'months_6_12', l: 'Dans 6 à 12 mois', d: 'Je prends le temps' },
     { v: 'later', l: 'Je me renseigne', d: 'Pour voir ce que cela implique' }] },
 };
-const SIZES: Record<SizeKey, { l: string; i: string; vals: number[]; unit?: string; hint?: string }> = {
+type CountKey = 'bedroomCount' | 'bathroomCount';
+type AreaKey = Exclude<SizeKey, CountKey>;
+const SIZES: Record<AreaKey, { l: string; i: string; vals: number[]; unit?: string; hint?: string }> = {
   surface: { l: 'Surface habitable', i: 'plainpied', vals: [120, 160, 200, 280] },
   pool: { l: 'Bassin de la piscine', i: 'piscine', vals: [24, 32, 50] },
   whole: { l: 'Tout le logement', i: 'veranda', vals: [80, 120, 180] },
@@ -107,10 +110,10 @@ const flow = (a: Partial<Answers>): StepId[] => !a.kind ? ['kind']
   : a.kind === 'building' ? ['kind', 'use', 'levels', 'sizes', 'base', 'place']
   : a.kind === 'other' ? ['kind', 'other', ...(a.other ? OTHER_FLOWS[a.other] : []), ...(a.other ? ['place' as StepId] : [])]
   : a.kind === 'construction' ? ['kind', 'model', 'stage', 'sizes', 'wishes', 'place', 'timing'] : ['kind', 'dwelling', 'rooms', 'condition', 'sizes', 'place', 'timing'];
-const sizeKeys = (a: Partial<Answers>): SizeKey[] => a.kind === 'building' ? ['total']
-  : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as SizeKey] : [])
-  : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as SizeKey] : [])]
-  : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as SizeKey] : [])] : (a.rooms ?? []) as SizeKey[];
+const sizeKeys = (a: Partial<Answers>): AreaKey[] => a.kind === 'building' ? ['total']
+  : a.kind === 'other' ? (a.other ? [a.other === 'fence' ? 'fence' : a.other as AreaKey] : [])
+  : a.kind === 'construction' ? ['surface', ...((a.wishes ?? []).includes('pool') ? ['pool' as AreaKey] : [])]
+  : (a.rooms ?? []).includes('whole') ? ['whole', ...((a.rooms ?? []).includes('facade') ? ['facade' as AreaKey] : [])] : (a.rooms ?? []) as AreaKey[];
 /** Ouverture limitée de dao.tn : témoin posé par le serveur web, qui refuse lui-même tout envoi. */
 const isLimited = () => document.cookie.split('; ').includes('dao_vitrine=1');
 const flowFirst = (kind: string): StepId => kind === 'construction' ? 'model' : kind === 'renovation' ? 'dwelling' : kind === 'building' ? 'use' : 'other';
@@ -267,7 +270,8 @@ export default function Simulator() {
     const sub = id === 'sizes' ? 'Un ordre de grandeur suffit. Vous pourrez le modifier dans le rapport.' : id === 'place' ? 'Pour vous mettre en relation avec des professionnels de votre région.' : OPTIONS[id].s;
     if (id === 'sizes') {
       showNext = true; hint = 'Modifiable dans le rapport';
-      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}</div>;
+      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}
+        {answers.kind === 'construction' && answers.sizes?.surface ? <RoomCounts answers={answers} onChange={setSize} /> : null}</div>;
     } else if (id === 'place') {
       showNext = true; canContinue = !!answers.governorate; hint = answers.governorate ? `Chantier à ${answers.governorate}` : 'Choisissez un gouvernorat';
       body = <div>
@@ -467,7 +471,7 @@ function Field({ label, onChange, ...props }: { label: string; onChange: (value:
   return <label className="block text-sm font-semibold">{label}<input {...props} onChange={e => onChange(e.target.value)} className={`mt-1.5 block min-h-12 w-full rounded-control border border-ink/20 bg-white px-3 text-base font-normal ${focus}`} /></label>;
 }
 
-function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
+function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: AreaKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
   const size = SIZES[sizeKey];
   const unit = size.unit ?? 'm²';
   const [custom, setCustom] = useState('');
@@ -481,12 +485,27 @@ function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: SizeK
     </div></div>;
 }
 
+/** Nombres proposés d'office selon la surface : rien à remplir, le visiteur les change seulement s'il le souhaite. */
+function RoomCounts({ answers, onChange }: { answers: Partial<Answers>; onChange: (key: CountKey, value: number) => void }) {
+  const usual = usualRooms(answers.sizes!.surface!, dwellingsOf(answers.model));
+  const rows: Array<[CountKey, string, number]> = [['bedroomCount', 'Chambres', 40], ['bathroomCount', 'Salles de bain', 30]];
+  const button = `grid h-11 w-11 place-items-center rounded-full border-2 border-ink/15 bg-white text-xl font-semibold hover:border-ink/40 disabled:opacity-40 ${focus}`;
+  return <div className="rounded-panel border border-ink/10 bg-white p-4">
+    <b>Chambres et salles de bain</b><small className="block text-sm text-ink/60">Proposées selon la surface. Changez-les si besoin.</small>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">{rows.map(([key, label, max]) => { const value = answers.sizes?.[key] ?? usual[key];
+      return <div key={key} role="group" aria-label={label} className="flex items-center justify-between gap-3 rounded-card bg-sand px-4 py-2"><span className="font-semibold">{label}</span>
+        <span className="flex items-center gap-2"><button type="button" aria-label="Moins" disabled={value <= 1} onClick={() => onChange(key, value - 1)} className={button}>−</button>
+          <output className="w-8 text-center text-lg font-bold tabular-nums">{value}</output>
+          <button type="button" aria-label="Plus" disabled={value >= max} onClick={() => onChange(key, value + 1)} className={button}>+</button></span></div>; })}</div>
+  </div>;
+}
+
 function CostBars({ report }: { report: Report }) {
   const max = Math.max(1, ...report.cost.lines.map(l => l.max));
   return <ul className="mt-6 space-y-3">{report.cost.lines.map(l => <li key={l.code} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[220px_1fr_auto]">
     <span className="text-sm font-semibold sm:order-1">{l.label}<small className="block font-normal text-ink/55">{l.basis}</small></span>
     <b className="max-w-[42vw] text-right text-sm sm:order-3">{report.cost.perUnit ? costRange(report.cost) : kt(l.min) + ' – ' + kt(l.max)}</b>
-    <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${l.max / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${l.min / max * 100}%` }} /></span>
+    <span className="relative col-span-2 h-3 rounded-full bg-ink/5 sm:order-2 sm:col-span-1" aria-hidden="true"><i className="absolute inset-y-0 left-0 rounded-full bg-teal/25" style={{ width: `${Math.max(0, l.max) / max * 100}%` }} /><i className="absolute inset-y-0 left-0 rounded-full bg-teal" style={{ width: `${Math.max(0, l.min) / max * 100}%` }} /></span>
   </li>)}<li className="flex flex-wrap justify-between border-t border-ink/10 pt-3 font-bold"><span>{report.cost.perUnit ? "Prix unitaire" : "Total indicatif"}</span><span>{costRange(report.cost)}</span></li></ul>;
 }
 

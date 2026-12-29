@@ -140,15 +140,57 @@ export function includesWork(code: string, rooms: Room[] | null, condition: Cond
   return !!condition && rooms.some(room => code in ROOMS[room][condition]);
 }
 
-/** Options d'une maison neuve, au forfait. La piscine utilise le prix au m² de bassin. */
-const WISHES: Record<Exclude<Wish, 'pool'>, [label: string, basis: string, mix: Mix]> = {
-  garage: ['Garage', 'garage fermé d’environ 20 m²', { btp_work_garage: .869375 }],
-  terrace: ['Terrasse', 'terrasse carrelée d’environ 25 m²', { btp_work_terrace: 27.7788 }],
-  garden: ['Jardin', 'environ 100 m² : terre, gazon, arrosage, plantations', { btp_work_garden: 184.04 }],
-  kitchen: ['Cuisine équipée', 'environ 10 m², hors électroménager', { [KITCHEN]: .65102 }],
+/** Bassin de la liste de prix : 8 x 4 m. */
+export const POOL_AREA = 32;
+/**
+ * Taille des options d'une maison, selon sa surface habitable et ses logements (demande du propriétaire, 29/12/2026).
+ * Proportions courantes, hypothèses D.A.O. : rien n'est demandé en plus au visiteur, la taille retenue est écrite dans le rapport.
+ */
+const between = (min: number, value: number, max: number) => Math.min(max, Math.max(min, value));
+const by = (step: number, value: number) => Math.round(value / step) * step;
+export function optionSizes(surface = 150, dwellings = 1) {
+  return {
+    garage: 20 * between(dwellings, Math.ceil(surface / 200), 4),                     // 20 m² par voiture, une par logement au moins
+    terrace: by(5, between(15, surface * .15, 150)),
+    garden: by(10, between(50, surface * 2 / 3, 600)),
+    kitchen: surface / dwellings < 150 ? 8 : 10,                                      // mètres linéaires de meubles, par logement
+    pool: surface > 600 ? 72 : surface > 300 ? 50 : POOL_AREA,                        // 12 x 6 m, 10 x 5 m ou 8 x 4 m
+  };
+}
+export const dwellingsOf = (model: HouseModel | null | undefined) => model === 'r1_flat' ? 2 : 1;
+/** Nombres habituels de chambres et de salles de bain : déjà compris dans le prix au m² d'une maison neuve. Hypothèses D.A.O. */
+export function usualRooms(surface: number, dwellings = 1) {
+  const each = surface / dwellings, count = (steps: number[]) => (1 + steps.filter(step => each >= step).length) * dwellings;
+  return { bedroomCount: count([70, 110, 170, 240, 350]), bathroomCount: count([100, 200, 350]) };
+}
+/** Une pièce de plus à surface égale : cloisons, porte, finitions et équipements. Une pièce de moins retire le même montant. */
+const ROOM_UNITS: Record<'bedroomCount' | 'bathroomCount', [more: string, less: string, mix: Mix]> = {
+  bedroomCount: ['Chambres en plus', 'Chambres en moins', { [WALL]: 12, [PLASTER]: 24, [PAINT]: 24, [DOOR]: 1, [POINT]: 4 }],
+  bathroomCount: ['Salles de bain en plus', 'Salles de bain en moins', { [WALL]: 10, [PIPE]: 25, [FIXTURE]: 3, [POINT]: 6, [TILES]: 25, [DOOR]: 1 }],
 };
-export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>) {
-  const [label, basis, mix] = WISHES[wish];
+/** Écart avec les nombres habituels : rien à ajouter quand le visiteur garde ceux qui sont proposés. */
+export function roomCountLines(prices: Prices, tier: Tier, sizes: Partial<Record<string, number>>, dwellings: number) {
+  if (!sizes.surface) return [];
+  const usual = usualRooms(sizes.surface, dwellings);
+  return (Object.keys(ROOM_UNITS) as Array<keyof typeof ROOM_UNITS>).flatMap(key => {
+    const gap = (sizes[key] ?? usual[key]) - usual[key];
+    if (!gap) return [];
+    const [more, less, mix] = ROOM_UNITS[key], sign = Math.sign(gap);
+    const [min, max] = range(cost(prices, mix) * HOUSE_TIER[tier] * HOUSE_SITE * Math.abs(gap), 50, .2);
+    return [{ code: key, label: gap > 0 ? more : less, basis: `quantité : ${Math.abs(gap)}`, min: sign * min, max: sign * max }];
+  });
+}
+/** Options d'une maison : libellé, taille lue par le visiteur et quantités de la liste. La piscine utilise le prix au m² de bassin. */
+export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>, surface?: number, dwellings = 1) {
+  const size = optionSizes(surface, dwellings)[wish];
+  const [label, basis, mix]: [string, string, Mix] = {
+    garage: ['Garage', `garage fermé d’environ ${size} m²`, { btp_work_garage: size * .04346875 }],
+    terrace: ['Terrasse', `terrasse carrelée d’environ ${size} m²`, { btp_work_terrace: size * 1.111152 }],
+    // Terre, gazon et plantations simples dans le prix de la liste ; arrosage, arbres et allées en plus.
+    garden: ['Jardin', `environ ${size} m² : terre, gazon, arrosage, plantations`, { btp_work_garden: size * 3.2 }],
+    // Repère du propriétaire (29/12/2026) : environ 20 000 TND TTC pour 10 m linéaires. Le prix de la liste vaut pour 4 m.
+    kitchen: ['Cuisine équipée', `${dwellings > 1 ? `${dwellings} cuisines d’environ` : 'environ'} ${size} m de meubles, hors électroménager`, { [KITCHEN]: size * .245 * dwellings }],
+  }[wish] as [string, string, Mix];
   const [min, max] = range(cost(prices, mix), 250, .2);
   return { label, basis, min, max };
 }
@@ -159,8 +201,6 @@ export function wishEstimate(prices: Prices, wish: Exclude<Wish, 'pool'>) {
  */
 type Surfaces = { floor: number; facade: number; roof: number; pool: number; whole: boolean };
 type Added = { mix?: Mix; quantity: (s: Surfaces) => number; unit: 'm²' | 'm' | 'u'; group?: string; replaces?: string };
-/** Bassin de la liste de prix : 8 x 4 m. */
-export const POOL_AREA = 32;
 const SHELL_POOL = 'btp_work_piscine_en_coque';
 const each = (perFloor: number) => (s: Surfaces) => Math.max(1, Math.round(s.floor / perFloor));
 const part = (share: number) => (s: Surfaces) => s.floor * (s.whole ? share : 1);
@@ -227,12 +267,12 @@ export type AddedScope = { rooms: Room[] | null; condition: Condition | null | u
  */
 export function addedEstimates<W extends { code: string; label: string }>(prices: Prices, works: W[], scope: AddedScope) {
   const { rooms, condition, sizes, removed } = scope;
-  const whole = !rooms || rooms.includes('whole');
+  const whole = !rooms || rooms.includes('whole'), dwellings = rooms ? 1 : dwellingsOf(scope.model);
   const wholeHouse = whole && !!rooms && scope.dwelling === 'house';
   const surface = !rooms ? sizes.surface : whole ? sizes.whole : rooms.reduce((sum, room) => sum + (room === 'facade' ? 0 : sizes[room] ?? REFERENCE[room] ?? 0), 0);
   const known = surface || 100;
   const surfaces: Surfaces = {
-    whole, floor: known, pool: sizes.pool || POOL_AREA,
+    whole, floor: known, pool: sizes.pool || optionSizes(whole ? known : undefined, dwellings).pool,
     facade: sizes.facade || (whole ? known * (scope.dwelling === 'apartment' ? .5 : 1.1) : 100),
     roof: !whole ? 100 : rooms ? known * (wholeHouse ? .6 : 1) : known * (scope.model === 'single_storey' ? 1 : .5),
   };
@@ -242,7 +282,7 @@ export function addedEstimates<W extends { code: string; label: string }>(prices
   const pending = works.filter(w => !counted(w.code) && !(w.code === POOL && works.some(o => o.code === SHELL_POOL && prices[SHELL_POOL] > 0)));
   for (const work of pending) {
     const wish = ADDED_WISHES[work.code];
-    if (wish) { const e = wishEstimate(prices, wish); lines.push({ code: work.code, label: e.label, basis: e.basis, min: e.min, max: e.max }); continue; }
+    if (wish) { const e = wishEstimate(prices, wish, whole ? known : undefined, dwellings); lines.push({ code: work.code, label: e.label, basis: e.basis, min: e.min, max: e.max }); continue; }
     const rule = ADDED[work.code];
     const mix = rule?.mix ?? { [work.code]: 1 };
     if (!rule || Object.keys(mix).some(code => !(prices[code] > 0))) { unpriced.push(work); continue; }

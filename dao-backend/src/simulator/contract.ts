@@ -32,8 +32,8 @@ export type PoolType = 'concrete' | 'shell';
 export type HangarType = 'metal' | 'precast';
 export type FenceType = 'mesh' | 'wall' | 'stone';
 export type FenceHeight = 'low' | 'medium' | 'tall';
-/** `total` : surface totale d'un bâtiment ; `extension`, `hangar` : m² ; `fence` : mètres linéaires. */
-export type SizeKey = 'surface' | 'pool' | 'total' | 'extension' | 'hangar' | 'fence' | Room;
+/** `bedroomCount`, `bathroomCount` : nombres facultatifs d'une maison neuve ; `total` : surface totale d'un bâtiment ; `extension`, `hangar` : m² ; `fence` : mètres linéaires. */
+export type SizeKey = 'surface' | 'pool' | 'total' | 'extension' | 'hangar' | 'fence' | 'bedroomCount' | 'bathroomCount' | Room;
 
 export type Answers = {
   kind: SimKind;
@@ -112,5 +112,6 @@ export type Report = {
 
 /** Bornes de saisie communes au navigateur et au serveur. */
 export const SIZE_LIMITS: Record<SizeKey, [number, number]> = {
+  bedroomCount: [1, 40], bathroomCount: [1, 30],
   surface: [20, 2000], pool: [8, 100], total: [100, 20000], extension: [5, 300], hangar: [30, 5000], fence: [5, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
 };

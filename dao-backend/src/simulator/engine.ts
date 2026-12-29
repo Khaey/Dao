@@ -3,7 +3,7 @@ import {
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SimSource, type SizeKey, type Tier, type Wish,
 } from './contract.js';
-import { HOUSE_MODEL_FACTOR, POOL_AREA, addedEstimates, applyPrices, buildingFactor, houseShare, includesWork, paced, pricesOf, renovationDays, replacesPool, roomEstimate, roomKept, unitPrice, wholeShare, wishEstimate } from './dao-estimates.js';
+import { HOUSE_MODEL_FACTOR, addedEstimates, applyPrices, buildingFactor, dwellingsOf, houseShare, includesWork, optionSizes, paced, pricesOf, renovationDays, replacesPool, roomCountLines, roomEstimate, roomKept, unitPrice, usualRooms, wholeShare, wishEstimate } from './dao-estimates.js';
 import { publishedNatureCovered } from '../btp-reference/nature-evidence.js';
 
 export class SimulatorInputError extends Error {}
@@ -375,17 +375,19 @@ function planningCost(catalog: SimCatalog, a: Answers, lots: ReportLot[], origin
   }
   cost.guide = true;
   if (own && house && !cost.perUnit) {
+    for (const l of roomCountLines(prices, a.tier ?? 'confort', a.sizes ?? {}, dwellingsOf(a.model)))
+      cost.lines.push({ ...l, code: `estimate.construction.${l.code}`, lotCodes: [], sources: [OWN_GUIDE], tierDependent: true });
     for (const wish of Object.keys(WISH_WORKS) as Wish[]) {
       const work = WISH_WORKS[wish];
       if (a.removed?.includes(work) || !(a.wishes?.includes(wish) || a.added?.includes(work))) continue;
       if (wish === 'pool' && replacesPool(prices, a.added)) continue;
       const extra = (code: string, label: string, basis: string, min: number, max: number, source: string) =>
         cost.lines.push({ code, label, lotCodes: [], min, max, basis, sources: [source], tierDependent: false });
-      if (wish !== 'pool') { const e = wishEstimate(prices, wish); extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE); continue; }
+      if (wish !== 'pool') { const e = wishEstimate(prices, wish, a.sizes?.surface, dwellingsOf(a.model)); extra(`estimate.construction.${wish}`, e.label, e.basis, e.min, e.max, OWN_GUIDE); continue; }
       const rate = catalog.rates.find(r => r.measure === 'cost' && r.projectKind === 'other' && r.scope === 'pool' && r.variant === 'concrete');
-      // Cochée dans la liste des travaux, sa surface n'a pas été demandée : bassin courant.
-      const area = a.sizes?.pool ?? (a.wishes?.includes('pool') ? undefined : POOL_AREA);
-      if (rate && area) extra('estimate.construction.pool', 'Piscine en béton', `bassin de ${area} m²`, rate.min * area, rate.max * area, rate.sourceCode);
+      // Surface non précisée : bassin courant, pour que la demande ait toujours un prix.
+      const area = a.sizes?.pool || optionSizes(a.sizes?.surface).pool;
+      if (rate) extra('estimate.construction.pool', 'Piscine en béton', a.sizes?.pool ? `bassin de ${area} m²` : `bassin courant de ${area} m², surface à préciser`, rate.min * area, rate.max * area, rate.sourceCode);
       else cost.unpriced.push({ code: 'pool', label: 'Piscine' });
     }
   }
@@ -523,7 +525,7 @@ function checks(a: Answers, lots: ReportLot[], cost: Report['cost']): Report['ch
   if (a.kind === 'construction') {
     if (a.stage === 'idea' || a.stage === 'land') out.push({ title: 'Autorisation de bâtir', detail: 'À obtenir avant le démarrage du gros œuvre.', who: 'Architecte et commune' });
     if (!a.sizes?.surface) out.push({ title: 'Surface habitable', detail: 'Non précisée : le coût ne peut pas être calculé.', who: 'Vous' });
-    if (a.wishes?.includes('pool') && !a.sizes?.pool) out.push({ title: 'Surface du bassin', detail: 'Non précisée : la piscine n’est pas chiffrée.', who: 'Vous' });
+    if (a.wishes?.includes('pool') && !a.sizes?.pool) out.push({ title: 'Surface du bassin', detail: 'Non précisée : à donner pour affiner le prix de la piscine.', who: 'Vous' });
   } else {
     if (a.condition === 'full') out.push({ title: 'Diagnostic de l’existant', detail: 'Réseaux, humidité et structure à contrôler avant de chiffrer.', who: 'Professionnel ou bureau d’études' });
     for (const room of a.rooms ?? []) if (!a.sizes?.[room] && (room === 'whole' || room === 'living' || room === 'bedrooms' || room === 'facade')) {
@@ -565,7 +567,11 @@ function title(a: Answers) {
 function summary(a: Answers): string[] {
   const out: string[] = [];
   if (a.kind === 'construction') {
-    if (a.sizes?.surface) out.push(`Surface habitable déclarée : ${a.sizes.surface} m².`);
+    if (a.sizes?.surface) {
+      out.push(`Surface habitable déclarée : ${a.sizes.surface} m².`);
+      const usual = usualRooms(a.sizes.surface, dwellingsOf(a.model)), beds = a.sizes.bedroomCount ?? usual.bedroomCount, baths = a.sizes.bathroomCount ?? usual.bathroomCount;
+      out.push(`${beds} chambre${beds > 1 ? 's' : ''} et ${baths} salle${baths > 1 ? 's' : ''} de bain${a.sizes.bedroomCount || a.sizes.bathroomCount ? '' : ', nombres habituels pour cette surface'}.`);
+    }
     if (a.sizes?.pool && a.wishes?.includes('pool')) out.push(`Bassin de piscine déclaré : ${a.sizes.pool} m².`);
     const stage = { idea: 'Le projet n’est pas encore dessiné.', land: 'Vous avez le terrain ; les plans restent à faire.', plans: 'Vos plans existent déjà.', permit: 'L’autorisation de bâtir est obtenue.' }[a.stage ?? 'idea'];
     if (a.stage) out.push(stage);
