@@ -48,7 +48,7 @@ export const MISSIONS = [
 export const CONTROL_LABEL = 'Contrôle des travaux';
 export const PRICES_LABEL = 'Il peut voir les prix';
 export const missionLabel = (id: string) => id === 'control' ? CONTROL_LABEL : id === 'offer_prices' ? 'Prix des offres visibles' : MISSIONS.find(item => item.id === id)?.label ?? id;
-export type TeamMission = { id: string; name: string; status: 'proposed' | 'active' | 'declined'; missions: string[]; accordRequired: boolean; createdAt: string };
+export type TeamMission = { id: string; professionalId?: string; name: string; status: 'proposed' | 'active' | 'declined'; missions: string[]; accordRequired: boolean; createdAt: string };
 export type WaitingInvitation = { id: string; email: string; missions: string[]; accordRequired: boolean; createdAt: string };
 export type EngineeringTeamView = { missions: TeamMission[]; waiting: WaitingInvitation[] };
 export async function readTeam(projectId: string): Promise<EngineeringTeamView> {

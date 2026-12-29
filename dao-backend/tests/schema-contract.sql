@@ -128,6 +128,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270101200000'];
   -- #1012 : refus d'un professionnel pour les prix tirés des devis.
   expected_versions := expected_versions || ARRAY['20270101210000'];
+  -- #1014 : une mission de plus pour un architecte déjà présent.
+  expected_versions := expected_versions || ARRAY['20270101220000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];

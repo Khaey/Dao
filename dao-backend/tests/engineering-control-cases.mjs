@@ -49,6 +49,19 @@ export async function engineeringControlCases(db, test, { U, as }) {
     await as('clientA', () => rejects(() => invite({ id: U.proA }), '42501', 'mission_conflict'));
   });
 
+  await isolated('control: an architect already on the site receives the control as a second mission, accepted on its own', async () => {
+    const first = await engage({ missions: ['plans', 'offers'] });
+    const second = await as('clientA', async () => {
+      await rejects(() => invite({ missions: ['plans', 'permit'] }), '23514', 'mission_exists');
+      const { mandateId } = await invite({ missions: ['control'], accord: true });
+      const team = await one('select public.engineering_team_v1($1)', [lot.project_id]);
+      eq(team.missions.map(item => [item.id, item.status, item.professionalId]).sort((a, b) => a[1].localeCompare(b[1])), [[first, 'active', U.archi], [mandateId, 'proposed', U.archi]]);
+      await rejects(() => invite({ missions: ['control'] }), '23514', 'mission_exists');
+      return mandateId;
+    });
+    await as('archi', async () => { eq(await board(), []); await mandate('accept', second); eq((await board()).length > 0, true); });
+  });
+
   await isolated('control: an e-mail without account waits, then becomes a mission for that confirmed address only', async () => {
     await as('clientA', async () => { eq((await invite({ email: 'Nouveau@Example.invalid ' })).state, 'waiting'); await rejects(() => invite(), '23514', 'mission_control_taken'); });
     await add('nouveau');
