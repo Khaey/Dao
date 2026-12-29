@@ -26,11 +26,10 @@ export function ClientCommission({ commission, busy, onAct }: { commission: Comm
       <StatusBadge vivid tone={!commission.accepted || due ? 'action' : 'waiting'}>{!commission.accepted ? 'Votre accord' : due ? 'À payer' : 'Virement déclaré'}</StatusBadge></div>
     {!commission.accepted && <><p className="text-xl font-bold text-ink">Tout D.A.O. pour ce chantier, sans abonnement</p>
       <ul className="grid gap-2 text-sm text-ink sm:grid-cols-2">{included.map(text => <li key={text} className="flex items-start gap-2"><CheckCircle2 size={18} aria-hidden="true" className="flex-none text-deck-green" />{text}</li>)}</ul>
-      <dl className="grid gap-3 rounded-field bg-deck-open p-3.5 sm:grid-cols-[auto_1fr] sm:gap-x-10">
-        {!signed && <div><dt className="text-sm text-ink/75">Aujourd’hui</dt><dd className="text-2xl font-bold tabular-nums text-ink">0 TND</dd></div>}
-        <div><dt className="text-sm text-ink/75">{signed ? 'Contrat déjà signé : à payer après votre accord' : fixed ? 'À la signature du contrat, une seule fois' : 'Ensuite, avec chaque paiement à l’Artisan'}</dt>
+      <div className="space-y-3 rounded-field bg-deck-open p-3.5">{!signed && <p className="text-xl font-bold text-ink">Rien à payer aujourd’hui</p>}<dl>
+        <div><dt className="text-sm text-ink/75">{signed ? 'Contrat déjà signé : à payer après votre accord' : fixed ? 'Ensuite, à la signature du contrat, une seule fois' : 'Ensuite, avec chaque paiement à l’Artisan'}</dt>
           <dd className="text-2xl font-bold tabular-nums text-ink">{fixed ? amount(fixed.total) : `${percentText(commission.rateBps ?? 0)} HT`}</dd>
-          <dd className="text-sm text-ink/75">{fixed ? 'TVA comprise.' : <>Exemple : pour {formatMillimes('10000000')} payés à l’Artisan, {amount(commissionOn('10000000', commission)!.total)} pour D.A.O., TVA comprise.</>}</dd></div></dl>
+          <dd className="text-sm text-ink/75">{fixed ? 'TVA comprise.' : <>Exemple : pour {formatMillimes('10000000')} payés à l’Artisan, {amount(commissionOn('10000000', commission)!.total)} pour D.A.O., TVA comprise.</>}</dd></div></dl></div>
       <p className="text-sm text-ink/75">{signed ? '' : fixed ? 'Pas de contrat signé, pas de commission. ' : 'Pas de paiement à l’Artisan, pas de commission. '}Ce montant ne changera pas sans votre accord.</p>
       <Primary type="button" disabled={busy} onClick={() => onAct({ action: 'accept', termsId: commission.termsId! })}>{signed ? 'Accepter la commission' : 'Accepter, sans rien payer aujourd’hui'}</Primary></>}
     {due && <>{commission.rejected && <p role="alert" className="text-sm text-red-700">D.A.O. n’a pas reçu le dernier virement : {commission.rejected}</p>}

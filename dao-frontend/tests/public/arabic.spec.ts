@@ -21,6 +21,8 @@ test('le moteur traduit les textes, les valeurs et les pluriels, et laisse les n
   expect(clean(translate('Villa de plain-pied à Tunis'))).toBe('فيلّا أرضي في تونس');
   expect(clean(translate('120 m²'))).toBe('120 م²');
   expect(translate('1 227 000 TND à 1 637 000 TND')).toBe('\u20661 227 000 – 1 637 000\u2069 د.ت');
+  expect(translate('14 020 à 19 300')).toBe('\u206614 020 – 19 300\u2069');
+  expect(translate('16 à 22 TND')).toBe('\u206616 – 22\u2069 د.ت');
   for (const label of ['Plans architecturaux', 'Terrassement et gros œuvre', 'Réseaux alimentation et évacuation']) expect(translate(label), label).toMatch(/[\u0600-\u06ff]/);
   expect(clean(translate('2. État'))).toBe('2. الحالة');
   for (const state of ['À signer', 'Signé déposé, à confirmer', 'Confirmé par les deux', 'Document contesté', 'Essai en ligne en cours', 'Retiré', 'Remplacé']) expect(translate(state), state).toMatch(/[\u0600-\u06ff]/);

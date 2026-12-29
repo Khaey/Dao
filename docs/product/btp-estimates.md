@@ -227,7 +227,19 @@ effet **paramétrable** et **validation humaine** avant tout changement. Migrati
 - **Décision** : « Accepter ce prix » écrit une révision de la liste unique (auteur, ancien prix conservé) ; les mêmes devis ne peuvent pas pousser le prix
   une seconde fois. « Garder » ne repropose que si les devis bougent encore. Réglages et décisions sont en historique ajout seul.
 - Région et gamme : prix séparés affichés dans la fiche avec le minimum d'Artisans ; la liste D.A.O. garde un seul prix national.
-- **À faire avec l'analyse Client** : ne pas compter un prix revu après l'analyse montrée au Client.
+- **Après l'analyse Client** : un devis revu après la première analyse montrée au Client ne compte plus ; le devis d'avant reste retenu. La première offre d'un
+  Artisan arrivé ensuite compte.
+
+## Analyse des devis pour le Client (#1012)
+
+Bloc « Analyse D.A.O. » sous la comparaison des offres, pour le Client propriétaire seulement. Migration `offer_analysis_v1`, calcul dans `dao-frontend/lib/offer-analysis.ts`.
+
+- **Fermée par défaut** : un Admin l'ouvre dans Référentiel › Prix du marché › Réglages, « Montrer l'analyse aux Clients », quand l'architecte a validé les prix.
+- **Commission** : proposée et jamais acceptée, le Client l'accepte d'abord, sans rien payer ce jour-là. Un chantier sans commission voit l'analyse directement.
+- **Comparé** : prix HT (TTC ramené en HT au taux réglé), matériaux compris, livraison non facturée en plus, même ouvrage et même unité. Sinon l'écran dit pourquoi le prix n'est pas comparé.
+- **Oublis** : quantité = médiane des autres offres. Sans quantité, sans prix D.A.O. ou sans HT/TTC précisé, aucune estimation n'est donnée.
+- **Mots** : « Dans la fourchette », « Au-dessus », « En dessous », confiance la plus basse des ouvrages, jamais un jugement ni un Artisan conseillé. Les questions préparées ne citent
+  ni le prix D.A.O. ni une autre offre ; elles partent dans la messagerie si l'Artisan y est joignable, sinon le Client les copie.
 
 ## Réglages d'une maison dans le simulateur (29/12/2026)
 
