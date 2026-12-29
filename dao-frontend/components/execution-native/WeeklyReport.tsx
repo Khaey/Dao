@@ -8,6 +8,7 @@ import { DataTable, type DataColumn } from '../ui/data-table';
 import { StatCard, StatusBadge } from '../ui/layout';
 import { Card, SectionHeading } from '../ui';
 import { formatMillimes } from '../../lib/money';
+import { preferencesOrNull } from '../../lib/account-preferences';
 import { WorkItemsError, workItemsApi } from '../work-items/workItemsApi';
 import { DELAY_CAUSE_LABELS, type DelayItem, type DelaysSnapshot } from './ScheduleDelays';
 import type { BudgetSnapshot } from './ProjectBudget';
@@ -53,6 +54,7 @@ function ShareLinks({ projectId }: { projectId: string }) {
     } catch (e: any) { if (e instanceof WorkItemsError && e.status === 403) setState('forbidden'); else setError(e?.message ?? 'Opération refusée.'); }
     finally { setBusy(false); }
   };
+  useEffect(() => { let live = true; void preferencesOrNull().then(mine => { if (live && mine?.hideAmounts) setHideAmounts(true); }); return () => { live = false; }; }, []);
   useEffect(() => { void run({ action: 'list' }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [projectId]);
   if (state === 'forbidden') return null;
   const active = shares.filter(s => s.active);

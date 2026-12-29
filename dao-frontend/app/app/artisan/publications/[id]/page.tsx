@@ -14,6 +14,7 @@ import { ToolButton } from '../../../../../components/ui/layout';
 import { StaffButton } from '../../../../../components/backoffice/PageChrome';
 import { DeckCard, LotTitle } from '../../../../../components/referential/DeckTools';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
+import { preferencesOrNull } from '../../../../../lib/account-preferences';
 import QuoteByWork, { deckField } from '../../../../../components/artisan/QuoteByWork';
 import { decimalToMilli, hasPrice, lineTotal, quoteLineFromRow, quotePayload, quoteProblem, quoteRows, quoteTotal, type QuoteLine } from '../../../../../lib/bid-quote';
 import { SubLotLinksEditor, SubLotsEditor } from '../../../../../components/artisan/BidSubLots';
@@ -67,6 +68,7 @@ export default function ArtisanPublicationDetail() {
   // Façon de chiffrer un lot dont le Client a listé les ouvrages ; sans choix, « Prix par ouvrage ».
   const [onePrice, setOnePrice] = useState<Record<string, boolean>>({});
   const [validUntil, setValidUntil] = useState('');
+  const [usualTax, setUsualTax] = useState<string>();
   const [quoteTerms, setQuoteTerms] = useState('');
   const [materialReferences, setMaterialReferences] = useState('');
   const [subLots, setSubLots] = useState<Record<string, SubLotDraft[]>>({});
@@ -150,6 +152,11 @@ export default function ArtisanPublicationDetail() {
         if (!documentResult.error) setDocuments((documentResult.data ?? []) as QuoteDocument[]);
       }
     }
+    if (!nextVersion) {
+      // Un devis neuf prend les habitudes écrites dans Paramètres ; tout reste modifiable.
+      const mine = await preferencesOrNull(); setUsualTax(mine?.priceTax ?? undefined);
+      if (mine?.quoteDays) setValidUntil(tunisDay(new Date(Date.now() + mine.quoteDays * 864e5)));
+    }
     const referentResult = await supabase.rpc('bid_link_referents', { p_publication_id: id });
     setReferents(referentResult.error ? [] : ((referentResult.data ?? []) as Referent[]));
     setPublication(p); setLots(nextLots); setVersion(nextVersion);
@@ -177,7 +184,7 @@ export default function ArtisanPublicationDetail() {
   // Un lot dont le Client a listé les ouvrages se chiffre ouvrage par ouvrage, ou en un seul prix.
   const hasWorks = (lot: Lot) => Boolean(lot.works_scope?.length) && (quoteLinesAllowed || Boolean(quoteLines[lot.request_version_id]?.length));
   const byWork = (lot: Lot) => hasWorks(lot) && !onePrice[lot.request_version_id];
-  const detailsOf = (lot: Lot): QuoteLine[] => byWork(lot) ? quoteRows(lot.works_scope ?? [], quoteLines[lot.request_version_id] ?? []) : hasWorks(lot) ? [] : quoteLines[lot.request_version_id] ?? [];
+  const detailsOf = (lot: Lot): QuoteLine[] => byWork(lot) ? quoteRows(lot.works_scope ?? [], quoteLines[lot.request_version_id] ?? [], version ? undefined : usualTax) : hasWorks(lot) ? [] : quoteLines[lot.request_version_id] ?? [];
   function toggleLot(lotId: string, checked: boolean) {
     const next = checked ? (multiLotAllowed ? [...selected.filter(item => item !== lotId), lotId] : [lotId]) : selected.filter(item => item !== lotId);
     if (next.length < 2) setIndivisible(false);
