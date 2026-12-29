@@ -252,7 +252,7 @@ function FrozenNotice({ projectId, all }: { projectId: string; all: boolean }) {
 }
 
 function ValidationPolicy({ role, onRetry }: { role: ViewerRole; onRetry: () => void }) {
-  if (role.isOwner && role.clientCanValidate == null) return <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status" data-testid="validation-policy">
+  if (role.isOwner && role.clientCanValidate === null) return <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status" data-testid="validation-policy">
     <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
     <p><strong>Droits de validation à vérifier.</strong> Le réglage D.A.O. est indisponible pour le moment ; aucune autorisation de validation n’est affirmée. <button type="button" className="font-semibold underline" onClick={onRetry}>Réessayer</button></p>
   </div>;
