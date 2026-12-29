@@ -191,7 +191,8 @@ export async function sendProjectReportEmail(input: ProjectReportEmail, config: 
 export type MissionInvitationEmail = { invitationId: string; to: string; inviterName: string; title: string; missions: string[] };
 export function missionInvitationMessage(input: MissionInvitationEmail, config: EmailConfiguration) {
   const title = cleanText(input.title) || 'Chantier', inviterName = inviterLabel(input.inviterName), missions = input.missions.join(', ');
-  const url = `${config.publicUrl}/auth/register`;
+  // Après le « # », l'adresse remplit le formulaire sans jamais être envoyée au serveur ni aux journaux.
+  const url = `${config.publicUrl}/auth/register#mission=${encodeURIComponent(input.to)}`;
   const how = `Créez votre compte « Architecte / Bureau d’études » avec cette adresse, ${input.to}. La mission vous attend dans votre espace pendant 30 jours : vous l’acceptez ou la refusez.`;
   const text = ['Bonjour,', '', `${inviterName} souhaite vous confier une mission sur D.A.O.`, '', `Chantier : ${title}`, `Missions : ${missions}`, '', how, '', `Créer mon compte : ${url}`, '', 'D.A.O', ''].join('\n');
   const html = renderEmailHtml({

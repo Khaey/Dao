@@ -42,7 +42,7 @@ test('an e-mail is sent only to someone without an account, and a failure is rep
   const failed = await setup({ answer: waiting, mail: false }).post(invite); assert.deepEqual((await failed.json()).data, { state: 'waiting', sent: false });
   const known = setup({ answer: { state: 'proposed', mandateId: id } }); assert.deepEqual((await (await known.post(invite)).json()).data, { state: 'proposed' }); assert.equal(known.mails.length, 0);
   const mail = missionInvitationMessage(sent.mails[0], { apiKey: 'x', from: 'D.A.O <a@b.tn>', publicUrl: 'https://dao.test' });
-  assert.ok(mail.html.includes('https://dao.test/auth/register') && mail.text.includes('Villa'));
+  assert.ok(mail.html.includes('https://dao.test/auth/register#mission=a%40b.tn') && mail.text.includes('Villa'));
 });
 test('photos get temporary addresses, and each notification opens the right screen', async () => {
   const photo = (documentId: string, mime = 'image/jpeg') => ({ documentId, mime });

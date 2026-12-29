@@ -33,6 +33,15 @@ test('inscription : l’architecte coche au moins une activité, le cabinet rest
   await expect(create).toBeDisabled();
 });
 
+test('inscription : le lien d’une mission remplit l’adresse et choisit Architecte', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/auth/register#mission=' + encodeURIComponent('atelier+tunis@exemple.invalid'));
+  const email = page.getByLabel('Adresse e-mail');
+  await expect(email).toHaveValue('atelier+tunis@exemple.invalid');
+  await expect(email).not.toBeEditable();
+  await expect(page.getByRole('radio', { name: /Architecte \/ Bureau d’études/ })).toBeChecked();
+});
+
 test('inscription : mobile sans défilement horizontal', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/auth/register');
