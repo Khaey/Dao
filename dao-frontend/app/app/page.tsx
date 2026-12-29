@@ -268,8 +268,7 @@ function useClientAgreements(projectIds: string[], enabled: boolean) {
         const status = snapshot?.agreement?.status;
         const state: AgreementTodo['state'] = !snapshot?.agreement ? 'none' : status === 'agreed' ? 'done' : snapshot.permissions?.can_accept ? 'to_answer' : status === 'negotiating' ? 'waiting' : 'none';
         return { awardId: id, projectId: byAward.get(id)!, state };
-      }).catch(() => ({ awardId: id, projectId: byAward.get(id)!, state: 'unavailable' as const })))
-      }).catch(() => null)));
+      }).catch(() => ({ awardId: id, projectId: byAward.get(id)!, state: 'unavailable' as const }))));
       if (active) setRows(result.filter((row): row is AgreementTodo => Boolean(row)));
     })();
     return () => { active = false; };
