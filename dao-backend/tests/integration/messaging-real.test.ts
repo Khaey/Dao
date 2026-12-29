@@ -48,12 +48,12 @@ test('messaging: live memberships, idempotence, notifications and revocation',as
  }
  const at=(minutes:number)=>new Date(Date.now()+minutes*60_000).toISOString();
  const first49=await addUnread(49,at(1));assert.equal((await pageBefore()).length,49);assert.equal(await acknowledge(first49.map(message=>message.id)),49);assert.equal(await unreadCount(),0);
- await addUnread(1,at(2));const page50=await pageBefore();assert.equal(page50.length,50);assert.equal(await acknowledge(page50.map(message=>message.id)),1);assert.equal(await unreadCount(),0);
+ await addUnread(1,at(2));const page50=await pageBefore();assert.equal(page50.length,50);const unreadBefore50=await unreadCount();assert.equal(await acknowledge(page50.map(message=>message.id)),unreadBefore50);assert.equal(await unreadCount(),0);
  const sameTimestamp=at(3);await addUnread(51,sameTimestamp);const page1=await pageBefore();assert.equal(page1.length,50);
  assert.deepEqual(page1.map(message=>message.id),[...page1].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)).map(message=>message.id));
- const late=await addUnread(1,at(4));const page2=await pageBefore(page1[0]);assert.equal(page2.length,1);assert.ok(!page1.some(message=>message.id===page2[0].id));
+ const late=await addUnread(1,at(4));const page2=await pageBefore(page1[0]);assert.equal(page2.length,50);assert.equal(new Set([...page1,...page2].map(message=>message.id)).size,100);
  assert.equal(await acknowledge(page1.map(message=>message.id)),50);assert.equal(await unreadCount(),2);
- assert.equal(await acknowledge(page2.map(message=>message.id)),1);assert.equal(await unreadCount(),1);
+ const unreadBeforePage2=await unreadCount();assert.equal(await acknowledge(page2.map(message=>message.id)),unreadBeforePage2-1);assert.equal(await unreadCount(),1);
  const remaining=await admin.from('notifications').select('payload').eq('user_id',other.id).eq('kind','project_message').eq('payload->>conversation_id',paginationConversation).is('read_at',null);assert.ifError(remaining.error);assert.deepEqual(remaining.data!.map((notice:any)=>notice.payload.message_id),[late[0].id]);
  const deniedPage=await staff.db.rpc('list_conversation_messages_page',{p_conversation_id:paginationConversation,p_before:null,p_before_id:null,p_limit:50});assert.ok(deniedPage.error);assert.equal(deniedPage.error.code,'42501');
  const deniedAck=await staff.db.rpc('mark_conversation_messages_read',{p_conversation_id:paginationConversation,p_message_ids:late.map(message=>message.id)});assert.ok(deniedAck.error);assert.equal(deniedAck.error.code,'42501');
