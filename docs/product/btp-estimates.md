@@ -229,9 +229,10 @@ effet **paramétrable** et **validation humaine** avant tout changement. Migrati
 Le parcours ne pose aucune question de plus. Le rapport propose des tailles et des nombres, et le visiteur les change dans « Ajustez votre projet » :
 le total suit aussitôt. Règles dans `dao-backend/src/simulator/dao-estimates.ts` (`sitePlan`, `usualRooms`), à relire par un architecte.
 
-- **Tailles proposées** : garage 1 voiture par logement (2 dès 250 m² par logement, 20 m² chacune), terrasse 15 % de la surface (15 à 150 m²),
+- **Tailles proposées** : garage de 20 m² par logement jusqu'à 150 m², puis progression régulière jusqu'à 40 m² à 350 m² (20 m² par voiture choisie), terrasse 15 % de la surface (15 à 150 m²),
   jardin deux tiers de la surface (50 à 600 m²), bassin de 32 m² pour toutes les maisons, une cuisine par logement (10 m de meubles, quelle que soit la maison).
-- **Terrain facultatif** : s'il est donné, terrasse, bassin et jardin proposés se partagent la place libre au sol. Une taille fixée par le visiteur
+- **Terrain facultatif** : s'il est donné, terrasse, bassin et jardin proposés se partagent la place libre au sol, moins 10 % du terrain gardés pour les accès
+  (hypothèse ; reculs à vérifier avec la commune). Sur un grand terrain, le jardin proposé vaut un tiers de la place libre, 600 m² au plus. Une taille fixée par le visiteur
   est toujours respectée ; si tout ne tient pas, le rapport le signale. Emprise de la maison : la surface de plain-pied, la moitié avec un étage.
 - **Cuisine** : environ 20 000 TND TTC pour 10 m en confort (repère du propriétaire), moitié en standard, 1,75 fois en premium (hypothèses).
   « Tout refaire » une cuisine en rénovation compte les mêmes 10 m de meubles, en plus des travaux.
@@ -240,4 +241,5 @@ le total suit aussitôt. Règles dans `dao-backend/src/simulator/dao-estimates.t
 - **Pas de double comptage** : le prix au m² D.A.O. ne contient ni les options, ni les meubles de cuisine (test dédié). Les prix « clés en main » publiés
   peuvent les contenir : avant de relever le prix au m² d'après eux, retirer la cuisine ou l'option. Les chambres et salles de bain habituelles sont
   comprises ; seul l'écart avec elles change le prix, à surface égale.
+- **Bâtiment** : le nombre exact de niveaux (1 à 30) se règle dans le rapport ; les réponses « 5 à 6 » et « 7 et plus » partent de 6 et 8.
 - Prix au m² inchangés, en attente de l'architecte.

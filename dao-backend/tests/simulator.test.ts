@@ -471,7 +471,19 @@ test('D.A.O. estimates: every choice that changes the work changes the price', (
   assert.deepEqual([plan({}).cars, plan({ garageCars: 3 }).garage, plan({}, [], 'r1_flat').cars, plan({}, [], 'r1_flat').kitchens], [1, 60, 2, 2]);
   // Terrain connu : les options proposées tiennent sur le terrain ; ce que le visiteur fixe est respecté, et signalé si cela déborde.
   for (const land of [206, 250, 400, 1000]) { const p = plan({ land }); assert.ok(p.used <= land && !p.over, `${land} ${p.used}`); }
-  assert.equal(plan({ land: 400, pool: 32 }).garden, 170);
+  assert.equal(plan({ land: 400, pool: 32 }).garden, 100);
+  // Garage : progression régulière, jamais un doublement pour 1 m² de plus ; une place choisie vaut toujours 20 m².
+  for (const model of ['r1', 'r1_flat']) for (let s = 40; s < 1100; s++) {
+    const at = (surface: number) => sitePlan({ surface, model: model as 'r1', wishes: ['garage'] }).garage;
+    assert.ok(at(s + 1) >= at(s) && at(s + 1) - at(s) <= 2, `${model} ${s}`);
+  }
+  // Jardin : un grand terrain agrandit le jardin proposé, sans prendre toute la place libre.
+  const lawn = (land?: number) => sitePlan({ surface: 120, model: 'single_storey', wishes: ['garden'], sizes: land ? { land } : {} }).garden;
+  assert.deepEqual([undefined, 300, 1000, 5000].map(lawn), [80, 80, 260, 600]);
+  // Terrain serré : une part reste libre pour les accès, ou le rapport le signale.
+  for (const land of [250, 300, 400, 1000]) { const p = plan({ land }); assert.ok(p.free >= land * .1 - 1 && !p.tight, `${land} ${p.free}`); }
+  assert.ok(plan({ land: 206 }).tight);
+  assert.ok(simulate(own, validateAnswers({ ...house, model: 'single_storey', wishes: ['garden'], sizes: { surface: 200, land: 210 } })).checks.some(c => c.title === 'Accès et reculs'));
   assert.equal(plan({ land: 206, pool: 50 }).pool, 50); assert.equal(plan({ land: 206, pool: 50 }).over, true);
   const crowded = simulate(own, validateAnswers({ ...house, model: 'single_storey', wishes: ['pool'], sizes: { surface: 200, land: 206, pool: 50 } }));
   assert.ok(crowded.checks.some(c => c.title === 'Place sur le terrain'));

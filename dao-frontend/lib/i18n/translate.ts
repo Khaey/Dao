@@ -34,6 +34,9 @@ function plural(value: string, forms: string[]) {
 function formatted(text: string): string | null {
   let match = /^([+−-]?[\d ]+(?:[.,]\d+)?(?: ?[–-] ?[\d ]+(?:[.,]\d+)?)?) ?TND$/.exec(text);
   if (match) return `${LRI}${match[1].trim()}${PDI} د.ت`;
+  // Une fourchette se lit d'un bloc : isolés séparément, les groupes de chiffres du second montant s'inversaient.
+  match = /^([\d ]+) TND à ([\d ]+) TND$/.exec(text);
+  if (match) return `${LRI}${match[1]} – ${match[2]}${PDI} د.ت`;
   match = /^([+−-]?\d+(?:[.,]\d+)?) ?%$/.exec(text);
   if (match) return `${LRI}${match[1]}%${PDI}`;
   match = /^(\d[\d .,]*) ?m²$/.exec(text);

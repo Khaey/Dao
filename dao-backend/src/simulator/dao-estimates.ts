@@ -161,34 +161,43 @@ export function includesWork(code: string, rooms: Room[] | null, condition: Cond
 /** Bassin de la liste de prix : 8 x 4 m. Même bassin proposé à toutes les maisons : le visiteur le change s'il le souhaite. */
 export const POOL_AREA = 32;
 const CAR_AREA = 20;
+/** Part du terrain gardée libre pour les accès et les dégagements. Hypothèse D.A.O. : les reculs exacts dépendent du règlement de la commune. */
+const ACCESS = .1;
 const between = (min: number, value: number, max: number) => Math.min(max, Math.max(min, value));
 const by = (step: number, value: number) => Math.round(value / step) * step;
 export type SiteScope = { surface?: number; model?: HouseModel | null; wishes: readonly Wish[]; sizes?: Partial<Record<string, number>> };
 /**
  * Tailles des options d'une maison (demande du propriétaire, 29/12/2026) : celle du visiteur, sinon une taille proposée.
  * Proportions courantes, hypothèses D.A.O. Sans surface de terrain, elles suivent la maison, sans saut de prix ;
- * avec elle, terrasse, bassin et jardin se partagent la place qui reste au sol. `over` : tout ne tient pas sur le terrain.
+ * avec elle, terrasse, bassin et jardin se partagent la place qui reste au sol, moins une part gardée pour les accès ; le jardin
+ * proposé suit la maison, ou un tiers de la place libre sur un grand terrain. `over` : tout ne tient pas sur le terrain ; `tight` : tout
+ * tient, mais sans place pour les accès.
  */
 export function sitePlan({ surface = 150, model, wishes, sizes = {} }: SiteScope) {
   const dwellings = dwellingsOf(model), each = surface / dwellings, has = (wish: Wish) => wishes.includes(wish);
-  const cars = sizes.garageCars ?? dwellings * (each >= 250 ? 2 : 1);
+  // 20 m² jusqu'à 150 m² par logement, puis une progression régulière jusqu'à 40 m² à 350 : jamais un garage qui double d'un coup.
+  const garageEach = Math.round(between(CAR_AREA, CAR_AREA + (each - 150) * .1, 2 * CAR_AREA));
+  const cars = sizes.garageCars ?? dwellings * (garageEach >= 35 ? 2 : 1), garage = sizes.garageCars ? cars * CAR_AREA : dwellings * garageEach;
   const footprint = Math.round(model === 'single_storey' ? surface : surface / 2);
   let terrace = sizes.terrace ?? by(5, between(15, surface * .15, 150)), pool = sizes.pool ?? POOL_AREA;
   let garden = sizes.garden ?? by(10, between(50, surface * 2 / 3, 600));
-  const land = sizes.land;
+  const land = sizes.land, access = Math.round((land ?? 0) * ACCESS);
   if (land) {
     const open = (wish: Wish, key: string) => has(wish) && !sizes[key];
     const set = (wish: Wish, key: string, value: number) => has(wish) && sizes[key] ? value : 0;
-    const room = land - footprint - (has('garage') ? cars * CAR_AREA : 0) - set('terrace', 'terrace', terrace) - set('pool', 'pool', pool) - set('garden', 'garden', garden);
+    const room = land - access - footprint - (has('garage') ? garage : 0) - set('terrace', 'terrace', terrace) - set('pool', 'pool', pool) - set('garden', 'garden', garden);
     const want = (open('terrace', 'terrace') ? terrace : 0) + (open('pool', 'pool') ? pool : 0) + (open('garden', 'garden') ? 20 : 0);
     const ratio = want > room ? Math.max(0, room / want) : 1;
     if (open('terrace', 'terrace')) terrace = Math.max(5, Math.floor(terrace * ratio));
     if (open('pool', 'pool')) pool = Math.max(8, Math.floor(pool * ratio));
     const left = room - (open('terrace', 'terrace') ? terrace : 0) - (open('pool', 'pool') ? pool : 0);
-    if (open('garden', 'garden')) garden = between(5, left > 60 ? Math.floor(left / 10) * 10 : Math.floor(left), 600);
+    if (open('garden', 'garden')) {
+      const wished = Math.min(left, Math.max(garden, left / 3));
+      garden = between(5, wished > 60 ? Math.floor(wished / 10) * 10 : Math.floor(wished), 600);
+    }
   }
-  const used = footprint + (has('garage') ? cars * CAR_AREA : 0) + (has('terrace') ? terrace : 0) + (has('pool') ? pool : 0) + (has('garden') ? garden : 0);
-  return { cars, garage: cars * CAR_AREA, terrace, pool, garden, kitchens: sizes.kitchenCount ?? dwellings, kitchenLength: KITCHEN_LENGTH, used, over: !!land && used > land };
+  const used = footprint + (has('garage') ? garage : 0) + (has('terrace') ? terrace : 0) + (has('pool') ? pool : 0) + (has('garden') ? garden : 0);
+  return { cars, garage, terrace, pool, garden, kitchens: sizes.kitchenCount ?? dwellings, kitchenLength: KITCHEN_LENGTH, used, over: !!land && used > land, tight: !!land && used <= land && land - used < access, free: (land ?? used) - used };
 }
 export type SitePlan = ReturnType<typeof sitePlan>;
 export const dwellingsOf = (model: HouseModel | null | undefined) => model === 'r1_flat' ? 2 : 1;
