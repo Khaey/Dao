@@ -137,6 +137,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102040000'];
   -- #979 D01: stable message cursor and per-message acknowledgement.
   expected_versions := expected_versions || ARRAY['20270102050000'];
+  -- #1012 : analyse des devis pour le Client, fermée par défaut.
+  expected_versions := expected_versions || ARRAY['20270102060000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -454,13 +456,14 @@ BEGIN
      OR has_table_privilege('anon','public.native_installment_scope_proposals','SELECT') THEN
     RAISE EXCEPTION 'schema contract: installment scope history must stay behind JWT-scoped RPCs';
   END IF;
-  -- #836 : une seule liste de prix estimés, lue par le moteur d'estimation et la façade du simulateur (la garde ARCH-01 ne voit pas les fonctions).
+  -- #836 : une seule liste de prix estimés, lue par le moteur d'estimation, la façade du simulateur et, une fois ouverte, l'analyse des devis du Client #1012 (la garde ARCH-01 ne voit pas les fonctions).
   FOR missing_name IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname IN ('public','dao_private') AND (position('btp_dao_price_list_v' IN p.prosrc)>0 OR position('btp_dao_work_estimates_v' IN p.prosrc)>0)
-      AND p.oid NOT IN ('dao_private.btp_estimate_compute(uuid,jsonb)'::regprocedure,'public.btp_sim_catalog_v1()'::regprocedure) LOOP
+      AND p.oid NOT IN ('dao_private.btp_estimate_compute(uuid,jsonb)'::regprocedure,'public.btp_sim_catalog_v1()'::regprocedure,'public.offer_analysis_v1(uuid)'::regprocedure) LOOP
     RAISE EXCEPTION 'schema contract: % must not read the D.A.O. price list',missing_name;
   END LOOP;
   IF to_regprocedure('dao_private.btp_dao_work_estimates_v1()') IS NOT NULL
+     OR has_function_privilege('anon','public.offer_analysis_v1(uuid)','EXECUTE')
      OR has_function_privilege('anon','public.btp_dao_price_admin_v1(text,jsonb)','EXECUTE')
      OR has_function_privilege('anon','public.btp_admin_import_works(jsonb,text)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.btp_dao_price_write_v1(uuid,text,integer,text,text,bigint,bigint,bigint,text,text,text)','EXECUTE')
@@ -813,7 +816,7 @@ BEGIN
     'public.list_conversation_messages(uuid,timestamptz,integer)',
     'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
     'public.send_conversation_message(uuid,text,uuid)',
-    'public.mark_conversation_read(uuid)',
+    'public.mark_conversation_read(uuid)'
     'public.mark_conversation_messages_read(uuid,uuid[])'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN

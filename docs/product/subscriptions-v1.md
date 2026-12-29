@@ -44,7 +44,8 @@ Prix ; facturation (à vérifier avec un comptable) ; mention dans les condition
 
 Décisions du propriétaire (28/12/2026) : le Client n'a pas d'abonnement, il paie une commission. D.A.O. négocie, puis l'Admin choisit
 **chantier par chantier** : un pourcentage de chaque paiement à l'Artisan, un montant fixe à la signature du contrat, ou rien. Écrans validés le même jour.
-Pas de formule Client Pro : la commission seule donne tout. Le Client l'acceptera avant de voir l'analyse détaillée des devis, à construire.
+Pas de formule Client Pro : la commission seule donne tout. Le Client l'accepte avant de voir
+l'analyse des devis ([règles](btp-estimates.md#analyse-des-devis-pour-le-client-1012)). L'écran dit « Rien à payer aujourd'hui », jamais « 0 TND » (propriétaire, 29/12/2026).
 
 - **Éteinte par défaut** : un chantier sans réglage n'a pas de commission, et l'Admin ne peut rien fixer avant d'avoir enregistré le RIB de D.A.O. (Abonnements, Formules et réglages).
 - **Accord du Client** : la proposition ne s'applique qu'une fois acceptée ; l'ancienne reste en vigueur en attendant. « Sans commission » s'applique tout de suite.

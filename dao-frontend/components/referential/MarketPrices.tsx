@@ -22,7 +22,7 @@ type MarketRow = {
   regions?: string[]; byRegion?: Split[] | null; byQuality?: Split[] | null;
 };
 type Settings = { id: number; quotesFrom: string | null; effect: 'none' | 'propose'; minArtisans: number; minProjects: number; months: number; minGap: number; maxChange: number; vat: number;
-  weightRecent: boolean; weightAwarded: boolean; weightDone: boolean; splitRegion: boolean; splitQuality: boolean };
+  weightRecent: boolean; weightAwarded: boolean; weightDone: boolean; splitRegion: boolean; splitQuality: boolean; clientAnalysis: boolean };
 type Market = { rows: MarketRow[]; settings: Settings };
 type Row = MarketRow & { lot: string; symbol: string };
 type State = 'all' | 'todo' | 'wait' | 'ok';
@@ -153,6 +153,8 @@ function MarketSettings({ settings, onClose, onDone, onStale }: { settings: Sett
         value={numbers[key]} onChange={e => setNumbers({ ...numbers, [key]: e.target.value.trim() })} /><span className="w-14 text-[13px] text-[#5E584F]">{unit}</span></span></label>)}</div>
     <div><h3 className={heading}>Donner plus de poids aux</h3>{WEIGHTS.map(flag)}</div>
     <div><h3 className={heading}>Séparer les prix quand il y a assez d’Artisans</h3>{SPLITS.map(flag)}</div>
+    <div><h3 className={heading}>Analyse des devis pour le Client</h3><label className={cn(line, 'min-h-11')}><span><span className="block">Montrer l’analyse aux Clients</span><span className="block text-[13px] text-[#5E584F]">À ouvrir quand l’architecte a validé les prix.</span></span>
+      <input type="checkbox" aria-label="Montrer l’analyse aux Clients" className="h-5 w-5 shrink-0 accent-[#f26b1d]" checked={values.clientAnalysis} onChange={e => setValues({ ...values, clientAnalysis: e.target.checked })} /></label></div>
     <div className="sticky -bottom-5 -mx-5 -mb-5 space-y-2 border-t border-deck-line bg-deck-card px-5 py-3">
       {(wrong || past) && <p role="status" className="text-sm text-red-700">{past ? 'La date ne peut pas être passée : les devis déjà envoyés ne sont pas repris.' : `${wrong![1]} : de ${wrong![3]} à ${wrong![4]}.`}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
