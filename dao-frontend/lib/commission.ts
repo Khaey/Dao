@@ -12,6 +12,8 @@ export type Commission = CommissionTerms & {
   /** Motif du dernier virement refusé, tant qu'aucun autre n'est signalé. */
   rejected: string | null;
   account: { holder: string; rib: string; reference: string } | null;
+  /** Réglages de l'Admin pour une nouvelle proposition ; absents pour le Client. */
+  defaults?: { percent: number; vatBps: number } | null;
 };
 export type CommissionTransfer = { id: string; projectId: string; project: string; client: string; amountMillimes: string; declaredAt: string; reference: string };
 export type CommissionAdmin = { receivedMillimes: string; rows: CommissionTransfer[] };

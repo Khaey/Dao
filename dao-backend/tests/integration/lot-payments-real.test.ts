@@ -27,7 +27,7 @@ test('#850 lot payments: real JWT recipe, access refusals, replay and concurrenc
   const gov = (await admin.from('governorates').select('id').eq('code', 'E2E_TEST').single()).data!.id;
   const trade = (await admin.from('trades').select('id').eq('code', 'plumbing').single()).data!.id;
   const p = await insert('projects', { client_id: users.client.id });
-  const v = await insert('project_versions', { project_id: p.id, version_no: 1, title: 'Versements ' + randomUUID(), description: 'safe', governorate_id: gov, status: 'approved' });
+  const v = await insert('project_versions', { project_id: p.id, version_no: 1, title: 'Paiements ' + randomUUID(), description: 'safe', governorate_id: gov, status: 'approved' });
   const pub = await insert('publications', { project_id: p.id, project_version_id: v.id, visibility: 'public', safe_title: v.title, safe_description: 'safe', governorate_id: gov, project_type: 'renovation', published_at: new Date().toISOString() });
   const lot = await insert('project_requests', { project_id: p.id });
   const rv = await insert('project_request_versions', { project_id: p.id, request_id: lot.id, version_no: 1, title: 'Lot versements', scope: 'safe', trade_id: trade });
