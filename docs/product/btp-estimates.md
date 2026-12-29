@@ -182,6 +182,11 @@ circuits, équipements sanitaires, menuiseries extérieures), dont les équivale
   extérieur double 59 TND/m², escalier en béton 2 850 TND, marche en marbre 115, seuil en marbre 100, enduit monocouche 36 TND/m², forme de
   pente 30 TND/m², étanchéité liquide 25 TND/m², trottoir 70 TND/m. Main-d'œuvre relevée ; marbre, monocouche et produit d'étanchéité sont des
   hypothèses. Quantités du simulateur dans `ADDED` ; ajout par Admin › Référentiel (import Excel), pas par migration.
+- **Devis d'un chantier réel** (29/12/2026, accord d'Ahmed, migration `20270102020000`), HT : carrelage 60 → 80 TND/m² (devis : 85, 124, 130),
+  marche en marbre 115 → 150 (150, 300, 500), mur de clôture enduit 230 → 310 TND/m (303 à 423), porte intérieure 455 → 650 (500, 1 000, 1 150).
+  `FENCE_WALL` suit la clôture ; l'habillage décoratif garde son ancienne part. Ouvrages ajoutés dans une nouvelle version publiée, seulement si
+  l'Admin a déjà importé les ouvrages tirés de devis et n'a pas de brouillon. Un seul chantier, souvent un seul devis par ouvrage,
+  et matériaux estimés pour le gravietto et le mastic : à ajuster par l'architecte.
 - **Liste unique** : Admin › Référentiel › Ouvrages (28 prix : 24 ouvrages et 4 fournitures propres au simulateur). `btp_sim_rates`,
   mesure `work_price` ; écriture par `btp_dao_price_admin_v1` seul (Admin, révision attendue, auteur, motif facultatif, anciens
   prix conservés), effet immédiat, sans nouvelle version du catalogue. Aucun montant dans le code.
