@@ -64,10 +64,11 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
 
   // Retard maximal : « — » tant qu'aucun report de date n'est enregistré ou lu (jamais « 0 j »), « +N j » sinon.
   const delayLabel = overview.maxDelayDays && overview.maxDelayDays > 0 ? `+${overview.maxDelayDays} j` : '—';
+  const delayCoverageLabel = `${overview.delayCoverage.knownProjects}/${overview.delayCoverage.totalProjects} vérifiés`;
   const tiles: Array<ComponentProps<typeof SummaryTile>> = [
     { value: String(overview.lotsRunning), label: overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours' },
     { value: String(overview.lotsDone), label: overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé' },
-    { value: delayLabel, label: 'retard maximal', alert: Boolean(overview.maxDelayDays) },
+    { value: delayLabel, label: `retard maximal connu · ${delayCoverageLabel}`, alert: Boolean(overview.maxDelayDays) },
     { value: overview.decisions === null ? '—' : String(overview.decisions), label: (overview.decisions ?? 0) > 1 ? 'décisions en attente' : 'décision en attente' },
   ];
   const firstId = overview.rows[0]?.projectId;
