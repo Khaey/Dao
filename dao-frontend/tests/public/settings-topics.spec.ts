@@ -55,12 +55,67 @@ test('a sensitive setting still asks why', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Confirmer' }).click(); await expect.poll(() => sent[0]?.p_input.reason).toBe('Essai de recette');
 });
 
-for (const role of ['client', 'contractor'] as const) test(`personal settings stay short for ${role}`, async ({ page }) => {
+const own = { client: ['Mes nouveaux chantiers', 'Mes alertes', 'Mon compte'], contractor: ['Mon activité', 'Mes devis', 'Rempli d’avance', 'Mes alertes', 'Mon compte'], engineering: ['Mon activité', 'Mes missions', 'Mes alertes', 'Mon compte'],
+  supplier: ['Mon activité', 'Mes alertes', 'Mon compte'], dao_reviewer: ['Mon compte'] } as const;
+const start = { controller: 'me', daoOffice: false, contract: false, receptionRule: 'none', hideAmounts: false, account: null, priceTax: null, quoteDays: null, acceptsMissions: true, visitMillimes: null };
+/** Son espace, avec des réponses simulées ; `sent` garde chaque choix envoyé, `state.fail` refuse le suivant. */
+async function personal(page: Page, role: keyof typeof own) {
+  const sent: any[] = [], state = { fail: false, now: { ...start } as Record<string, unknown> };
   await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
   for (const name of ['my_bid_counter_preference', 'my_market_prices_choice']) await page.route(`**/rest/v1/rpc/${name}`, r => r.fulfill({ json: true }));
+  await page.route('**/rest/v1/rpc/subscription_menu_v1', r => r.fulfill({ json: role === 'contractor' }));
   await page.route('**/rest/v1/rpc/my_effective_settings', r => r.fulfill({ json: { settings: { 'bids.rfi': { value: true, state: 'available', source: 'default' } } } }));
+  await page.route('**/rest/v1/rpc/open_services_v1', r => r.fulfill({ json: { engineering: true, reviews: true } }));
+  await page.route('**/rest/v1/rpc/my_supplier_profile_v1', r => r.fulfill({ json: { businessName: 'Essai', sells: true, rents: true, depots: [{ id: 'd1', name: 'Dépôt', address: null, sells: true, rents: true, zones: [{ id: 'z1', name: 'Tunis' }, { id: 'z2', name: 'Ariana' }] }] } }));
+  await page.route('**/rest/v1/rpc/my_account_preferences_v1', r => r.fulfill({ json: state.now }));
+  await page.route('**/rest/v1/rpc/update_my_account_preferences_v1', r => {
+    if (state.fail) return r.fulfill({ status: 400, json: { code: '22023', message: 'refus' } });
+    const input = r.request().postDataJSON().p_input; sent.push(input); state.now = { ...state.now, ...input }; return r.fulfill({ json: state.now });
+  });
   await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
   await signIn(page, role, 'Essai'); await page.goto('/app/settings');
-  await expect(page.getByRole('main').getByRole('link', { name: /Alertes sur ce téléphone/ })).toBeVisible(); await expect(page.getByText('Questions avant devis')).toBeHidden();
+  return { sent, state, main: page.getByRole('main') };
+}
+for (const role of Object.keys(own) as Array<keyof typeof own>) test(`personal settings of ${role}`, async ({ page }) => {
+  const { main } = await personal(page, role); for (const title of own[role]) await expect(main.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(main.getByRole('heading', { level: 2 })).toHaveCount(own[role].length);
+  await expect(main.getByRole('link', { name: /Alertes sur ce téléphone/ })).toHaveCount(role === 'dao_reviewer' ? 0 : 1);
+  await expect(main.getByRole('switch')).toHaveCount({ client: 2, contractor: 2, engineering: 1, supplier: 0, dao_reviewer: 0 }[role]); await expect(main.getByRole('link', { name: /Mon abonnement/ })).toHaveCount(role === 'contractor' ? 1 : 0);
+  await expect(page.getByText('Questions avant devis')).toBeHidden();
+  if (role === 'supplier') await expect(main.getByRole('link', { name: /Dépôts et zones.*Tunis, Ariana/ })).toBeVisible();
   await shot(page, `10-personnel-${role}`);
+});
+
+test('the Client sets new projects once, and a failure keeps the former choice', async ({ page }) => {
+  const { sent, state, main } = await personal(page, 'client');
+  const control = main.getByLabel('Qui contrôle les travaux'); await expect(control.locator('option')).toHaveText(['Moi-même', 'Un architecte']); await control.selectOption('architect'); await expect(control).toHaveValue('architect');
+  await main.getByLabel('Procès-verbal de réception').selectOption('signed'); const contract = main.getByRole('switch', { name: 'Proposer un contrat écrit' }); await contract.click(); await expect(contract).toBeChecked();
+  expect(sent).toEqual([{ controller: 'architect' }, { receptionRule: 'signed' }, { contract: true }]);
+  state.fail = true; const amounts = main.getByRole('switch', { name: 'Cacher les montants dans les rapports' }); await amounts.click(); await expect(main.getByRole('alert')).toHaveText('Modification non enregistrée. Réessayez.'); await expect(amounts).not.toBeChecked();
+});
+
+test('the Artisan writes the bank account, tax and validity in advance', async ({ page }) => {
+  const { sent, main } = await personal(page, 'contractor');
+  await main.getByLabel('Mes prix sont').selectOption('ttc'); await main.getByLabel('Mes devis sont valables').selectOption('30');
+  await main.getByRole('button', { name: /Mon compte bancaire/ }).click(); const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titulaire du compte').fill('Sté Essai'); await dialog.getByLabel('RIB (20 chiffres)').fill('123'); await dialog.getByRole('button', { name: 'Enregistrer' }).click(); await expect(dialog.getByRole('alert')).toHaveText('Vérifiez le nom et les 20 chiffres du RIB.');
+  await dialog.getByLabel('RIB (20 chiffres)').fill('10 006 0351835984788 31'); await shot(page, '11-rib', false); await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden(); await expect(main.getByRole('button', { name: /Mon compte bancaire/ })).toContainText('8831');
+  expect(sent).toEqual([{ priceTax: 'ttc' }, { quoteDays: 30 }, { account: { holder: 'Sté Essai', rib: '10006035183598478831' } }]);
+  await main.getByLabel('Mes prix sont').selectOption(''); await expect.poll(() => sent.at(-1)).toEqual({ priceTax: null });
+});
+
+test('the Architecte pauses new missions and writes a visit price', async ({ page }) => {
+  const { sent, main } = await personal(page, 'engineering');
+  await main.getByRole('switch', { name: 'Accepter de nouvelles missions' }).click();
+  await main.getByRole('button', { name: /Mon prix par visite/ }).click(); await page.getByRole('dialog').getByLabel('Prix d’une visite (TND)').fill('150'); await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(main.getByRole('button', { name: /Mon prix par visite/ })).toContainText('150 TND'); expect(sent).toEqual([{ acceptsMissions: false }, { visitMillimes: 150000 }]);
+});
+
+test('the usual visit price fills a control mission, and leaves a fixed price empty', async ({ page }) => {
+  const { state } = await personal(page, 'engineering'); state.now = { ...state.now, visitMillimes: '150000' };
+  await page.route('**/rest/v1/rpc/engineering_fees_v1', r => r.fulfill({ json: [{ mandateId: 'm1', projectId: 'p1', status: 'proposed', missions: ['control'], createdAt: '2026-12-01T00:00:00Z', site: 'Villa', name: 'Client', offer: null, payments: [] }] }));
+  await page.goto('/app/engineering/price?mission=m1'); const price = page.getByLabel('Prix d’une visite (TND)'); await expect(price).toHaveValue('150');
+  await page.getByText('Montant fixe', { exact: true }).click(); await expect(page.getByLabel('Montant total (TND)')).toHaveValue('');
+  await page.getByText('Prix par visite', { exact: true }).click(); await expect(price).toHaveValue('150');
 });
