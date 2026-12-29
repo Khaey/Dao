@@ -16,7 +16,7 @@ const columns: DataColumn<WorkContractRow>[] = [
   { id: 'project', header: 'Chantier', sortValue: r => r.projectTitle, cell: r => <span className="min-w-0"><Link href={`/app/awards/${r.awardId}/contrat`} onClick={e => e.stopPropagation()} className="block font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal/40">{r.projectTitle ?? 'Chantier'}</Link><span className="block text-xs font-normal text-ink/60">{(r.lots ?? []).join(' · ')}</span></span> },
   { id: 'party', header: 'Avec', stackLabel: 'Avec', sortValue: r => r.otherParty, cell: r => r.otherParty ?? 'À préciser' },
   { id: 'total', header: 'Montant attribué', stackLabel: 'Montant', align: 'right', sortValue: r => Number(r.totalMillimes), cell: r => <span className="font-semibold tabular-nums">{formatMillimes(r.totalMillimes)}</span> },
-  { id: 'state', header: 'Contrat', sortValue: r => contractState[r.state].label, cell: r => <StatusBadge vivid tone={r.mine ? 'action' : contractState[r.state].tone}>{r.mine ? 'Votre réponse est attendue' : contractState[r.state].label}</StatusBadge> },
+  { id: 'state', header: 'Contrat', sortValue: r => contractState[r.state].label, cell: r => <StatusBadge vivid tone={r.mine || r.amendment?.mine ? 'action' : contractState[r.state].tone}>{r.mine || r.amendment?.mine ? 'Votre réponse est attendue' : contractState[r.state].label}</StatusBadge> },
 ];
 
 // Dossiers tripartites préparés avec D.A.O. (#390) : consultation seule, aucune signature ni effet juridique.

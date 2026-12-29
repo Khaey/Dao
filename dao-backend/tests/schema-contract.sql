@@ -135,10 +135,16 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102000000','20270102010000'];
   -- #1014 : prix demandé au bureau d'études de D.A.O.
   expected_versions := expected_versions || ARRAY['20270102040000'];
-  -- #979 D01: stable message cursor and per-message acknowledgement.
   expected_versions := expected_versions || ARRAY['20270102050000'];
   -- #1012 : analyse des devis pour le Client, fermée par défaut.
   expected_versions := expected_versions || ARRAY['20270102060000'];
+  expected_versions := expected_versions || ARRAY['20270102070000'];
+  expected_versions := expected_versions || ARRAY['20270102080000'];
+  -- Avenant à un contrat signé (#1083).
+  expected_versions := expected_versions || ARRAY['20270102083000'];
+  expected_versions := expected_versions || ARRAY['20270102090000'];
+  -- #1088 : compte Fournisseur / Loueur, éteint par défaut.
+  expected_versions := expected_versions || ARRAY['20270102100000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -238,6 +244,11 @@ BEGIN
       'public.initialize_my_engineering_account(text,text,text,text[])',
       'public.update_my_engineering_profile(text,text[])',
       'public.my_engineering_sites_v1()',
+      'public.supplier_open_v1()',
+      'public.initialize_my_supplier_account(text,text,text,text[])',
+      'public.my_supplier_profile_v1()',
+      'public.update_my_supplier_profile_v1(text,text[])',
+      'public.my_supplier_depot_v1(jsonb)',
       'public.engineering_fee_offer_v1(uuid,text,bigint,jsonb)',
       'public.engineering_fee_answer_v1(uuid,boolean)',
       'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',
@@ -591,6 +602,8 @@ BEGIN
     'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
     'public.push_subscribe_v1(text,text,text,text)',
     'public.push_unsubscribe_v1(text)',
+    'public.push_preferences_v1()',
+    'public.push_preferences_update_v1(text[],boolean)',
     'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)',
     'public.project_report_share_command_v1(jsonb)'
@@ -618,7 +631,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: material photo check must stay server only';
   END IF;
   -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
-  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])','public.send_answer_reminders()']) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE')
        OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'schema contract: % must stay server only',missing_name;

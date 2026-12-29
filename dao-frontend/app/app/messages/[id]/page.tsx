@@ -8,6 +8,7 @@ import ProjectHero from '../../../../components/project-tabs/ProjectHero';
 import { Card } from '../../../../components/ui';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { notifyUnreadChanged } from '../../../../lib/unread-events';
+import { createSendKey } from '../../../../lib/send-key';
 
 type Message = { id: string; created_at: string; author_id: string; body: string };
 type Conversation = { id: string; project_title: string; participant_name: string };
@@ -83,10 +84,11 @@ export default function ThreadPage() {
   useEffect(() => { void api('/api/messages/conversations').then((rows: Conversation[]) => setConversation(rows?.find((row) => row.id === id) ?? null)).catch(() => undefined); }, [id]);
   useEffect(() => { const el = input.current; if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } }, [body]);
 
+  const [sendKey] = useState(createSendKey);
   async function send(event?: FormEvent) {
     event?.preventDefault(); if (!body.trim() || sending) return;
     setSending(true); setError(''); const value = body; setBody('');
-    try { await api('/api/messages', { method: 'POST', body: JSON.stringify({ conversation_id: id, body: value, idempotency_key: crypto.randomUUID() }) }); await load(); }
+    try { await api('/api/messages', { method: 'POST', body: JSON.stringify({ conversation_id: id, body: value, idempotency_key: sendKey.for(value) }) }); sendKey.done(); await load(); }
     catch (e: any) { setBody(value); setError(e.message); } finally { setSending(false); input.current?.focus(); }
   }
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {

@@ -23,6 +23,13 @@ attribution par attribution, signé **sur papier ou en ligne**. Sans contrat : a
 - PDF : `ThreePartyContractPdf.ts`, treize articles. Modèle non validé par un juriste : il le dit en première page, et ses valeurs entre crochets se confirment à la main.
 - Article 4.3 : le contrat dit que le Client paie D.A.O. à part, sans écrire le montant, car l'Artisan ne voit jamais la commission ([subscriptions-v1.md](subscriptions-v1.md)).
 
+## Avenant à un contrat signé (Ahmed, 29/12/2026)
+- Facultatif, sur un contrat signé (`confirmed` à deux, `dao_signed` à trois). Le contrat d'origine n'est jamais modifié.
+- Le Client ou l'Artisan écrit ce qui change et, s'il le faut, les jours en plus. Le prix ne se saisit pas : il reprend les modifications déjà acceptées dans le chantier.
+- Mêmes étapes et mêmes parties que le contrat : dépôt, confirmation par l'autre partie, puis D.A.O. en dernier si elle a signé le contrat.
+- Un seul avenant en préparation à la fois ; il se modifie ou se retire tant qu'il n'est pas signé. Le montant à jour est celui du dernier avenant signé.
+- Technique : ligne `work_contracts` avec `amends` (référence `AV-`), action `amend`, PDF `ContractAmendmentPdf.ts` (`amendment_id`). Aucun effet automatique sur les versements ou les travaux.
+
 ## Technique
 - À trois : `dao_contract_signers`, `dao_signer_v1`, `work_contracts_dao_v1`, `work_contract_dao_command_v1`.
 - Tables append-only `work_contracts` et `work_contract_events` ; l'état est celui du dernier événement.
@@ -33,4 +40,4 @@ attribution par attribution, signé **sur papier ou en ligne**. Sans contrat : a
 ## Reste ouvert
 - Vraie signature en ligne : prestataire, budget et essai NGSign à décider par Ahmed ; relecture du modèle par un juriste tunisien (#383).
 - Le PDF n'écrit pas encore l'arabe : un nom arabe devient une ligne à remplir, une condition en arabe est refusée avec une explication.
-- Remplacer un contrat déjà confirmé (avenant) n'est pas prévu en V1.
+- Modèle d'avenant à faire relire avec le contrat ; signature sur papier seulement.
