@@ -1,7 +1,7 @@
 'use client';
 
+import { tunisDay } from '../lib/tunis-day';
 import { timedFetch } from '../lib/timed-fetch';
-import { tunisCalendarDay } from '../../dao-backend/src/project-journey/tunis-calendar';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, Hammer, History, Milestone, RefreshCw } from 'lucide-react';
 import { supabaseBrowser } from '../lib/supabase-browser';
@@ -33,7 +33,12 @@ const observationLabels: Record<Observation['outcome'], string> = { acknowledged
 // Quantities travel in milli-units (DEV 2 #345 A2): display with up to 3 decimals, never summed across units.
 const formatQuantity = (milli: number, unit?: string | null) => `${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 3 }).format(milli / 1000)}${unit ? ` ${unit}` : ''}`;
 const quantityText = (row: Quantity) => row.reference_quantity_milli ? `${formatQuantity(row.executed_quantity_milli, row.unit)} sur ${formatQuantity(row.reference_quantity_milli, row.unit)}${row.ratio_percent != null ? ` · ${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 1 }).format(row.ratio_percent)} %` : ''}` : `${formatQuantity(row.executed_quantity_milli, row.unit)} déclarés`;
-function weekStart(value: string) { const date = new Date(`${tunisCalendarDay(value)}T00:00:00Z`); const day = (date.getUTCDay() + 6) % 7; date.setUTCDate(date.getUTCDate() - day); return date; }
+function weekStart(value: string) {
+  const day = value.length === 10 ? value : tunisDay(new Date(value));
+  const monday = new Date(day + 'T00:00:00Z');
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  return monday;
+}
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : 'À préciser';
 
 async function siteApi<T>(path: string, method = 'GET', body?: Record<string, unknown>): Promise<T> {
@@ -82,7 +87,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents, onL
   const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
   const [progress, setProgress] = useState({ lot: '', subLot: '', status: 'in_progress', percent: '0', reason: '', documents: [] as string[] });
   const [view, setView] = useState<'timeline' | 'weekly'>('timeline');
-  const [intervention, setIntervention] = useState({ lot: '', subLot: '', workDate: tunisCalendarDay(), percent: '', quantity: '', unit: '', note: '', documents: [] as string[] });
+  const [intervention, setIntervention] = useState({ lot: '', subLot: '', workDate: tunisDay(), percent: '', quantity: '', unit: '', note: '', documents: [] as string[] });
   const [milestone, setMilestone] = useState({ lot: '', title: '', targetDate: '', status: 'planned', note: '' });
   const [milestoneEdit, setMilestoneEdit] = useState<Record<string, { status: string; targetDate: string; note: string }>>({});
   const [observation, setObservation] = useState<Record<string, { outcome: string; reason: string }>>({});
@@ -181,7 +186,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents, onL
         : <>
           <div role="radiogroup" aria-label="Présentation de l’historique" className="mt-5 inline-flex rounded-xl bg-sand p-1 text-sm font-semibold">{([['timeline', 'Chronologie'], ['weekly', 'Par semaine']] as const).map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={view === value} onClick={() => setView(value)} className={cn('min-h-10 rounded-lg px-3', view === value ? 'bg-white text-teal shadow-sm' : 'text-ink/60')}>{label}</button>)}</div>
           {view === 'timeline' ? <ol className="mt-4 space-y-4">{snapshot.events.map(row => renderEvent(row))}</ol>
-            : <div className="mt-4 space-y-6">{weeks.map(week => <section key={week.start.toISOString()} aria-label={`Semaine du ${formatDate(week.start.toISOString())}`}><h3 className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/5 pb-2 text-sm font-bold text-ink"><span>Semaine du {formatDate(week.start.toISOString())}</span><span className="text-xs font-medium text-ink/55">{week.rows.length} événement{week.rows.length > 1 ? 's' : ''}{week.rows.filter(row => row.quantity).length ? ` · ${week.rows.filter(row => row.quantity).length} quantité(s) déclarée(s)` : ''}</span></h3><ol className="mt-3 space-y-3">{week.rows.map(row => renderEvent(row))}</ol></section>)}</div>}
+            : <div className="mt-4 space-y-6">{weeks.map(week => <section key={week.start.toISOString()} aria-label={`Semaine du ${week.start.toLocaleDateString('fr-TN', { dateStyle: 'medium', timeZone: 'Africa/Tunis' })}`}><h3 className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/5 pb-2 text-sm font-bold text-ink"><span>Semaine du {week.start.toLocaleDateString('fr-TN', { dateStyle: 'medium', timeZone: 'Africa/Tunis' })}</span><span className="text-xs font-medium text-ink/55">{week.rows.length} événement{week.rows.length > 1 ? 's' : ''}{week.rows.filter(row => row.quantity).length ? ` · ${week.rows.filter(row => row.quantity).length} quantité(s) déclarée(s)` : ''}</span></h3><ol className="mt-3 space-y-3">{week.rows.map(row => renderEvent(row))}</ol></section>)}</div>}
         </>}
       {snapshot.next_cursor && <button type="button" className={cn(secondaryAction, 'mt-5 w-full sm:w-auto')} disabled={loadingMore} onClick={() => void load(snapshot.next_cursor, true)}>{loadingMore ? 'Chargement…' : 'Afficher l’historique précédent'}</button>}
       <p className="mt-5 rounded-xl bg-sand px-4 py-3 text-xs leading-relaxed text-ink/65">Ce carnet n’est pas un procès-verbal de réception. Il ne modifie ni contrat, ni attribution, ni situation de paiement.</p>

@@ -137,6 +137,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102040000'];
   -- #1012 : analyse des devis pour le Client, fermée par défaut.
   expected_versions := expected_versions || ARRAY['20270102060000'];
+  expected_versions := expected_versions || ARRAY['20270102070000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
