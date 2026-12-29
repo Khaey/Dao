@@ -92,6 +92,9 @@ export default function ArtisanPublicationDetail() {
     const publicationResult = await supabase.from('publications').select('id,project_id,visibility,status,published_at,safe_title,safe_description,project_type,surface_m2,desired_start_date,indicative_budget_millimes,submission_deadline').eq('id', id).single();
     if (publicationResult.error || !publicationResult.data) { setError('DAO indisponible ou non accessible.'); setLoading(false); return; }
     const p = publicationResult.data as Publication;
+    // Compte Client et Artisan : la base refuse déjà cette offre, on le dit avant la saisie.
+    const own = await supabase.from('projects').select('id').eq('id', p.project_id).eq('client_id', userData.user.id).maybeSingle();
+    if (own.data) { setError('Ce chantier est le vôtre : vous ne pouvez pas y répondre comme Artisan.'); setLoading(false); return; }
     const [lotResult, tradeResult, bidResult, availabilityResult] = await Promise.all([
       supabase.from('publication_requests').select('id,request_version_id,trade_id,safe_title,safe_scope,technical_scope,works_scope').eq('publication_id', id),
       supabase.from('trades').select('id,name_fr').eq('active', true),

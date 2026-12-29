@@ -7999,5 +7999,7 @@
  "Prix des offres visibles": "أسوام العروض ظاهرة",
  "Offre reçue : votre avis est attendu": "وصل عرض: رأيك مطلوب",
  "Avis de l’architecte sur les offres": "رأي المهندس المعماري في العروض",
- "{} offres à comparer": "{0:عرض|عروض|عرض} للمقارنة"
+ "{} offres à comparer": "{0:عرض|عروض|عرض} للمقارنة",
+ "Ce chantier est le vôtre : vous ne pouvez pas y répondre comme Artisan.": "هاذي مرمّتك إنت: ما تنجّمش تجاوب عليها كحرفي.",
+ "Vous ne pouvez pas vous attribuer un lot de votre propre chantier.": "ما تنجّمش تعطي لروحك قسم من مرمّتك."
 }

@@ -1,5 +1,7 @@
 export type Language = 'fr' | 'ar';
 export const LANGUAGE_KEY = 'dao:langue';
+/** Émis juste avant le rechargement : voir `keep-input.ts`. */
+export const LANGUAGE_CHANGE = 'dao:changement-langue';
 export const ARABIC = 'ar-TN';
 
 /**
@@ -23,5 +25,6 @@ export function chooseLanguage(language: Language) {
     if (window.parent !== window) window.parent.postMessage({ language }, '*');
     return;
   }
+  window.dispatchEvent(new Event(LANGUAGE_CHANGE));
   window.location.reload();
 }
