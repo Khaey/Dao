@@ -46,6 +46,7 @@ export default function Register() {
   const [fromSimulation, setFromSimulation] = useState(false);
   const [awaiting, setAwaiting] = useState(false);
   const [resent, setResent] = useState('');
+  const [fromMission, setFromMission] = useState(false);
 
   useEffect(() => {
     const target = invitationReturn(window.location.search);
@@ -58,6 +59,13 @@ export default function Register() {
       if (pending.contact?.name) setName(pending.contact.name);
       if (pending.contact?.email) setEmail(pending.contact.email);
       if (pending.contact?.phone) setPhone(pending.contact.phone);
+    }
+    // Mission proposée par e-mail (#1014) : elle attend cette adresse précise, dans un compte Architecte / Bureau d'études.
+    const missionEmail = new URLSearchParams(window.location.hash.slice(1)).get('mission')?.trim() ?? '';
+    if (!target && /^[^\s@]+@[^\s@]+$/.test(missionEmail)) {
+      setFromMission(true);
+      setAccountType('engineering');
+      setEmail(missionEmail);
     }
     if (!target) {
       setCheckingInvitation(false);
@@ -148,7 +156,7 @@ export default function Register() {
   }
 
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
-  const emailLocked = Boolean(invitation?.recipient_email);
+  const emailLocked = fromMission || Boolean(invitation?.recipient_email);
   const loginHref = returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/auth/login';
 
   return <main className="flex min-h-dvh flex-col bg-sand text-ink">
