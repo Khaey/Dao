@@ -9,6 +9,9 @@ import { ToolButton } from '../../../../components/ui/layout';
 import { StaffButton } from '../../../../components/backoffice/PageChrome';
 import { Chips, LotTitle } from '../../../../components/referential/DeckTools';
 import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
+import { LockedAnalysis, OfferAnalysis, readAnalysis } from '../../../../components/offers/OfferAnalysis';
+import type { AnalysisState } from '../../../../lib/offer-analysis';
+import type { Commission } from '../../../../lib/commission';
 import ArchitectOpinion from '../../../../components/offers/ArchitectOpinion';
 import { readRequestedOpinions, type RequestedOpinion } from '../../../../lib/offer-opinions';
 import { cn } from '../../../../lib/utils';
@@ -217,7 +220,14 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
   }, [offers]);
   // L'avis d'un architecte est facultatif : il s'ajoute à la comparaison sans jamais la retenir.
   useEffect(() => { let active = true; void readRequestedOpinions(publicationId).then(rows => { if (active) setOpinions(rows); }); return () => { active = false; }; }, [publicationId]);
+  // L'analyse D.A.O. n'appartient qu'au Client : ni le Gestionnaire ni un Artisan ne la demande.
+  const [analysis, setAnalysis] = useState<{ analysis: AnalysisState; commission: Commission | null }>({ analysis: { state: 'off' }, commission: null });
+  const hasOffers = offers.length > 0;
+  const loadAnalysis = useCallback(async () => { if (assisted || !canManage || !hasOffers) return; setAnalysis(await readAnalysis(() => supabaseBrowser().rpc('offer_analysis_v1', { p_publication_id: publicationId }), projectId)); }, [assisted, canManage, hasOffers, publicationId, projectId]);
+  useEffect(() => { void loadAnalysis(); }, [loadAnalysis]);
   const activeAward = useMemo(() => new Map(awards.map((award) => [award.request_id, award])), [awards]);
+
+  const toAnalyse = lots.filter(lot => !activeAward.has(availability[lot.id])).reduce((sum, lot) => sum + (grouped.get(lot.request_version_id)?.length ?? 0), 0);
 
   // Juste après une attribution : un seul bouton pour revenir en arrière, sur le lot qui vient d'être attribué.
   const undoable = justAwarded ? awards.find(item => item.bid_item_id === justAwarded) : undefined;
@@ -376,8 +386,11 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           })}
         </div>}
         {compare && !awarded && <WorkPrices lotTitle={lot.safe_title} offers={compared} works={works} />}
+        {analysis.analysis.state === 'open' && !awarded && <OfferAnalysis lotTitle={lot.safe_title} projectId={projectId} works={works} ranges={analysis.analysis.prices} vatPercent={analysis.analysis.vatPercent} reachable={analysis.analysis.reachable}
+          offers={compared.map(item => { const offer = lotOffers.find(entry => entry.itemId === item.itemId)!; return { ...item, contractorId: offer.contractorId, exclusions: offer.exclusions }; })} />}
       </section>;
     })}
+    {!loading && analysis.analysis.state === 'locked' && analysis.analysis.works > 0 && toAnalyse > 0 && <LockedAnalysis projectId={projectId} count={toAnalyse} commission={analysis.commission} onAccepted={loadAnalysis} />}
     {cancelling && <AwardCancellation awardItemId={cancelling.id} initialReason={cancelReason} assisted={assisted} assistance={assistField} assistanceReason={assistanceReason} onClose={() => setCancelling(null)}
       onDone={async () => { setCancelling(null); setJustAwarded(null); setError(''); setMessage('Attribution annulée. Vous pouvez choisir une autre offre.'); await load(); }} />}
     {confirmDialog}
