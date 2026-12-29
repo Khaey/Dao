@@ -1,6 +1,7 @@
 'use client';
 
 import { timedFetch } from '../lib/timed-fetch';
+import { tunisCalendarDay } from '../lib/tunis-calendar';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, Hammer, History, Milestone, RefreshCw } from 'lucide-react';
 import { supabaseBrowser } from '../lib/supabase-browser';
@@ -32,7 +33,7 @@ const observationLabels: Record<Observation['outcome'], string> = { acknowledged
 // Quantities travel in milli-units (DEV 2 #345 A2): display with up to 3 decimals, never summed across units.
 const formatQuantity = (milli: number, unit?: string | null) => `${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 3 }).format(milli / 1000)}${unit ? ` ${unit}` : ''}`;
 const quantityText = (row: Quantity) => row.reference_quantity_milli ? `${formatQuantity(row.executed_quantity_milli, row.unit)} sur ${formatQuantity(row.reference_quantity_milli, row.unit)}${row.ratio_percent != null ? ` · ${new Intl.NumberFormat('fr-TN', { maximumFractionDigits: 1 }).format(row.ratio_percent)} %` : ''}` : `${formatQuantity(row.executed_quantity_milli, row.unit)} déclarés`;
-function weekStart(value: string) { const date = new Date(value.length === 10 ? `${value}T00:00:00` : value); const day = (date.getDay() + 6) % 7; date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - day); return date; }
+function weekStart(value: string) { const date = new Date(`${tunisCalendarDay(value)}T00:00:00Z`); const day = (date.getUTCDay() + 6) % 7; date.setUTCDate(date.getUTCDate() - day); return date; }
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium' }).format(new Date(value)) : 'À préciser';
 
 async function siteApi<T>(path: string, method = 'GET', body?: Record<string, unknown>): Promise<T> {
@@ -81,7 +82,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents, onL
   const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
   const [progress, setProgress] = useState({ lot: '', subLot: '', status: 'in_progress', percent: '0', reason: '', documents: [] as string[] });
   const [view, setView] = useState<'timeline' | 'weekly'>('timeline');
-  const [intervention, setIntervention] = useState({ lot: '', subLot: '', workDate: new Date().toISOString().slice(0, 10), percent: '', quantity: '', unit: '', note: '', documents: [] as string[] });
+  const [intervention, setIntervention] = useState({ lot: '', subLot: '', workDate: tunisCalendarDay(), percent: '', quantity: '', unit: '', note: '', documents: [] as string[] });
   const [milestone, setMilestone] = useState({ lot: '', title: '', targetDate: '', status: 'planned', note: '' });
   const [milestoneEdit, setMilestoneEdit] = useState<Record<string, { status: string; targetDate: string; note: string }>>({});
   const [observation, setObservation] = useState<Record<string, { outcome: string; reason: string }>>({});
