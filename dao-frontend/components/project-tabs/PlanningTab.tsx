@@ -1,4 +1,5 @@
 'use client';
+import { tunisDay } from '../../lib/tunis-day';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CalendarDays, CheckSquare, Clock, Camera, ChevronDown } from 'lucide-react';
@@ -55,7 +56,7 @@ export default function PlanningTab({ ctx }: { ctx: ProjectDetailContext }) {
   const [delays, setDelays] = useState<DelaysSnapshot | null>(null);
   const [delaysOpen, setDelaysOpen] = useState(false);
   const [trackingOpen, setTrackingOpen] = useState(false);
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const today = useMemo(() => tunisDay(), []);
 
   useEffect(() => {
     if (!publishedLike) { setRows([]); return; }

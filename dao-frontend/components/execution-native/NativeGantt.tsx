@@ -1,5 +1,6 @@
 'use client';
 
+import { tunisDay } from '../../lib/tunis-day';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { Badge } from '../ui';
@@ -55,7 +56,7 @@ export default function NativeGantt({ plan }: { plan: NativeExecutionPlanDTO }) 
   const span = model.range ? toDay(model.range.end) - toDay(model.range.start) + 11 : 1;
   // Un chantier court occupe toute la largeur disponible au lieu de laisser une zone vide.
   const px = Math.max(zooms.find(item => item.id === zoom)!.px, available > label ? (available - label) / span : 0);
-  const today = toDay(new Date().toISOString().slice(0, 10));
+  const today = toDay(tunisDay());
 
   const scale = useMemo(() => {
     if (!model.range) return null;

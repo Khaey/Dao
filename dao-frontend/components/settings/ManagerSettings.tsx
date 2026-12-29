@@ -1,4 +1,5 @@
 'use client';
+import { tunisDay } from '../../lib/tunis-day';
 import { StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Input } from '../ui';
@@ -8,13 +9,12 @@ import {
 } from '../../lib/settings';
 
 const field = 'mt-1 w-full rounded-xl border border-black/10 p-3';
-const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 // Gestionnaire with an Admin mandate: restrict (never open) within its portfolio or
 // assigned chantiers, at most 90 days, and lift only its own restrictions.
 export default function ManagerSettings({ tabs }: { tabs?: React.ReactNode }) {
   const [data, setData] = useState<MyDelegation | null>(null), [error, setError] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ key: '', scope: 'account', target: '', workspace: '', until: isoDay(new Date(Date.now() + 30 * 86400000)), modes: [] as string[], reason: '' });
+  const [form, setForm] = useState({ key: '', scope: 'account', target: '', workspace: '', until: tunisDay(new Date(Date.now() + 30 * 86400000)), modes: [] as string[], reason: '' });
   const [lift, setLift] = useState<SettingOverride | null>(null), [liftReason, setLiftReason] = useState('');
   const load = useCallback(async () => { try { setData(await fetchMyDelegation()); } catch (e: any) { setError(e.message || 'Chargement impossible.'); } }, []);
   useEffect(() => { void load(); }, [load]);
@@ -27,7 +27,7 @@ export default function ManagerSettings({ tabs }: { tabs?: React.ReactNode }) {
   const scopes = [...new Set(restrictMandates.filter(m => m.keys.includes(key)).flatMap(m => m.scopes))].filter(s => def?.scopes.includes(s as any));
   const scope = scopes.includes(form.scope) ? form.scope : scopes[0] ?? 'account';
   const accounts = (data.accounts ?? []).filter(a => a.roles.some(r => def?.workspaces.includes(r as any))), projects = data.projects ?? [];
-  const maxDay = isoDay(new Date(Date.now() + MANAGER_MAX_DAYS * 86400000));
+  const maxDay = tunisDay(new Date(Date.now() + MANAGER_MAX_DAYS * 86400000));
   const canLift = (o: SettingOverride) => data.mandates.some(m => m.actions.includes('lift_own_restriction') && m.keys.includes(o.key) && m.scopes.includes(o.scope));
   async function run(action: 'set' | 'clear', input: Record<string, unknown>, done: string) {
     setBusy(true); setError(''); setStatus('');
@@ -51,7 +51,7 @@ export default function ManagerSettings({ tabs }: { tabs?: React.ReactNode }) {
           <option value="">Tous</option>{def.workspaces.map(w => <option key={w} value={w}>{workspaceLabels[w]}</option>)}</select></label>}
         {def?.type.kind === 'enum_set' && <fieldset className="text-sm"><legend className="font-semibold">Modes conservés</legend><div className="mt-1 flex flex-wrap gap-3">{def.type.values.map(m =>
           <label key={m} className="flex items-center gap-2"><input type="checkbox" checked={form.modes.includes(m)} onChange={() => setForm({ ...form, modes: form.modes.includes(m) ? form.modes.filter(x => x !== m) : [...form.modes, m] })} />{modeLabels[m]}</label>)}</div></fieldset>}
-        <label className="text-sm font-semibold">Fin (90 jours au plus)<Input type="date" min={isoDay(new Date())} max={maxDay} value={form.until} onChange={e => setForm({ ...form, until: e.target.value })} className="mt-1" /></label>
+        <label className="text-sm font-semibold">Fin (90 jours au plus)<Input type="date" min={tunisDay()} max={maxDay} value={form.until} onChange={e => setForm({ ...form, until: e.target.value })} className="mt-1" /></label>
         <label className="text-sm font-semibold sm:col-span-2">Motif (obligatoire)<Input value={form.reason} maxLength={500} onChange={e => setForm({ ...form, reason: e.target.value })} className="mt-1" /></label>
       </div>
       <Button type="button" disabled={busy || !form.target || !form.until || form.until > maxDay || form.reason.trim().length < 5 || (def?.type.kind === 'enum_set' && !form.modes.length)}
