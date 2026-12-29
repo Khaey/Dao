@@ -143,4 +143,73 @@ export async function marketPricesCases(db, test, { U, as }) {
     await as('admin', () => rpc('market_accept', { code: work.code, expectedRevision: null, proposed: 9400 }));
     const next = await row(work.code); eq(next.amount, 9400); eq(next.revision, 1); eq(next.state, 'ok');
   }));
+
+  // Analyse des devis pour le Client : fermée par défaut, réservée au Client du chantier, liée à son accord sur la commission.
+  const analysisWorld = async () => {
+    const w = await world(), lot = w.lots[0], client = await one('select client_id from public.projects where id=$1', [lot.project_id]);
+    await db.exec('set local session_replication_role=replica');
+    await db.query(`update public.publication_requests set works_scope=$2::jsonb where publication_id=$1 and request_version_id=$3`, [lot.publication_id, JSON.stringify([
+      { id: 'w1', label: 'Maçonnerie', workCode: CODE, unitCode: 'm2' }, { id: 'w2', label: 'Unité différente', workCode: CODE, unitCode: 'ml' }, { id: 'w3', label: 'Ouvrage libre', workCode: null, unitCode: 'm2' }]), lot.request_version_id]);
+    await db.exec('set local session_replication_role=origin');
+    const by = async (user, fn) => { await db.exec('set local role authenticated'); await db.query("select set_config('request.jwt.claim.sub',$1,true)", [user]); try { return await fn(); } finally { await db.exec('reset role'); } };
+    const read = (user = client) => by(user, () => one('select public.offer_analysis_v1($1)', [lot.publication_id]));
+    // Nouvelle version du même devis, l'ancienne étant remplacée comme à l'envoi réel.
+    const revise = async (who, old, price, status = 'submitted') => {
+      const version = await one("insert into public.bid_versions(bid_id,project_id,version_no,contractor_id,publication_id,expires_at) values($1,$2,2,$3,$4,now()+interval '9 days') returning id", [old.bid, lot.project_id, who.id, lot.publication_id]);
+      const item = await one("insert into public.bid_items(bid_version_id,project_id,request_version_id,request_id,contractor_id,price_millimes,duration_days,inclusions) values($1,$2,$3,$4,$5,1000,5,'Pose') returning id", [version, lot.project_id, lot.request_version_id, lot.request_id, who.id]);
+      await db.query(`insert into public.bid_quote_lines(bid_version_id,bid_item_id,position,designation,unit,quantity_milli,unit_price_millimes,work_item_id,work_code,unit_code,price_tax,supply)
+        select $1,$2,1,designation,unit,quantity_milli,$3,work_item_id,work_code,unit_code,price_tax,supply from public.bid_quote_lines where bid_version_id=$4`, [version, item, price, old.version]);
+      await db.query("update public.bid_versions set status='superseded',validity='obsolete' where id=$1", [old.version]);
+      await db.query("update public.bid_versions set status='submitted',submitted_at=clock_timestamp() where id=$1", [version]);
+      if (status === 'withdrawn') await db.query("update public.bid_versions set status='withdrawn',validity='obsolete',withdrawn_at=now(),withdrawn_by=$2 where id=$1", [version, who.user]);
+    };
+    const views = () => one('select count(*)::int from dao_private.offer_analysis_views');
+    return { ...w, lot, client, by, read, revise, views };
+  };
+
+  await test('offer analysis: closed by default, opened by an Admin, only for the Client of the project', () => inside(async () => {
+    const { lot, client, by, read, quote, artisan, views } = await analysisWorld();
+    await quote(await artisan(), 0, 50000);
+    eq((await read()).state, 'off'); eq(await views(), 0, 'nothing was shown: ');
+    const now = (await as('admin', () => rpc('market_list'))).settings; eq(now.clientAnalysis, false);
+    const { id, clientAnalysis, ...older } = now;
+    const opened = await as('admin', () => rpc('market_settings', { ...older, clientAnalysis: true, expectedId: String(id) })); eq(opened.settings.clientAnalysis, true);
+    const kept = await as('admin', () => rpc('market_settings', { ...older, expectedId: String(opened.settings.id) })); eq(kept.settings.clientAnalysis, true, 'an older screen keeps it: ');
+    const got = await read(); eq(got.state, 'open'); eq(got.vatPercent, 19);
+    eq(got.prices.length, 1, 'same work and same unit only: '); eq(got.prices[0].workId, 'w1'); eq(got.prices[0].trust, 'medium');
+    const range = (await db.query('select amount_min_minor low, amount_max_minor high from dao_private.btp_dao_price_list_v1() where work_code=$1', [CODE])).rows[0];
+    eq([got.prices[0].low, got.prices[0].high].join(), [range.low, range.high].join());
+    const stranger = (await artisan()).user;
+    for (const user of [stranger, U.admin, client === U.clientB ? U.clientA : U.clientB]) await by(user, () => refused(() => one('select public.offer_analysis_v1($1)', [lot.publication_id]), '42501'));
+    await by(client, () => refused(() => one('select count(*) from dao_private.offer_analysis_views'), '42501'));
+    await read(); eq(await views(), 1, 'first view kept once: ');
+    await refused(() => db.query('delete from dao_private.offer_analysis_views'), '23514');
+  }));
+
+  await test('offer analysis: a proposed commission is accepted first; an accepted one stays enough', () => inside(async () => {
+    const { lot, client, read, quote, artisan, views } = await analysisWorld();
+    await quote(await artisan(), 0, 50000); await settings({ client_analysis: true });
+    const terms = accepted => db.query(`insert into dao_private.commission_terms(project_id,mode,rate_bps,created_by,accepted_at,accepted_by) values($1,'percent',200,$2,${accepted ? 'now()' : 'null'},${accepted ? '$3' : 'null'})`, accepted ? [lot.project_id, U.admin, client] : [lot.project_id, U.admin]);
+    await terms(false); const locked = await read(); eq(JSON.stringify(locked), '{"state":"locked","works":1}', 'no price before the agreement: '); eq(await views(), 0);
+    await db.query('update dao_private.commission_terms set accepted_at=now(),accepted_by=$2 where project_id=$1', [lot.project_id, client]); eq((await read()).state, 'open');
+    await terms(false); eq((await read()).state, 'open', 'a new proposal does not take it back: ');
+  }));
+
+  await test('offer analysis: a quote revised after the Client saw it no longer feeds market prices', () => inside(async () => {
+    const { read, quote, artisan, revise } = await analysisWorld();
+    await settings({ client_analysis: true, min_artisans: 3, min_projects: 2 });
+    const a = await artisan(), b = await artisan(), c = await artisan(), late = await artisan();
+    const qa = await quote(a, 0, 50000), qb = await quote(b, 0, 50000); await quote(c, 1, 50000);
+    await revise(b, qb, 52000);
+    const prices = async () => (await db.query('select price::int from dao_private.market_price_quotes_v1() where code=$1 order by 1', [CODE])).rows.map(r => r.price).join();
+    eq(await prices(), '50000,50000,52000', 'before the analysis the last version counts: ');
+    eq((await read()).state, 'open');
+    await db.query('select pg_sleep(0.01)');
+    await revise(a, qa, 41000); eq(await prices(), '50000,50000,52000', 'the price before the analysis is kept: ');
+    const ql = await quote(late, 0, 48000, { daysAgo: -1 });
+    eq(await prices(), '48000,50000,50000,52000', 'a first offer sent later still counts: ');
+    await revise(late, ql, 40000); eq(await prices(), '48000,50000,50000,52000');
+    await db.query("update public.bid_versions set status='withdrawn',validity='obsolete',withdrawn_at=now(),withdrawn_by=$2 where bid_id=$1 and version_no=2", [qa.bid, a.user]);
+    eq(await prices(), '48000,50000,52000', 'a withdrawn offer leaves entirely: ');
+  }));
 }

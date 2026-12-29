@@ -13,7 +13,7 @@ const works = [
   { lot: 1, label: 'Enduit de façade', amount: 26000, market: 22000, low: 19000, high: 25000, artisans: 6, projects: 4, trust: 'medium', state: 'todo' },
   { lot: 1, label: 'Chape', amount: 18000, artisans: 3, projects: 2, trust: 'low', state: 'wait' },
 ].map((w, n) => ({ ...ready, code: `btp_work_exemple_${n}`, unitCode: 'm2', proposed: (w as any).market, ...w }));
-const settings = { id: 4, quotesFrom: '2027-01-05', effect: 'propose', minArtisans: 5, minProjects: 3, months: 12, minGap: 10, maxChange: 20, vat: 19, weightRecent: true, weightAwarded: true, weightDone: true, splitRegion: false, splitQuality: false };
+const settings = { id: 4, quotesFrom: '2027-01-05', effect: 'propose', minArtisans: 5, minProjects: 3, months: 12, minGap: 10, maxChange: 20, vat: 19, weightRecent: true, weightAwarded: true, weightDone: true, splitRegion: false, splitQuality: false, clientAnalysis: false };
 const common = { description: '', relevance: 'usual', projectTypes: ['construction'], position: 1, sourceRef: 'Exemple', active: true };
 const catalog = { countryCode: 'TN', versions: [], trades: [], rules: [], dependencies: [], measurementTemplates: [], priceBooks: 0, validation: null, events: [],
   version: { id: 'v', code: 'TN-2026.4', countryCode: 'TN', status: 'published', effectiveFrom: '2026-12-28', effectiveTo: null, provenance: {}, counts: { lots: 10, subLots: 24, works: 56, rules: 5 } },
@@ -79,9 +79,9 @@ test('prix du marché : éteint sans date, réglages contrôlés', async ({ page
   await panel.getByLabel('Utiliser les devis envoyés à partir du').fill('2026-01-01'); await expect(panel.getByText('La date ne peut pas être passée')).toBeVisible();
   await panel.getByLabel('Utiliser les devis envoyés à partir du').fill('2099-01-05');
   await panel.getByRole('radio', { name: /Aucun effet/ }).check(); await expect(panel.getByLabel('Changement maximum en une fois')).toHaveCount(0);
-  await panel.getByLabel('Par région').check(); await save.click();
+  await panel.getByLabel('Par région').check(); await panel.getByLabel('Montrer l’analyse aux Clients').check(); await shot(page, 'reglages-analyse'); await save.click();
   await expect(page.getByText('Réglages enregistrés.')).toBeVisible();
   const { id, ...values } = settings;
-  expect(api.sent).toEqual([{ action: 'market_settings', input: { ...values, expectedId: '4', quotesFrom: '2099-01-05', minArtisans: 6, effect: 'none', splitRegion: true } }]);
+  expect(api.sent).toEqual([{ action: 'market_settings', input: { ...values, expectedId: '4', quotesFrom: '2099-01-05', minArtisans: 6, effect: 'none', splitRegion: true, clientAnalysis: true } }]);
   await noSideScroll(page);
 });
