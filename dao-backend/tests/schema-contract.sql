@@ -133,6 +133,8 @@ BEGIN
   -- #1012 : date de départ des prix tirés des devis.
   expected_versions := expected_versions || ARRAY['20270101230000'];
   expected_versions := expected_versions || ARRAY['20270102000000','20270102010000'];
+  -- #1014 : prix demandé au bureau d'études de D.A.O.
+  expected_versions := expected_versions || ARRAY['20270102040000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -237,6 +239,8 @@ BEGIN
       'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',
       'public.engineering_fee_payment_answer_v1(uuid,text,text)',
       'public.engineering_fees_v1(uuid)',
+      'public.engineering_dao_office_v1(jsonb)',
+      'public.engineering_dao_request_v1(uuid)',
       'public.engineering_offers_v1()',
       'public.engineering_offer_opinion_submit_v1(jsonb,text)',
       'public.offer_opinions_v1(uuid)',

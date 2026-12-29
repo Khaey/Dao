@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { DraftingCompass, UserRound } from 'lucide-react';
+import { DraftingCompass, ShieldCheck, UserRound } from 'lucide-react';
 import { StaffButton } from '../backoffice/PageChrome';
 import { Card, Input, StatusBadge, ToolButton, useConfirm } from '../ui';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
-import { CONTROL_LABEL, inviteArchitect, MISSIONS, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
+import { askDaoPrice, CONTROL_LABEL, DAO_OFFICE, inviteArchitect, MISSIONS, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
 import { readFees, type EngineeringFee } from '../../lib/engineering-fees';
 import FeeCard from '../engineering-account/FeeCard';
 import { RoundIcon, soft, Title } from './parts';
@@ -16,7 +16,9 @@ const states = { proposed: ['Prix attendu', 'waiting'], active: ['Mission en cou
 const choices = [
   { id: 'me', icon: UserRound, title: 'Moi-même', text: 'Je vérifie les travaux et je signale ce qui est à corriger.', price: 'Gratuit' },
   { id: 'architect', icon: DraftingCompass, title: 'Mon architecte ou bureau d’études', text: 'Je l’ajoute au chantier. Il contrôle à ma place.', price: 'Prix convenu avec lui' },
+  { id: 'dao', icon: ShieldCheck, title: DAO_OFFICE, text: 'D.A.O. vient sur place et contrôle à ma place.', price: 'Payant, prix annoncé avant' },
 ] as const;
+type Choice = typeof choices[number]['id'];
 
 function Tick({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: () => void }) {
   return <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-sm"><input type="checkbox" checked={on} onChange={onChange} className="mt-0.5 h-5 w-5 shrink-0 accent-vif" /><span><b className="font-semibold text-ink">{label}</b>{hint && <span className={cn(soft, 'block')}>{hint}</span>}</span></label>;
@@ -79,10 +81,21 @@ function KnownArchitects({ projectId, people, onSent, onOther }: { projectId: st
   </Card>;
 }
 
+/** Le Client demande un prix ; D.A.O. répond dans la même carte de prix qu'un architecte. */
+function AskDao({ projectId, onSent }: { projectId: string; onSent: (message: string) => Promise<void> }) {
+  const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  async function send() {
+    setBusy(true); setError('');
+    try { await askDaoPrice(projectId); await onSent('Demande envoyée. Vous serez prévenu quand le prix arrive.'); } catch (problem) { setError((problem as Error).message); setBusy(false); }
+  }
+  return <Card className="flex flex-wrap items-center justify-between gap-3 p-4 lg:p-5"><div className="min-w-0 flex-[1_1_300px]"><Title>Demander un prix à D.A.O.</Title><p className={cn(soft, 'mt-1 max-w-2xl')}>D.A.O. regarde votre chantier et vous envoie son prix. Rien n’est à payer et le contrôle ne commence pas avant votre accord.</p><p className={cn(soft, 'mt-1')}>En attendant, vous contrôlez vous-même.</p>{error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{error}</p>}</div>
+    <StaffButton type="button" disabled={busy} className="min-h-11 max-sm:w-full" onClick={() => void send()}>{busy ? 'Envoi…' : 'Demander un prix'}</StaffButton></Card>;
+}
+
 /** Équipe, côté Client : qui contrôle les travaux, et ce qui est confié à un architecte ou à un bureau d'études. */
 export default function WorksControl({ projectId }: { projectId: string }) {
   const [team, setTeam] = useState<EngineeringTeamView | null>(null); const [fees, setFees] = useState<EngineeringFee[]>([]);
-  const [wanted, setWanted] = useState(false); const [extra, setExtra] = useState(false);
+  const [pick, setPick] = useState<Choice>('me'); const [extra, setExtra] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [ask, dialog] = useConfirm();
   const load = useCallback(async () => { try { const [now, prices] = await Promise.all([readTeam(projectId), readFees(projectId)]); setFees(prices); setTeam(now); setError(''); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
   useEffect(() => { void load(); }, [load]);
@@ -90,28 +103,32 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   useEffect(() => { if (team && window.location.hash.startsWith('#engineering-mandate-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [team]);
   if (!team) return error ? <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><p role="alert" className="text-sm font-semibold text-red-700">{error}</p><ToolButton onClick={() => void load()}>Réessayer</ToolButton></Card> : null;
 
-  const rows = [...team.missions.map(item => ({ ...item, open: item.status !== 'declined' })), ...team.waiting.map(item => ({ ...item, name: item.email, status: 'waiting' as const, open: true }))];
+  const rows = [...team.missions.map(item => ({ ...item, open: item.status !== 'declined' })), ...team.waiting.map(item => ({ ...item, name: item.email, daoOffice: false, status: 'waiting' as const, open: true }))];
   // Une mission terminée reste affichée tant qu'elle porte un prix accepté : ses paiements ne disparaissent pas.
   const ended = fees.filter(fee => fee.offer?.state === 'accepted' && !['proposed', 'active'].includes(fee.status));
   const controller = rows.find(row => row.open && row.missions.includes('control'));
-  const architect = Boolean(controller) || wanted;
-  const known: Known[] = [...team.missions.filter(item => item.status !== 'declined' && item.professionalId).map(item => ({ key: item.professionalId!, name: item.name, professionalId: item.professionalId!, email: null, missions: item.missions })),
+  const chosen: Choice = controller ? controller.daoOffice ? 'dao' : 'architect' : pick, wanted = pick === 'architect';
+  const offered = choices.filter(({ id }) => id !== 'dao' || team.daoOffice || chosen === 'dao');
+  const known: Known[] = [...team.missions.filter(item => item.status !== 'declined' && item.professionalId && !item.daoOffice).map(item => ({ key: item.professionalId!, name: item.name, professionalId: item.professionalId!, email: null, missions: item.missions })),
     ...team.waiting.map(item => ({ key: item.id, name: item.email, professionalId: null, email: item.email, missions: item.missions }))].filter((item, i, all) => all.findIndex(entry => entry.key === item.key) === i);
-  async function stop(row: typeof rows[number]) {
+  async function stop(row: typeof rows[number], next: Choice = 'me') {
     const waiting = row.status === 'waiting';
-    if (!await ask(waiting || row.status === 'proposed' ? { title: 'Annuler cette invitation ?', text: 'Il ne pourra plus l’accepter.', confirm: 'Annuler l’invitation' }
+    if (!await ask(row.daoOffice ? row.status === 'proposed' ? { title: 'Annuler votre demande à D.A.O. ?', text: 'Vous pourrez en refaire une plus tard.', confirm: 'Annuler la demande' }
+      : { title: 'Arrêter le contrôle par D.A.O. ?', text: 'Vous contrôlerez les travaux vous-même. Ses contrôles restent dans l’historique.', confirm: 'Arrêter la mission' }
+      : waiting || row.status === 'proposed' ? { title: 'Annuler cette invitation ?', text: 'Il ne pourra plus l’accepter.', confirm: 'Annuler l’invitation' }
       : { title: `Arrêter la mission de ${row.name} ?`, text: 'Il ne verra plus ce chantier. Ses contrôles restent dans l’historique.', confirm: 'Arrêter la mission' })) return;
     const db = supabaseBrowser();
     const { error: problem } = waiting ? await db.rpc('engineering_invitation_cancel_v1', { p_invitation_id: row.id }) : await db.rpc('engineering_mandate_command', { p_action: 'revoke', p_mandate_id: row.id });
-    setMessage(''); setWanted(false); await load();
+    setMessage(''); setExtra(false); setPick(problem ? 'me' : next); await load();
     if (problem) setError('Action impossible. Actualisez la page puis réessayez.');
   }
-  const sent = async (text: string) => { setMessage(text); setWanted(false); setExtra(false); await load(); };
+  const sent = async (text: string) => { setMessage(text); setPick('me'); setExtra(false); await load(); };
+  const choose = (id: Choice) => { setMessage(''); if (id === chosen) return; if (controller) { void stop(controller, id); return; } setPick(id); setExtra(false); };
   return <section aria-label="Contrôle des travaux" className="space-y-3.5">{dialog}
     <Card className="space-y-3 p-4 lg:p-5"><Title hint="Vous gardez toujours la décision finale.">Qui contrôle les travaux ?</Title>
-      <div className="grid gap-2 lg:grid-cols-2 lg:gap-3">{choices.map(({ id, icon: Icon, title, text, price }) => { const on = (id === 'architect') === architect; return <label key={id} className={cn('flex cursor-pointer items-start gap-3 rounded-tile border p-3 focus-within:ring-4 focus-within:ring-teal/15 lg:p-4', on ? 'border-vif bg-deck-open/60' : 'border-deck-line hover:bg-sand')}>
+      <div className={cn('grid gap-2 lg:gap-3', offered.length > 2 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>{offered.map(({ id, icon: Icon, title, text, price }) => { const on = id === chosen; return <label key={id} className={cn('flex cursor-pointer items-start gap-3 rounded-tile border p-3 focus-within:ring-4 focus-within:ring-teal/15 lg:p-4', on ? 'border-vif bg-deck-open/60' : 'border-deck-line hover:bg-sand')}>
         <RoundIcon><Icon size={18} /></RoundIcon><span className="min-w-0 flex-1"><b className="block text-[15px] leading-snug">{title}</b><span className={cn(soft, 'mt-0.5 block')}>{text}</span><span className="mt-1.5 block text-[13px] font-semibold text-teal">{price}</span></span>
-        <input type="radio" name="works-control" checked={on} onChange={() => { setMessage(''); if (id === 'architect') { setWanted(true); if (!known.length) setExtra(true); } else if (controller) void stop(controller); else { setWanted(false); setExtra(false); } }} className="mt-1 h-4 w-4 accent-vif" /></label>; })}</div>
+        <input type="radio" name="works-control" checked={on} onChange={() => choose(id)} className="mt-1 h-4 w-4 accent-vif" /></label>; })}</div>
     </Card>
     {message && <p role="status" className="rounded-panel border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{message}</p>}
     {error && <p role="alert" className="rounded-panel border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
@@ -119,11 +136,12 @@ export default function WorksControl({ projectId }: { projectId: string }) {
       const stopping = row.open && <ToolButton className="min-h-11" onClick={() => void stop(row)}>{row.status === 'active' ? 'Arrêter la mission' : 'Annuler'}</ToolButton>;
       if (fee?.offer && row.open) return <FeeCard key={row.id} fee={fee} role="client" onChanged={load} action={stopping} hint={row.accordRequired && <p className={soft}>Son accord est obligatoire</p>}
         state={row.status === 'active' ? fee.offer.state === 'open' ? ['Prix à accepter', 'waiting'] : ['Mission en cours', 'success'] : fee.offer.state === 'open' ? ['Prix à accepter', 'waiting'] : ['Nouveau prix attendu', 'neutral']} />;
-      return <Card key={row.id} id={`engineering-mandate-${row.id}`} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 p-4"><div className="flex min-w-0 flex-[1_1_260px] items-center gap-3"><RoundIcon><DraftingCompass size={18} /></RoundIcon><div className="min-w-0"><p className="break-words font-bold" translate="no">{row.name}</p><p className={soft}>{row.missions.map((mission, i) => <span key={mission}>{i > 0 && ', '}<span>{missionLabel(mission)}</span></span>)}</p>{row.accordRequired && <p className={soft}>Son accord est obligatoire</p>}</div></div>
+      return <Card key={row.id} id={`engineering-mandate-${row.id}`} className="flex scroll-mt-24 flex-wrap items-center justify-between gap-3 p-4"><div className="flex min-w-0 flex-[1_1_260px] items-center gap-3"><RoundIcon>{row.daoOffice ? <ShieldCheck size={18} /> : <DraftingCompass size={18} />}</RoundIcon><div className="min-w-0"><p className="break-words font-bold" translate={row.daoOffice ? undefined : 'no'}>{row.daoOffice ? DAO_OFFICE : row.name}</p><p className={soft}>{row.missions.map((mission, i) => <span key={mission}>{i > 0 && ', '}<span>{missionLabel(mission)}</span></span>)}</p>{row.accordRequired && <p className={soft}>Son accord est obligatoire</p>}{row.daoOffice && row.status === 'proposed' && <p className={soft}>En attendant, vous contrôlez vous-même.</p>}</div></div>
       <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between"><StatusBadge vivid tone={states[row.status][1]}>{states[row.status][0]}</StatusBadge>{stopping}</div></Card>; })}
     {ended.map(fee => <FeeCard key={fee.mandateId} fee={fee} role="client" onChanged={load} state={['Mission arrêtée', 'neutral']} />)}
-    {extra ? <InviteForm projectId={projectId} control={wanted} onControl={controller ? undefined : () => setWanted(value => !value)} onSent={sent} onCancel={() => { setExtra(false); setWanted(false); }} />
+    {extra || wanted && !controller && !known.length ? <InviteForm projectId={projectId} control={wanted} onControl={controller ? undefined : () => setPick(value => value === 'architect' ? 'me' : 'architect')} onSent={sent} onCancel={() => { setExtra(false); setPick('me'); }} />
       : wanted && !controller ? <KnownArchitects projectId={projectId} people={known} onSent={sent} onOther={() => setExtra(true)} />
-      : <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); setExtra(true); }}>Ajouter un architecte</ToolButton></Card>}
+      : <>{pick === 'dao' && !controller && <AskDao projectId={projectId} onSent={sent} />}
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); if (pick === 'dao') setPick('me'); setExtra(true); }}>Ajouter un architecte</ToolButton></Card></>}
   </section>;
 }
