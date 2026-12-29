@@ -35,11 +35,15 @@ test('Référentiel Admin : entrée unique, sept onglets et catalogue réel', as
   await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
   await expect(panel).toHaveCount(0);
 
-  // #1012 — éteint par défaut : la base réelle rend les prix D.A.O. sans lire aucun devis.
+  // #1012 — la base réelle rend les prix D.A.O. et la date de départ annoncée ; sans 5 Artisans, aucun prix n'est proposé.
   await page.getByRole('tab', { name: 'Prix du marché' }).click();
-  await expect(page.getByText('Aucun devis n’est encore utilisé.')).toBeVisible();
   const market = page.getByRole('grid', { name: 'Prix du marché' }).getByRole('row').filter({ hasText: 'Maçonnerie et cloisons' });
-  await expect(market).toContainText('TND/m²'); await expect(market).toContainText('0 sur 5');
+  await expect(market).toContainText('TND/m²'); await expect(market).toContainText(/[0-4] sur 5/); await expect(market).toContainText('Pas assez de devis');
+  await expect(page.getByText('Aucun devis n’est encore utilisé.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await expect(panel.getByLabel('Utiliser les devis envoyés à partir du', { exact: true })).toHaveValue('2026-12-29');
+  await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(panel).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Ouvrages' }).click();
   await page.getByLabel('Rechercher un ouvrage ou un synonyme').fill('cloison');

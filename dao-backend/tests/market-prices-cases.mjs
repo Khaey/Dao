@@ -39,6 +39,8 @@ export async function marketPricesCases(db, test, { U, as }) {
 
   await test('market prices: admin only, append-only, and no quote is read before the announced date', () => inside(async () => {
     const { several } = await world();
+    eq(await one("select to_char(quotes_from,'YYYY-MM-DD') from public.market_price_settings order by id desc limit 1"), '2026-12-29', 'announced start: ');
+    await db.query('insert into public.market_price_settings default values');
     await several([51000, 51000, 51000, 51000, 51000, 51000]);
     for (const who of ['clientA', 'proA']) await as(who, () => refused(() => rpc('market_list'), '42501'));
     const first = await as('admin', () => rpc('market_list'));
