@@ -2637,6 +2637,17 @@
         }
       ],
       "provenance": "named-replay:#1091"
+    },
+    {
+      "file": "20270102120000_supply_requests_v1.sql",
+      "gitBlob": "b662eae2ad318e84c1c1f27465013a1e41ddbc80",
+      "dev": [
+        {
+          "version": "20261229192505",
+          "name": "supply_requests_v1_20270102120000"
+        }
+      ],
+      "provenance": "named-replay:#1088"
     }
   ],
   "ledgerOnly": [
