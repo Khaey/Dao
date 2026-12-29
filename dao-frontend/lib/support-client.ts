@@ -85,10 +85,10 @@ export async function supportAvailability(): Promise<SupportAvailability> {
 
 export const listTickets = (cursor?: string | null) => call<SupportPage<SupportTicket>>(`tickets${query({ cursor })}`);
 export const getTicket = (id: string) => call<{ ticket: SupportTicket; messages: SupportMessage[] }>(`tickets/${encodeURIComponent(id)}`);
-export const createTicket = (input: { subject: string; category: TicketCategory; body: string; project_id?: string | null; origin?: SupportOrigin | null }) =>
-  call<SupportTicket>('tickets', { method: 'POST', body: { ...input, idempotency_key: key() } });
-export const replyToTicket = (id: string, body: string) =>
-  call<SupportMessage>(`tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, idempotency_key: key() } });
+export const createTicket = (input: { subject: string; category: TicketCategory; body: string; project_id?: string | null; origin?: SupportOrigin | null }, idempotencyKey = key()) =>
+  call<SupportTicket>('tickets', { method: 'POST', body: { ...input, idempotency_key: idempotencyKey } });
+export const replyToTicket = (id: string, body: string, idempotencyKey = key()) =>
+  call<SupportMessage>(`tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, idempotency_key: idempotencyKey } });
 export async function markTicketRead(id: string) {
   const result = await call<unknown>(`tickets/${encodeURIComponent(id)}/read`, { method: 'POST', body: {} });
   notifyUnreadChanged();
