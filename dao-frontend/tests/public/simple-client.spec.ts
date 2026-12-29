@@ -136,6 +136,30 @@ test('création avec son équipe : un seul écran, le lot prend le nom du métie
   expect(posts[0]).toMatchObject({ project_origin: 'client_existing_team', title: 'Rénover l’appartement', governorate_id: 'g1', project_stage: 'not_started', team: [{ recipient_name: 'Sami', lot_title: 'Plomberie', budget_millimes: null, can_view_private_details: false }] });
 });
 
+test('changer de langue pendant la création garde la saisie, une seule fois', async ({ page }) => {
+  const posts = await signIn(page, { lots: true, dates: true });
+  const change = async (language: 'ar' | 'fr') => {
+    const target = page.getByRole('button', { name: language === 'ar' ? /تونسي/ : 'Français' }).first();
+    await page.getByRole('button', { name: /^(Ouvrir le menu|Plus|أكثر|Menu du profil|قائمة الحساب)$/ }).filter({ visible: true }).first().click();
+    await target.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', language === 'ar' ? 'ar-TN' : 'fr');
+  };
+  await openCreation(page);
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
+  await sousse(page);
+  await change('ar');
+  await expect(page.locator('#project-title')).toHaveValue('Refaire la salle de bain');
+  await expect(page.getByTestId('chosen-place')).toBeVisible();
+  await change('fr');
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ title: 'Refaire la salle de bain', governorate_id: 'g1' });
+  // Rechargement ordinaire : rien n'est resté sur l'appareil.
+  await page.reload();
+  await expect(page.getByTestId(/^entry-/)).toHaveCount(3);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('dao:saisie')))).toEqual([]);
+});
+
 for (const [name, state, action] of [
   ['sans-date', { lots: true, dates: false }, 'Vérifier et envoyer mon dossier'],
   ['pret', { lots: true, dates: true }, 'Vérifier et envoyer mon dossier'],

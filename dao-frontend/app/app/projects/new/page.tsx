@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { fetchMySettings } from '../../../../lib/settings';
 import CollaborativeProjectForm from '../../../../components/CollaborativeProjectForm';
+import { useKeptInput } from '../../../../lib/i18n/keep-input';
 import { cn } from '../../../../lib/utils';
 import type { Place } from '../../../../../dao-backend/src/territory/locate';
 import { ProjectProfileFields } from '../../../../components/project-profile/ProjectProfile';
@@ -34,7 +35,9 @@ export default function NewProject() {
   const [ready, setReady] = useState(false);
   const [contractor, setContractor] = useState(false);
   const [client, setClient] = useState(false);
-  const [mode, setMode] = useState<'marketplace' | 'existing' | ''>('');
+  const [keptMode, keepMode] = useKeptInput<{ mode: 'marketplace' | 'existing' | '' }>('chantier');
+  const [mode, setMode] = useState(keptMode.mode ?? '');
+  keepMode({ mode });
   // #577 — entrée « Avec l'assistant » pilotable dans Settings (client.project_assistant, activée par défaut).
   // La base refuse de toute façon un nouveau brouillon d'assistant si la capacité est coupée.
   const [assistantEnabled, setAssistantEnabled] = useState(true);
@@ -77,18 +80,20 @@ const lotLink = 'mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-sm font-s
  */
 function MarketplaceProjectForm({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();
-  const [form, setForm] = useState({ title: '', description: '', type: 'other', usage: 'unspecified', scale: 'unspecified', surface: '', budget: '', date: '', endDate: '', address: '' });
-  const [place, setPlace] = useState<Place | null>(null);
+  const [kept, keep] = useKeptInput<{ form: Record<'title' | 'description' | 'type' | 'usage' | 'scale' | 'surface' | 'budget' | 'date' | 'endDate' | 'address', string>; place: Place | null; dated: boolean; trade: string; lots: LotDraft[]; creationId: string }>('chantier-offres');
+  const [form, setForm] = useState(kept.form ?? { title: '', description: '', type: 'other', usage: 'unspecified', scale: 'unspecified', surface: '', budget: '', date: '', endDate: '', address: '' });
+  const [place, setPlace] = useState<Place | null>(kept.place ?? null);
   const [error, setError] = useState(''); const [fieldErrors, setFieldErrors] = useState<FieldErrors>({}); const [saving, setSaving] = useState(false);
   // Règle d'Ahmed (25/12/2026) : lots saisis = ceux-là ; aucun lot saisi = D.A.O. crée le premier depuis le projet.
-  const [dated, setDated] = useState(false);
-  const [trades, setTrades] = useState<Trade[]>([]); const [trade, setTrade] = useState('');
-  const [lots, setLots] = useState<LotDraft[]>([]); const nextLotKey = useRef(1);
+  const [dated, setDated] = useState(kept.dated ?? false);
+  const [trades, setTrades] = useState<Trade[]>([]); const [trade, setTrade] = useState(kept.trade ?? '');
+  const [lots, setLots] = useState<LotDraft[]>(kept.lots ?? []); const nextLotKey = useRef(Math.max(0, ...lots.map(lot => lot.key)) + 1);
   const newLot = (tradeId = ''): LotDraft => ({ key: nextLotKey.current++, tradeId, title: '', scope: '', budget: '' });
   const updateLot = (key: number, patch: Partial<LotDraft>) => { setError(''); setLots(current => current.map(lot => lot.key === key ? { ...lot, ...patch } : lot)); setFieldErrors(current => { const next = { ...current }; for (const field of Object.keys(patch)) delete next[`lot-${key}-${field}`]; return next; }); };
   const removeLot = (key: number) => { setError(''); setLots(current => current.filter(lot => lot.key !== key)); };
   // Un seul identifiant par formulaire : une nouvelle tentative retrouve le chantier déjà créé, sans doublon.
-  const creationId = useRef('');
+  const creationId = useRef(kept.creationId ?? '');
+  keep({ form, place, dated, trade, lots, creationId: creationId.current });
   const update = (key: keyof typeof form, value: string) => { setError(''); setForm(current => ({ ...current, [key]: value })); setFieldErrors(current => { const next = { ...current }; delete next[key]; if (key === 'date') delete next.endDate; return next; }); };
   useEffect(() => { void (async () => { const { data } = await supabaseBrowser().from('trades').select('id,name_fr').eq('active', true).order('name_fr'); setTrades(data ?? []); })(); }, []);
   const fieldIds: Record<string, string> = { title: 'project-title', place: 'project-place', surface: 'project-surface', budget: 'project-budget', endDate: 'project-end' };

@@ -62,6 +62,15 @@ test('collaboration: real Auth/JWT, atomic confirmation and RLS/Storage boundari
     assert.equal(linked.size, 2);
     assert.equal(lots.data!.every(lot => linked.has(lot.id)), true);
 
+    // Double envoi simultané de la même demande (#1057) : un seul chantier, et la clé d'un autre compte est refusée.
+    const id = randomUUID();
+    const request = { p_origin: 'contractor_existing_client', p_title: 'Envoi double', p_description: '', p_governorate_id: governorate.data!.id, p_delegation_id: null, p_locality_id: null, p_stage: 'not_started', p_payment_status: 'not_set', p_project_id: id };
+    const twice = await Promise.all([1, 2, 3, 4].map(() => pro.db.rpc('create_collaborative_project', request)));
+    assert.deepEqual(twice.map(result => [result.error, result.data?.id]), twice.map(() => [null, id]));
+    const versions = await admin.from('project_versions').select('id').eq('project_id', id);
+    assert.ifError(versions.error); assert.equal(versions.data!.length, 1);
+    await denied(member.db, 'create_collaborative_project', request, '42501');
+
     const failed = await client.db.rpc('create_client_existing_team_project', {
       p_title: 'Équipe invalide',
       p_description: '',

@@ -81,4 +81,23 @@ await rpc('competitor','submit_bid_version',[f.b.version]);let award;
   await check('P2.1 cancellation never enters the contractual domain or mutates memberships',async()=>{
     const row=(await db.query('select * from public.award_items where project_id=$1 and active',[h.project])).rows[0];const before=(await db.query('select count(*)::int as n from public.project_members where project_id=$1',[h.project])).rows[0].n;await insert('contracts',{project_id:h.project,award_id:row.award_id});await denied('client','cancel_award_item_atomic',[randomUUID(),row.id,'financing',null],'23514');assert.equal((await db.query('select count(*)::int as n from public.project_members where project_id=$1',[h.project])).rows[0].n,before);assert.equal((await db.query('select active from public.award_items where id=$1',[row.id])).rows[0].active,true);
   });
+  await check('a Client who is also an Artisan can neither bid on nor award their own project',async()=>{
+    const own=await fixture();
+    await insert('user_roles',{user_id:actors.client.id,role:'contractor'});
+    await insert('contractor_profiles',{user_id:actors.client.id,business_name:'double',verification_status:'verified'});
+    const mine=e=>e.code==='23514'&&/votre propre chantier|le vôtre/.test(e.message);
+    // Offre commencée avant la règle : les gardes sont coupées le temps de la fabriquer.
+    const guards=on=>db.exec(['bids','bid_versions'].map(t=>`alter table public.${t} ${on?'enable':'disable'} trigger user`).join(';'));
+    const start=()=>rpc('client','create_bid_draft',[own.pub]);
+    await assert.rejects(start(),mine);
+    await guards(false);const old=await start();await guards(true);
+    const item=await rpc('client','upsert_bid_item',[own.pub,old.id,own.lots[0].pr,1000,2,'à moi',null]);
+    await assert.rejects(rpc('client','submit_bid_version',[old.id]),mine);
+    await guards(false);await rpc('client','submit_bid_version',[old.id]);await guards(true);
+    await assert.rejects(rpc('client','award_bid_item_atomic',[randomUUID(),item.id]),mine);
+    // Le concurrent répond et gagne normalement, sur le même chantier.
+    await rpc('competitor','submit_bid_version',[own.b.version]);
+    assert.ok((await rpc('client','award_bid_item_atomic',[randomUUID(),own.b.items[0].id])).award_item_id);
+    await db.query("delete from public.user_roles where user_id=$1 and role='contractor'",[actors.client.id]);
+  });
 }
