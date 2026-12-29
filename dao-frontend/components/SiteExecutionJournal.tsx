@@ -1,7 +1,7 @@
 'use client';
 
 import { timedFetch } from '../lib/timed-fetch';
-import { tunisCalendarDay } from '../lib/tunis-calendar';
+import { tunisCalendarDay } from '../../dao-backend/src/project-journey/tunis-calendar';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, Hammer, History, Milestone, RefreshCw } from 'lucide-react';
 import { supabaseBrowser } from '../lib/supabase-browser';
