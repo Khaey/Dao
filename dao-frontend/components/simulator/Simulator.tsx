@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageCircleQuestion, Pencil } from 'lucide-react';
 import { exclusions, simulate, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
 import type { Answers, Report, SimCatalog, SizeKey } from '../../../dao-backend/src/simulator/contract';
+import { Button } from '../ui';
 import { savePendingSimulation } from './storage';
 
 const focus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
@@ -247,10 +249,12 @@ export default function Simulator() {
   }
 
   const header = (label: string, step = 0, total = 0) => <header className="sticky top-0 z-30 border-b border-ink/10 bg-sand/95 backdrop-blur">
-    <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 md:px-6">
+    <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-5 py-3 sm:gap-4 md:px-6">
       <Link href="/" aria-label="D.A.O, accueil" className={`rounded-md text-xl font-bold tracking-tight ${focus}`}>D.A.O<span className="text-vif" aria-hidden="true">.</span></Link>
       <span className="text-sm font-semibold text-ink/70">{label}</span>
-      {history.length ? <button onClick={back} className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>← Retour</button> : <Link href="/" className={`rounded-control px-3 py-2 text-sm font-semibold text-ink hover:bg-ink/5 ${focus}`}>Quitter</Link>}
+      <div className="flex items-center gap-1">{history.length ? <button onClick={back} className={`whitespace-nowrap rounded-control px-2 py-2 text-sm font-semibold text-ink hover:bg-ink/5 sm:px-3 ${focus}`}>← Retour</button> : <Link href="/" className={`whitespace-nowrap rounded-control px-2 py-2 text-sm font-semibold text-ink hover:bg-ink/5 sm:px-3 ${focus}`}>Quitter</Link>}
+        {/* Sous 1280 px, l’aide s’ouvre d’ici : aucune bulle ne flotte au-dessus des boutons (même règle que la barre de l’espace connecté). */}
+        <button type="button" onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))} aria-label="Aide D.A.O." aria-haspopup="dialog" className={`grid h-11 w-11 shrink-0 place-items-center rounded-control text-teal hover:bg-ink/5 xl:hidden ${focus}`}><MessageCircleQuestion aria-hidden="true" size={22} /></button></div>
     </div>
     {total ? <div className="h-1 bg-ink/10" aria-hidden="true"><div className="h-1 bg-teal transition-all" style={{ width: `${Math.round(step / total * 100)}%` }} /></div> : null}
   </header>;
@@ -387,7 +391,7 @@ export default function Simulator() {
   }
 
   return <div className="min-h-screen bg-sand pb-24 text-ink">
-    {header('Rapport de simulation')}
+    {header('Votre rapport')}
     <section className="border-b border-ink/10 bg-white">
       <div className="mx-auto max-w-6xl px-5 py-8 md:px-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -395,7 +399,7 @@ export default function Simulator() {
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
             {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
-          {limited ? <p className="shrink-0 rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`shrink-0 rounded-xl bg-teal px-6 py-3.5 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
+          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`hidden shrink-0 rounded-xl bg-teal px-6 py-3.5 lg:block font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
@@ -454,12 +458,12 @@ export default function Simulator() {
         <h2 className="text-xl font-bold">Votre rapport complet</h2>
         <p className="mt-1 text-sm text-ink/65">Un PDF à garder et à montrer aux professionnels.</p>
         <ul className="mt-4 space-y-2 text-sm">{['Coût par poste et ses sources', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
-        {limited ? <p className="mt-5 w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`mt-5 w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir mon rapport PDF</button>}
-        {limited ? null : <p className="mt-2 text-center text-xs text-ink/60">Gratuit, par e-mail</p>}
+        {limited ? <p className="mt-5 hidden w-full rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`mt-5 hidden w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark lg:block ${focus}`}>Recevoir mon rapport PDF</button>}
+        {limited ? null : <p className="mt-2 hidden text-center text-xs text-ink/60 lg:block">Gratuit, par e-mail</p>}
         <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
       </aside>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 p-3 pr-20 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white ${focus}`}>Recevoir le rapport complet (PDF)</button>}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="min-h-12 w-full text-base">Recevoir le rapport complet (PDF)</Button>}</div>
   </div>;
 }
 
@@ -525,5 +529,5 @@ function Trail({ answers, steps, current, onEdit }: { answers: Partial<Answers>;
   const end = current ? steps.indexOf(current) : steps.length;
   const chips = steps.slice(0, end).map(s => [s, TRAIL_LABELS[s]?.(answers)] as const).filter(([, l]) => l);
   if (!chips.length) return null;
-  return <div className="mb-6 mt-4 flex flex-wrap gap-2">{chips.map(([s, l]) => <button key={s} onClick={() => onEdit(s)} className={`rounded-full border border-ink/15 bg-white px-3 py-1.5 text-sm hover:border-ink/40 ${focus}`}>{l} <span aria-hidden="true" className="text-ink/40">✎</span><span className="sr-only"> (modifier)</span></button>)}</div>;
+  return <div className={`mt-4 flex flex-wrap gap-2 ${current ? 'mb-6' : 'lg:mb-6'}`}>{chips.map(([s, l]) => <button key={s} onClick={() => onEdit(s)} className={`inline-flex max-w-full items-center gap-2 rounded-[1.25rem] border border-ink/15 bg-white px-3 py-1.5 text-left text-sm hover:border-ink/40 ${focus}`}><span className="min-w-0">{l}</span><Pencil aria-hidden="true" size={14} className="shrink-0 text-ink/50" /><span className="sr-only"> (modifier)</span></button>)}</div>;
 }
