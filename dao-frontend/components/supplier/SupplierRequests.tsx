@@ -11,8 +11,8 @@ import { cn } from '../../lib/utils';
 import { tunisDay } from '../../lib/tunis-day';
 import { claimRequests, daysBetween, inboxState, longDay, message, orderState, quantity, readAmount, readInbox, sendQuote, shortDay, tnd, withVat, type SupplierRequest, type SupplyQuote } from '../../lib/supply';
 import { readSupplier, type SupplierProfile } from '../../lib/supplier';
-import OrderPage, { shortPeriod } from '../supply/OrderPage';
-import { Alert, Field, H, Waiting, selectClass, shop, soft, useRead } from '../supply/parts';
+import OrderPage from '../supply/OrderPage';
+import { Alert, Field, H, Waiting, selectClass, shop, shortPeriod, soft, useRead } from '../supply/parts';
 
 const home = { href: '/app', label: 'Tableau de bord' };
 /** Les demandes envoyées à son adresse, ou par un lien, le rejoignent à l'ouverture. */
@@ -47,7 +47,7 @@ export function SupplierOrder({ orderId }: { orderId: string }) {
   const request = data?.find(item => item.order?.id === orderId);
   if (!request?.order) return <Waiting title="Commande" back={back} photo={shop} error={data ? 'Cette commande n’existe pas ou n’est pas la vôtre.' : error} retry={() => void load()} />;
   const quote = request.quote;
-  return <OrderPage side="supplier" order={request.order} title={request.title} back={back} reload={load} rental={quote?.from && quote.to ? { from: quote.from, to: quote.to, depositMillimes: quote.depositMillimes } : null} />;
+  return <OrderPage side="supplier" order={request.order} title={request.title} back={back} reload={load} />;
 }
 
 export function SupplierRequestPage({ requestId }: { requestId: string }) {
@@ -102,8 +102,8 @@ function Reply({ request, profile }: { request: SupplierRequest; profile: Suppli
   </section>;
 }
 export const supplierCounts = (requests: SupplierRequest[]) => {
-  const orders = requests.flatMap(request => request.order && !request.order.cancelled ? [{ order: request.order, to: request.quote?.to ?? null }] : []);
+  const orders = requests.flatMap(request => request.order && !request.order.cancelled ? [{ order: request.order }] : []);
   return { toAnswer: requests.filter(request => inboxState(request).label === 'À répondre').length, sent: requests.filter(request => inboxState(request).label === 'Prix envoyé').length,
-    toDeliver: orders.filter(({ order }) => order.kind === 'sale' && order.lines.some(line => Number(line.leftMilli) > 0)).length, rented: orders.filter(({ order, to }) => order.kind === 'rent' && (!to || to >= tunisDay())).length,
+    toDeliver: orders.filter(({ order }) => order.kind === 'sale' && order.lines.some(line => Number(line.leftMilli) > 0)).length, rented: orders.filter(({ order }) => order.kind === 'rent' && !order.rental?.steps.returned).length,
     toConfirm: orders.flatMap(({ order }) => order.payments).filter(payment => payment.state === 'declared').length, problems: orders.filter(({ order }) => orderState(order).tone === 'problem').length };
 };
