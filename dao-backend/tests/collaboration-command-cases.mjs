@@ -35,6 +35,22 @@ export async function collaborationCommands({ db, as, client, other, contractor 
     await as(client,()=>deny('create_collaborative_project',['contractor_existing_client','x','',gov,null,null,'not_started','not_set'],'42501'));
     await as(contractor,()=>deny('create_collaborative_project',['internal','x','',gov,null,null,'not_started','not_set'],'22023'));
   });
+  await check('a replayed creation never makes a second project, lot or live invitation',async()=> {
+    const id=randomUUID(),again=()=>rpc('create_collaborative_project',['contractor_existing_client','Rejoué','',gov,null,null,'not_started','not_set',id]);
+    await as(contractor,async()=> { assert.equal((await again()).id,id);assert.equal((await again()).id,id); });
+    assert.equal((await db.query('select count(*)::int n from public.project_versions where project_id=$1',[id])).rows[0].n,1);
+    const team=randomUUID(),members=JSON.stringify([{recipient_name:'Sami',recipient_email:'sami@fixture.invalid',trade_id:trade,lot_title:'Eau'},{recipient_name:'Ali',recipient_email:'ali@fixture.invalid',trade_id:trade,lot_title:'Murs'}]);
+    const createTeam=()=>rpc('create_client_existing_team_project',['Équipe rejouée','',gov,null,null,'not_started','not_set',members,team]);
+    const [first,second]=await as(client,async()=>[await createTeam(),await createTeam()]);
+    assert.equal(first.created,true);assert.equal(second.created,false);assert.equal(second.id,team);
+    assert.deepEqual(second.invitations.map(i=>[i.recipient_name,i.recipient_email,i.lot_title,i.request_id]),first.invitations.map(i=>[i.recipient_name,i.recipient_email,i.lot_title,i.request_id]).reverse());
+    assert.notEqual(second.invitations[0].token,first.invitations[0].token);
+    const state=(await db.query("select (select count(*)::int from public.project_requests where project_id=$1) lots,(select count(*)::int from public.project_invitations where project_id=$1 and status='pending') live",[team])).rows[0];
+    assert.deepEqual(state,{lots:2,live:2});
+    // L'identifiant d'un autre compte ne rend jamais son chantier.
+    await as(contractor,()=>deny('create_collaborative_project',['contractor_existing_client','x','',gov,null,null,'not_started','not_set',team],'42501'));
+    await as(other,()=>deny('create_client_existing_team_project',['x','',gov,null,null,'not_started','not_set',members,team],'42501'));
+  });
   await check('legacy create does not silently make a contractor a client',()=>as(contractor,()=>deny('create_project_draft',['other',null,null,null,gov,null,null],'42501')));
   await check('client and contractor origins preserve their real participation',async()=> {
     assert.equal(project.client_id,null);assert.equal(project.initiator_id,contractor);
