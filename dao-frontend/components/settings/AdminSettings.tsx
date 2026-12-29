@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { StaffButton as Button, StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, History as HistoryIcon, ListChecks, Lock, ShieldCheck, SlidersHorizontal, UserCog, UserSearch, type LucideIcon } from 'lucide-react';
-import { Badge, Card, DataTable, Input, type DataColumn } from '../ui';
+import { Badge, Card, DataTable, Input, Switch, type DataColumn } from '../ui';
 import { Chips, DeckCard, DetailPanel, SearchField } from '../referential/DeckTools';
 import { cn } from '../../lib/utils';
 import { useTargets } from './useTargets';
@@ -32,13 +32,6 @@ type Pending = { action: 'set' | 'clear'; input: Record<string, unknown>; summar
 const QUICK_REASON = 'Changé depuis Paramètres, sans motif saisi';
 const normalize = (text: string) => text.toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const valueText = (def: Def, value: any) => def.type.kind === 'boolean' ? (value ? 'activé' : 'désactivé') : formatSettingValue(def.key, value);
-
-export function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: () => void }) {
-  return <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={onChange}
-    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25 disabled:opacity-50 ${checked ? 'bg-teal' : 'bg-black/20'}`}>
-    <span aria-hidden="true" className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
-  </button>;
-}
 
 export default function AdminSettings({ tabs }: { tabs?: React.ReactNode }) {
   const [view, setView] = useState<View>('create'), [data, setData] = useState<AdminOverview | null>(null), [error, setError] = useState(''), [status, setStatus] = useState('');

@@ -43,7 +43,7 @@ test('Conditions et Confidentialité annoncent l’usage des devis, avec la date
 
 test('Artisan : refuse, puis accepte de nouveau ; un échec ne change pas le choix affiché', async ({ page, isMobile }) => {
   const state = await open(page, 'contractor');
-  const choice = page.getByRole('checkbox', { name: 'Autoriser D.A.O. à utiliser les prix de mes devis' });
+  const choice = page.getByRole('switch', { name: 'Autoriser D.A.O. à utiliser les prix de mes devis' });
   await expect(choice).toBeChecked();
   await choice.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 420));
   await shot(page, 'parametres-choix', isMobile);
@@ -53,7 +53,7 @@ test('Artisan : refuse, puis accepte de nouveau ; un échec ne change pas le cho
   expect(state.allowed).toBe(false);
   state.fail = true;
   await choice.click();
-  await expect(page.getByRole('region', { name: 'Paramètres' }).getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await expect(choice).not.toBeChecked();
   state.fail = false;
   await choice.click();

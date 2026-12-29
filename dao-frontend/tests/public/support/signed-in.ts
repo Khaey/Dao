@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /** Session simulée : aucun compte ni Supabase réel. Les routes propres à un écran s'ajoutent avant l'appel. */
-export async function signIn(page: Page, role: 'client' | 'contractor' | 'dao_admin', name: string) {
+export async function signIn(page: Page, role: 'client' | 'contractor' | 'engineering' | 'dao_reviewer' | 'dao_admin', name: string) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const user = { id: '10000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'essai@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
