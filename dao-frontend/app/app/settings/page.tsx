@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
 import { Card } from '../../../components/ui';
 import CounterOfferPreference from '../../../components/artisan/CounterOfferPreference';
+import MarketPricesChoice from '../../../components/artisan/MarketPricesChoice';
 import MyOptions from '../../../components/settings/MyOptions';
 import { useMySettings } from '../../../lib/settings';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
@@ -61,7 +62,7 @@ export default function SettingsPage() {
         </Card>
       </Link>)}
     </div>
-    {roles.includes('contractor') && <CounterOfferPreference />}
+    {roles.includes('contractor') && <><CounterOfferPreference /><MarketPricesChoice /></>}
     <MyOptions settings={settings} />
     {/* Spaces (dashboard, chantiers, dossier professionnel, Admin settings) live in the menu only: no duplicate shortcuts here. */}
     {roles.includes('client') && roles.includes('contractor') && <p className="text-sm text-black/55">Utilisez les boutons Client et Artisan du menu pour choisir votre espace. Vos coordonnées et votre mot de passe restent les mêmes.</p>}

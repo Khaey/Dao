@@ -16,6 +16,6 @@ export const legal: {
   accountRetention: 'tant que le compte est ouvert, puis effacement sur demande, sauf les éléments d’un chantier partagé qui servent de preuve aux autres participants',
   simulationRetention: 'jusqu’à votre demande d’effacement',
   dataRegion: 'Paris (France)', court: 'celui de Sousse',
-  approvedOn: '25 décembre 2026',
+  approvedOn: '29 décembre 2026',
 };
 export const legalComplete = Object.values(legal).every(Boolean);

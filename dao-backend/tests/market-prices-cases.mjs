@@ -113,6 +113,22 @@ export async function marketPricesCases(db, test, { U, as }) {
     await refused(() => db.query('delete from public.market_price_decisions'), '23514');
   }));
 
+  await test('market prices: an Artisan can refuse, only for themselves, and come back', () => inside(async () => {
+    const { several } = await world();
+    await settings({});
+    const all = await several([51000, 51000, 51000, 51000, 51000, 51000]);
+    eq((await row()).artisans, 6);
+    const own = fn => (async () => { await db.exec('set local role authenticated'); await db.query("select set_config('request.jwt.claim.sub',$1,true)", [all[0].user]); try { return await fn(); } finally { await db.exec('reset role'); } })();
+    eq(await own(() => one('select public.my_market_prices_choice()')), true, 'default: ');
+    eq(await own(() => one('select public.set_my_market_prices_choice(false)')), false);
+    eq(await own(() => one('select public.my_market_prices_choice()')), false);
+    eq((await row()).artisans, 5, 'the refused quotes are left out: ');
+    eq(await one('select count(*)::int from public.contractor_profiles where market_prices_refused'), 1);
+    await as('clientA', () => refused(() => db.query('select public.set_my_market_prices_choice(false)'), '42501'));
+    eq(await own(() => one('select public.set_my_market_prices_choice(true)')), true);
+    eq((await row()).artisans, 6);
+  }));
+
   await test('market prices: a work without a D.A.O. price receives its first price; a lump sum is never compared', () => inside(async () => {
     const { several } = await world();
     await settings({});
