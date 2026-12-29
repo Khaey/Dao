@@ -15,6 +15,10 @@ test("Client : Équipe, choix du contrôle et invitation d'un architecte", async
   await snap(page, "architecte-1014-equipe");
   await control.getByRole("radio", { name: /Mon architecte ou bureau d’études/ }).check();
   await expect(control.getByRole("button", { name: "Envoyer l’invitation" })).toBeVisible();
+  const prices = control.getByRole("checkbox", { name: /Il peut voir les prix/ });
+  await expect(prices).toHaveCount(0);
+  await control.getByRole("checkbox", { name: /Avis sur les offres reçues/ }).check();
+  await expect(prices).not.toBeChecked();
   await expectNoHorizontalOverflow(page);
   await snap(page, "architecte-1014-invitation");
 });
@@ -30,4 +34,21 @@ test("Client et Artisan : le contrôle des travaux se lit sur la vraie base", as
     await expectNoHorizontalOverflow(page);
     await snap(page, `architecte-1014-travaux-${name}`);
   }
+});
+
+test("Client : sans architecte, la comparaison des offres reste la même", async ({ as, snap }) => {
+  const page = await as("clientA");
+  const projectId = await resolveOwnedFixture(page, FIXTURES.awarded);
+  await page.goto(`/app/projects/${projectId}?tab=works`);
+  await waitForContent(page);
+  const href = await page.locator('a[href^="/app/publications/"]').first().getAttribute("href");
+  const opinions = page.waitForResponse(r => r.url().includes("/rpc/offer_opinions_v1") && r.request().method() === "POST");
+  await page.goto(href!);
+  await waitForContent(page);
+  const answer = await opinions;
+  expect(answer.ok()).toBe(true);
+  expect(await answer.json()).toEqual([]);
+  await expect(page.getByText(/Votre architecte/)).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await snap(page, "architecte-1014-offres-client");
 });
