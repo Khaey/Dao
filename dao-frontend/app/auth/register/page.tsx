@@ -8,6 +8,7 @@ import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
 import { ENGINEERING_ACTIVITIES, toggleActivity, type EngineeringActivity } from '../../../lib/engineering-work';
+import { SUPPLIER_ACTIVITIES, readSupplierOpen, type SupplierActivity } from '../../../lib/supplier';
 import { signUpErrorMessage, type SignUpAnswers } from '../../../lib/account-setup';
 import { readPendingSimulation } from '../../../components/simulator/storage';
 
@@ -27,6 +28,7 @@ const accountChoices = [
   { value: 'client', title: 'Client', text: 'Particulier ou promoteur' },
   { value: 'contractor', title: 'Artisan / Entreprise', text: 'Je réalise des travaux' },
   { value: 'engineering', title: 'Architecte / Bureau d’études', text: 'Je prépare les plans, je contrôle les travaux, ou les deux' },
+  { value: 'supplier', title: 'Fournisseur / Loueur', text: 'Je vends, je loue du matériel, ou les deux' },
 ] as const;
 
 export default function Register() {
@@ -40,6 +42,9 @@ export default function Register() {
   const [phone, setPhone] = useState('');
   const [accountType, setAccountType] = useState<SignUpAnswers['account_type'] | ''>('');
   const [activities, setActivities] = useState<EngineeringActivity[]>(['studies', 'control']);
+  // Compte Fournisseur / Loueur (#1088) : proposé seulement quand l'Admin l'a ouvert.
+  const [supplierOpen, setSupplierOpen] = useState(false);
+  const [sales, setSales] = useState<SupplierActivity[]>(['sale', 'rent']);
   const [businessName, setBusinessName] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -48,6 +53,7 @@ export default function Register() {
   const [resent, setResent] = useState('');
   const [fromMission, setFromMission] = useState(false);
 
+  useEffect(() => { void readSupplierOpen().then(setSupplierOpen); }, []);
   useEffect(() => {
     const target = invitationReturn(window.location.search);
     setReturnTo(target);
@@ -90,7 +96,7 @@ export default function Register() {
   const guided = Boolean(invitation);
   const effectiveBusinessName = accountType === 'contractor'
     ? (guided ? name.trim() : businessName.trim())
-    : accountType === 'engineering' ? businessName.trim() : '';
+    : accountType === 'engineering' || accountType === 'supplier' ? businessName.trim() : '';
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -106,6 +112,10 @@ export default function Register() {
       setError('Cochez au moins une activité : plans et études, ou contrôle des travaux.');
       return;
     }
+    if (accountType === 'supplier' && (!effectiveBusinessName || !sales.length)) {
+      setError(effectiveBusinessName ? 'Cochez au moins une activité : vente ou location.' : 'Le nom du magasin ou du dépôt est obligatoire.');
+      return;
+    }
     setError(''); setSaving(true);
     const supabase = supabaseBrowser();
     const answers: SignUpAnswers = {
@@ -113,7 +123,7 @@ export default function Register() {
       phone_e164: guided ? null : (phone || null),
       account_type: accountType,
       business_name: effectiveBusinessName || null,
-      ...(accountType === 'engineering' ? { activities } : {}),
+      ...(accountType === 'engineering' ? { activities } : accountType === 'supplier' ? { activities: sales } : {}),
     };
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
@@ -137,7 +147,7 @@ export default function Register() {
         setSaving(false);
         return;
       }
-      router.push(returnTo || ({ client: '/app/projects', contractor: '/app/artisan', engineering: '/app' }[accountType]));
+      router.push(returnTo || ({ client: '/app/projects', contractor: '/app/artisan', engineering: '/app', supplier: '/app' }[accountType]));
     } else {
       setAwaiting(true);
       setSaving(false);
@@ -155,6 +165,8 @@ export default function Register() {
     setSaving(false);
   }
 
+  const choices = accountChoices.filter(choice => choice.value !== 'supplier' || supplierOpen);
+  const withActivities = (value: string) => value === 'engineering' || value === 'supplier';
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
   const emailLocked = fromMission || Boolean(invitation?.recipient_email);
   const loginHref = returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/auth/login';
@@ -206,15 +218,19 @@ export default function Register() {
               <p className="mt-1 text-sm text-ink/55">Ce type est défini par l’invitation et ne peut pas être modifié.</p>
             </div> : <fieldset className="grid grid-cols-[2fr_3fr] gap-2 short:gap-1.5 sm:grid-cols-2 lg:gap-2.5">
               <legend className="mb-1 text-sm font-semibold text-ink lg:mb-1.5 lg:short:mb-1">Type de compte <span className="text-red-600">(obligatoire)</span></legend>
-              {accountChoices.map(({ value, title, text }) => (
-                <div key={value} className={`rounded-xl border bg-[#fffdf9] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal ${value === 'engineering' ? 'col-span-2' : ''} ${accountType === value ? 'border-teal bg-teal/5' : 'border-line hover:border-teal/50'}`}>
-                  <label className={`flex cursor-pointer items-start gap-2 px-2.5 pt-2 short:pt-1.5 lg:gap-2.5 lg:px-3 ${value === 'engineering' && accountType === value ? '' : 'pb-2 short:pb-1.5'}`}>
+              {choices.map(({ value, title, text }) => (
+                <div key={value} className={`rounded-xl border bg-[#fffdf9] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal ${withActivities(value) ? supplierOpen ? 'col-span-2 lg:col-span-1' : 'col-span-2' : ''} ${accountType === value ? 'border-teal bg-teal/5' : 'border-line hover:border-teal/50'}`}>
+                  <label className={`flex cursor-pointer items-start gap-2 px-2.5 pt-2 short:pt-1.5 lg:gap-2.5 lg:px-3 ${withActivities(value) && accountType === value ? '' : 'pb-2 short:pb-1.5'}`}>
                     <input className="mt-1 short:mt-0.5 lg:short:mt-1 accent-teal" type="radio" name="account_type" value={value} checked={accountType === value} onChange={() => setAccountType(value)} required />
-                    <span><span className="block text-sm font-semibold leading-6 short:leading-5 lg:text-base lg:leading-6">{title}</span>{!(value === 'engineering' && accountType === value) && <span className="sr-only text-[13px] leading-[1.35] text-ink/60 sm:not-sr-only sm:block">{text}</span>}</span>
+                    <span><span className="block text-sm font-semibold leading-6 short:leading-5 lg:text-base lg:leading-6">{title}</span>{!(withActivities(value) && accountType === value) && <span className="sr-only text-[13px] leading-[1.35] text-ink/60 sm:not-sr-only sm:block">{text}</span>}</span>
                   </label>
-                  {value === 'engineering' && accountType === value && <div role="group" aria-label="Vos activités" className="flex flex-wrap gap-x-2.5 sm:gap-x-5 pb-1.5 short:pb-0.5 pl-[30px] pr-1 sm:pr-2.5 lg:pl-[35px]">
-                    {ENGINEERING_ACTIVITIES.map(activity => <label key={activity.id} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 sm:gap-2 text-[13px] font-medium">
+                  {value === 'engineering' && accountType === value && <div role="group" aria-label="Vos activités" className="flex flex-wrap gap-x-2.5 sm:gap-x-5 pb-1.5 short:pb-0.5 lg:pb-0.5 pl-[30px] pr-1 sm:pr-2.5 lg:pl-[35px]">
+                    {ENGINEERING_ACTIVITIES.map(activity => <label key={activity.id} className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 sm:gap-2 text-[13px] lg:min-h-[22px] font-medium">
                       <input type="checkbox" checked={activities.includes(activity.id)} onChange={() => setActivities(now => toggleActivity(now, activity.id))} className="h-4 w-4 accent-teal" />{activity.label}</label>)}
+                  </div>}
+                  {value === 'supplier' && accountType === value && <div role="group" aria-label="Vos activités" className="flex flex-wrap gap-x-5 pb-1.5 short:pb-0.5 pl-[30px] lg:pl-[35px]">
+                    {SUPPLIER_ACTIVITIES.map(activity => <label key={activity.id} className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-[13px] font-medium lg:min-h-[22px]">
+                      <input type="checkbox" checked={sales.includes(activity.id)} onChange={() => setSales(now => now.includes(activity.id) ? now.filter(item => item !== activity.id) : [...now, activity.id])} className="h-4 w-4 accent-teal" />{activity.label}</label>)}
                   </div>}
                 </div>
               ))}
@@ -224,11 +240,15 @@ export default function Register() {
                 <label htmlFor="dao-register-business" className={labelClass}>Nom de l’activité ou de l’entreprise</label>
                 <Input id="dao-register-business" name="organization" autoComplete="organization" placeholder="Nom de l’activité / entreprise" value={businessName} onChange={event => setBusinessName(event.target.value)} required maxLength={160} className={fieldClass} />
               </div>}
+              {!guided && accountType === 'supplier' && <div className="col-span-2 lg:col-span-1">
+                <label htmlFor="dao-register-shop" className={labelClass}>Nom du magasin ou du dépôt</label>
+                <Input id="dao-register-shop" name="organization" autoComplete="organization" placeholder="Nom du magasin ou du dépôt" value={businessName} onChange={event => setBusinessName(event.target.value)} required maxLength={160} className={fieldClass} />
+              </div>}
               {!guided && accountType === 'engineering' && <div className="col-span-2 lg:col-span-1">
                 <label htmlFor="dao-register-practice" className={labelClass}>Cabinet ou bureau <span className="font-normal text-ink/55">(facultatif)</span></label>
                 <Input id="dao-register-practice" name="organization" autoComplete="organization" placeholder="Nom du cabinet ou du bureau" value={businessName} onChange={event => setBusinessName(event.target.value)} maxLength={160} className={fieldClass} />
               </div>}
-              <div className={guided || accountType === 'contractor' || accountType === 'engineering' ? 'col-span-2 lg:col-span-1' : 'col-span-2'}>
+              <div className={guided || accountType === 'contractor' || withActivities(accountType) ? 'col-span-2 lg:col-span-1' : 'col-span-2'}>
                 <label htmlFor="dao-register-email" className={labelClass}>Adresse e-mail</label>
                 <Input id="dao-register-email" name="email" type="email" autoComplete="email" placeholder="Email" value={email} onChange={event => setEmail(event.target.value)} readOnly={emailLocked} required className={fieldClass} />
                 {emailLocked && <p className="mt-2 text-xs text-ink/50">L’adresse est définie par l’invitation.</p>}
@@ -247,7 +267,7 @@ export default function Register() {
             </div>
             {guided && <p className="text-xs text-ink/50">Votre nom est prérempli par l’invitant et reste modifiable avant validation.</p>}
             {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-            <Button className="min-h-11 w-full text-base short:min-h-10" disabled={saving || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName) || (accountType === 'engineering' && !activities.length)}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
+            <Button className="min-h-11 w-full text-base short:min-h-10" disabled={saving || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName) || (accountType === 'engineering' && !activities.length) || (accountType === 'supplier' && (!effectiveBusinessName || !sales.length))}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
             <p className="pr-14 text-[11px] leading-[1.35] text-ink/60 sm:text-xs lg:pr-0">En créant votre compte, vous acceptez les <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/conditions">conditions d’utilisation</Link>. La page <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/confidentialite">Confidentialité</Link> explique l’usage de vos données.</p>
           </form>}
           <p className="mt-1.5 pr-14 text-sm text-ink/65 lg:mt-3 lg:pr-0 lg:text-center lg:short:mt-1.5">Déjà inscrit ? <Link className={`font-bold text-teal hover:underline ${focus}`} href={loginHref}>Se connecter</Link></p>
