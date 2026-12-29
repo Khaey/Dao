@@ -87,6 +87,7 @@ test('every bell notification has an alert: its title, its project and the scree
   const make = (more: Partial<PhoneAlert>) => alertMessage({ id, kind: 'bid_result', targetId: other, workspace: 'contractor', projectTitle: 'Villa Ennasr', ...more }, 'fr');
   assert.equal(make({ result: 'selected' }).title, 'Votre offre est retenue'); assert.equal(make({ result: 'autre' }).title, 'Résultat de votre offre par lot'); assert.equal(make({}).body, 'Villa Ennasr');
   assert.equal(make({ kind: 'bid_received' }).url, `/app/publications/${other}?alerte=${id}#offres`);
+  assert.equal(make({ kind: 'bid_received', sourceId: id }).url, `/app/projects/${other}?tab=decisions&alerte=${id}#direct-offers`, 'private offer: no publication');
   assert.equal(make({ kind: 'project_message' }).tag, other, 'one alert per conversation');
   assert.deepEqual([make({ kind: 'support_reply', subject: 'Mon compte' }).url, make({ kind: 'support_request' }).url], ['/app/messages?onglet=assistance', `/app/dao/support?ticket=${other}`]);
   const ar = alertMessage({ id, kind: 'bid_received', targetId: other, projectTitle: 'Villa' }, 'ar', text => text === 'Nouvelle offre reçue' ? 'جاك عرض جديد' : text);
