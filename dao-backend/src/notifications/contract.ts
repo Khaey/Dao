@@ -13,6 +13,8 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'material_choice_to_answer' | 'material_choice_answered'
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
   | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
+  | 'supply_sale_request' | 'supply_sale_order' | 'supply_sale_delivery' | 'supply_sale_issue' | 'supply_sale_answer' | 'supply_sale_payment'
+  | 'supply_buy_quote' | 'supply_buy_issue' | 'supply_buy_answer' | 'supply_buy_payment'
   | 'engineering_mandate_priced' | 'engineering_mandate_price_answered' | 'engineering_mandate_paid' | 'engineering_mandate_payment_disputed'
   | 'offer_opinion_requested' | 'offer_opinion_received'
   | 'subscription_confirmed' | 'subscription_rejected' | 'subscription_ending'
@@ -53,6 +55,9 @@ export const notificationTitles: Record<NotificationKind, string> = {
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
   site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
   technical_control_requested: 'Travail à contrôler', technical_control_correction: 'Correction à revérifier', technical_control_result: 'Contrôle de l’architecte : résultat',
+  supply_sale_request: 'Nouvelle demande de prix', supply_sale_order: 'Nouvelle commande', supply_sale_delivery: 'Livraison notée par votre client',
+  supply_sale_issue: 'Un problème sur une commande', supply_sale_answer: 'Réponse de votre client', supply_sale_payment: 'Paiement noté : à confirmer',
+  supply_buy_quote: 'Réponse d’un fournisseur', supply_buy_issue: 'Votre fournisseur signale un problème', supply_buy_answer: 'Réponse de votre fournisseur', supply_buy_payment: 'Fournisseur : paiement non reçu',
   engineering_mandate_priced: 'Prix de l’architecte à accepter', engineering_mandate_price_answered: 'Votre prix : réponse du Client',
   engineering_mandate_paid: 'Paiement noté : à confirmer', engineering_mandate_payment_disputed: 'Architecte : paiement non reçu',
   offer_opinion_requested: 'Offre reçue : votre avis est attendu', offer_opinion_received: 'Avis de l’architecte sur les offres',
@@ -98,6 +103,11 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind === 'project_message') return `/app/messages/${targetId}`;
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
+  if (kind.startsWith('supply_')) {
+    if (typeof sourceId !== 'string' || !uuid.test(sourceId)) throw new NotificationContractError('INVALID_NOTIFICATION_DATA');
+    if (kind.startsWith('supply_sale_')) return `/app/fournisseur/${kind === 'supply_sale_request' ? 'demandes' : 'commandes'}/${sourceId}`;
+    return `/app/achats/${targetId}/${kind === 'supply_buy_quote' ? 'demande' : 'commande'}/${sourceId}`;
+  }
   if (kind === 'offer_opinion_requested') return '/app/engineering/offers';
   // Offre privée : aucune publication, la source le dit ; la cible est alors le chantier.
   if (kind === 'bid_received' && sourceId != null) return `/app/projects/${targetId}?tab=decisions#direct-offers`;

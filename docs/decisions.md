@@ -391,9 +391,10 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | --- | --- | --- |
 | **Un seul profil** « Fournisseur / Loueur » : vente, location, ou les deux ; plusieurs dépôts, chacun avec ses gouvernorats livrés. Le rôle `supplier` n'ouvre aucun chantier et n'en rend jamais membre. Le profil est rattaché au compte, pour qu'un Artisan puisse plus tard être aussi Loueur. | En PR (1 sur 4) | #1088, migration `supplier_account_v1` |
 | **Ouverture par l'Admin** : réglage `suppliers.accounts`, éteint par défaut. Éteint, l'inscription ne propose pas ce compte ; les comptes existants restent ouverts. | En PR (1 sur 4) | #1088 |
-| **Deux entrées, sans catalogue** : avant l'attribution, l'Artisan demande des prix pour préparer son devis, sans engagement ; après, il commande et suit. Ses prix d'achat restent confidentiels. | À développer (2 sur 4) | #1088 |
-| **Coût global engagé** du Client = contrats des Artisans + ses achats + ses locations, hors cautions, sans double compte. Aucune commission sur les achats directs au début. | À développer (3 sur 4) | #1088 |
 | **Location** : prolongation, état au départ et au retour, caution notée. | À développer (4 sur 4) | #1088 |
+| **Demande de prix sans catalogue**, à deux moments : l'Artisan prépare son devis (sans engagement, il garde un prix), ou réalise le lot attribué (il commande) ; le Client achète pour son chantier. Le fournisseur lit les articles, le lieu et la date ; le nom, l'adresse et le téléphone n'arrivent qu'avec sa commande. **Les prix reçus n'appartiennent qu'au demandeur** : ni le Client, ni l'Artisan, ni un autre fournisseur, ni l'Admin ne les lisent. | En PR | #1088 |
+| Comparaison au **total livré, toutes taxes comprises, à quantité égale** ; une réponse incomplète ou expirée n'est jamais « la moins chère ». Un prix se commande jusqu'à sa date de validité, puis il est ferme. Livraisons partielles : reste = commandé − annulé − (livré − refusé). Annulation acceptée par l'autre partie : seul ce qui n'est pas livré est retiré. Paiements **notés**, jamais encaissés, à part des versements des lots. | En PR | #1088 |
+| **Coût global engagé** du Client = contrats révisés des Artisans + ses achats + ses locations, cautions exclues. Les achats d'un Artisan, compris dans son contrat, ne s'y ajoutent jamais et restent invisibles au Client. | En PR | #1088 |
 
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 

@@ -10,6 +10,8 @@ import type { ProjectDetailContext } from './context';
 
 import { isReady } from '../client/CommercialProgress';
 import ProjectBudget, { useProjectBudget } from '../execution-native/ProjectBudget';
+import GlobalCost, { useDirectSpend } from '../supply/GlobalCost';
+import { SupplyCard } from '../supply/BuyerPages';
 export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { activeRequests, budgetWarning, canEdit, commercial, id, isClient, lotName, lotStatus, project, requestCountLabel, toneOf, totalLotBudget } = ctx;
   // Le rôle concerne ce chantier. L’API Budget vérifie elle-même chaque lecture.
@@ -18,6 +20,7 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const canRead = isClient || canEdit || manager;
   const read = useProjectBudget(canRead ? id : null);
   const snapshot = read.data;
+  const spend = useDirectSpend(isClient ? id : null);
   const lots = new Map(snapshot?.lots.map(lot => [lot.requestId, lot]));
   const budgetRows: BudgetRow[] = activeRequests.map((request, index) => ({ request, index }));
   const agreedOf = (request: BudgetRow['request']) => {
@@ -46,12 +49,13 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const gaps = activeRequests.map(gapOf).filter((value): value is number => value !== null);
   const awardedGap = awardedCount > 0 && gaps.length === awardedCount ? gaps.reduce((sum, value) => sum + value, 0) : null;
   const budgetPanel = <div className="space-y-4">
-    <div className={summaryGrid} data-testid="budget-tiles">
+    {spend && snapshot ? <GlobalCost contracts={Number(snapshot.revisedAwardedMillimes)} lots={snapshot.awarded.count} spend={spend} planned={project.indicative_budget_millimes == null ? null : Number(project.indicative_budget_millimes)} /> : <div className={summaryGrid} data-testid="budget-tiles">
       <SummaryTile icon={<Coins size={20} />} value={formatTnd(project.indicative_budget_millimes)} label="Budget projet" mobileLabel="Budget" hint={`Total des lots : ${formatTnd(totalLotBudget)}`} />
       <SummaryTile icon={<Layers size={20} />} testId="budget-awarded" value={showAwarded ? formatTnd(Number(snapshot.awarded.amountMillimes)) : '—'} label="Montant attribué" mobileLabel="Attribué" hint={showAwarded ? `${awardedCount}/${activeRequests.length} lot${activeRequests.length > 1 ? 's' : ''}` : null} />
       <SummaryTile icon={<AlertTriangle size={20} />} testId="budget-gap" value={awardedGap === null ? '—' : `${awardedGap > 0 ? '+' : ''}${formatTnd(awardedGap)}`} label="Écart attribué / budget saisi" mobileLabel="Écart" />
       <SummaryTile icon={<Network size={20} />} value={toAward === null ? requestCountLabel : String(toAward)} label={toAward === null ? 'lots' : toAward > 1 ? 'lots à attribuer' : 'lot à attribuer'} />
-    </div>
+    </div>}
+    {isClient && <SupplyCard projectId={id} />}
     {budgetWarning && <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" /><span>Le total des budgets de lots ({formatTnd(totalLotBudget)}) s’écarte du budget projet ({formatTnd(project.indicative_budget_millimes)}).</span></p>}
     <Card className="p-3.5 sm:p-6"><SectionHeading title="Budget par lot" description={`${budgetRows.filter(({ request }) => request.budget_millimes != null).length}/${budgetRows.length} lots avec budget saisi. Montants indicatifs en TND. Rien ici ne déclenche de paiement, de facture ou d’engagement.`} action={isClient || canEdit ? <Link href={`/app/projects/${id}/estimate`} className={secondaryAction}><Wallet size={15} aria-hidden="true" />Budget prévisionnel détaillé</Link> : undefined} />
       <div className="mt-5"><DataTable label="Budget par lot" rows={budgetRows} columns={budgetColumns} rowKey={row => row.request.id} deck empty={<p className="py-6 text-center text-sm text-ink/60">Aucun lot actif : ajoutez un lot dans Travaux.</p>} /></div>
