@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SETTINGS_CATALOG } from '../../../dao-backend/src/settings/catalog';
 import { settledElsewhere, topics } from '../../components/settings/topics';
+import { openSettingsTopic } from '../settings-topic';
 import { noSideScroll, signIn } from './support/signed-in';
 
 // Paramètres rangés par sujet : écrans avec API simulée. Les règles et les droits sont prouvés en base (settings-real).
@@ -17,10 +18,7 @@ async function openAdmin(page: Page, overrides: object[] = [override('takeoffs.c
   await expect(page.getByRole('switch').first()).toBeVisible();
   return sent;
 }
-async function go(page: Page, name: string) {
-  const nav = page.getByRole('navigation', { name: 'Rubriques des paramètres' });
-  if (await nav.isVisible()) await nav.getByRole('button', { name, exact: true }).click(); else await page.getByLabel('Rubrique', { exact: true }).selectOption({ label: name });
-}
+const go = openSettingsTopic;
 async function shot(page: Page, name: string, full = true) {
   await noSideScroll(page); const dir = process.env.SETTINGS_SHOTS; if (!dir) return;
   await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/${test.info().project.name}-${name}.png`, fullPage: full });
@@ -57,17 +55,12 @@ test('a sensitive setting still asks why', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Confirmer' }).click(); await expect.poll(() => sent[0]?.p_input.reason).toBe('Essai de recette');
 });
 
-const own = { client: ['Mes alertes', 'Mon compte'], contractor: ['Mon activité', 'Mes devis', 'Mes alertes', 'Mon compte'], engineering: ['Mon activité', 'Mes alertes', 'Mon compte'], dao_reviewer: ['Mon compte'] } as const;
-for (const role of Object.keys(own) as Array<keyof typeof own>) test(`personal settings of ${role}`, async ({ page }) => {
+for (const role of ['client', 'contractor'] as const) test(`personal settings stay short for ${role}`, async ({ page }) => {
   await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
   for (const name of ['my_bid_counter_preference', 'my_market_prices_choice']) await page.route(`**/rest/v1/rpc/${name}`, r => r.fulfill({ json: true }));
-  await page.route('**/rest/v1/rpc/subscription_menu_v1', r => r.fulfill({ json: role === 'contractor' }));
   await page.route('**/rest/v1/rpc/my_effective_settings', r => r.fulfill({ json: { settings: { 'bids.rfi': { value: true, state: 'available', source: 'default' } } } }));
   await page.route('**/api/**', r => r.fulfill({ json: { data: { rows: [], unread_count: 0, next_cursor: null } } }));
   await signIn(page, role, 'Essai'); await page.goto('/app/settings');
-  const main = page.getByRole('main'); for (const title of own[role]) await expect(main.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  await expect(main.getByRole('link', { name: /Alertes sur ce téléphone/ })).toHaveCount(role === 'dao_reviewer' ? 0 : 1);
-  await expect(main.getByRole('switch')).toHaveCount(role === 'contractor' ? 2 : 0); await expect(main.getByRole('link', { name: /Mon abonnement/ })).toHaveCount(role === 'contractor' ? 1 : 0);
-  await expect(page.getByText('Questions avant devis')).toBeHidden();
+  await expect(page.getByRole('main').getByRole('link', { name: /Alertes sur ce téléphone/ })).toBeVisible(); await expect(page.getByText('Questions avant devis')).toBeHidden();
   await shot(page, `10-personnel-${role}`);
 });

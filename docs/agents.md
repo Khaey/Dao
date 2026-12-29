@@ -24,6 +24,7 @@
 | **CLAUDE Matériaux** (25/12/2026) | [#936](https://github.com/Khaey/Dao/issues/936) : choix des matériaux par le Client, branché sur Décisions ; responsable unique |
 | **CLAUDE Carnet** (25/12/2026) | [#926](https://github.com/Khaey/Dao/issues/926) : carnet de chantier sur téléphone (photo directe, envoi gardé sans réseau, alertes) ; responsable unique |
 | **CLAUDE Architecte** (28/12/2026) | [#1014](https://github.com/Khaey/Dao/issues/1014) : compte Architecte / Bureau d'études, contrôle du chantier, honoraires ; trois PR successives, responsable unique du développement (audit : OPT 5) |
+| **CLAUDE Paramètres** (29/12/2026) | [#1091](https://github.com/Khaey/Dao/issues/1091) : rangement des Paramètres, réglages manquants, page de chaque profil ; responsable unique |
 | **CLAUDE Abonnements** (26/12/2026) | [#974](https://github.com/Khaey/Dao/issues/974) : abonnements par profil, virement confirmé par l'Admin, désactivés par défaut ; choix du modèle et des prix attendu du propriétaire |
 | **DEV 4** | #515 centre Intégrations fermé ; #505 cadrage d'intégrations reste OPEN, aucune réactivation de session démontrée |
 

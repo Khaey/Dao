@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 10;
+export const SETTINGS_CATALOG_VERSION = 12;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -183,6 +183,35 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   value({ key: 'payments.check_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 3,
     workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
     enforcedBy: ['lot_payment_check_json'], label: 'Délai de vérification', help: 'Ensuite, le Client peut payer sans attendre D.A.O.' }),
+  value({ key: 'notifications.answer_reminder_days', type: { kind: 'int', min: 1, max: 14, unit: 'day' }, default: 2,
+    workspaces: ['client', 'contractor'], effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['send_answer_reminders'], label: 'Rappel d’une réponse attendue', help: 'Un seul rappel par demande restée sans réponse.' }),
+  value({ key: 'notifications.quiet_from_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 21,
+    workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : début de la nuit', help: 'Heure de Tunis. Les alertes attendent la fin de la nuit.' }),
+  value({ key: 'notifications.quiet_until_hour', type: { kind: 'int', min: 0, max: 23, unit: 'hour' }, default: 7,
+    workspaces: ALL, effect: 'live', sensitivity: 'normal', implemented: true,
+    enforcedBy: ['push_claim_v1'], label: 'Alertes du téléphone : fin de la nuit', help: 'Heure de Tunis. La même heure au début et à la fin supprime la pause.' }),
+  // Réglages manquants (choix d'Ahmed, 29/12/2026). Les valeurs d'origine gardent le comportement d'avant.
+  // Commission : lue seulement par la commande de l'Admin, donc envoyée à aucun espace (workspaces vide).
+  capability({ key: 'engineering.accounts', scopes: ['global'], workspaces: ['client'], delegable: false, implemented: true,
+    enforcedBy: ['initialize_my_engineering_account', 'engineering_invite_v1', 'engineering_mandate_command'], label: 'Comptes Architecte / Bureau d’études',
+    help: 'Désactivé : ni inscription ni nouvelle mission. Les missions en cours continuent.' }),
+  capability({ key: 'reviews.enabled', scopes: ['global'], workspaces: ['client'], delegable: false, implemented: true,
+    enforcedBy: ['submit_contractor_review', 'my_review_opportunities'], label: 'Avis des Clients',
+    help: 'Désactivé : aucun nouvel avis. Ceux déjà donnés restent visibles.' }),
+  value({ key: 'receptions.default_rule', type: { kind: 'enum', values: ['none', 'agreement', 'signed'] }, default: 'none',
+    workspaces: ['client'], effect: 'prospective', sensitivity: 'normal', implemented: true, enforcedBy: ['project_default_reception_rule'],
+    label: 'Procès-verbal des nouveaux chantiers', help: 'Le Client peut le changer sur son chantier.' }),
+  value({ key: 'reports.share_days', type: { kind: 'int', min: 1, max: 30, unit: 'day' }, default: 14,
+    workspaces: ['client', 'staff'], effect: 'prospective', sensitivity: 'normal', implemented: true, enforcedBy: ['project_report_share_command_v1'],
+    label: 'Durée d’un rapport partagé', help: 'Durée proposée d’abord. Le Client peut en choisir une autre.' }),
+  value({ key: 'commission.default_percent', type: { kind: 'int', min: 0, max: 20, unit: 'percent' }, default: 0,
+    workspaces: [], effect: 'prospective', sensitivity: 'normal', implemented: true, enforcedBy: ['commission_v1'],
+    label: 'Commission suggérée', help: 'Remplit d’avance la fiche du chantier. Vous confirmez toujours, puis le Client accepte. 0 : aucune.' }),
+  value({ key: 'commission.vat_percent', type: { kind: 'int', min: 0, max: 30, unit: 'percent' }, default: 19,
+    workspaces: [], effect: 'prospective', sensitivity: 'sensitive', implemented: true, enforcedBy: ['commission_command_v1'],
+    label: 'TVA de la commission', help: 'Pour les prochaines commissions. Une commission acceptée garde sa TVA.' }),
   value({ key: 'reviews.response_edit_days', type: { kind: 'int', min: 0, max: 90, unit: 'day' }, default: 30,
     workspaces: ['contractor'], effect: 'prospective', sensitivity: 'normal', implemented: true,
     enforcedBy: ['respond_to_contractor_review'], label: 'Modification d’une réponse à un avis', help: 'Temps laissé à l’Artisan pour corriger sa réponse.' }),

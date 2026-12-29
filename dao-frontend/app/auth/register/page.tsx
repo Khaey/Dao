@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
 import { Button, Input } from '../../../components/ui';
 import { invitationReturn, projectApi } from '../../../lib/collaboration';
+import { useOpenServices } from '../../../lib/open-services';
 import { ENGINEERING_ACTIVITIES, toggleActivity, type EngineeringActivity } from '../../../lib/engineering-work';
 import { signUpErrorMessage, type SignUpAnswers } from '../../../lib/account-setup';
 import { readPendingSimulation } from '../../../components/simulator/storage';
@@ -47,6 +48,7 @@ export default function Register() {
   const [awaiting, setAwaiting] = useState(false);
   const [resent, setResent] = useState('');
   const [fromMission, setFromMission] = useState(false);
+  const engineeringOpen = useOpenServices().engineering;
 
   useEffect(() => {
     const target = invitationReturn(window.location.search);
@@ -206,7 +208,7 @@ export default function Register() {
               <p className="mt-1 text-sm text-ink/55">Ce type est défini par l’invitation et ne peut pas être modifié.</p>
             </div> : <fieldset className="grid grid-cols-[2fr_3fr] gap-2 short:gap-1.5 sm:grid-cols-2 lg:gap-2.5">
               <legend className="mb-1 text-sm font-semibold text-ink lg:mb-1.5 lg:short:mb-1">Type de compte <span className="text-red-600">(obligatoire)</span></legend>
-              {accountChoices.map(({ value, title, text }) => (
+              {accountChoices.filter(choice => choice.value !== 'engineering' || engineeringOpen || fromMission).map(({ value, title, text }) => (
                 <div key={value} className={`rounded-xl border bg-[#fffdf9] transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-teal ${value === 'engineering' ? 'col-span-2' : ''} ${accountType === value ? 'border-teal bg-teal/5' : 'border-line hover:border-teal/50'}`}>
                   <label className={`flex cursor-pointer items-start gap-2 px-2.5 pt-2 short:pt-1.5 lg:gap-2.5 lg:px-3 ${value === 'engineering' && accountType === value ? '' : 'pb-2 short:pb-1.5'}`}>
                     <input className="mt-1 short:mt-0.5 lg:short:mt-1 accent-teal" type="radio" name="account_type" value={value} checked={accountType === value} onChange={() => setAccountType(value)} required />

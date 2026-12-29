@@ -25,6 +25,7 @@ export const topics: Topic[] = [
   ], links: [{ href: '/app/dao/users', label: 'Signataire de D.A.O.', help: 'La personne qui signe les contrats pour D.A.O. Ouvrez son compte pour la choisir.' }] },
   { id: 'works', title: 'Travaux', icon: HardHat, groups: [
     { title: 'Métrés', keys: ['takeoffs.client_validation'] },
+    { title: 'Contrôle et réception', keys: ['engineering.accounts', 'receptions.default_rule'] },
     { title: 'Matériaux', keys: ['materials.client_choice', 'materials.max_options'] },
   ], links: [{ href: '/app/dao/users', label: 'Architecte de D.A.O.', help: 'Le compte qui contrôle les travaux pour D.A.O. Ouvrez son compte pour le choisir.' }] },
   { id: 'payment', title: 'Paiement', icon: Wallet, groups: [
@@ -34,14 +35,16 @@ export const topics: Topic[] = [
   ] },
   { id: 'pros', title: 'Professionnels et avis', icon: BadgeCheck, groups: [
     { title: 'Vérification', keys: ['moderation.badge_pieces', 'moderation.portfolio_edit_review', 'insurance.reminder_days'] },
-    { title: 'Avis', keys: ['reviews.response_edit_days'] },
+    { title: 'Avis', keys: ['reviews.enabled', 'reviews.response_edit_days'] },
   ] },
   { id: 'messages', title: 'Messages et fichiers', icon: MessageSquare, groups: [
+    { title: 'Rappels et alertes', keys: ['notifications.answer_reminder_days', 'notifications.quiet_from_hour', 'notifications.quiet_until_hour'] },
+    { title: 'Rapports partagés', keys: ['reports.share_days'] },
     { title: 'Limites', keys: ['messaging.max_per_minute', 'uploads.max_file_mb'] },
   ] },
-  { id: 'revenue', title: 'Revenus de D.A.O.', icon: Coins, groups: [], links: [
+  { id: 'revenue', title: 'Revenus de D.A.O.', icon: Coins, groups: [{ title: 'Commission', keys: ['commission.default_percent', 'commission.vat_percent'] }], links: [
     { href: '/app/dao/subscriptions', label: 'Abonnements', help: 'Profils payants, prix, essai gratuit et compte bancaire.' },
-    { href: '/app/dao/projects', label: 'Commission', help: 'Elle se choisit chantier par chantier, dans la fiche du chantier.' },
+    { href: '/app/dao/projects', label: 'Commission d’un chantier', help: 'Elle se choisit chantier par chantier, dans la fiche du chantier.' },
   ] },
   { id: 'integrations', title: 'Prestataires', icon: Plug, groups: [] },
 ];

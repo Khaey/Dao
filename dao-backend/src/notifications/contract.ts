@@ -19,7 +19,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'commission_proposed' | 'commission_due' | 'commission_confirmed' | 'commission_rejected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
-export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
+export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null; reminded: boolean; project_title: string | null };
 export type NotificationPage = { rows: NotificationItem[]; unread_count: number; workspace: NotificationWorkspace; next_cursor: string | null };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -153,11 +153,12 @@ export function notificationPage(value: unknown, limit: number): NotificationPag
     if (typeof row.target_id !== 'string' || !uuid.test(row.target_id)
         || (row.source_id !== undefined && row.source_id !== null && (typeof row.source_id !== 'string' || !uuid.test(row.source_id)))) fail();
     if ((row.kind === 'invitation_expiring') !== row.action_required || (row.kind === 'invitation_expiring') !== (row.expires_at !== null)) fail();
+    if (![undefined, null, true, false].includes(row.reminded) || (row.project_title != null && typeof row.project_title !== 'string')) fail();
     ids.add(row.id);
     const sourceId = row.source_id ?? null;
     return { id: row.id, kind: row.kind, title: notificationTitles[row.kind as NotificationKind], created_at: row.created_at,
       read_at: row.read_at, href: notificationHref(row.kind, row.target_id, data.workspace, sourceId ?? undefined),
-      action_required: row.action_required, expires_at: row.expires_at, target_id: row.target_id, source_id: sourceId };
+      action_required: row.action_required, expires_at: row.expires_at, target_id: row.target_id, source_id: sourceId, reminded: row.reminded === true, project_title: row.project_title ?? null };
   });
   if (data.has_more && rows.length !== limit) fail();
   const last = rows.at(-1);

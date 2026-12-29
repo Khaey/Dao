@@ -21,7 +21,7 @@ type View = TopicId | Tool;
 const tools: Array<[Tool, string, LucideIcon]> = [['exceptions', 'Exceptions', ListChecks], ['delegations', 'Délégations', UserCog], ['preview', 'Vérifier un compte', UserSearch], ['history', 'Historique', HistoryIcon], ['fixed', 'Règles fixes', ShieldCheck]];
 const fixedRules = ['Attribution commerciale par lot uniquement, jamais par sous-lot.', 'Accès aux données : JWT et RLS font foi ; un paramètre ne donne jamais un accès.',
   'Suspension de compte : gérée dans Utilisateurs & rôles, pas ici.', 'Effets juridiques de la signature, de la réception et des garanties : décision séparée.',
-  'Devise TND / millimes ; fiscalité hors paramètres.', 'Le logiciel ne déplace aucun argent : il garde la trace de ce que chacun a confirmé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
+  'Devise TND, comptée en millimes.', 'Le logiciel ne déplace aucun argent : il garde la trace de ce que chacun a confirmé.', 'Notifications critiques (attribution, revue, contrat) non désactivables.',
   'Secrets et exploitation (Supabase, e-mail, VPS, OCE) hors de l’interface produit.', 'Choix des titulaires (opt-in Artisan, coordonnées publiques, contrat par chantier) : modifiables seulement par eux.'];
 type Def = (typeof SETTINGS_CATALOG)[number];
 type Ask = (action: 'set' | 'clear', input: Record<string, unknown>, summary: string) => void;

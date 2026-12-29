@@ -8,6 +8,7 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
 import { askDaoPrice, CONTROL_LABEL, DAO_OFFICE, inviteArchitect, MISSIONS, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
 import { readFees, type EngineeringFee } from '../../lib/engineering-fees';
+import { useOpenServices } from '../../lib/open-services';
 import FeeCard from '../engineering-account/FeeCard';
 import { RoundIcon, soft, Title } from './parts';
 
@@ -97,6 +98,7 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   const [team, setTeam] = useState<EngineeringTeamView | null>(null); const [fees, setFees] = useState<EngineeringFee[]>([]);
   const [pick, setPick] = useState<Choice>('me'); const [extra, setExtra] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [ask, dialog] = useConfirm();
+  const open = useOpenServices().engineering;
   const load = useCallback(async () => { try { const [now, prices] = await Promise.all([readTeam(projectId), readFees(projectId)]); setFees(prices); setTeam(now); setError(''); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
   useEffect(() => { void load(); }, [load]);
   // Une notification vise une mission précise de cette liste.
@@ -108,7 +110,7 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   const ended = fees.filter(fee => fee.offer?.state === 'accepted' && !['proposed', 'active'].includes(fee.status));
   const controller = rows.find(row => row.open && row.missions.includes('control'));
   const chosen: Choice = controller ? controller.daoOffice ? 'dao' : 'architect' : pick, wanted = pick === 'architect';
-  const offered = choices.filter(({ id }) => id !== 'dao' || team.daoOffice || chosen === 'dao');
+  const offered = choices.filter(({ id }) => id === 'dao' ? team.daoOffice || chosen === 'dao' : id === 'me' || open || chosen === 'architect');
   const known: Known[] = [...team.missions.filter(item => item.status !== 'declined' && item.professionalId && !item.daoOffice).map(item => ({ key: item.professionalId!, name: item.name, professionalId: item.professionalId!, email: null, missions: item.missions })),
     ...team.waiting.map(item => ({ key: item.id, name: item.email, professionalId: null, email: item.email, missions: item.missions }))].filter((item, i, all) => all.findIndex(entry => entry.key === item.key) === i);
   async function stop(row: typeof rows[number], next: Choice = 'me') {
@@ -142,6 +144,6 @@ export default function WorksControl({ projectId }: { projectId: string }) {
     {extra || wanted && !controller && !known.length ? <InviteForm projectId={projectId} control={wanted} onControl={controller ? undefined : () => setPick(value => value === 'architect' ? 'me' : 'architect')} onSent={sent} onCancel={() => { setExtra(false); setPick('me'); }} />
       : wanted && !controller ? <KnownArchitects projectId={projectId} people={known} onSent={sent} onOther={() => setExtra(true)} />
       : <>{pick === 'dao' && !controller && <AskDao projectId={projectId} onSent={sent} />}
-        <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); if (pick === 'dao') setPick('me'); setExtra(true); }}>Ajouter un architecte</ToolButton></Card></>}
+        {open && <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-bold">Besoin d’un architecte pour autre chose ?</p><p className={soft}>Facultatif : plans, métrés, avis sur les offres, permis de construire.</p></div><ToolButton className="min-h-11 max-sm:w-full max-sm:justify-center" onClick={() => { setMessage(''); if (pick === 'dao') setPick('me'); setExtra(true); }}>Ajouter un architecte</ToolButton></Card>}</>}
   </section>;
 }

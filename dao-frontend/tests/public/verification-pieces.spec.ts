@@ -1,3 +1,4 @@
+import { openSettingsTopic } from '../settings-topic';
 import { expect, test, type Page } from '@playwright/test';
 import { noSideScroll, signIn } from './support/signed-in';
 
@@ -58,7 +59,7 @@ test('l’Admin règle les pièces exigées dans Paramètres', async ({ page }, 
   await open(page, 'dao_admin', '/app', { files: [] });
   await page.route('**/rest/v1/rpc/admin_settings_overview', route => route.fulfill({ json: { catalog_version: 6, version: 1, overrides: [], trades: [], definitions: [] } }));
   await page.route('**/rest/v1/rpc/admin_setting_command', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: {} }); });
-  await page.goto('/app/dao/settings');
+  await page.goto('/app/dao/settings'); await openSettingsTopic(page, 'Professionnels et avis');
   const pieces = page.getByRole('group', { name: 'Pièces exigées pour « Vérifié par D.A.O. »' });
   await expect(pieces.getByRole('checkbox', { name: 'Pièce d’identité' })).toBeChecked();
   await expect(pieces.getByRole('checkbox', { name: 'RNE ou patente' })).toBeChecked();
@@ -68,6 +69,6 @@ test('l’Admin règle les pièces exigées dans Paramètres', async ({ page }, 
   await pieces.getByRole('checkbox', { name: 'Assurance' }).click();
   await page.getByLabel('Motif (obligatoire)').fill('Assurance exigée');
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Modification enregistrée' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Enregistré.' })).toBeVisible();
   expect(sent[0].p_input).toMatchObject({ key: 'moderation.badge_pieces', scope: 'global', value: ['identity', 'activity', 'insurance'] });
 });
