@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Clock3, LifeBuoy, MessageCircleQuestion, Plus, RefreshCw } from 'lucide-react';
 import { Card } from '../ui';
 import TicketThread, { StatusBadge } from './TicketThread';
@@ -19,11 +19,15 @@ function NewRequest({ origin, onCancel, onCreated }: { origin: SupportOrigin | n
   const [shareOrigin, setShareOrigin] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const pending = useRef<{ fingerprint: string; key: string } | null>(null);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (subject.trim().length < 4 || !category || !body.trim()) { setError('Indiquez un sujet (4 caractères minimum), une catégorie et votre message.'); return; }
     setSending(true); setError('');
-    try { onCreated(await createTicket({ subject: subject.trim(), category, body: body.trim(), origin: shareOrigin ? origin : null })); }
+    const request = { subject: subject.trim(), category, body: body.trim(), origin: shareOrigin ? origin : null };
+    const fingerprint = JSON.stringify(request);
+    if (pending.current?.fingerprint !== fingerprint) pending.current = { fingerprint, key: crypto.randomUUID() };
+    try { onCreated(await createTicket(request, pending.current.key)); pending.current = null; }
     catch (exception) { setError(exception instanceof SupportUnavailable ? 'L’assistance n’est pas encore ouverte : votre demande n’a pas été envoyée.' : (exception as Error).message); }
     finally { setSending(false); }
   }
