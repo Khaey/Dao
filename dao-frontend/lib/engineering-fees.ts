@@ -6,7 +6,7 @@ import type { StatusTone } from '../components/ui';
 export type FeePayment = { id: string; installmentNo: number | null; amountMillimes: string; paidOn: string; method: string; state: 'declared' | 'confirmed' | 'disputed'; reason: string | null };
 export type FeeInstallment = { label: string; amountMillimes: string };
 export type FeeOffer = { id: string; kind: 'fixed' | 'visit'; amountMillimes: string; installments: FeeInstallment[]; state: 'open' | 'accepted' | 'refused'; createdAt: string };
-export type EngineeringFee = { mandateId: string; projectId: string; status: string; missions: string[]; createdAt: string; site: string; name: string; offer: FeeOffer | null; payments: FeePayment[] };
+export type EngineeringFee = { mandateId: string; projectId: string; status: string; missions: string[]; createdAt: string; site: string; name: string; daoOffice?: boolean; offer: FeeOffer | null; payments: FeePayment[] };
 
 const problems: Record<string, string> = {
   fee_archived: 'Ce chantier est archivé.', fee_closed: 'Cette proposition vient de changer. Actualisez la page.', fee_accepted: 'Le Client a déjà accepté votre prix.',

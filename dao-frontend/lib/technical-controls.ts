@@ -46,15 +46,28 @@ export const MISSIONS = [
   { id: 'reception', label: 'Aide à la réception' }, { id: 'permit', label: 'Dossier de permis de construire' },
 ] as const;
 export const CONTROL_LABEL = 'Contrôle des travaux';
+export const DAO_OFFICE = 'Le bureau d’études de D.A.O.';
 export const PRICES_LABEL = 'Il peut voir les prix';
 export const missionLabel = (id: string) => id === 'control' ? CONTROL_LABEL : id === 'offer_prices' ? 'Prix des offres visibles' : MISSIONS.find(item => item.id === id)?.label ?? id;
-export type TeamMission = { id: string; professionalId?: string; name: string; status: 'proposed' | 'active' | 'declined'; missions: string[]; accordRequired: boolean; createdAt: string };
+export type TeamMission = { id: string; professionalId?: string; name: string; daoOffice?: boolean; status: 'proposed' | 'active' | 'declined'; missions: string[]; accordRequired: boolean; createdAt: string };
 export type WaitingInvitation = { id: string; email: string; missions: string[]; accordRequired: boolean; createdAt: string };
-export type EngineeringTeamView = { missions: TeamMission[]; waiting: WaitingInvitation[] };
+/** `daoOffice` : D.A.O. a désigné un compte et peut contrôler ce chantier. */
+export type EngineeringTeamView = { daoOffice?: boolean; missions: TeamMission[]; waiting: WaitingInvitation[] };
 export async function readTeam(projectId: string): Promise<EngineeringTeamView> {
   const { data, error } = await supabaseBrowser().rpc('engineering_team_v1', { p_project_id: projectId });
   if (error) throw new Error('L’équipe technique est momentanément indisponible.');
   return data as EngineeringTeamView;
+}
+/** Demande sans engagement : la mission ne s'ouvre qu'avec un prix accepté par le Client. */
+export async function askDaoPrice(projectId: string) {
+  const { error } = await supabaseBrowser().rpc('engineering_dao_request_v1', { p_project_id: projectId });
+  if (error) throw new Error(error.hint === 'office_unavailable' ? 'D.A.O. ne peut pas contrôler ce chantier pour le moment.' : error.hint === 'mission_control_taken' ? 'Quelqu’un contrôle déjà ce chantier. Actualisez la page.' : 'La demande n’est pas partie. Réessayez.');
+}
+/** Compte qui contrôle les chantiers pour D.A.O. ; sans argument, lecture seule. Réservé à l'Admin. */
+export async function daoOffice(input: { userId: string; active: boolean } | null = null): Promise<string | null> {
+  const { data, error } = await supabaseBrowser().rpc('engineering_dao_office_v1', { p_input: input });
+  if (error) throw new Error('Bureau d’études de D.A.O. indisponible.');
+  return data?.userId ?? null;
 }
 export const inviteArchitect = (input: { projectId: string; email: string | null; professionalId: string | null; missions: string[]; accordRequired: boolean }) =>
   call<{ state: 'proposed' } | { state: 'waiting'; sent: boolean }>('', { action: 'invite', ...input });
