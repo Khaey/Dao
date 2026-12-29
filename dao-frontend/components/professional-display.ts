@@ -12,7 +12,7 @@ export const professionalTypeNames: Record<string, string> = {
 export type AvailabilityState = 'now' | 'soon' | 'to_discuss' | 'unavailable';
 type AvailabilityInput = { availability?: string | null; available_from?: string | null };
 
-import { tunisCalendarDay } from '../lib/tunis-calendar';
+import { tunisCalendarDay } from '../../dao-backend/src/project-journey/tunis-calendar';
 
 const today = () => tunisCalendarDay();
 
