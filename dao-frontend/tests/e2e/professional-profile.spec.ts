@@ -10,7 +10,14 @@ test('PRO : six sections, dossier privé, réalisation modérée, consultation c
   await login(page,e2eArtisan!);await page.goto('/app/artisan/profile');
   await expect(page.getByRole('heading',{name:'Mon dossier professionnel'})).toBeVisible();
   for(const name of ['Présentation','Coordonnées & zones','Informations légales','Réalisations','Vérification','Aperçu client'])await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Voir les chantiers ouverts'})).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const openProjects = page.getByRole('link',{name:'Voir les chantiers ouverts'});
+  await expect(openProjects).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  if (info.project.name === 'mobile') {
+    const readiness = (await page.getByTestId('bid-readiness').boundingBox())!;
+    const action = (await openProjects.boundingBox())!;
+    expect(action.y).toBeGreaterThanOrEqual(readiness.y + readiness.height - 1);
+    expect(action.width).toBeGreaterThanOrEqual(readiness.width - 1);
+  }
   await page.screenshot({path:info.outputPath('professional-editor.png'),fullPage:true});
   const foundedYear = page.getByLabel('Année de création', {exact:true});
   const initialYear = await foundedYear.inputValue();
