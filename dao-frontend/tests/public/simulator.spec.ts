@@ -396,6 +396,14 @@ test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après i
   expect(new Set(summaryBounds.map(tile => tile.height)).size).toBe(1);
   const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth));
   expect(summaryFits).toBe(true);
+  const complexityWord = summaryValues.filter({ hasText: 'Intermédiaire' }).locator('span').first();
+  await expect(complexityWord).toHaveText('Intermédiaire');
+  // Range measures actual rendered text, not the span's full box: no split word at 390 px.
+  expect(await complexityWord.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getClientRects().length;
+  })).toBe(1);
   await page.screenshot({ path: testInfo.outputPath('1098-commerce-80.png'), fullPage: true });
   await testInfo.attach('1098-commerce-80', { path: testInfo.outputPath('1098-commerce-80.png'), contentType: 'image/png' });
   const area = page.getByLabel('Surface totale construite');
