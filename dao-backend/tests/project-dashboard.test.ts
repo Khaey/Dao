@@ -21,16 +21,16 @@ test('#619 tableau de bord : agrégation, compteurs et accroche sans retard inve
   const out = aggregateDashboard([{ projectId: 'a', title: 'Villa', today: a, maxDelayDays: 6 }, { projectId: 'b', title: 'École', today: b, maxDelayDays: 0 }]);
   assert.equal(out.projects, 2); assert.equal(out.percent, 65); assert.equal(out.lotsRunning, 1); assert.equal(out.lotsDone, 1); assert.equal(out.decisions, 3);
   assert.equal(out.maxDelayDays, 6); assert.equal(out.delayProject, 'Villa'); assert.equal(out.delayKnown, true);
-  assert.equal(out.headline, '2 chantiers suivis à 65 % d’avancement moyen pondéré par les montants. Le retard le plus important est de 6 jours (Villa). 3 décisions vous attendent.');
+  assert.equal(out.headline, '2 chantiers suivis à 65 % d’avancement moyen pondéré par les montants. Retard maximal connu : 6 jours (Villa), sur 2 chantiers vérifiés sur 2. 3 décisions vous attendent.');
 });
 
 test('#619 tableau de bord : retard inconnu n\'est pas zéro, chantier sans lot ignoré', () => {
   const a = today('a', [lot('1', 1000, 10)]);
   const empty = today('e', []);
   const out = aggregateDashboard([{ projectId: 'a', title: 'Villa', today: a, maxDelayDays: null }, { projectId: 'e', title: 'Brouillon', today: empty, maxDelayDays: null }]);
-  assert.equal(out.projects, 1); assert.equal(out.maxDelayDays, null); assert.equal(out.delayKnown, false);
+  assert.equal(out.projects, 1); assert.equal(out.maxDelayDays, null); assert.equal(out.delayKnown, false); assert.deepEqual(out.delayCoverage, { knownProjects: 0, totalProjects: 1 });
   assert.doesNotMatch(out.headline, /retard/);
-  assert.equal(aggregateDashboard([]).projects, 0);
+  assert.equal(aggregateDashboard([]).projects, 0); assert.deepEqual(aggregateDashboard([]).delayCoverage, { knownProjects: 0, totalProjects: 0 });
 });
 
 test('#619 tableau de bord : dernières preuves, les plus récentes d\'abord, limitées', () => {
@@ -69,4 +69,12 @@ test('#992 solde : un trop versé ne cache jamais un reste à payer', () => {
   assert.deepEqual(balanceParts(['-1000000', '1000000']), { remainingMillimes: '1000000', overpaidMillimes: '1000000', netMillimes: '0' });
   assert.deepEqual(balanceParts(['0', '2500']), { remainingMillimes: '2500', overpaidMillimes: '0', netMillimes: '2500' });
   assert.equal(balanceParts(['1000', null]), null); assert.equal(balanceParts([]), null);
+});
+
+
+test('#979 D12 : un retard connu affiche son dénominateur quand un autre chantier est illisible', () => {
+  const a = today('a', [lot('1', 1000, 10)]), b = today('b', [lot('2', 1000, 0)]);
+  const out = aggregateDashboard([{ projectId: 'a', title: 'Villa', today: a, maxDelayDays: 5 }, { projectId: 'b', title: 'École', today: b, maxDelayDays: null }]);
+  assert.equal(out.maxDelayDays, 5); assert.deepEqual(out.delayCoverage, { knownProjects: 1, totalProjects: 2 });
+  assert.match(out.headline, /Retard maximal connu : 5 jours \(Villa\), sur 1 chantier vérifié sur 2\./);
 });

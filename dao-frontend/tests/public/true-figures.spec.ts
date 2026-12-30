@@ -46,13 +46,13 @@ test('accueil : une décision du chantier est comptée, disparaît une fois pris
   await expect(tile).toContainText(/0\s*Décision en attente/i);
   await expect(todo).not.toContainText('décision à traiter');
   count = null; await page.reload();
-  await expect(tile).toContainText(/—\s*Décision en attente/i);
+  await expect(tile).toContainText(/—\s*vérification incomplète/i);
 });
 
 test('avancement : jamais 100 % quand un lot n’a pas commencé', async ({ page }) => {
   await open(page, () => 0);
   await page.goto('/app');
-  await expect(page.getByText(/1 chantier en cours à 99 % en moyenne/)).toBeVisible();
+  await expect(page.getByText(/1 chantier suivi à 99 % d’avancement moyen pondéré par les montants/)).toBeVisible();
   await page.goto(`/app/projects/${id}`);
   await expect(page.getByText(/Avancement global à 99 %/)).toBeVisible();
 });
