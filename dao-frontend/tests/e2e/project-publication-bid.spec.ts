@@ -194,8 +194,8 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(secondArtisan.getByText(/Version 2 soumise/)).toBeVisible();
   await secondArtisanContext.close();
 
-  // Les artisans de cette fixture sont vérifiés, mais leurs dossiers publics ne sont pas approuvés.
-  // Attendre les deux lectures réelles, pas seulement l'état initial (liens masqués).
+  // Les dossiers de ces artisans peuvent avoir été approuvés par un autre scénario du worker.
+  // Attendre leurs lectures réelles : seuls les dossiers autorisés doivent produire un lien.
   const profileIds = await adminRows<{ id: string }>('contractor_profiles', `user_id=in.(${e2eArtisan!.id},${e2eSecondArtisan!.id})&select=id`);
   expect(profileIds).toHaveLength(2);
   const profileReads = profileIds.map(({ id }) => page.waitForResponse(response => {
@@ -209,8 +209,13 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   await expect(comparison.getByTestId('offer-card')).toHaveCount(2);
   const profileLinks = comparison.getByRole('link', { name: 'Consulter la fiche professionnelle' });
-  for (const response of await Promise.all(profileReads)) expect(response.status()).toBe(403);
-  await expect(profileLinks).toHaveCount(0);
+  const readable: string[] = [];
+  for (const response of await Promise.all(profileReads)) {
+    expect([200, 403]).toContain(response.status());
+    if (response.ok()) { const profile = (await response.json()).data; expect(profile.preview).toBe(false); readable.push(profile.id); }
+  }
+  await expect(profileLinks).toHaveCount(readable.length);
+  for (const id of readable) await expect(comparison.locator(`a[href="/app/professionals/${id}"]`)).toHaveCount(1);
   await expect(comparison.getByText('Version révisée avec délai actualisé.', { exact: true })).toBeVisible();
   for (const card of await comparison.getByTestId('offer-card').all()) await card.locator('summary').click();
   await expect(comparison.getByText('Tube cuivre', { exact: false })).toBeVisible();
