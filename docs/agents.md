@@ -1,6 +1,18 @@
 # D.A.O. — Registre des agents et responsabilités
 
-> **À lire d'abord : [point de situation du 27/12/2026 pour PILOT 14](pilot/pilot-14-reprise-2026-12-27.md)** (livré, en cours, à décider). Les états plus bas sont datés.
+> **Reprise du 30 décembre 2026** — [Guide commun et mise à jour après mission](pilot/reprise.md). Le [bilan du 27 décembre](pilot/pilot-14-reprise-2026-12-27.md) est un instantané.
+
+| Équipe | Responsabilité et repère |
+|---|---|
+| PILOT 14 | Coordination, arbitrage et vérification. Ahmed conserve le visa visuel et les décisions produit. |
+| Claude Coordinateur et fils métier | Conception et réalisation selon chaque issue. Coordination des interfaces communes et des consignes Claude. |
+| DEV 7 | Métré #1010 et corrections de parcours #979. |
+| MCO 1 | Reprise opérationnelle de #1098, corrections et non-régression. Le titre initial OPT 5 ne vaut pas double affectation. |
+| OPT 5 | Contre-validation indépendante, recette et conformité Deck. |
+| COP 7 et BIS 1 | Respectivement CI #85 et architecture, parité, déploiement #631 selon mandat. |
+| DEV 20 et OPT 20 | Reprise de contexte avant affectation. Vérifier séparément les accès et lire la mission actuelle. Les anciens tickets ne réactivent aucun mandat. |
+
+## Archives des affectations
 
 **État GitHub vérifié au 04 novembre 2026.** Coordination courante : **[PILOT 14 — #556](https://github.com/Khaey/Dao/issues/556)**. Passation complète : [PILOT 14](pilot/pilot-14-handover.md), [deux contre-audits indépendants](pilot/pilot-14-independent-reviews.md), [archives originales v1](pilot/audits/2026-11-03-second-avis-v1.md) et [v2](pilot/audits/2026-11-03-second-avis-v2.md). Historique : [PILOT 13 — #511](https://github.com/Khaey/Dao/issues/511) et [PILOT 12 — #436](https://github.com/Khaey/Dao/issues/436), **non actuels**. Les statuts ci-dessous sont un snapshot ; les issues ouvertes et sessions silencieuses **ne prouvent pas** qu'un agent exécute effectivement du travail.
 

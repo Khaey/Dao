@@ -11,8 +11,8 @@ import { ActionDialog, Card, DataTable, Input, StatusBadge, ToolButton, dialogAc
 import { cn } from '../../lib/utils';
 import { tunisDay } from '../../lib/tunis-day';
 import { askPrice, cheapest, closeRequest, invitationLink, inviteSupplier, keepQuote, longDay, message, orderQuote, orderState, quantity, readAmount, readBuyer, readSuppliers, requestState, shortDay, tnd, type BuyerRequest, type SupplyBuyer, type SupplyKind, type SupplyOrder, type SupplyQuote } from '../../lib/supply';
-import OrderPage, { shortPeriod } from './OrderPage';
-import { Alert, Field, H, Waiting, choice, selectClass, site, soft, textLink, useRead } from './parts';
+import OrderPage from './OrderPage';
+import { Alert, Field, H, Waiting, choice, selectClass, shortPeriod, site, soft, textLink, useRead } from './parts';
 
 const useBuyer = (projectId: string) => useRead(useCallback(() => readBuyer(projectId), [projectId]));
 const awarded = (buyer: SupplyBuyer, request: BuyerRequest) => request.role === 'client' ? buyer.role === 'client' : buyer.lots.some(lot => lot.id === request.lotId && lot.awarded);
@@ -188,5 +188,5 @@ export function BuyerOrder({ projectId, orderId }: { projectId: string; orderId:
   const request = data?.requests.find(item => item.orders.some(order => order.id === orderId)), order = request?.orders.find(item => item.id === orderId);
   if (!request || !order) return <Waiting title="Commande" back={back} photo={site} error={data ? 'Cette commande n’existe pas ou n’est pas la vôtre.' : error} retry={() => void load()} />;
   const quote = request.quotes.find(item => item.id === order.quoteId);
-  return <OrderPage side="buyer" order={order} title={request.title} back={back} reload={load} rental={quote?.from && quote.to ? { from: quote.from, to: quote.to, depositMillimes: quote.depositMillimes } : null} />;
+  return <OrderPage side="buyer" order={order} title={request.title} back={back} reload={load} />;
 }

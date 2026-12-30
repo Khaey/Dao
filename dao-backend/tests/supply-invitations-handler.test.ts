@@ -45,6 +45,7 @@ test('supply notifications open the right screen on each side', () => {
   const href = (kind: string) => notificationHref(kind as NotificationKind, target, 'contractor', id);
   assert.equal(href('supply_sale_request'), `/app/fournisseur/demandes/${id}`); assert.equal(href('supply_sale_order'), `/app/fournisseur/commandes/${id}`);
   assert.equal(href('supply_buy_quote'), `/app/achats/${target}/demande/${id}`); assert.equal(href('supply_buy_payment'), `/app/achats/${target}/commande/${id}`);
-  assert.equal(Object.keys(notificationTitles).filter(kind => kind.startsWith('supply_')).length, 10);
+  assert.equal(href('supply_sale_rental'), `/app/fournisseur/commandes/${id}`); assert.equal(href('supply_buy_rental'), `/app/achats/${target}/commande/${id}`);
+  assert.equal(Object.keys(notificationTitles).filter(kind => kind.startsWith('supply_')).length, 12);
   assert.throws(() => notificationHref('supply_buy_quote' as NotificationKind, target, 'contractor'));
 });

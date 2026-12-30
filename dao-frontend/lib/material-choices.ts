@@ -46,7 +46,7 @@ export function supplementToMillimes(text: string): string | null {
 }
 
 /** Photo légère pour un téléphone : 1 600 px au plus, JPEG, sans la position GPS. */
-async function lightPhoto(file: File): Promise<Blob> {
+export async function lightPhoto(file: File): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image(); image.src = url; await image.decode();
