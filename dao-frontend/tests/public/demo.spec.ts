@@ -236,3 +236,17 @@ for(const first of ['plinthes','carrelage'] as const){
     }
   });
 }
+
+
+test('Une route absente en démo affiche une sortie et revient à l’accueil',async({page},info)=>{
+  const capture=monitor(page,info);
+  await page.goto('/demo',{waitUntil:'networkidle'});
+  const app=await enter(page,'Client');
+  await expect(app.getByTestId('dashboard-counters')).toBeVisible();
+  await app.locator('body').evaluate(body=>{const a=document.createElement('a');a.href='/app/demo-route-inexistante';body.append(a);a.click();a.remove();});
+  await expect(app.getByText('Cette page de démonstration est indisponible.',{exact:true})).toBeVisible();
+  await capture('route-indisponible');
+  await app.getByRole('button',{name:'Retour à l’accueil'}).click();
+  await expect(app.getByTestId('dashboard-counters')).toBeVisible();
+  await capture('retour-accueil');
+});
