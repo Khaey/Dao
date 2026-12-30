@@ -144,7 +144,7 @@ export function uniqueScopeKey(base: string, taken: string[]): string {
 export type TakeoffStatus = 'draft' | 'submitted' | 'validated';
 export type ViewerRole = { isOwner: boolean; isAdmin: boolean; isAssignedManager: boolean; hasAssignedManager: boolean;
   /** Réglage `takeoffs.client_validation` résolu pour ce chantier (#556 §5.1) ; absent = non autorisé. */
-  clientCanValidate?: boolean };
+  clientCanValidate?: boolean | null };
 
 /**
  * Actions proposées à l'écran. La base reste seule juge (RLS/RPC #548) ; l'écran est **plus
@@ -154,12 +154,14 @@ export type ViewerRole = { isOwner: boolean; isAdmin: boolean; isAssignedManager
 export function takeoffActions(role: ViewerRole, takeoff: { status: TakeoffStatus; currentStatus: 'calculated' | 'insufficient_data' | null } | null) {
   const canWrite = role.isOwner || role.isAdmin || role.isAssignedManager;
   const canValidateRole = role.isOwner ? role.clientCanValidate === true : role.isAdmin || role.isAssignedManager;
+  const validationRightsUnknown = role.isOwner && role.clientCanValidate === null;
   return {
     canWrite,
     canCalculate: canWrite,
+    validationRightsUnknown,
     canSubmit: canWrite && takeoff?.status === 'draft' && takeoff.currentStatus === 'calculated',
     canValidate: canValidateRole && takeoff?.status === 'submitted',
-    awaitingValidation: takeoff?.status === 'submitted' && !canValidateRole,
+    awaitingValidation: takeoff?.status === 'submitted' && !canValidateRole && !validationRightsUnknown,
   };
 }
 
