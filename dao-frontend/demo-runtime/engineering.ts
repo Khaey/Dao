@@ -6,7 +6,7 @@ export const engineerName = 'Cabinet Horizon (démo)';
 const key = (n: number) => '00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 export const villa = key(1), tunis = key(100001), floor = key(701);
 const controlMandate = key(39002), studyMandate = key(39003), studyId = key(39004);
-const lotId = key(100500);
+export const lotId = key(100700);
 const day = '2026-12-22T09:00:00Z';
 const denied = () => { throw new Error('Cette opération est indisponible pour ce mandat de démonstration.'); };
 export function initialEngineeringState() {
@@ -51,7 +51,7 @@ export function engineeringFees(s:EngineeringState) {
 }
 export function engineeringOffers(s:EngineeringState) {
   return [{lotId,mandateId:studyMandate,projectId:tunis,site:'Appartement Les Berges · Tunis',lot:'Carrelage séjour et cuisine',scope:'Sol en grès cérame sur 74 m²',pricesVisible:false,works:[],
-    offers:[{itemId:key(39008),number:1,submittedAt:day,durationDays:15,inclusions:'Pose sur 74 m², joints compris',exclusions:'Dépose de l’ancien sol',priceMillimes:null,lines:[]},{itemId:key(39009),number:2,submittedAt:day,durationDays:10,inclusions:'Dépose, fourniture et pose',exclusions:null,priceMillimes:null,lines:[]}],opinion:s.opinion}];
+    offers:[{itemId:key(110707),number:1,submittedAt:day,durationDays:15,inclusions:'Pose sur 74 m², joints compris',exclusions:'Dépose de l’ancien sol',priceMillimes:null,lines:[]},{itemId:key(110708),number:2,submittedAt:day,durationDays:10,inclusions:'Dépose, fourniture et pose',exclusions:null,priceMillimes:null,lines:[]},{itemId:key(110700),number:3,submittedAt:'2026-12-09T14:20:00Z',durationDays:11,inclusions:'Dépose, ragréage et pose du grès 80 × 80 sur 74 m²',exclusions:'Fourniture des plinthes',priceMillimes:null,lines:[]}],opinion:s.opinion}];
 }
 export function engineeringRpc(s:EngineeringState,name:string,args:Row,save:()=>void) {
   const project=args.p_project_id;
@@ -61,8 +61,9 @@ export function engineeringRpc(s:EngineeringState,name:string,args:Row,save:()=>
     case 'my_engineering_sites_v1':return [{project_id:villa,title:'Villa Jasmin · Sousse'},{project_id:tunis,title:'Appartement Les Berges · Tunis'}];
     case 'technical_controls_v1':return engineeringControls(s).filter(l=>project==null||l.projectId===project);
     case 'engineering_fees_v1':return engineeringFees(s).filter(f=>project==null||f.projectId===project);
-    case 'engineering_offers_v1':return engineeringOffers(s);
+    case 'engineering_offers_v1':return engineeringOffers(s).filter(l=>project==null||l.projectId===project);
     case 'subscription_menu_v1':return false;
+    case 'my_effective_settings':return {workspace:'engineering',settings:{}};
     case 'my_project_invitations':return [];
     case 'engineering_mandate_scope':{
       const mandate=mandates().find(m=>m.id===args.p_mandate_id);
