@@ -201,7 +201,9 @@ test('simulateur : onglet ouvert réactualise la façade et retire les anciens m
     ...catalog, rates: [], sources: [], guides: [{ ...catalog.rates[1], source: catalog.sources[0] }]
   } } }));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByText('Repère national hors options')).toBeVisible();
+  const nationalGuide = page.getByText('Repère national hors options');
+  if (page.viewportSize()!.width < 701) await expect(nationalGuide).toBeHidden();
+  else await expect(nationalGuide).toBeVisible();
   await expect(page.getByRole('tabpanel').getByText('240 000 TND à 300 000 TND').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
