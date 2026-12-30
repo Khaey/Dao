@@ -158,6 +158,7 @@ test('simulateur : sans prix vérifié, aucun montant n’est affiché', async (
   await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
   await expect(page.getByText(/salle de bain 4,5 m²/i).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('1098-salle-de-bain-4-5.png'), fullPage: true });
+  await testInfo.attach('1098-salle-de-bain-4-5', { path: testInfo.outputPath('1098-salle-de-bain-4-5.png'), contentType: 'image/png' });
   await expect(page.locator('body')).not.toContainText(/\d TND/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -387,11 +388,16 @@ test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après i
   const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
   await expect(summaryValues).toHaveCount(4);
   const summaryTiles = summaryValues.locator('xpath=../..');
-  const summaryRows = await summaryTiles.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
-  expect(new Set(summaryRows).size).toBe(1);
+  const summaryBounds = await summaryTiles.evaluateAll(nodes => nodes.map(node => {
+    const { top, height } = node.getBoundingClientRect();
+    return { top: Math.round(top), height: Math.round(height) };
+  }));
+  expect(new Set(summaryBounds.map(tile => tile.top)).size).toBe(1);
+  expect(new Set(summaryBounds.map(tile => tile.height)).size).toBe(1);
   const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth));
   expect(summaryFits).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('1098-commerce-80.png'), fullPage: true });
+  await testInfo.attach('1098-commerce-80', { path: testInfo.outputPath('1098-commerce-80.png'), contentType: 'image/png' });
   const area = page.getByLabel('Surface totale construite');
   await area.fill('400');
   await expect(page.getByRole('tabpanel').getByText('400 000 TND à 480 000 TND').first()).toBeVisible();
@@ -424,9 +430,14 @@ test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
   const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
   await expect(summaryValues).toHaveCount(4);
   const summaryTiles = summaryValues.locator('xpath=../..');
-  const summaryRows = await summaryTiles.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
-  expect(new Set(summaryRows).size).toBe(1);
+  const summaryBounds = await summaryTiles.evaluateAll(nodes => nodes.map(node => {
+    const { top, height } = node.getBoundingClientRect();
+    return { top: Math.round(top), height: Math.round(height) };
+  }));
+  expect(new Set(summaryBounds.map(tile => tile.top)).size).toBe(1);
+  expect(new Set(summaryBounds.map(tile => tile.height)).size).toBe(1);
   const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth)); 
   expect(summaryFits).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('1098-hangar-25.png'), fullPage: true });
+  await testInfo.attach('1098-hangar-25', { path: testInfo.outputPath('1098-hangar-25.png'), contentType: 'image/png' });
 });
