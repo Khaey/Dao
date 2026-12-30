@@ -139,8 +139,7 @@ Inventaire exhaustif des tables : [dao-backend/TABLES.md](../dao-backend/TABLES.
   <https://dao-dev.logiclab.fr>, comptes de test via secrets `DAO_RECETTE_*`, rapport et captures en
   artefact). Méthode : [e2e-environments.md](e2e-environments.md#recette-dev-dans-github-actions).
 - Opérations VPS : [platform-operations.md](platform-operations.md), [ops-control.md](ops-control.md).
-- **Future PROD dao.tn (#848)** : préparée et répétée sur ressources jetables, **non activée**. Scripts `ops/prod/`,
-  workflows `prod-*.yml` (fermés tant que `DAO_PROD_ENABLED` n'est pas `true`), guide [production.md](production.md).
+- **Site public dao.tn** (#861, #898) avec base distincte de DEV. La promotion est définie par `.github/workflows/prod-promote.yml`. Vérifier les exécutions et la version servie pour chaque livraison. [Guide](production.md).
 
 ## 6. Référentiel BTP avancé
 

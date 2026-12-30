@@ -87,3 +87,11 @@ test('revision comparison shows original units and flags changed provenance', ()
   );
   assert.deepEqual(rows.map(r => [r.field, r.current, r.reference, r.changed]), [['length_m', '1200 cm', '1200 cm', true], ['width_m', '—', '3 m', true]]);
 });
+
+
+test('réglage Client indisponible : les droits restent inconnus et le métré ne paraît pas refusé', () => {
+  const actions = takeoffActions({ isOwner: true, isAdmin: false, isAssignedManager: false, hasAssignedManager: true, clientCanValidate: null }, { status: 'submitted', currentStatus: 'calculated' });
+  assert.equal(actions.canValidate, false);
+  assert.equal(actions.validationRightsUnknown, true);
+  assert.equal(actions.awaitingValidation, false);
+});

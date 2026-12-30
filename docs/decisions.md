@@ -1,5 +1,9 @@
 # D.A.O. — Décisions métier et techniques validées
 
+## 30 décembre 2026 — Synchronisation et visa visuel
+
+Décision d’Ahmed suivie dans [#1108](https://github.com/Khaey/Dao/issues/1108) et consignes visuelles de #1098. Toutes les équipes tiennent GitHub à jour après leurs travaux selon le [guide partagé](pilot/reprise.md). Pour chaque écran modifié, le visa d’Ahmed après comparaison privée des captures 1 440 et 390 px avec Deck précède toute fusion ou activation de fusion automatique. Cette exception remplace les anciennes consignes de fusion immédiate des écrans. Les contrôles CI restent requis.
+
 Registre **consolidé par domaine** des décisions en vigueur au 25 octobre 2026, reconstitué depuis
 les issues GitHub, les PR fusionnées, les migrations et la documentation du dépôt. Il ne remplace pas
 les sources : chaque ligne renvoie à l'issue ou au document qui fait foi. L'historique numéroté
