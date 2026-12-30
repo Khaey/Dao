@@ -136,4 +136,42 @@ export async function supplyRequestCases(db, test, { U, as }) {
     const cancel = await as('vendeur', async () => one('select public.supply_issue_v1($1,$2,$3,$4)', [(await inbox())[0].order.id, 'supplier', 'cancel', 'Matériel en panne']));
     await as(client, async () => { await one('select public.supply_issue_answer_v1($1,$2)', [cancel, 'accept']); eq([(await buyer()).requests[0].orders[0].cancelled, (await buyer()).requests[0].orders[0].totalMillimes], [true, '0']); });
   });
+
+  await isolated('supply: a rental is received, extended, returned and its deposit given back, each step confirmed by the other side', async () => {
+    const id = await as(client, () => ask({ lotId: null, kind: 'rent', from: today, to: later, items: [{ label: 'Bétonnière 350 L', quantityMilli: '1000', unit: 'pièce' }] }));
+    const q = await as('vendeur', () => quote({ requestId: id, dayMillimes: '45000', vatBps: 1900, transportMillimes: '60000', depositMillimes: '300000', validUntil: later }));
+    const order = await as(client, () => one('select public.supply_order_v1($1,$2)', [q, '12 rue Exemple']));
+    const step = (side, name, note = null, amount = null, on = today) => one('select public.supply_rental_v1($1,$2,$3,$4,$5,$6)', [order, side, name, on, note, amount]);
+    const answer = (step, action, text = null) => one('select public.supply_rental_answer_v1($1,$2,$3)', [step, action, text]);
+    const extend = days => one('select public.supply_extend_v1($1,dao_private.supply_today()+$2::int)', [order, days]); const settle = (id, action) => one('select public.supply_extend_answer_v1($1,$2)', [id, action]);
+    const seen = async () => (await buyer()).requests[0].orders[0], start = 660450;
+    await db.exec('grant execute on function dao_private.supply_today() to authenticated');
+    for (const name of [pro, 'loueur', 'admin']) await as(name, () => rejects(() => step('buyer', 'received'), '42501'));
+    const got = await as(client, async () => { eq((await seen()).totalMillimes, String(start)); await rejects(() => step('supplier', 'received'), '42501'); await rejects(() => step('buyer', 'returned'), '23514', 'supply_step'); await rejects(() => step('buyer', 'received', null, null, later), '22023', 'supply_past');
+      const first = await step('buyer', 'received'); eq(await step('buyer', 'received'), first); await rejects(() => answer(first, 'confirm'), '42501'); await rejects(() => one('select public.supply_issue_v1($1,$2,$3,null)', [order, 'buyer', 'cancel']), '23514', 'supply_nothing'); return first; });
+    await as('vendeur', async () => { await rejects(() => step('supplier', 'received'), '23514', 'supply_noted'); await rejects(() => answer(got, 'dispute'), '22023', 'supply_note'); await answer(got, 'dispute', 'Reçu avec une roue abîmée'); });
+    const again = await as(client, () => step('buyer', 'received', 'Une roue abîmée')); await as('vendeur', () => answer(again, 'confirm')); await as(client, () => rejects(() => step('buyer', 'received', 'Autre'), '23514', 'supply_noted'));
+    // Quatre jours de plus : 4 × 45 TND, TVA comprise. Le total ne bouge qu'avec l'accord du loueur.
+    const more = await as(client, async () => { await rejects(() => extend(10), '22023', 'supply_extend'); const id = await extend(14); eq(await extend(14), id); await rejects(() => extend(15), '23514', 'supply_asked'); await rejects(() => settle(id, 'accept'), '42501'); eq((await seen()).totalMillimes, String(start)); return id; });
+    await as('vendeur', async () => { await settle(more, 'accept'); await settle(more, 'accept'); });
+    const open = await as(client, async () => { const row = await seen(); eq([row.totalMillimes, row.rental.extension.days, row.rental.extension.amountMillimes, row.rental.extension.state], [String(start + 214200), 4, '214200', 'accepted']); return extend(20); });
+    await as('vendeur', () => settle(open, 'refuse')); await as(client, () => extend(21));
+    await as('vendeur', () => rejects(() => step('supplier', 'deposit', null, 300000), '23514', 'supply_step'));
+    const back = await as(client, async () => { const id = await step('buyer', 'returned'); eq((await seen()).rental.extension.state, 'refused'); await rejects(() => extend(30), '23514', 'supply_closed'); await rejects(() => step('buyer', 'deposit', null, 300000), '22023'); return id; });
+    const deposit = await as('vendeur', async () => { await answer(back, 'confirm'); await rejects(() => step('supplier', 'deposit', null, 300001), '22023', 'supply_deposit'); await rejects(() => step('supplier', 'deposit', null, 200000), '22023', 'supply_note'); return step('supplier', 'deposit', 'Roue à changer', 200000); });
+    await as(client, async () => { await answer(deposit, 'confirm'); const { steps, depositMillimes } = (await seen()).rental; eq([steps.received.state, steps.returned.state, steps.deposit.amountMillimes, steps.deposit.state, depositMillimes], ['confirmed', 'confirmed', '200000', 'confirmed', '300000']); });
+    await as(pro, async () => eq((await buyer()).requests, [])); await rejects(() => db.query('delete from dao_private.supply_rental_steps'), '42501'); await rejects(() => db.query('update dao_private.supply_extensions set amount_millimes=1'), '42501');
+  });
+
+  await isolated('supply: rental photos stay between the two parties and appear only once checked by the server', async () => {
+    const id = await as(client, () => ask({ lotId: null, kind: 'rent', from: today, to: later, items: [{ label: 'Bétonnière 350 L', quantityMilli: '1000', unit: 'pièce' }] }));
+    const q = await as('vendeur', () => quote({ requestId: id, dayMillimes: '45000', validUntil: later })); const order = await as(client, () => one('select public.supply_order_v1($1,$2)', [q, '12 rue Exemple']));
+    const photo = (side, key = randomUUID(), mime = 'image/jpeg') => one('select public.supply_photo_v1($1,$2,$3,$4,$5,$6)', [order, side, 'received', mime, 1000, key]), photos = () => one('select public.supply_photos_v1($1)', [order]);
+    for (const name of [pro, 'loueur', 'admin']) await as(name, async () => { await rejects(() => photo('buyer'), '42501'); await rejects(photos, '42501'); });
+    const key = randomUUID(), sent = await as(client, async () => { const first = await photo('buyer', key); eq((await photo('buyer', key)).id, first.id); await rejects(() => photo('buyer', key, 'image/png'), '22023', 'photo_file'); await rejects(() => photo('buyer', randomUUID(), 'image/gif'), '22023', 'photo_file'); eq(await photos(), []);
+      await rejects(() => one('select public.supply_photo_check_v1($1,$2,true)', [first.id, U.clientA]), '42501'); return first; });
+    await rejects(() => one('select public.supply_photo_check_v1($1,$2,true)', [sent.id, U.vendeur]), '42501'); await one('select public.supply_photo_check_v1($1,$2,true)', [sent.id, U.clientA]);
+    await as('vendeur', async () => eq((await photos()).map(row => [row.id, row.by, row.step]), [[sent.id, 'buyer', 'received']]));
+    await as(client, async () => { for (let n = 0; n < 5; n++) await photo('buyer'); await rejects(() => photo('buyer'), '23514', 'photo_limit'); });
+  });
 }
