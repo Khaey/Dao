@@ -5,6 +5,7 @@ import { dossier, proposal, scope } from './records';
 import { at, governorateId, governorates, projectIdOf, publicationIdOf, siteById, sites, tradeId, trades } from './sites';
 import { assetPath, directory, portfolioOf, proId, pros, publicProfile, reviewsOf, summaryOf, talks } from './people';
 import { state, save } from './state';
+import { engineerId, engineerName, initialEngineeringState, engineeringRpc, engineeringTables, engineeringControls, engineeringFees, submitEngineeringControl, villa } from './engineering';
 import { keepPhoto, materialCommand, materialDecisions, materials } from './materials';
 import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
@@ -16,8 +17,10 @@ import type { NativeExecutionPlanDTO } from '../../dao-backend/src/native-tracki
 const owner=key(2), worker=key(3), company=key(4);
 const root=document.getElementById('root')!;
 const client=root.dataset.role==='client';
+const engineer=root.dataset.role==='engineering';
+const engineerState=engineer?(state.engineering??=initialEngineeringState()):undefined;
 const role=client?'client':'contractor';
-const user={id:client?owner:worker,email:role+'@example.invalid',user_metadata:{display_name:client?'Inès':'Yassine'}};
+const user={id:engineer?engineerId:client?owner:worker,email:(engineer?'engineering':role)+'@example.invalid',user_metadata:{display_name:engineer?engineerName:client?'Inès':'Yassine'}};
 const session={user,access_token:'demo-local-only'};
 const now=Date.now(), DAY=86400000;
 const iso=(days:number)=>new Date(now+days*DAY).toISOString();
@@ -241,7 +244,7 @@ function rpc(name:string,args:Row):unknown {
       return {projectId:projectIdOf(site),automatic:paid>0,canOpenPayments:lots.length>0,
         status:!client||!paid?null:lots.every(l=>Number(l.confirmedMillimes)>=Number(l.revisedMillimes))?'paid':'partial'};}
     case 'engineering_followup_v1':return {version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
-    case 'engineering_fees_v1':return [];
+    case 'engineering_fees_v1':return client&&projectIdOf(site)===villa?engineeringFees(state.engineering??initialEngineeringState()):[];
     case 'offer_opinions_v1':return [];
     case 'engineering_team_v1':return {missions:[],waiting:[]};
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
@@ -395,11 +398,11 @@ async function rest(input:RequestInfo|URL,init?:RequestInit) {
   const url=new URL(String(input));
   const table=url.pathname.split('/').pop()!;
   if(url.pathname.includes('/rpc/')) {
-    try { return reply(rpc(table,bodyOf(init))); }
+    try { return reply(engineerState?engineeringRpc(engineerState,table,bodyOf(init),save):rpc(table,bodyOf(init))); }
     catch(error) { return reply({code:'42501',message:(error as Error).message},403); }
   }
   if(!['GET','HEAD'].includes(init?.method??'GET'))return unavailable();
-  let rows=tables()[table]??[];
+  let rows=(engineerState?engineeringTables(engineerState):tables())[table]??[];
   for(const [field,filter] of url.searchParams){
     if(['select','order','limit','offset','or'].includes(field))continue;
     const [op,...rest]=filter.split('.');
@@ -417,7 +420,7 @@ const local=new PostgrestClient('https://demo.invalid/rest/v1',{fetch:rest});
 const identity={...session};
 const api={
   from:local.from.bind(local),rpc:local.rpc.bind(local),
-  storage:{from:()=>({uploadToSignedUrl:async(path:string,_token:string,photo:Blob)=>{await keepPhoto(path,photo);return {error:null};}})},
+  storage:{from:()=>({uploadToSignedUrl:async(path:string,_token:string,photo:Blob)=>{if(engineer)return {error:{message:'Ajout de fichiers indisponible dans cette démonstration.'}};await keepPhoto(path,photo);return {error:null};}})},
   auth:{
     getUser:async()=>({data:{user},error:null}),getSession:async()=>({data:{session:identity},error:null}),
     signOut:async()=>{parent.postMessage('demo-exit','*');return {error:null};},
@@ -566,6 +569,21 @@ function offer(path:string,body:Row,date:string):Response {
 async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response> {
   const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,'https://demo.invalid');
   const path=url.pathname, search=url.searchParams, method=init?.method??'GET';
+  if(engineerState){
+    if(path==='/api/projects/technical-controls'){
+      if(method==='GET')return ok(engineeringControls(engineerState).filter(l=>!search.has('project_id')||l.projectId===search.get('project_id')));
+      if(method==='POST'){try{return ok(submitEngineeringControl(engineerState,bodyOf(init),save));}catch{return unavailable();}}
+      return unavailable();
+    }
+    if(method!=='GET')return unavailable();
+    switch(path){
+      case '/api/notifications':return ok({rows:[],next_cursor:null,workspace:'engineering',unread_count:0});
+      case '/api/support/summary':return ok({unread:0,open:0});
+      case '/api/support/tickets':return ok({items:[],next_cursor:null,total:0});
+      case '/api/messages/conversations':case '/api/messages':return ok([]);
+      default:return unavailable();
+    }
+  }
   if(method!=='GET')return mutate(path,method,bodyOf(init));
   const awardId=search.get('award_id');
   const projectId=search.get('project_id');
@@ -582,7 +600,7 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   }
   switch(path){
     case '/api/projects/execution':return ok(journal(site));
-    case '/api/projects/technical-controls':return ok([]);
+    case '/api/projects/technical-controls':return ok(projectIdOf(site)===villa?engineeringControls(state.engineering??initialEngineeringState(),client?'client':'contractor'):[]);
     case '/api/projects/site-photos':return ok(photoJournal(journal(site),client,site.title,artisan,id=>documentsOf(site).find(d=>d.id===id)?.path,search));
     case '/api/projects/native-execution':return ok(plan(site));
     case '/api/projects/payments':{const {data,rows}=snapshot(site);return ok(ledger(site,rows,data,client));}
