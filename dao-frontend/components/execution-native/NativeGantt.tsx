@@ -159,7 +159,7 @@ export default function NativeGantt({ plan }: { plan: NativeExecutionPlanDTO }) 
                   {row.observed && <span aria-hidden="true" title={`Observé : ${range(row.observed)}`} className="absolute h-1 rounded-full bg-ink" style={{ insetInlineStart: x(row.observed.start), width: w(row.observed.start, row.observed.end), top: 5 }} />}
                   {row.milestones.filter(item => item.date).map(item => <span key={item.key} aria-hidden="true" title={`Jalon : ${item.title} (${pretty(item.date!)}, ${milestoneStatus[item.status] ?? item.status})`}
                     className={'absolute size-3 rotate-45 border border-white ' + (item.status === 'completed' ? 'bg-teal' : item.status === 'cancelled' ? 'bg-black/30' : 'bg-clay')} style={{ insetInlineStart: x(item.date!) + px / 2 - 6, top: ROW / 2 - 6 }} />)}
-                  {!row.bar && !row.observed && !row.milestones.some(item => item.date) && <span className="sticky inline-block pt-3 pl-2 text-xs italic text-black/45" style={{ insetInlineStart: label + 8 }}>{row.inCycle ? 'Dans une boucle de dépendances' : 'Dates non renseignées'}</span>}
+                  {!row.bar && !row.observed && !row.milestones.some(item => item.date) && <span className="sticky inline-block pt-3 pl-2 text-xs italic text-black/45" style={{ insetInlineStart: label + 8 }}>{row.inCycle ? 'Dans une boucle de dépendances' : row.blockedByCycle ? 'Bloqué par une boucle de dépendances' : 'Dates non renseignées'}</span>}
                 </div>
               </div>;
             })}

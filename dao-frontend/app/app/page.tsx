@@ -46,7 +46,7 @@ function Dashboard() {
   const offerSignals = useClientOffers(clientIds, lots, !loading && !contractor);
   const agreements = useClientAgreements(clientIds, !loading && !contractor);
   const [failed, setFailed] = useState(false);
-  const [decisions, setDecisions] = useState<Record<string, number>>({});
+  const [decisions, setDecisions] = useState<Record<string, number | null>>({});
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -144,10 +144,12 @@ function Dashboard() {
     else if (row.status === 'client_review') todos.push({ key: `${row.id}-cr`, title: 'Dossier envoyé à D.A.O.', detail: `${title} · en attente de prise en charge`, href: `/app/projects/${row.id}`, cta: 'Suivre le dossier', waiting: true, rank: 5 });
     else if (row.status === 'dao_review') todos.push({ key: `${row.id}-dr`, title: 'Revue D.A.O. en cours', detail: `${title} · vous serez prévenu de la décision`, href: `/app/projects/${row.id}`, cta: 'Suivre le dossier', waiting: true, rank: 5 });
     if (signal?.state === 'to_compare' && signal.publicationId) todos.push({ key: `${row.id}-offers`, title: `${signal.offers} offre${signal.offers > 1 ? 's' : ''} reçue${signal.offers > 1 ? 's' : ''} à comparer`, detail: `${title} · ${signal.lots - signal.awardedLots} lot${signal.lots - signal.awardedLots > 1 ? 's' : ''} sans Artisan choisi`, href: `/app/publications/${signal.publicationId}#offres`, cta: 'Comparer les offres', rank: 1 });
-    const waiting = decisions[row.id] ?? 0;
-    if (waiting > 0) todos.push({ key: `${row.id}-decisions`, title: waiting > 1 ? `${waiting} décisions à traiter` : '1 décision à traiter', detail: title, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Ouvrir les décisions', rank: 1 });
+    const waiting = decisions[row.id];
+    if (waiting === null) todos.push({ key: `${row.id}-decisions-check`, title: 'Vérification des décisions incomplète', detail: `${title} · la lecture a échoué`, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Réessayer', rank: 0 });
+    else if (waiting != null && waiting > 0) todos.push({ key: `${row.id}-decisions`, title: waiting > 1 ? `${waiting} décisions à traiter` : '1 décision à traiter', detail: title, href: `/app/projects/${row.id}?tab=decisions`, cta: 'Ouvrir les décisions', rank: 1 });
     for (const agreement of agreements.filter(item => item.projectId === row.id)) {
-      if (agreement.state === 'none') todos.push({ key: agreement.awardId, title: 'Définir les conditions avec l’Artisan', detail: `${title} · calendrier et modalités, sans engagement juridique`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Définir les conditions', rank: 2 });
+      if (agreement.state === 'unavailable') todos.push({ key: `${agreement.awardId}-agreement-check`, title: 'Vérification des conditions incomplète', detail: title, href: agreement.awardId.startsWith('unavailable:') ? `/app/projects/${row.id}?tab=budget` : `/app/awards/${agreement.awardId}/conditions`, cta: 'Réessayer', rank: 0 });
+      else if (agreement.state === 'none') todos.push({ key: agreement.awardId, title: 'Définir les conditions avec l’Artisan', detail: `${title} · calendrier et modalités, sans engagement juridique`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Définir les conditions', rank: 2 });
       else if (agreement.state === 'to_answer') todos.push({ key: agreement.awardId, title: 'Proposition de conditions à valider', detail: `${title} · l’Artisan attend votre réponse`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Voir la proposition', rank: 0 });
       else if (agreement.state === 'waiting') todos.push({ key: agreement.awardId, title: 'Conditions envoyées à l’Artisan', detail: `${title} · en attente de sa réponse`, href: `/app/awards/${agreement.awardId}/conditions`, cta: 'Suivre', waiting: true, rank: 5 });
     }
@@ -249,7 +251,7 @@ function Dashboard() {
   </section>;
 }
 
-type AgreementTodo = { awardId: string; projectId: string; state: 'none' | 'to_answer' | 'waiting' | 'done' };
+type AgreementTodo = { awardId: string; projectId: string; state: 'none' | 'to_answer' | 'waiting' | 'done' | 'unavailable' };
 /** Live awards of the Client's chantiers and where their « Conditions et calendrier » stands (nothing on failure). */
 function useClientAgreements(projectIds: string[], enabled: boolean) {
   const [rows, setRows] = useState<AgreementTodo[]>([]);
@@ -260,16 +262,17 @@ function useClientAgreements(projectIds: string[], enabled: boolean) {
     void (async () => {
       const supabase = supabaseBrowser();
       const items = await supabase.from('award_items').select('award_id,project_id').in('project_id', projectIds).eq('active', true);
-      if (items.error || !items.data?.length) { if (active) setRows([]); return; }
+      if (items.error) { if (active) setRows(projectIds.map(projectId => ({ awardId: `unavailable:${projectId}`, projectId, state: 'unavailable' as const }))); return; }
+      if (!items.data?.length) { if (active) setRows([]); return; }
       const byAward = new Map((items.data as { award_id: string; project_id: string }[]).map(row => [row.award_id, row.project_id]));
       const awards = await supabase.from('awards').select('id,status').in('id', [...byAward.keys()]);
-      if (awards.error) { if (active) setRows([]); return; }
+      if (awards.error) { if (active) setRows([...byAward].map(([awardId, projectId]) => ({ awardId, projectId, state: 'unavailable' as const }))); return; }
       const live = (awards.data as { id: string; status: string }[]).filter(row => row.status !== 'cancelled').map(row => row.id);
       const result = await Promise.all(live.map(id => readAgreement(id).then(snapshot => {
         const status = snapshot?.agreement?.status;
         const state: AgreementTodo['state'] = !snapshot?.agreement ? 'none' : status === 'agreed' ? 'done' : snapshot.permissions?.can_accept ? 'to_answer' : status === 'negotiating' ? 'waiting' : 'none';
         return { awardId: id, projectId: byAward.get(id)!, state };
-      }).catch(() => null)));
+      }).catch(() => ({ awardId: id, projectId: byAward.get(id)!, state: 'unavailable' as const }))));
       if (active) setRows(result.filter((row): row is AgreementTodo => Boolean(row)));
     })();
     return () => { active = false; };
