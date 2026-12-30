@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { offerAlerts } from '../../lib/phone';
 import { formatMillimes } from '../../lib/money';
 import { Button, Card, Input, StatusBadge } from '../ui';
 
@@ -31,7 +32,7 @@ export function DirectOffersPanel({ projectId, onChanged }: { projectId: string;
     const result = await supabaseBrowser().rpc('submit_direct_offer_v1', { p_idempotency_key: key(), p_request_id: form.requestId, p_price_millimes: millimes, p_duration_days: Number(form.days), p_inclusions: form.inclusions, p_exclusions: null });
     setBusy(false);
     if (result.error) { setMessage('Offre non envoyée : ' + result.error.message); return; }
-    setMessage('Offre envoyée au Client. Elle reste privée.'); setForm({ requestId: '', tnd: '', days: '30', inclusions: '' }); await load(); onChanged?.();
+    setMessage('Offre envoyée au Client. Elle reste privée.'); offerAlerts('offre'); setForm({ requestId: '', tnd: '', days: '30', inclusions: '' }); await load(); onChanged?.();
   }
   async function accept(offer: Offer) {
     setBusy(true); setMessage('');

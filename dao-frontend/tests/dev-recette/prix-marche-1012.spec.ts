@@ -32,7 +32,7 @@ test('Conditions et Confidentialité annoncent l’usage des devis, avec la date
 test('Artisan : refuse puis autorise de nouveau l’usage de ses devis', async ({ as, snap }) => {
   const page = await as('artisanA');
   await page.goto('/app/settings');
-  const choice = page.getByRole('checkbox', { name: 'Autoriser D.A.O. à utiliser les prix de mes devis' });
+  const choice = page.getByRole('switch', { name: 'Autoriser D.A.O. à utiliser les prix de mes devis' });
   await expect(choice).toBeEnabled();
   await expect(choice).toBeChecked();
   await snap(page, 'prix-devis-choix');

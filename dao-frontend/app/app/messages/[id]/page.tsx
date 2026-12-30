@@ -8,6 +8,7 @@ import ProjectHero from '../../../../components/project-tabs/ProjectHero';
 import { Card } from '../../../../components/ui';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import { notifyUnreadChanged } from '../../../../lib/unread-events';
+import { createSendKey } from '../../../../lib/send-key';
 
 type Message = { id: string; created_at: string; author_id: string; body: string };
 type Conversation = { id: string; project_title: string; participant_name: string };
@@ -30,27 +31,64 @@ export default function ThreadPage() {
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [userId, setUserId] = useState(''); const [body, setBody] = useState('');
   const [loading, setLoading] = useState(true); const [sending, setSending] = useState(false); const [error, setError] = useState('');
+  const [hasMore, setHasMore] = useState(false); const [loadingOlder, setLoadingOlder] = useState(false);
   const end = useRef<HTMLDivElement>(null); const input = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const restoreScroll = useRef<{ height: number; top: number } | null>(null);
+  const skipEndScroll = useRef(false);
 
-  const load = useCallback(async () => {
-    setError('');
+  const load = useCallback(async (before?: Message) => {
+    if (!before) setError('');
+    else setLoadingOlder(true);
     try {
-      const [rows, session] = await Promise.all([api(`/api/messages?conversation_id=${id}&limit=50`), supabaseBrowser().auth.getSession()]);
-      setMessages(rows); setUserId(session.data.session?.user.id || '');
-      await api('/api/messages', { method: 'PATCH', body: JSON.stringify({ conversation_id: id }) });
-      notifyUnreadChanged();
-    } catch (e: any) { setError(e.message); } finally { setLoading(false); }
+      const query = new URLSearchParams({ conversation_id: id, limit: '50' });
+      if (before) query.set('before', `${before.created_at}|${before.id}`);
+      const [rows, session] = await Promise.all([api(`/api/messages?${query.toString()}`), supabaseBrowser().auth.getSession()]);
+      if (before) {
+        const viewport = scroller.current;
+        if (viewport) restoreScroll.current = { height: viewport.scrollHeight, top: viewport.scrollTop };
+        setMessages((current) => {
+          const present = new Set(current.map((message: Message) => message.id));
+          return [...rows.filter((message: Message) => !present.has(message.id)), ...current];
+        });
+      } else setMessages(rows);
+      setUserId(session.data.session?.user.id || '');
+      setHasMore(rows.length === 50);
+      if (rows.length) {
+        await api('/api/messages', { method: 'PATCH', body: JSON.stringify({ conversation_id: id, message_ids: rows.map((message: Message) => message.id) }) });
+        notifyUnreadChanged();
+      }
+    } catch (e: any) { setError(e.message); } finally {
+      if (before) setLoadingOlder(false);
+      else setLoading(false);
+    }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
+  async function loadOlder() {
+    if (!hasMore || loadingOlder || messages.length === 0) return;
+    await load(messages[0]);
+  }
+  useEffect(() => {
+    const saved = restoreScroll.current;
+    const viewport = scroller.current;
+    if (!saved || !viewport) return;
+    viewport.scrollTop = saved.top + viewport.scrollHeight - saved.height;
+    restoreScroll.current = null;
+    skipEndScroll.current = true;
+  }, [messages]);
+  useEffect(() => {
+    if (skipEndScroll.current) { skipEndScroll.current = false; return; }
+    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages]);
   // Header context (participant + chantier) from the inbox; optional, the thread works without it.
   useEffect(() => { void api('/api/messages/conversations').then((rows: Conversation[]) => setConversation(rows?.find((row) => row.id === id) ?? null)).catch(() => undefined); }, [id]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages]);
   useEffect(() => { const el = input.current; if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 200)}px`; } }, [body]);
 
+  const [sendKey] = useState(createSendKey);
   async function send(event?: FormEvent) {
     event?.preventDefault(); if (!body.trim() || sending) return;
     setSending(true); setError(''); const value = body; setBody('');
-    try { await api('/api/messages', { method: 'POST', body: JSON.stringify({ conversation_id: id, body: value, idempotency_key: crypto.randomUUID() }) }); await load(); }
+    try { await api('/api/messages', { method: 'POST', body: JSON.stringify({ conversation_id: id, body: value, idempotency_key: sendKey.for(value) }) }); sendKey.done(); await load(); }
     catch (e: any) { setBody(value); setError(e.message); } finally { setSending(false); input.current?.focus(); }
   }
   function onKey(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -71,7 +109,8 @@ export default function ThreadPage() {
     </ProjectHero>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <Card className="flex h-[calc(100dvh-15rem)] min-h-[420px] flex-col overflow-hidden p-0">
-      <div aria-live="polite" className="flex-1 space-y-5 overflow-y-auto bg-[linear-gradient(180deg,rgba(242,236,228,0.55),transparent_120px)] p-4 sm:p-6">
+      <div ref={scroller} aria-live="polite" className="flex-1 space-y-5 overflow-y-auto bg-[linear-gradient(180deg,rgba(242,236,228,0.55),transparent_120px)] p-4 sm:p-6">
+        {!loading && hasMore && <div className="flex justify-center"><button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="min-h-10 rounded-full border border-black/10 bg-white px-4 text-sm font-semibold text-ink/75 transition hover:bg-sand disabled:opacity-50">{loadingOlder ? 'Chargement…' : 'Afficher les messages précédents'}</button></div>}
         {loading ? <p role="status" className="text-sm text-black/45">Chargement…</p>
           : messages.length === 0 ? <p className="py-16 text-center text-sm text-black/45">Aucun message. Vous pouvez commencer la discussion.</p>
           : groups.map((group) => <div key={group.day} className="space-y-2">

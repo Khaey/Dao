@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../lib/supabase-browser';
+import { useOpenServices } from '../lib/open-services';
 import { Card, SectionHeading } from './ui';
 import EngineeringStudies from './EngineeringStudies';
 import EngineeringExpertMissions from './EngineeringExpertMissions';
@@ -32,6 +33,7 @@ export default function EngineeringTeam({projectId,canManage,lots}:{projectId:st
   const [capabilities,setCapabilities]=useState<string[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
+  const open=useOpenServices().engineering;
   async function load() {
     const db=supabaseBrowser();
     const [directory,assigned]=await Promise.all([
@@ -83,7 +85,7 @@ export default function EngineeringTeam({projectId,canManage,lots}:{projectId:st
   const panels=<><Card className="p-5 sm:p-6"><SectionHeading title="Équipe technique" description="Les missions techniques donnent uniquement les capacités affichées après acceptation. Elles ne confèrent aucun droit commercial." />
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
     <ul className="mt-4 space-y-3">{mandates.filter(m=>!canManage||!m.missions?.length).map(m=><li key={m.id} id={`engineering-mandate-${m.id}`} className="rounded-xl border border-black/10 p-4"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-semibold">{candidates.find(c=>c.user_id===m.professional_id)?.name??(m.mandate_kind==='local_representative'?'Représentant local':'Intervenant technique')} · {m.responsibility}</p><p className="text-sm text-black/60">{m.request_id?`Lot : ${lots.find(l=>l.id===m.request_id)?.title??'Lot du chantier'}`:'Ensemble du chantier'} · {m.status==='active'&&m.ends_at&&new Date(m.ends_at).getTime()<=Date.now()?'Expirée':m.status}</p><p className="mt-1 text-xs text-black/60">{m.capabilities.map(c=>options[c]??c).join(' · ')}</p></div>{canManage&&['proposed','active'].includes(m.status)&&<button disabled={busy} onClick={()=>void revoke(m.id)} className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 disabled:opacity-50">Révoquer</button>}</div></li>)}</ul>
-    {canManage && <details className="mt-4 border-t border-deck-line pt-2"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-teal">Autre rôle : coordinateur ou représentant local</summary><form onSubmit={propose} className="mt-2 grid gap-3 sm:grid-cols-2">
+    {canManage && open && <details className="mt-4 border-t border-deck-line pt-2"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-teal">Autre rôle : coordinateur ou représentant local</summary><form onSubmit={propose} className="mt-2 grid gap-3 sm:grid-cols-2">
       <label className="text-sm font-semibold">Type de mission<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" value={kind} onChange={event=>{setKind(event.target.value as typeof kind);setCapabilities([]);setResponsibility(event.target.value==='coordinator'?'Coordination technique externe':'');}}><option value="technical">Professionnel technique</option><option value="coordinator">Coordinateur externe</option><option value="local_representative">Représentant local du Client</option></select></label>
       {kind==='local_representative'?<label className="text-sm font-semibold">Adresse du compte existant<input className="mt-2 min-h-11 w-full rounded-xl border border-black/15 px-3" type="email" required value={recipientEmail} onChange={event=>setRecipientEmail(event.target.value)} /></label>:<label className="text-sm font-semibold">Professionnel<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" required value={candidate} onChange={event=>setCandidate(event.target.value)}><option value="">Choisir</option>{candidates.map(c=><option key={c.user_id} value={c.user_id}>{c.name} · {c.specialties.join(', ')}</option>)}</select></label>}
       <label className="text-sm font-semibold">Périmètre<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" value={requestId} onChange={event=>setRequestId(event.target.value)}><option value="">Ensemble du chantier</option>{lots.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></label>

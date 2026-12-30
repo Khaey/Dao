@@ -1,5 +1,6 @@
 'use client';
 
+import { tunisDay } from '../lib/tunis-day';
 import { timedFetch } from '../lib/timed-fetch';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, Hammer, History, Milestone, RefreshCw } from 'lucide-react';
@@ -81,7 +82,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents, onL
   const [saving, setSaving] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
   const [progress, setProgress] = useState({ lot: '', subLot: '', status: 'in_progress', percent: '0', reason: '', documents: [] as string[] });
   const [view, setView] = useState<'timeline' | 'weekly'>('timeline');
-  const [intervention, setIntervention] = useState({ lot: '', subLot: '', workDate: new Date().toISOString().slice(0, 10), percent: '', quantity: '', unit: '', note: '', documents: [] as string[] });
+  const [intervention, setIntervention] = useState({ lot: '', subLot: '', workDate: tunisDay(), percent: '', quantity: '', unit: '', note: '', documents: [] as string[] });
   const [milestone, setMilestone] = useState({ lot: '', title: '', targetDate: '', status: 'planned', note: '' });
   const [milestoneEdit, setMilestoneEdit] = useState<Record<string, { status: string; targetDate: string; note: string }>>({});
   const [observation, setObservation] = useState<Record<string, { outcome: string; reason: string }>>({});

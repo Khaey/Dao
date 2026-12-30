@@ -9,7 +9,7 @@ async function openPayments(page: Page, projectId: string) {
   await waitForContent(page);
   const section = page.getByTestId("lot-payments");
   await section.waitFor();
-  await expect(section.getByText("Chargement des versements…")).toHaveCount(0, { timeout: 20_000 });
+  await expect(section.getByText("Chargement des paiements…")).toHaveCount(0, { timeout: 20_000 });
 }
 
 test("Tarifs éteints : aucun changement pour le Client et l'Artisan", async ({ as, snap }) => {

@@ -12,7 +12,7 @@ type PageViews = { page: string; views: number };
 type Account = { id: string; name: string; email: string | null; email_confirmed: boolean; roles: string[]; created_at: string | null; last_seen_at: string | null };
 type Data = { today: string; days: Day[]; pages: PageViews[]; accounts: Account[]; accounts_today: number; accounts_total: number };
 
-const roleLabels: Record<string, string> = { client: 'Client', contractor: 'Artisan / Entreprise', engineering: 'Architecte / Bureau d’études', dao_reviewer: 'Gestionnaire', dao_admin: 'Admin' };
+const roleLabels: Record<string, string> = { client: 'Client', contractor: 'Artisan / Entreprise', engineering: 'Architecte / Bureau d’études', supplier: 'Fournisseur / Loueur', dao_reviewer: 'Gestionnaire', dao_admin: 'Admin' };
 const pageLabels: Record<string, string> = { accueil: 'Accueil', simulateur: 'Simulateur', demonstration: 'Démonstration', professionnels: 'Professionnels', inscription: 'Inscription', connexion: 'Connexion', espace: 'Espace des inscrits', autres: 'Autres pages' };
 const TZ = 'Africa/Tunis';
 const tunisDay = (value: string) => new Date(value).toLocaleDateString('en-CA', { timeZone: TZ });

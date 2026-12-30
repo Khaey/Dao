@@ -21,7 +21,7 @@ export default function PaymentsSummary({ projectId, className }: { projectId: s
   }, [projectId, attempt]);
   if (failed) return <section aria-labelledby="money-title" className={className} data-testid="today-money-error">
     <h2 id="money-title" className="text-xl font-bold text-ink">Argent du chantier</h2>
-    <p role="status" className="mt-2 text-sm text-ink">Les versements n’ont pas pu être chargés.</p>
+    <p role="status" className="mt-2 text-sm text-ink">Les paiements n’ont pas pu être chargés.</p>
     <button type="button" onClick={retry} className="min-h-11 text-sm font-semibold text-teal hover:underline">Réessayer</button>
   </section>;
   if (!data?.lots.length) return null;
@@ -32,14 +32,14 @@ export default function PaymentsSummary({ projectId, className }: { projectId: s
   const rows: [string, string][] = [
     ['Engagé', formatMillimes(t.revisedMillimes)],
     ['Payé et confirmé', t.known || t.confirmedMillimes !== '0' ? formatMillimes(t.confirmedMillimes) : 'À préciser'],
-    ...(t.pendingCount ? [['Déclaré, à confirmer', formatMillimes(t.pendingMillimes)] as [string, string]] : []),
+    ...(t.pendingCount ? [['Noté, à confirmer', formatMillimes(t.pendingMillimes)] as [string, string]] : []),
     ...(t.disputedCount ? [['Contesté', formatMillimes(t.disputedMillimes)] as [string, string]] : []),
     ['Reste à payer', parts ? formatMillimes(parts.remainingMillimes) : 'À préciser'],
     ...(over ? [['Versé en trop', formatMillimes(parts!.overpaidMillimes)], ['Solde net', overpaidNet(parts!)]] as [string, string][] : []),
   ];
   return <section aria-labelledby="money-title" className={className} data-testid="today-money">
     <div className="flex items-baseline justify-between gap-3"><h2 id="money-title" className="text-xl font-bold text-ink">Argent du chantier</h2>
-      <Link href={`/app/native-execution/${projectId}?section=versements`} className="shrink-0 text-sm font-semibold text-teal hover:underline">Versements →</Link></div>
+      <Link href={`/app/native-execution/${projectId}?section=versements`} className="shrink-0 text-sm font-semibold text-teal hover:underline">Paiements →</Link></div>
     <dl className="mt-2 divide-y divide-black/[0.06] text-sm">{rows.map(([name, value], i) => <div key={name} className="flex items-baseline justify-between gap-3 py-2"><dt className="text-black/60">{name}</dt><dd className={`text-right font-bold tabular-nums text-ink ${name === 'Reste à payer' ? 'text-base' : ''}`}>{value}</dd></div>)}</dl>
     {answers > 0 && <p className="mt-1 text-sm font-semibold text-ink">{answers > 1 ? `${answers} lots attendent votre réponse.` : '1 lot attend votre réponse.'}</p>}
     <p className="mt-2 text-xs text-black/55">{t.known ? '' : `Historique complet sur ${t.complete}/${t.lots} lot${t.lots > 1 ? 's' : ''}. `}Suivi déclaratif : ce montant n’est pas une somme exigible.</p>

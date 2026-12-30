@@ -28,10 +28,11 @@ export default function CommissionSetting({ projectId }: { projectId: string }) 
   const [mode, setMode] = useState<CommissionMode>('none'), [rate, setRate] = useState(''), [amount, setAmount] = useState('');
   useEffect(() => { let live = true; workItemsApi<Commission>(`${COMMISSION_API}?project_id=${encodeURIComponent(projectId)}`).then(c => { if (live) setSaved(c?.mode ? c : null); }, () => undefined); return () => { live = false; }; }, [projectId]);
   if (!saved) return null;
-  function edit() { setMode(saved!.mode); setRate(saved!.rateBps ? String(saved!.rateBps / 100).replace('.', ',') : ''); setAmount(saved!.fixedMillimes ? String(Number(saved!.fixedMillimes) / 1000).replace('.', ',') : ''); setError(''); setMessage(''); setEditing(true); }
+  function edit() { const suggested = !saved!.termsId && saved!.defaults?.percent ? saved!.defaults.percent * 100 : 0; setMode(suggested ? 'percent' : saved!.mode); setRate(suggested ? String(suggested / 100) : saved!.rateBps ? String(saved!.rateBps / 100).replace('.', ',') : ''); setAmount(saved!.fixedMillimes ? String(Number(saved!.fixedMillimes) / 1000).replace('.', ',') : ''); setError(''); setMessage(''); setEditing(true); }
   const rateBps = parsePercent(rate), fixed = tndToMillimes(amount.replace(/\s/g, '')), fixedOk = fixed !== null && fixed > 0;
+  const vatBps = saved.defaults?.vatBps ?? saved.vatBps;
   const ready = mode === 'none' || (mode === 'percent' ? rateBps !== null : fixedOk);
-  const parts = mode === 'percent' ? commissionOn(sample, { ...saved, mode, rateBps }) : mode === 'fixed' && fixedOk ? addVat(BigInt(fixed!), saved.vatBps) : null;
+  const parts = mode === 'percent' ? commissionOn(sample, { ...saved, mode, rateBps, vatBps }) : mode === 'fixed' && fixedOk ? addVat(BigInt(fixed!), vatBps) : null;
   async function save(event: FormEvent) {
     event.preventDefault(); if (!ready || busy) return;
     setBusy(true); setError('');

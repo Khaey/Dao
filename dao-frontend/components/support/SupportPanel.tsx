@@ -8,6 +8,7 @@ import {
   createTicket, formatSupportDate, getTicket, LIMITS, listTickets, markTicketRead, openAssistant, supportAvailability, supportCategories,
   SupportUnavailable, ticketCategoryLabels, type SupportAvailability, type SupportMessage, type SupportOrigin, type SupportTicket, type TicketCategory,
 } from '../../lib/support-client';
+import { createSendKey } from '../../lib/send-key';
 
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'ticket'; id: string };
 const field = 'mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm text-ink outline-none transition focus:border-teal focus:ring-4 focus:ring-teal/10';
@@ -17,13 +18,15 @@ function NewRequest({ origin, onCancel, onCreated }: { origin: SupportOrigin | n
   const [category, setCategory] = useState<TicketCategory | ''>('');
   const [body, setBody] = useState('');
   const [shareOrigin, setShareOrigin] = useState(false);
+  const [sendKey] = useState(createSendKey);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (subject.trim().length < 4 || !category || !body.trim()) { setError('Indiquez un sujet (4 caractères minimum), une catégorie et votre message.'); return; }
     setSending(true); setError('');
-    try { onCreated(await createTicket({ subject: subject.trim(), category, body: body.trim(), origin: shareOrigin ? origin : null })); }
+    const input = { subject: subject.trim(), category, body: body.trim(), origin: shareOrigin ? origin : null };
+    try { const ticket = await createTicket(input, sendKey.for(JSON.stringify(input))); sendKey.done(); onCreated(ticket); }
     catch (exception) { setError(exception instanceof SupportUnavailable ? 'L’assistance n’est pas encore ouverte : votre demande n’a pas été envoyée.' : (exception as Error).message); }
     finally { setSending(false); }
   }
