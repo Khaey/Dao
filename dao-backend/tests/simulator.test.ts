@@ -380,8 +380,14 @@ test('simulator #1098: accepts the reported building and hangar sizes and preser
   assert.ok(report.summary.some(line => line.includes('salle de bain 4,5 m²')));
   const pdf = new TextDecoder('windows-1252').decode(renderSimulationPdf({ reference: 'SIM-261230-ABCDE', firstName: 'Ahmed', createdAt: new Date('2026-12-30T12:00:00Z'), answers: bathroom, report, publicUrl: 'https://dao-dev.logiclab.fr' }));
   assert.match(pdf, /salle de bain 4,5 m²/);
+  assert.equal(validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 20 } }).sizes?.total, 20);
+  assert.equal(validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 20000 } }).sizes?.total, 20000);
   assert.throws(() => validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 19 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 20001 } }), SimulatorInputError);
+  assert.equal(validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 15 } }).sizes?.hangar, 15);
+  assert.equal(validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 5000 } }).sizes?.hangar, 5000);
   assert.throws(() => validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 14 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 5001 } }), SimulatorInputError);
   assert.throws(() => validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['bathroom'], sizes: { bathroom: 4.55 } }), SimulatorInputError);
 });
 
