@@ -176,7 +176,7 @@ export default function Simulator() {
         if (active) { setCatalog(payload.data); setCatalogError(''); }
       } catch (error: any) {
         // A failed refresh must not leave a previously published price on screen.
-        if (active) { setCatalog(null); setCatalogError(error.message || 'Simulateur indisponible.'); }
+        if (active) { setCatalog(null); setCatalogError('Le référentiel ne répond pas pour le moment. Vos réponses sont conservées. Réessayez dans un instant.'); }
       } finally { loading = false; }
     };
     void refresh();
@@ -200,12 +200,12 @@ export default function Simulator() {
   const nextOf = (id: StepId): Screen => { const i = steps.indexOf(id); return i < steps.length - 1 ? steps[i + 1] : 'analyse'; };
 
   useEffect(() => {
-    if (screen !== 'analyse') return;
+    if (screen !== 'analyse' || !report) return;
     setAnalyseStep(0);
     let i = 0;
     const timer = setInterval(() => { i += 1; setAnalyseStep(i); if (i > 4) { clearInterval(timer); setScreen('report'); } }, 450);
     return () => clearInterval(timer);
-  }, [screen]);
+  }, [screen, report]);
 
   const set = (patch: Partial<Answers>) => setAnswers(a => ({ ...a, ...patch }));
   const choose = (id: StepId, value: string) => {
@@ -274,7 +274,7 @@ export default function Simulator() {
     {total ? <div className="h-1 bg-ink/10" aria-hidden="true"><div className="h-1 bg-teal transition-all" style={{ width: `${Math.round(step / total * 100)}%` }} /></div> : null}
   </header>;
 
-  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70">{catalogError} Aucune estimation n’est inventée en attendant : réessayez dans un instant.</p><Link href="/" className={`mt-8 inline-flex rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Revenir à l’accueil</Link></main></div>;
+  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70">{catalogError} Aucune estimation n’est inventée en attendant.</p><button type="button" onClick={() => window.location.reload()} className={`mt-8 inline-flex rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button></main></div>;
 
   // ---------- Questions ----------
   if ((steps as string[]).includes(screen) || screen === 'kind') {
@@ -328,6 +328,8 @@ export default function Simulator() {
   }
 
   if (screen === 'analyse' || !report) {
+    const failed = !!catalog && !report;
+    if (failed) return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Votre rapport n’a pas pu être calculé</h1><p className="mt-4 text-ink/70">Vos réponses sont conservées. Vous pouvez réessayer ou revenir à vos questions.</p><div className="mt-8 flex justify-center gap-3"><button type="button" onClick={() => { setCatalog(null); setScreen('analyse'); window.location.reload(); }} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button><button type="button" onClick={back} className={`rounded-xl border border-ink/20 px-6 py-3 font-semibold ${focus}`}>Revenir aux questions</button></div></main></div>;
     const lines = ['Lecture du référentiel BTP publié', 'Composition des lots de votre projet', 'Évaluation de la complexité et des durées', 'Calcul du coût avec les prix indicatifs', 'Préparation de votre rapport'];
     return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:px-6">
@@ -497,7 +499,7 @@ function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: AreaK
     <div className="flex items-center gap-3 sm:w-56">{compact ? null : <span className="h-12 w-16 shrink-0 overflow-hidden rounded-card"><Photo name={size.i} /></span>}<b>{size.l}{compact ? ' : non précisée' : ''}{!compact && size.hint ? <small className="block text-sm font-normal text-ink/60">{size.hint}</small> : null}</b></div>
     <div className="flex flex-wrap items-center gap-2">
       {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} {unit}</button>)}
-      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="numeric" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(/\D/g, '').slice(0, 5))}
+      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="decimal" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 7))}
         onBlur={() => { const n = Number(custom); if (n) onChange(n); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> {unit}</label>
       {!compact ? <button type="button" aria-pressed={value == null} onClick={() => onChange(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
     </div></div>;
@@ -514,8 +516,8 @@ function AreaField({ label, value, limits: [min, max], onChange }: { label: stri
   const [draft, setDraft] = useState<string | null>(null);
   const bad = !!draft && (Number(draft) < min || Number(draft) > max);
   return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m²`}</small> : null}</span>
-    <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="numeric" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
-      onChange={e => { const text = e.target.value.replace(/\D/g, '').slice(0, 5), n = Number(text); setDraft(text); if (!text) onChange(null); else if (n >= min && n <= max) onChange(n); }}
+    <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="decimal" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
+      onChange={e => { const text = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 7), n = Number(text); setDraft(text); if (!text) onChange(null); else if (/^\d{1,5}(?:\.\d)?$/.test(text) && n >= min && n <= max) onChange(n); }}
       onBlur={() => setDraft(null)} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
 }
 
