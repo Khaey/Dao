@@ -90,7 +90,7 @@ export function AwardedProjectsView({ projects, compact = false, states, onFollo
       <h3 className="break-words font-bold text-ink">{project.title}</h3>
       <ul className="mt-2 divide-y divide-black/5 text-sm">{project.lots.map(lot => <li key={lot.awardItemId} className="py-2"><span className="flex flex-wrap items-baseline justify-between gap-2"><span className="min-w-0 break-words text-ink">{lot.title}</span><span className="tabular-nums text-black/60">{money(lot.agreedMillimes)}</span></span><span className="mt-0.5 block text-xs text-black/55">Lot retenu{states[lot.awardId] ? ` · ${agreementStateLabel[states[lot.awardId]]}` : ''}</span></li>)}</ul>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {project.awardIds.filter(id => states[id]).map(id => <Link key={id} href={`/app/awards/${id}/conditions`} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${states[id] === 'agreed' ? 'border border-black/10 bg-white text-ink hover:border-teal' : 'bg-teal text-white hover:bg-tealdark'}`}><CalendarClock aria-hidden="true" size={16} />{conditionsLinkLabel(project.lots, id)}</Link>)}
+        {project.awardIds.filter(id => states[id]).map(id => <Link key={id} href={`/app/awards/${id}/conditions`} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ${states[id] === 'agreed' ? 'border border-black/10 bg-white text-ink hover:border-teal' : 'bg-teal text-white hover:bg-tealdark'}`}><CalendarClock aria-hidden="true" size={16} />{states[id] === 'unavailable' ? 'Réessayer les conditions' : conditionsLinkLabel(project.lots, id)}</Link>)}
         {onFollow ? <button onClick={onFollow} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Hammer aria-hidden="true" size={16} />Suivi du chantier</button> : <Link href={`/app/native-execution/${project.projectId}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Hammer aria-hidden="true" size={16} />Suivi du chantier</Link>}
         {!onFollow && <Link href={`/app/carnet/${project.projectId}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-4 text-sm font-semibold text-ink hover:border-teal"><Camera aria-hidden="true" size={16} />Carnet photo</Link>}
         {project.publicationId && <Link href={`/app/artisan/publications/${project.publicationId}`} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-teal/5">Voir le DAO<ChevronRight aria-hidden="true" size={15} /></Link>}
@@ -100,12 +100,13 @@ export function AwardedProjectsView({ projects, compact = false, states, onFollo
 }
 
 /** Where « Conditions et calendrier » really stands for one award, from the viewer's own agreement snapshot. */
-export type AgreementState = 'none' | 'to_answer' | 'waiting' | 'agreed';
+export type AgreementState = 'none' | 'to_answer' | 'waiting' | 'agreed' | 'unavailable';
 export const agreementStateLabel: Record<AgreementState, string> = {
   none: 'Conditions à convenir',
   to_answer: 'Proposition de conditions à examiner',
   waiting: 'Conditions proposées, en attente de réponse',
   agreed: 'Conditions convenues',
+  unavailable: 'Vérification des conditions incomplète',
 };
 
 /** Agreement state per award whose agreement service answers; unreadable awards are absent (never guessed). */
@@ -118,7 +119,7 @@ export function useAgreementStates(awardIds: string[]) {
       const status = snapshot?.agreement?.status;
       const state: AgreementState = status === 'agreed' ? 'agreed' : status === 'negotiating' ? (snapshot.permissions?.can_accept ? 'to_answer' : 'waiting') : 'none';
       return [id, state] as const;
-    }).catch(() => null))).then(rows => { if (active) setStates(Object.fromEntries(rows.filter((row): row is readonly [string, AgreementState] => Boolean(row)))); });
+    }).catch(() => [id, 'unavailable'] as const))).then(rows => { if (active) setStates(Object.fromEntries(rows)); });
     return () => { active = false; };
   }, [key]);
   return states;
@@ -138,6 +139,7 @@ export function conditionsLinkLabel(lots: AwardedLot[], awardId: string, base = 
 export function agreementSummary(lots: AwardedLot[], states: Record<string, AgreementState>) {
   const known = lots.filter(lot => states[lot.awardId]);
   if (!lots.length || known.length < lots.length) return undefined;
+  if (known.some(lot => states[lot.awardId] === 'unavailable')) return agreementStateLabel.unavailable;
   const agreed = known.filter(lot => states[lot.awardId] === 'agreed').length;
   if (agreed === lots.length) return agreementStateLabel.agreed;
   if (agreed > 0) return `Conditions convenues pour ${agreed} lot${agreed > 1 ? 's' : ''} sur ${lots.length}`;
