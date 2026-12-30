@@ -23,7 +23,8 @@ function Application(){
   const route=routes.find(item=>item.pattern.test(path)) ?? routes.find(item=>item.key==='./page.tsx');
   const match=path.match(route.pattern);
   // Une route absente ne possède pas de paramètres de la page d’accueil.
-  const params=Object.fromEntries(route.names.map((name,i)=>[name,match?.[i+1] ?? '']));
+  if(!match) return <Layout><main><p>Cette page de démonstration est indisponible.</p><button onClick={()=>router.replace('/app')}>Retour à l’accueil</button></main></Layout>;
+  const params=Object.fromEntries(route.names.map((name,i)=>[name,match[i+1]]));
   setParams(params);
   const Page=pages(route.key).default;
   if(Page.constructor.name==='AsyncFunction')return <Layout><ServerPage key={path} page={Page} params={params}/></Layout>;
