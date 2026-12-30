@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Layout from '../app/app/layout';
+import { Card, ToolButton } from '../components/ui';
 import { router, usePathname, useSearchParams, setParams } from './router';
 import { start } from './data';
 import { matchRoute } from './match-route.cjs';
@@ -22,7 +23,10 @@ function Application(){
   const path=usePathname();
   const search=useSearchParams();
   const resolved=matchRoute(routes,path);
-  if(!resolved) return <Layout><main><p>Cette page de démonstration est indisponible.</p><button onClick={()=>router.replace('/app')}>Retour à l’accueil</button></main></Layout>;
+  if(!resolved) {
+    const arabic=document.documentElement.lang.startsWith('ar');
+    return <Layout><Card className="space-y-3 p-4"><p role="status">{arabic?'الصفحة هاذي موش متوفّرة في الديمو.':'Cette page de démonstration est indisponible.'}</p><ToolButton onClick={()=>router.replace('/app')}>{arabic?'ارجع للاستقبال':'Retour à l’accueil'}</ToolButton></Card></Layout>;
+  }
   const {route,params}=resolved;
   setParams(params);
   const Page=pages(route.key).default;
