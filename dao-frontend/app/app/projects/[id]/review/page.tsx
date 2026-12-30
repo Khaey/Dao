@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AlertCircle, CalendarDays, Check, Layers, Lock, Send } from 'lucide-react';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
+import { offerAlerts } from '../../../../../lib/phone';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
 import { Card } from '../../../../../components/ui';
 import { defaultProjectPhoto } from '../../../../../../dao-backend/src/project-journey/hero';
@@ -103,7 +104,7 @@ export default function ProjectReview() {
     const response = await fetch('/api/projects/review', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ project_id: id }) });
     const body = await response.json();
     if (!response.ok) setError(body.error ?? 'Envoi refusé.');
-    else router.push('/app/projects/' + id);
+    else { router.push('/app/projects/' + id); offerAlerts('publication'); }
     setSaving(false);
   }
 

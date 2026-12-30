@@ -4,7 +4,7 @@ import { ProjectService, PublicationService, BidService, AwardService, DocumentS
 import { createDaoApi } from './nextHandlers.js';
 import { InvitationAuthorization } from '../services/InvitationAuthorization.js';
 import { ProjectInvitationEmailService, invitationSecretColumns } from '../services/ProjectInvitationEmailService.js';
-import { emailConfiguration, ResendEmailTransport, sendMissionInvitationEmail, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
+import { emailConfiguration, ResendEmailTransport, sendMissionInvitationEmail, sendSupplyInvitationEmail, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
 import { createInvitationEmailHandler } from './invitationEmailHandler.js';
 import { createProfessionalHandler, createWebProfessionalsHandler } from './professionalHandler.js';
 import { NotificationService } from '../services/NotificationService.js';
@@ -56,6 +56,7 @@ import { createMaterialChoicesHandler } from './materialChoicesHandler.js';
 import { createSubscriptionsHandler } from './subscriptionsHandler.js';
 import { createCommissionHandler } from './commissionHandler.js';
 import { createTechnicalControlsHandler } from './technicalControlsHandler.js';
+import { createSupplyInvitationsHandler } from './supplyInvitationsHandler.js';
 import { createPhoneAlertsHandler, createSitePhotosHandler } from './sitePhotosHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
@@ -206,6 +207,11 @@ const uploadedPhotos=()=>{
 export function createTechnicalControlsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
   return createTechnicalControlsHandler({db:db as any,...uploadedPhotos(),resolveActor,photoUrls:privatePhotoUrls,sendInvitation:input=>sendMissionInvitationEmail(input,emailConfiguration())});
+}
+/** #1088: a buyer invites their usual supplier. The JWT-scoped RPC decides; only the e-mail is sent here. */
+export function createSupplyInvitationsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createSupplyInvitationsHandler({db:db as any,resolveActor,sendInvitation:input=>sendSupplyInvitationEmail(input,emailConfiguration())});
 }
 export function createSitePhotosApi(request:Request) {
   const {db,resolveActor}=requestScope(request);

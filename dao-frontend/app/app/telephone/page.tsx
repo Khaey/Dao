@@ -6,6 +6,7 @@ import ProjectHero from '../../../components/project-tabs/ProjectHero';
 import { defaultProjectPhoto } from '../../../../dao-backend/src/project-journey/hero';
 import { MainButton, panel, SideButton } from '../../../components/site-photos/parts';
 import { cn } from '../../../lib/utils';
+import AlertChoicesPanel from '../../../components/site-photos/AlertChoices';
 import { alertState, canInstall, disableAlerts, enableAlerts, install, isApple, isInstalled, type AlertState } from '../../../lib/phone';
 
 const alertText: Record<AlertState, string> = {
@@ -28,6 +29,7 @@ export default function PhonePage() {
       <ul>{row(<Camera size={21} />, 'Photo directe', 'Du téléphone au carnet, sans autre étape.')}{row(<WifiOff size={21} />, 'Envoi gardé sans réseau', 'Il part quand vous rouvrez D.A.O. avec du réseau.')}
         {row(<Bell size={21} />, 'Alertes', alertText[alerts ?? 'off'], (alerts === 'on' || alerts === 'off') && <SideButton type="button" className="min-h-11 shrink-0 px-3.5 text-sm" disabled={busy} onClick={() => void toggle()}>{alerts === 'on' ? 'Arrêter' : 'Activer'}</SideButton>)}</ul>
     </div>
+    {alerts === 'on' && <AlertChoicesPanel />}
     {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
     {installed ? <p className="px-0.5 text-sm font-semibold text-emerald-800">L’icône est sur ce téléphone.</p>
       : <div className="flex flex-wrap items-center gap-2.5"><MainButton type="button" onClick={() => void add()}><Smartphone size={19} aria-hidden="true" />Ajouter l’icône</MainButton><SideButton type="button" onClick={() => router.back()}>Plus tard</SideButton></div>}

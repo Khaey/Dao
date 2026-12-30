@@ -14,7 +14,7 @@ type Preview = { awardId: string; projectId: string; allowed: boolean; active: b
 const blocked = {
   signed_contract: 'Un contrat signé a été déposé pour ce lot. D.A.O. n’annule jamais un contrat : mettez-vous d’accord avec l’Artisan.',
   dao_contract: 'Un contrat est déjà préparé pour ce lot. D.A.O. n’annule jamais un contrat : mettez-vous d’accord avec l’Artisan.',
-  payment: 'Un versement est enregistré sur ce lot. Retirez-le, ou demandez son annulation à l’Artisan, dans le budget du chantier.',
+  payment: 'Un paiement est enregistré sur ce lot. Retirez-le, ou demandez son annulation à l’Artisan, dans le budget du chantier.',
 };
 
 export default function AwardCancellation({ awardItemId, initialReason = '', assisted, assistance, assistanceReason, onClose, onDone }: {
@@ -45,7 +45,7 @@ export default function AwardCancellation({ awardItemId, initialReason = '', ass
   const title = 'Annuler l’attribution';
   const blockers = preview?.active ? preview.blockers : [];
   if (preview && blockers.length) return <ActionDialog title="Attribution impossible à annuler" onClose={onClose} actions={<>
-    <Link href={blockers[0] === 'payment' ? `/app/projects/${preview.projectId}?tab=budget` : blockers[0] === 'signed_contract' ? `/app/awards/${preview.awardId}/contrat` : '/app/contracts'} className={dialogAction.main}>{blockers[0] === 'payment' ? 'Voir les versements' : 'Voir le contrat'}</Link>
+    <Link href={blockers[0] === 'payment' ? `/app/projects/${preview.projectId}?tab=budget` : blockers[0] === 'signed_contract' ? `/app/awards/${preview.awardId}/contrat` : '/app/contracts'} className={dialogAction.main}>{blockers[0] === 'payment' ? 'Voir les paiements' : 'Voir le contrat'}</Link>
     <button type="button" className={dialogAction.back} onClick={onClose}>Retour</button>
   </>}>{blockers.map(item => <p key={item}>{blocked[item]}</p>)}</ActionDialog>;
   const several = (preview?.lots.length ?? 0) > 1;

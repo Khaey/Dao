@@ -8,7 +8,7 @@ import { Badge, Button, StatusBadge, useConfirm } from '../../../../components/u
 import { ToolButton } from '../../../../components/ui/layout';
 import { StaffButton } from '../../../../components/backoffice/PageChrome';
 import { Chips, LotTitle } from '../../../../components/referential/DeckTools';
-import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
+import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, lowestPrice, offerTerm, partialPrice, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
 import { LockedAnalysis, OfferAnalysis, readAnalysis } from '../../../../components/offers/OfferAnalysis';
 import type { AnalysisState } from '../../../../lib/offer-analysis';
 import type { Commission } from '../../../../lib/commission';
@@ -304,6 +304,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
       // Une précision n'a sa ligne que si au moins une offre l'a donnée : les cartes restent alignées.
       const showTax = compared.some(offer => offerTerm(offer, 'price_tax')), showSupply = compared.some(offer => offerTerm(offer, 'supply')), showWorks = works.length > 0 && compared.some(byWork);
       const leaders = compare ? offerLeaders(compared, works) : { price: [], delay: [], works: [] };
+      const cheapest = lowestPrice(compared, works);
       const ordered = compare ? sortOffers(compared, works, sorts[lot.id] ?? 'price') : compared;
       return <section key={lot.id} className="space-y-4 border-t border-deck-line pt-4" aria-labelledby={`lot-${lot.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -327,21 +328,21 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
             const declined = !isWinner && offer.result === 'not_selected';
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
             const details = quoteLines[offer.itemId] ?? [], attached = documents[offer.versionId] ?? [];
-            const unpriced = missingWorks(shown, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
+            const unpriced = missingWorks(shown, works), partial = compare && partialPrice(shown, compared, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
             const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))));
             const Choose = lotOffers.length > 1 ? ToolButton : StaffButton;
             return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border border-deck-line bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', isWinner && 'border-vif shadow-lg ring-1 ring-vif', declined && 'opacity-60')}>
               <div className="flex flex-wrap items-center gap-2 border-l-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex-1 text-lg font-bold text-ink">Offre {shown.number}</h4>{advised && <Badge vivid tone="clay">Conseillée</Badge>}{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
               <div className="border-b border-deck-line px-4 pb-3.5 pt-3">
               <p className="text-[32px] font-extrabold leading-tight tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
-              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} /><p><Trend full value={offer.priceMillimes} mean={average(lotOffers.map(item => item.priceMillimes))} /></p></div>}
+              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} />{!partial && <p><Trend full value={offer.priceMillimes} mean={average(compared.filter(item => !partialPrice(item, compared, works)).map(item => item.priceMillimes))} /></p>}</div>}
               {compare && <p className="mt-2 flex min-h-[22px] flex-wrap gap-1.5">
-                {leaders.price.includes(shown) && <Lead tone="success">Prix le plus bas</Lead>}{leaders.delay.includes(shown) && <Lead>La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead>La plus complète</Lead>}</p>}
+                {partial && <Badge vivid tone="waiting">Prix incomplet</Badge>}{leaders.price.includes(shown) && <Lead tone="success">{compared.some(item => partialPrice(item, compared, works)) ? 'Offre complète la moins chère' : 'Prix le plus bas'}</Lead>}{leaders.delay.includes(shown) && <Lead>La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead>La plus complète</Lead>}</p>}
               </div>
               <div className="flex flex-1 flex-col px-4 pb-4">
               <dl className="mt-1">
                 <OfferFact icon={Clock} label="Délai proposé" tone={compare && offer.durationDays === fastest ? 'best' : 'plain'}>{compare && <span className="me-2"><Trend value={offer.durationDays} mean={average(lotOffers.map(item => item.durationDays))} /></span>}{plural(offer.durationDays, 'jour')}</OfferFact>
-                {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{offer.priceMillimes === lowest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - lowest)}`}</OfferFact>}
+                {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{partial ? 'Prix incomplet' : offer.priceMillimes === cheapest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - cheapest)}`}</OfferFact>}
                 {showTax && <OfferFact icon={ReceiptText} label="Prix" tone={tax ? 'plain' : 'unknown'}>{tax ? PRICE_TAX[tax as keyof typeof PRICE_TAX] : 'Non précisé'}</OfferFact>}
                 {showSupply && <OfferFact icon={Package} label="Matériaux" tone={supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
                 {showWorks && <OfferFact icon={ListChecks} label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'plain'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}

@@ -87,10 +87,26 @@ test('every bell notification has an alert: its title, its project and the scree
   const make = (more: Partial<PhoneAlert>) => alertMessage({ id, kind: 'bid_result', targetId: other, workspace: 'contractor', projectTitle: 'Villa Ennasr', ...more }, 'fr');
   assert.equal(make({ result: 'selected' }).title, 'Votre offre est retenue'); assert.equal(make({ result: 'autre' }).title, 'Résultat de votre offre par lot'); assert.equal(make({}).body, 'Villa Ennasr');
   assert.equal(make({ kind: 'bid_received' }).url, `/app/publications/${other}?alerte=${id}#offres`);
+  assert.equal(make({ kind: 'bid_received', sourceId: id }).url, `/app/projects/${other}?tab=decisions&alerte=${id}#direct-offers`, 'private offer: no publication');
   assert.equal(make({ kind: 'project_message' }).tag, other, 'one alert per conversation');
   assert.deepEqual([make({ kind: 'support_reply', subject: 'Mon compte' }).url, make({ kind: 'support_request' }).url], ['/app/messages?onglet=assistance', `/app/dao/support?ticket=${other}`]);
   const ar = alertMessage({ id, kind: 'bid_received', targetId: other, projectTitle: 'Villa' }, 'ar', text => text === 'Nouvelle offre reçue' ? 'جاك عرض جديد' : text);
   assert.equal(ar.title, '\u200fجاك عرض جديد'); assert.equal(ar.dir, 'rtl');
+});
+test('a reminder, grouped photos and the morning summary say what they are', () => {
+  const contract = { id, kind: 'contract_received' as const, targetId: other, projectTitle: 'Villa Ennasr', reminder: true };
+  assert.equal(alertMessage(contract, 'fr').title, 'Rappel : Contrat de travaux à lire'); assert.equal(alertMessage({ ...contract, reminder: false }, 'fr').title, 'Contrat de travaux à lire');
+  const grouped = alertMessage({ ...photo, photos: 10, grouped: true }, 'fr');
+  assert.equal(grouped.title, 'Nouvelles photos du chantier'); assert.equal(grouped.body, '10 photos ajoutées à Villa Ennasr.');
+  const night = alertMessage({ id, kind: 'night_summary', targetId: id, count: 5 }, 'fr');
+  assert.deepEqual([night.title, night.body, night.url], ['5 nouvelles notifications', 'Arrivées pendant la nuit.', '/app/notifications']);
+});
+test('alert choices: read and written for the caller only, nothing unexpected accepted', async () => {
+  const s = setup(); const handler = createPhoneAlertsHandler(s.ports);
+  const call = (method: string, body?: unknown, query = '') => handler(new Request(`https://dao.test/api${query}`, { method, headers: { authorization: 'Bearer x' }, ...(body ? { body: JSON.stringify(body) } : {}) }));
+  assert.equal((await call('GET', undefined, '?view=preferences')).status, 200); assert.equal(s.user[0][0], 'push_preferences_v1');
+  for (const bad of [{ muted: 'photos', quiet: true }, { muted: [1], quiet: true }, { muted: [] }, { muted: [], quiet: true, user_id: id }]) assert.equal((await call('PATCH', bad)).status, 400);
+  assert.equal((await call('PATCH', { muted: ['photos'], quiet: false })).status, 200); assert.deepEqual(s.user[1], ['push_preferences_update_v1', { p_muted: ['photos'], p_quiet: false }]);
 });
 test('only known push services can be reached', () => {
   for (const url of ['https://fcm.googleapis.com/fcm/send/a', 'https://web.push.apple.com/a', 'https://updates.push.services.mozilla.com/wpush/v2/a', 'https://wns2-par02p.notify.windows.com/w/?token=a']) assert.ok(knownPushEndpoint(url), url);
