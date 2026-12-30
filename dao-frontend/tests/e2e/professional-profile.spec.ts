@@ -14,7 +14,14 @@ test('PRO : six sections, dossier privé, réalisation modérée, consultation c
   const foundedYear = page.getByLabel('Année de création', {exact:true});
   const initialYear = await foundedYear.inputValue();
   await foundedYear.fill('1200');
-  await page.getByRole('button',{name:'Enregistrer les spécialités'}).click();
+  const saveSpecialties = page.getByRole('button',{name:'Enregistrer les spécialités'});
+  await expect(saveSpecialties).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  if (info.project.name === 'desktop') {
+    await saveSpecialties.hover();
+    await expect(saveSpecialties).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  }
+  await saveSpecialties.click();
+  await expect(saveSpecialties).toHaveCSS('background-color', 'rgb(242, 107, 29)');
   await expect(page.getByRole('alert').filter({hasText:'Année de création : saisissez une année entière entre 1900 et 2200'})).toBeVisible();
   await expect(foundedYear).toHaveValue('1200');
   await page.screenshot({path:info.outputPath('1098-annee-invalide.png'),fullPage:true});

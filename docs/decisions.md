@@ -1,5 +1,9 @@
 # D.A.O. — Décisions métier et techniques validées
 
+## 30 décembre 2026 — Synchronisation et visa visuel
+
+Décision d’Ahmed suivie dans [#1108](https://github.com/Khaey/Dao/issues/1108) et consignes visuelles de #1098. Toutes les équipes tiennent GitHub à jour après leurs travaux selon le [guide partagé](pilot/reprise.md). Pour chaque écran modifié, le visa d’Ahmed après comparaison privée des captures 1 440 et 390 px avec Deck précède toute fusion ou activation de fusion automatique. Cette exception remplace les anciennes consignes de fusion immédiate des écrans. Les contrôles CI restent requis.
+
 Registre **consolidé par domaine** des décisions en vigueur au 25 octobre 2026, reconstitué depuis
 les issues GitHub, les PR fusionnées, les migrations et la documentation du dépôt. Il ne remplace pas
 les sources : chaque ligne renvoie à l'issue ou au document qui fait foi. L'historique numéroté
@@ -391,7 +395,7 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | --- | --- | --- |
 | **Un seul profil** « Fournisseur / Loueur » : vente, location, ou les deux ; plusieurs dépôts, chacun avec ses gouvernorats livrés. Le rôle `supplier` n'ouvre aucun chantier et n'en rend jamais membre. Le profil est rattaché au compte, pour qu'un Artisan puisse plus tard être aussi Loueur. | En PR (1 sur 4) | #1088, migration `supplier_account_v1` |
 | **Ouverture par l'Admin** : réglage `suppliers.accounts`, éteint par défaut. Éteint, l'inscription ne propose pas ce compte ; les comptes existants restent ouverts. | En PR (1 sur 4) | #1088 |
-| **Location** : prolongation, état au départ et au retour, caution notée. | À développer (4 sur 4) | #1088 |
+| **Suivi d'une location** : reçu, prolongé, rendu, caution rendue ; chaque étape est notée par une partie et confirmée par l'autre, ou contestée avec une raison. Prolongation au prix par jour déjà accepté, comptée seulement après l'accord du loueur. Photos au départ et au retour visibles des deux seules parties, jamais dans les documents du chantier. Aucun retard, dégât ni retenue n'est calculé par D.A.O. | En PR | #1088, migration `supply_rentals_v1` |
 | **Demande de prix sans catalogue**, à deux moments : l'Artisan prépare son devis (sans engagement, il garde un prix), ou réalise le lot attribué (il commande) ; le Client achète pour son chantier. Le fournisseur lit les articles, le lieu et la date ; le nom, l'adresse et le téléphone n'arrivent qu'avec sa commande. **Les prix reçus n'appartiennent qu'au demandeur** : ni le Client, ni l'Artisan, ni un autre fournisseur, ni l'Admin ne les lisent. | En PR | #1088 |
 | Comparaison au **total livré, toutes taxes comprises, à quantité égale** ; une réponse incomplète ou expirée n'est jamais « la moins chère ». Un prix se commande jusqu'à sa date de validité, puis il est ferme. Livraisons partielles : reste = commandé − annulé − (livré − refusé). Annulation acceptée par l'autre partie : seul ce qui n'est pas livré est retiré. Paiements **notés**, jamais encaissés, à part des versements des lots. | En PR | #1088 |
 | **Coût global engagé** du Client = contrats révisés des Artisans + ses achats + ses locations, cautions exclues. Les achats d'un Artisan, compris dans son contrat, ne s'y ajoutent jamais et restent invisibles au Client. | En PR | #1088 |

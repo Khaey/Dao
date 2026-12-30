@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Card, ToolButton } from '../ui';
+import { Card, ToolButton, dialogAction } from '../ui';
 import ProjectHero from '../project-tabs/ProjectHero';
 import { cn } from '../../lib/utils';
-import { message } from '../../lib/supply';
+import { daysBetween, longDay, message } from '../../lib/supply';
 
 export const soft = 'text-[13px] leading-snug text-[#5E584F]';
 export const site = '/simulateur/construire.webp', shop = '/simulateur/chantier.webp';
@@ -26,3 +26,7 @@ export function Waiting({ title, back, photo, error, retry }: { title: string; b
   return <section className="mx-auto max-w-6xl space-y-3.5" aria-busy={!error}><ProjectHero slim as="h1" back={back} photo={photo} title={title} />
     {error ? <Card className="flex flex-wrap items-center justify-between gap-3 p-4"><Alert>{error}</Alert><ToolButton onClick={retry}>Réessayer</ToolButton></Card> : <div className="h-40 animate-pulse rounded-panel bg-black/[0.06]"><p role="status" className="sr-only">Chargement…</p></div>}</section>;
 }
+
+export const shortPeriod = (from: string, to: string) => `Du ${longDay(from)} au ${longDay(to)}, ${daysBetween(from, to)} jour${daysBetween(from, to) > 1 ? 's' : ''}`;
+export type Sending = { busy: boolean; error: string; onClose: () => void };
+export const buttons = ({ busy, onClose }: Sending, label: string, send: () => void, ready = true) => <><button type="button" disabled={busy || !ready} className={dialogAction.main} onClick={send}>{label}</button><button type="button" disabled={busy} className={dialogAction.back} onClick={onClose}>Fermer</button></>;
