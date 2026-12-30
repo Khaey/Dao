@@ -50,3 +50,25 @@ test('Étude : démarrage, sans transmission fictive de pièce inexistante',()=>
   assert.equal(engineeringTables(s).engineering_studies[0].status,'in_progress');
   assert.throws(()=>engineeringRpc(s,'engineering_study_command',{...args,p_action:'submit'},()=>{}));
 });
+
+test('Avis obsolète si les offres changent ; question technique limitée à son étude',()=>{
+  const s=fresh(), lot=engineeringOffers(s)[0], offers=lot.offers;
+  const input={mandateId:lot.mandateId,lotId,recommendedItemId:null,note:'Comparer la préparation du support',offers:offers.map(o=>({itemId:o.itemId,note:'Point vérifié'}))};
+  engineeringRpc(s,'engineering_offer_opinion_submit_v1',{p_input:input},()=>{},offers);
+  assert.equal(engineeringOffers(s,offers)[0].opinion.upToDate,true);
+  assert.equal(engineeringOffers(s,offers.slice(1))[0].opinion.upToDate,false);
+  assert.equal(engineeringOffers(s,offers)[0].opinion.offers[0].note,'Point vérifié');
+  const study=engineeringTables(s).engineering_studies[0];
+  const args={p_action:'ask',p_study_id:study.id,p_question_id:null,p_body:'Quel support est prévu ?'};
+  assert.throws(()=>engineeringRpc(s,'engineering_study_question_command',{...args,p_study_id:'other'},()=>{}));
+  engineeringRpc(s,'engineering_study_question_command',args,()=>{});
+  assert.equal(engineeringTables(s).technical_questions[0].body,args.p_body);
+});
+test('Un contrôle demandé devient un seul contrôle terminé, sans doublon',()=>{
+  const s=fresh(), id=engineeringControls(s)[0].controls[0].id;
+  const body={action:'control',awardItemId:floor,inspectionId:id,title:'Joints',points:[{label:'Régularité',ok:true}],key:'test-idempotence'};
+  submitEngineeringControl(s,body,()=>{});
+  submitEngineeringControl(s,body,()=>{throw new Error('double écriture')});
+  assert.equal(engineeringControls(s)[0].controls.length,1);
+  assert.equal(engineeringControls(s)[0].controls[0].status,'technical_check_complete');
+});

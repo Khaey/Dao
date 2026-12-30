@@ -5,7 +5,7 @@ import { dossier, proposal, scope } from './records';
 import { at, governorateId, governorates, projectIdOf, publicationIdOf, siteById, sites, tradeId, trades } from './sites';
 import { assetPath, directory, portfolioOf, proId, pros, publicProfile, reviewsOf, summaryOf, talks } from './people';
 import { state, save } from './state';
-import { engineerId, engineerName, initialEngineeringState, engineeringRpc, engineeringTables, engineeringControls, engineeringFees, submitEngineeringControl, villa } from './engineering';
+import { engineerId, engineerName, initialEngineeringState, engineeringRpc, engineeringTables, engineeringControls, engineeringFees, engineeringOffers, submitEngineeringControl, villa, tunis } from './engineering';
 import { keepPhoto, materialCommand, materialDecisions, materials } from './materials';
 import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
@@ -229,6 +229,14 @@ function summaries(){
   }).sort((a,b)=>(b.submitted_at??b.created_at).localeCompare(a.submitted_at??a.created_at));
 }
 
+// Un avis technique ne reçoit que les données autorisées, à partir des offres réellement visibles côté Client.
+function anonymousOffers(){
+  const site=sites.find(s=>projectIdOf(s)===tunis)!;
+  const lot=lotsOf(site).find(l=>l.slug==='sol')!;
+  return lot.offers.filter(o=>o[0]!==artisan||myVersion(site)?.status==='submitted').map(([name,_amount,days,included,excluded],i)=>({
+    itemId:itemId(lot,name),number:i+1,submittedAt:String(version(site,name).submitted_at),durationDays:days,inclusions:included,exclusions:excluded||null,priceMillimes:null,lines:[] as never[],
+  }));
+}
 function rpc(name:string,args:Row):unknown {
   const explicitSite=args.p_project_id==null?undefined:siteById(args.p_project_id);
   if(args.p_project_id!=null&&(!explicitSite||!visibleSites().includes(explicitSite)))throw new Error('Chantier de démonstration indisponible');
@@ -245,7 +253,7 @@ function rpc(name:string,args:Row):unknown {
         status:!client||!paid?null:lots.every(l=>Number(l.confirmedMillimes)>=Number(l.revisedMillimes))?'paid':'partial'};}
     case 'engineering_followup_v1':return {version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
     case 'engineering_fees_v1':return client&&projectIdOf(site)===villa?engineeringFees(state.engineering??initialEngineeringState()):[];
-    case 'offer_opinions_v1':return [];
+    case 'offer_opinions_v1':return client&&args.p_publication_id===publicationIdOf(sites.find(s=>projectIdOf(s)===tunis)!)?engineeringOffers(state.engineering??initialEngineeringState(),anonymousOffers()).map(l=>({lotId:l.lotId,name:engineerName,numbers:Object.fromEntries(l.offers.map(o=>[o.itemId,o.number])),opinion:l.opinion})):[];
     case 'engineering_team_v1':return {missions:[],waiting:[]};
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
     case 'project_decisions_v1':return decisions(site);
@@ -398,7 +406,7 @@ async function rest(input:RequestInfo|URL,init?:RequestInit) {
   const url=new URL(String(input));
   const table=url.pathname.split('/').pop()!;
   if(url.pathname.includes('/rpc/')) {
-    try { return reply(engineerState?engineeringRpc(engineerState,table,bodyOf(init),save):rpc(table,bodyOf(init))); }
+    try { return reply(engineerState?engineeringRpc(engineerState,table,bodyOf(init),save,anonymousOffers()):rpc(table,bodyOf(init))); }
     catch(error) { return reply({code:'42501',message:(error as Error).message},403); }
   }
   if(!['GET','HEAD'].includes(init?.method??'GET'))return unavailable();
