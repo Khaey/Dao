@@ -6,16 +6,24 @@ puis les parties conviennent de conditions facultatives et **suivent les travaux
 Dépôt source de vérité : <https://github.com/Khaey/Dao>. DEV : <https://dao-dev.logiclab.fr>.
 **Répondre en français.**
 
+## Reprise commune et visa visuel (30/12/2026) — à appliquer en premier
+
+- **Guide commun obligatoire** : [`docs/pilot/reprise.md`](docs/pilot/reprise.md) (mandat [#1108](https://github.com/Khaey/Dao/issues/1108), PR [#1109](https://github.com/Khaey/Dao/pull/1109)). Il prévaut sur toute consigne plus ancienne de ce fichier en cas de conflit. Le guide doit être lu après sa fusion sur `main` ; jusque-là, la version de la PR fait foi.
+- **Visa visuel d'Ahmed avant fusion d'un écran modifié** : pour tout écran Client, Artisan ou Architecte modifié (démo comprise), envoyer à Ahmed les captures PC 1 440 px et mobile 390 px comparées à la maquette 5 « Deck », et attendre son accord avant toute fusion directe ou activation de l'auto-merge. Une CI verte ne vaut pas accord. Cette règle prévaut sur la livraison rapide ci-dessous.
+- **Thème Deck** : utiliser uniquement les composants et jetons partagés, jamais de style local ni de bouton obsolète. La règle détaillée (couleurs, rayons, boutons, menu, tableaux) figure dans `docs/pilot/reprise.md`, section « Normes visuelles ».
+- **Après chaque travail**, GitHub est tenu à jour sans attendre de demande : branche publiée, PR et description actualisées, résultats de tests avec leur SHA, documentation modifiée si le fonctionnement change, décisions validées enregistrées, blocages et prochaines actions notés, livraison et recette réellement vérifiées. Une nouvelle session doit pouvoir reprendre depuis GitHub seul.
+- **Confidentialité du dépôt public** : aucun secret, identifiant, donnée personnelle, document privé ni capture de recette privée. Écrire « le propriétaire », sans nom personnel.
+
 ## Règle permanente du propriétaire — livraison rapide, contrôles proportionnés (13/12/2026)
 
-Applicable à **tous les agents actuels et futurs**, y compris les agents de revue et de coordination. Référence : [#631](https://github.com/Khaey/Dao/issues/631#issuecomment-7666901168).
+Applicable à **tous les agents actuels et futurs**, y compris les agents de revue et de coordination. Référence : [#631](https://github.com/Khaey/Dao/issues/631#issuecomment-7666901168). Sous réserve du visa visuel ci-dessus pour tout écran.
 
 - Un owner par chantier ; terminer et intégrer les PR existantes avant d'ouvrir des chantiers non nécessaires. Avancer sans nouveau GO pour les étapes déjà autorisées.
-- Documentation, libellés, CSS et UX à faible risque : tests ciblés et validation automatisée ; pas d'audit général ni de visa manuel supplémentaire sauf règle obligatoire ou risque démontré.
+- Documentation, libellés, CSS et UX à faible risque : tests ciblés et validation automatisée ; pas d'audit général. Un écran visible reste soumis au visa visuel d'Ahmed (ci-dessus).
 - Logique métier : tests de régression pertinents. SQL, migrations, JWT/RLS, droits, sécurité, prix, intégrité des données, moteurs d'autorité et CI/OPS : contrôles automatisés adaptés au risque, sous responsabilité de l'owner. Aucun visa indépendant systématique ni attente de PILOT 14.
 - Réutiliser les preuves valides pour le même SHA et les mêmes entrées ; regrouper les recettes DEV compatibles, paralléliser les tâches indépendantes, éviter le polling et les campagnes redondantes. Ne jamais présenter un déploiement ignoré ni un test incomplet comme PASS.
 - Les trois checks obligatoires et les protections du ruleset restent en vigueur. COP 7 (#85) est seul responsable des optimisations de durée CI ; BIS 1 conserve la parité, la fiabilité du déploiement et #631 ; mesurer les gains et ne modifier aucune garantie sans décision explicite. La parité Git ↔ Supabase et la recette liée au SHA réellement activé restent nécessaires. Le regroupement des recettes ne dispense pas des preuves obligatoires.
-- Activer l'auto-merge squash GitHub dès que la PR est prête, non draft, que ses dépendances et migrations sont réconciliées et que tous les checks/protections requis seront satisfaits. Si déjà verte et fusionnable, fusionner directement via la méthode protégée. Ne pas activer l'auto-merge d'une PR empilée avant ses parents. Arbitrer uniquement les blocages réels ; ne jamais contourner un contrôle GitHub ou une autorisation externe obligatoire.
+- Activer l'auto-merge squash GitHub dès que la PR est prête, non draft, que ses dépendances et migrations sont réconciliées, que tous les checks/protections requis seront satisfaits et, pour un écran, que le visa visuel d'Ahmed est donné. Si déjà verte et fusionnable, fusionner directement via la méthode protégée. Ne pas activer l'auto-merge d'une PR empilée avant ses parents. Arbitrer uniquement les blocages réels ; ne jamais contourner un contrôle GitHub ou une autorisation externe obligatoire.
 - Préfixer chaque titre PR et message squash de livraison par `[NOM AGENT]`.
 - Un seul checkpoint utile par jalon ; remonter uniquement la livraison, le blocage démontré ou l'arbitrage indispensable. Un commentaire GitHub ne démarre pas une session arrêtée.
 
@@ -40,9 +48,8 @@ Les garanties de sécurité, revue, secrets et permissions restent obligatoires.
 ## 1. Lire avant tout travail (dans cet ordre, sans tout relire)
 
 1. Ce fichier, puis [`docs/agents.md`](docs/agents.md) : qui possède quoi aujourd'hui.
-2. Ton **issue propriétaire** et son dernier checkpoint utile ; la coordination générale est
-   l'issue courante de **PILOT 14 [#556](https://github.com/Khaey/Dao/issues/556)** ; la [passation PILOT 14](docs/pilot/pilot-14-handover.md) et les [deux audits indépendants](docs/pilot/pilot-14-independent-reviews.md) précisent les décisions et risques. Ancien PILOT 13 : #511 (archive).
-3. [`docs/decisions.md`](docs/decisions.md) pour le domaine touché (décisions métier et techniques validées).
+2. Ton **issue propriétaire** et son dernier checkpoint utile. La coordination en cours est la mission [PILOT 14 #1108](https://github.com/Khaey/Dao/issues/1108) et le guide [`docs/pilot/reprise.md`](docs/pilot/reprise.md). [#556](https://github.com/Khaey/Dao/issues/556) est fermée : ne pas la rouvrir. La [passation PILOT 14](docs/pilot/pilot-14-handover.md) et les [deux audits indépendants](docs/pilot/pilot-14-independent-reviews.md) restent des instantanés datés. Ancien PILOT 13 : #511 (archive).
+3. [`docs/decisions.md`](docs/decisions.md) pour le domaine touché (décisions métier et techniques validées ; la section 18 couvre les décisions du 13 au 30/12/2026).
 4. [`docs/architecture.md`](docs/architecture.md) pour la structure, les conventions et la CI.
 5. [`docs/product/`](docs/product/README.md) : spécifications fonctionnelles existantes.
 6. Seulement si nécessaire : `AGENTS.md` (règles historiques détaillées, quota, OPS) et
@@ -58,12 +65,16 @@ les PR ouvertes, la CI au SHA exact et le dernier commentaire du propriétaire p
   la migration et le code existants (`docs/decisions.md` liste les livraisons par domaine).
 - **Vérifier les migrations** : `dao-backend/supabase/migrations/` sur `main` et, si le travail en
   dépend, leur présence réelle sur Supabase DEV. Une migration mergée n'est pas une migration appliquée.
-- Ne pas modifier le périmètre, la branche ou la PR d'un autre agent sans coordination via [PILOT 14 #556](https://github.com/Khaey/Dao/issues/556).
+- Ne pas modifier le périmètre, la branche ou la PR d'un autre agent sans coordination via [PILOT 14 #1108](https://github.com/Khaey/Dao/issues/1108).
 
 ## 3. Règles permanentes du propriétaire
 
 - **Autonomie maximale** : diagnostiquer, coder, tester, commit/push, ouvrir la PR, corriger la CI,
-  fusionner et vérifier le déploiement DEV **sans redemander GO** à chaque étape.
+  fusionner et vérifier le déploiement DEV **sans redemander GO** à chaque étape. Exception : la fusion
+  d'un écran modifié attend le visa visuel d'Ahmed (section ci-dessus).
+- **Quota** (Ahmed, 13/12/2026, jusqu'au regroupement CI) : au plus quatre fils actifs à la fois, les autres
+  en attente ; pas de push pendant qu'une CI tourne ; une seule relance par échec. Aucun nouveau fil sans demande.
+- **Rappels** : un fil ne reste jamais plus de 15 minutes sans reprise ; pendant un run GitHub, les rappels sont espacés (3 à 10 minutes), sans polling serré.
 - **Cycle de livraison** : branche isolée → PR (`Owner issue: #N` sur sa propre ligne) →
   3 contrôles CI obligatoires verts sur le HEAD exact → fusion → `deploy-dev` SUCCESS sur le push
   `main` → vérification DEV (migrations, RPC, écran) → checkpoint court sur l'issue propriétaire.
@@ -107,7 +118,9 @@ P0 de sécurité non résolu ; check CI ou revue obligatoire manquant ; changeme
 Auth/JWT/RLS ; secrets ; VPS/root/OPS/OCE non préautorisés ; dépenses ; données réelles
 ou suppression destructrice ; nouvelle règle métier engageante (juridique, financière). Continuer le
 travail indépendant, poser **une** question ciblée au bon décideur (PILOT 14 pour le technique et
-l'arbitrage entre owners, le propriétaire pour un nouvel engagement).
+l'arbitrage entre owners, le propriétaire pour un nouvel engagement). Un avis juridique préliminaire
+(30/12/2026) impose la prudence sur les flux d'argent : aucun encaissement, séquestre, signature ni
+facturation automatique sans décision explicite du propriétaire et avis du juriste.
 
 ## 5. Invariants techniques non négociables
 
@@ -133,5 +146,6 @@ Skills du dépôt : `.claude/skills/dao-preflight`, `dao-pr-review`, `dao-perfor
 ## 7. Tenir cette documentation à jour
 
 Une PR qui livre une décision ou un changement d'organisation met à jour, dans la même PR,
-`docs/decisions.md`, `docs/agents.md` ou `docs/architecture.md`. Pas de nouveau document
+`docs/decisions.md`, `docs/agents.md` ou `docs/architecture.md`. Les règles de publication après
+chaque travail sont dans [`docs/pilot/reprise.md`](docs/pilot/reprise.md). Pas de nouveau document
 redondant : compléter le fichier existant du domaine. **À chaque changement de PILOT, publier une passation datée et vérifiée dans l'issue de coordination, actualiser `docs/agents.md` et archiver les contre-audits sans réécrire les preuves historiques.**
