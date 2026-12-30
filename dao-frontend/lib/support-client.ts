@@ -66,7 +66,6 @@ async function call<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unk
   return (body && typeof body === 'object' && 'data' in body ? body.data : body) as T;
 }
 
-const key = () => `ui-${crypto.randomUUID()}`;
 const query = (params: Record<string, string | null | undefined>) => {
   const search = new URLSearchParams(Object.entries(params).filter(([, value]) => value) as [string, string][]).toString();
   return search ? `?${search}` : '';
@@ -85,10 +84,10 @@ export async function supportAvailability(): Promise<SupportAvailability> {
 
 export const listTickets = (cursor?: string | null) => call<SupportPage<SupportTicket>>(`tickets${query({ cursor })}`);
 export const getTicket = (id: string) => call<{ ticket: SupportTicket; messages: SupportMessage[] }>(`tickets/${encodeURIComponent(id)}`);
-export const createTicket = (input: { subject: string; category: TicketCategory; body: string; project_id?: string | null; origin?: SupportOrigin | null }) =>
-  call<SupportTicket>('tickets', { method: 'POST', body: { ...input, idempotency_key: key() } });
-export const replyToTicket = (id: string, body: string) =>
-  call<SupportMessage>(`tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, idempotency_key: key() } });
+export const createTicket = (input: { subject: string; category: TicketCategory; body: string; project_id?: string | null; origin?: SupportOrigin | null }, sendKey: string) =>
+  call<SupportTicket>('tickets', { method: 'POST', body: { ...input, idempotency_key: `ui-${sendKey}` } });
+export const replyToTicket = (id: string, body: string, sendKey: string) =>
+  call<SupportMessage>(`tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', body: { body, idempotency_key: `ui-${sendKey}` } });
 export async function markTicketRead(id: string) {
   const result = await call<unknown>(`tickets/${encodeURIComponent(id)}/read`, { method: 'POST', body: {} });
   notifyUnreadChanged();

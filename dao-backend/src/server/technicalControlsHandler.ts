@@ -21,6 +21,7 @@ const only = (body: Record<string, unknown>, keys: string[]) => Object.keys(body
 
 const hints: Record<string, [number, string]> = {
   mission_empty: [400, 'Cochez au moins une mission.'], mission_email: [400, 'Vérifiez l’adresse e-mail.'], mission_person: [409, 'Cet architecte n’est plus disponible.'],
+  mission_paused: [409, 'Cet architecte n’accepte pas de nouvelle mission pour le moment.'],
   mission_self: [400, 'Vous ne pouvez pas vous inviter vous-même.'], mission_exists: [409, 'Il a déjà une mission ou une invitation sur ce chantier.'],
   mission_conflict: [409, 'Cette personne réalise ou gère déjà les travaux de ce chantier : elle ne peut pas les contrôler.'],
   mission_control_taken: [409, 'Quelqu’un contrôle déjà ce chantier. Arrêtez d’abord sa mission.'], mission_limit: [429, 'Vous avez envoyé beaucoup d’invitations aujourd’hui. Réessayez demain.'],

@@ -1,3 +1,4 @@
+import { openSettingsTopic } from '../settings-topic';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './support/fixtures';
 import { login } from './support/flow';
@@ -29,7 +30,7 @@ const overview = {
 async function openIntegrations(page: Page, handler: (route: Route) => Promise<void> | void) {
   await page.route('**/rest/v1/rpc/admin_integrations_overview', handler);
   await page.goto('/app/dao/settings');
-  await page.getByRole('button', { name: 'Intégrations & API', exact: true }).click();
+  await openSettingsTopic(page, 'Prestataires');
 }
 
 test('Intégrations Admin : statuts honnêtes, défaut et secret jamais relu', async ({ page, e2eAdmin }) => {

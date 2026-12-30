@@ -8,6 +8,7 @@ async function open(page: Page, role: 'contractor' | 'client') {
   await page.route('**/rest/v1/**', route => {
     const name = new URL(route.request().url()).pathname.split('/').pop()!;
     if (name === 'my_bid_counter_preference') return route.fulfill({ json: true });
+    if (name === 'my_account_preferences_v1') return route.fulfill({ json: { controller: 'me', receptionRule: 'none', acceptsMissions: true } });
     if (name === 'my_market_prices_choice') return route.fulfill({ json: state.allowed });
     if (name === 'set_my_market_prices_choice') {
       if (state.fail) return route.fulfill({ status: 500, json: { message: 'indisponible' } });
@@ -43,7 +44,7 @@ test('Conditions et Confidentialité annoncent l’usage des devis, avec la date
 
 test('Artisan : refuse, puis accepte de nouveau ; un échec ne change pas le choix affiché', async ({ page, isMobile }) => {
   const state = await open(page, 'contractor');
-  const choice = page.getByRole('checkbox', { name: 'Autoriser D.A.O. à utiliser les prix de mes devis' });
+  const choice = page.getByRole('switch', { name: 'Autoriser D.A.O. à utiliser les prix de mes devis' });
   await expect(choice).toBeChecked();
   await choice.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 420));
   await shot(page, 'parametres-choix', isMobile);
@@ -53,7 +54,7 @@ test('Artisan : refuse, puis accepte de nouveau ; un échec ne change pas le cho
   expect(state.allowed).toBe(false);
   state.fail = true;
   await choice.click();
-  await expect(page.getByRole('region', { name: 'Paramètres' }).getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
   await expect(choice).not.toBeChecked();
   state.fail = false;
   await choice.click();

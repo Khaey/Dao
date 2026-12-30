@@ -10,8 +10,9 @@ export const quoteTotal = (lines: QuoteLine[]) => lines.reduce((sum, line) => su
 export const hasPrice = (line: QuoteLine) => (decimalToMilli(line.unitPrice) ?? 0) > 0;
 
 /** Les ouvrages du lot dans leur ordre, déjà chiffrés ou non, puis les postes ajoutés par l'Artisan. */
-export function quoteRows(works: PublishedWork[], lines: QuoteLine[]): QuoteLine[] {
-  const { tax, supply } = lines[0] ?? {};
+export function quoteRows(works: PublishedWork[], lines: QuoteLine[], usualTax?: string): QuoteLine[] {
+  // L'habitude de l'Artisan ne sert qu'à un devis vide : un devis commencé garde ce qu'il a dit, ou laissé sans réponse.
+  const { tax, supply } = lines[0] ?? { tax: usualTax };
   return [...works.map(work => lines.find(line => line.workId === work.id) ?? { id: work.id, workId: work.id, section: 'other' as const, designation: work.label,
     unit: work.unitCode ? UNIT_SYMBOLS[work.unitCode] ?? work.unitCode : 'u', quantity: work.unitCode === 'package' ? '1' : '', unitPrice: '', tax, supply }), ...lines.filter(line => !line.workId)];
 }

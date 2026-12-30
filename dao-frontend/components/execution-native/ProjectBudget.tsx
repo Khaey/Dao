@@ -70,7 +70,7 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     { id: 'revised', header: 'Attribué révisé', stackLabel: 'Révisé', align: 'right', cell: l => l.awarded ? <strong>{formatMillimes(l.awarded.revisedMillimes)}</strong> : '—', sortValue: l => l.awarded ? Number(l.awarded.revisedMillimes) : -1 },
     ...(tracked ? [
       { id: 'paid', header: 'Payé et confirmé', stackLabel: 'Payé', align: 'right' as const, cell: (l: BudgetLot) => !l.payments ? '—' : l.payments.paidMillimes === null && l.payments.confirmedCount === 0 ? 'À préciser' : formatMillimes(l.payments.confirmedMillimes), sortValue: (l: BudgetLot) => l.payments ? Number(l.payments.confirmedMillimes) : -1 },
-      { id: 'balance', header: 'Solde', stackLabel: 'Solde', align: 'right' as const, cell: (l: BudgetLot) => !l.payments ? '—' : l.payments.balanceMillimes === null ? 'À préciser' : l.payments.balanceMillimes.startsWith('-') ? `${formatMillimes(l.payments.balanceMillimes.slice(1))} versés en plus` : formatMillimes(l.payments.balanceMillimes), sortValue: (l: BudgetLot) => l.payments?.balanceMillimes == null ? null : Number(l.payments.balanceMillimes) },
+      { id: 'balance', header: 'Reste à payer', stackLabel: 'Reste', align: 'right' as const, cell: (l: BudgetLot) => !l.payments ? '—' : l.payments.balanceMillimes === null ? 'À préciser' : l.payments.balanceMillimes.startsWith('-') ? `${formatMillimes(l.payments.balanceMillimes.slice(1))} versés en plus` : formatMillimes(l.payments.balanceMillimes), sortValue: (l: BudgetLot) => l.payments?.balanceMillimes == null ? null : Number(l.payments.balanceMillimes) },
     ] : []),
     { id: 'holder', header: 'Titulaire', hideBelow: 'lg', cell: l => l.awarded?.contractorName ?? 'Non attribué' },
   ], [tracked]);
@@ -96,11 +96,11 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
         </dl>
         {payments && payments.lots > 0 && <ul className="mt-2 space-y-0.5 text-sm text-ink/80" data-testid="budget-reconciliation">
           {data.paidMillimes == null && <li>Confirmé à ce jour : {formatMillimes(payments.confirmedMillimes)}. Historique complet sur {payments.completeLots}/{payments.lots} lot{payments.lots > 1 ? 's' : ''}.</li>}
-          {payments.pendingCount > 0 && <li>Déclaré, à confirmer par l’Artisan : {formatMillimes(payments.pendingMillimes)}.</li>}
+          {payments.pendingCount > 0 && <li>Noté, à confirmer par l’Artisan : {formatMillimes(payments.pendingMillimes)}.</li>}
           {payments.disputedCount > 0 && <li>Contesté, non compté : {formatMillimes(payments.disputedMillimes)}.</li>}
           {payments.cancelledAwardsMillimes !== '0' && <li>Versé sur des attributions annulées, hors solde : {formatMillimes(payments.cancelledAwardsMillimes)}.</li>}
         </ul>}
-        {payments && payments.lots > 0 && <Link href={`/app/native-execution/${data.projectId}?section=versements`} className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Versements et justificatifs →</Link>}
+        {payments && payments.lots > 0 && <Link href={`/app/native-execution/${data.projectId}?section=versements`} className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Paiements et justificatifs →</Link>}
         <p className="mt-1 text-xs text-ink/70">Une échéance autorisée ne confirme pas un paiement.</p>
       </div>
       <p className="text-xs text-ink/60" data-testid="budget-situations">Situations de travaux : quantités seulement, aucun montant. {Object.entries(data.situations.byStatus).length ? Object.entries(data.situations.byStatus).map(([k, n]) => `${((situationStatus as Record<string, string>)[k] ?? k.replace(/_/g, ' '))} : ${n}`).join(' · ') : 'Aucune situation.'}</p>

@@ -25,7 +25,7 @@ test('reject invalid limits, repeated keys, actor spoofing and malformed cursors
 test('fixed copy and allowlisted routes ignore stored secrets and arbitrary URLs', () => {
   const result = notificationPage(page([{ ...row, payload: { email: 'private@example.invalid', body: 'PRIVATE', href: '//evil.invalid' },
     title: '<script>PRIVATE</script>', href: 'javascript:alert(1)', user_id: 'PRIVATE' }]), 20);
-  assert.deepEqual(result.rows[0], { id, created_at: at, read_at: null, kind: 'review_rejected', title: 'Dossier à corriger', href: `/app/projects/${id}/review`,action_required:false,expires_at:null,target_id:id,source_id:null });
+  assert.deepEqual(result.rows[0], { id, created_at: at, read_at: null, kind: 'review_rejected', title: 'Dossier à corriger', href: `/app/projects/${id}/review`,action_required:false,expires_at:null,target_id:id,source_id:null,reminded:false,project_title:null });
   assert.ok(!JSON.stringify(result).includes('PRIVATE'));
   assert.equal(notificationHref('invitation_received', id), '/app/invitations');
   assert.equal(notificationHref('invitation_accepted', id), `/app/projects/${id}`);

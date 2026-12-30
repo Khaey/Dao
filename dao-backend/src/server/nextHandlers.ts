@@ -89,7 +89,7 @@ export function createDaoApi(
       return run(() => actor(request).then(() => json(request).then(i => services.messages.send(String(i.conversation_id ?? ''),String(i.body ?? ''),String(i.idempotency_key ?? '')))));
     },
     async markConversationRead(request: Request) {
-      return run(() => actor(request).then(() => json(request).then(i => services.messages.markRead(String(i.conversation_id ?? '')))));
+      return run(() => actor(request).then(() => json(request).then(i => services.messages.markRead(String(i.conversation_id ?? ''), Array.isArray(i.message_ids) ? i.message_ids.filter((id: unknown): id is string => typeof id === 'string') : []))));
     },
     async issueProjectInvitation(request: Request) {
       return run(() => actor(request).then(a => json(request).then(i => services.projects.issueInvitation(i, a.id))));

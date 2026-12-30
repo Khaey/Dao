@@ -8,18 +8,20 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'payment_check_verified' | 'payment_check_to_fix' | 'payment_due_soon'
   | 'payment_held_received' | 'payment_held_missing' | 'payment_held_verified' | 'payment_held_to_fix' | 'payment_held_released' | 'payment_held_return_requested' | 'payment_held_return_answered' | 'payment_held_returned'
   | 'agreement_to_answer' | 'agreement_answered' | 'installment_to_check' | 'installment_answered' | 'situation_to_check' | 'situation_answered'
-  | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
+  | 'contract_suggested' | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
   | 'material_choice_to_answer' | 'material_choice_answered'
   | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
   | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
+  | 'supply_sale_request' | 'supply_sale_order' | 'supply_sale_delivery' | 'supply_sale_issue' | 'supply_sale_answer' | 'supply_sale_payment'
+  | 'supply_buy_quote' | 'supply_buy_issue' | 'supply_buy_answer' | 'supply_buy_payment'
   | 'engineering_mandate_priced' | 'engineering_mandate_price_answered' | 'engineering_mandate_paid' | 'engineering_mandate_payment_disputed'
   | 'offer_opinion_requested' | 'offer_opinion_received'
   | 'subscription_confirmed' | 'subscription_rejected' | 'subscription_ending'
   | 'commission_proposed' | 'commission_due' | 'commission_confirmed' | 'commission_rejected';
 export type NotificationWorkspace = 'client' | 'contractor' | 'staff';
 export type NotificationCursor = { created_at: string; id: string };
-export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null };
+export type NotificationItem = NotificationCursor & { kind: NotificationKind; read_at: string | null; title: string; href: string; action_required: boolean; expires_at: string | null; target_id: string; source_id: string | null; reminded: boolean; project_title: string | null };
 export type NotificationPage = { rows: NotificationItem[]; unread_count: number; workspace: NotificationWorkspace; next_cursor: string | null };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -36,7 +38,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   engineering_study_correction_requested: 'Corrections demandées', engineering_question_received: 'Question technique reçue',
   engineering_question_answered: 'Réponse technique disponible', engineering_inspection_scheduled: 'Visite technique programmée',
   engineering_report_available: 'Rapport technique disponible', decision_expected: 'Décision attendue',
-  payment_to_answer: 'Versement : votre réponse est attendue', payment_answered: 'Versement : réponse reçue',
+  payment_to_answer: 'Paiement : votre réponse est attendue', payment_answered: 'Paiement : réponse reçue',
   payment_request_received: 'Demande de paiement reçue', payment_request_refused: 'Demande de paiement refusée',
   payment_check_verified: 'Étape vérifiée par D.A.O.', payment_check_to_fix: 'Étape à corriger avant paiement', payment_due_soon: 'Une échéance de paiement approche',
   payment_held_received: 'Argent confié : dépôt reçu', payment_held_missing: 'Argent confié : dépôt non trouvé', payment_held_verified: 'Argent confié : étape vérifiée', payment_held_to_fix: 'Argent confié : étape à corriger',
@@ -44,7 +46,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   agreement_to_answer: 'Conditions : votre réponse est attendue', agreement_answered: 'Conditions : réponse reçue',
   installment_to_check: 'Échéance à vérifier', installment_answered: 'Échéance : réponse du Client',
   situation_to_check: 'Situation de travaux à vérifier', situation_answered: 'Situation de travaux : réponse du Client',
-  contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
+  contract_suggested: 'Artisan choisi : vous pouvez préparer le contrat', contract_received: 'Contrat de travaux à lire', contract_answered: 'Contrat de travaux : réponse reçue',
   reception_to_answer: 'Procès-verbal de réception : votre réponse est attendue', reception_answered: 'Procès-verbal de réception : réponse reçue',
   rating_invited: 'Chantier terminé : donnez votre avis', rating_received: 'Nouvel avis client', rating_answered: 'Réponse à votre avis',
   insurance_expiring: 'Assurance : pensez à la nouvelle attestation',
@@ -53,6 +55,9 @@ export const notificationTitles: Record<NotificationKind, string> = {
   material_choice_to_answer: 'Un matériau à choisir', material_choice_answered: 'Choix du matériau : réponse du Client',
   site_photo: 'Nouvelles photos du chantier', site_photo_question: 'Question du Client sur vos photos',
   technical_control_requested: 'Travail à contrôler', technical_control_correction: 'Correction à revérifier', technical_control_result: 'Contrôle de l’architecte : résultat',
+  supply_sale_request: 'Nouvelle demande de prix', supply_sale_order: 'Nouvelle commande', supply_sale_delivery: 'Livraison notée par votre client',
+  supply_sale_issue: 'Un problème sur une commande', supply_sale_answer: 'Réponse de votre client', supply_sale_payment: 'Paiement noté : à confirmer',
+  supply_buy_quote: 'Réponse d’un fournisseur', supply_buy_issue: 'Votre fournisseur signale un problème', supply_buy_answer: 'Réponse de votre fournisseur', supply_buy_payment: 'Fournisseur : paiement non reçu',
   engineering_mandate_priced: 'Prix de l’architecte à accepter', engineering_mandate_price_answered: 'Votre prix : réponse du Client',
   engineering_mandate_paid: 'Paiement noté : à confirmer', engineering_mandate_payment_disputed: 'Architecte : paiement non reçu',
   offer_opinion_requested: 'Offre reçue : votre avis est attendu', offer_opinion_received: 'Avis de l’architecte sur les offres',
@@ -98,7 +103,14 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   if (kind === 'project_message') return `/app/messages/${targetId}`;
   if (kind === 'rfi_question' || kind === 'rfi_clarification') return `/app/messages?onglet=rfi&question=${targetId}`;
   if (kind === 'invitation_accepted') return `/app/projects/${targetId}`;
+  if (kind.startsWith('supply_')) {
+    if (typeof sourceId !== 'string' || !uuid.test(sourceId)) throw new NotificationContractError('INVALID_NOTIFICATION_DATA');
+    if (kind.startsWith('supply_sale_')) return `/app/fournisseur/${kind === 'supply_sale_request' ? 'demandes' : 'commandes'}/${sourceId}`;
+    return `/app/achats/${targetId}/${kind === 'supply_buy_quote' ? 'demande' : 'commande'}/${sourceId}`;
+  }
   if (kind === 'offer_opinion_requested') return '/app/engineering/offers';
+  // Offre privée : aucune publication, la source le dit ; la cible est alors le chantier.
+  if (kind === 'bid_received' && sourceId != null) return `/app/projects/${targetId}?tab=decisions#direct-offers`;
   if (kind === 'bid_received' || kind === 'offer_opinion_received') return `/app/publications/${targetId}#offres`;
   if (kind === 'bid_result') return '/app/artisan/offers';
   if (kind.startsWith('payment_') || kind.startsWith('commission_')) return `/app/native-execution/${targetId}?section=versements`;
@@ -151,11 +163,12 @@ export function notificationPage(value: unknown, limit: number): NotificationPag
     if (typeof row.target_id !== 'string' || !uuid.test(row.target_id)
         || (row.source_id !== undefined && row.source_id !== null && (typeof row.source_id !== 'string' || !uuid.test(row.source_id)))) fail();
     if ((row.kind === 'invitation_expiring') !== row.action_required || (row.kind === 'invitation_expiring') !== (row.expires_at !== null)) fail();
+    if (![undefined, null, true, false].includes(row.reminded) || (row.project_title != null && typeof row.project_title !== 'string')) fail();
     ids.add(row.id);
     const sourceId = row.source_id ?? null;
     return { id: row.id, kind: row.kind, title: notificationTitles[row.kind as NotificationKind], created_at: row.created_at,
       read_at: row.read_at, href: notificationHref(row.kind, row.target_id, data.workspace, sourceId ?? undefined),
-      action_required: row.action_required, expires_at: row.expires_at, target_id: row.target_id, source_id: sourceId };
+      action_required: row.action_required, expires_at: row.expires_at, target_id: row.target_id, source_id: sourceId, reminded: row.reminded === true, project_title: row.project_title ?? null };
   });
   if (data.has_more && rows.length !== limit) fail();
   const last = rows.at(-1);

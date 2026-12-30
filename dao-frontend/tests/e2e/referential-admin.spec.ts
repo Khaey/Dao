@@ -42,6 +42,7 @@ test('Référentiel Admin : entrée unique, sept onglets et catalogue réel', as
   await expect(page.getByText('Aucun devis n’est encore utilisé.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Réglages' }).click();
   await expect(panel.getByLabel('Utiliser les devis envoyés à partir du', { exact: true })).toHaveValue('2026-12-29');
+  await expect(panel.getByLabel('Montrer l’analyse aux Clients')).toBeChecked();
   await panel.getByRole('button', { name: 'Fermer', exact: true }).click();
   await expect(panel).toHaveCount(0);
 

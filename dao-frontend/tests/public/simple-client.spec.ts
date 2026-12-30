@@ -194,6 +194,21 @@ test('travaux engagés : le menu complet revient tout seul', async ({ page, isMo
   await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 10);
 });
 
+// #1088 — Exemple d'Ahmed : 30 000 de pose + 45 000 de matériaux + 2 000 de location = 77 000 TND, la caution et l'achat annulé à part.
+test('achats du Client : le coût global engagé compte chaque somme une seule fois', async ({ page, isMobile }) => {
+  await signIn(page, { lots: true, dates: true, started: true });
+  const order = (kind: string, totalMillimes: string, cancelled = false) => ({ id: `${kind}${totalMillimes}`, kind, totalMillimes, cancelled, issues: [], payments: [], lines: [], deliveries: [] });
+  const request = (orders: object[], role = 'client') => ({ id: String(Math.random()), role, title: 'Ciment', kind: 'sale', closed: false, items: [], quotes: [], orders });
+  await page.route('**/rest/v1/rpc/supply_buyer_v1', route => route.fulfill({ json: { projectId: id, role: 'client', canAsk: true, site: 'Maison', governorateId: 'g1', place: 'Sousse', lots: [], requests: [request([order('sale', '45000000')]), request([order('rent', '2000000')]), request([order('sale', '9000000', true)]), request([order('sale', '7000000')], 'contractor')] } }));
+  await page.route('**/api/projects/budget**', route => route.fulfill({ json: { data: { projectId: id, nonContractual: true, planned: { available: false }, awarded: { count: 1, amountMillimes: '30000000' }, acceptedChanges: { acceptedCount: 0, netMillimes: '0', plusMillimes: '0', minusMillimes: '0' }, revisedAwardedMillimes: '30000000', situations: { byStatus: {}, quantityOnly: true }, lots: [] } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const tiles = page.getByTestId('global-cost'); await expect(tiles).toBeVisible();
+  for (const amount of [/77\s000/, /30\s000/, /45\s000/, /2\s000/]) await expect(tiles.getByText(amount).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Demander un prix' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await shot(page, `budget-${isMobile ? 'mobile' : 'pc'}`);
+});
+
 test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {
   await signIn(page, { lots: true, dates: false });
   await page.goto(`/app/projects/${id}/review`);
@@ -333,4 +348,16 @@ test('compte D.A.O. : ni refus inutile sur les préférences, ni retour vers l�
   await expect(page.getByRole('switch')).toHaveCount(0);
   await page.goto(`/app/professionals/${id}`);
   await expect(page.getByRole('link', { name: 'Retour aux professionnels' }).first()).toHaveAttribute('href', '/app/dao/professionals');
+});
+
+test('Équipe : le souhait des Paramètres ouvre le bon choix, sans inviter personne', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false }); const calls: string[] = []; let wish: string | null = 'architect';
+  await page.route('**/rest/v1/rpc/open_services_v1', route => route.fulfill({ json: { engineering: true, reviews: true } }));
+  await page.route('**/rest/v1/rpc/engineering_team_v1', route => route.fulfill({ json: { daoOffice: false, wish, missions: [], waiting: [] } }));
+  await page.route('**/rest/v1/rpc/engineering_fees_v1', route => route.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/{engineering_invite_v1,forget_project_controller_wish_v1}', route => { calls.push(route.request().url().split('/').pop()!); wish = null; return route.fulfill({ json: null }); });
+  await page.goto(`/app/projects/${id}?tab=team`); const control = page.getByRole('region', { name: 'Contrôle des travaux' }), radio = control.getByRole('radio');
+  await expect(radio.nth(1)).toBeChecked(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toBeVisible(); expect(calls).toEqual([]);
+  await radio.nth(0).check(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toHaveCount(0); expect(calls).toEqual(['forget_project_controller_wish_v1']);
+  await page.reload(); await expect(radio.nth(0)).toBeChecked();
 });

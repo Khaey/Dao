@@ -168,6 +168,8 @@ export async function marketPricesCases(db, test, { U, as }) {
   };
 
   await test('offer analysis: closed by default, opened by an Admin, only for the Client of the project', () => inside(async () => {
+    eq(JSON.stringify((await db.query("select client_analysis, to_char(quotes_from,'YYYY-MM-DD') start from public.market_price_settings order by id desc limit 1")).rows[0]), '{"client_analysis":true,"start":"2026-12-29"}', 'opened by the owner, other settings kept: ');
+    await db.query('insert into public.market_price_settings default values');
     const { lot, client, by, read, quote, artisan, views } = await analysisWorld();
     await quote(await artisan(), 0, 50000);
     eq((await read()).state, 'off'); eq(await views(), 0, 'nothing was shown: ');

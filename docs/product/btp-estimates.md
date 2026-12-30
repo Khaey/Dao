@@ -234,7 +234,8 @@ effet **paramétrable** et **validation humaine** avant tout changement. Migrati
 
 Bloc « Analyse D.A.O. » sous la comparaison des offres, pour le Client propriétaire seulement. Migration `offer_analysis_v1`, calcul dans `dao-frontend/lib/offer-analysis.ts`.
 
-- **Fermée par défaut** : un Admin l'ouvre dans Référentiel › Prix du marché › Réglages, « Montrer l'analyse aux Clients », quand l'architecte a validé les prix.
+- **Ouverte le 29/12/2026** par la migration `offer_analysis_open_v1`, après l'accord de l'architecte sur les prix, rapporté par le propriétaire. Un Admin peut la refermer dans
+  Référentiel › Prix du marché › Réglages, « Montrer l'analyse aux Clients ».
 - **Commission** : proposée et jamais acceptée, le Client l'accepte d'abord, sans rien payer ce jour-là. Un chantier sans commission voit l'analyse directement.
 - **Comparé** : prix HT (TTC ramené en HT au taux réglé), matériaux compris, livraison non facturée en plus, même ouvrage et même unité. Sinon l'écran dit pourquoi le prix n'est pas comparé.
 - **Oublis** : quantité = médiane des autres offres. Sans quantité, sans prix D.A.O. ou sans HT/TTC précisé, aucune estimation n'est donnée.
