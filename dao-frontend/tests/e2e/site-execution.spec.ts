@@ -78,6 +78,15 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
     }
     if (testInfo.project.name === 'desktop') await expect(client.getByTestId('sidebar-project-card')).toContainText('20 %');
     await expect(client.locator('section[aria-labelledby="project-title"]')).not.toContainText('Pas encore commencé');
+    if (tab === 'documents') {
+      const uploadAction = client.getByLabel('Ajouter un document').locator('..');
+      await expect(uploadAction).toBeVisible();
+      await expect(uploadAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+      if (testInfo.project.name === 'desktop') {
+        await uploadAction.hover();
+        await expect(uploadAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+      }
+    }
     await client.screenshot({path:testInfo.outputPath(`1098-progress-${tab}.png`),fullPage:true});
   }
   await client.goto('/app/projects');
