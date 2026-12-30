@@ -54,7 +54,7 @@ export function aggregateDashboard(inputs: DashboardInput[], proofLimit = 3): Da
   const decisionPart = decisions && decisions > 0 ? ` ${plural(decisions, 'décision vous attend', 'décisions vous attendent')}.` : '';
   const headline = live.length === 0
     ? 'Aucun lot attribué pour le moment : le suivi démarre dès la première attribution.'
-    : `${plural(live.length, 'chantier en cours', 'chantiers en cours')} à ${percent} % en moyenne pondérée par les montants.${delayPart}${decisionPart}`;
+    : `${plural(live.length, 'chantier suivi', 'chantiers suivis')} à ${percent} % d’avancement moyen pondéré par les montants.${delayPart}${decisionPart}`;
   return {
     projects: live.length, percent, lotsRunning: live.reduce((s, i) => s + i.today.lots_running, 0), lotsDone: live.reduce((s, i) => s + i.today.lots_done, 0),
     lotsTotal: live.reduce((s, i) => s + i.today.lots_total, 0), decisions, maxDelayDays, delayProject: worst && maxDelayDays ? worst.title : null,
