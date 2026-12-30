@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 
 // Simulateur public (#601) sans compte ni Supabase : la façade et l'envoi du PDF sont simulés
@@ -448,4 +450,23 @@ test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
   expect(summaryFits).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('1098-hangar-25.png'), fullPage: true });
   await testInfo.attach('1098-hangar-25', { path: testInfo.outputPath('1098-hangar-25.png'), contentType: 'image/png' });
+});
+
+// Réutilise les prix de recette de la migration canonique, sans créer de prix.
+test('simulateur #1098 : salle de bain 4,5 m² avec estimation D.A.O. indicative', async ({ page }, testInfo) => {
+  const seed = readFileSync(resolve(process.cwd(), '../dao-backend/supabase/migrations/20261231050000_btp_dao_price_list_v1.sql'), 'utf8');
+  const workPrices = [...seed.matchAll(/^ {2}\(\d+,'([a-z0-9_]+)','([a-z0-9]+)','[^']+',(\d+)/gm)].map(m => ({ code: m[1], unitCode: m[2], amount: Number(m[3]) }));
+  expect(workPrices.length).toBeGreaterThan(0);
+  const source = { code:'estimation-dao', title:'Estimation indicative D.A.O.', publisher:'D.A.O.', kind:'dao_rule', uri:'https://dao.tn/simulateur', publishedOn:null, accessedOn:'2026-12-25' };
+  const data = { ...catalog, rates: [], sources: [], workPrices, guides: [{ ...rate({ projectKind:'renovation', scope:'bathroom', variant:'all', basis:'unit', min:7250000, max:12000000, label:'Salle de bains complète' }), source }] };
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data } }));
+  await page.addInitScript(() => { if (!sessionStorage.getItem('dao-simulateur-session')) sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ screen:'report', answers:{ kind:'renovation', dwelling:'apartment', condition:'full', rooms:['bathroom'], sizes:{ bathroom:4.5 }, governorate:'Tunis', timing:'later' } })); });
+  await page.goto('/simulateur');
+  await expect(page.getByRole('heading', { level:1, name:/Rénovation : salle de bain à Tunis/ })).toBeVisible({timeout:10_000});
+  await expect(page.getByText(/salle de bain 4,5 m²/i).first()).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText(/7\s?000 TND à 11\s?500 TND/).first()).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('pas encore relus par un professionnel');
+  await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath('1098-salle-de-bain-estimation-indicative.png'),fullPage:true});
+  await testInfo.attach('1098-salle-de-bain-estimation-indicative',{path:testInfo.outputPath('1098-salle-de-bain-estimation-indicative.png'),contentType:'image/png'});
 });

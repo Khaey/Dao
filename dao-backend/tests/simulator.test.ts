@@ -790,3 +790,17 @@ test('audit #08 to #10: every project gets a duration that grows with its size',
   const level = (hangar: number) => simulate(served, validateAnswers({ kind: 'other', other: 'hangar', sizes: { hangar } })).complexity.level;
   assert.deepEqual([100, 800, 5000].map(level), [1, 2, 3]);
 });
+
+// #1098: the existing D.A.O. price list can yield an indicative bathroom estimate;
+// it must remain distinct from a professionally verified benchmark.
+test('D.A.O. guide: 4,5 m² bathroom is chiffrable with the existing price list', () => {
+  const source = { code:'estimation-dao', title:'Estimation indicative D.A.O.', publisher:'D.A.O.', uri:'https://dao.tn/simulateur', kind:'dao_rule', publishedOn:null, accessedOn:'2026-12-25' } as const;
+  const guides = [{ ...R({ projectKind:'renovation', scope:'bathroom', variant:'all', basis:'unit', min:7250000, max:12000000 }), source }];
+  const report = simulate({ ...catalog, rates:[], sources:[], workPrices, guides }, validateAnswers({ kind:'renovation', dwelling:'apartment', condition:'full', rooms:['bathroom'], sizes:{ bathroom:4.5 } }));
+  assert.equal(report.cost.status, 'complete');
+  assert.equal(report.cost.guide, true);
+  assert.equal(report.cost.totalMin, 7000000);
+  assert.equal(report.cost.totalMax, 11500000);
+  assert.equal(report.cost.lines[0].basis, '4,5 m²');
+  assert.match(report.cost.notes[0], /pas encore relus par un professionnel/);
+});
