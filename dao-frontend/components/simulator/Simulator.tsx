@@ -425,7 +425,7 @@ export default function Simulator() {
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
           {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} data-testid="simulator-report-action" className="hidden shrink-0 lg:inline-flex !bg-vif !text-ink hover:!bg-vif">Recevoir le rapport complet (PDF)</Button>}
         </div>
-        <div data-testid="simulator-summary-grid" className={`mt-6 ${summaryGrid}`
+        <div data-testid="simulator-summary-grid" className={`mt-6 ${summaryGrid}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
           {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
