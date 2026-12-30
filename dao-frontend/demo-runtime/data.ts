@@ -58,7 +58,9 @@ function decisions(site:Site){
 }
 
 function snapshot(site:Site){
-  const {data,delays,budget,rows}=scenario(client,state.progress,site,awardedRows(site));
+  const latestProgress=state.events.find(e=>e.kind==='progress'&&e.award_item_id===key(701));
+  const progressAt=typeof latestProgress?.created_at==='string'?latestProgress.created_at:undefined;
+  const {data,delays,budget,rows}=scenario(client,state.progress,site,awardedRows(site),progressAt);
   const projectId=projectIdOf(site), documents=documentsOf(site);
   data.project_id=projectId;
   data.decisions_pending=client ? decisions(site).mineCount : 0;
@@ -225,7 +227,9 @@ function summaries(){
 }
 
 function rpc(name:string,args:Row):unknown {
-  const site=siteById(args.p_project_id)??sites[0];
+  const explicitSite=args.p_project_id==null?undefined:siteById(args.p_project_id);
+  if(args.p_project_id!=null&&(!explicitSite||!visibleSites().includes(explicitSite)))throw new Error('Chantier de démonstration indisponible');
+  const site=explicitSite??sites[0];
   switch(name){
     case 'my_effective_settings':return {workspace:role,catalog_version:SETTINGS_CATALOG_VERSION,version:1,project_id:args.p_project_id,
       settings:Object.fromEntries(SETTINGS_CATALOG.filter(s=>s.workspaces.includes(role)).map(s=>[s.key,{value:s.default,state:s.default===false?'unavailable':'available',source:'default'}]))};
@@ -292,7 +296,7 @@ function plan(site:Site):NativeExecutionPlanDTO {
       const [id,,,,,,start,end,scope]=rows[i], n=at(site,id);
       return {requestId:l.request_id,requestVersionId:key(n+2),title:l.title,scope,status:'awarded',
         award:{awardId:key(n+4),awardItemId:l.award_item_id,contractorId:proId(l.contractor_name),contractorName:l.contractor_name},
-        permissions:{canRead:true,canPrepareChange:false,canDeclareProgress:!client,canReviewProgress:client,canAcceptEngagingChange:false,canEditActivities:false},
+        permissions:{canRead:true,canPrepareChange:false,canDeclareProgress:!client&&site.base===0&&id==='sol',canReviewProgress:false,canAcceptEngagingChange:false,canEditActivities:false},
         dates:{proposed:null,agreed:null,plan:{start,end,state:'planned',revision:1,source:'dao_lot_plan'},observed:null},
         progress:l.progress_at?{eventId:key(n+11),percent:l.percent,status:l.status,at:l.progress_at,observation:null}:null,
         quantities:site.base===0&&id==='sol'?[{quoteLineId:null,unit:'m²',executedMilli:String(state.progress*1500),referenceMilli:'150000'}]:[],
@@ -308,8 +312,8 @@ function journal(site:Site){
     lots:data.lots.map(l=>({...l,can_write:!client&&site.base===0,sub_lots:[],quantities:[],latest_progress:{status:l.status,percent:l.percent}})),
     events:[...(site.base===0?state.events:[]),...chronology(site,rows),...data.lots.flatMap((l,i)=>{
       const floor=site.base===0&&rows[i][0]==='sol';
-      return l.progress_at&&(l.percent||floor)?[{id:key(site.base+2100+i),award_item_id:l.award_item_id,
-        actor_id:own(rows[i])?worker:key(at(site,rows[i][0])+12),kind:'progress',created_at:l.progress_at,status:l.status,percent:floor?60:l.percent,
+      return (floor||l.progress_at&&l.percent)?[{id:key(site.base+2100+i),award_item_id:l.award_item_id,
+        actor_id:own(rows[i])?worker:key(at(site,rows[i][0])+12),kind:'progress',created_at:floor?'2026-12-22':l.progress_at,status:floor?'in_progress':l.status,percent:floor?60:l.percent,
         note:floor?'90 m² posés sur 150 m²':l.title,observations:[],evidence:data.latest_proofs.filter(p=>p.award_item_id===l.award_item_id)}]:[];
     })].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))};
 }
