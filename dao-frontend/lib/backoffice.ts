@@ -8,7 +8,7 @@ export const actionLabels: Record<string,string> = { review_submitted:'Dossier s
   invitation_created:'Invitation créée',invitation_declined:'Invitation refusée',invitation_revoked:'Invitation révoquée',
   member_joined:'Participant ajouté au chantier',member_revoked:'Participant retiré du chantier',
   private_permission_updated:'Accès aux coordonnées privées modifié',lot_participant_updated:'Professionnel du lot modifié',
-  bid_withdrawn:'Offre retirée',conversation_opened:'Conversation ouverte',message_sent:'Message envoyé',
+  bid_result:'Résultat de l’offre',bid_submitted:'Offre soumise',bid_withdrawn:'Offre retirée',conversation_opened:'Conversation ouverte',message_sent:'Message envoyé',
   contractor_profile_updated:'Profil professionnel modifié',
   professional_details:'Fiche professionnelle modifiée',professional_profile_submit:'Fiche soumise à vérification',professional_profile_hide:'Fiche masquée',
   professional_file_create:'Document professionnel ajouté',professional_file_update:'Document professionnel remplacé',professional_file_withdraw:'Document professionnel retiré',

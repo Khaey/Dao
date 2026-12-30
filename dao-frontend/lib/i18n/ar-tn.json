@@ -8520,5 +8520,14 @@
  "30 jours": "30 يوم",
  "60 jours": "60 يوم",
  "Artisan choisi : vous pouvez préparer le contrat": "اخترت الصنايعي: تنجّم تحضّر العقد",
- "Cet architecte n’accepte pas de nouvelle mission pour le moment.": "الأرشيتكت هاذا ما يقبلش خدمات جديدة توّة."
+ "Cet architecte n’accepte pas de nouvelle mission pour le moment.": "الأرشيتكت هاذا ما يقبلش خدمات جديدة توّة.",
+ "Année de création : saisissez une année entière entre 1900 et 2200 ou laissez le champ vide.": "عام البداية: اكتب عام صحيح بين 1900 و2200، ولا خلّي الخانة فارغة.",
+ "Format de fichier refusé. Choisissez un PDF, JPEG, PNG ou WebP de 20 Mo maximum.": "نوع الملف موش مقبول. اختار PDF ولا JPEG ولا PNG ولا WebP، 20 ميغا بالكثير.",
+ "Pour le logo, choisissez une image JPEG, PNG ou WebP de 20 Mo maximum.": "للوغو، اختار تصويرة JPEG ولا PNG ولا WebP، 20 ميغا بالكثير.",
+ "Résultat de l’offre": "نتيجة العرض",
+ "Offre soumise": "العرض تبعث",
+ "Proposition du Client": "اقتراح الكليون",
+ "Proposition de l’Artisan": "اقتراح الصنايعي",
+ "En attente de l’accord du Client": "يستنّى موافقة الكليون",
+ "vérification incomplète": "التثبّت موش كامل"
 }

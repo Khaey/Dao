@@ -71,7 +71,8 @@ export function createProfessionalHandler(db:any,resolveActor:(header:string|nul
       if(!body || typeof body!=='object' || Array.isArray(body) || !body.input || typeof body.input!=='object' || Array.isArray(body.input)) invalid('Commande invalide');
       const input=body.input;
       if(body.action==='prepare_upload') {
-        if(!allowed.includes(input.mime_type) || !Number.isInteger(input.size_bytes) || input.size_bytes<1 || input.size_bytes>maxBytes) invalid('PDF ou image de 20 Mo maximum requis');
+        if(input.purpose==='logo' && !['image/jpeg','image/png','image/webp'].includes(input.mime_type)) invalid('Pour le logo, choisissez une image JPEG, PNG ou WebP de 20 Mo maximum.');
+        if(!allowed.includes(input.mime_type) || !Number.isInteger(input.size_bytes) || input.size_bytes<1 || input.size_bytes>maxBytes) invalid('Format de fichier refusé. Choisissez un PDF, JPEG, PNG ou WebP de 20 Mo maximum.');
         if(typeof input.original_name!=='string' || !input.original_name.trim() || input.original_name.length>120) invalid('Nom de fichier invalide');
         const dossier=await rpc('professional_dossier',{p_id:null});
         const prefix=input.kind==='professional'?`professional/${dossier.profile.id}/`:
@@ -98,6 +99,8 @@ export function createProfessionalHandler(db:any,resolveActor:(header:string|nul
         return new Response(Buffer.from(bytes),{headers:{'Content-Type':file.mime_type,'Content-Disposition':`${file.mime_type==='application/pdf'?'attachment':'inline'}; filename="${name}"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
       }
       if(body.action==='details') {
+        const year = input.founded_year;
+        if(year != null && (!Number.isInteger(year) || year < 1900 || year > 2200)) invalid('Année de création : saisissez une année entière entre 1900 et 2200 ou laissez le champ vide.');
         for(const field of ['professional_phone','whatsapp_phone']) {
           if(Object.prototype.hasOwnProperty.call(input,field))
             input[field]=normalizeProfessionalPhone(input[field],field==='professional_phone'?'Téléphone professionnel':'WhatsApp professionnel');

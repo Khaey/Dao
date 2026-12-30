@@ -33,7 +33,13 @@ export default function ProfessionalProfileEditor() {
   useEffect(()=>{const wanted=({contact:1,verification:4,fiche:5} as Record<string,number>)[new URLSearchParams(window.location.search).get('section')??''];if(wanted)setSection(wanted);},[]);
   async function run(fn:()=>Promise<any>) {if(busy)return;setBusy(true);setError('');setMessage('');try{const result=await fn();await load();setMessage(result?.verification_restarted?'Enregistré. La vérification DAO est relancée.':'Enregistré. Une fiche déjà approuvée reste publiée pour les modifications ordinaires.');}catch(e){setError((e as Error).message);await load().catch(()=>{});}finally{setBusy(false);}}
   const change=(key:string,value:any)=>setDetails((d:any)=>({...d,[key]:value}));
-  const save=(keys:string[])=>run(()=>professionalApi('details',Object.fromEntries(keys.map(k=>[k,details[k]??(k.startsWith('show_')?false:k==='founded_year'||k==='governorate_id'?null:'')]))));
+  const save=(keys:string[])=>{
+    const year=details.founded_year;
+    if(keys.includes('founded_year')&&year!=null&&(!Number.isInteger(year)||year<1900||year>2200)) {
+      setMessage('');setError('Année de création : saisissez une année entière entre 1900 et 2200 ou laissez le champ vide.');return;
+    }
+    return run(()=>professionalApi('details',Object.fromEntries(keys.map(k=>[k,details[k]??(k.startsWith('show_')?false:k==='founded_year'||k==='governorate_id'?null:'')]))));
+  };
   if(!dossier)return <Card><p role={error?'alert':'status'}>{error||'Chargement du dossier professionnel…'}</p></Card>;
   const cp=dossier.profile;
   const summary=publicationSummary({profile:cp,details:dossier.details||{},files:dossier.files,portfolio:dossier.portfolio});

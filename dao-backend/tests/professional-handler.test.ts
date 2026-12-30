@@ -76,3 +76,21 @@ test('WEB fiches sans compte : lecture seule, photo toujours nettoyée, chemin j
   const failed=await broken(new Request(`https://dao.invalid/api/public/professionals?photo=${id}`));assert.equal(failed.status,503);assert.equal((await failed.text()).includes('secret'),false);
   file.content_sha256='b'.repeat(64);assert.equal((await get(`?photo=${id}`)).status,503);
 });
+
+
+test('PRO #1098: invalid founding year and unsupported uploads have actionable messages without RPC or Storage', async()=>{
+  const calls:any[]=[];
+  const handler=createProfessionalHandler({rpc:async (_name:string,params:any)=>{calls.push(params);return {data:{id:'ok'}};}},async()=>({id:'owner'}),()=>{throw Error('Unexpected Storage');});
+  for(const founded_year of [1200,1899,2201,2026.5,'2026']) {
+    const result=await handler(request('details',{founded_year}));
+    assert.equal(result.status,400);
+    assert.equal((await result.json()).error,"Année de création : saisissez une année entière entre 1900 et 2200 ou laissez le champ vide.");
+  }
+  const txt=await handler(request('prepare_upload',{kind:'professional',purpose:'identity',mime_type:'text/plain',size_bytes:10,original_name:'piece.txt'}));
+  assert.equal(txt.status,400);assert.equal((await txt.json()).error,"Format de fichier refusé. Choisissez un PDF, JPEG, PNG ou WebP de 20 Mo maximum.");
+  const pdfLogo=await handler(request('prepare_upload',{kind:'professional',purpose:'logo',mime_type:'application/pdf',size_bytes:10,original_name:'logo.pdf'}));
+  assert.equal(pdfLogo.status,400);assert.equal((await pdfLogo.json()).error,"Pour le logo, choisissez une image JPEG, PNG ou WebP de 20 Mo maximum.");
+  assert.equal(calls.length,0);
+  for(const founded_year of [1900,2200,null]) assert.equal((await handler(request('details',{founded_year}))).status,200);
+  assert.equal(calls.length,3);
+});
