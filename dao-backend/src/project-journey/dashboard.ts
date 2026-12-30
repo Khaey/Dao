@@ -19,7 +19,7 @@ export function projectProofLabel(lots: Pick<TodayLot, 'evidence_count' | 'statu
 export type DashboardProof = TodayProof & { projectId: string; projectTitle: string; lotTitle: string | null; level: 'Justificatif joint' };
 export type DashboardOverview = {
   projects: number; percent: number; lotsRunning: number; lotsDone: number; lotsTotal: number; decisions: number | null;
-  maxDelayDays: number | null; delayProject: string | null; delayKnown: boolean; rows: DashboardRow[]; proofs: DashboardProof[]; headline: string;
+  maxDelayDays: number | null; delayProject: string | null; delayKnown: boolean; delayCoverage: { knownProjects: number; totalProjects: number }; rows: DashboardRow[]; proofs: DashboardProof[]; headline: string;
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
@@ -50,14 +50,17 @@ export function aggregateDashboard(inputs: DashboardInput[], proofLimit = 3): Da
   // Un seul chantier illisible rend le total inconnu : jamais un zéro rassurant.
   const decisions = live.reduce<number | null>((sum, item) => { const count = decisionsOf(item); return sum === null || count === null ? null : sum + count; }, 0);
   const percent = shownPercent(weightedPercent(allLots), allLots);
-  const delayPart = maxDelayDays && maxDelayDays > 0 && worst ? ` Le retard le plus important est de ${plural(maxDelayDays, 'jour', 'jours')} (${worst.title}).` : '';
+  const delayCoverage = { knownProjects: known.length, totalProjects: live.length };
+  const delayPart = maxDelayDays && maxDelayDays > 0 && worst
+    ? ` Retard maximal connu : ${plural(maxDelayDays, 'jour', 'jours')} (${worst.title}), sur ${known.length} chantier${known.length > 1 ? 's' : ''} vérifié${known.length > 1 ? 's' : ''} sur ${live.length}.`
+    : '';
   const decisionPart = decisions && decisions > 0 ? ` ${plural(decisions, 'décision vous attend', 'décisions vous attendent')}.` : '';
   const headline = live.length === 0
     ? 'Aucun lot attribué pour le moment : le suivi démarre dès la première attribution.'
-    : `${plural(live.length, 'chantier en cours', 'chantiers en cours')} à ${percent} % en moyenne pondérée par les montants.${delayPart}${decisionPart}`;
+    : `${plural(live.length, 'chantier suivi', 'chantiers suivis')} à ${percent} % d’avancement moyen pondéré par les montants.${delayPart}${decisionPart}`;
   return {
     projects: live.length, percent, lotsRunning: live.reduce((s, i) => s + i.today.lots_running, 0), lotsDone: live.reduce((s, i) => s + i.today.lots_done, 0),
     lotsTotal: live.reduce((s, i) => s + i.today.lots_total, 0), decisions, maxDelayDays, delayProject: worst && maxDelayDays ? worst.title : null,
-    delayKnown: known.length === live.length && live.length > 0, rows, proofs, headline,
+    delayKnown: known.length === live.length && live.length > 0, delayCoverage, rows, proofs, headline,
   };
 }

@@ -44,6 +44,23 @@ test('native CPM reports cycles and unsupported effective relations explicitly',
   assert.deepEqual(unsupported.unsupportedDependencyIds, ['ab']);
 });
 
+test('#979 only real loop members are reported, on every four-task graph', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  const pairs = ids.flatMap(from => ids.filter(to => to !== from).map(to => [from, to] as const));
+  const nodes = ids.map(id => node(id, '2026-01-01', '2026-01-01'));
+  for (let mask = 0; mask < 4096; mask++) {
+    const edges = pairs.filter((_, bit) => mask & (1 << bit));
+    const reach = new Set(edges.map(([from, to]) => from + to));
+    for (const k of ids) for (const i of ids) for (const j of ids) if (reach.has(i + k) && reach.has(k + j)) reach.add(i + j);
+    const expected = ids.filter(id => reach.has(id + id));
+    const result = calculateNativeForecast(nodes, edges.map(([from, to]) => ({ id: from + to, from, to, state: 'effective', relation: 'FS', lagDays: 0 })));
+    assert.deepEqual(result.cycleNodeIds, expected, `graph ${mask}`);
+    const blocked = ids.filter(id => !expected.includes(id) && expected.some(source => reach.has(source + id)));
+    assert.deepEqual(result.cycleBlockedNodeIds, blocked, `downstream graph ${mask}`);
+    assert.equal(result.state === 'cycle', expected.length > 0);
+  }
+});
+
 test('native project forecast resolves cross-lot dependency aliases across the full project graph', () => {
   const lot = (requestId: string, start: string, durationDays: number, dependencies: any[] = []) => ({
     requestId, title: requestId, dates: {
