@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engineerId, villa, tunis, floor, lotId, initialEngineeringState, engineeringRoute, engineeringTables, engineeringControls, engineeringFees, engineeringOffers, engineeringRpc, submitEngineeringControl } from './engineering.ts';
+import { engineerId, villa, tunis, floor, lotId, initialEngineeringState, engineeringRoute, engineeringTables, engineeringControls, engineeringFees, engineeringOffers, engineeringRpc, clientEngineeringFeeRpc, engineeringReserveCommand, clientEngineeringFollowup, clientEngineeringStudyRpc, clientEngineeringStudyReview, studyQuestionCommand, clientEngineeringTeam, submitEngineeringControl } from './engineering.ts';
 const fresh=()=>initialEngineeringState();
 test('Architecte : identité et routes des mandats indépendantes des autres rôles',()=>{
   const s=fresh();
@@ -71,4 +71,69 @@ test('Un contrôle demandé devient un seul contrôle terminé, sans doublon',()
   submitEngineeringControl(s,body,()=>{throw new Error('double écriture')});
   assert.equal(engineeringControls(s)[0].controls.length,1);
   assert.equal(engineeringControls(s)[0].controls[0].status,'technical_check_complete');
+});
+
+test('Le Client peut déclarer le solde d’honoraires mais pas le confirmer',()=>{
+  const s=fresh(), fee=engineeringFees(s)[0];
+  const args={p_mandate_id:fee.mandateId,p_installment_no:2,p_amount_millimes:600000,p_paid_on:'2026-12-22',p_method:'transfer',p_idempotency_key:'payment-test'};
+  const id=clientEngineeringFeeRpc(s,'engineering_fee_payment_v1',args,()=>{});
+  assert.equal(clientEngineeringFeeRpc(s,'engineering_fee_payment_v1',args,()=>{throw Error('double écriture')}),id);
+  assert.throws(()=>clientEngineeringFeeRpc(s,'engineering_fee_payment_v1',{...args,p_idempotency_key:'payment-test-2'},()=>{}));
+  assert.throws(()=>clientEngineeringFeeRpc(s,'engineering_fee_payment_answer_v1',{p_payment_id:id,p_action:'confirm'},()=>{}));
+  engineeringRpc(s,'engineering_fee_payment_answer_v1',{p_payment_id:id,p_action:'confirm'},()=>{});
+  assert.equal(engineeringFees(s)[0].payments.find(p=>p.id===id).state,'confirmed');
+  assert.throws(()=>clientEngineeringFeeRpc(s,'engineering_fee_payment_answer_v1',{p_payment_id:id,p_action:'withdraw'},()=>{}));
+});
+
+test('Réserve textuelle : correction Artisan puis levée Architecte, avec contrôle de révision',()=>{
+  const s=fresh();
+  submitEngineeringControl(s,{action:'control',awardItemId:floor,title:'Joints',points:[{label:'Régularité',ok:false,note:'Reprendre les joints',documentIds:[]}]},()=>{});
+  const r=engineeringControls(s,'contractor')[0].reserves[0];
+  assert.equal(r.canCorrect,true);
+  const args={action:'reserve',reserveId:r.id,revision:r.revision,step:'declare_correction',note:'Joints repris',documentIds:[],key:'correction-test'};
+  assert.throws(()=>engineeringReserveCommand(s,args,'controller',()=>{}));
+  engineeringReserveCommand(s,args,'contractor',()=>{});
+  const changed=engineeringControls(s)[0].reserves[0];
+  assert.equal(changed.canLift,true);
+  assert.throws(()=>engineeringReserveCommand(s,{...args,step:'confirm_resolved'},'controller',()=>{}));
+  engineeringReserveCommand(s,{...args,revision:changed.revision,step:'confirm_resolved',key:'resolve-test'},'controller',()=>{});
+  assert.equal(engineeringControls(s,'client')[0].reserves[0].status,'resolved_confirmed');
+});
+
+test('Le plan fictif choisi ouvre la transmission simulée, aucune pièce réelle requise',()=>{
+  const s=fresh(), study=engineeringTables(s).engineering_studies[0];
+  engineeringRpc(s,'engineering_study_command',{p_action:'start',p_input:{study_id:study.id}},()=>{});
+  assert.throws(()=>engineeringRpc(s,'demo_engineering_study_sample_v1',{p_study_id:'other'},()=>{}));
+  engineeringRpc(s,'demo_engineering_study_sample_v1',{p_study_id:study.id},()=>{});
+  assert.equal(engineeringTables(s).documents[0].status,'approved');
+  engineeringRpc(s,'engineering_study_command',{p_action:'submit',p_input:{study_id:study.id}},()=>{});
+  assert.equal(engineeringTables(s).engineering_studies[0].status,'submitted');
+});
+
+test('Le Client voit uniquement le chantier de son étude ; réception après revue',()=>{
+  const s=fresh(), study=engineeringTables(s).engineering_studies[0];
+  engineeringRpc(s,'engineering_study_command',{p_action:'start',p_input:{study_id:study.id}},()=>{});
+  engineeringRpc(s,'demo_engineering_study_sample_v1',{p_study_id:study.id},()=>{});
+  engineeringRpc(s,'engineering_study_command',{p_action:'submit',p_input:{study_id:study.id}},()=>{});
+  assert.equal(clientEngineeringFollowup(s,villa).studies.length,0);
+  assert.equal(clientEngineeringFollowup(s,tunis).studies[0].status,'submitted');
+  const args={p_action:'receive',p_input:{study_id:study.id}};
+  assert.throws(()=>clientEngineeringStudyRpc(s,args,()=>{}));
+  clientEngineeringStudyReview(s,{revision_id:engineeringTables(s).document_revisions[0].id,action:'reviewed'},()=>{});
+  clientEngineeringStudyRpc(s,args,()=>{});
+  assert.equal(clientEngineeringFollowup(s,tunis).studies[0].status,'technically_received');
+});
+
+test('Question de l’Architecte, réponse du Client et refus de réponse par son auteur',()=>{
+  const s=fresh(), study=engineeringTables(s).engineering_studies[0];
+  const owner='00000000-0000-4000-8000-000000000002';
+  const ask={p_action:'ask',p_study_id:study.id,p_question_id:null,p_body:'Support prévu ?',p_idempotency_key:'ask'};
+  studyQuestionCommand(s,ask,engineerId,()=>{});
+  const q=engineeringTables(s).technical_questions[0];
+  const answer={...ask,p_action:'answer',p_question_id:q.id,p_body:'Chape existante',p_idempotency_key:'answer'};
+  assert.throws(()=>studyQuestionCommand(s,answer,engineerId,()=>{}));
+  studyQuestionCommand(s,answer,owner,()=>{});
+  assert.equal(engineeringTables(s).technical_clarifications[0].version_no,1);
+  assert.equal(clientEngineeringTeam(s,villa).missions[0].professionalId,engineerId);
+  assert.equal(clientEngineeringTeam(s,'other').missions.length,0);
 });

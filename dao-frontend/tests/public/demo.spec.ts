@@ -267,7 +267,14 @@ test('Architecte · missions, étude, contrôle et honoraires fictifs',async({pa
   await expect(app.getByText('Étude de rénovation du séjour',{exact:true})).toBeVisible();
   await app.getByRole('button',{name:'Démarrer',exact:true}).click();
   await expect(app.getByRole('button',{name:'Transmettre au Client',exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Ajouter le plan fictif',exact:true}).click();
+  await expect(app.getByText('Plan fictif ajouté. Aucun fichier réel n’a été envoyé.',{exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Consulter',exact:true}).click();
+  await expect(app.getByRole('img',{name:'Plan fictif de démonstration'})).toBeVisible();
   await capture('architecte-etudes');
+  await app.getByRole('button',{name:'Fermer l’aperçu',exact:true}).click();
+  await app.getByRole('button',{name:'Transmettre au Client',exact:true}).click();
+  await expect(app.getByText('Transmise',{exact:true})).toBeVisible();
   await route('/app/engineering/controls?lot=00000000-0000-4000-8000-000000000701');
   await expect(app.locator('main')).toContainText('Carrelage intérieur');
   await capture('architecte-controles');
@@ -290,6 +297,13 @@ test('Architecte · missions, étude, contrôle et honoraires fictifs',async({pa
   await capture('architecte-acces-refuse');
   await page.getByRole('button',{name:'Changer de rôle'}).click();
   await enter(page,'Client');
+  await route('/app/projects/00000000-0000-4000-8000-000000100001?tab=equipe');
+  await expect(app.getByText('Étude de rénovation du séjour',{exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Revue technique terminée',exact:true}).click();
+  await expect(app.getByText('Revue technique enregistrée.',{exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Réception technique',exact:true}).click();
+  await expect(app.getByText('Reçue techniquement',{exact:true})).toBeVisible();
+  await capture('client-reception-etude');
   await page.getByRole('button',{name:'Changer de rôle'}).click();
   await enter(page,'Architecte');
   await route('/app/engineering/payments');

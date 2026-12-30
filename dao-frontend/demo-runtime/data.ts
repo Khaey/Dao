@@ -5,7 +5,7 @@ import { dossier, proposal, scope } from './records';
 import { at, governorateId, governorates, projectIdOf, publicationIdOf, siteById, sites, tradeId, trades } from './sites';
 import { assetPath, directory, portfolioOf, proId, pros, publicProfile, reviewsOf, summaryOf, talks } from './people';
 import { state, save } from './state';
-import { engineerId, engineerName, initialEngineeringState, engineeringRpc, engineeringTables, engineeringControls, engineeringFees, engineeringOffers, submitEngineeringControl, villa, tunis } from './engineering';
+import { engineerId, engineerName, initialEngineeringState, engineeringRpc, engineeringTables, engineeringControls, engineeringFees, engineeringOffers, clientEngineeringFeeRpc, engineeringReserveCommand, submitEngineeringControl, sampleStudyDocument, clientEngineeringFollowup, clientEngineeringStudyRpc, clientEngineeringStudyReview, studyQuestionCommand, clientEngineeringTeam, villa, tunis } from './engineering';
 import { keepPhoto, materialCommand, materialDecisions, materials } from './materials';
 import { SETTINGS_CATALOG, SETTINGS_CATALOG_VERSION } from '../../dao-backend/src/settings/catalog';
 import { PostgrestClient } from '@supabase/postgrest-js';
@@ -119,6 +119,9 @@ function period(s:Site){
 }
 function tables():Record<string,Row[]> {
   const seen=visibleSites();
+  const e=state.engineering??initialEngineeringState();
+  const et=engineeringTables(e);
+  const planShared=client&&e.studyPlanReady&&!['to_prepare','in_progress'].includes(e.studyStatus);
   // L'Artisan lit le chantier lui-même là où il participe déjà aux travaux.
   const member=client?seen:seen.filter(s=>s.stage==='in_progress');
   const each=<T,>(fn:(s:Site,l:Lot)=>T)=>seen.flatMap(s=>visibleLots(s).map(l=>fn(s,l)));
@@ -155,7 +158,10 @@ function tables():Record<string,Row[]> {
     bid_items:each((s,l)=>l.offers.filter(o=>client||o[0]===artisan).map(([name,price,days,included,excluded])=>({id:itemId(l,name),bid_version_id:versionId(s,name),request_id:key(l.n),
       request_version_id:key(l.n+2),price_millimes:Math.round(price*1000),duration_days:days,inclusions:included,exclusions:excluded||null}))).flat(),
     bid_item_results:each((_,l)=>l.winner?l.offers.filter(o=>client||o[0]===artisan).map(o=>({id:itemId(l,o[0]),bid_item_id:itemId(l,o[0]),status:o[0]===l.winner?'selected':'not_selected'})):[]).flat(),
-    documents:seen.flatMap(documentsOf),
+    documents:[...seen.flatMap(documentsOf),...(planShared?et.documents:[])],
+    engineering_mandates:client?et.engineering_mandates:[],engineering_studies:client?et.engineering_studies:[],
+    engineering_study_deliverables:planShared?et.engineering_study_deliverables:[],document_revisions:planShared?et.document_revisions:[],
+    technical_questions:client?et.technical_questions:[],technical_clarifications:client?et.technical_clarifications:[],
   };
 }
 
@@ -251,10 +257,17 @@ function rpc(name:string,args:Row):unknown {
       const {data,rows}=snapshot(site), lots=ledger(site,rows,data,client).lots.map(l=>l.summary), paid=lots.filter(l=>Number(l.confirmedMillimes)>0).length;
       return {projectId:projectIdOf(site),automatic:paid>0,canOpenPayments:lots.length>0,
         status:!client||!paid?null:lots.every(l=>Number(l.confirmedMillimes)>=Number(l.revisedMillimes))?'paid':'partial'};}
-    case 'engineering_followup_v1':return {version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
+    case 'engineering_followup_v1':return client?clientEngineeringFollowup(state.engineering??initialEngineeringState(),projectIdOf(site)):{version:name,projectId:projectIdOf(site),viewerRole:role,mandates:[],studies:[],missions:[],inspections:[]};
+    case 'engineering_study_command':if(!client)throw new Error('Action indisponible pour ce rôle.');return clientEngineeringStudyRpc(state.engineering??=initialEngineeringState(),args,save);
+    case 'engineering_fee_payment_v1':
+    case 'engineering_fee_payment_answer_v1':
+      if(!client)throw new Error('Action indisponible pour ce rôle.');
+      return clientEngineeringFeeRpc(state.engineering??=initialEngineeringState(),name,args,save);
     case 'engineering_fees_v1':return client&&projectIdOf(site)===villa?engineeringFees(state.engineering??initialEngineeringState()):[];
     case 'offer_opinions_v1':return client&&args.p_publication_id===publicationIdOf(sites.find(s=>projectIdOf(s)===tunis)!)?engineeringOffers(state.engineering??initialEngineeringState(),anonymousOffers()).map(l=>({lotId:l.lotId,name:engineerName,numbers:Object.fromEntries(l.offers.map(o=>[o.itemId,o.number])),opinion:l.opinion})):[];
-    case 'engineering_team_v1':return {missions:[],waiting:[]};
+    case 'engineering_study_question_command':if(!client)throw new Error('Action indisponible pour ce rôle.');return studyQuestionCommand(state.engineering??=initialEngineeringState(),args,owner,save);
+    case 'engineering_team_v1':return client?clientEngineeringTeam(state.engineering??initialEngineeringState(),projectIdOf(site)):{missions:[],waiting:[]};
+    case 'engineering_professional_directory':return client&&state.engineering?.directoryVisible?[{user_id:engineerId,name:state.engineering.practiceName,specialties:['architecture']}]:[];
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
     case 'project_decisions_v1':return decisions(site);
     case 'publication_lot_availability':{
@@ -511,7 +524,10 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     const {data,rows}=snapshot(sites[0]);
     return ok(scope(sites[0],rows,data,client,state.scope));
   }
+  if(client&&path==='/api/documents/dossier'&&body.revision_id){try{return ok(clientEngineeringStudyReview(state.engineering??=initialEngineeringState(),body,save));}catch{return unavailable();}}
   if(path==='/api/documents/download'||path==='/api/documents/project/download'){
+    const e=state.engineering;
+    if(client&&body.document_id===sampleStudyDocument&&e?.studyPlanReady&&!['to_prepare','in_progress'].includes(e.studyStatus))return ok('/simulateur/plans.webp');
     const d=visibleSites().flatMap(documentsOf).find(d=>d.id===body.document_id);
     return d?ok(d.path):unavailable();
   }
@@ -538,6 +554,7 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     save();
     return ok({});
   }
+  if(!client&&path==='/api/projects/technical-controls'){try{return ok(engineeringReserveCommand(state.engineering??=initialEngineeringState(),body,'contractor',save));}catch{return unavailable();}}
   if(path==='/api/projects/site-photos'){const done=changePhotos(body,client,key(701),worker);return done?ok(done):unavailable();}
   if(!client && path==='/api/projects/execution' && body.award_item_id===key(701)){
     if(body.kind==='progress'){
@@ -578,9 +595,12 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url,'https://demo.invalid');
   const path=url.pathname, search=url.searchParams, method=init?.method??'GET';
   if(engineerState){
+    if(path==='/api/documents/project/download'&&method==='POST'){
+      return engineerState.studyPlanReady&&bodyOf(init).document_id===sampleStudyDocument?ok('/simulateur/plans.webp'):unavailable();
+    }
     if(path==='/api/projects/technical-controls'){
       if(method==='GET')return ok(engineeringControls(engineerState).filter(l=>!search.has('project_id')||l.projectId===search.get('project_id')));
-      if(method==='POST'){try{return ok(submitEngineeringControl(engineerState,bodyOf(init),save));}catch{return unavailable();}}
+      if(method==='POST'){try{const body=bodyOf(init);return ok(body.action==='reserve'?engineeringReserveCommand(engineerState,body,'controller',save):submitEngineeringControl(engineerState,body,save));}catch{return unavailable();}}
       return unavailable();
     }
     if(method!=='GET')return unavailable();
