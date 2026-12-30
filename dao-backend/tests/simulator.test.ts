@@ -359,6 +359,38 @@ test('simulator 4 types: a building is priced per m² with its basement, flagged
   assert.equal(report.title, 'Immeuble de logements');
 });
 
+test('simulator #1098: accepts the reported building and hangar sizes and preserves decimal room areas', () => {
+  const commerce80 = validateAnswers({ kind: 'building', use: 'commercial', levels: 2, base: 'none', sizes: { total: 80 } });
+  const commerce400 = validateAnswers({ kind: 'building', use: 'commercial', levels: 2, base: 'none', sizes: { total: 400 } });
+  assert.equal(commerce80.sizes?.total, 80);
+  assert.equal(commerce400.sizes?.total, 400);
+  const commercialCatalog = { ...quickCatalog, rates: [Q({ scope: 'commercial', min: 1_100_000, max: 1_600_000 })] };
+  const report80 = simulate(commercialCatalog, commerce80);
+  const report400 = simulate(commercialCatalog, commerce400);
+  assert.equal(report80.cost.totalMin, 80 * 1_100_000);
+  assert.equal(report400.cost.totalMin, 5 * report80.cost.totalMin);
+  const garage25 = validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 25 } });
+  assert.equal(garage25.sizes?.hangar, 25);
+  assert.equal(simulate(quickCatalog, garage25).cost.status, 'unavailable');
+  const bathroom = validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['bathroom'], condition: 'full', sizes: { bathroom: 4.5 } });
+  assert.equal(bathroom.sizes?.bathroom, 4.5);
+  const report = simulate({ ...quickCatalog, rates: [R({ projectKind: 'renovation', scope: 'bathroom', variant: 'full', basis: 'm2', min: 100_001, max: 200_001, label: 'Tarif de test au m²' })] }, bathroom);
+  assert.equal(report.cost.totalMin, Math.round(4.5 * 100_001));
+  assert.equal(report.cost.totalMax, Math.round(4.5 * 200_001));
+  assert.ok(report.summary.some(line => line.includes('salle de bain 4,5 m²')));
+  const pdf = new TextDecoder('windows-1252').decode(renderSimulationPdf({ reference: 'SIM-261230-ABCDE', firstName: 'Ahmed', createdAt: new Date('2026-12-30T12:00:00Z'), answers: bathroom, report, publicUrl: 'https://dao-dev.logiclab.fr' }));
+  assert.match(pdf, /salle de bain 4,5 m²/);
+  assert.equal(validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 20 } }).sizes?.total, 20);
+  assert.equal(validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 20000 } }).sizes?.total, 20000);
+  assert.throws(() => validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 19 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 20001 } }), SimulatorInputError);
+  assert.equal(validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 15 } }).sizes?.hangar, 15);
+  assert.equal(validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 5000 } }).sizes?.hangar, 5000);
+  assert.throws(() => validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 14 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 5001 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['bathroom'], sizes: { bathroom: 4.55 } }), SimulatorInputError);
+});
+
 test('simulator 4 types: other constructions use their own unit (m² de bassin, mètre linéaire, extension à 2 niveaux)', () => {
   const fence = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'fence', fenceType: 'wall', fenceHeight: 'medium', sizes: { fence: 80 } }));
   assert.equal(fence.cost.totalMin, 80 * 260_000);
@@ -757,4 +789,18 @@ test('audit #08 to #10: every project gets a duration that grows with its size',
   assert.ok(report.sources.some(s => s.code === 'estimation-dao'));
   const level = (hangar: number) => simulate(served, validateAnswers({ kind: 'other', other: 'hangar', sizes: { hangar } })).complexity.level;
   assert.deepEqual([100, 800, 5000].map(level), [1, 2, 3]);
+});
+
+// #1098: the existing D.A.O. price list can yield an indicative bathroom estimate;
+// it must remain distinct from a professionally verified benchmark.
+test('D.A.O. guide: 4,5 m² bathroom is chiffrable with the existing price list', () => {
+  const source = { code:'estimation-dao', title:'Estimation indicative D.A.O.', publisher:'D.A.O.', uri:'https://dao.tn/simulateur', kind:'dao_rule', publishedOn:null, accessedOn:'2026-12-25' } as const;
+  const guides = [{ ...R({ projectKind:'renovation', scope:'bathroom', variant:'all', basis:'unit', min:7250000, max:12000000 }), source }];
+  const report = simulate({ ...catalog, rates:[], sources:[], workPrices, guides }, validateAnswers({ kind:'renovation', dwelling:'apartment', condition:'full', rooms:['bathroom'], sizes:{ bathroom:4.5 } }));
+  assert.equal(report.cost.status, 'complete');
+  assert.equal(report.cost.guide, true);
+  assert.equal(report.cost.totalMin, 7000000);
+  assert.equal(report.cost.totalMax, 11500000);
+  assert.equal(report.cost.lines[0].basis, '4,5 m²');
+  assert.match(report.cost.notes[0], /pas encore relus par un professionnel/);
 });

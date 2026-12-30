@@ -1,5 +1,11 @@
 # D.A.O. — Décisions métier et techniques validées
 
+## 30 décembre 2026 — Promotion des corrections et délégation du visa Deck
+
+Décision d’Ahmed du 30 décembre 2026 pour toutes les équipes D.A.O., Codex et Claude compris. Pour les corrections validées, conserver la promotion automatique de main vers dao.tn après réussite de la CI et du déploiement DEV. L’ancienne consigne générale « aucun changement en production » ne bloque plus ces fusions. Ne pas modifier DAO_PROD_ENABLED. Respecter les contrôles, les visas Deck et les restrictions propres à chaque mission. Cette autorisation ne couvre ni les interventions directes en production, ni l’activation de fonctions sensibles, ni la publication de tarifs. Vérifier séparément les résultats DEV et dao.tn et consigner les SHA dans le ticket.
+
+[Décision commune du 30 décembre](https://github.com/Khaey/Dao/issues/1108#issuecomment-8233179072). PILOT peut délivrer le visa visuel au nom d’Ahmed pour les corrections conformes à Deck. Cette délégation remplace uniquement l’exigence de visa personnel ci-dessous pour ces corrections. Les preuves visuelles et les autres validations restent obligatoires.
+
 ## 30 décembre 2026 — Synchronisation et visa visuel
 
 Décision d’Ahmed suivie dans [#1108](https://github.com/Khaey/Dao/issues/1108) et consignes visuelles de #1098. Toutes les équipes tiennent GitHub à jour après leurs travaux selon le [guide partagé](pilot/reprise.md). Pour chaque écran modifié, le visa d’Ahmed après comparaison privée des captures 1 440 et 390 px avec Deck précède toute fusion ou activation de fusion automatique. Cette exception remplace les anciennes consignes de fusion immédiate des écrans. Les contrôles CI restent requis.
