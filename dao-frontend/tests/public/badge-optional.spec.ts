@@ -21,6 +21,13 @@ test('le Client distingue une offre d’un professionnel vérifié et non vérif
     const name = new URL(route.request().url()).pathname.replace('/rest/v1/', '');
     return route.fulfill({ json: table[name] ?? [] });
   });
+  await page.route('**/api/professionals?*', route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('view') === 'public' && query.get('id') === pros[1] && query.get('preview') === 'false') {
+      return route.fulfill({ json: { data: { id: pros[1], name: 'Fiche publiée', preview: false, verification_status: 'verified' } } });
+    }
+    return route.fulfill({ status: 403, json: { error: 'Fiche non publiée ou non autorisée' } });
+  });
   await signIn(page, 'client', 'Leïla');
   await page.goto(`/app/publications/${pub}`);
   const cards = page.getByTestId('offer-card');
