@@ -21,7 +21,6 @@ jobs:
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://ci-validation.invalid
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-validation-publishable-placeholder
-      SUPPLIER_SHOTS: ${{ runner.temp }}/rental-shots
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,6 +42,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Capture rental screens (desktop 1440 and mobile 390)
         working-directory: dao-frontend
+        env:
+          SUPPLIER_SHOTS: ${{ runner.temp }}/rental-shots
         run: |
           mkdir -p "$SUPPLIER_SHOTS"
           npx playwright test -c playwright.public.config.ts tests/public/supply.spec.ts -g "location en cours|Loueur accepte" --reporter=line
