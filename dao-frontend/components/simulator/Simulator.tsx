@@ -421,7 +421,7 @@ export default function Simulator() {
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
             {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
-          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="hidden shrink-0 lg:inline-flex">Recevoir le rapport complet (PDF)</Button>}
+          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="hidden shrink-0 lg:inline-flex bg-vif text-ink hover:bg-vif">Recevoir le rapport complet (PDF)</Button>}
         </div>
         <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
