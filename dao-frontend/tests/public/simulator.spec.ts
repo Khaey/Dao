@@ -61,6 +61,7 @@ test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail
   await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Premium' }).click();
   await expect(panel.getByText('135 000 – 225 000')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Recevoir .*rapport.*PDF/ })).toHaveCount(1);
   const shot = testInfo.outputPath(`simulateur-rapport-${testInfo.project.name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
   await testInfo.attach(`simulateur-rapport-${testInfo.project.name}`, { path: shot, contentType: 'image/png' });
