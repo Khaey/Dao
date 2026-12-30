@@ -476,7 +476,8 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     return ok(tickets().find(t=>t.ticket.id===id)!.ticket);
   }
   if(path.startsWith('/api/support/tickets/')){
-    const ticket=state.tickets.find(t=>path.includes(t.id));
+    const ticket=state.tickets.find(t=>t.role===role && path.startsWith('/api/support/tickets/'+t.id+'/'));
+    if(!ticket)return unavailable();
     if(path.endsWith('/read'))return ok({});
     if(!ticket || typeof body.body!=='string')return unavailable();
     ticket.bodies.push(body.body.slice(0,1000));
@@ -562,7 +563,11 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   const path=url.pathname, search=url.searchParams, method=init?.method??'GET';
   if(method!=='GET')return mutate(path,method,bodyOf(init));
   const awardId=search.get('award_id');
-  const site=siteById(search.get('project_id'))??(awardId?sites.find(s=>lotsOf(s).some(l=>key(l.n+4)===awardId)):undefined)??sites[0];
+  const projectId=search.get('project_id');
+  const selectedProject=projectId?siteById(projectId):undefined;
+  const selectedAward=awardId?sites.find(s=>lotsOf(s).some(l=>key(l.n+4)===awardId)):undefined;
+  if((projectId&&!selectedProject)||(awardId&&!selectedAward)||(selectedProject&&selectedAward&&selectedProject!==selectedAward))return unavailable();
+  const site=selectedProject??selectedAward??sites[0];
   if(!visibleSites().includes(site))return unavailable();
   if(path.startsWith('/api/contracts/')&&path!=='/api/contracts/agreements'&&path!=='/api/contracts/work'){
     const found=contract(path.split('/').pop()!);
