@@ -65,8 +65,12 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
     await expect(client.locator('section[aria-labelledby="project-title"]')).toBeVisible();
     if (['documents', 'equipe', 'historique', 'consultation'].includes(tab)) {
       const tile = client.getByTestId('project-progress-tile');
-      await expect(tile).toContainText('Avancement déclaré');
+      await expect(tile.locator('..')).toContainText('Avancement déclaré');
       await expect(tile).toContainText('20 %');
+      const four = client.getByTestId('project-overview-tiles').locator(':scope > div');
+      await expect(four).toHaveCount(4);
+      const tops = await four.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(1);
     } else if (tab === 'travaux') {
       await expect(client.locator('section[aria-labelledby="project-title"]').getByText('20 %', {exact:true}).filter({visible:true}).first()).toBeVisible();
     } else {
