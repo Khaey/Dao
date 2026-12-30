@@ -363,7 +363,7 @@ test('simulateur : choix sans doublon, « Passer » sans choix seulement, fin ja
 
 test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après indisponibilité', async ({ page }, testInfo) => {
   let unavailable = false;
-  const data = { ...catalog, rates: [rate({ projectKind: 'building', scope: 'commercial', variant: 'confort', min: 1_000_000, max: 1_200_000, label: 'Commerce test' })] };
+  const data = { ...catalog, rates: [rate({ projectKind: 'building', scope: 'commercial', variant: 'confort', min: 1_000_000, max: 1_200_000, label: 'Commerce test' }), rate({ measure: 'duration', projectKind: 'building', scope: 'commercial', variant: 'all', min: 450, max: 780, label: 'Durée test issue de la ligne DEV explicitement fictive' })] };
   await page.route('**/api/public/simulator', route => unavailable ? route.fulfill({ status: 503, json: { error: 'Test' } }) : route.fulfill({ json: { data } }));
   await page.goto('/simulateur?projet=building');
   await page.getByRole('button', { name: /^Commerce/ }).click();
@@ -378,6 +378,7 @@ test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après i
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByText(/Surface totale déclarée : 80 m² sur 2 niveaux/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('tabpanel').getByText('80 000 TND à 96 000 TND').first()).toBeVisible();
+  await expect(page.getByTestId('simulator-kpi-duration')).not.toHaveText('À venir');
   const pdfAction = page.locator('[data-testid="simulator-report-action"]:visible');
   await expect(pdfAction).toHaveCount(1);
   await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
@@ -400,7 +401,7 @@ test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après i
 });
 
 test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
-  const data = { ...catalog, rates: [rate({ projectKind: 'other', scope: 'hangar', variant: 'metal', min: 200_000, max: 300_000, label: 'Hangar test' })] };
+  const data = { ...catalog, rates: [rate({ projectKind: 'other', scope: 'hangar', variant: 'metal', min: 200_000, max: 300_000, label: 'Hangar test' }), rate({ measure: 'duration', projectKind: 'other', scope: 'hangar', variant: 'all', min: 90, max: 240, label: 'Durée test issue de la ligne DEV explicitement fictive' })] };
   await page.route('**/api/public/simulator', route => route.fulfill({ json: { data } }));
   await page.goto('/simulateur?projet=other');
   await page.getByRole('button', { name: /Hangar ou garage/ }).click();
@@ -411,6 +412,7 @@ test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByText(/Hangar à charpente métallique de 25 m²/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('tabpanel').getByText('5 000 TND à 7 500 TND').first()).toBeVisible();
+  await expect(page.getByTestId('simulator-kpi-duration')).not.toHaveText('À venir');
   const pdfAction = page.locator('[data-testid="simulator-report-action"]:visible');
   await expect(pdfAction).toHaveCount(1);
   await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
