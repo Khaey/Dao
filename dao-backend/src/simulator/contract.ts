@@ -113,5 +113,8 @@ export type Report = {
 /** Bornes de saisie communes au navigateur et au serveur. */
 export const SIZE_LIMITS: Record<SizeKey, [number, number]> = {
   bedroomCount: [1, 40], bathroomCount: [1, 30], kitchenCount: [1, 10], garageCars: [1, 12], land: [40, 50000], terrace: [5, 1000], garden: [5, 10000],
-  surface: [20, 2000], pool: [8, 100], total: [100, 20000], extension: [5, 300], hangar: [30, 5000], fence: [5, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
+  surface: [20, 2000], pool: [8, 100], total: [20, 20000], extension: [5, 300], hangar: [15, 5000], fence: [5, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
 };
+
+/** Affichage français des dimensions, sans perdre les décimales saisies. */
+export const formatSize = (value: number): string => String(value).replace('.', ',');

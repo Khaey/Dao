@@ -108,6 +108,22 @@ test('accueil : le projet choisi répond à la première question du simulateur'
   await expect(page.getByRole('heading', { level: 1, name: 'Que voulez-vous faire ?' })).toBeVisible();
 });
 
+test('simulateur : conserve la virgule décimale d’une surface de salle de bain', async ({ page }) => {
+  await mockApi(page, []);
+  await page.goto('/simulateur');
+  await page.getByRole('button', { name: /Rénover mon logement/ }).click();
+  await page.getByRole('button', { name: /Un appartement/ }).click();
+  await page.getByRole('button', { name: /Salle de bain/ }).click();
+  await page.getByRole('button', { name: /Tout refaire/ }).click();
+  await page.getByLabel('Autre valeur (m²)').fill('4,5');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Nabeul/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /Dans 3 à 6 mois/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Rénovation/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/salle de bain 4,5 m²/)).toBeVisible();
+});
+
 test('simulateur : ouverture limitée, le prix s’affiche sans demander de coordonnées', async ({ page, context, baseURL }) => {
   const posts: any[] = [];
   await mockApi(page, posts);
