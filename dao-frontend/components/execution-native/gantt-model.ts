@@ -25,6 +25,7 @@ export interface GanttRow {
   finishVarianceDays: number | null;
   incomplete: boolean;
   inCycle: boolean;
+  blockedByCycle?: boolean;
   milestones: GanttMilestone[];
 }
 export interface GanttDependency { id: string; from: string; to: string; state: string; supported: boolean }
@@ -56,10 +57,11 @@ export function buildGanttModel(plan: NativeExecutionPlanDTO): GanttModel {
   const forecastNodes = new Map((forecast?.nodes ?? []).map(node => [node.id, node]));
   const incomplete = new Set(forecast?.incompleteNodeIds ?? []);
   const cycle = new Set(forecast?.cycleNodeIds ?? []);
+  const cycleBlocked = new Set(forecast?.cycleBlockedNodeIds ?? []);
   const aliases = new Map<string, string>();
   const rows: GanttRow[] = [];
 
-  const row = (id: string, base: Omit<GanttRow, 'id' | 'bar' | 'baseline' | 'observed' | 'critical' | 'floatDays' | 'finishVarianceDays' | 'incomplete' | 'inCycle'>,
+  const row = (id: string, base: Omit<GanttRow, 'id' | 'bar' | 'baseline' | 'observed' | 'critical' | 'floatDays' | 'finishVarianceDays' | 'incomplete' | 'inCycle' | 'blockedByCycle'>,
     recorded: { value: GanttSpan | null; label: string }, observed: GanttSpan | null): GanttRow => {
     const node = forecastNodes.get(id);
     const projected = node ? span(node.projectedStart, node.projectedEnd) : null;
@@ -74,6 +76,7 @@ export function buildGanttModel(plan: NativeExecutionPlanDTO): GanttModel {
       finishVarianceDays: node?.finishVarianceDays ?? null,
       incomplete: incomplete.has(id),
       inCycle: cycle.has(id),
+      blockedByCycle: cycleBlocked.has(id),
     };
   };
 
