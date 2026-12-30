@@ -4,7 +4,7 @@
 
 | Équipe | Responsabilité et repère |
 |---|---|
-| PILOT 14 | Coordination, arbitrage et vérification. Ahmed conserve le visa visuel et les décisions produit. |
+| PILOT 14 | Coordination, arbitrage et vérification. PILOT peut valider les corrections conformes à Deck. Ahmed conserve les autres visas et les décisions produit. Toutes les équipes suivent la [règle de promotion](pilot/reprise.md#livraison-des-corrections-validées). |
 | Claude Coordinateur et fils métier | Conception et réalisation selon chaque issue. Coordination des interfaces communes et des consignes Claude. |
 | DEV 7 | Métré #1010 et corrections de parcours #979. |
 | MCO 1 | Reprise opérationnelle de #1098, corrections et non-régression. Le titre initial OPT 5 ne vaut pas double affectation. |

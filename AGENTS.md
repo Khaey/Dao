@@ -1,6 +1,6 @@
 # D.A.O — instructions for every Work/Codex session
 
-**Reprise obligatoire — [guide commun Codex et Claude](docs/pilot/reprise.md).** Lire les règles Deck avant tout travail visuel. Pour chaque écran modifié, envoyer en privé à Ahmed les captures PC 1 440 px et mobile 390 px comparées à la maquette 5. Son accord est obligatoire avant fusion directe ou activation de l’auto-merge. Une CI verte ne vaut pas accord.
+**Reprise obligatoire — [guide commun Codex et Claude](docs/pilot/reprise.md).** Lire les règles Deck avant tout travail visuel. Pour chaque écran modifié, transmettre en privé les captures PC 1 440 px et mobile 390 px comparées à la maquette 5. Pour une correction conforme à Deck, PILOT peut donner le visa au nom d’Ahmed. Pour les autres changements visuels, Ahmed conserve le visa. Cet accord est obligatoire avant fusion directe ou activation de l’auto-merge. Une CI verte ne vaut pas accord.
 
 **Après chaque travail**, actualiser GitHub selon le guide commun. Publier les changements sur la branche de mission, actualiser la PR et consigner le résultat dans l’issue, y compris pour un audit ou une interruption. Documenter les décisions durables et les changements de fonctionnement dans la même PR. Continuer les tâches indépendantes autorisées.
 
@@ -19,7 +19,7 @@ Applicable à **tous les agents actuels et futurs**, y compris les agents de rev
 
 ## Environnements et comptes rendus
 
-Distinguer CI jetable, DEV partagé et dao.tn. Le site public dispose de sa propre base depuis #861. Une fusion peut entraîner une promotion automatique après DEV. Voir [le guide de mise en service](docs/production.md) et les workflows en vigueur. Vérifier le SHA réellement servi, le résultat de la recette et les options actives avant de les annoncer. Publier un catalogue est une opération distincte.
+Distinguer CI jetable, DEV partagé et dao.tn. Le site public dispose de sa propre base depuis #861. Pour toutes les équipes, la promotion automatique vers dao.tn des corrections validées est autorisée après CI et DEV réussis. Conserver les réglages existants. Aucune intervention directe en production ou activation sensible par cette autorisation. Voir [le guide de mise en service](docs/production.md) et les workflows en vigueur. Vérifier le SHA réellement servi, le résultat de la recette et les options actives avant de les annoncer. Publier un catalogue est une opération distincte.
 
 Aucun nouvel accès, coût, changement de visibilité, intervention sur les données, l’infrastructure ou les réglages sensibles n’est autorisé par cette mise à jour. Préserver les protections et les secrets.
 
