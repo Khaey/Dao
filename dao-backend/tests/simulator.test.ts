@@ -374,7 +374,9 @@ test('simulator #1098: accepts the reported building and hangar sizes and preser
   assert.equal(simulate(quickCatalog, garage25).cost.status, 'unavailable');
   const bathroom = validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['bathroom'], condition: 'full', sizes: { bathroom: 4.5 } });
   assert.equal(bathroom.sizes?.bathroom, 4.5);
-  const report = simulate(quickCatalog, bathroom);
+  const report = simulate({ ...quickCatalog, rates: [R({ projectKind: 'renovation', scope: 'bathroom', variant: 'full', basis: 'm2', min: 100_001, max: 200_001, label: 'Tarif de test au m²' })] }, bathroom);
+  assert.equal(report.cost.totalMin, Math.round(4.5 * 100_001));
+  assert.equal(report.cost.totalMax, Math.round(4.5 * 200_001));
   assert.ok(report.summary.some(line => line.includes('salle de bain 4,5 m²')));
   const pdf = new TextDecoder('windows-1252').decode(renderSimulationPdf({ reference: 'SIM-261230-ABCDE', firstName: 'Ahmed', createdAt: new Date('2026-12-30T12:00:00Z'), answers: bathroom, report, publicUrl: 'https://dao-dev.logiclab.fr' }));
   assert.match(pdf, /salle de bain 4,5 m²/);

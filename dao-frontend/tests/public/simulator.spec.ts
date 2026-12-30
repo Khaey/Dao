@@ -128,7 +128,12 @@ test('simulateur : ouverture limitée, le prix s’affiche sans demander de coor
 });
 
 test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }, testInfo) => {
-  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } }));
+  const posts: any[] = [];
+  await page.route('**/api/public/simulator', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } });
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { data: { reference: 'SIM-261230-ABCDE', email: 'sami@example.tn' } } });
+  });
   await page.goto('/simulateur');
   await page.getByRole('button', { name: /Rénover mon logement/ }).click();
   await page.getByRole('button', { name: /Un appartement/ }).click();
@@ -138,7 +143,11 @@ test('simulateur : sans prix vérifié, aucun montant n’est affiché', async (
   const dimension = page.getByRole('textbox', { name: /Autre valeur/ });
   await dimension.fill('4.55');
   await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+  await dimension.fill('4.5');
+  const savedSize = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('dao-simulateur-session') ?? '{}').answers?.sizes?.bathroom);
+  await expect.poll(savedSize).toBe(4.5);
   await dimension.fill('4,5');
+  await expect.poll(savedSize).toBe(4.5);
   await expect(dimension).toHaveAttribute('aria-invalid', 'false');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /^Tunis/ }).click();
@@ -151,6 +160,15 @@ test('simulateur : sans prix vérifié, aucun montant n’est affiché', async (
   await expect(page.locator('body')).not.toContainText(/\d TND/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: /^Recevoir .*rapport.*PDF/ }).first().click();
+  await page.getByLabel('Prénom').fill('Sami');
+  await page.getByLabel('Nom', { exact: true }).fill('Ben Ali');
+  await page.getByLabel('Téléphone mobile').fill('+216 98 123 456');
+  await page.getByLabel('Adresse e-mail').fill('sami@example.tn');
+  await page.getByRole('checkbox', { name: /J’accepte que D\.A\.O\./ }).check();
+  await page.getByRole('button', { name: 'Recevoir mon rapport gratuit' }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].answers.sizes.bathroom).toBe(4.5);
 });
 
 test('simulateur : onglet ouvert réactualise la façade et retire les anciens montants', async ({ page }) => {
