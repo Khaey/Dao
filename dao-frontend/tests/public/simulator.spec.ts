@@ -384,8 +384,11 @@ test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après i
   await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
   const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
   await expect(summaryValues).toHaveCount(4);
-  const summaryRows = await summaryValues.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+  const summaryTiles = summaryValues.locator('xpath=..');
+  const summaryRows = await summaryTiles.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
   expect(new Set(summaryRows).size).toBe(1);
+  const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth));
+  expect(summaryFits).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('1098-commerce-80.png'), fullPage: true });
   const area = page.getByLabel('Surface totale construite');
   await area.fill('400');
@@ -418,7 +421,10 @@ test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
   await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
   const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
   await expect(summaryValues).toHaveCount(4);
-  const summaryRows = await summaryValues.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+  const summaryTiles = summaryValues.locator('..');
+  const summaryRows = await summaryTiles.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
   expect(new Set(summaryRows).size).toBe(1);
+  const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth)); 
+  expect(summaryFits).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('1098-hangar-25.png'), fullPage: true });
 });
