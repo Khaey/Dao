@@ -194,6 +194,14 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   await expect(secondArtisan.getByText(/Version 2 soumise/)).toBeVisible();
   await secondArtisanContext.close();
 
+  // Les artisans de cette fixture sont vérifiés, mais leurs dossiers publics ne sont pas approuvés.
+  // Attendre les deux lectures réelles, pas seulement l'état initial (liens masqués).
+  const profileIds = await adminRows<{ id: string }>('contractor_profiles', `user_id=in.(${e2eArtisan!.id},${e2eSecondArtisan!.id})&select=id`);
+  expect(profileIds).toHaveLength(2);
+  const profileReads = profileIds.map(({ id }) => page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/professionals' && url.searchParams.get('view') === 'public' && url.searchParams.get('id') === id;
+  }));
   await page.goto(publicationUrl);
   await expect(page.getByText(project.title)).toBeVisible();
   await expect(page.getByText('12 rue de Sahloul, Sousse', { exact: true })).toHaveCount(0);
@@ -201,8 +209,8 @@ test('Publication, comparaison, attribution par lot et confidentialité publique
   const comparison = page.getByRole('heading', { name: 'Comparer les offres' }).locator('..');
   await expect(comparison.getByTestId('offer-card')).toHaveCount(2);
   const profileLinks = comparison.getByRole('link', { name: 'Consulter la fiche professionnelle' });
-  await expect(profileLinks).toHaveCount(2);
-  await expect(profileLinks.first()).toHaveAttribute('href', /\/app\/professionals\/[0-9a-f-]{36}$/i);
+  for (const response of await Promise.all(profileReads)) expect(response.status()).toBe(403);
+  await expect(profileLinks).toHaveCount(0);
   await expect(comparison.getByText('Version révisée avec délai actualisé.', { exact: true })).toBeVisible();
   for (const card of await comparison.getByTestId('offer-card').all()) await card.locator('summary').click();
   await expect(comparison.getByText('Tube cuivre', { exact: false })).toBeVisible();
