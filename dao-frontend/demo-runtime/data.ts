@@ -1,3 +1,4 @@
+import { selectSite, ownedTicket } from './access.cjs';
 import { changePhotos, photoJournal } from './site-photos';
 import { key, ids, workLabels, ledger,receptions, chronology, exchanges } from './details';
 import { dossier, proposal, scope } from './records';
@@ -476,7 +477,7 @@ async function mutate(path:string,method:string,body:Row):Promise<Response> {
     return ok(tickets().find(t=>t.ticket.id===id)!.ticket);
   }
   if(path.startsWith('/api/support/tickets/')){
-    const ticket=state.tickets.find(t=>t.role===role && path.startsWith('/api/support/tickets/'+t.id+'/'));
+    const ticket=ownedTicket(state.tickets,role,path);
     if(!ticket)return unavailable();
     if(path.endsWith('/read'))return ok({});
     if(!ticket || typeof body.body!=='string')return unavailable();
@@ -564,10 +565,8 @@ async function request(input:RequestInfo|URL,init?:RequestInit):Promise<Response
   if(method!=='GET')return mutate(path,method,bodyOf(init));
   const awardId=search.get('award_id');
   const projectId=search.get('project_id');
-  const selectedProject=projectId?siteById(projectId):undefined;
-  const selectedAward=awardId?sites.find(s=>lotsOf(s).some(l=>key(l.n+4)===awardId)):undefined;
-  if((projectId&&!selectedProject)||(awardId&&!selectedAward)||(selectedProject&&selectedAward&&selectedProject!==selectedAward))return unavailable();
-  const site=selectedProject??selectedAward??sites[0];
+  const site=selectSite(sites,projectId,awardId,projectIdOf,(s,id)=>lotsOf(s).some(l=>key(l.n+4)===id));
+  if(!site)return unavailable();
   if(!visibleSites().includes(site))return unavailable();
   if(path.startsWith('/api/contracts/')&&path!=='/api/contracts/agreements'&&path!=='/api/contracts/work'){
     const found=contract(path.split('/').pop()!);
