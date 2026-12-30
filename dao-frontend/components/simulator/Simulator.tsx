@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircleQuestion, Pencil } from 'lucide-react';
+import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { WISH_WORKS, exclusions, simulate, siteScope, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
 import { OWN_GUIDE, SIZE_LIMITS, type Answers, type Report, type SimCatalog, type SizeKey, type Wish } from '../../../dao-backend/src/simulator/contract';
@@ -362,9 +363,10 @@ export default function Simulator() {
   const houseCost = (bound: 'min' | 'max') => report.cost.lines.filter(l => !isExtra(l.code)).reduce((sum, l) => sum + l[bound], 0);
   const configurable = answers.kind === 'construction' && !!report.cost.guide && !report.cost.perUnit && !!answers.sizes?.surface && report.sources.some(s => s.code === OWN_GUIDE);
   const missingSizes = configurable ? [] : sizeKeys(answers).filter(k => !answers.sizes?.[k]);
-  const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
-    className={`rounded-panel border-2 bg-white p-4 text-left ${tab === id ? 'border-teal' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
-    <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold [overflow-wrap:anywhere]">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
+  const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
+    className={`min-w-0 text-left ${focus}`}>
+    <SummaryTile testId={`simulator-kpi-${id}`} label={label} value={value} hint={sub} />
+    {extra}</button>;
   const meter = <span className="mt-2 flex gap-1" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
 
   if (screen === 'contact' || screen === 'sent') {
@@ -421,13 +423,12 @@ export default function Simulator() {
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
             {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
-          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="hidden shrink-0 lg:inline-flex bg-vif text-ink hover:bg-vif">Recevoir le rapport complet (PDF)</Button>}
+          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} data-testid="simulator-report-action" className="hidden shrink-0 lg:inline-flex !bg-vif !text-ink hover:!bg-vif">Recevoir le rapport complet (PDF)</Button>}
         </div>
-        <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+        <div data-testid="simulator-summary-grid" className={`mt-6 ${summaryGrid}`
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
           {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
-          {hasLots ? kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`) : null}
           {kpi('checks', 'Points à vérifier', String(report.checks.length), 'Avant de démarrer')}
         </div>
       </div>
@@ -487,7 +488,7 @@ export default function Simulator() {
         <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
       </aside>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="min-h-12 w-full text-base">Recevoir le rapport complet (PDF)</Button>}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} data-testid="simulator-report-action" className="min-h-12 w-full !bg-vif !text-ink text-base hover:!bg-vif">Recevoir le rapport complet (PDF)</Button>}</div>
   </div>;
 }
 
