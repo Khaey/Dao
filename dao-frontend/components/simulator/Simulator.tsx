@@ -367,7 +367,7 @@ export default function Simulator() {
     className={`min-w-0 text-left ${focus}`}>
     <SummaryTile testId={`simulator-kpi-${id}`} label={label} value={value} hint={sub} />
     {extra}</button>;
-  const meter = <span className="mt-2 flex gap-1" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
+  const meter = <span className="mt-2 hidden gap-1 min-[701px]:flex" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
 
   if (screen === 'contact' || screen === 'sent') {
     return <div className="min-h-screen bg-sand text-ink">{header(screen === 'sent' ? 'Rapport envoyé' : 'Rapport complet')}
