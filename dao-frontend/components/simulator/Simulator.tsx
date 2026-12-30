@@ -363,10 +363,10 @@ export default function Simulator() {
   const houseCost = (bound: 'min' | 'max') => report.cost.lines.filter(l => !isExtra(l.code)).reduce((sum, l) => sum + l[bound], 0);
   const configurable = answers.kind === 'construction' && !!report.cost.guide && !report.cost.perUnit && !!answers.sizes?.surface && report.sources.some(s => s.code === OWN_GUIDE);
   const missingSizes = configurable ? [] : sizeKeys(answers).filter(k => !answers.sizes?.[k]);
-  const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
-    className={`min-w-0 text-left ${focus}`}>
+  const kpi = (id: typeof tab, label: string, value: string, sub: string) => <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
+    className={`flex min-w-0 flex-col items-stretch text-left [&>div]:flex-1 ${focus}`}>
     <SummaryTile testId={`simulator-kpi-${id}`} label={label} value={value} hint={sub} />
-    {extra}</button>;
+  </button>;
   const meter = <span className="mt-2 hidden gap-1 min-[701px]:flex" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
 
   if (screen === 'contact' || screen === 'sent') {
@@ -427,7 +427,7 @@ export default function Simulator() {
         </div>
         <div data-testid="simulator-summary-grid" className={`mt-6 ${summaryGrid}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
-          {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
+          {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
           {kpi('checks', 'Points à vérifier', String(report.checks.length), 'Avant de démarrer')}
         </div>
