@@ -127,7 +127,7 @@ test('simulateur : ouverture limitée, le prix s’affiche sans demander de coor
   expect(posts).toHaveLength(0);
 });
 
-test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }) => {
+test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }, testInfo) => {
   await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } }));
   await page.goto('/simulateur');
   await page.getByRole('button', { name: /Rénover mon logement/ }).click();
@@ -135,12 +135,19 @@ test('simulateur : sans prix vérifié, aucun montant n’est affiché', async (
   await page.getByRole('button', { name: /Salle de bain/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Tout refaire/ }).click();
+  const dimension = page.getByRole('textbox', { name: /Autre valeur/ });
+  await dimension.fill('4.55');
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+  await dimension.fill('4,5');
+  await expect(dimension).toHaveAttribute('aria-invalid', 'false');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /^Tunis/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Je me renseigne/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Rénovation : salle de bain à Tunis/ })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
+  await expect(page.getByText(/salle de bain 4,5 m²/i).first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1098-salle-de-bain-4-5.png'), fullPage: true });
   await expect(page.locator('body')).not.toContainText(/\d TND/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -333,4 +340,50 @@ test('simulateur : choix sans doublon, « Passer » sans choix seulement, fin ja
   await expect(room(/^Continuer$/)).toHaveCount(0); await expect(room(/^Passer$/)).toBeVisible();
   await room(/Jardin/).click();
   await expect(room(/^Passer$/)).toHaveCount(0); await expect(room(/^Continuer$/)).toBeVisible();
+});
+
+test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après indisponibilité', async ({ page }, testInfo) => {
+  let unavailable = false;
+  const data = { ...catalog, rates: [rate({ projectKind: 'building', scope: 'commercial', variant: 'confort', min: 1_000_000, max: 1_200_000, label: 'Commerce test' })] };
+  await page.route('**/api/public/simulator', route => unavailable ? route.fulfill({ status: 503, json: { error: 'Test' } }) : route.fulfill({ json: { data } }));
+  await page.goto('/simulateur?projet=building');
+  await page.getByRole('button', { name: /^Commerce/ }).click();
+  await page.getByRole('button', { name: /^2 niveaux/ }).click();
+  const dimension = page.getByRole('textbox', { name: /Autre valeur/ });
+  await dimension.fill('-80');
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+  await dimension.fill('80');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Non/ }).click();
+  await page.getByRole('button', { name: /^Tunis/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByText(/Surface totale déclarée : 80 m² sur 2 niveaux/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('80 000 TND à 96 000 TND').first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1098-commerce-80.png'), fullPage: true });
+  const area = page.getByLabel('Surface totale construite');
+  await area.fill('400');
+  await expect(page.getByRole('tabpanel').getByText('400 000 TND à 480 000 TND').first()).toBeVisible();
+  unavailable = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('heading', { name: 'Simulateur momentanément indisponible' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1098-indisponible.png'), fullPage: true });
+  unavailable = false;
+  await page.getByRole('button', { name: 'Réessayer' }).click();
+  await expect(page.getByText(/Surface totale déclarée : 400 m² sur 2 niveaux/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('400 000 TND à 480 000 TND').first()).toBeVisible();
+});
+
+test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
+  const data = { ...catalog, rates: [rate({ projectKind: 'other', scope: 'hangar', variant: 'metal', min: 200_000, max: 300_000, label: 'Hangar test' })] };
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data } }));
+  await page.goto('/simulateur?projet=other');
+  await page.getByRole('button', { name: /Hangar ou garage/ }).click();
+  await page.getByRole('button', { name: /Charpente métallique/ }).click();
+  await page.getByRole('textbox', { name: /Autre valeur/ }).fill('25');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Tunis/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByText(/Hangar à charpente métallique de 25 m²/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('5 000 TND à 7 500 TND').first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1098-hangar-25.png'), fullPage: true });
 });

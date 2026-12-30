@@ -187,7 +187,7 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
   let perUnit: 'm²' | 'm' | undefined;
   let incomplete = false;
   const add = (rate: SimRate, qty: number, basis: string, tierDependent = false) => lines.push({
-    code: rate.code, label: rate.label, lotCodes: [], min: rate.min * qty, max: rate.max * qty, basis, sources: [rate.sourceCode], tierDependent, demo: rate.sourceCode === DEMO_SOURCE_CODE,
+    code: rate.code, label: rate.label, lotCodes: [], min: Math.round(rate.min * qty), max: Math.round(rate.max * qty), basis, sources: [rate.sourceCode], tierDependent, demo: rate.sourceCode === DEMO_SOURCE_CODE,
   });
   const main = (rate: SimRate | undefined, qty: number | undefined, basis: (q: number) => string, tierDependent = false) => {
     if (!qty && rate) {
@@ -250,7 +250,7 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
   const unpriced: Array<{ code: string; label: string }> = [];
   const notes: string[] = [];
   const line = (rate: SimRate, min: number, max: number, basis: string, extra: SimRate[] = []) => lines.push({
-    code: rate.code, label: rate.label, lotCodes: rate.lotCodes, min, max, basis,
+    code: rate.code, label: rate.label, lotCodes: rate.lotCodes, min: Math.round(min), max: Math.round(max), basis,
     sources: [...new Set([rate, ...extra].map(r => r.sourceCode))], tierDependent: [rate, ...extra].some(r => (TIERS as string[]).includes(r.variant)),
   });
   let tierApplies = false;
@@ -302,7 +302,7 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
       const rate = rates.find(r => r.scope === room && r.variant === variant && r.basis === 'm2')
         ?? (dwelling && variant ? rates.find(r => r.scope === dwelling && r.variant === variant && r.basis === 'm2') : null);
       if (!area || !rate) return false;
-      lines.push({ code: `${rate.code}.${room}`, label: `${ROOM_LABELS[room]} — ${rate.label.toLowerCase()}`, lotCodes: rate.lotCodes, min: rate.min * area, max: rate.max * area,
+      lines.push({ code: `${rate.code}.${room}`, label: `${ROOM_LABELS[room]} — ${rate.label.toLowerCase()}`, lotCodes: rate.lotCodes, min: Math.round(rate.min * area), max: Math.round(rate.max * area),
         basis: `${area} m² × prix au m²`, sources: [rate.sourceCode], tierDependent: false });
       return true;
     };

@@ -145,6 +145,8 @@ export default function Simulator() {
   const [analyseStep, setAnalyseStep] = useState(0);
   const [limited, setLimited] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const retryCatalog = useRef<() => void>(() => {});
+  const [invalidSizes, setInvalidSizes] = useState<Partial<Record<AreaKey, boolean>>>({});
 
   useEffect(() => {
     setLimited(isLimited());
@@ -179,6 +181,7 @@ export default function Simulator() {
         if (active) { setCatalog(null); setCatalogError('Le référentiel ne répond pas pour le moment. Vos réponses sont conservées. Réessayez dans un instant.'); }
       } finally { loading = false; }
     };
+    retryCatalog.current = () => { void refresh(); };
     void refresh();
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
     document.addEventListener('visibilitychange', onVisible);
@@ -192,7 +195,8 @@ export default function Simulator() {
   useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [screen]);
 
   const valid = useMemo(() => { try { return answers.kind ? validateAnswers(answers) : null; } catch { return null; } }, [answers]);
-  const report: Report | null = useMemo(() => (catalog && valid ? simulate(catalog, valid) : null), [catalog, valid]);
+  const report: Report | null = useMemo(() => { try { return catalog && valid ? simulate(catalog, valid) : null; } catch { return null; } }, [catalog, valid]);
+  useEffect(() => { if (screen !== 'sizes') setInvalidSizes({}); }, [screen]);
 
   const go = useCallback((next: Screen) => { setHistory(h => [...h, screen]); setScreen(next); }, [screen]);
   const back = () => setHistory(h => { const copy = [...h]; const previous = copy.pop(); if (previous) setScreen(previous); return copy; });
@@ -274,7 +278,7 @@ export default function Simulator() {
     {total ? <div className="h-1 bg-ink/10" aria-hidden="true"><div className="h-1 bg-teal transition-all" style={{ width: `${Math.round(step / total * 100)}%` }} /></div> : null}
   </header>;
 
-  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70">{catalogError} Aucune estimation n’est inventée en attendant.</p><button type="button" onClick={() => window.location.reload()} className={`mt-8 inline-flex rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button></main></div>;
+  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70">{catalogError} Aucune estimation n’est inventée en attendant.</p><button type="button" onClick={() => retryCatalog.current()} className={`mt-8 inline-flex rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button></main></div>;
 
   // ---------- Questions ----------
   if ((steps as string[]).includes(screen) || screen === 'kind') {
@@ -286,8 +290,8 @@ export default function Simulator() {
     const title = id === 'sizes' ? 'Quelles dimensions, à peu près ?' : id === 'place' ? 'Où se trouve le chantier ?' : OPTIONS[id].t;
     const sub = id === 'sizes' ? 'Un ordre de grandeur suffit. Vous pourrez le modifier dans le rapport.' : id === 'place' ? 'Pour vous mettre en relation avec des professionnels de votre région.' : OPTIONS[id].s;
     if (id === 'sizes') {
-      showNext = true; hint = 'Modifiable dans le rapport';
-      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}</div>;
+      showNext = true; canContinue = !sizeKeys(answers).some(key => invalidSizes[key]); hint = 'Modifiable dans le rapport';
+      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} onValidityChange={bad => setInvalidSizes(old => ({ ...old, [key]: bad }))} />)}</div>;
     } else if (id === 'place') {
       showNext = true; canContinue = !!answers.governorate; hint = answers.governorate ? `Chantier à ${answers.governorate}` : 'Choisissez un gouvernorat';
       body = <div>
@@ -329,7 +333,7 @@ export default function Simulator() {
 
   if (screen === 'analyse' || !report) {
     const failed = !!catalog && !report;
-    if (failed) return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Votre rapport n’a pas pu être calculé</h1><p className="mt-4 text-ink/70">Vos réponses sont conservées. Vous pouvez réessayer ou revenir à vos questions.</p><div className="mt-8 flex justify-center gap-3"><button type="button" onClick={() => { setCatalog(null); setScreen('analyse'); window.location.reload(); }} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button><button type="button" onClick={back} className={`rounded-xl border border-ink/20 px-6 py-3 font-semibold ${focus}`}>Revenir aux questions</button></div></main></div>;
+    if (failed) return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Votre rapport n’a pas pu être calculé</h1><p className="mt-4 text-ink/70">Vos réponses sont conservées. Vous pouvez réessayer ou revenir à vos questions.</p><div className="mt-8 flex justify-center gap-3"><button type="button" onClick={() => { setScreen('analyse'); retryCatalog.current(); }} className={`rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button><button type="button" onClick={() => { const index = steps.indexOf('sizes'); setHistory(index > 0 ? steps.slice(0, index) : []); setScreen(index >= 0 ? 'sizes' : 'kind'); }} className={`rounded-xl border border-ink/20 px-6 py-3 font-semibold ${focus}`}>Revenir aux questions</button></div></main></div>;
     const lines = ['Lecture du référentiel BTP publié', 'Composition des lots de votre projet', 'Évaluation de la complexité et des durées', 'Calcul du coût avec les prix indicatifs', 'Préparation de votre rapport'];
     return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:px-6">
@@ -491,17 +495,27 @@ function Field({ label, onChange, ...props }: { label: string; onChange: (value:
   return <label className="block text-sm font-semibold">{label}<input {...props} onChange={e => onChange(e.target.value)} className={`mt-1.5 block min-h-12 w-full rounded-control border border-ink/20 bg-white px-3 text-base font-normal ${focus}`} /></label>;
 }
 
-function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: AreaKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
+function dimensionValue(text: string, [min, max]: [number, number]): number | null {
+  const normal = text.replace(',', '.');
+  const n = Number(normal);
+  return /^\d{1,5}(?:\.\d)?$/.test(normal) && n >= min && n <= max ? n : null;
+}
+
+function SizeRow({ sizeKey, value, onChange, onValidityChange, compact = false }: { sizeKey: AreaKey; value: number | undefined; onChange: (value: number | null) => void; onValidityChange?: (bad: boolean) => void; compact?: boolean }) {
   const size = SIZES[sizeKey];
   const unit = size.unit ?? 'm²';
-  const [custom, setCustom] = useState('');
+  const [custom, setCustom] = useState<string | null>(null);
+  const input = custom ?? (value != null && !size.vals.includes(value) ? String(value).replace('.', ',') : '');
+  const limits = SIZE_LIMITS[sizeKey];
+  const bad = input !== '' && dimensionValue(input, limits) === null;
+  const select = (v: number | null) => { setCustom(null); onValidityChange?.(false); onChange(v); };
   return <div className={`flex flex-col gap-3 ${compact ? '' : 'rounded-panel border border-ink/10 bg-white p-4'} sm:flex-row sm:items-center`}>
     <div className="flex items-center gap-3 sm:w-56">{compact ? null : <span className="h-12 w-16 shrink-0 overflow-hidden rounded-card"><Photo name={size.i} /></span>}<b>{size.l}{compact ? ' : non précisée' : ''}{!compact && size.hint ? <small className="block text-sm font-normal text-ink/60">{size.hint}</small> : null}</b></div>
     <div className="flex flex-wrap items-center gap-2">
-      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} {unit}</button>)}
-      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="decimal" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 7))}
-        onBlur={() => { const n = Number(custom); if (n) onChange(n); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> {unit}</label>
-      {!compact ? <button type="button" aria-pressed={value == null} onClick={() => onChange(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
+      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => select(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} {unit}</button>)}
+      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="decimal" placeholder="Autre" value={input} aria-invalid={bad} onChange={e => { const text = e.target.value; setCustom(text); const n = dimensionValue(text, limits); onValidityChange?.(text !== '' && n === null); if (!compact && (!text || n !== null)) onChange(n); }} onBlur={() => { if (compact && !bad && input) onChange(dimensionValue(input, limits)); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> {unit}</label>
+      {!compact ? <button type="button" aria-pressed={value == null} onClick={() => select(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
+      {bad ? <small role="alert" className="w-full text-red-700">{`De ${limits[0]} à ${limits[1]} ${unit}, une décimale maximum.`}</small> : null}
     </div></div>;
 }
 
@@ -514,11 +528,11 @@ function Stepper({ label, value, limits: [min, max], onChange }: { label: string
 }
 function AreaField({ label, value, limits: [min, max], onChange }: { label: string; value: number | undefined; limits: [number, number]; onChange: (value: number | null) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const bad = !!draft && (Number(draft) < min || Number(draft) > max);
-  return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m²`}</small> : null}</span>
+  const bad = !!draft && dimensionValue(draft, [min, max]) === null;
+  return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m², une décimale maximum.`}</small> : null}</span>
     <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="decimal" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
-      onChange={e => { const text = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 7), n = Number(text); setDraft(text); if (!text) onChange(null); else if (/^\d{1,5}(?:\.\d)?$/.test(text) && n >= min && n <= max) onChange(n); }}
-      onBlur={() => setDraft(null)} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
+      onChange={e => { const text = e.target.value, n = dimensionValue(text, [min, max]); setDraft(text); if (!text || n !== null) onChange(n); }}
+      onBlur={() => { if (!bad) setDraft(null); }} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
 }
 
 /** Réglages du projet dans le rapport : tout est déjà proposé, chaque changement recalcule le budget aussitôt. */
