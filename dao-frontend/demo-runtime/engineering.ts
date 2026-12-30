@@ -61,6 +61,7 @@ export function engineeringFees(s:EngineeringState) {
 }
 type AnonymousOffer = {itemId:string;number:number;submittedAt:string;durationDays:number;inclusions:string;exclusions:string|null;priceMillimes:null;lines:never[]};
 export function engineeringOffers(s:EngineeringState, current?:AnonymousOffer[]) {
+  if(current?.length===0)return [];
   return [{lotId,mandateId:studyMandate,projectId:tunis,site:'Appartement Les Berges · Tunis',lot:'Carrelage séjour et cuisine',scope:'Sol en grès cérame sur 74 m²',pricesVisible:false,works:[],
     offers:current??[{itemId:key(110707),number:1,submittedAt:day,durationDays:15,inclusions:'Pose sur 74 m², joints compris',exclusions:'Dépose de l’ancien sol',priceMillimes:null,lines:[]},{itemId:key(110708),number:2,submittedAt:day,durationDays:10,inclusions:'Dépose, fourniture et pose',exclusions:null,priceMillimes:null,lines:[]},{itemId:key(110700),number:3,submittedAt:'2026-12-09T14:20:00Z',durationDays:11,inclusions:'Dépose, ragréage et pose du grès 80 × 80 sur 74 m²',exclusions:'Fourniture des plinthes',priceMillimes:null,lines:[]}],opinion:s.opinion?{...s.opinion,upToDate:current===undefined||s.offerFingerprint===JSON.stringify(current)}:null}];
 }
@@ -106,7 +107,7 @@ export function engineeringRpc(s:EngineeringState,name:string,args:Row,save:()=>
     }
     case 'engineering_offer_opinion_submit_v1':{
       const input=args.p_input as Row|undefined, lot=engineeringOffers(s,current)[0];
-      if(!input||input.mandateId!==studyMandate||input.lotId!==lotId||typeof input.note!=='string'||input.note.trim().length<5)return denied();
+      if(!lot||!input||input.mandateId!==studyMandate||input.lotId!==lotId||typeof input.note!=='string'||input.note.trim().length<5)return denied();
       if(!Array.isArray(input.offers)||input.offers.length!==lot.offers.length||!lot.offers.every(o=>input.offers instanceof Array&&input.offers.filter(n=>n?.itemId===o.itemId).length===1))return denied();
       if(input.recommendedItemId!==null&&!lot.offers.some(o=>o.itemId===input.recommendedItemId))return denied();
       s.opinion={id:key(39010),createdAt:new Date().toISOString(),recommendedItemId:input.recommendedItemId as string|null,note:input.note.trim().slice(0,2000),offers:lot.offers.map(o=>({itemId:o.itemId,number:o.number,note:((input.offers as {itemId:string;note:unknown}[]).find(n=>n.itemId===o.itemId)?.note??'').toString().trim().slice(0,2000)||null})),upToDate:true};

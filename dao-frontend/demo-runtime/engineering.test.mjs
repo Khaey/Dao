@@ -137,3 +137,9 @@ test('Question de l’Architecte, réponse du Client et refus de réponse par so
   assert.equal(clientEngineeringTeam(s,villa).missions[0].professionalId,engineerId);
   assert.equal(clientEngineeringTeam(s,'other').missions.length,0);
 });
+
+test('Le lot attribué ne peut plus recevoir d’avis technique',()=>{
+  const s=fresh(), lot=engineeringOffers(s)[0];
+  assert.deepEqual(engineeringOffers(s,[]),[]);
+  assert.throws(()=>engineeringRpc(s,'engineering_offer_opinion_submit_v1',{p_input:{mandateId:lot.mandateId,lotId,note:'Avis technique',recommendedItemId:null,offers:[]}},()=>{},[]));
+});

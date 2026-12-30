@@ -26,7 +26,7 @@ function Application(){
   const resolved=matchRoute(routes,path);
   if(!resolved || !engineeringRoute(path,document.getElementById('root')?.dataset.role==='engineering')) {
     const arabic=document.documentElement.lang.startsWith('ar');
-    return <Layout><Card className="space-y-3 p-4"><p role="status">{arabic?'الصفحة هاذي موش متوفّرة في الديمو.':'Cette page de démonstration est indisponible.'}</p><ToolButton onClick={()=>router.replace('/app')}>{arabic?'ارجع للاستقبال':'Retour à l’accueil'}</ToolButton></Card></Layout>;
+    return <main data-app-content className="min-h-screen bg-sand p-4 text-ink sm:p-8"><Card className="space-y-3 p-4"><p role="status">{arabic?'الصفحة هاذي موش متوفّرة في الديمو.':'Cette page de démonstration est indisponible.'}</p><ToolButton onClick={()=>router.replace('/app')}>{arabic?'ارجع للاستقبال':'Retour à l’accueil'}</ToolButton></Card></main>;
   }
   const {route,params}=resolved;
   setParams(params);

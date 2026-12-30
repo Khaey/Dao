@@ -294,6 +294,7 @@ test('Architecte · missions, étude, contrôle et honoraires fictifs',async({pa
   await capture('architecte-dossier');
   await route('/app/projects/00000000-0000-4000-8000-000000000001');
   await expect(app.getByText('Cette page de démonstration est indisponible.',{exact:true})).toBeVisible();
+  await expect(app.getByRole('group',{name:'Ce chantier'})).toHaveCount(0);
   await capture('architecte-acces-refuse');
   await page.getByRole('button',{name:'Changer de rôle'}).click();
   await enter(page,'Client');
