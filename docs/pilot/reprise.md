@@ -2,6 +2,12 @@
 
 Référence commune Codex et Claude, établie le 30 décembre 2026 pour [#1108](https://github.com/Khaey/Dao/issues/1108). Chaque agent met à jour les éléments qui changent dans son périmètre. Aucun compte de chat n’est une source de vérité partagée.
 
+## Livraison des corrections validées
+
+Décision d’Ahmed du 30 décembre 2026 pour toutes les équipes D.A.O., Codex et Claude compris. Pour les corrections validées, conserver la promotion automatique de main vers dao.tn après réussite de la CI et du déploiement DEV. L’ancienne consigne générale « aucun changement en production » ne bloque plus ces fusions. Ne pas modifier DAO_PROD_ENABLED. Respecter les contrôles, les visas Deck et les restrictions propres à chaque mission. Cette autorisation ne couvre ni les interventions directes en production, ni l’activation de fonctions sensibles, ni la publication de tarifs. Vérifier séparément les résultats DEV et dao.tn et consigner les SHA dans le ticket.
+
+[Décision commune du 30 décembre](https://github.com/Khaey/Dao/issues/1108#issuecomment-8233179072).
+
 ## Au début ou après une interruption
 
 1. Vérifier le dépôt Khaey/Dao, le vrai SHA de main et la branche de travail. Préserver les modifications locales et celles des autres agents. Utiliser une branche isolée.
@@ -46,7 +52,7 @@ Ces références orientent la recherche. Vérifier les [PR ouvertes](https://git
 
 La maquette 5 « Deck » est l’unique référence pour tous les écrans Client, Artisan et Architecte. Ces règles s’appliquent à toute personne qui modifie ou vérifie ces écrans, démo comprise. Les règles transversales ci-dessous couvrent aussi les autres profils indiqués.
 
-**Avant toute fusion d’un écran modifié**, comparer les captures PC à 1 440 px et mobile à 390 px à la maquette, puis envoyer les deux à Ahmed. Attendre son accord avant toute fusion directe ou activation de la fusion automatique, même si la CI est verte. Cette règle prévaut sur les consignes générales de livraison rapide. Les contrôles techniques obligatoires restent en vigueur.
+**Avant toute fusion d’un écran modifié**, comparer les captures PC à 1 440 px et mobile à 390 px à la maquette, puis transmettre les deux en privé. PILOT peut valider les corrections conformes à Deck par délégation d’Ahmed. Ahmed valide les autres changements visuels. Attendre ce visa avant toute fusion directe ou activation de la fusion automatique, même si la CI est verte. Cette règle prévaut sur les consignes générales de livraison rapide. Les contrôles techniques obligatoires restent en vigueur.
 
 ### Thème et composants
 
