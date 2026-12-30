@@ -44,6 +44,17 @@ test('profile initialization forwards only the public client/contractor choice t
   assert.notEqual(calls[0].user_id,'forged');
 });
 
+test('supplier registration needs a shop name and one known activity (#1088)', async()=>{
+  const calls:any[]=[];
+  const api=createDaoApi({ projects:{}, publications:{}, bids:{}, awards:{}, documents:{}, profiles:{initializeSupplier:async(input:any)=>{calls.push(input);return input;}} } as any, async()=>({id:'server-user'}));
+  const post=(body:unknown)=>api.initializeProfile(new Request('http://localhost/api/profile',{method:'POST',body:JSON.stringify(body),headers:{authorization:'Bearer jwt','content-type':'application/json'}}));
+  for(const activities of [undefined,[],['admin'],'sale']) assert.equal((await post({account_type:'supplier',business_name:'Dépôt',activities})).status,400);
+  assert.equal((await post({account_type:'supplier',business_name:' ',activities:['sale']})).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await post({account_type:'supplier',display_name:'Vendeur',business_name:' Dépôt ',activities:['sale','rent','sale','admin'],user_id:'forged'})).status,200);
+  assert.deepEqual(calls[0],{display_name:'Vendeur',phone_e164:null,business_name:'Dépôt',activities:['sale','rent']});
+});
+
 test('engineering registration needs one known activity and ignores anything else in the request (#1014)', async()=>{
   const calls:any[]=[];
   const api=createDaoApi({ projects:{}, publications:{}, bids:{}, awards:{}, documents:{}, profiles:{initializeEngineering:async(input:any)=>{calls.push(input);return input;}} } as any, async()=>({id:'server-user'}));

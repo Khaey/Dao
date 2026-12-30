@@ -91,7 +91,7 @@ export function ChoicePage({ projectId, choiceId, home, onChanged }: { projectId
       <div className="flex flex-wrap gap-2"><button type="submit" className={main} disabled={busy || text.trim().length < 3}>Demander d’autres options</button><ToolButton onClick={() => setAsking(false)}>Annuler</ToolButton></div></form></Card>}
     {choice.canWithdraw && <button type="button" disabled={busy} onClick={async () => { if (await confirm({ title: 'Retirer ce choix ?', text: 'Le Client ne le verra plus.', confirm: 'Retirer' })) void act('withdraw'); }} className="min-h-11 text-sm font-semibold text-teal hover:underline">Retirer ce choix</button>}
     {confirmDialog}
-    {choice.options.some(o => o.supplementMillimes !== '0') && <p className="text-[12.5px] leading-snug text-ink/65">Le supplément est donné par l’Artisan. Le montant du lot et les versements ne changent pas automatiquement.</p>}
+    {choice.options.some(o => o.supplementMillimes !== '0') && <p className="text-[12.5px] leading-snug text-ink/65">Le supplément est donné par l’Artisan. Le montant du lot et les paiements ne changent pas automatiquement.</p>}
   </section>;
 }
 

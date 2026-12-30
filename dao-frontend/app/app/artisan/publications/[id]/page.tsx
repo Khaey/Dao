@@ -7,12 +7,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
+import { offerAlerts } from '../../../../../lib/phone';
 import { CalendarClock, CalendarDays, CheckCircle2, ChevronDown, Clock, Download, FileText, Hammer, HelpCircle, Lock, Package, Paperclip, Plus, Ruler, Send, Trash2, Wallet } from 'lucide-react';
 import { Badge, useConfirm, useUnsavedChanges } from '../../../../../components/ui';
 import { ToolButton } from '../../../../../components/ui/layout';
 import { StaffButton } from '../../../../../components/backoffice/PageChrome';
 import { DeckCard, LotTitle } from '../../../../../components/referential/DeckTools';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
+import { SupplyCard } from '../../../../../components/supply/BuyerPages';
+import { preferencesOrNull } from '../../../../../lib/account-preferences';
 import QuoteByWork, { deckField } from '../../../../../components/artisan/QuoteByWork';
 import { decimalToMilli, hasPrice, lineTotal, quoteLineFromRow, quotePayload, quoteProblem, quoteRows, quoteTotal, type QuoteLine } from '../../../../../lib/bid-quote';
 import { SubLotLinksEditor, SubLotsEditor } from '../../../../../components/artisan/BidSubLots';
@@ -66,6 +69,7 @@ export default function ArtisanPublicationDetail() {
   // Façon de chiffrer un lot dont le Client a listé les ouvrages ; sans choix, « Prix par ouvrage ».
   const [onePrice, setOnePrice] = useState<Record<string, boolean>>({});
   const [validUntil, setValidUntil] = useState('');
+  const [usualTax, setUsualTax] = useState<string>();
   const [quoteTerms, setQuoteTerms] = useState('');
   const [materialReferences, setMaterialReferences] = useState('');
   const [subLots, setSubLots] = useState<Record<string, SubLotDraft[]>>({});
@@ -149,6 +153,11 @@ export default function ArtisanPublicationDetail() {
         if (!documentResult.error) setDocuments((documentResult.data ?? []) as QuoteDocument[]);
       }
     }
+    if (!nextVersion) {
+      // Un devis neuf prend les habitudes écrites dans Paramètres ; tout reste modifiable.
+      const mine = await preferencesOrNull(); setUsualTax(mine?.priceTax ?? undefined);
+      if (mine?.quoteDays) setValidUntil(tunisDay(new Date(Date.now() + mine.quoteDays * 864e5)));
+    }
     const referentResult = await supabase.rpc('bid_link_referents', { p_publication_id: id });
     setReferents(referentResult.error ? [] : ((referentResult.data ?? []) as Referent[]));
     setPublication(p); setLots(nextLots); setVersion(nextVersion);
@@ -176,7 +185,7 @@ export default function ArtisanPublicationDetail() {
   // Un lot dont le Client a listé les ouvrages se chiffre ouvrage par ouvrage, ou en un seul prix.
   const hasWorks = (lot: Lot) => Boolean(lot.works_scope?.length) && (quoteLinesAllowed || Boolean(quoteLines[lot.request_version_id]?.length));
   const byWork = (lot: Lot) => hasWorks(lot) && !onePrice[lot.request_version_id];
-  const detailsOf = (lot: Lot): QuoteLine[] => byWork(lot) ? quoteRows(lot.works_scope ?? [], quoteLines[lot.request_version_id] ?? []) : hasWorks(lot) ? [] : quoteLines[lot.request_version_id] ?? [];
+  const detailsOf = (lot: Lot): QuoteLine[] => byWork(lot) ? quoteRows(lot.works_scope ?? [], quoteLines[lot.request_version_id] ?? [], version ? undefined : usualTax) : hasWorks(lot) ? [] : quoteLines[lot.request_version_id] ?? [];
   function toggleLot(lotId: string, checked: boolean) {
     const next = checked ? (multiLotAllowed ? [...selected.filter(item => item !== lotId), lotId] : [lotId]) : selected.filter(item => item !== lotId);
     if (next.length < 2) setIndivisible(false);
@@ -266,7 +275,7 @@ export default function ArtisanPublicationDetail() {
         const submitResponse = await fetch('/api/bids/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ version_id: versionId }) });
         const submitBody = await submitResponse.json();
         if (!submitResponse.ok) throw new Error(submitBody.error || 'Soumission de l’offre refusée.');
-        setVersion(submitBody.data); setMessage('Votre offre a été soumise. Elle est maintenant figée et visible par le client selon ses droits.');
+        setVersion(submitBody.data); setMessage('Votre offre a été soumise. Elle est maintenant figée et visible par le client selon ses droits.');offerAlerts('offre');
       } else setMessage('Brouillon enregistré. Vous pouvez encore le modifier avant la soumission.');
       await load();
     } catch (cause: any) { setError(cause?.message || 'Une erreur est survenue.'); } finally { setSaving(false); }
@@ -308,6 +317,7 @@ export default function ArtisanPublicationDetail() {
   ];
   return <section className="mx-auto max-w-6xl space-y-3.5">{confirmDialog}
     <ProjectHero slim as="h1" photo="/simulateur/construire.webp" title="Mon devis" back={{ href: '/app/artisan', label: 'DAO disponibles' }}><span>{publication.safe_title}</span>{hint && <> · <span>{hint.text}</span></>}</ProjectHero>
+    <SupplyCard projectId={publication.project_id} />
     <DeckCard label="Le chantier">
       <div className="flex flex-wrap items-center gap-2"><Badge>{visibilityLabel[publication.visibility] ?? 'DAO'}</Badge><Badge tone={closed ? 'red' : 'teal'}>{closed ? 'Fermé' : 'Ouvert'}</Badge></div>
       {publication.safe_description && <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{publication.safe_description}</p>}

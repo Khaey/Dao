@@ -121,8 +121,8 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { proj
       const clientId = (project.data as { client_id?: string } | null)?.client_id ?? null;
       const isOwner = Boolean(uid) && clientId === uid;
       // #556 §5.1 : réglage Admin résolu pour ce chantier ; en cas d'erreur, règle par défaut (la base décide).
-      const clientCanValidate = isOwner && await fetchMySettings('client', projectId)
-        .then(s => s.settings['takeoffs.client_validation']?.value === true).catch(() => false);
+      const clientCanValidate = isOwner ? await fetchMySettings('client', projectId)
+        .then(s => s.settings['takeoffs.client_validation']?.value === true).catch(() => null) : false;
       setRole({ userId: uid, clientId, isOwner, clientCanValidate, isAdmin: roleNames.includes('dao_admin'),
         isAssignedManager: (roleNames.includes('dao_reviewer') || roleNames.includes('dao_admin')) && reviewers.includes(uid), hasAssignedManager: reviewers.length > 0 });
       const workMap = new Map<string, Work>(); let order = 0;
@@ -199,7 +199,7 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { proj
       <Ruler size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-teal" />
       {execution ? <p><strong>Métrés d’exécution, à partir des dimensions relevées sur le chantier.</strong> Chaque dimension garde sa provenance et chaque correction crée une révision immuable. Ils sont distincts des métrés prévisionnels, figés depuis l’attribution, et n’entrent pas dans le budget prévisionnel.</p> : <p><strong>Quantités prévisionnelles, calculées à partir de vos dimensions réelles.</strong> Chaque dimension garde sa provenance ; D.A.O. n’invente aucune valeur, n’applique aucune perte. Un métré compte dans le budget prévisionnel seulement une fois <strong>validé</strong>.</p>}
     </div>
-    <ValidationPolicy role={role} />
+    <ValidationPolicy role={role} onRetry={() => void load()} />
     {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
     {notice && <p className="flex items-center gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" />{notice}</p>}
 
@@ -251,7 +251,11 @@ function FrozenNotice({ projectId, all }: { projectId: string; all: boolean }) {
   </div>;
 }
 
-function ValidationPolicy({ role }: { role: ViewerRole }) {
+function ValidationPolicy({ role, onRetry }: { role: ViewerRole; onRetry: () => void }) {
+  if (role.isOwner && role.clientCanValidate === null) return <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status" data-testid="validation-policy">
+    <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+    <p><strong>Droits de validation à vérifier.</strong> Le réglage D.A.O. est indisponible pour le moment ; aucune autorisation de validation n’est affirmée. <button type="button" className="font-semibold underline" onClick={onRetry}>Réessayer</button></p>
+  </div>;
   if (role.isOwner && role.clientCanValidate) return <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/75" data-testid="validation-policy">Les paramètres D.A.O. vous autorisent à valider vous-même les métrés de ce chantier{role.hasAssignedManager ? ' (le gestionnaire affecté peut aussi les valider)' : ''}. Chaque validation est tracée comme « validée par le Client » et ne modifie jamais une révision.</p>;
   if (role.isOwner && !role.hasAssignedManager) return <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note" data-testid="validation-policy">
     <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
