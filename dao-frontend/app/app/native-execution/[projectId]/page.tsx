@@ -16,6 +16,7 @@ import { ChoicePage, ContractorChoices, NewChoice } from '../../../../components
 import LotScopeChanges from '../../../../components/execution-native/LotScopeChanges';
 import { Card, SectionHeading } from '../../../../components/ui';
 import ProjectHero from '../../../../components/project-tabs/ProjectHero';
+import { SupplyCard } from '../../../../components/supply/BuyerPages';
 import { defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
 import { useLiveJournals } from '../../../../components/artisan/AwardedWork';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
@@ -95,6 +96,7 @@ export default function ProjectFollowUpPage() {
     {waiting && <Card className="p-5 text-sm text-ink/70"><p role="status">Chargement…</p></Card>}
     {current === 'planning' && !waiting && <>
       {viewer && !viewer.staff && <ControlCards projectId={projectId} />}
+      {viewer && !viewer.staff && <SupplyCard projectId={projectId} />}
       <NativeExecutionLiveTable projectId={projectId} onOpenJournal={journalLive ? () => choose('journal') : undefined} />
       <Link href={`/app/native-execution/${projectId}/reception`} className="inline-flex min-h-10 items-center text-sm font-semibold text-teal hover:underline">Bilan technique de réception (PDF) →</Link>
     </>}

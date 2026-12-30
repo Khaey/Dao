@@ -6,7 +6,7 @@ import { StaffButton } from '../backoffice/PageChrome';
 import { Card, Input, StatusBadge, ToolButton, useConfirm } from '../ui';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { cn } from '../../lib/utils';
-import { askDaoPrice, CONTROL_LABEL, DAO_OFFICE, inviteArchitect, MISSIONS, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
+import { askDaoPrice, CONTROL_LABEL, DAO_OFFICE, inviteArchitect, MISSIONS, forgetWish, missionLabel, PRICES_LABEL, readTeam, type EngineeringTeamView } from '../../lib/technical-controls';
 import { readFees, type EngineeringFee } from '../../lib/engineering-fees';
 import { useOpenServices } from '../../lib/open-services';
 import FeeCard from '../engineering-account/FeeCard';
@@ -99,7 +99,7 @@ export default function WorksControl({ projectId }: { projectId: string }) {
   const [pick, setPick] = useState<Choice>('me'); const [extra, setExtra] = useState(false);
   const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [ask, dialog] = useConfirm();
   const open = useOpenServices().engineering;
-  const load = useCallback(async () => { try { const [now, prices] = await Promise.all([readTeam(projectId), readFees(projectId)]); setFees(prices); setTeam(now); setError(''); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
+  const load = useCallback(async () => { try { const [now, prices] = await Promise.all([readTeam(projectId), readFees(projectId)]); setFees(prices); setTeam(now); setError(''); if (now.wish) setPick(now.wish); } catch (problem) { setError((problem as Error).message); } }, [projectId]);
   useEffect(() => { void load(); }, [load]);
   // Une notification vise une mission précise de cette liste.
   useEffect(() => { if (team && window.location.hash.startsWith('#engineering-mandate-')) document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' }); }, [team]);
@@ -121,11 +121,14 @@ export default function WorksControl({ projectId }: { projectId: string }) {
       : { title: `Arrêter la mission de ${row.name} ?`, text: 'Il ne verra plus ce chantier. Ses contrôles restent dans l’historique.', confirm: 'Arrêter la mission' })) return;
     const db = supabaseBrowser();
     const { error: problem } = waiting ? await db.rpc('engineering_invitation_cancel_v1', { p_invitation_id: row.id }) : await db.rpc('engineering_mandate_command', { p_action: 'revoke', p_mandate_id: row.id });
+    if (!problem && next === 'me' && team?.wish) await forgetWish(projectId);
     setMessage(''); setExtra(false); setPick(problem ? 'me' : next); await load();
     if (problem) setError('Action impossible. Actualisez la page puis réessayez.');
   }
+  // Le souhait de ses Paramètres s'efface dès que le Client choisit de contrôler lui-même ce chantier.
+  function forget() { if (!team?.wish) return; setTeam({ ...team, wish: null }); void forgetWish(projectId); }
   const sent = async (text: string) => { setMessage(text); setPick('me'); setExtra(false); await load(); };
-  const choose = (id: Choice) => { setMessage(''); if (id === chosen) return; if (controller) { void stop(controller, id); return; } setPick(id); setExtra(false); };
+  const choose = (id: Choice) => { setMessage(''); if (id === chosen) return; if (controller) { void stop(controller, id); return; } setPick(id); setExtra(false); if (id === 'me') forget(); };
   return <section aria-label="Contrôle des travaux" className="space-y-3.5">{dialog}
     <Card className="space-y-3 p-4 lg:p-5"><Title hint="Vous pouvez changer à tout moment.">Qui contrôle les travaux ?</Title>
       <div className={cn('grid gap-2 lg:gap-3', offered.length > 2 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>{offered.map(({ id, icon: Icon, title, text, price }) => { const on = id === chosen; return <label key={id} className={cn('flex cursor-pointer items-start gap-3 rounded-tile border p-3 focus-within:ring-4 focus-within:ring-teal/15 lg:p-4', on ? 'border-vif bg-deck-open/60' : 'border-deck-line hover:bg-sand')}>

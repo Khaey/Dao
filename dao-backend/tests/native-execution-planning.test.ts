@@ -55,6 +55,8 @@ test('#979 only real loop members are reported, on every four-task graph', () =>
     const expected = ids.filter(id => reach.has(id + id));
     const result = calculateNativeForecast(nodes, edges.map(([from, to]) => ({ id: from + to, from, to, state: 'effective', relation: 'FS', lagDays: 0 })));
     assert.deepEqual(result.cycleNodeIds, expected, `graph ${mask}`);
+    const blocked = ids.filter(id => !expected.includes(id) && expected.some(source => reach.has(source + id)));
+    assert.deepEqual(result.cycleBlockedNodeIds, blocked, `downstream graph ${mask}`);
     assert.equal(result.state === 'cycle', expected.length > 0);
   }
 });

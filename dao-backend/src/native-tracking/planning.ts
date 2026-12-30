@@ -30,6 +30,7 @@ export type NativeForecast = {
   unsupportedDependencyIds: string[];
   unresolvedDependencyIds: string[];
   cycleNodeIds: string[];
+  cycleBlockedNodeIds: string[];
   truncated: boolean;
   nodes: Array<{
     id: string;
@@ -90,7 +91,7 @@ export function calculateNativeForecast(
   }));
   const base = (state: NativeForecast['state'], extra: Partial<NativeForecast> = {}): NativeForecast => ({
     state, projectStart: null, projectEnd: null, durationDays: null, criticalPathIds: [],
-    incompleteNodeIds: [], unsupportedDependencyIds: [], unresolvedDependencyIds: [], cycleNodeIds: [], truncated: false, nodes: resultNodes, ...extra,
+    incompleteNodeIds: [], unsupportedDependencyIds: [], unresolvedDependencyIds: [], cycleNodeIds: [], cycleBlockedNodeIds: [], truncated: false, nodes: resultNodes, ...extra,
   });
   if (!nodes.length) return base('none');
 
@@ -149,7 +150,10 @@ export function calculateNativeForecast(
       return false;
     };
     const cycleNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && reachesItself(id)).sort();
-    return base('cycle', { cycleNodeIds });
+    // Les autres activités non dépilées dépendent d’une boucle en amont.
+    const members = new Set(cycleNodeIds);
+    const cycleBlockedNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && !members.has(id)).sort();
+    return base('cycle', { cycleNodeIds, cycleBlockedNodeIds });
   }
 
   const spans = new Map<string, number | null>();
