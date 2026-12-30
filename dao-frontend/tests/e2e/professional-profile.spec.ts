@@ -36,8 +36,18 @@ test('PRO : six sections, dossier privé, réalisation modérée, consultation c
   await foundedYear.fill(initialYear);
   await page.getByLabel('Logo de l’activité').setInputFiles({name:'logo.txt',mimeType:'text/plain',buffer:Buffer.from('test')});
   await page.getByLabel('J’autorise la publication de ce média et confirme disposer des droits nécessaires.').check();
-  await page.getByRole('button',{name:'Envoyer le fichier',exact:true}).click();
+  const sendLogo = page.getByRole('button',{name:'Envoyer le fichier',exact:true});
+  await expect(sendLogo).toBeEnabled();
+  await expect(sendLogo).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(saveSpecialties).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  if (info.project.name === 'desktop') {
+    await sendLogo.hover();
+    await expect(sendLogo).not.toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  }
+  await sendLogo.click();
   await expect(page.getByRole('alert').filter({hasText:'Pour le logo, choisissez une image JPEG, PNG ou WebP'})).toBeVisible();
+  await expect(saveSpecialties).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  await expect(sendLogo).not.toHaveCSS('background-color', 'rgb(242, 107, 29)');
   await page.screenshot({path:info.outputPath('1098-logo-refuse.png'),fullPage:true});
 
   await page.getByRole('button',{name:'Coordonnées & zones',exact:true}).click();await page.getByLabel('Site officiel HTTPS',{exact:true}).fill('https://example.com');await page.getByLabel('Téléphone professionnel',{exact:true}).fill('0033 612345678');await page.getByRole('button',{name:'Enregistrer les coordonnées'}).click();await expect(page.getByRole('alert').filter({hasText:/indicatif pays|numéro international/i})).toBeVisible();
