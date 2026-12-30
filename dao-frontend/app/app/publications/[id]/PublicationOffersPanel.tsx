@@ -17,6 +17,7 @@ import { readRequestedOpinions, type RequestedOpinion } from '../../../../lib/of
 import { cn } from '../../../../lib/utils';
 import { commandBackoffice } from '../../../../lib/backoffice';
 import { projectApi } from '../../../../lib/collaboration';
+import { professionalRead } from '../../../../lib/professionals';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import AwardCancellation, { cancellationReasons } from './AwardCancellation';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
@@ -76,6 +77,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
   // Staff (assisted) views are not gated here; the server checks the Client's settings.
   const settings=useMySettings(assisted?undefined:'client',projectId);
   const [verified, setVerified] = useState<Set<string> | null>(null);
+  const [accessibleProfiles, setAccessibleProfiles] = useState<Set<string>>(new Set());
   const [awards, setAwards] = useState<Award[]>([]);
   const [availability, setAvailability] = useState<Record<string, string>>({});
   const [cancellations, setCancellations] = useState<any[]>([]);
@@ -104,6 +106,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
 
   const load = useCallback(async () => {
     setLoading(true);
+    setAccessibleProfiles(new Set());
     setError('');
     const supabase = supabaseBrowser();
     const bidsResult = await supabase.from('bids').select('id,contractor_id').eq('project_id', projectId);
@@ -211,6 +214,21 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
     });
     return () => { active = false; };
   }, [load]);
+
+  // A verified badge is not permission to open a professional profile.
+  // Reuse the exact read used by the destination, with preview disabled. Failure leaves the link hidden.
+  useEffect(() => {
+    let active = true;
+    const ids = [...new Set(offers.map(offer => offer.contractorId).filter(Boolean))];
+    setAccessibleProfiles(new Set());
+    void Promise.allSettled(ids.map(async id => {
+      const profile = await professionalRead({ view: 'public', id, preview: 'false' });
+      return profile?.id === id && profile.preview !== true ? id : null;
+    })).then(results => {
+      if (active) setAccessibleProfiles(new Set(results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])));
+    });
+    return () => { active = false; };
+  }, [offers]);
 
   const grouped = useMemo(() => {
     const byLot = new Map<string, Offer[]>();
@@ -359,7 +377,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
               <div className="mt-2 flex flex-wrap gap-2"><ToolButton  onClick={()=>void exportQuote(offer.versionId)}>Exporter le devis PDF</ToolButton>{attached.map(document=><ToolButton key={document.id}  onClick={()=>void downloadQuote(document.id)}>Voir {document.original_name}</ToolButton>)}</div></div>
               <p className="mt-3 text-xs text-black/40">Version {offer.versionNo} · soumise le {new Date(offer.submittedAt).toLocaleDateString('fr-TN')}</p>
               </details>
-              {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
+              {accessibleProfiles.has(offer.contractorId) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
               {canManage&&!assisted&&!awarded&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&
                 <div className="mt-4 rounded-field border border-teal/15 bg-teal/[0.035] p-3.5">
                   <p className="text-xs font-semibold text-teal">Artisan ouvert à la négociation</p>
