@@ -1,5 +1,6 @@
 'use client';
 
+import { tunisDay } from '../../lib/tunis-day';
 import { StaffButton as Button, StaffHeader } from '../backoffice/PageChrome';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -26,7 +27,7 @@ type Form = {
   vatBp: string; observedOn: string; validFrom: string; validTo: string;
   sourceLocator: string; conditions: string; includedScopeCodes: string;
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => tunisDay();
 const initial = (): Form => ({
   tariffType: 'project_benchmark', sourceId: '', projectKind: 'construction',
   buildingUsage: 'house', scopeCode: 'house', variant: 'standard', basis: 'm2',

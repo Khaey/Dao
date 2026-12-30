@@ -160,10 +160,59 @@ export async function workContractsCases(db, test, { U, as }) {
       eq(await as('proB', () => one('select count(*)::int from public.documents where id=$1', [final.documentId])), 0);
       const told = (await db.query(`select n.user_id from public.notifications n join public.work_contract_events e on e.id::text=n.payload->>'event_id' where e.contract_id=$1 and e.actor_role='dao'`, [id])).rows.map(r => r.user_id);
       eq(told.length, 4); eq(told.every(u => [U.clientA, U.proA].includes(u)), true);
+      // Avenant au contrat à trois : le contrat signé ne bouge pas, D.A.O. signe encore en dernier.
+      const origin = await one('select content_hash from public.work_contracts where id=$1', [id]);
+      const amend = (input = {}) => send('amend', { awardId: award.id, changes: 'Dalle agrandie de 12 m².', ...input });
+      const withAmendment = await as('proA', () => amend({ extraDays: '6' })); const av = withAmendment.amendments[0]; const avId = av.id;
+      eq(withAmendment.contract.id, id); eq(withAmendment.contract.state, 'dao_signed'); eq(withAmendment.canAmend, false); eq(av.state, 'draft'); eq(av.content.dao.name, 'Nadia Exemple');
+      eq(av.content.amendment.number, 1); eq(av.content.amendment.extraDays, 6); eq(av.content.amendment.contractReference, now.reference); eq(av.reference.startsWith('AV-'), true); eq(withAmendment.previous.some(p => p.id === avId), false);
+      await server(); const paper = await doc('proA', 'approved'); await as('proA', () => send('deposit', { contractId: avId, documentId: paper }));
+      eq((await read('clientA', null)).find(a => a.awardId === award.id).amendment.mine, true); eq((await read('proA', null)).find(a => a.awardId === award.id).amendment.mine, false);
+      await no('proA', () => send('confirm', { contractId: avId }), '42501', 'contract_other_party');
+      eq((await as('clientA', () => send('confirm', { contractId: avId }))).amendments[0].state, 'dao_review');
+      const waiting = (await list('reviewer')).rows.find(r => r.contractId === avId); eq(waiting.state, 'dao_review'); eq(waiting.amendment.changes, 'Dalle agrandie de 12 m².');
+      await no('reviewer', () => dao('dao_sign', { contractId: avId, documentId: final.documentId }), '42501');
+      const copy = await as('reviewer', () => one('select public.work_contract_document_v1($1,$2,$3,$4)', [avId, 'avenant.pdf', 'application/pdf', 1000]));
+      await server(); await one('select public.work_contract_document_check_v1($1,$2,$3,$4)', [avId, copy.documentId, U.reviewer, 'approve']);
+      eq((await as('reviewer', () => dao('dao_sign', { contractId: avId, documentId: copy.documentId }))).state, 'dao_signed');
+      const after = await read('clientA', award.id); eq(after.canAmend, true); eq(after.amendmentBasis.number, 2); eq(after.contract.dao.documentId, final.documentId);
+      eq(await one('select content_hash from public.work_contracts where id=$1', [id]), origin, 'the signed contract is untouched ');
+      for (const action of ['withdraw', 'confirm']) await no('clientA', () => send(action, { contractId: avId }), '23514', 'contract_closed');
+      await signerRpc('admin', { userId: U.reviewer, remove: true }); await no('clientA', () => amend(), '23514', 'amendment_no_signer'); await signerRpc('admin', signer);
       const row = (await list('admin')).rows.find(r => r.contractId === id); eq(row.state, 'dao_signed'); eq(row.finalDocumentId, final.documentId); eq((await list('admin')).canSign, false);
       eq((await signerRpc('admin', { userId: U.reviewer, remove: true })).signer, null); eq((await list('reviewer')).canSign, false);
       eq(await steps(), before, 'no effect on award or payments ');
     } finally { await db.exec('rollback'); delete U.reviewer; }
+  });
+
+  await test('work contracts: an amendment needs a signed contract, takes its price from accepted changes and never touches the contract', async () => {
+    await db.exec('begin');
+    try {
+      const guarded = async (fn, code, hint) => { await db.exec('savepoint s'); await rejects(fn, code, hint); await db.exec('rollback to s'); };
+      const no = (who, fn, code, hint) => as(who, () => guarded(fn, code, hint));
+      const amend = (input = {}) => send('amend', { awardId: award.id, changes: 'Début décalé au 12 janvier.', ...input });
+      for (const who of ['clientB', 'proB', 'admin']) await no(who, () => amend(), '42501');
+      for (const bad of [{ changes: 'non' }, { changes: 'x'.repeat(4001) }, { changes: null }, { extraDays: '0' }, { extraDays: '1000' }, { extraDays: '-2' }, { totalMillimes: '1' }]) await no('clientA', () => amend(bad), '22023');
+      const total = (await read('clientA', award.id)).contract.content.totalMillimes;
+      const k = key(); const input = { awardId: award.id, changes: 'Début décalé au 12 janvier.' };
+      const first = (await as('clientA', () => send('amend', input, k))).amendments[0]; eq((await as('clientA', () => send('amend', input, k))).amendments[0].id, first.id, 'replay ');
+      eq(first.content.totalMillimes, total); eq(first.content.amendment.previousMillimes, total); eq(first.content.amendment.extraDays, null); eq(first.content.dao, undefined); eq(first.canEsign, false);
+      const second = await as('proA', () => amend({ extraDays: '3' })); eq(second.amendments.length, 1); eq(second.amendments[0].id !== first.id, true); eq(second.amendments[0].content.amendment.number, 1);
+      await no('clientA', () => send('withdraw', { contractId: first.id }), '23514', 'contract_closed');
+      // Un prix accepté dans le chantier se retrouve dans l'avenant suivant, et nulle part ailleurs.
+      const id = second.amendments[0].id; const file = await doc('clientA', 'approved');
+      await as('clientA', () => send('deposit', { contractId: id, documentId: file })); await no('clientA', () => amend(), '23514', 'contract_closed'); await no('proA', () => amend(), '23514', 'contract_closed');
+      const done = await as('proA', () => send('confirm', { contractId: id })); eq(done.amendments[0].state, 'confirmed'); eq(done.contract.state, 'confirmed'); eq(done.contract.id, contract.id);
+      const def = await one("select pg_get_functiondef('dao_private.work_contract_basis(uuid)'::regprocedure)");
+      await db.exec(def.replace(/changes\.net/g, '(changes.net + 1500000)'));
+      const priced = (await as('clientA', () => amend())).amendments[1].content; eq(priced.amendment.number, 2); eq(BigInt(priced.totalMillimes) - BigInt(priced.amendment.previousMillimes), 1500000n);
+      const last = await as('clientA', async () => send('withdraw', { contractId: (await one('select public.work_contracts_v1($1)', [award.id])).amendments[1].id }));
+      eq(last.amendments.length, 1); eq(last.canAmend, true); eq(last.contract.content.totalMillimes, total);
+      await guarded(() => db.query("update public.work_contracts set amends=null where id=$1", [id]), '23514');
+      eq(await steps(), before, 'no effect on award or payments ');
+      await db.query(`insert into public.work_contract_events(contract_id,actor_id,actor_role,event_type) values($1,$2,'client','withdrawn')`, [contract.id, U.clientA]);
+      await no('clientA', () => amend(), '23514', 'contract_not_signed'); await no('clientA', () => send('withdraw', { contractId: id }), '23514', 'contract_closed');
+    } finally { await db.exec('rollback'); }
   });
 
   await test('work contracts: an online trial is reserved once, limited, and never counts as signed', async () => {

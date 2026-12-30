@@ -21,7 +21,7 @@ const typeLabels: Record<string, string> = { construction: 'Construction', renov
 const proofTone: Record<string, string> = { 'Justificatif joint': 'bg-emerald-700 text-white', 'Déclaré': 'bg-sand text-ink/75', 'Non démarré': 'bg-sand text-ink/75' };
 const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 
-export default function DashboardOverview({ projects, aside, onDecisions }: { projects: DashboardProject[]; aside: ReactNode; /** Décisions en attente par chantier, pour « À faire maintenant ». */ onDecisions?: (counts: Record<string, number>) => void }) {
+export default function DashboardOverview({ projects, aside, onDecisions }: { projects: DashboardProject[]; aside: ReactNode; /** Décisions en attente par chantier, pour « À faire maintenant ». */ onDecisions?: (counts: Record<string, number | null>) => void }) {
   const [loaded, setLoaded] = useState<Loaded[] | null>(null);
   const key = projects.map(p => p.id).join(',');
   useEffect(() => {
@@ -35,7 +35,7 @@ export default function DashboardOverview({ projects, aside, onDecisions }: { pr
         pendingDecisions(project.id),
       ]);
       return { id: project.id, title: project.title, projectType: project.projectType, today: today.error ? null : today.data as ProjectToday, delays: delays.error ? null : delays.data as DelaysSnapshot, decisions } satisfies Loaded;
-    })).then(result => { if (!live) return; setLoaded(result); onDecisions?.(Object.fromEntries(result.map(item => [item.id, item.decisions ?? 0]))); });
+    })).then(result => { if (!live) return; setLoaded(result); onDecisions?.(Object.fromEntries(result.filter(item => item.decisions !== undefined).map(item => [item.id, item.decisions]))); });
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -69,7 +69,7 @@ export function DashboardView({ loaded, aside, open, illustrations }: {
     { value: String(overview.lotsRunning), label: overview.lotsRunning > 1 ? 'lots en cours' : 'lot en cours' },
     { value: String(overview.lotsDone), label: overview.lotsDone > 1 ? 'lots terminés' : 'lot terminé' },
     { value: delayLabel, label: `retard maximal connu · ${delayCoverageLabel}`, alert: Boolean(overview.maxDelayDays) },
-    { value: overview.decisions === null ? '—' : String(overview.decisions), label: (overview.decisions ?? 0) > 1 ? 'décisions en attente' : 'décision en attente' },
+    { value: overview.decisions == null ? '—' : String(overview.decisions), label: overview.decisions == null ? 'vérification incomplète' : overview.decisions > 1 ? 'décisions en attente' : 'décision en attente' },
   ];
   const firstId = overview.rows[0]?.projectId;
   const isOpen = (id: string) => openIds ? openIds.has(id) : id === firstId && typeof window !== 'undefined' && window.innerWidth > 700;

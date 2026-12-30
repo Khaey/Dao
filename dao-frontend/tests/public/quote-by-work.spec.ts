@@ -40,6 +40,18 @@ async function shot(page: Page, name: string, isMobile: boolean) {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${isMobile ? 'telephone' : 'pc'}-${name}.png`, fullPage: true });
 }
 
+test('Artisan : un devis neuf reprend ses habitudes, modifiables', async ({ page }) => {
+  await open(page, 'contractor', {
+    contractor_profiles: { verification_status: 'verified' }, publications: publication, my_account_preferences_v1: { priceTax: 'ht', quoteDays: 30 },
+    publication_requests: [{ id: 'l1', request_version_id: 'rv1', trade_id: 't1', safe_title: 'Maçonnerie et enduits', safe_scope: 'Murs et enduits.', technical_scope: [], works_scope: works }],
+    trades: [{ id: 't1', name_fr: 'Maçonnerie' }], publication_lot_availability: [{ publication_request_id: 'l1', accepts_offers: true }],
+  }, `/app/artisan/publications/${id}`);
+  const lot = page.getByRole('region', { name: 'Prix du lot Maçonnerie et enduits' }), tax = lot.getByRole('button', { name: 'HT', exact: true });
+  await expect(tax).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Validité annoncée du devis')).toHaveValue(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date(Date.now() + 30 * 864e5)));
+  await lot.getByRole('button', { name: 'TTC', exact: true }).click(); await expect(tax).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('Artisan : prix par ouvrage, total calculé, ouvrage sans prix laissé de côté', async ({ page, isMobile }) => {
   const sent = await open(page, 'contractor', {
     contractor_profiles: { verification_status: 'verified' }, publications: publication,
@@ -115,19 +127,25 @@ test('Client : trois offres comparées, sans cacher ce qui les rend différentes
   await expect(page.getByRole('note')).toContainText('Ouvrages : certains n’ont pas de prix.');
   await expect(page.locator('#offres')).toContainText('14 joursDélai le plus court · Offre 2');
   await expect(page.locator('#offres')).toContainText('4 sur 4Devis le plus complet · Offres 2, 3');
-  await expect(offers.nth(0)).toContainText('3 sur 4');
-  await expect(offers.nth(0)).toContainText('Sans prix : Chape');
-  await expect(offers.nth(2)).toContainText('+ 3 540 TND');
-  await expect(offers.nth(0)).toContainText('10 %sous la moyenne');
-  await expect(offers.nth(2)).toContainText('10 %au-dessus de la moyenne');
+  // Offre 1 est la moins chère mais il lui manque un ouvrage : jamais présentée comme la meilleure.
+  await expect(page.locator('#offres')).toContainText('17 130 TNDOffre complète la moins chère · Offre 2');
+  await expect(offers.nth(2)).toContainText('Prix incomplet');
+  await expect(offers.nth(0)).toContainText('Offre complète la moins chère');
+  await expect(page.locator('#offres')).not.toContainText('Prix le plus bas');
+  await expect(offers.nth(2)).toContainText('3 sur 4');
+  await expect(offers.nth(2)).toContainText('Sans prix : Chape');
+  await expect(offers.nth(1)).toContainText('+ 1 770 TND');
+  await expect(offers.nth(2)).not.toContainText('sous la moyenne');
+  await expect(offers.nth(1)).toContainText('5 %au-dessus de la moyenne'); // moyenne des seules offres complètes
   await expect(page.getByRole('grid', { name: 'Prix par ouvrage du lot Maçonnerie et enduits' }).getByRole('row').filter({ hasText: 'Chape' })).toContainText('Sans prix');
   await shot(page, 'comparer-offres', isMobile);
   await page.getByRole('button', { name: 'Plus rapide d’abord' }).click();
   await expect(offers.nth(0).getByRole('heading')).toHaveText('Offre 2');
   await page.getByRole('button', { name: 'Moins cher d’abord' }).click();
-  await expect(offers.nth(0).getByRole('heading')).toHaveText('Offre 1');
-  await offers.nth(0).locator('summary').click();
-  await expect(offers.nth(0).getByRole('button', { name: 'Exporter le devis PDF' })).toBeVisible();
-  await expect(offers.nth(0)).toContainText('Livraison comprise');
+  await expect(offers.nth(0).getByRole('heading')).toHaveText('Offre 2');
+  await expect(offers.nth(2).getByRole('heading')).toHaveText('Offre 1');
+  await offers.nth(2).locator('summary').click();
+  await expect(offers.nth(2).getByRole('button', { name: 'Exporter le devis PDF' })).toBeVisible();
+  await expect(offers.nth(2)).toContainText('Livraison comprise');
   await shot(page, 'comparer-offres-devis-ouvert', isMobile);
 });

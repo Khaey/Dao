@@ -20,7 +20,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/;
 const UNAVAILABLE = 'Contrats temporairement indisponibles.';
 const FIELDS = {
-  prepare: ['awardId', 'clauses', 'parties'], deposit: ['contractId', 'documentId'], confirm: ['contractId'], dispute: ['contractId', 'reason'],
+  prepare: ['awardId', 'clauses', 'parties'], amend: ['awardId', 'changes', 'extraDays'], deposit: ['contractId', 'documentId'], confirm: ['contractId'], dispute: ['contractId', 'reason'],
   withdraw: ['contractId', 'reason'], esign_send: ['contractId'], esign_refresh: ['contractId'], esign_cancel: ['contractId'],
   dao_sign: ['contractId', 'documentId'], dao_return: ['contractId', 'reason'],
 } as const;
@@ -37,6 +37,8 @@ export function workContractError(error: any): { status: number; code: string; m
   if (hint === 'contract_signer_only') return { status: 403, code: 'SIGNER_ONLY', message: 'Seul le compte signataire de D.A.O. peut vérifier et signer ce contrat.' };
   if (hint === 'contract_signer_changed') return { status: 409, code: 'SIGNER_CHANGED', message: 'Ce contrat nomme un autre signataire de D.A.O. Demandez une correction : le Client ou l’Artisan le prépare de nouveau à votre nom.' };
   if (hint === 'contract_commission_due') return { status: 409, code: 'COMMISSION_DUE', message: 'La commission de ce chantier n’est pas encore reçue. Confirmez le virement du Client, puis signez le contrat.' };
+  if (hint === 'contract_not_signed') return { status: 409, code: 'NOT_SIGNED', message: 'Un avenant se prépare après la signature du contrat. Tant qu’il n’est pas signé, modifiez le contrat.' };
+  if (hint === 'amendment_no_signer') return { status: 409, code: 'NO_SIGNER', message: 'D.A.O. n’a pas de signataire en ce moment. Réessayez plus tard : l’avenant porte les mêmes trois signatures que le contrat.' };
   if (hint === 'contract_closed') return { status: 409, code: 'CLOSED', message: 'Ce contrat a changé d’état. La page a été rechargée.' };
   if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Ce contrat est réservé au Client et à l’Artisan titulaire.' };
   if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Contrat introuvable.' };
@@ -56,11 +58,12 @@ export function normalizeWorkContractCommand(body: unknown): { action: WorkContr
   for (const field of fields) {
     const value = input[field];
     if (field.endsWith('Id')) { if (typeof value !== 'string' || !UUID.test(value)) return null; out[field] = value.toLowerCase(); continue; }
-    if (value == null || value === '') { if (action === 'dispute' || action === 'dao_return') return null; continue; }
+    if (value == null || value === '') { if (action === 'dispute' || action === 'dao_return' || field === 'changes') return null; continue; }
+    if (field === 'extraDays') { if (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 999) return null; out[field] = String(value); continue; }
     if (typeof value !== 'string') return null;
     const text = value.trim();
     if (field === 'parties' && text !== 'three') return null;
-    if (field === 'reason' ? text.length < 5 || text.length > 2000 : text.length > 4000) return null;
+    if (field === 'reason' ? text.length < 5 || text.length > 2000 : field === 'changes' ? text.length < 5 || text.length > 4000 : text.length > 4000) return null;
     if (text) out[field] = text;
   }
   return { action: action as WorkContractAction, input: out, key: idempotencyKey };
@@ -135,14 +138,15 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
           const { data, error } = await db.rpc('work_contracts_dao_v1', {});
           return error ? error.code === '42501' ? fail(403, 'FORBIDDEN', 'Cette liste est réservée à l’équipe D.A.O.') : refused(error) : Response.json({ data }, { headers });
         }
-        const awardId = query.get('award_id'); const format = query.get('format');
-        if ([...query.keys()].some(key => !['award_id', 'format'].includes(key)) || (awardId !== null && !UUID.test(awardId)) || (format !== null && (format !== 'pdf' || !awardId)))
+        const awardId = query.get('award_id'); const format = query.get('format'); const amendmentId = query.get('amendment_id');
+        if ([...query.keys()].some(key => !['award_id', 'format', 'amendment_id'].includes(key)) || (awardId !== null && !UUID.test(awardId)) || (format !== null && (format !== 'pdf' || !awardId)) || (amendmentId !== null && (format !== 'pdf' || !UUID.test(amendmentId))))
           return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
         if (format !== 'pdf') return await snapshot(awardId?.toLowerCase() ?? null);
         const { data, error } = await db.rpc('work_contracts_v1', { p_award_id: awardId!.toLowerCase() });
         if (error) return refused(error);
-        if (!data?.contract) return fail(404, 'NOT_FOUND', 'Aucun contrat n’est préparé.');
-        const pdf = workContractPdf(data.contract);
+        const source = amendmentId ? data?.amendments?.find((item: { id: string }) => item.id === amendmentId.toLowerCase()) : data?.contract;
+        if (!source) return fail(404, 'NOT_FOUND', amendmentId ? 'Avenant introuvable.' : 'Aucun contrat n’est préparé.');
+        const pdf = workContractPdf(source);
         return new Response(pdf.bytes as BodyInit, { headers: { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${pdf.filename}"`, 'X-Content-Type-Options': 'nosniff' } });
       }
       if (request.method !== 'POST') return fail(405, 'METHOD_NOT_ALLOWED', 'Méthode refusée.');
@@ -164,7 +168,8 @@ export function createWorkContractsHandler({ db, service, resolveActor, signUplo
       const { viewAwardId, ...rest } = body && typeof body === 'object' && !Array.isArray(body) ? body : {} as any;
       const command = normalizeWorkContractCommand(rest);
       if (!command) return fail(400, 'BAD_REQUEST', 'Demande invalide : vérifiez le texte, le motif ou le document.');
-      if (command.input.clauses && !pdfPrintable(command.input.clauses.replace(/[\r\n\t]/g, ' ')))
+      const written = command.input.clauses ?? command.input.changes;
+      if (written && !pdfPrintable(written.replace(/[\r\n\t]/g, ' ')))
         return fail(400, 'LATIN_ONLY', 'Le PDF ne sait pas encore écrire l’arabe ni les symboles spéciaux. Écrivez les conditions en lettres latines, ou ajoutez-les à la main sur le papier.');
       if (command.action === 'esign_send' || command.action === 'esign_refresh') {
         if (typeof viewAwardId !== 'string' || !UUID.test(viewAwardId)) return fail(400, 'BAD_REQUEST', 'Demande invalide.');
