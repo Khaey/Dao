@@ -4,10 +4,11 @@ import Layout from '../app/app/layout';
 import { Card, ToolButton } from '../components/ui';
 import { router, usePathname, useSearchParams, setParams } from './router';
 import { start } from './data';
+import { engineeringRoute } from './engineering';
 import { matchRoute } from './match-route.cjs';
 import { startLanguage } from '../lib/i18n/start';
 
-const pages = require.context('../app/app',true,/^\.\/(?!dao\/|engineering\/|execution\/)(?:.*\/)?page\.tsx$/);
+const pages = require.context('../app/app',true,/^\.\/(?!dao\/|engineering\/(?!mandates\/page\.tsx$|controls\/page\.tsx$|studies\/page\.tsx$|offers\/page\.tsx$|payments\/page\.tsx$|qualifications\/page\.tsx$)|execution\/)(?:.*\/)?page\.tsx$/);
 const routes = pages.keys().map(key=>{
   const names=[];
   const path='/app'+key.slice(1,-9).replace(/\[([^\]]+)\]/g,(_,name)=>{names.push(name);return '([^/]+)';});
@@ -23,7 +24,7 @@ function Application(){
   const path=usePathname();
   const search=useSearchParams();
   const resolved=matchRoute(routes,path);
-  if(!resolved) {
+  if(!resolved || !engineeringRoute(path,document.getElementById('root')?.dataset.role==='engineering')) {
     const arabic=document.documentElement.lang.startsWith('ar');
     return <Layout><Card className="space-y-3 p-4"><p role="status">{arabic?'الصفحة هاذي موش متوفّرة في الديمو.':'Cette page de démonstration est indisponible.'}</p><ToolButton onClick={()=>router.replace('/app')}>{arabic?'ارجع للاستقبال':'Retour à l’accueil'}</ToolButton></Card></Layout>;
   }
