@@ -359,6 +359,30 @@ test('simulator 4 types: a building is priced per m² with its basement, flagged
   assert.equal(report.title, 'Immeuble de logements');
 });
 
+test('simulator #1098: accepts the reported building and hangar sizes and preserves decimal room areas', () => {
+  const commerce80 = validateAnswers({ kind: 'building', use: 'commercial', levels: 2, base: 'none', sizes: { total: 80 } });
+  const commerce400 = validateAnswers({ kind: 'building', use: 'commercial', levels: 2, base: 'none', sizes: { total: 400 } });
+  assert.equal(commerce80.sizes?.total, 80);
+  assert.equal(commerce400.sizes?.total, 400);
+  const commercialCatalog = { ...quickCatalog, rates: [Q({ scope: 'commercial', min: 1_100_000, max: 1_600_000 })] };
+  const report80 = simulate(commercialCatalog, commerce80);
+  const report400 = simulate(commercialCatalog, commerce400);
+  assert.equal(report80.cost.totalMin, 80 * 1_100_000);
+  assert.equal(report400.cost.totalMin, 5 * report80.cost.totalMin);
+  const garage25 = validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 25 } });
+  assert.equal(garage25.sizes?.hangar, 25);
+  assert.equal(simulate(quickCatalog, garage25).cost.status, 'unavailable');
+  const bathroom = validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['bathroom'], condition: 'full', sizes: { bathroom: 4.5 } });
+  assert.equal(bathroom.sizes?.bathroom, 4.5);
+  const report = simulate(quickCatalog, bathroom);
+  assert.ok(report.summary.some(line => line.includes('salle de bain 4,5 m²')));
+  const pdf = new TextDecoder('windows-1252').decode(renderSimulationPdf({ reference: 'SIM-261230-ABCDE', firstName: 'Ahmed', createdAt: new Date('2026-12-30T12:00:00Z'), answers: bathroom, report, publicUrl: 'https://dao-dev.logiclab.fr' }));
+  assert.match(pdf, /salle de bain 4,5 m²/);
+  assert.throws(() => validateAnswers({ kind: 'building', use: 'commercial', sizes: { total: 19 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'other', other: 'hangar', hangarType: 'metal', sizes: { hangar: 14 } }), SimulatorInputError);
+  assert.throws(() => validateAnswers({ kind: 'renovation', dwelling: 'house', rooms: ['bathroom'], sizes: { bathroom: 4.55 } }), SimulatorInputError);
+});
+
 test('simulator 4 types: other constructions use their own unit (m² de bassin, mètre linéaire, extension à 2 niveaux)', () => {
   const fence = simulate(quickCatalog, validateAnswers({ kind: 'other', other: 'fence', fenceType: 'wall', fenceHeight: 'medium', sizes: { fence: 80 } }));
   assert.equal(fence.cost.totalMin, 80 * 260_000);
