@@ -378,6 +378,13 @@ test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après i
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByText(/Surface totale déclarée : 80 m² sur 2 niveaux/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('tabpanel').getByText('80 000 TND à 96 000 TND').first()).toBeVisible();
+  const pdfAction = page.locator('[data-testid="simulator-report-action"]:visible');
+  await expect(pdfAction).toHaveCount(1);
+  await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
+  await expect(summaryValues).toHaveCount(4);
+  const summaryRows = await summaryValues.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+  expect(new Set(summaryRows).size).toBe(1);
   await page.screenshot({ path: testInfo.outputPath('1098-commerce-80.png'), fullPage: true });
   const area = page.getByLabel('Surface totale construite');
   await area.fill('400');
@@ -404,5 +411,12 @@ test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByText(/Hangar à charpente métallique de 25 m²/)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('tabpanel').getByText('5 000 TND à 7 500 TND').first()).toBeVisible();
+  const pdfAction = page.locator('[data-testid="simulator-report-action"]:visible');
+  await expect(pdfAction).toHaveCount(1);
+  await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
+  await expect(summaryValues).toHaveCount(4);
+  const summaryRows = await summaryValues.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+  expect(new Set(summaryRows).size).toBe(1);
   await page.screenshot({ path: testInfo.outputPath('1098-hangar-25.png'), fullPage: true });
 });
