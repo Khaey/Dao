@@ -16,6 +16,37 @@ async function supplier(page: Page, profile: typeof shop) {
   return sent;
 }
 
+for (const mode of ['closed', 'flag-error'] as const) {
+  test(`un lien invité ne crée pas d’Auth quand l’inscription fournisseur est ${mode}`, async ({ page }) => {
+    let signups = 0;
+    await page.route('**/rest/v1/rpc/supplier_open_v1', route => mode === 'closed'
+      ? route.fulfill({ json: false })
+      : route.fulfill({ status: 500, json: { message: 'temporary failure' } }));
+    await page.route('**/auth/v1/signup', route => { signups += 1; return route.fulfill({ json: { user: null, session: null } }); });
+    await page.goto(`/auth/register#fournisseur=${'a'.repeat(40)}`);
+    await expect(page.getByRole('status')).toContainText('Les inscriptions Fournisseur / Loueur ne sont pas ouvertes');
+    await page.getByLabel('Nom complet').fill('Vendeur invité');
+    await page.getByLabel('Adresse e-mail').fill('vendeur@exemple.invalid');
+    await page.getByLabel('Mot de passe', { exact: true }).fill('Mot-de-passe-9');
+    await page.getByLabel('Nom du magasin ou du dépôt').fill('Matériaux Exemple');
+    const create = page.getByRole('button', { name: 'Créer mon compte' });
+    await expect(create).toBeDisabled();
+    await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await expect(page.getByRole('alert')).toContainText('Les inscriptions Fournisseur / Loueur ne sont pas ouvertes');
+    expect(signups).toBe(0);
+  });
+}
+
+test('un lien invité fournisseur reste utilisable quand l’Admin ouvre les inscriptions', async ({ page }) => {
+  await page.route('**/rest/v1/rpc/supplier_open_v1', route => route.fulfill({ json: true }));
+  await page.goto(`/auth/register#fournisseur=${'b'.repeat(40)}`);
+  await page.getByLabel('Nom complet').fill('Vendeur invité');
+  await page.getByLabel('Adresse e-mail').fill('vendeur@exemple.invalid');
+  await page.getByLabel('Mot de passe', { exact: true }).fill('Mot-de-passe-9');
+  await page.getByLabel('Nom du magasin ou du dépôt').fill('Matériaux Exemple');
+  await expect(page.getByRole('button', { name: 'Créer mon compte' })).toBeEnabled();
+});
+
 test('inscription : la carte Fournisseur / Loueur apparaît seulement si elle est ouverte', async ({ page }) => {
   let open = false;
   await page.route('**/rest/v1/rpc/supplier_open_v1', r => r.fulfill({ json: open }));
