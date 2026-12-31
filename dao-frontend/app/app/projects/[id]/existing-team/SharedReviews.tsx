@@ -16,11 +16,18 @@ function parseAmount(value:string) {
 }
 export default function SharedReviews({projectId,notes=[]}:{projectId:string;notes?:ShareNote[]}) {
  const [view,setView]=useState<View|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [assigned,setAssigned]=useState<Set<string>>(new Set());
  const [replacement,setReplacement]=useState<Record<string,string>>({});
  const [selected,setSelected]=useState<string|null>(null),[amount,setAmount]=useState(''),[reason,setReason]=useState('');
  const [ask,dialog]=useConfirm();
  const load=useCallback(async()=>{const r=await supabaseBrowser().rpc('existing_team_v2_reviews',{p_project_id:projectId});
-  if(r.error){setError('Suivi partagé indisponible.');return;}setView(r.data as View);
+  if(r.error){setError('Suivi partagé indisponible.');return;}
+  const next=r.data as View;setView(next);
+  if(next.owner){
+   const q=await supabaseBrowser().from('project_requests').select('id,contractor_member_id').eq('project_id',projectId);
+   if(q.error){setError('Suivi partagé indisponible.');return;}
+   setAssigned(new Set((q.data??[]).filter(r=>r.contractor_member_id).map(r=>r.id)));
+  }
  },[projectId]);
  useEffect(()=>{void load();},[load]);
  async function share(note:ShareNote) {
@@ -47,9 +54,10 @@ export default function SharedReviews({projectId,notes=[]}:{projectId:string;not
  if(!view)return error?<p role="alert">{error}</p>:null;
  const shared=new Set(view.reviews.map(r=>r.note_id));
  const currentNotes=notes.filter(n=>!['price_noted','scope_noted'].includes(n.kind)||!notes.slice(notes.indexOf(n)+1).some(x=>x.request_id===n.request_id&&x.kind===n.kind));
+ if(!view.reviews.length&&!currentNotes.some(n=>assigned.has(n.request_id)&&['price_noted','payment_noted','scope_noted'].includes(n.kind)))return null;
  return <section className="space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
   {dialog}<h2 className="text-xl font-bold text-ink">Propositions à confirmer</h2>
-  {view.owner&&currentNotes.filter(n=>!shared.has(n.id)&&(['price_noted','payment_noted','scope_noted'].includes(n.kind))).map(n=><div key={n.id} className="space-y-2 border-b border-deck-line pb-3">
+  {view.owner&&currentNotes.filter(n=>assigned.has(n.request_id)&&!shared.has(n.id)&&(['price_noted','payment_noted','scope_noted'].includes(n.kind))).map(n=><div key={n.id} className="space-y-2 border-b border-deck-line pb-3">
    <p><strong>{n.title}</strong> · {n.kind==='price_noted'?'Prix':n.kind==='scope_noted'?'Périmètre':'Versement'} · {n.kind==='scope_noted'?n.note:formatMillimes(n.amount_millimes??0)}</p>
    {n.kind==='payment_noted'&&<label className="block text-sm">Correction d’un versement précédent
     <select className="block w-full rounded-lg border p-2" value={replacement[n.id]??''} onChange={e=>setReplacement(v=>({...v,[n.id]:e.target.value}))}>

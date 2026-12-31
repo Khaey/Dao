@@ -44,9 +44,9 @@ export default function MixedConsultation({projectId}:{projectId:string}) {
   }
   const draft=state?.project_status==='draft'&&state.version_status==='draft';
   return <section className="space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
-    {dialog}<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-ink">Lots à confier</h2>{state&&draft&&!open&&<button type="button" className={secondaryAction} onClick={()=>{setOpen(true);op.current='';}}>Ajouter un lot à consulter</button>}</div>
+    {dialog}<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-ink">Autres travaux</h2>{state&&draft&&!open&&<button type="button" className={secondaryAction} onClick={()=>{setOpen(true);op.current='';}}>Ajouter d’autres travaux</button>}</div>
     {!state&&!error&&<p role="status" className="text-sm text-ink/65">Chargement…</p>}
-    {state&&!state.lots.length&&!open&&<p className="text-sm text-ink/65">Vous pouvez chercher un artisan pour d’autres travaux sans publier les lots déjà confiés.</p>}
+    {state&&!state.lots.length&&!open&&<p className="text-sm text-ink/65">Aucun autre lot sélectionné.</p>}
     {state?.lots.map(l=><article key={l.id} className="rounded-xl border border-deck-line p-3 space-y-2"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold break-words">{l.title}</h3><Pill tone={l.published?'teal':'neutral'}>{l.published?'Publié':l.status==='withdrawn'?'Retiré':state.version_status==='approved'?'Approuvé · à publier':state.version_status==='draft'?'Consultation souhaitée':'En revue'}</Pill></div><p className="break-words whitespace-pre-wrap text-sm text-ink/70">{l.scope}</p>{l.budget_millimes!==null&&<p className="text-sm font-semibold">Budget indicatif : {formatMillimes(l.budget_millimes)}</p>}</article>)}
     {open&&<form className="rounded-xl border border-deck-line p-3 space-y-3" onSubmit={add}>
       <Field id="consultation-title" label="Nom du lot"><input id="consultation-title" className={controlClass()} value={title} onChange={e=>setTitle(e.target.value)} maxLength={200} required/></Field>
