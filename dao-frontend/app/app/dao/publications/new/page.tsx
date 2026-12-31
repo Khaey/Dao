@@ -36,13 +36,14 @@ function NewPublication() {
       const scope=await readBackoffice('project',{project_id:projectId}).catch(()=>null);
       if(!scope?.rows.can_manage||scope.rows.version?.status!=='approved'){setError('La dernière version doit être approuvée et affectée à votre revue.');return;}
       const supabase = supabaseBrowser();
-      const [projectVersionResult, requestResult, contractorResult] = await Promise.all([
+      const [projectVersionResult, requestResult, contractorResult, eligibleResult] = await Promise.all([
         supabase.from('project_versions').select('id,status').eq('project_id', projectId).order('version_no', { ascending: false }).limit(1),
         supabase.from('project_requests').select('id,contractor_member_id').eq('project_id', projectId).eq('status', 'open'),
         supabase.from('contractor_profiles').select('id,business_name,public_trade_name,contractor_type,verification_status').eq('verification_status', 'verified').order('business_name'),
+        supabase.rpc('publication_eligible_request_ids_1114',{p_project_id:projectId}),
       ]);
       const approvedVersion = projectVersionResult.data?.[0];
-      if (projectVersionResult.error || requestResult.error || !approvedVersion) {
+      if (projectVersionResult.error || requestResult.error || eligibleResult.error || !approvedVersion) {
         setRows([]); setSelected([]); setContractors(contractorResult.data ?? []); setError('Impossible de charger les lots de la version approuvée.');
         return;
       }
@@ -55,7 +56,7 @@ function NewPublication() {
         setRows([]); setSelected([]); setContractors(contractorResult.data ?? []); setError('Impossible de charger les lots de la version approuvée.');
         return;
       }
-      const activeRequestIds = new Set((requestResult.data ?? []).map(request => request.id));
+      const activeRequestIds = new Set<string>(eligibleResult.data ?? []);
       const live=await supabase.from('publications').select('id').eq('project_id',projectId).in('status',['published','suspended']);
       const liveLots=live.data?.length?await supabase.from('publication_requests').select('id,request_version_id').in('publication_id',live.data.map(p=>p.id)):{data:[],error:null};
       const withdrawn=liveLots.data?.length?await supabase.from('publication_lot_withdrawals').select('publication_request_id').in('publication_request_id',liveLots.data.map(p=>p.id)):{data:[],error:null};

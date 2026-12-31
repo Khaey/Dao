@@ -1,0 +1,4 @@
+# #1114 — Consultation mixte V2
+Les lots des artisans connus restent privés. Le Client ajoute explicitement un lot distinct à consulter, avec métier, périmètre et budget facultatif. Le dossier passe par la revue D.A.O. existante avant publication. Aucun lot privé n'est sélectionnable pour publication.
+Le contrôle SQL protège aussi les appels directs. L’en-tête candidat masque le titre, la description, les dates et le budget du chantier privé. Les lots sélectionnés conservent leur périmètre propre. La file D.A.O. et le sélecteur utilisent la même règle d’éligibilité.
+Les projets historiques conservent leur parcours. Les tests PGlite couvrent le refus de publication privée, l’absence de publication partielle, le choix explicite, l’idempotence et la visibilité candidat. Les tests JWT et navigateur restent soumis à la CI.
