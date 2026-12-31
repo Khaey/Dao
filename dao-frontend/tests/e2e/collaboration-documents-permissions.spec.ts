@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js';
 import { test, expect } from './support/fixtures';
 import { login, openProjectTab } from './support/flow';
 import { acceptWithLogin, actorCommand, adminRows, approveDocument, createCollaborative, signOut } from './support/collaboration';
@@ -23,10 +24,18 @@ test('Documents partagés et coordonnées privées : autorisation explicite puis
   expect(Boolean(shared && privateDocument)).toBeTruthy();
   await signOut(page);
   await acceptWithLogin(page, project.link, e2eArtisan!);
-  const privateRead = page.waitForResponse(response => response.url().includes('/rest/v1/project_private_details') && response.request().method() === 'GET');
+  // Exercise the same RLS with a real artisan session, independently of browser navigation.
+  const url = process.env.DAO_SUPABASE_URL;
+  const publishable = process.env.DAO_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (url !== 'http://127.0.0.1:54321' || !publishable) throw new Error('Privacy read requires disposable local Supabase and its publishable key');
+  const artisan = createClient(url, publishable, {auth:{persistSession:false, autoRefreshToken:false}});
+  const signedIn = await artisan.auth.signInWithPassword({email:e2eArtisan!.email, password:e2eArtisan!.password});
+  expect(signedIn.error).toBeNull();
+  expect(signedIn.data.session?.user.id).toBeTruthy();
+  const privateRead = await artisan.from('project_private_details').select('exact_address').eq('project_id', project.projectId);
+  expect(privateRead.error).toBeNull();
+  expect(privateRead.data).toEqual([]);
   await page.reload();
-  const response = await privateRead;
-  expect(await response.text()).not.toContain('Adresse confidentielle E2E collaboration');
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await expect(page.getByLabel('Adresse exacte')).toHaveCount(0);
   await expect(page.getByText('Vous n’avez pas accès aux coordonnées privées de ce chantier.')).toBeVisible();
