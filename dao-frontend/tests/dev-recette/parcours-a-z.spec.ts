@@ -132,7 +132,7 @@ test("De A à Z : un chantier neuf, de la création à la clôture", async ({ as
   await form.getByLabel("Montant versé (TND)").fill(PRICE);
   await form.getByLabel("Date du paiement").fill(new Date().toISOString().slice(0, 10));
   await show(client, "client-versement");
-  await form.getByRole("button", { name: "Déclarer", exact: true }).click();
+  await form.getByRole("button", { name: "Noter", exact: true }).click();
   await expect(client.getByTestId("payment-message")).toContainText("après la confirmation de l’Artisan");
   lot = await payments(artisan);
   await lot.getByRole("row", { name: /^Ouvrir le paiement/ }).first().click();
