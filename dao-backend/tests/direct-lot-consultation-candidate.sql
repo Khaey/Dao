@@ -136,7 +136,7 @@ create trigger direct_invitation_lot_1114 before insert on public.project_invita
 -- Canonical direct assignment command, not the marketplace award trigger.
 -- Keep the existing actor and membership predicates; no new write grants.
 create or replace function dao_private.assign_project_request_member(p_request_id uuid,p_member_id uuid) returns public.project_requests
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 declare v public.project_requests; v_project_id uuid;
 begin
   select project_id into v_project_id from public.project_requests where id=p_request_id;
@@ -165,7 +165,7 @@ begin
     jsonb_build_object('request_id',v.id,'intent',v.consultation_intent));
   return v;
 end;
-$;
+$$;
 
 revoke all on function dao_private.lot_has_live_publication_1114(uuid),
   dao_private.lot_has_direct_relationship_1114(uuid),dao_private.guard_publication_lot_1114(),
