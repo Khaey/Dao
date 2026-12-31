@@ -18,15 +18,32 @@ const noHorizontalScroll = async (page: Page) => {
 test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et retour filtré', async ({ page, browser, e2eClient, e2eReviewer, e2eOtherReviewer, e2eAdmin }, info) => {
   test.skip(!e2eClient || !e2eReviewer || !e2eOtherReviewer || !e2eAdmin, 'E2E Supabase credentials are not available');
   test.setTimeout(240_000);
-  const viewport = info.project.name === 'mobile' ? { width: 375, height: 812 } : { width: 1440, height: 900 };
+  const viewport = info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'manager-ux', 'Pose et essais du réseau électrique.', 'Lot électricité gestionnaire');
+  await page.goto(`/app/projects/${project.projectId}`);
+  const address = 'Adresse fictive #1115 — rue E2E';
+  await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
+  await page.getByLabel('Adresse exacte').fill(address);
+  await page.locator('form').filter({ has: page.getByLabel('Adresse exacte') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(page.getByText('Coordonnées privées enregistrées.', { exact: true })).toBeVisible();
   await page.goto(`/app/projects/${project.projectId}/review`);
   await page.getByRole('button', { name: 'Envoyer mon dossier', exact: true }).click();
   await expect(page).toHaveURL(`/app/projects/${project.projectId}`);
 
   const rc = await browser.newContext({ viewport }), reviewer = await rc.newPage();
   await login(reviewer, e2eReviewer!);
+  const summary = `/app/projects/${project.projectId}`;
+  await reviewer.goto(summary);
+  await expect(reviewer.getByTestId('journey-next-step')).toContainText('attend une prise en charge');
+  await reviewer.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
+  await expect(reviewer.getByLabel('Adresse exacte')).toHaveValue(address);
+  await expect(reviewer.getByLabel('Adresse exacte')).toHaveAttribute('readonly', '');
+  await noHorizontalScroll(reviewer);
+  await reviewer.screenshot({path: info.outputPath('1115-revue-synthese.png'), fullPage:true, mask:[reviewer.getByLabel('Téléphone privé'), reviewer.getByLabel('Email privé')]});
+  await reviewer.getByRole('link', {name:'Examiner le dossier', exact:true}).click();
+  await expect(reviewer).toHaveURL(`/app/dao/projects/${project.projectId}`);
+  await expect(reviewer.getByRole('button', {name:'Prendre en charge', exact:true})).toBeVisible();
   await reviewer.goto('/app/dao');
   await expect(reviewer.getByRole('heading', { name: 'Votre file de revue' })).toBeVisible();
   await noHorizontalScroll(reviewer);
@@ -61,6 +78,11 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await openReview(reviewer, project.title);
   await expect(card.getByText('Revue DAO', { exact: true })).toBeVisible();
   await expect(card.getByText('Vous', { exact: true })).toBeVisible();
+  await reviewer.goto(summary);
+  await expect(reviewer.getByTestId('journey-next-step')).toContainText('Examinez cette version');
+  await expect(reviewer.getByRole('link', {name:'Examiner le dossier', exact:true})).toBeVisible();
+  await reviewer.goto('/app/dao/review?vue=mine');
+  await openReview(reviewer, project.title);
 
   // Detail: progressive sections, guarded refusal, then « retour » to the same filtered queue.
   await reviewer.getByRole('link', { name: project.title, exact: true }).click();
@@ -80,6 +102,10 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   // Another reviewer: read-only everywhere, never a decision control.
   const oc = await browser.newContext({ viewport }), other = await oc.newPage();
   await login(other, e2eOtherReviewer!);
+  await other.goto(summary);
+  await expect(other.getByTestId('journey-next-step')).toContainText('autre gestionnaire');
+  await expect(other.getByRole('link', {name:'Examiner le dossier', exact:true})).toHaveCount(0);
+  await expect(other.getByRole('link', {name:'Consulter le dossier', exact:true})).toBeVisible();
   await other.goto('/app/dao/review?vue=others');
   await openReview(other, project.title);
   const otherCard = other.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
@@ -127,5 +153,8 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await reviewer.getByRole('button', { name: 'Confirmer la demande de corrections' }).click();
   await expect(reviewer.getByRole('status')).toContainText('Corrections demandées au client.');
   await expect(reviewer.getByLabel('Commentaire de revue')).toHaveCount(0);
+  await reviewer.goto(summary);
+  await expect(reviewer.getByTestId('journey-next-step')).toContainText('Corrections demandées');
+  await expect(reviewer.getByRole('link', {name:'Examiner le dossier', exact:true})).toHaveCount(0);
   await rc.close();
 });
