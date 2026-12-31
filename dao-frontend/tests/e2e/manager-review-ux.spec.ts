@@ -17,7 +17,7 @@ const noHorizontalScroll = async (page: Page) => {
 
 test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et retour filtré', async ({ page, browser, e2eClient, e2eReviewer, e2eOtherReviewer, e2eAdmin }, info) => {
   test.skip(!e2eClient || !e2eReviewer || !e2eOtherReviewer || !e2eAdmin, 'E2E Supabase credentials are not available');
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const viewport = info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'manager-ux', 'Pose et essais du réseau électrique.', 'Lot électricité gestionnaire');
@@ -41,6 +41,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await expect(reviewer.getByLabel('Adresse exacte')).toHaveAttribute('readonly', '');
   await noHorizontalScroll(reviewer);
   await reviewer.screenshot({path: info.outputPath('1115-revue-synthese.png'), fullPage:true, mask:[reviewer.getByLabel('Téléphone privé'), reviewer.getByLabel('Email privé')]});
+  await expect(reviewer.getByRole('link', {name:'Examiner le dossier', exact:true})).toHaveCSS('background-color', 'rgb(242, 107, 29)');
   await reviewer.getByRole('link', {name:'Examiner le dossier', exact:true}).click();
   await expect(reviewer).toHaveURL(`/app/dao/projects/${project.projectId}`);
   await expect(reviewer.getByRole('button', {name:'Prendre en charge', exact:true})).toBeVisible();
@@ -157,4 +158,22 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await expect(reviewer.getByTestId('journey-next-step')).toContainText('Corrections demandées');
   await expect(reviewer.getByRole('link', {name:'Examiner le dossier', exact:true})).toHaveCount(0);
   await rc.close();
+
+  // Actual notification created by the refused review, not an injected fixture.
+  await page.goto('/app/notifications');
+  const notice = page.getByRole('listitem').filter({ has: page.locator('a[href*="' + project.projectId + '"]') }).filter({ has: page.getByRole('heading', { name: 'Dossier à corriger', exact: true }) });
+  await expect(notice).toBeVisible();
+  const unread = page.locator('[aria-label$="notifications non lues"]');
+  await expect(unread).toBeVisible();
+  const before = Number((await unread.getAttribute('aria-label'))?.split(' ')[0]);
+  expect(before).toBeGreaterThan(0);
+  await expect(page.getByTestId('support-bell-count')).toHaveText(String(before));
+  await notice.getByRole('button', {name:'Marquer comme lue : Dossier à corriger'}).click();
+  await expect(notice).toContainText('Lue');
+  await expect(notice.getByRole('button', {name:'Marquer comme lue : Dossier à corriger'})).toHaveCount(0);
+  await expect(unread).toHaveAttribute('aria-label', `${before - 1} notifications non lues`);
+  if (info.project.name === 'mobile') {
+    await page.getByRole('button', {name:'Plus',exact:true}).click();
+    await expect(page.getByRole('link', {name:/^Mes notifications/})).toBeVisible();
+  }
 });
