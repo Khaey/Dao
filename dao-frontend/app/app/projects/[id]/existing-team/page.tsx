@@ -2,7 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Coins, Plus, Scale } from 'lucide-react';
+import SummaryTile, { summaryGrid } from '../../../../../components/project-tabs/SummaryTile';
+import { lotIcon } from '../../../../../components/ui/lot-icon';
 import GroupInvitation from './GroupInvitation';
 import MixedConsultation from './MixedConsultation';
 import SharedReviews from './SharedReviews';
@@ -25,6 +27,7 @@ type Lot = { id:string; title:string; trade_id:string|null; intent:string|null; 
 type Artisan = { id:string; name:string; email:string|null; phone:string|null; lots:Lot[] };
 type Snapshot = { project_id:string; title:string; location:string|null; artisans:Artisan[] };
 type Kind = Note['kind'];
+const lotAction = 'inline-flex min-h-11 items-center gap-1.5 rounded-field px-2 text-sm font-semibold text-teal transition hover:bg-deck-open focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal';
 const label = (n: Note) => n.kind==='price_noted'?'Prix noté':n.kind==='payment_noted'?'Versement noté':n.kind==='scope_noted'?'Périmètre proposé':'Note personnelle';
 const localDate=()=>{ const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`; };
 function amount(value:string) {
@@ -97,15 +100,14 @@ export default function ExistingTeamNotebook() {
   const priceText=summary.priceEstimated===null?'À préciser':formatMillimes(summary.priceEstimated);
   const paidText=formatMillimes(summary.paidForEstimate);
   const remainingText=summary.remainingEstimate===null?'—':formatMillimes(summary.remainingEstimate);
-  const card='min-w-0 rounded-panel border border-deck-line bg-deck-card px-3 py-4 sm:px-5 sm:py-5';
-  const money='break-words text-base font-black tracking-tight text-ink sm:text-2xl';
   return <section className="mx-auto max-w-5xl space-y-5">
     <ProjectHero slim photo={defaultProjectPhoto('construction')} title={data.title} as="h1" back={{href:'/app/projects',label:'Mes chantiers'}}>{data.location||''}</ProjectHero>
-    <div className="grid grid-cols-3 gap-2 sm:gap-4">
-      <div className={cn(card,'border-t-2 border-t-vif')}><p className={money}>{priceText}</p><p className="mt-1 text-xs text-ink/70">Prix noté</p></div>
-      <div className={cn(card,'border-t-2 border-t-ink')}><p className={money}>{paidText}</p><p className="mt-1 text-xs text-ink/70">Payé noté et confirmé</p></div>
-      <div className={cn(card,'border-t-2 border-t-amber-500')}><p className={money}>{remainingText}</p><p className="mt-1 text-xs text-ink/70">Reste estimé</p>{summary.excludedLots>0&&<p className="mt-1 text-xs text-ink/65">{summary.pricedLots} lot(s) chiffré(s) sur {summary.lots}</p>}</div>
+    <div className={cn(summaryGrid,'grid-cols-3')} data-testid="private-financial-summary">
+      <SummaryTile icon={<Scale size={20}/>} testId="private-price-total" value={priceText} label="Prix estimé" mobileLabel="Prix" hint={summary.excludedLots>0?`${summary.pricedLots} lot(s) chiffré(s) sur ${summary.lots}`:'Prix notés ou confirmés'}/>
+      <SummaryTile icon={<CheckCircle2 size={20}/>} testId="private-paid-total" value={paidText} label="Payé noté et confirmé" mobileLabel="Payé" hint={`${formatMillimes(summary.paidConfirmed)} confirmé · ${formatMillimes(summary.paidNoted)} noté`}/>
+      <SummaryTile icon={<Coins size={20}/>} testId="private-remaining-total" value={remainingText} label="Reste estimé" mobileLabel="Reste" hint="D’après les notes et confirmations"/>
     </div>
+    {summary.excludedLots>0&&<p className="text-sm text-ink/70 min-[701px]:hidden">{summary.pricedLots} lot(s) chiffré(s) sur {summary.lots}</p>}
     {message&&<p role="status" className="rounded-panel border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-teal">{message}</p>}
     {summary.contestedPayments>0&&<p className="rounded-panel border border-amber-300 p-3 text-sm">Versements contestés exclus du reste estimé · {formatMillimes(summary.paidContested)}. Différence à résoudre · {formatMillimes(summary.differenceToResolve)}</p>}
     <GroupInvitation projectId={id} artisans={data.artisans}/>
@@ -122,8 +124,9 @@ export default function ExistingTeamNotebook() {
           {lots.map(l=>{
             const projected=asProjection(l,reviews);
             const current=l.notes.filter(n=>n.kind==='price_noted').at(-1);
-            return <article key={l.id} className="overflow-hidden rounded-xl border border-deck-line">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-s-4 border-vif bg-vif/10 p-3 sm:p-4"><h4 className="min-w-0 break-words font-semibold text-ink">{l.title}</h4>
+            const [LotIcon,iconColor]=lotIcon(l.title);
+            return <article key={l.id} aria-label={l.title} className="overflow-hidden rounded-field border border-deck-line">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-s-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex min-w-0 items-center gap-2 break-words font-semibold text-ink"><LotIcon size={18} aria-hidden="true" className="shrink-0" style={{color:iconColor}}/>{l.title}</h4>
                 <div className="flex flex-wrap items-center gap-2">{projected.price.state==='noted'&&<><strong>{formatMillimes(projected.price.amount)}</strong><Pill tone="clay">Noté par vous</Pill></>}</div></div>
               <div className="space-y-3 p-3 sm:p-4">
                 {l.notes.filter(n=>n.kind!=='price_noted'||n.id!==current?.id).map(n=><div key={n.id} className="flex flex-wrap items-start justify-between gap-2 border-b border-deck-line pb-3 last:border-0"><div className="min-w-0"><p className="font-semibold text-ink">{label(n)}</p>{n.note&&<p className="whitespace-pre-wrap break-words text-sm text-ink/70">{n.note}</p>}{n.noted_on&&<p className="text-xs text-ink/65">{new Date(n.noted_on+'T12:00:00').toLocaleDateString('fr-TN')}</p>}{n.kind==='price_noted'&&<p className="text-xs text-ink/65">Historique du prix</p>}</div><div className="text-end">{n.amount_millimes!==null&&<p className="font-semibold">{formatMillimes(n.amount_millimes)}</p>}<Pill tone="clay">Noté par vous</Pill></div></div>)}
@@ -134,13 +137,20 @@ export default function ExistingTeamNotebook() {
                   <Field id="note-text" label={editor.kind==='scope_noted'?'Périmètre proposé':'Note personnelle'} optional={editor.kind!=='note'&&editor.kind!=='scope_noted'}><textarea id="note-text" className={controlClass()} value={note} maxLength={4000} onChange={e=>setNote(e.target.value)}/></Field>
                   {error&&<FormAlert>{error}</FormAlert>}
                   <div className="flex flex-wrap gap-2"><button type="submit" className={primaryAction} disabled={saving}>{saving?'Enregistrement…':'Enregistrer'}</button><button type="button" className={secondaryAction} disabled={saving} onClick={()=>setEditor(null)}>Annuler</button></div>
-                </form>:<div className="flex flex-wrap gap-2">
-                  <button type="button" className={secondaryAction} onClick={()=>open(l.id,'payment_noted')}><Plus size={16}/>Noter un paiement</button>
-                  <button type="button" className={secondaryAction} onClick={()=>open(l.id,'price_noted')}>{current?'Modifier le prix noté':'Ajouter le prix'}</button>
-                  <button type="button" className={secondaryAction} onClick={()=>open(l.id,'scope_noted')}>Proposer un périmètre</button>
-                  <button type="button" className={secondaryAction} onClick={()=>open(l.id,'note')}>Ajouter une note</button>
+                </form>:<div className="space-y-1">
+                  <div className="flex flex-wrap items-start justify-between gap-x-2">
+                    <button type="button" className={lotAction} onClick={()=>open(l.id,'payment_noted')}><Plus size={16} aria-hidden="true" className="text-vif"/>Noter un paiement</button>
+                    <details className="group min-w-0">
+                      <summary className={cn(lotAction,'cursor-pointer list-none [&::-webkit-details-marker]:hidden')} aria-label={`Autres actions pour ${l.title}`}>Autres actions <ChevronDown size={16} aria-hidden="true" className="transition group-open:rotate-180"/></summary>
+                      <div className="flex flex-col items-start border-s border-deck-line ps-2">
+                        <button type="button" className={lotAction} onClick={()=>open(l.id,'price_noted')}>{current?'Modifier le prix noté':'Ajouter le prix'}</button>
+                        <button type="button" className={lotAction} onClick={()=>open(l.id,'scope_noted')}>Proposer un périmètre</button>
+                        <button type="button" className={lotAction} onClick={()=>open(l.id,'note')}>Ajouter une note</button>
+                        <PrivatePhotos projectId={id} requestId={l.id}/>
+                      </div>
+                    </details>
+                  </div>
                 </div>}
-                <PrivatePhotos projectId={id} requestId={l.id}/>
               </div>
             </article>;
           })}
@@ -155,7 +165,7 @@ export default function ExistingTeamNotebook() {
       <Link className={secondaryAction} href={`/app/native-execution/${id}?section=versements`}>Paiements</Link>
       <Link className={secondaryAction} href={`/app/native-execution/${id}?section=conditions`}>Contrats et conditions</Link>
       <Link className={secondaryAction} href={`/app/native-execution/${id}?section=reception`}>Réception par lot</Link>
-      <Link className={secondaryAction} href={`/app/projects/${id}/ouvrages`}>Ouvrages et quantités</Link>
+      <Link className={secondaryAction} href={`/app/projects/${id}/ouvrages?retour=carnet`}>Ouvrages et quantités</Link>
     </nav>
   </section>;
 }

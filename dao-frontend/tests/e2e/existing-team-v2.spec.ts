@@ -42,6 +42,21 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     expect(await adminRows('project_invitations',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
     expect(await adminRows('publications',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
     await expect(page.getByText(/25\s?000\s?TND/).first()).toBeVisible();
+    await expect(page.getByTestId('private-price-total')).toContainText(/25\s?000/);
+    const firstLot=page.getByRole('article',{name:'Démolition V2 E2E',exact:true});
+    await expect(firstLot.getByRole('button',{name:'Modifier le prix noté'})).toBeHidden();
+    await firstLot.locator('summary').click();
+    await expect(firstLot.getByRole('button',{name:'Modifier le prix noté'})).toBeVisible();
+    await expect(firstLot.getByRole('button',{name:'Ajouter une photo privée'})).toBeVisible();
+    await firstLot.locator('summary').click();
+    await page.getByRole('link',{name:'Ouvrages et quantités'}).click();
+    await expect(page.getByRole('heading',{name:'Ouvrages et quantités'})).toBeVisible();
+    await page.getByRole('link',{name:'Retour au carnet privé'}).click();
+    await expect(page).toHaveURL(/\/existing-team$/);
+    if(info.project.name==='mobile'){
+      await expect(page.getByTestId('mobile-tab-bar').getByRole('link',{name:'Mes chantiers'})).toHaveAttribute('aria-current','page');
+    }
+
     await page.getByRole('button',{name:'Noter un paiement'}).first().click();
     await page.getByLabel('Montant (TND)').fill('500');
     await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
