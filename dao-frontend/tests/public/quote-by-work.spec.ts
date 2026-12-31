@@ -109,7 +109,7 @@ test('Artisan : « Un seul prix » garde le devis simple', async ({ page, isMobi
   expect(sent['/api/bids/items']).toMatchObject({ price_millimes: 17000000 });
 });
 
-test('Client : trois offres comparées, sans cacher ce qui les rend différentes', async ({ page, isMobile }) => {
+test('Client : trois offres comparées, sans cacher ce qui les rend différentes', async ({ page, isMobile }, testInfo) => {
   const line = (offer: number, n: number, quantity: number, price: number, supply = 'included', more = {}) => ({ id: `q${offer}${n}`, bid_item_id: `i${offer}`, section: 'other', designation: works[n].label, unit: 'm²', quantity_milli: quantity * 1000, unit_price_millimes: price * 1000, total_millimes: quantity * price * 1000, position: n + 1, work_item_id: works[n].id, price_tax: 'ht', supply, quality: null, delivery: null, ...more });
   const prices = [15360, 17130, 18900], days = [21, 14, 25], pros = [1, 2, 3].map(n => `40000000-0000-4000-8000-00000000000${n}`);
   await open(page, 'client', {
@@ -138,6 +138,8 @@ test('Client : trois offres comparées, sans cacher ce qui les rend différentes
   await expect(offers.nth(2)).not.toContainText('sous la moyenne');
   await expect(offers.nth(1)).toContainText('5 %au-dessus de la moyenne'); // moyenne des seules offres complètes
   await expect(page.getByRole('grid', { name: 'Prix par ouvrage du lot Maçonnerie et enduits' }).getByRole('row').filter({ hasText: 'Chape' })).toContainText('Sans prix');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath(`offers-completeness-${isMobile ? 'mobile-390' : 'pc-1440'}.png`), fullPage: true });
   await shot(page, 'comparer-offres', isMobile);
   await page.getByRole('button', { name: 'Plus rapide d’abord' }).click();
   await expect(offers.nth(0).getByRole('heading')).toHaveText('Offre 2');
