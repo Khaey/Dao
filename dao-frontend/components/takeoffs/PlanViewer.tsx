@@ -221,7 +221,7 @@ export default function PlanViewer({
               {colors ? (
                 <>
                   <polyline points={path(displayed.slice(0, 2))} />
-                  <polyline className="stroke-teal" points={path(displayed.slice(2))} />
+                  <polyline className="stroke-emerald-700" points={path(displayed.slice(2))} />
                 </>
               ) : closed ? (
                 <polygon points={path(displayed)} className="fill-vif/15" />
@@ -230,7 +230,7 @@ export default function PlanViewer({
               )}
               {displayed.map((p, i) => (
                 <g key={i}>
-                  <circle cx={p.x} cy={p.y} r={radius} fill="white" />
+                  <circle cx={p.x} cy={p.y} r={radius} fill="white" className={colors && i > 1 ? 'stroke-emerald-700' : undefined} />
                   <text x={p.x + radius * 1.2} y={p.y - radius * 1.2} className="fill-ink stroke-none" fontSize={radius * 1.8} fontWeight="700">
                     {colors ? ['A', 'B', 'C', 'D'][i] : `${i + 1}`}
                   </text>
@@ -251,11 +251,11 @@ export default function PlanViewer({
             <path d="M-14 0H14 M0 -14V14" className="stroke-vif" />
           </svg>
         )}
-      {!compact && <div className="flex flex-wrap gap-1 border-t border-deck-line bg-deck-card p-1 text-xs font-semibold">
-        <ToolButton aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
-        <ToolButton onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden />Recentrer</ToolButton>
-        <ToolButton aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
-        <ToolButton onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />Tourner 90°</ToolButton>
+      {!compact && <div className="flex gap-1 border-t border-deck-line bg-deck-card p-1 text-xs font-semibold">
+        <ToolButton className="justify-center px-2" aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
+        <ToolButton className="justify-center px-2" aria-label="Recentrer" title="Recentrer" onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden /></ToolButton>
+        <ToolButton className="justify-center px-2" aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
+        <ToolButton className="justify-center px-2" aria-label="Tourner 90°" title="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden /></ToolButton>
       </div>}
       </div>
     </div>
