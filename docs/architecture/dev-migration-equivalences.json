@@ -5,8 +5,8 @@
   "supabaseProjectRef": "nmbpjdltirotoifwuzat",
   "sourceIssue": 555,
   "sourceIssueLink": "https://github.com/Khaey/Dao/issues/555#issuecomment-6648080461",
-  "expectedGitCount": 205,
-  "expectedDevCount": 240,
+  "expectedGitCount": 231,
+  "expectedDevCount": 267,
   "notes": "Immutable baseline of ledger equivalences, NOT proof of SQL body equality. #555 compared database schema objects and ACLs on 2026-11-05; later BTP T1/T2 object assertions are enforced separately. Every baseline Git blob is pinned; unknown ledger or migration files FAIL.",
   "entries": [
     {
@@ -2391,6 +2391,296 @@
         }
       ],
       "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270101120000_phone_alerts_for_every_notification_v1.sql",
+      "gitBlob": "bf9d6450ac22be802d146c91113748eb18705684",
+      "dev": [
+        {
+          "version": "20261228180004",
+          "name": "phone_alerts_for_every_notification_v1_20270101120000"
+        }
+      ],
+      "provenance": "named-replay:#1027"
+    },
+    {
+      "file": "20270101140000_market_prices_v1.sql",
+      "gitBlob": "d116eb7dd17698222effe08c47b9144ad6c4cf17",
+      "dev": [
+        {
+          "version": "20261228190527",
+          "name": "market_prices_v1_20270101140000"
+        }
+      ],
+      "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270101150000_engineering_account_v1.sql",
+      "gitBlob": "d4d6053e4467e499787bf0590e9bfcb1338a9ba2",
+      "dev": [
+        {
+          "version": "20261228195012",
+          "name": "engineering_account_v1_20270101150000"
+        }
+      ],
+      "provenance": "named-replay:#1014"
+    },
+    {
+      "file": "20270101160000_btp_dao_prices_named_items_v1.sql",
+      "gitBlob": "92365560bc96d49f320643b0b6c207af7dfa5908",
+      "dev": [
+        {
+          "version": "20261228201426",
+          "name": "btp_dao_prices_named_items_v1_20270101160000"
+        }
+      ],
+      "provenance": "named-replay:#836"
+    },
+    {
+      "file": "20270101170000_engineering_control_v1.sql",
+      "gitBlob": "07164da5a08b2c99795f58699f38904661deadf0",
+      "dev": [
+        {
+          "version": "20261228204055",
+          "name": "engineering_control_v1_20270101170000"
+        }
+      ],
+      "provenance": "named-replay:#1014"
+    },
+    {
+      "file": "20270101180000_engineering_fees_v1.sql",
+      "gitBlob": "9a2da4a70d79541af76c2aa92bdc1f97cd48e65d",
+      "dev": [
+        {
+          "version": "20261228211455",
+          "name": "engineering_fees_v1_20270101180000"
+        }
+      ],
+      "provenance": "named-replay:#1014"
+    },
+    {
+      "file": "20270101200000_engineering_offer_opinions_v1.sql",
+      "gitBlob": "d2b7b6399915e0fd6964906965c9644639a06066",
+      "dev": [
+        {
+          "version": "20261229011331",
+          "name": "engineering_offer_opinions_v1_20270101200000"
+        }
+      ],
+      "provenance": "named-replay:#1014"
+    },
+    {
+      "file": "20270101210000_market_prices_refusal_v1.sql",
+      "gitBlob": "4c55ca07270accc70bbb56199f7eb04d37c489ea",
+      "dev": [
+        {
+          "version": "20261229013900",
+          "name": "market_prices_refusal_v1_20270101210000"
+        }
+      ],
+      "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270101220000_engineering_added_mission_v1.sql",
+      "gitBlob": "2b0a001a2acc8e007634dfb5ef13665c91bed5f5",
+      "dev": [
+        {
+          "version": "20261229022837",
+          "name": "engineering_added_mission_v1_20270101220000"
+        }
+      ],
+      "provenance": "named-replay:#1014"
+    },
+    {
+      "file": "20270101230000_market_prices_start_v1.sql",
+      "gitBlob": "d0dc6dd69a8c1ac2784c98648dad43d94bda2c39",
+      "dev": [
+        {
+          "version": "20261229040749",
+          "name": "market_prices_start_v1_20270101230000"
+        }
+      ],
+      "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270102000000_collaborative_creation_replay_v1.sql",
+      "gitBlob": "d013402cf7dfdac93d009f08e86dc29be414b91b",
+      "dev": [
+        {
+          "version": "20261229065239",
+          "name": "collaborative_creation_replay_v1_20270102000000"
+        }
+      ],
+      "provenance": "named-replay:#1057"
+    },
+    {
+      "file": "20270102010000_no_self_offer_v1.sql",
+      "gitBlob": "dfe10855fc5288bdaa03084e7c02717c59d024b8",
+      "dev": [
+        {
+          "version": "20261229065820",
+          "name": "no_self_offer_v1_20270102010000"
+        }
+      ],
+      "provenance": "named-replay:#1057"
+    },
+    {
+      "file": "20270102020000_btp_quotes_works_v1.sql",
+      "gitBlob": "9bfc3964f38efa78b13c85ef2ef017a3c8f1c335",
+      "dev": [
+        {
+          "version": "20261229072307",
+          "name": "btp_quotes_works_v1_20270102020000"
+        }
+      ],
+      "provenance": "named-replay:#836"
+    },
+    {
+      "file": "20270102040000_engineering_dao_office_v1.sql",
+      "gitBlob": "365af0d41b4a50d00f3a85ba7bd8585d2ead3e8c",
+      "dev": [
+        {
+          "version": "20261229095148",
+          "name": "engineering_dao_office_v1_20270102040000"
+        }
+      ],
+      "provenance": "named-replay:#1014"
+    },
+    {
+      "file": "20270102060000_offer_analysis_v1.sql",
+      "gitBlob": "407e3a3b83409a94fc9397d261cd9bb3959a64fb",
+      "dev": [
+        {
+          "version": "20261229101904",
+          "name": "offer_analysis_v1_20270102060000"
+        }
+      ],
+      "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270102070000_offer_analysis_open_v1.sql",
+      "gitBlob": "4fe2bab66eb942a946840f50053c037584b5ca5c",
+      "dev": [
+        {
+          "version": "20261229110830",
+          "name": "offer_analysis_open_v1_20270102070000"
+        }
+      ],
+      "provenance": "named-replay:#1012"
+    },
+    {
+      "file": "20270102080000_direct_offer_notification_target_v1.sql",
+      "gitBlob": "b0a62c7adfb937d9f46d623f6c6ff79561fd0840",
+      "dev": [
+        {
+          "version": "20261229140638",
+          "name": "direct_offer_notification_target_v1_20270102080000"
+        }
+      ],
+      "provenance": "named-replay:#1027"
+    },
+    {
+      "file": "20270102083000_work_contract_amendments_v1.sql",
+      "gitBlob": "5437bf3318ab44a264084e78e6c7ed44871249c8",
+      "dev": [
+        {
+          "version": "20261229141903",
+          "name": "work_contract_amendments_v1_20270102083000"
+        }
+      ],
+      "provenance": "named-replay:#1083"
+    },
+    {
+      "file": "20270102090000_phone_alerts_choices_v1.sql",
+      "gitBlob": "a260fb52dea4663ec2974a1c872ab070846f3eca",
+      "dev": [
+        {
+          "version": "20261229143631",
+          "name": "phone_alerts_choices_v1_part1_20270102090000"
+        },
+        {
+          "version": "20261229143643",
+          "name": "phone_alerts_choices_v1_part2_20270102090000"
+        }
+      ],
+      "provenance": "named-replay:#1027"
+    },
+    {
+      "file": "20270102050000_project_messaging_cursor_read_v1.sql",
+      "gitBlob": "5c91ca6da56b9c7bac748f6e38b6e9f8576c3e16",
+      "dev": [
+        {
+          "version": "20261229164459",
+          "name": "project_messaging_cursor_read_v1_20270102050000"
+        }
+      ],
+      "provenance": "named-replay:#1067"
+    },
+    {
+      "file": "20270102100000_supplier_account_v1.sql",
+      "gitBlob": "782d48843f0d9e8db05e29c838490ceef84c492d",
+      "dev": [
+        {
+          "version": "20261229181856",
+          "name": "supplier_account_v1_20270102100000"
+        }
+      ],
+      "provenance": "named-replay:#1088"
+    },
+    {
+      "file": "20270102110000_settings_missing_v1.sql",
+      "gitBlob": "64df0a7e5f15b11b7f7f79a7e5bd54ef0eb85228",
+      "dev": [
+        {
+          "version": "20261229183000",
+          "name": "settings_missing_v1_20270102110000"
+        }
+      ],
+      "provenance": "named-replay:#1091"
+    },
+    {
+      "file": "20270102120000_supply_requests_v1.sql",
+      "gitBlob": "b662eae2ad318e84c1c1f27465013a1e41ddbc80",
+      "dev": [
+        {
+          "version": "20261229192505",
+          "name": "supply_requests_v1_20270102120000"
+        }
+      ],
+      "provenance": "named-replay:#1088"
+    },
+    {
+      "file": "20270102130000_account_preferences_v1.sql",
+      "gitBlob": "947e84fdeab6e26c6c6dac7ba368a5120f54c8dc",
+      "dev": [
+        {
+          "version": "20261229224740",
+          "name": "account_preferences_v1_20270102130000"
+        }
+      ],
+      "provenance": "named-replay:#1097"
+    },
+    {
+      "file": "20270102131500_project_closure_snapshot_v1.sql",
+      "gitBlob": "eb74c4e23bcfe959ecf961e5b876b5cb2e77e5d8",
+      "dev": [
+        {
+          "version": "20261231000854",
+          "name": "project_closure_snapshot_v1_20270102131500"
+        }
+      ],
+      "provenance": "named-replay:#1081"
+    },
+    {
+      "file": "20270102140000_supply_rentals_v1.sql",
+      "gitBlob": "8a2a668949eef9438fe4c1b6e0a1d548d8c30cc9",
+      "dev": [
+        {
+          "version": "20261230013903",
+          "name": "supply_rentals_v1_20270102140000"
+        }
+      ],
+      "provenance": "named-replay:#1088"
     }
   ],
   "ledgerOnly": [

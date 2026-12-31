@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Button, Card, Input } from './ui';
+import { useKeptInput } from '../lib/i18n/keep-input';
 import { supabaseBrowser } from '../lib/supabase-browser';
 import { paymentLabels, projectApi, stageLabels } from '../lib/collaboration';
 import InvitationEmailButton, { PreparedInvitation } from './InvitationEmailButton';
@@ -27,14 +28,18 @@ type TeamInvitation = PreparedInvitation & {
 const moneyToMillimes = (value: string) => value.trim() === '' ? null : Math.round(Number(value) * 1000);
 
 export default function CollaborativeProjectForm({ contractor }: { contractor: boolean }) {
-  const nextArtisanKey = useRef(2);
-  const [step, setStep] = useState(1);
-  const [title, setTitle] = useState(''); const [description, setDescription] = useState('');
-  const [governorate, setGovernorate] = useState(''); const [territories, setTerritories] = useState<{ id: string; name_fr: string }[]>([]);
+  const [kept, keep] = useKeptInput<{ title: string; description: string; stage: string; payment: string; privateAccess: boolean; artisans: ArtisanDraft[]; creationId: string; step: number; governorate: string; recipientName: string; email: string }>('chantier-client');
+  // Même identifiant à chaque essai : une réponse perdue ne crée pas un second chantier.
+  const creationId = useRef(kept.creationId ?? '');
+  const [step, setStep] = useState(kept.step ?? 1);
+  const [title, setTitle] = useState(kept.title ?? ''); const [description, setDescription] = useState(kept.description ?? '');
+  const [governorate, setGovernorate] = useState(kept.governorate ?? ''); const [territories, setTerritories] = useState<{ id: string; name_fr: string }[]>([]);
   const [trades, setTrades] = useState<Trade[]>([]);
-  const [stage, setStage] = useState('not_started'); const [payment, setPayment] = useState('not_set');
-  const [recipientName, setRecipientName] = useState(''); const [email, setEmail] = useState(''); const [privateAccess, setPrivateAccess] = useState(false);
-  const [artisans, setArtisans] = useState<ArtisanDraft[]>([{ key: 1, recipientName: '', email: '', tradeId: '', lotTitle: '', budget: '' }]);
+  const [stage, setStage] = useState(kept.stage ?? 'not_started'); const [payment, setPayment] = useState(kept.payment ?? 'not_set');
+  const [recipientName, setRecipientName] = useState(kept.recipientName ?? ''); const [email, setEmail] = useState(kept.email ?? ''); const [privateAccess, setPrivateAccess] = useState(kept.privateAccess ?? false);
+  const [artisans, setArtisans] = useState<ArtisanDraft[]>(kept.artisans ?? [{ key: 1, recipientName: '', email: '', tradeId: '', lotTitle: '', budget: '' }]);
+  const nextArtisanKey = useRef(Math.max(...artisans.map(item => item.key)) + 1);
+  keep({ title, description, stage, payment, privateAccess, artisans, creationId: creationId.current, step, governorate, recipientName, email });
   const [projectId, setProjectId] = useState(''); const [link, setLink] = useState('');
   const [invitation, setInvitation] = useState<PreparedInvitation | null>(null);
   const [teamInvitations, setTeamInvitations] = useState<TeamInvitation[]>([]);
@@ -108,11 +113,13 @@ export default function CollaborativeProjectForm({ contractor }: { contractor: b
   async function create(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(''); setCopied(false); setCopiedInvitationId('');
     try {
+      creationId.current ||= crypto.randomUUID();
       if (!contractor) {
         const teamError = validateTeam();
         if (teamError) throw new Error(teamError);
         const result = await projectApi<{ id: string; invitations: any[] }>('/api/projects', {
           project_origin: 'client_existing_team',
+          creation_id: creationId.current,
           title: title.trim(),
           description: description.trim(),
           governorate_id: governorate,
@@ -145,6 +152,7 @@ export default function CollaborativeProjectForm({ contractor }: { contractor: b
       // must never create a duplicate contractor-created project.
       const id = projectId || (await projectApi('/api/projects', {
         project_origin: 'contractor_existing_client',
+        creation_id: creationId.current,
         title: title.trim(), description: description.trim(), governorate_id: governorate,
         project_stage: stage, payment_status: payment,
       })).id;
@@ -159,7 +167,8 @@ export default function CollaborativeProjectForm({ contractor }: { contractor: b
       setLink(`${window.location.origin}/invite/${invite.token}`);
       setInvitation({ id: invite.id, token: invite.token, hasEmail: Boolean(email.trim()) });
     } catch (exception: any) {
-      setError(exception.message);
+      const offline = exception instanceof TypeError || /fetch|network/i.test(String(exception?.message));
+      setError(offline ? 'La connexion a été interrompue. Réessayez : aucun doublon ne sera créé.' : exception.message);
     } finally {
       setSaving(false);
     }

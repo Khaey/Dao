@@ -29,6 +29,7 @@ export class ProjectService {
           p_stage: input.project_stage ?? 'not_started',
           p_payment_status: input.payment_status ?? 'not_set',
           p_team: input.team,
+          p_project_id: input.creation_id ?? null,
         });
       }
       return this.command('create_collaborative_project', {
@@ -40,6 +41,7 @@ export class ProjectService {
         p_locality_id: input.locality_id ?? null,
         p_stage: input.project_stage ?? 'not_started',
         p_payment_status: input.payment_status ?? 'not_set',
+        p_project_id: input.creation_id ?? null,
       });
     }
     if (Array.isArray(input.lots)) {

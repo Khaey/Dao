@@ -132,3 +132,24 @@ test('three-party contract API: only a known choice, a checked final copy and a 
   for (const bad of ['dao=mine', `dao=all&award_id=${A}`]) assert.equal((await get(bad)).status, 400);
   assert.equal(workContractError({ code: '42501', hint: 'contract_signer_only' }).code, 'SIGNER_ONLY');
 });
+
+const amendment = { number: 1, changes: 'Dalle de la terrasse agrandie de 12 m².', extraDays: 6, previousMillimes: '42000000', contractReference: 'CT-1A2B3C4D', contractSignedAt: '2026-12-20T09:00:00Z' };
+const amended = { ...three, reference: 'AV-5E6F7A8B', content: { ...three.content, terms: null, clauses: null, amendment } };
+
+test('amendment PDF: names the untouched contract, the change, the price gap and the same signatures', () => {
+  const pdf = workContractPdf(amended); const raw = Buffer.from(pdf.bytes).toString('latin1'); assert.equal(pdf.filename, 'avenant-av-5e6f7a8b.pdf');
+  for (const part of ['AVENANT N° 1', 'CT-1A2B3C4D', 'Dalle de la terrasse', '42 000 TND', '+1 500 TND', '43 500 TND', '6 jours', 'Nadia Exemple']) assert.equal(raw.includes(part), true, part);
+  const two = Buffer.from(workContractPdf({ ...amended, content: { ...amended.content, dao: null, totalMillimes: '42000000' } }).bytes).toString('latin1');
+  assert.equal(two.includes('Nadia Exemple'), false); assert.equal(two.includes('inchang'), true); assert.equal(two.includes('En plus'), false);
+  if (process.env.AMENDMENT_PDF) writeFileSync(process.env.AMENDMENT_PDF, pdf.bytes);
+});
+
+test('amendment API: the price is never sent, and each PDF is read by its own id', async () => {
+  const body = { action: 'amend', idempotencyKey: key, awardId: A, changes: ' Début décalé au 12 janvier. ', extraDays: 6 };
+  assert.deepEqual(normalizeWorkContractCommand(body)!.input, { awardId: A, changes: 'Début décalé au 12 janvier.', extraDays: '6' });
+  for (const bad of [{ changes: '' }, { changes: 'non' }, { extraDays: 0 }, { extraDays: 1000 }, { extraDays: '6' }, { totalMillimes: '1' }]) assert.equal(normalizeWorkContractCommand({ ...body, ...bad }), null, JSON.stringify(bad));
+  const h = harness(); assert.equal((await (await h.post({ ...body, changes: 'التنظيف كل يوم' })).json() as any).code, 'LATIN_ONLY');
+  const get = (query: string) => h.handler(new Request(`https://dao.test/api/contracts/work?award_id=${A}&${query}`, { headers: { authorization: 'Bearer ok' } }));
+  assert.equal((await get(`amendment_id=${C}`)).status, 400); assert.equal((await get('format=pdf&amendment_id=x')).status, 400); assert.equal((await get(`format=pdf&amendment_id=${C}`)).status, 404);
+  assert.equal(workContractError({ code: '23514', hint: 'contract_not_signed' }).code, 'NOT_SIGNED');
+});

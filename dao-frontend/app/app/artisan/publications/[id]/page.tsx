@@ -1,4 +1,5 @@
 'use client';
+import { tunisDay } from '../../../../../lib/tunis-day';
 import { formatMillimes } from '../../../../../lib/money';
 
 import PublishedWorks from '../../../../../components/work-items/PublishedWorks';
@@ -6,12 +7,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
+import { offerAlerts } from '../../../../../lib/phone';
 import { CalendarClock, CalendarDays, CheckCircle2, ChevronDown, Clock, Download, FileText, Hammer, HelpCircle, Lock, Package, Paperclip, Plus, Ruler, Send, Trash2, Wallet } from 'lucide-react';
 import { Badge, useConfirm, useUnsavedChanges } from '../../../../../components/ui';
 import { ToolButton } from '../../../../../components/ui/layout';
 import { StaffButton } from '../../../../../components/backoffice/PageChrome';
 import { DeckCard, LotTitle } from '../../../../../components/referential/DeckTools';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
+import { SupplyCard } from '../../../../../components/supply/BuyerPages';
+import { preferencesOrNull } from '../../../../../lib/account-preferences';
 import QuoteByWork, { deckField } from '../../../../../components/artisan/QuoteByWork';
 import { decimalToMilli, hasPrice, lineTotal, quoteLineFromRow, quotePayload, quoteProblem, quoteRows, quoteTotal, type QuoteLine } from '../../../../../lib/bid-quote';
 import { SubLotLinksEditor, SubLotsEditor } from '../../../../../components/artisan/BidSubLots';
@@ -65,6 +69,7 @@ export default function ArtisanPublicationDetail() {
   // Façon de chiffrer un lot dont le Client a listé les ouvrages ; sans choix, « Prix par ouvrage ».
   const [onePrice, setOnePrice] = useState<Record<string, boolean>>({});
   const [validUntil, setValidUntil] = useState('');
+  const [usualTax, setUsualTax] = useState<string>();
   const [quoteTerms, setQuoteTerms] = useState('');
   const [materialReferences, setMaterialReferences] = useState('');
   const [subLots, setSubLots] = useState<Record<string, SubLotDraft[]>>({});
@@ -92,6 +97,9 @@ export default function ArtisanPublicationDetail() {
     const publicationResult = await supabase.from('publications').select('id,project_id,visibility,status,published_at,safe_title,safe_description,project_type,surface_m2,desired_start_date,indicative_budget_millimes,submission_deadline').eq('id', id).single();
     if (publicationResult.error || !publicationResult.data) { setError('DAO indisponible ou non accessible.'); setLoading(false); return; }
     const p = publicationResult.data as Publication;
+    // Compte Client et Artisan : la base refuse déjà cette offre, on le dit avant la saisie.
+    const own = await supabase.from('projects').select('id').eq('id', p.project_id).eq('client_id', userData.user.id).maybeSingle();
+    if (own.data) { setError('Ce chantier est le vôtre : vous ne pouvez pas y répondre comme Artisan.'); setLoading(false); return; }
     const [lotResult, tradeResult, bidResult, availabilityResult] = await Promise.all([
       supabase.from('publication_requests').select('id,request_version_id,trade_id,safe_title,safe_scope,technical_scope,works_scope').eq('publication_id', id),
       supabase.from('trades').select('id,name_fr').eq('active', true),
@@ -145,6 +153,11 @@ export default function ArtisanPublicationDetail() {
         if (!documentResult.error) setDocuments((documentResult.data ?? []) as QuoteDocument[]);
       }
     }
+    if (!nextVersion) {
+      // Un devis neuf prend les habitudes écrites dans Paramètres ; tout reste modifiable.
+      const mine = await preferencesOrNull(); setUsualTax(mine?.priceTax ?? undefined);
+      if (mine?.quoteDays) setValidUntil(tunisDay(new Date(Date.now() + mine.quoteDays * 864e5)));
+    }
     const referentResult = await supabase.rpc('bid_link_referents', { p_publication_id: id });
     setReferents(referentResult.error ? [] : ((referentResult.data ?? []) as Referent[]));
     setPublication(p); setLots(nextLots); setVersion(nextVersion);
@@ -172,7 +185,7 @@ export default function ArtisanPublicationDetail() {
   // Un lot dont le Client a listé les ouvrages se chiffre ouvrage par ouvrage, ou en un seul prix.
   const hasWorks = (lot: Lot) => Boolean(lot.works_scope?.length) && (quoteLinesAllowed || Boolean(quoteLines[lot.request_version_id]?.length));
   const byWork = (lot: Lot) => hasWorks(lot) && !onePrice[lot.request_version_id];
-  const detailsOf = (lot: Lot): QuoteLine[] => byWork(lot) ? quoteRows(lot.works_scope ?? [], quoteLines[lot.request_version_id] ?? []) : hasWorks(lot) ? [] : quoteLines[lot.request_version_id] ?? [];
+  const detailsOf = (lot: Lot): QuoteLine[] => byWork(lot) ? quoteRows(lot.works_scope ?? [], quoteLines[lot.request_version_id] ?? [], version ? undefined : usualTax) : hasWorks(lot) ? [] : quoteLines[lot.request_version_id] ?? [];
   function toggleLot(lotId: string, checked: boolean) {
     const next = checked ? (multiLotAllowed ? [...selected.filter(item => item !== lotId), lotId] : [lotId]) : selected.filter(item => item !== lotId);
     if (next.length < 2) setIndivisible(false);
@@ -262,7 +275,7 @@ export default function ArtisanPublicationDetail() {
         const submitResponse = await fetch('/api/bids/submit', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ version_id: versionId }) });
         const submitBody = await submitResponse.json();
         if (!submitResponse.ok) throw new Error(submitBody.error || 'Soumission de l’offre refusée.');
-        setVersion(submitBody.data); setMessage('Votre offre a été soumise. Elle est maintenant figée et visible par le client selon ses droits.');
+        setVersion(submitBody.data); setMessage('Votre offre a été soumise. Elle est maintenant figée et visible par le client selon ses droits.');offerAlerts('offre');
       } else setMessage('Brouillon enregistré. Vous pouvez encore le modifier avant la soumission.');
       await load();
     } catch (cause: any) { setError(cause?.message || 'Une erreur est survenue.'); } finally { setSaving(false); }
@@ -304,6 +317,7 @@ export default function ArtisanPublicationDetail() {
   ];
   return <section className="mx-auto max-w-6xl space-y-3.5">{confirmDialog}
     <ProjectHero slim as="h1" photo="/simulateur/construire.webp" title="Mon devis" back={{ href: '/app/artisan', label: 'DAO disponibles' }}><span>{publication.safe_title}</span>{hint && <> · <span>{hint.text}</span></>}</ProjectHero>
+    <SupplyCard projectId={publication.project_id} />
     <DeckCard label="Le chantier">
       <div className="flex flex-wrap items-center gap-2"><Badge>{visibilityLabel[publication.visibility] ?? 'DAO'}</Badge><Badge tone={closed ? 'red' : 'teal'}>{closed ? 'Fermé' : 'Ouvert'}</Badge></div>
       {publication.safe_description && <p className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-ink/70">{publication.safe_description}</p>}
@@ -347,7 +361,7 @@ export default function ArtisanPublicationDetail() {
       <section className="rounded-field border border-deck-line p-4 sm:p-5" aria-labelledby="quote-pdf-title"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id="quote-pdf-title" className="flex items-center gap-2 font-bold text-ink"><Paperclip aria-hidden="true" size={17} />Devis PDF</h3><p className="mt-1 text-sm text-black/55">Facultatif · PDF privé de {maxUploadMb} Mo maximum · lié uniquement à cette version.</p></div>{pdfAllowed||documents.length?null:<p className="text-sm text-black/55">{RESTRICTED_MESSAGE}</p>}{pdfAllowed&&<label className={`inline-flex min-h-11 items-center gap-2 rounded-field bg-white px-4 text-sm font-semibold text-ink ring-1 ring-inset ring-black/10 ${editable&&!uploading?'cursor-pointer hover:bg-sand':'cursor-not-allowed opacity-60'}`}><FileText aria-hidden="true" size={16}/>{uploading?'Contrôle du PDF…':documents.length?'Remplacer / ajouter':'Joindre un PDF'}<input className="sr-only" type="file" accept="application/pdf,.pdf" disabled={!editable||uploading} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void uploadQuote(file);}} /></label>}</div>
       {documents.length===0?(pdfAllowed&&<p className="mt-3 text-sm text-black/50">Aucun devis PDF joint — l’offre en ligne reste valide.</p>):<ul className="mt-3 space-y-2">{documents.map(document=><li key={document.id} className="flex flex-col gap-2 rounded-field bg-white p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-semibold text-ink">{document.original_name}</p><p className="text-xs text-black/50">{(document.size_bytes/1024/1024).toFixed(2)} Mo · {document.status==='approved'?'PDF contrôlé':'Contrôle en cours'}</p></div><div className="flex gap-2"><ToolButton  onClick={()=>void downloadQuote(document.id)}><Download aria-hidden="true" size={15}/>Voir</ToolButton>{editable&&<ToolButton disabled={uploading} className={danger} onClick={()=>void deleteQuote(document.id)}><Trash2 aria-hidden="true" size={15}/>Retirer</ToolButton>}</div></li>)}</ul>}</section>
       <SubLotLinksEditor links={subLotLinks} editable={editable} referents={referents} ownNodes={selectedLots.flatMap(lot => (subLots[lot.request_version_id] ?? []).map(item => ({ key: item.key, title: item.title, lotTitle: lot.safe_title })))} onChange={setSubLotLinks} />
-      <section className="grid gap-3 rounded-field border border-black/[0.08] p-4 sm:grid-cols-2"><label className={fieldLabel}>Validité annoncée du devis<input className={field} type="date" min={new Date().toISOString().slice(0,10)} disabled={!editable} value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label><label className={fieldLabel}>Matériaux / références<input className={field} disabled={!editable} value={materialReferences} onChange={e=>setMaterialReferences(e.target.value)} placeholder="Marques ou références proposées"/></label><label className={`${fieldLabel} sm:col-span-2`}>Conditions / garantie annoncées<textarea className={`${area} min-h-20`} disabled={!editable} value={quoteTerms} onChange={e=>setQuoteTerms(e.target.value)} placeholder="Conditions commerciales ou garantie, sans déduction fiscale automatique"/></label></section>
+      <section className="grid gap-3 rounded-field border border-black/[0.08] p-4 sm:grid-cols-2"><label className={fieldLabel}>Validité annoncée du devis<input className={field} type="date" min={tunisDay()} disabled={!editable} value={validUntil} onChange={e=>setValidUntil(e.target.value)}/></label><label className={fieldLabel}>Matériaux / références<input className={field} disabled={!editable} value={materialReferences} onChange={e=>setMaterialReferences(e.target.value)} placeholder="Marques ou références proposées"/></label><label className={`${fieldLabel} sm:col-span-2`}>Conditions / garantie annoncées<textarea className={`${area} min-h-20`} disabled={!editable} value={quoteTerms} onChange={e=>setQuoteTerms(e.target.value)} placeholder="Conditions commerciales ou garantie, sans déduction fiscale automatique"/></label></section>
       </div></details>
       <p className="flex items-start gap-2 text-[13px] text-[#5E584F]"><Lock size={15} aria-hidden="true" className="mt-0.5 shrink-0" /><span>Seul le Client de ce chantier voit votre devis, avec l’équipe D.A.O.</span></p>
       </DeckCard>}

@@ -48,7 +48,7 @@ test('commission amounts are whole millimes and a rate is never guessed', () => 
 test('Client accepts the percentage before it applies', async ({ page }) => {
   const sent = await openPayments(page, { ...base, accepted: false, inForce: null });
   const card = page.getByTestId('client-commission');
-  await expect(card).toContainText('2 % HT'); await expect(card).toContainText('0 TND'); await expect(card).toContainText('238 TND');
+  await expect(card).toContainText('2 % HT'); await expect(card).toContainText('Rien à payer aujourd’hui'); await expect(card.getByText('0 TND', { exact: true })).toHaveCount(0); await expect(card).toContainText('238 TND');
   await expect(page.getByTestId('commission-total')).toHaveCount(0);
   await shot(page, '3-client-accord'); await shot(page, '3b-client-accord-pourcentage', 'client-commission');
   await card.getByRole('button', { name: 'Accepter, sans rien payer aujourd’hui' }).click();
@@ -89,7 +89,7 @@ test('Client pays the Artisan and D.A.O. by two transfers, declared together', a
   await expect(page.getByText('l’argent des travaux va directement à l’Artisan')).toBeVisible();
   await shot(page, '4-client-virement', 'payment-request');
   await request.getByRole('button', { name: 'J’ai fait les deux virements' }).click();
-  const form = page.getByTestId('payment-form'); await form.getByLabel('Date du versement').fill('2026-12-27'); await form.getByRole('button', { name: 'Déclarer' }).click();
+  const form = page.getByTestId('payment-form'); await form.getByLabel('Date du paiement').fill('2026-12-27'); await form.getByRole('button', { name: 'Noter' }).click();
   await expect(page.getByTestId('client-commission')).toContainText('238 TND déclarés'); expect(sent[0]).toMatchObject({ action: 'declare', amountMillimes: '238000' });
 });
 
@@ -122,7 +122,7 @@ test('the Artisan never sees the commission', async ({ page }) => {
 });
 
 test('Admin sets the commission of one project', async ({ page }) => {
-  const sent: any[] = []; let commission: any = { ...base, role: 'admin', termsId: null, mode: 'none', rateBps: null, inForce: null };
+  const sent: any[] = []; let commission: any = { ...base, role: 'admin', termsId: null, mode: 'none', rateBps: null, inForce: null, defaults: { percent: 3, vatBps: 1900 } };
   const version = { id: id(5), version_no: 1, title: 'Villa à Sousse', status: 'approved', project_type: 'construction', description: 'Construction d’une villa.', indicative_budget_millimes: 60000000, created_at: '2026-12-20T09:00:00Z' };
   await page.route('**/rest/v1/**', r => r.fulfill({ json: [] }));
   await page.route('**/rest/v1/rpc/project_review_history', r => r.fulfill({ json: { events: [], versions: [] } }));
@@ -132,6 +132,8 @@ test('Admin sets the commission of one project', async ({ page }) => {
   await signIn(page, 'dao_admin', 'Équipe D.A.O.'); await page.goto(`/app/dao/projects/${projectId}`);
   const card = page.getByTestId('commission-setting'); await expect(card).toContainText('Sans commission');
   await card.getByRole('button', { name: 'Modifier' }).click();
+  // La commission suggérée remplit le formulaire ; rien n'est envoyé sans l'Admin.
+  await expect(card.getByLabel('Pourcentage HT')).toHaveValue('3'); expect(sent).toHaveLength(0); await card.getByLabel('Pourcentage HT').fill('');
   await card.getByRole('radio', { name: /À chaque paiement/ }).check(); await expect(card.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   await card.getByLabel('Pourcentage HT').fill('2'); await expect(card.getByTestId('commission-example')).toContainText('238 TND');
   await shot(page, '1-admin-pourcentage', 'commission-setting');

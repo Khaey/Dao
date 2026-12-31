@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Copy, Lock, Plus, Trash2 } from 'lucide-react';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
 import { paymentLabels, projectApi, stageLabels } from '../../../../../lib/collaboration';
+import { useKeptInput } from '../../../../../lib/i18n/keep-input';
 import { cn } from '../../../../../lib/utils';
 import InvitationEmailButton from '../../../../../components/InvitationEmailButton';
 import { primaryAction, secondaryAction } from '../../_components/ProjectUi';
@@ -29,12 +30,16 @@ const stageHints: Record<string, string> = { not_started: 'Les travaux n’ont p
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => void }) {
-  const nextArtisanKey = useRef(2);
-  const [title, setTitle] = useState(''); const [description, setDescription] = useState('');
-  const [place, setPlace] = useState<Place | null>(null);
+  const [kept, keep] = useKeptInput<{ title: string; description: string; stage: string; payment: string; privateAccess: boolean; artisans: ArtisanDraft[]; creationId: string; place: Place | null }>('chantier-equipe');
+  // Même identifiant à chaque essai : une réponse perdue ne crée pas un second chantier.
+  const creationId = useRef(kept.creationId ?? '');
+  const [title, setTitle] = useState(kept.title ?? ''); const [description, setDescription] = useState(kept.description ?? '');
+  const [place, setPlace] = useState<Place | null>(kept.place ?? null);
   const [trades, setTrades] = useState<Trade[]>([]); const [referenceError, setReferenceError] = useState(false);
-  const [stage, setStage] = useState('not_started'); const [payment, setPayment] = useState('not_set'); const [privateAccess, setPrivateAccess] = useState(false);
-  const [artisans, setArtisans] = useState<ArtisanDraft[]>([{ key: 1, recipientName: '', email: '', tradeId: '', lotTitle: '', budget: '' }]);
+  const [stage, setStage] = useState(kept.stage ?? 'not_started'); const [payment, setPayment] = useState(kept.payment ?? 'not_set'); const [privateAccess, setPrivateAccess] = useState(kept.privateAccess ?? false);
+  const [artisans, setArtisans] = useState<ArtisanDraft[]>(kept.artisans ?? [{ key: 1, recipientName: '', email: '', tradeId: '', lotTitle: '', budget: '' }]);
+  const nextArtisanKey = useRef(Math.max(...artisans.map(item => item.key)) + 1);
+  keep({ title, description, stage, payment, privateAccess, artisans, creationId: creationId.current, place });
   const [projectId, setProjectId] = useState(''); const [teamInvitations, setTeamInvitations] = useState<TeamInvitation[]>([]);
   const [error, setError] = useState(''); const [fieldErrors, setFieldErrors] = useState<FieldErrors>({}); const [saving, setSaving] = useState(false);
   const [copiedInvitationId, setCopiedInvitationId] = useState('');
@@ -73,8 +78,10 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
     if (message || !place) { setError(message); const [key, field] = Object.keys(fields)[0].split('.'); focusField(field ? `artisan-${key}-${field}` : key); return; }
     setSaving(true); setError(''); setCopiedInvitationId('');
     try {
+      creationId.current ||= crypto.randomUUID();
       const result = await projectApi<{ id: string; invitations: any[] }>('/api/projects', {
         project_origin: 'client_existing_team',
+        creation_id: creationId.current,
         title: title.trim(),
         description: description.trim(),
         governorate_id: place.governorateId,
@@ -90,11 +97,12 @@ export default function ClientTeamProjectForm({ onCancel }: { onCancel: () => vo
         })),
       });
       setProjectId(result.id);
+      // Nouvel essai alors que chaque artisan a déjà répondu : plus aucun lien à montrer, on ouvre le chantier.
+      if (!result.invitations?.length) { window.location.assign(`/app/projects/${result.id}?tab=team`); return; }
       setTeamInvitations((result.invitations ?? []).map(item => ({ id: item.id, token: item.token, recipientName: item.recipient_name, email: item.recipient_email, lotTitle: item.lot_title, requestId: item.request_id, link: `${window.location.origin}/invite/${item.token}` })));
     } catch (exception: any) {
-      // A network failure may hide a creation that succeeded: never encourage a blind retry.
       const offline = exception instanceof TypeError || /fetch|network/i.test(String(exception?.message));
-      setError(offline ? 'La connexion a été interrompue. Vérifiez dans Mes chantiers si le chantier a été créé avant de réessayer.' : exception.message || 'Création impossible pour le moment.');
+      setError(offline ? 'La connexion a été interrompue. Réessayez : aucun doublon ne sera créé.' : exception.message || 'Création impossible pour le moment.');
     } finally { setSaving(false); }
   }
 

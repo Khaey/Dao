@@ -37,10 +37,16 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await page.reload();
   await openProjectTab(page, 'Preuves');
   await expect(page.getByText('Votre lot', { exact: true })).toBeVisible();
+  const declaration = page.locator('details').filter({ hasText: 'Déclarer un avancement' });
+  await declaration.locator('summary').click();
+  await declaration.getByLabel('Progression déclarée (%)').fill('20');
+  await declaration.getByLabel('Justification').fill('Déclaration initiale à 20 %.');
+  await declaration.getByRole('button', { name: 'Ajouter l’avancement' }).click();
+  await expect(page.getByRole('status')).toContainText('Avancement du lot ajouté');
   const intervention = page.locator('details').filter({ hasText: 'Consigner une intervention' });
   await intervention.locator('summary').click();
   await intervention.getByLabel('Rapport court').fill('Pose du réseau principal et contrôle visuel.');
-  await intervention.getByLabel('Progression après intervention — facultatif').fill('45');
+  await intervention.getByLabel('Progression après intervention — facultatif').fill('20');
   await intervention.getByText('preuve-intervention.jpg', { exact: true }).click();
   await intervention.getByRole('button', { name: 'Ajouter l’intervention' }).click();
   await expect(page.getByRole('status')).toContainText('Intervention ajoutée');
@@ -53,6 +59,41 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const clientContext = await browser.newContext({ viewport: testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
   const client = await clientContext.newPage();
   await login(client, e2eClient!);
+  // #1098: six surfaces Client, rechargées séparément, et carte du chantier.
+  for (const tab of ['documents', 'equipe', 'historique', 'consultation', 'travaux', 'preuves']) {
+    await client.goto(`/app/projects/${project.projectId}?tab=${tab}`);
+    await expect(client.locator('section[aria-labelledby="project-title"]')).toBeVisible();
+    if (['documents', 'equipe', 'historique', 'consultation'].includes(tab)) {
+      const tile = client.getByTestId('project-progress-tile');
+      await expect(tile.locator('..')).toContainText('Avancement déclaré');
+      await expect(tile).toContainText('20 %');
+      const four = client.getByTestId('project-overview-tiles').locator(':scope > div');
+      await expect(four).toHaveCount(4);
+      const tops = await four.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+      expect(new Set(tops).size).toBe(1);
+    } else if (tab === 'travaux') {
+      await expect(client.locator('section[aria-labelledby="project-title"]').getByText('20 %', {exact:true}).filter({visible:true}).first()).toBeVisible();
+    } else {
+      await expect(client.getByText(/Avancement déclaré.*20 %/).first()).toBeVisible();
+    }
+    if (testInfo.project.name === 'desktop') await expect(client.getByTestId('sidebar-project-card')).toContainText('20 %');
+    await expect(client.locator('section[aria-labelledby="project-title"]')).not.toContainText('Pas encore commencé');
+    if (tab === 'documents') {
+      const uploadAction = client.getByLabel('Ajouter un document').locator('..');
+      await expect(uploadAction).toBeVisible();
+      await expect(uploadAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+      if (testInfo.project.name === 'desktop') {
+        await uploadAction.hover();
+        await expect(uploadAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+      }
+    }
+    await client.screenshot({path:testInfo.outputPath(`1098-progress-${tab}.png`),fullPage:true});
+  }
+  await client.goto('/app/projects');
+  const card = client.getByTestId(`project-row-${project.projectId}`);
+  await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow','20');
+  await expect(card).not.toContainText('Pas encore commencé');
+  await client.screenshot({path:testInfo.outputPath('1098-progress-carte.png'),fullPage:true});
   await client.goto(`/app/projects/${project.projectId}?tab=preuves`);
   await expect(client.getByText('Pose du réseau principal et contrôle visuel.', { exact: true })).toBeVisible();
   const event = client.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();

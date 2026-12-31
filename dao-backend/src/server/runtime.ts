@@ -4,7 +4,7 @@ import { ProjectService, PublicationService, BidService, AwardService, DocumentS
 import { createDaoApi } from './nextHandlers.js';
 import { InvitationAuthorization } from '../services/InvitationAuthorization.js';
 import { ProjectInvitationEmailService, invitationSecretColumns } from '../services/ProjectInvitationEmailService.js';
-import { emailConfiguration, ResendEmailTransport, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
+import { emailConfiguration, ResendEmailTransport, sendMissionInvitationEmail, sendSupplyInvitationEmail, sendProjectReportEmail } from '../services/ResendEmailTransport.js';
 import { createInvitationEmailHandler } from './invitationEmailHandler.js';
 import { createProfessionalHandler, createWebProfessionalsHandler } from './professionalHandler.js';
 import { NotificationService } from '../services/NotificationService.js';
@@ -55,6 +55,9 @@ import { createLotReceptionsHandler } from './lotReceptionsHandler.js';
 import { createMaterialChoicesHandler } from './materialChoicesHandler.js';
 import { createSubscriptionsHandler } from './subscriptionsHandler.js';
 import { createCommissionHandler } from './commissionHandler.js';
+import { createTechnicalControlsHandler } from './technicalControlsHandler.js';
+import { createSupplyInvitationsHandler } from './supplyInvitationsHandler.js';
+import { createSupplyPhotosHandler } from './supplyPhotosHandler.js';
 import { createPhoneAlertsHandler, createSitePhotosHandler } from './sitePhotosHandler.js';
 import { createScheduleDelaysHandler } from './scheduleDelaysHandler.js';
 import { createProjectBudgetHandler } from './projectBudgetHandler.js';
@@ -196,10 +199,34 @@ export function createMaterialChoicesApi(request:Request) {
 }
 
 /** #926 : photos du carnet de chantier et alertes sur le téléphone. La base décide des droits sous le JWT de l'appelant. */
+/** Photos envoyées depuis un chantier : contrôlées par le serveur avant tout partage. */
+const uploadedPhotos=()=>{
+  const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
+  return {service,readUpload:async(path:string)=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());}};
+};
+/** #1014: technical controls by the Client's architect. The JWT-scoped RPCs decide who controls, corrects or lifts. */
+export function createTechnicalControlsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createTechnicalControlsHandler({db:db as any,...uploadedPhotos(),resolveActor,photoUrls:privatePhotoUrls,sendInvitation:input=>sendMissionInvitationEmail(input,emailConfiguration())});
+}
+/** #1088: a buyer invites their usual supplier. The JWT-scoped RPC decides; only the e-mail is sent here. */
+export function createSupplyInvitationsApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  return createSupplyInvitationsHandler({db:db as any,resolveActor,sendInvitation:input=>sendSupplyInvitationEmail(input,emailConfiguration())});
+}
+/** #1088: photos of rented equipment, private to the two parties of the order. */
+export function createSupplyPhotosApi(request:Request) {
+  const {db,resolveActor}=requestScope(request);
+  const {service,readUpload}=uploadedPhotos();
+  const files=()=>service().storage.from('dao-private');
+  return createSupplyPhotosHandler({db:db as any,service,resolveActor,readUpload,
+    signUpload:async path=>{const {data,error}=await files().createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},
+    signRead:async paths=>{const {data}=await files().createSignedUrls(paths,3600);return Object.fromEntries((data??[]).flatMap((link:any)=>link.signedUrl?[[link.path,link.signedUrl]]:[]));}});
+}
 export function createSitePhotosApi(request:Request) {
   const {db,resolveActor}=requestScope(request);
-  const service=()=>createClient(env('NEXT_PUBLIC_SUPABASE_URL'),env('DAO_SUPABASE_SECRET_KEY'),{auth:{persistSession:false,autoRefreshToken:false}}) as any;
-  return createSitePhotosHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},readUpload:async path=>{const {data,error}=await service().storage.from('dao-private').download(path);return error||!data?null:new Uint8Array(await data.arrayBuffer());},photoUrls:privatePhotoUrls});
+  const {service,readUpload}=uploadedPhotos();
+  return createSitePhotosHandler({db:db as any,service,resolveActor,signUpload:async path=>{const {data,error}=await service().storage.from('dao-private').createSignedUploadUrl(path,{upsert:true});if(error)throw error;return data.token;},readUpload,photoUrls:privatePhotoUrls});
 }
 export function createPhoneAlertsApi(request:Request) {
   const {db,resolveActor}=requestScope(request);

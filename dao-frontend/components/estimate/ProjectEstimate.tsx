@@ -1,4 +1,5 @@
 'use client';
+import { tunisDay } from '../../lib/tunis-day';
 import { timedFetch } from '../../lib/timed-fetch';
 import { formatMillimes } from '../../lib/money';
 
@@ -279,7 +280,7 @@ function EstimateResultView({ result, verification, units, isPreview, revision, 
 }
 
 function PrivateAssumptionForm({ projectId, works, units, onSaved }: { projectId: string; works: Work[]; units: Record<string, string>; onSaved: () => void }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = tunisDay();
   const [form, setForm] = useState({ workId: '', amount: '', taxBasis: 'HT', vat: '', locator: '', validFrom: today, validTo: '' });
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm(f => ({ ...f, ...patch }));

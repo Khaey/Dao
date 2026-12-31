@@ -22,7 +22,7 @@ export type MoneySummary = {
   paidMillimes: string | null; balanceMillimes: string | null; maxBalanceMillimes: string;
   works: { situations: number; valuedMillimes: string | null; unpricedLines: number; duplicatedLines: number; overQuantityLines: number; indicative: true };
 };
-export type Installment = { no: number; label: string | null; dueDate: string | null; amountMillimes: string | null; status: string; /** Versements confirmés sur cette échéance, dans la version convenue. */ confirmedMillimes?: string;
+export type Installment = { no: number; label: string | null; dueDate: string | null; amountMillimes: string | null; status: string; /** Paiements confirmés sur cette échéance, dans la version convenue. */ confirmedMillimes?: string;
   kind?: 'advance' | null; /** Demande en cours, et total déjà demandé sur cette échéance. */ requestId?: string | null; requestedMillimes?: string };
 export type PaymentRequestState = 'open' | 'partial' | 'paying' | 'settled' | 'refused' | 'withdrawn';
 /** #880 — Demande de paiement réglée par virement hors de D.A.O. Le RIB est masqué quand la demande est close. */
@@ -74,10 +74,10 @@ export const validRib = (value: string) => { const rib = cleanRib(value); return
 /** Banque, agence, compte, clé : la présentation des relevés tunisiens. */
 export const showRib = (rib: string) => `${rib.slice(0, 2)} ${rib.slice(2, 5)} ${rib.slice(5, 18)} ${rib.slice(18)}`;
 export const historyState: Record<MoneySummary['history']['state'], { label: string; tone: StatusTone }> = {
-  unknown: { label: 'À compléter', tone: 'neutral' }, stated: { label: 'À confirmer', tone: 'waiting' }, complete: { label: 'Complet', tone: 'success' },
+  unknown: { label: 'Historique à compléter', tone: 'neutral' }, stated: { label: 'Historique à confirmer', tone: 'waiting' }, complete: { label: 'Historique complet', tone: 'neutral' },
 };
 export const paymentEvent: Record<string, string> = {
-  declared: 'Versement déclaré', confirmed: 'Réception confirmée', disputed: 'Versement contesté', withdrawn: 'Déclaration retirée', replaced: 'Remplacé par une correction',
+  declared: 'Paiement noté', confirmed: 'Réception confirmée', disputed: 'Paiement contesté', withdrawn: 'Paiement retiré', replaced: 'Remplacé par une correction',
   cancel_requested: 'Annulation demandée', cancelled: 'Annulation acceptée', cancel_refused: 'Annulation refusée',
 };
 export const partyName: Record<PaymentRole | 'staff', string> = { client: 'le Client', contractor: 'l’Artisan', staff: 'l’équipe D.A.O.' };

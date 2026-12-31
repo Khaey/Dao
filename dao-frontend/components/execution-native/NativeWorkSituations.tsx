@@ -23,7 +23,7 @@ type Page<T> = { items: T[]; hasMore: boolean; nextCursor: string | null };
 type DraftLine = { lineId: string; awardItemId: string; quoteLineId: string; label: string; unit: string; quantity: string; sources: string[]; documents: string[] };
 type EvidenceDocument = { id: string; original_name: string };
 // Facultatif : interventions du carnet et justificatifs de l’Artisan, lus avec ses droits (API du carnet, RLS documents).
-type Links = { events: JournalIntervention[]; documents: EvidenceDocument[]; truncated: boolean };
+type Links = { events: JournalIntervention[]; documents: EvidenceDocument[]; truncated: boolean; nextCursor: string | null; journalUnavailable: boolean; documentsUnavailable: boolean };
 type Editor = { mode: 'create' | 'save_draft'; situation: Detail | null; periodStart: string; periodEnd: string; lines: DraftLine[]; key: string };
 type Pending = { action: SituationAction; key: string; note: string; quantities: Record<string, string> };
 
@@ -46,17 +46,35 @@ const newKey = () => 'ws-' + crypto.randomUUID();
 const blankLine = (awardItemId: string): DraftLine => ({ lineId: crypto.randomUUID(), awardItemId, quoteLineId: '', label: '', unit: '', quantity: '', sources: [], documents: [] });
 
 /** Lecture seule : interventions récentes du carnet et justificatifs approuvés que l’Artisan peut déjà joindre. Aucun lien n’est créé tant qu’il ne coche rien. */
+async function readJournalPage(projectId: string, before: string | null = null): Promise<{ events: JournalIntervention[]; nextCursor: string | null }> {
+  const { data } = await supabaseBrowser().auth.getSession();
+  if (!data.session) throw new Error('session');
+  const query = new URLSearchParams({ project_id: projectId, limit: '50' });
+  if (before) query.set('before', before);
+  const response = await timedFetch(`/api/projects/execution?${query}`, { cache: 'no-store', headers: { Authorization: 'Bearer ' + data.session.access_token } });
+  const payload = await response.json().catch(() => null) as { data?: { events?: JournalIntervention[]; next_cursor?: string | null } } | null;
+  if (!response.ok || !payload?.data) throw new Error('journal unavailable');
+  return { events: payload.data.events ?? [], nextCursor: payload.data.next_cursor ?? null };
+}
+
+/** Lecture seule : interventions récentes du carnet et justificatifs approuvés que l’Artisan peut déjà joindre. Aucun lien n’est créé tant qu’il ne coche rien. */
 async function loadLinks(projectId: string): Promise<Links> {
   const supabase = supabaseBrowser();
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw new Error('session');
-  const [journal, documents] = await Promise.all([
-    timedFetch(`/api/projects/execution?project_id=${encodeURIComponent(projectId)}&limit=50`, { cache: 'no-store', headers: { Authorization: 'Bearer ' + data.session.access_token } })
-      .then(async response => response.ok ? ((await response.json()) as { data?: { events?: JournalIntervention[]; next_cursor?: string | null } }).data ?? null : null).catch(() => null),
+  const [journalResult, documents] = await Promise.all([
+    readJournalPage(projectId).then(value => ({ value, unavailable: false })).catch(() => ({ value: { events: [] as JournalIntervention[], nextCursor: null }, unavailable: true })),
     supabase.from('documents').select('id,original_name').eq('project_id', projectId).eq('owner_id', data.session.user.id)
       .eq('status', 'approved').eq('share_scope', 'project_members').order('created_at', { ascending: false }),
   ]);
-  return { events: (journal?.events ?? []).filter(event => event.kind === 'intervention' && event.quantity), documents: (documents.data ?? []) as EvidenceDocument[], truncated: Boolean(journal?.next_cursor) };
+  return {
+    events: journalResult.value.events.filter(event => event.kind === 'intervention' && event.quantity),
+    documents: (documents.data ?? []) as EvidenceDocument[],
+    truncated: Boolean(journalResult.value.nextCursor),
+    nextCursor: journalResult.value.nextCursor,
+    journalUnavailable: journalResult.unavailable,
+    documentsUnavailable: Boolean(documents.error),
+  };
 }
 
 class SituationError extends Error { constructor(public readonly status: number, message: string) { super(message); } }
@@ -100,6 +118,7 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [links, setLinks] = useState<Links | null>(null);
+  const [loadingMoreLinks, setLoadingMoreLinks] = useState(false);
 
   const loadList = useCallback(async () => {
     const page = await situationApi<Page<Summary>>(`?project_id=${encodeURIComponent(plan.projectId)}&limit=30`);
@@ -124,7 +143,7 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
   useEffect(() => {
     if (!editorOpen || links || workspace !== 'contractor') return;
     let active = true;
-    loadLinks(plan.projectId).then(next => { if (active) setLinks(next); }).catch(() => { if (active) setLinks({ events: [], documents: [], truncated: false }); });
+    loadLinks(plan.projectId).then(next => { if (active) setLinks(next); }).catch(() => { if (active) setLinks({ events: [], documents: [], truncated: false, nextCursor: null, journalUnavailable: true, documentsUnavailable: true }); });
     return () => { active = false; };
   }, [editorOpen, links, plan.projectId, workspace]);
 
@@ -245,6 +264,20 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
   }
 
 
+  async function loadMoreJournal() {
+    const cursor = links?.nextCursor;
+    if (!cursor || loadingMoreLinks) return;
+    setLoadingMoreLinks(true);
+    try {
+      const next = await readJournalPage(plan.projectId, cursor);
+      setLinks(current => current ? { ...current, events: [...current.events, ...next.events.filter(event => !current.events.some(existing => existing.id === event.id))], nextCursor: next.nextCursor, truncated: Boolean(next.nextCursor), journalUnavailable: false } : current);
+    } catch {
+      setLinks(current => current ? { ...current, journalUnavailable: true } : current);
+    } finally {
+      setLoadingMoreLinks(false);
+    }
+  }
+
   const linksBlock = (line: DraftLine, index: number) => {
     if (!editor) return null;
     const taken = new Set(editor.lines.filter((_, i) => i !== index).flatMap(other => other.sources));
@@ -256,14 +289,16 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
       <summary className="cursor-pointer font-semibold">Interventions et justificatifs — facultatif{count ? ` (${count})` : ''}</summary>
       {!links ? <p role="status" className="mt-2 text-black/55">Chargement…</p> : <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <fieldset className="space-y-1"><legend className="font-semibold">Interventions du carnet</legend>
-          {shown.length === 0 ? <p className="text-black/55">Aucune intervention avec quantité sur ce lot{line.unit.trim() ? ` en ${line.unit.trim()}` : ''} dans la période.</p>
+          {links.journalUnavailable ? <div role="status" className="text-amber-900">Lecture du carnet indisponible : la liste peut être incomplète. <button type="button" className="font-semibold underline" onClick={() => setLinks(null)}>Réessayer</button></div>
+            : shown.length === 0 ? <p className="text-black/55">Aucune intervention avec quantité sur ce lot{line.unit.trim() ? ` en ${line.unit.trim()}` : ''} dans la période chargée.</p>
             : shown.map(item => <label key={item.id} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-teal" checked={line.sources.includes(item.id)} disabled={busy || (!line.sources.includes(item.id) && line.sources.length >= 20)}
               onChange={e => toggleSource(index, item, e.target.checked)} /><span>{pretty(item.work_date || item.created_at)} · {fromMilli(String(item.quantity?.executed_quantity_milli))} {item.quantity?.unit}{item.quantity?.designation ? ` — ${item.quantity.designation}` : ''}</span></label>)}
           {line.sources.length > 0 && <p className="text-black/60">La quantité déclarée est la somme exacte des interventions cochées.</p>}
-          {links.truncated && <p className="text-black/55">Seules les 50 dernières déclarations du carnet sont proposées.</p>}
+          {links.truncated && <button type="button" className="mt-1 font-semibold text-teal underline disabled:opacity-50" disabled={loadingMoreLinks} onClick={() => void loadMoreJournal()}>{loadingMoreLinks ? 'Chargement…' : 'Charger les interventions précédentes'}</button>}
         </fieldset>
         <fieldset className="space-y-1"><legend className="font-semibold">Justificatifs</legend>
-          {links.documents.length === 0 ? <p className="text-black/55">Aucun justificatif approuvé et partagé avec le chantier.</p>
+          {links.documentsUnavailable ? <p role="status" className="text-amber-900">Lecture des justificatifs indisponible. <button type="button" className="font-semibold underline" onClick={() => setLinks(null)}>Réessayer</button></p>
+            : links.documents.length === 0 ? <p className="text-black/55">Aucun justificatif approuvé et partagé avec le chantier.</p>
             : links.documents.map(document => <label key={document.id} className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-teal" checked={line.documents.includes(document.id)} disabled={busy || (!line.documents.includes(document.id) && line.documents.length >= 10)}
               onChange={e => updateLine(index, { documents: e.target.checked ? [...line.documents, document.id] : line.documents.filter(id => id !== document.id) })} /><span className="break-all">{document.original_name}</span></label>)}
         </fieldset>

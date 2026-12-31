@@ -127,8 +127,37 @@ test('création avec son équipe : un seul écran, le lot prend le nom du métie
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, '3-equipe');
   await create(page).click();
-  await expect.poll(() => posts.length).toBe(1);
+  // Réponse perdue : le nouvel essai porte le même identifiant, le serveur ne crée pas de second chantier.
+  await expect(page.locator('p[role="alert"]')).toContainText('aucun doublon');
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[0].creation_id).toBeTruthy();
+  expect(posts[1]).toEqual(posts[0]);
   expect(posts[0]).toMatchObject({ project_origin: 'client_existing_team', title: 'Rénover l’appartement', governorate_id: 'g1', project_stage: 'not_started', team: [{ recipient_name: 'Sami', lot_title: 'Plomberie', budget_millimes: null, can_view_private_details: false }] });
+});
+
+test('changer de langue pendant la création garde la saisie, une seule fois', async ({ page }) => {
+  const posts = await signIn(page, { lots: true, dates: true });
+  const change = async (language: 'ar' | 'fr') => {
+    const target = page.getByRole('button', { name: language === 'ar' ? /تونسي/ : 'Français' }).first();
+    await page.getByRole('button', { name: /^(Ouvrir le menu|Plus|أكثر|Menu du profil|قائمة الحساب)$/ }).filter({ visible: true }).first().click();
+    await target.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', language === 'ar' ? 'ar-TN' : 'fr');
+  };
+  await openCreation(page);
+  await page.getByLabel('Quels travaux voulez-vous faire ?').fill('Refaire la salle de bain');
+  await sousse(page);
+  await change('ar');
+  await expect(page.locator('#project-title')).toHaveValue('Refaire la salle de bain');
+  await expect(page.getByTestId('chosen-place')).toBeVisible();
+  await change('fr');
+  await create(page).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toMatchObject({ title: 'Refaire la salle de bain', governorate_id: 'g1' });
+  // Rechargement ordinaire : rien n'est resté sur l'appareil.
+  await page.reload();
+  await expect(page.getByTestId(/^entry-/)).toHaveCount(3);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('dao:saisie')))).toEqual([]);
 });
 
 for (const [name, state, action] of [
@@ -163,6 +192,21 @@ test('travaux engagés : le menu complet revient tout seul', async ({ page, isMo
   const menu = isMobile ? page.getByTestId('mobile-tab-bar') : page.getByRole('group', { name: 'Ce chantier' });
   await expect(menu.getByRole('link', { name: 'Planning' })).toBeVisible();
   await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 10);
+});
+
+// #1088 — Exemple d'Ahmed : 30 000 de pose + 45 000 de matériaux + 2 000 de location = 77 000 TND, la caution et l'achat annulé à part.
+test('achats du Client : le coût global engagé compte chaque somme une seule fois', async ({ page, isMobile }) => {
+  await signIn(page, { lots: true, dates: true, started: true });
+  const order = (kind: string, totalMillimes: string, cancelled = false) => ({ id: `${kind}${totalMillimes}`, kind, totalMillimes, cancelled, issues: [], payments: [], lines: [], deliveries: [] });
+  const request = (orders: object[], role = 'client') => ({ id: String(Math.random()), role, title: 'Ciment', kind: 'sale', closed: false, items: [], quotes: [], orders });
+  await page.route('**/rest/v1/rpc/supply_buyer_v1', route => route.fulfill({ json: { projectId: id, role: 'client', canAsk: true, site: 'Maison', governorateId: 'g1', place: 'Sousse', lots: [], requests: [request([order('sale', '45000000')]), request([order('rent', '2000000')]), request([order('sale', '9000000', true)]), request([order('sale', '7000000')], 'contractor')] } }));
+  await page.route('**/api/projects/budget**', route => route.fulfill({ json: { data: { projectId: id, nonContractual: true, planned: { available: false }, awarded: { count: 1, amountMillimes: '30000000' }, acceptedChanges: { acceptedCount: 0, netMillimes: '0', plusMillimes: '0', minusMillimes: '0' }, revisedAwardedMillimes: '30000000', situations: { byStatus: {}, quantityOnly: true }, lots: [] } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const tiles = page.getByTestId('global-cost'); await expect(tiles).toBeVisible();
+  for (const amount of [/77\s000/, /30\s000/, /45\s000/, /2\s000/]) await expect(tiles.getByText(amount).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Demander un prix' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await shot(page, `budget-${isMobile ? 'mobile' : 'pc'}`);
 });
 
 test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {
@@ -304,4 +348,16 @@ test('compte D.A.O. : ni refus inutile sur les préférences, ni retour vers l�
   await expect(page.getByRole('switch')).toHaveCount(0);
   await page.goto(`/app/professionals/${id}`);
   await expect(page.getByRole('link', { name: 'Retour aux professionnels' }).first()).toHaveAttribute('href', '/app/dao/professionals');
+});
+
+test('Équipe : le souhait des Paramètres ouvre le bon choix, sans inviter personne', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false }); const calls: string[] = []; let wish: string | null = 'architect';
+  await page.route('**/rest/v1/rpc/open_services_v1', route => route.fulfill({ json: { engineering: true, reviews: true } }));
+  await page.route('**/rest/v1/rpc/engineering_team_v1', route => route.fulfill({ json: { daoOffice: false, wish, missions: [], waiting: [] } }));
+  await page.route('**/rest/v1/rpc/engineering_fees_v1', route => route.fulfill({ json: [] }));
+  await page.route('**/rest/v1/rpc/{engineering_invite_v1,forget_project_controller_wish_v1}', route => { calls.push(route.request().url().split('/').pop()!); wish = null; return route.fulfill({ json: null }); });
+  await page.goto(`/app/projects/${id}?tab=team`); const control = page.getByRole('region', { name: 'Contrôle des travaux' }), radio = control.getByRole('radio');
+  await expect(radio.nth(1)).toBeChecked(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toBeVisible(); expect(calls).toEqual([]);
+  await radio.nth(0).check(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toHaveCount(0); expect(calls).toEqual(['forget_project_controller_wish_v1']);
+  await page.reload(); await expect(radio.nth(0)).toBeChecked();
 });

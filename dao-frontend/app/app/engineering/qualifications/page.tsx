@@ -1,9 +1,11 @@
 'use client';
 
+import { tunisDay } from '../../../../lib/tunis-day';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import ProjectHero from '../../../../components/project-tabs/ProjectHero';
-import { Badge, Card, Input, SectionHeading } from '../../../../components/ui';
+import EngineeringProfileCard from '../../../../components/engineering-account/EngineeringProfileCard';
+import { Badge, Card, Input, SectionHeading, ToolButton } from '../../../../components/ui';
 
 const specialties: Record<string,string> = {
   architecture:'Architecture', civil_engineering:'Génie civil', structure:'Structure',
@@ -17,6 +19,7 @@ type Qualification = { id:string; user_id:string; specialty:string; declared_lab
 export default function EngineeringQualifications() {
   const [userId,setUserId]=useState('');
   const [admin,setAdmin]=useState(false);
+  const [engineer,setEngineer]=useState(false);
   const [visible,setVisible]=useState(false);
   const [rows,setRows]=useState<Qualification[]>([]);
   const [specialty,setSpecialty]=useState('architecture');
@@ -38,7 +41,7 @@ export default function EngineeringQualifications() {
       db.from('engineering_professionals').select('directory_visible').eq('user_id',auth.user.id).maybeSingle(),
     ]);
     if(roles.error || qualifications.error || professional.error) setError('Impossible de charger les qualifications.');
-    else {setAdmin(roles.data?.some(row=>row.role==='dao_admin')??false);setRows((qualifications.data??[]) as Qualification[]);setVisible(professional.data?.directory_visible??false);setError('');}
+    else {setAdmin(roles.data?.some(row=>row.role==='dao_admin')??false);setEngineer(roles.data?.some(row=>row.role==='engineering')??false);setRows((qualifications.data??[]) as Qualification[]);setVisible(professional.data?.directory_visible??false);setError('');}
     setLoading(false);
   }
   useEffect(()=>{void load();},[]);
@@ -68,13 +71,14 @@ export default function EngineeringQualifications() {
     else setVisible(next);
     setBusy(false);
   }
-  return <section className="mx-auto max-w-4xl space-y-6">
-    <ProjectHero slim back={{ href: '/app/profile', label: 'Mon profil' }} photo="/simulateur/analyse.webp" title="Qualifications techniques" titleId="qualifications-title" as="h1">Déclarez vos compétences. Une pièce déposée ne vaut pas validation.</ProjectHero>
+  return <section className={engineer?'space-y-3.5':'mx-auto max-w-4xl space-y-6'}>
+    <ProjectHero slim back={engineer?undefined:{ href: '/app/profile', label: 'Mon profil' }} photo="/simulateur/analyse.webp" title={engineer?'Mon dossier':'Qualifications techniques'} titleId="qualifications-title" as="h1">{engineer?'Votre cabinet, vos activités et vos compétences.':'Déclarez vos compétences. Une pièce déposée ne vaut pas validation.'}</ProjectHero>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-    <Card><SectionHeading title="Déclarer une compétence" /><form onSubmit={declare} className="mt-4 grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold">Spécialité<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" value={specialty} onChange={event=>setSpecialty(event.target.value)}>{Object.entries(specialties).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label><label className="text-sm font-semibold">Intitulé déclaré<Input className="mt-2" value={label} maxLength={200} required onChange={event=>setLabel(event.target.value)} /></label><button disabled={busy || !userId} className="min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50 sm:col-span-2">Enregistrer la déclaration</button></form></Card>
+    <EngineeringProfileCard onSaved={load} />
+    <Card><SectionHeading title="Déclarer une compétence" /><form onSubmit={declare} className="mt-4 grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold">Spécialité<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" value={specialty} onChange={event=>setSpecialty(event.target.value)}>{Object.entries(specialties).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label><label className="text-sm font-semibold">Intitulé déclaré<Input className="mt-2" value={label} maxLength={200} required onChange={event=>setLabel(event.target.value)} /></label><ToolButton type="submit" disabled={busy || !userId} className="min-h-11 justify-self-start">Enregistrer la déclaration</ToolButton></form></Card>
     {rows.some(row=>row.user_id===userId) && <Card><label className="flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={visible} disabled={busy} onChange={event=>void changeVisibility(event.target.checked)} />Afficher mon profil dans l’annuaire technique</label><p className="mt-2 text-sm text-black/60">Seules les spécialités vérifiées et encore valides apparaissent aux Clients. Vous pouvez retirer votre profil à tout moment.</p></Card>}
     <Card><SectionHeading title={admin?'Qualifications à contrôler':'Mes qualifications'} /><div className="mt-4 space-y-3">{loading?<p>Chargement…</p>:rows.length===0?<p className="text-sm text-black/60">Aucune qualification déclarée.</p>:rows.map(row=>{
-      const expired=row.review_status==='verified' && row.valid_until && row.valid_until<new Date().toISOString().slice(0,10);
+      const expired=row.review_status==='verified' && row.valid_until && row.valid_until<tunisDay();
       const status=expired?'Expirée':({declared:'Déclarée',verified:'Vérifiée',refused:'Refusée'} as const)[row.review_status];
       return <div key={row.id} className="rounded-xl border border-black/10 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{specialties[row.specialty]} · {row.declared_label}</p>{admin && <p className="text-xs text-black/50">Compte : {row.user_id}</p>}</div><Badge>{status}</Badge></div>{row.review_note && <p className="mt-2 text-sm text-black/60">Motif : {row.review_note}</p>}{admin && <div className="mt-3 flex flex-wrap gap-2"><button disabled={busy} onClick={()=>void review(row,'verify')} className="rounded-lg border px-3 py-2 text-sm">Vérifier</button><button disabled={busy} onClick={()=>void review(row,'refuse')} className="rounded-lg border px-3 py-2 text-sm">Refuser</button></div>}</div>;
     })}</div>{admin && <label className="mt-4 block text-sm font-semibold">Motif de vérification ou de refus<Input className="mt-2" value={reason} onChange={event=>setReason(event.target.value)} /></label>}</Card>

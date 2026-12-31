@@ -6,7 +6,7 @@ import { timedFetch } from '../../lib/timed-fetch';
 export type Role = 'client' | 'contractor';
 export type Rule = 'none' | 'agreement' | 'signed';
 export type ReceptionState = 'to_confirm' | 'confirmed' | 'disputed' | 'withdrawn' | 'replaced';
-export type Money = { revisedMillimes: string; confirmedMillimes: string; /** `null` : historique des versements pas encore confirmé complet. */ balanceMillimes: string | null };
+export type Money = { revisedMillimes: string; confirmedMillimes: string; /** `null` : historique des paiements pas encore confirmé complet. */ balanceMillimes: string | null };
 export type ReserveLine = { id: string; title: string; severity: string; location: string | null; dueDate: string | null };
 export type Warranty = { label: string; months: number; endsOn: string };
 export type Reception = {
@@ -25,7 +25,7 @@ export type ReceptionLot = {
 export type Remaining = { lots: number; withoutReception: number; openReserves: number; unknownBalance: number; unsettled: number; pendingPayments: number };
 export type ReceptionSnapshot = {
   projectId: string; rule: Rule; lots: ReceptionLot[];
-  closure: { closed: boolean; at: string | null; reason: string | null; /** `null` pour un Artisan : les autres lots ne le regardent pas. */ remaining: Remaining | null; canSetRule: boolean; canClose: boolean; canReopen: boolean };
+  closure: { closed: boolean; at: string | null; reason: string | null; /** `null` pour un Artisan : les autres lots ne le regardent pas. */ remaining: Remaining | null; remainingAtClosure?: Remaining | null; canSetRule: boolean; canClose: boolean; canReopen: boolean };
 };
 
 export const RECEPTION_API = '/api/projects/reception';
@@ -53,9 +53,9 @@ export function remainingItems(r: Remaining, rule: Rule): Array<{ key: string; d
   return [
     ...(rule === 'none' ? [] : [{ key: 'reception', done: r.withoutReception === 0, text: r.withoutReception ? `Procès-verbal à terminer pour ${lots(r.withoutReception)}` : 'Tous les lots sont réceptionnés' }]),
     { key: 'reserves', done: r.openReserves === 0, text: r.openReserves ? `${r.openReserves} réserve${r.openReserves > 1 ? 's' : ''} à lever` : 'Aucune réserve à lever' },
-    ...(r.pendingPayments ? [{ key: 'pending', done: false, text: `${r.pendingPayments} versement${r.pendingPayments > 1 ? 's' : ''} sans réponse ou contesté${r.pendingPayments > 1 ? 's' : ''}` }] : []),
+    ...(r.pendingPayments ? [{ key: 'pending', done: false, text: `${r.pendingPayments} paiement${r.pendingPayments > 1 ? 's' : ''} sans réponse ou contesté${r.pendingPayments > 1 ? 's' : ''}` }] : []),
     // Un solde inconnu n'est pas un point à régler : suivre ses versements dans D.A.O. est facultatif.
-    ...(r.unknownBalance && !r.unsettled ? [] : [{ key: 'balance', done: r.unsettled === 0, text: r.unsettled ? `${lots(r.unsettled)} dont le solde n’est pas à zéro` : 'Tous les lots sont soldés' }]),
+    ...(r.unknownBalance && !r.unsettled ? [] : [{ key: 'balance', done: r.unsettled === 0, text: r.unsettled ? `${lots(r.unsettled)} avec un reste à payer` : 'Tous les lots sont soldés' }]),
   ];
 }
 

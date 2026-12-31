@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileSignature, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, BadgeDollarSign, type LucideIcon } from 'lucide-react';
+import { Activity, BadgeCheck, Landmark, ChevronDown, Languages, Menu, Smartphone, X, LayoutDashboard, FolderKanban, HardHat, Megaphone, LogOut, Mail, ReceiptText, MessageCircle, UserRound, Bell, FileSignature, FileText, Settings, Star, LifeBuoy, ClipboardCheck, Contact, History, Inbox, Hammer, CalendarDays, Wallet, Camera, Users, ShieldCheck, UserCog, BookOpen, Calculator, Eye, BadgeDollarSign, DraftingCompass, Truck, type LucideIcon } from 'lucide-react';
 import { mobileBarTabs, PRIMARY_PROJECT_TABS, PROJECT_TABS, SECONDARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, type ProjectTab } from '../../../dao-backend/src/project-journey/navigation';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { announceWorkspaceChange } from '../../lib/workspace-events';
@@ -20,7 +20,7 @@ import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } f
 
 export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
-const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})(?:\/.*)?$/i;
+const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})(?:\/(?:metres|ouvrages))?$/i;
 const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
@@ -32,7 +32,7 @@ function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: {
   const folded = useFoldedProjectTabs(id);
   const title = useProjectTitle(id);
   if (!match) return null;
-  const current = resolveProjectTab(tab) ?? (pathname.endsWith('/metres') || pathname.endsWith('/ouvrages') ? 'works' : 'today');
+  const current = pathname.endsWith('/metres') || pathname.endsWith('/ouvrages') ? 'works' : resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
   const visible = PROJECT_TABS.map(entry => entry.id).filter(entry => !closed.includes(entry));
   return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
@@ -69,7 +69,7 @@ export function ProjectTreeView({ title, current, decisionCount, href, onNavigat
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
-function MobileTabBar({ pathname, staff, client, onMore }: { pathname: string; staff: boolean; client: boolean; onMore: () => void }) {
+function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; supplier: boolean; onMore: () => void }) {
   const tab = useSearchParams().get('tab');
   // Le carnet du Client reste dans son chantier ; un Artisan titulaire n'est pas toujours membre du chantier.
   const carnet = client ? CARNET_PATH.exec(pathname) : null;
@@ -79,14 +79,22 @@ function MobileTabBar({ pathname, staff, client, onMore }: { pathname: string; s
   const closed = useClosedProjectTabs(id);
   const folded = useFoldedProjectTabs(id);
   const unread = useUnreadTotal();
-  const current = carnet ? 'proofs' : resolveProjectTab(tab) ?? (pathname.endsWith('/metres') || pathname.endsWith('/ouvrages') ? 'works' : 'today');
+  const current = carnet ? 'proofs' : pathname.endsWith('/metres') || pathname.endsWith('/ouvrages') ? 'works' : resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
   const items: Item[] = match
     ? mobileBarTabs([...closed, ...folded]).map(key => ({ key, label: key === 'today' ? 'Synthèse' : PROJECT_TABS.find(entry => entry.id === key)!.label, href: `/app/projects/${id}?tab=${projectTabSlug(key)}`, icon: projectTabIcons[key], on: current === key, badge: key === 'decisions' ? decisionCount : undefined }))
     : [
       { key: 'home', label: 'Accueil', href: '/app', icon: LayoutDashboard, on: pathname === '/app' },
+      ...(engineer ? [
+        { key: 'projects', label: 'Mes chantiers', href: '/app/engineering/mandates', icon: FolderKanban, on: pathname === '/app/engineering/mandates' },
+        { key: 'controls', label: 'Contrôles', href: '/app/engineering/controls', icon: ClipboardCheck, on: pathname === '/app/engineering/controls' },
+      ] : supplier ? [
+        { key: 'requests', label: 'Demandes', href: '/app/fournisseur/demandes', icon: Inbox, on: pathname.startsWith('/app/fournisseur/demandes') },
+        { key: 'orders', label: 'Commandes', href: '/app/fournisseur/commandes', icon: Truck, on: pathname.startsWith('/app/fournisseur/commandes') },
+      ] : [
       { key: 'projects', label: 'Mes chantiers', href: '/app/projects', icon: FolderKanban, on: pathname === '/app/projects' || pathname.startsWith('/app/projects/') },
       { key: 'messages', label: 'Messages', href: '/app/messages', icon: MessageCircle, on: pathname.startsWith('/app/messages') },
+      ]),
     ];
   if (staff && !match) return null;
   const more = match ? !items.some(item => item.on) : false;
@@ -183,7 +191,7 @@ export default function RoleNav() {
 
   useEffect(() => { setOpen(false); }, [pathname]);
   // Unread D.A.O. support replies (Client/Artisan). Silent when the support API is not deployed or fails.
-  const supportUser = ready && !roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor'));
+  const supportUser = ready && !roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor') || roles.includes('engineering') || roles.includes('supplier'));
   // Abonnements éteints ou sans objet pour cette personne : aucune entrée de menu.
   useEffect(() => {
     if (!supportUser) return;
@@ -244,10 +252,23 @@ export default function RoleNav() {
     ? pathname===href||pathname.startsWith('/app/artisan/publications/')
     : href==='/app/contracts' && /^\/app\/awards\/[^/]+\/contrat$/.test(pathname) ? true
     : pathname === href || (!['/app', '/app/dao'].includes(href) && pathname.startsWith(`${href}/`));
+  // Architecte / Bureau d'études (#1014) : son menu ne contient pas d'appels d'offres. Un compte qui est aussi Client ou Artisan garde son menu.
+  const engineer = !staff && has('engineering') && !has('client') && !has('contractor');
+  // Fournisseur / Loueur (#1088) : ni chantiers, ni appels d'offres ; il ne voit que ce qu'on lui demande.
+  const supplier = !staff && has('supplier') && !has('client') && !has('contractor');
   // Staff links are grouped by intent: Admin governs the platform, Gestionnaire moves dossiers forward.
   const admin = has('dao_admin');
   const links: Array<{ href: string; label: string; icon: LucideIcon; show: boolean; group?: string }> = [
-    { href: '/app', label: 'Tableau de bord', icon: LayoutDashboard, show: !staff && (has('client') || has('contractor')) },
+    { href: '/app', label: 'Tableau de bord', icon: LayoutDashboard, show: !staff && (has('client') || has('contractor') || engineer || supplier) },
+    { href: '/app/engineering/mandates', label: 'Mes chantiers', icon: FolderKanban, show: engineer },
+    { href: '/app/engineering/controls', label: 'Contrôles et visites', icon: ClipboardCheck, show: engineer },
+    { href: '/app/engineering/studies', label: 'Plans et études', icon: DraftingCompass, show: engineer },
+    { href: '/app/engineering/offers', label: 'Avis sur les offres', icon: ReceiptText, show: engineer },
+    { href: '/app/engineering/payments', label: 'Mes paiements', icon: Wallet, show: engineer },
+    { href: '/app/engineering/qualifications', label: 'Mon dossier', icon: BadgeCheck, show: engineer },
+    { href: '/app/fournisseur/demandes', label: 'Demandes de prix', icon: Inbox, show: supplier },
+    { href: '/app/fournisseur/commandes', label: 'Commandes', icon: Truck, show: supplier },
+    { href: '/app/fournisseur/dossier', label: 'Mon dossier', icon: BadgeCheck, show: supplier },
     { href: '/app/dao', label: 'Tableau de bord', icon: LayoutDashboard, show: staff },
     { href: '/app/projects', label: 'Mes chantiers', icon: FolderKanban, show: has('client') || has('contractor') },
     { href: '/app/artisan', label: 'DAO disponibles', icon: HardHat, show: has('contractor') },
@@ -255,7 +276,7 @@ export default function RoleNav() {
     { href: '/app/artisan/profile', label: 'Mon dossier', icon: BadgeCheck, show: has('contractor') },
     { href: '/app/professionals', label: 'Professionnels', icon: HardHat, show: has('client') },
     { href: '/app/invitations', label: 'Mes invitations', icon: Mail, show: !staff && (has('client') || has('contractor')) },
-    { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor')) },
+    { href: '/app/messages', label: 'Messages & Assistance', icon: MessageCircle, show: !staff && (has('client') || has('contractor') || engineer || supplier) },
     { href: '/app/abonnement', label: 'Mon abonnement', icon: BadgeDollarSign, show: supportUser && subscriptions },
     { href: '/app/dao/review', label: 'Revues', icon: ClipboardCheck, show: staff, group: 'Dossiers' },
     { href: '/app/dao/projects', label: 'Chantiers', icon: FolderKanban, show: staff, group: 'Dossiers' },
@@ -335,10 +356,10 @@ export default function RoleNav() {
         <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
       </div>
     </header>}
-    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} onMore={() => setOpen(true)} /></Suspense>
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} supplier={supplier} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card'].join(' ')}>
-      <div className={['flex min-h-dvh flex-1 flex-col p-4', staff ? '' : 'pb-0'].join(' ')}>
-       <div className={['flex min-h-0 flex-col', staff ? 'sticky top-0 h-dvh' : 'sticky top-0 max-h-[calc(100dvh-15.5rem)]'].join(' ')}>
+      <div className={'sticky top-0 flex h-dvh min-h-0 flex-col p-4'}>
+       <div className={'flex min-h-0 flex-1 flex-col'}>
         <Link href={homeHref} className="shrink-0 px-3 py-3 text-[26px] font-bold leading-none tracking-tight">D.A.O<span className="text-vif">.</span></Link>
         <div className={['shrink-0 px-3', staff ? 'pb-3' : 'pb-1'].join(' ')}>
           <p className={[staff ? 'inline-flex' : 'sr-only', 'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]', staff ? 'bg-white/10 text-white' : 'px-0 text-black/35'].join(' ')}>{workspaceLabel}</p>
@@ -346,7 +367,7 @@ export default function RoleNav() {
         </div>
         <nav aria-label={workspaceLabel} className="-mx-4 min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-4 pb-5">{workspaceSwitch(darkMenu)}{navigationLinks(darkMenu, true)}</nav>
        </div>
-       {!staff && <div className="mt-auto pb-4 pt-1"><Suspense fallback={null}><ProjectSidebarCard pathname={pathname} /></Suspense></div>}
+       {!staff && <div className="shrink-0"><Suspense fallback={null}><ProjectSidebarCard key={pathname} pathname={pathname} /></Suspense></div>}
       </div>
     </aside>
     {open && <div className="fixed inset-0 z-50 lg:hidden">

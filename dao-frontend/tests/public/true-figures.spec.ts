@@ -46,13 +46,13 @@ test('accueil : une décision du chantier est comptée, disparaît une fois pris
   await expect(tile).toContainText(/0\s*Décision en attente/i);
   await expect(todo).not.toContainText('décision à traiter');
   count = null; await page.reload();
-  await expect(tile).toContainText(/—\s*Décision en attente/i);
+  await expect(tile).toContainText(/—\s*vérification incomplète/i);
 });
 
 test('avancement : jamais 100 % quand un lot n’a pas commencé', async ({ page }) => {
   await open(page, () => 0);
   await page.goto('/app');
-  await expect(page.getByText(/1 chantier en cours à 99 % en moyenne/)).toBeVisible();
+  await expect(page.getByText(/1 chantier suivi à 99 % d’avancement moyen pondéré par les montants/)).toBeVisible();
   await page.goto(`/app/projects/${id}`);
   await expect(page.getByText(/Avancement global à 99 %/)).toBeVisible();
 });
@@ -65,7 +65,7 @@ test('argent : reste à payer et trop versé séparés, puis une panne dite avec
     await expect(money.locator('dl > div').filter({ hasText: name })).toContainText(value.replace(/ /g, '\u00a0'));
   state.broken = true; await page.reload();
   const failed = page.getByTestId('today-money-error');
-  await expect(failed).toContainText('Les versements n’ont pas pu être chargés.');
+  await expect(failed).toContainText('Les paiements n’ont pas pu être chargés.');
   await noSideScroll(page);
   state.broken = false; await failed.getByRole('button', { name: 'Réessayer' }).click();
   await expect(money).toBeVisible();

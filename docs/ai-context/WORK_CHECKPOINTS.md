@@ -1,5 +1,7 @@
 # D.A.O — Work checkpoints and recovery
 
+**30 December 2026 — [Shared handover and end-of-work checklist](../pilot/reprise.md).** Every agent updates GitHub after work. Changes to screens require visual approval from Ahmed (or PILOT for Deck-compliant fixes) before merge or enabling auto-merge. Continue independent work while waiting.
+
 Common procedure for **every D.A.O agent** implementing code, docs or
 authorized operations, introduced by [issue #87](https://github.com/Khaey/Dao/issues/87).
 Pilot/coordinators use the same concise issue-checkpoint format for

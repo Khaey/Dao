@@ -53,26 +53,37 @@ export function WorksGauge({ offer, works }: { offer: ComparedOffer; works: Comp
   return <div aria-hidden="true" className="flex gap-1 pt-1">{works.map(work => <span key={work.id} className={cn('h-2 flex-1 rounded-full', missing.includes(work) ? 'border border-dashed border-deck-amber' : 'bg-vif')} />)}</div>;
 }
 
+/** Il manque des travaux ou les matériaux que d'autres offres comprennent : son prix ne se compare pas tel quel. */
+export const partialPrice = (offer: ComparedOffer, offers: ComparedOffer[], works: ComparedWork[]) => missingWorks(offer, works).length > 0
+  || (offerTerm(offer, 'supply') === 'labour_only' && offers.some(other => offerTerm(other, 'supply') === 'included'));
+/** Le moins cher parmi les offres complètes ; à défaut, le plus petit prix affiché. */
+export const lowestPrice = (offers: ComparedOffer[], works: ComparedWork[]) => {
+  const whole = offers.filter(offer => !partialPrice(offer, offers, works));
+  return Math.min(...(whole.length ? whole : offers).map(offer => offer.priceMillimes));
+};
 const pricedWorks = (offer: ComparedOffer, works: ComparedWork[]) => byWork(offer) ? works.length - missingWorks(offer, works).length : 0;
 /** Les offres en tête sur chaque repère ; personne si toutes sont à égalité. */
 export function offerLeaders(offers: ComparedOffer[], works: ComparedWork[]) {
   const lead = (value: (offer: ComparedOffer) => number) => { const best = Math.min(...offers.map(value)); return offers.some(offer => value(offer) > best) ? offers.filter(offer => value(offer) === best) : []; };
-  return { price: lead(offer => offer.priceMillimes), delay: lead(offer => offer.durationDays), works: works.length && offers.some(byWork) ? lead(offer => -pricedWorks(offer, works)) : [] };
+  const whole = offers.filter(offer => !partialPrice(offer, offers, works)), lowest = lowestPrice(offers, works);
+  const price = sameTerms(offers, 'price_tax') && whole.some(offer => offer.priceMillimes > lowest) ? whole.filter(offer => offer.priceMillimes === lowest) : [];
+  return { price, delay: lead(offer => offer.durationDays), works: works.length && offers.some(byWork) ? lead(offer => -pricedWorks(offer, works)) : [] };
 }
 export type OfferSort = 'price' | 'delay' | 'works';
 export const sortOffers = (offers: ComparedOffer[], works: ComparedWork[], by: OfferSort) => [...offers].sort((a, b) =>
-  (by === 'delay' ? a.durationDays - b.durationDays : by === 'works' ? pricedWorks(b, works) - pricedWorks(a, works) : a.priceMillimes - b.priceMillimes) || a.number - b.number);
+  (by === 'delay' ? a.durationDays - b.durationDays : by === 'works' ? pricedWorks(b, works) - pricedWorks(a, works) : Number(partialPrice(a, offers, works)) - Number(partialPrice(b, offers, works)) || a.priceMillimes - b.priceMillimes) || a.number - b.number);
 
 /** L'essentiel en trois repères, puis ce qui empêche de comparer les prix tels quels. */
 export function OfferSummary({ offers, works }: { offers: ComparedOffer[]; works: ComparedWork[] }) {
-  const lowest = Math.min(...offers.map(offer => offer.priceMillimes)), fastest = Math.min(...offers.map(offer => offer.durationDays));
+  const whole = offers.filter(offer => !partialPrice(offer, offers, works)), partial = whole.length < offers.length, ranked = whole.length ? whole : offers;
+  const lowest = lowestPrice(offers, works), fastest = Math.min(...offers.map(offer => offer.durationDays));
   const detailed = works.length ? offers.filter(byWork) : [], priced = (offer: ComparedOffer) => pricedWorks(offer, works);
   const most = Math.max(0, ...detailed.map(priced));
   const who = (list: ComparedOffer[]) => `Offre${list.length > 1 ? 's' : ''} ${list.map(offer => offer.number).join(', ')}`;
   const tiles: [LucideIcon, string, string][] = [
-    [Tag, `Prix le plus bas · ${who(offers.filter(offer => offer.priceMillimes === lowest))}`, formatMillimes(lowest)],
+    [Tag, `${partial && whole.length ? 'Offre complète la moins chère' : 'Prix le plus bas'} · ${who(ranked.filter(offer => offer.priceMillimes === lowest))}`, formatMillimes(lowest)],
     [Zap, `Délai le plus court · ${who(offers.filter(offer => offer.durationDays === fastest))}`, `${fastest} jour${fastest > 1 ? 's' : ''}`],
-    [Coins, 'Écart entre les offres', formatMillimes(Math.max(...offers.map(offer => offer.priceMillimes)) - lowest)],
+    [Coins, 'Écart entre les offres', formatMillimes(Math.max(...offers.map(offer => offer.priceMillimes)) - Math.min(...offers.map(offer => offer.priceMillimes)))],
   ];
   if (detailed.length) tiles.push([ListChecks, `Devis le plus complet · ${who(detailed.filter(offer => priced(offer) === most))}`, `${most} sur ${works.length}`]);
   const reasons = [

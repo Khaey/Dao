@@ -23,7 +23,7 @@ export function StaffHeader({ group, title, crumb, description, action, home = f
 
 // Bouton principal des pages Admin : orange vif de la maquette 5 (une classe fournie garde la main).
 export function StaffButton({ className, ...props }: React.ComponentProps<typeof Button>) {
-  return <Button className={cn('rounded-field bg-vif font-bold hover:bg-teal', className)} {...props} />;
+  return <Button className={cn('rounded-field bg-vif font-bold hover:bg-vif', className)} {...props} />;
 }
 
 // Sibling views of one domain (e.g. accounts vs. public profiles) shown as tabs instead of a stray link.

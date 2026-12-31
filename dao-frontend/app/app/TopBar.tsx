@@ -18,12 +18,13 @@ import { useProjectTitle } from '../../lib/use-project-title';
 /** Fil d'Ariane de la maquette validée : `Accueil › Chantier › Entrée`. Grand écran seulement ; vide pour le personnel D.A.O. */
 function Breadcrumb() {
   const pathname = usePathname() ?? '';
-  const tab = useSearchParams().get('tab');
-  const id = /^\/app\/projects\/([0-9a-f-]{36})$/i.exec(pathname)?.[1] ?? '';
+  const params = useSearchParams();
+  const tab = params.get('tab');
+  const id = /^\/app\/projects\/([0-9a-f-]{36})(?:\/(?:metres|ouvrages))?$/i.exec(pathname)?.[1] ?? '';
   const title = useProjectTitle(id);
-  const base = buildBreadcrumb(pathname, tab, title);
+  const base = buildBreadcrumb(pathname, tab, title, params.get('vue') === 'plan');
   // Maquette 5 : sur un écran de chantier dont le titre diffère de l'entrée (Travaux), le titre de l'écran termine le fil.
-  const pageTitle = id ? PROJECT_HERO[resolveProjectTab(tab) ?? 'today'].title : null;
+  const pageTitle = id && !pathname.endsWith('/metres') && !pathname.endsWith('/ouvrages') ? PROJECT_HERO[resolveProjectTab(tab) ?? 'today'].title : null;
   const crumbs = pageTitle && base.length > 0 && pageTitle !== base[base.length - 1].label ? [...base, { label: pageTitle }] : base;
   if (crumbs.length === 0) return <div className="mr-auto" />;
   return <nav aria-label="Fil d’Ariane" className="mr-auto hidden min-w-0 lg:block">
@@ -50,6 +51,7 @@ function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [personal, setPersonal] = useState(false);
+  const [invited, setInvited] = useState(false);
   const { support } = useUnreadCounts();
   const supportUnread = personal ? support : 0;
   useEffect(() => {
@@ -59,7 +61,9 @@ function ProfileMenu() {
       if (!data.session) return;
       const { data: rows } = await supabase.from('user_roles').select('role').eq('user_id', data.session.user.id);
       const roles = ((rows ?? []) as { role: string }[]).map(row => row.role);
-      setPersonal(!roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (roles.includes('client') || roles.includes('contractor')));
+      const works = roles.includes('client') || roles.includes('contractor');
+      setInvited(works);
+      setPersonal(!roles.some(role => role === 'dao_admin' || role === 'dao_reviewer') && (works || roles.includes('engineering') || roles.includes('supplier')));
     }).catch(() => setEmail(''));
   }, []);
   useEffect(() => setOpen(false), [pathname]);
@@ -85,7 +89,7 @@ function ProfileMenu() {
       </div>
       <div className="border-t border-deck-line pt-1.5">
         <Link href="/app/profile" className={item}><span className={chip}><UserRound size={17} aria-hidden="true" /></span>Mon profil</Link>
-        {personal && <Link href="/app/invitations" className={item}><span className={chip}><Mail size={17} aria-hidden="true" /></span>Mes invitations</Link>}
+        {personal && invited && <Link href="/app/invitations" className={item}><span className={chip}><Mail size={17} aria-hidden="true" /></span>Mes invitations</Link>}
         {personal && <Link href="/app/messages" className={item}><span className={chip}><MessageCircle size={17} aria-hidden="true" /></span>Messages & Assistance{supportUnread > 0 && <span className="ml-auto rounded-full bg-clay px-2 py-0.5 text-xs font-bold text-white">{supportUnread}<span className="sr-only"> réponse{supportUnread > 1 ? 's' : ''} de D.A.O. non lue{supportUnread > 1 ? 's' : ''}</span></span>}</Link>}
         <Link href="/app/settings" className={item}><span className={chip}><Settings size={17} aria-hidden="true" /></span>Paramètres</Link>
         {personal && <LanguageSwitch className={item} icon={<span className={chip}><Languages size={17} aria-hidden="true" /></span>} />}

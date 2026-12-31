@@ -1,15 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowRight, LockKeyhole, UserRound } from 'lucide-react';
-import { Card } from '../../../components/ui';
-import CounterOfferPreference from '../../../components/artisan/CounterOfferPreference';
+import PersonalSettings from '../../../components/settings/PersonalSettings';
 import MyOptions from '../../../components/settings/MyOptions';
 import { useMySettings } from '../../../lib/settings';
 import { supabaseBrowser } from '../../../lib/supabase-browser';
-import { type AppRole } from '../../../lib/roles';
+import { isDaoStaff, type AppRole } from '../../../lib/roles';
+import { StaffHeader } from '../../../components/backoffice/PageChrome';
+import ProjectHero from '../../../components/project-tabs/ProjectHero';
 import SettingsTabs, { usePlatformTab } from '../../../components/SettingsTabs';
 
 export default function SettingsPage() {
@@ -41,29 +40,11 @@ export default function SettingsPage() {
 
   if (!ready) return error ? <p role="alert">{error}</p> : <p role="status">Chargement des paramètres…</p>;
 
-  return <>{platform && <div className="mx-auto mb-5 max-w-5xl"><SettingsTabs platform={platform} current="/app/settings" /></div>}<section className="mx-auto max-w-5xl space-y-6" aria-labelledby="settings-title">
-    <div>
-      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal">Mon espace</p>
-      <h1 id="settings-title" className="mt-2 text-3xl font-bold tracking-tight">Paramètres</h1>
-      <p className="mt-2 text-sm text-black/55">Un seul compte personnel pour tous vos espaces D.A.O.</p>
-    </div>
-    {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
-    <div className="grid gap-4 sm:grid-cols-2">
-      {[
-        { href: '/app/profile#identity', title: 'Mon compte et coordonnées', description: 'Consulter votre email et modifier votre nom affiché ou votre téléphone.', icon: UserRound },
-        { href: '/app/profile#security', title: 'Sécurité du compte', description: 'Changer votre mot de passe et gérer votre connexion.', icon: LockKeyhole },
-      ].map(({ href, title, description, icon: Icon }) => <Link key={href} href={href} className="rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal/30">
-        <Card className="h-full transition hover:border-teal/40">
-          <Icon size={22} className="text-teal" aria-hidden="true" />
-          <h2 className="mt-4 text-lg font-bold">{title}</h2>
-          <p className="mt-2 text-sm text-black/55">{description}</p>
-          <ArrowRight size={18} className="mt-5 text-teal" aria-hidden="true" />
-        </Card>
-      </Link>)}
-    </div>
-    {roles.includes('contractor') && <CounterOfferPreference />}
-    <MyOptions settings={settings} />
-    {/* Spaces (dashboard, chantiers, dossier professionnel, Admin settings) live in the menu only: no duplicate shortcuts here. */}
-    {roles.includes('client') && roles.includes('contractor') && <p className="text-sm text-black/55">Utilisez les boutons Client et Artisan du menu pour choisir votre espace. Vos coordonnées et votre mot de passe restent les mêmes.</p>}
-  </section></>;
+  const staff = isDaoStaff(roles);
+  return <div className="mx-auto max-w-5xl space-y-3 lg:space-y-4">
+    {staff ? <StaffHeader slim group="Gouvernance" title="Paramètres" description="Vos réglages personnels." /> : <ProjectHero slim back={{ href: '/app', label: 'Tableau de bord' }} photo="/simulateur/idee.webp" title="Paramètres" titleId="settings-title" as="h1">Un seul compte pour tous vos espaces D.A.O.</ProjectHero>}
+    {platform && <SettingsTabs platform={platform} current="/app/settings" />}
+    {error && <p role="alert" className="rounded-field bg-red-50 p-3.5 text-sm text-red-700">{error}</p>}
+    <PersonalSettings roles={roles}><MyOptions settings={settings} /></PersonalSettings>
+  </div>;
 }

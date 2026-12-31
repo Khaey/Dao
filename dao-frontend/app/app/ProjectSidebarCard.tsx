@@ -1,7 +1,6 @@
 'use client';
 
 import { shownPercent } from '../../../dao-backend/src/project-journey/today';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { useProjectTitle } from '../../lib/use-project-title';
@@ -9,7 +8,7 @@ import { defaultProjectPhoto } from '../../../dao-backend/src/project-journey/he
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
 
-/** Maquette 5 : carte du chantier ouvert au bas du menu (photo par défaut du type, nom, avancement global réel, accès à la liste). Rien n'est affiché si la donnée manque. */
+/** Maquette 5 : carte du chantier ouvert au bas du menu (photo par défaut du type, nom, avancement global réel). Une donnée indisponible ne doit pas être présentée comme 0 %. */
 export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
   const id = CHANTIER_PATH.exec(pathname)?.[1] ?? '';
   const title = useProjectTitle(id);
@@ -30,12 +29,15 @@ export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
   if (!id) return null;
   return <div data-testid="sidebar-project-card" className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-deck-line bg-white">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={defaultProjectPhoto(type)} alt="" className="h-[110px] w-full object-cover" />
+    <img src={defaultProjectPhoto(type)} alt="" className="h-[clamp(3rem,15dvh,110px)] w-full object-cover" />
     <div className="space-y-2 p-3">
-      <p className="truncate text-[15px] font-bold text-ink">{title || 'Ce chantier'}</p>
-      {percent !== null && <div><div className="flex items-center justify-between text-xs text-[#5E584F]"><span>Avancement global</span><b className="text-ink">{percent} %</b></div>
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#EADFD2]"><i className="block h-full rounded-full bg-vif" style={{ width: `${percent}%` }} /></div></div>}
-      <Link href="/app/projects" className="inline-flex text-xs font-semibold text-vif hover:underline">Changer de chantier</Link>
+      <p title={title || undefined} className="line-clamp-2 break-words text-[15px] font-bold text-ink">{title || 'Ce chantier'}</p>
+      <div>
+        <div className="flex items-center justify-between gap-2 text-xs text-[#5E584F]"><span>Avancement global</span><b className="shrink-0 text-ink">{percent === null ? '—' : `${percent} %`}</b></div>
+        <div role="progressbar" aria-label="Avancement global" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined} aria-valuetext={percent === null ? 'Non disponible' : undefined} className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#EADFD2]">
+          {percent !== null && <i className="block h-full rounded-full bg-vif" style={{ width: `${percent}%` }} />}
+        </div>
+      </div>
     </div>
   </div>;
 }

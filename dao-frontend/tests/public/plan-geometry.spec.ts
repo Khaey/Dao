@@ -1,3 +1,4 @@
+import { parsePlanSource, replacedPlan } from '../../components/takeoffs/plan-source';
 import { test, expect } from '@playwright/test';
 import { calibration, finishes, measure, positive } from '../../components/takeoffs/planGeometry';
 
@@ -46,4 +47,18 @@ test('Séjour 5 × 4 m : sol, tour, plinthes et murs après ouvertures', () => {
   expect(measured.length).toBe(18);
   expect(finish.base).toBeCloseTo(17.1);
   expect(finish.walls).toBe(42);
+});
+
+test('plan remplacé : avertissement uniquement pour une nouvelle révision visible de la même famille', () => {
+  const documentId = '00000000-0000-4000-8000-000000000001';
+  const revisionId = '00000000-0000-4000-8000-000000000002';
+  const source = parsePlanSource(`Plan ${documentId} · révision ${revisionId} V1 · p. 2`)!;
+  expect(source).toEqual({ documentId, revisionId, version: 1, page: 2 });
+  const original = { id: revisionId, revisionNo: 1, isCurrent: true, document: { id: documentId } };
+  const newer = { id: 'new-revision', revisionNo: 2, isCurrent: true, document: { id: 'new-file' } };
+  expect(replacedPlan([{ revisions: [original] }], source)).toBe(false);
+  expect(replacedPlan([{ revisions: [{ ...original, isCurrent: false }, newer] }], source)).toBe(true);
+  expect(replacedPlan([{ revisions: [newer] }], source)).toBe(false);
+  expect(replacedPlan([{ revisions: [{ ...original, isCurrent: false }, { ...newer, document: null }] }], source)).toBe(false);
+  expect(parsePlanSource('Métré manuel')).toBeNull();
 });

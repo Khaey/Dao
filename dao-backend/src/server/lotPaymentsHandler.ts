@@ -13,7 +13,7 @@ const KINDS = ['advance', 'settlement'];
 const METHODS = ['cash', 'transfer', 'cheque', 'card', 'other'];
 /** Lien de paiement de l'Artisan : seulement les domaines des deux prestataires tunisiens connus, comme en base. */
 const PAYMENT_LINK = /^https:\/\/([a-z0-9-]+\.)*(konnect\.network|flouci\.com)\/[A-Za-z0-9/?&=_.%~+#-]*$/;
-const UNAVAILABLE = 'Suivi des versements temporairement indisponible.';
+const UNAVAILABLE = 'Suivi des paiements temporairement indisponible.';
 
 const DETAILS = ['kind', 'amountMillimes', 'paidOn', 'method', 'note', 'installmentNo', 'documentIds'];
 const FIELDS = {
@@ -44,13 +44,13 @@ export const validTunisianRib = (rib: string) => RIB.test(rib) && BigInt(rib) > 
 
 export function lotPaymentErrorMessage(error: any): { status: number; code: string; message: string } {
   const hint = String(error?.hint ?? '');
-  if (hint === 'payment_client_only') return { status: 403, code: 'CLIENT_ONLY', message: 'Seul le Client déclare, corrige ou retire un versement.' };
+  if (hint === 'payment_client_only') return { status: 403, code: 'CLIENT_ONLY', message: 'Seul le Client note, corrige ou retire un paiement.' };
   if (hint === 'payment_other_party') return { status: 403, code: 'OTHER_PARTY', message: 'Cette réponse revient à l’autre partie au lot.' };
-  if (hint === 'payment_closed') return { status: 409, code: 'CLOSED', message: 'Ce versement a déjà été traité. La liste a été rechargée.' };
+  if (hint === 'payment_closed') return { status: 409, code: 'CLOSED', message: 'Ce paiement a déjà été traité. La liste a été rechargée.' };
   if (hint === 'payment_history_closed') return { status: 409, code: 'CLOSED', message: 'L’historique de ce lot a déjà été traité. La liste a été rechargée.' };
-  if (hint === 'payment_award_inactive') return { status: 409, code: 'INACTIVE', message: 'L’attribution de ce lot n’est plus active : aucun nouveau versement ne peut y être déclaré.' };
-  if (hint === 'payment_archived') return { status: 409, code: 'ARCHIVED', message: 'Ce chantier est archivé : son suivi des versements est en lecture seule.' };
-  if (hint === 'payment_future_date') return { status: 400, code: 'BAD_REQUEST', message: 'La date du versement ne peut pas être dans le futur.' };
+  if (hint === 'payment_award_inactive') return { status: 409, code: 'INACTIVE', message: 'L’attribution de ce lot n’est plus active : aucun nouveau paiement ne peut y être noté.' };
+  if (hint === 'payment_archived') return { status: 409, code: 'ARCHIVED', message: 'Ce chantier est archivé : son suivi des paiements est en lecture seule.' };
+  if (hint === 'payment_future_date') return { status: 400, code: 'BAD_REQUEST', message: 'La date du paiement ne peut pas être dans le futur.' };
   if (hint === 'payment_installment') return { status: 400, code: 'BAD_REQUEST', message: 'Cette échéance ne figure pas dans les conditions convenues.' };
   if (hint === 'payment_request_contractor_only') return { status: 403, code: 'CONTRACTOR_ONLY', message: 'Seul l’Artisan titulaire du lot demande un paiement.' };
   if (hint === 'payment_request_closed') return { status: 409, code: 'CLOSED', message: 'Cette demande de paiement a déjà été traitée. La liste a été rechargée.' };
@@ -66,11 +66,11 @@ export function lotPaymentErrorMessage(error: any): { status: number; code: stri
   if (hint === 'payment_held_closed') return { status: 409, code: 'CLOSED', message: 'Ce dépôt a changé entre-temps. Rechargez la page.' };
   if (hint === 'payment_held_proposal') return { status: 409, code: 'PROPOSAL', message: 'Une proposition attend une réponse sur ce lot. Répondez d’abord, puis déposez l’argent.' };
   if (hint === 'payment_held_mode') return { status: 409, code: 'HELD', message: 'Sur ce lot, l’argent passe par l’intermédiaire choisi : aucun virement direct à demander.' };
-  if (hint === 'payment_held_recorded') return { status: 409, code: 'HELD', message: 'Ce versement a été enregistré par l’équipe D.A.O. : contactez-la pour le corriger.' };
+  if (hint === 'payment_held_recorded') return { status: 409, code: 'HELD', message: 'Ce paiement a été enregistré par l’équipe D.A.O. : contactez-la pour le corriger.' };
   if (hint === 'payment_held_reference') return { status: 400, code: 'BAD_REQUEST', message: 'Écrivez la référence du virement, en 3 caractères au moins.' };
-  if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Les versements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.' };
-  if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Lot attribué ou versement introuvable.' };
-  if (error?.code === '23505') return { status: 409, code: 'CLOSED', message: 'Ce versement a déjà été traité. La liste a été rechargée.' };
+  if (error?.code === '42501') return { status: 403, code: 'FORBIDDEN', message: 'Les paiements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.' };
+  if (error?.code === 'P0002') return { status: 404, code: 'NOT_FOUND', message: 'Lot attribué ou paiement introuvable.' };
+  if (error?.code === '23505') return { status: 409, code: 'CLOSED', message: 'Ce paiement a déjà été traité. La liste a été rechargée.' };
   if (['22023', '22P02', '23503', '23514'].includes(error?.code)) return { status: 400, code: 'BAD_REQUEST', message: 'Demande refusée : montant, date, motif ou justificatif invalide.' };
   return { status: 503, code: 'UNAVAILABLE', message: UNAVAILABLE };
 }
@@ -208,7 +208,7 @@ export function createLotPaymentsHandler(db: RpcDb, resolveActor: (authorization
       let body: unknown;
       try { body = JSON.parse(raw); } catch { return fail(400, 'BAD_REQUEST', 'Corps JSON invalide.'); }
       const command = normalizeLotPaymentCommand(body);
-      if (!command) return fail(400, 'BAD_REQUEST', 'Versement invalide : vérifiez le montant, la date et le motif.');
+      if (!command) return fail(400, 'BAD_REQUEST', 'Paiement invalide : vérifiez le montant, la date et le motif.');
       const { data, error } = await db.rpc(rpcName(command.action), { p_action: command.action, p_input: command.input, p_idempotency_key: command.key });
       if (error) return rpcError(error);
       if (!data) return fail(503, 'UNAVAILABLE', UNAVAILABLE);

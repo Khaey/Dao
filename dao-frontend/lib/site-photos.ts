@@ -91,15 +91,19 @@ export async function journalAccount(): Promise<string | null> {
 
 // --- Envoi -----------------------------------------------------------------------------------------------------------
 const limited = <T,>(work: Promise<T>, ms: number) => Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new ServerTimeoutError(true)), ms))]);
+/** Dépose une photo dans l'espace privé du lot ; rejouable avec la même clé après une coupure. */
+export async function uploadPhoto(awardItemId: string, blob: Blob, key: string): Promise<string> {
+  const target = await call<{ documentId: string; path: string; token: string | null }>(PATH, { action: 'upload', awardItemId, mime: blob.type, size: blob.size, key });
+  if (target.token) {
+    const { error } = await limited(supabaseBrowser().storage.from('dao-private').uploadToSignedUrl(target.path, target.token, blob, { contentType: blob.type, upsert: true }), 120_000);
+    if (error) throw new TypeError(error.message);
+  }
+  return target.documentId;
+}
 async function sendEntry(entry: PendingEntry) {
   for (const photo of entry.photos) {
     if (photo.sent) continue;
-    const target = await call<{ documentId: string; path: string; token: string | null }>(PATH, { action: 'upload', awardItemId: entry.awardItemId, mime: photo.blob.type, size: photo.blob.size, key: photo.key });
-    if (target.token) {
-      const { error } = await limited(supabaseBrowser().storage.from('dao-private').uploadToSignedUrl(target.path, target.token, photo.blob, { contentType: photo.blob.type, upsert: true }), 120_000);
-      if (error) throw new TypeError(error.message);
-    }
-    photo.documentId = target.documentId; photo.sent = true;
+    photo.documentId = await uploadPhoto(entry.awardItemId, photo.blob, photo.key); photo.sent = true;
     await run('pending', 'readwrite', store => store.put(entry)); // Reprise à la photo suivante après une coupure.
   }
   try {

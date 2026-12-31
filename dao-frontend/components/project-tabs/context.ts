@@ -41,6 +41,7 @@ export type ProjectDetailContext = {
   optionalList: ReactElement;
   preparationItems: [string, boolean][];
   privateForm: any;
+  privateState: 'ready' | 'forbidden' | 'error';
   professionalName: (memberId?: string | null | undefined) => string | undefined;
   project: any;
   projectEdit: boolean;

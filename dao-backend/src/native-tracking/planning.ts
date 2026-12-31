@@ -30,6 +30,7 @@ export type NativeForecast = {
   unsupportedDependencyIds: string[];
   unresolvedDependencyIds: string[];
   cycleNodeIds: string[];
+  cycleBlockedNodeIds: string[];
   truncated: boolean;
   nodes: Array<{
     id: string;
@@ -90,7 +91,7 @@ export function calculateNativeForecast(
   }));
   const base = (state: NativeForecast['state'], extra: Partial<NativeForecast> = {}): NativeForecast => ({
     state, projectStart: null, projectEnd: null, durationDays: null, criticalPathIds: [],
-    incompleteNodeIds: [], unsupportedDependencyIds: [], unresolvedDependencyIds: [], cycleNodeIds: [], truncated: false, nodes: resultNodes, ...extra,
+    incompleteNodeIds: [], unsupportedDependencyIds: [], unresolvedDependencyIds: [], cycleNodeIds: [], cycleBlockedNodeIds: [], truncated: false, nodes: resultNodes, ...extra,
   });
   if (!nodes.length) return base('none');
 
@@ -138,8 +139,21 @@ export function calculateNativeForecast(
     }
   }
   if (order.length !== nodes.length) {
-    const cycleNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0).sort();
-    return base('cycle', { cycleNodeIds });
+    // Une tâche est dans la boucle si elle dépend d'elle-même ; celles qui en sont seulement bloquées n'y figurent pas.
+    const reachesItself = (id: string) => {
+      const seen = new Set<string>(); const pending = [...outgoing.get(id)!];
+      while (pending.length) {
+        const current = pending.pop()!;
+        if (current === id) return true;
+        if (!seen.has(current)) { seen.add(current); pending.push(...outgoing.get(current)!); }
+      }
+      return false;
+    };
+    const cycleNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && reachesItself(id)).sort();
+    // Les autres activités non dépilées dépendent d’une boucle en amont.
+    const members = new Set(cycleNodeIds);
+    const cycleBlockedNodeIds = [...byId.keys()].filter(id => indegree.get(id)! > 0 && !members.has(id)).sort();
+    return base('cycle', { cycleNodeIds, cycleBlockedNodeIds });
   }
 
   const spans = new Map<string, number | null>();

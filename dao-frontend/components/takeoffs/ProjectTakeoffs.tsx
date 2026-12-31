@@ -5,7 +5,8 @@
 // calcul, révisions et droits par l'API du moteur #548, budget par l'API d'estimation #551.
 // Aucune quantité, valeur par défaut ni prix n'est créé ici.
 import { timedFetch } from '../../lib/timed-fetch';
-import { signedDocumentUrl } from '../documents/dossier-model';
+import { loadDossier, signedDocumentUrl } from '../documents/dossier-model';
+import { parsePlanSource, replacedPlan } from './plan-source';
 import PlanTakeoff from './PlanTakeoff';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -123,8 +124,8 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast', planView
       const clientId = (project.data as { client_id?: string } | null)?.client_id ?? null;
       const isOwner = Boolean(uid) && clientId === uid;
       // #556 §5.1 : réglage Admin résolu pour ce chantier ; en cas d'erreur, règle par défaut (la base décide).
-      const clientCanValidate = isOwner && await fetchMySettings('client', projectId)
-        .then(s => s.settings['takeoffs.client_validation']?.value === true).catch(() => false);
+      const clientCanValidate = isOwner ? await fetchMySettings('client', projectId)
+        .then(s => s.settings['takeoffs.client_validation']?.value === true).catch(() => null) : false;
       setRole({ userId: uid, clientId, isOwner, clientCanValidate, isAdmin: roleNames.includes('dao_admin'),
         isAssignedManager: (roleNames.includes('dao_reviewer') || roleNames.includes('dao_admin')) && reviewers.includes(uid), hasAssignedManager: reviewers.length > 0 });
       const workMap = new Map<string, Work>(); let order = 0;
@@ -201,7 +202,7 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast', planView
       <Ruler size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-teal" />
       {execution ? <p><strong>Métrés d’exécution, à partir des dimensions relevées sur le chantier.</strong> Chaque dimension garde sa provenance et chaque correction crée une révision immuable. Ils sont distincts des métrés prévisionnels, figés depuis l’attribution, et n’entrent pas dans le budget prévisionnel.</p> : <p><strong>Quantités prévisionnelles, calculées à partir de vos dimensions réelles.</strong> Chaque dimension garde sa provenance ; D.A.O. n’invente aucune valeur, n’applique aucune perte. Un métré compte dans le budget prévisionnel seulement une fois <strong>validé</strong>.</p>}
     </div>
-    <ValidationPolicy role={role} />
+    <ValidationPolicy role={role} onRetry={() => void load()} />
     {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{error}</p>}
     {notice && <p className="flex items-center gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" />{notice}</p>}
 
@@ -253,7 +254,11 @@ function FrozenNotice({ projectId, all }: { projectId: string; all: boolean }) {
   </div>;
 }
 
-function ValidationPolicy({ role }: { role: ViewerRole }) {
+function ValidationPolicy({ role, onRetry }: { role: ViewerRole; onRetry: () => void }) {
+  if (role.isOwner && role.clientCanValidate === null) return <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status" data-testid="validation-policy">
+    <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
+    <p><strong>Droits de validation à vérifier.</strong> Le réglage D.A.O. est indisponible pour le moment ; aucune autorisation de validation n’est affirmée. <button type="button" className="font-semibold underline" onClick={onRetry}>Réessayer</button></p>
+  </div>;
   if (role.isOwner && role.clientCanValidate) return <p className="rounded-xl bg-sand px-4 py-3 text-sm text-ink/75" data-testid="validation-policy">Les paramètres D.A.O. vous autorisent à valider vous-même les métrés de ce chantier{role.hasAssignedManager ? ' (le gestionnaire affecté peut aussi les valider)' : ''}. Chaque validation est tracée comme « validée par le Client » et ne modifie jamais une révision.</p>;
   if (role.isOwner && !role.hasAssignedManager) return <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note" data-testid="validation-policy">
     <AlertTriangle size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -366,22 +371,33 @@ function TakeoffEditor({ work, template, takeoff, takenScopes, busy, onCancel, o
   </Card>;
 }
 
-function QuantitySource({ reference }: { reference?: string }) {
+function QuantitySource({ reference, projectId }: { reference?: string; projectId: string }) {
   const [failed, setFailed] = useState(false);
-  const plan = /^Plan ([0-9a-f-]{36}) · révision [0-9a-f-]{36} V\d+ · p\. (\d+)/i.exec(reference ?? '');
+  const [replacement, setReplacement] = useState<string | null>(null);
+  const plan = parsePlanSource(reference);
+  useEffect(() => {
+    let active = true;
+    setReplacement(null);
+    const origin = parsePlanSource(reference);
+    if (origin) void loadDossier(projectId).then(dossier => {
+      if (active && replacedPlan(dossier.families, origin)) setReplacement(reference ?? null);
+    }).catch(() => { /* Aucun état de remplacement supposé si le dossier n’est pas accessible. */ });
+    return () => { active = false; };
+  }, [projectId, reference]);
   return <div className="space-y-2 break-words">
     <p>Quantité saisie · {reference || 'Sans référence'}</p>
+    {replacement !== null && replacement === reference && <p role="status" className="rounded-field bg-amber-50 p-3 text-sm text-amber-900">Plan remplacé depuis ce métré, à revoir. La quantité et le plan d’origine restent inchangés.</p>}
     {plan && <button className={secondaryAction} onClick={async () => {
       setFailed(false);
       try {
-        const url = await signedDocumentUrl(plan[1]);
+        const url = await signedDocumentUrl(plan.documentId);
         const link = document.createElement('a');
-        link.href = url + '#page=' + plan[2];
+        link.href = url + '#page=' + plan.page;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.click();
       } catch { setFailed(true); }
-    }}>Ouvrir le plan d’origine · p. {plan[2]}</button>}
+    }}>Ouvrir le plan d’origine · p. {plan.page}</button>}
     {failed && <p role="alert">Plan indisponible ou accès refusé.</p>}
   </div>;
 }
@@ -424,7 +440,7 @@ function TakeoffDetail({ takeoff, frozen, projectId, work, template, catalogVers
     {cur && <details className="group mt-5 rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden" open>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-semibold text-ink"><ClipboardCheck size={15} aria-hidden="true" />Calcul justifié<ChevronDown size={15} aria-hidden="true" className="ml-auto text-ink/50 transition group-open:rotate-180" /></summary>
       <div className="space-y-3 border-t border-black/[0.06] px-3.5 py-3 text-sm text-ink/80">
-        {j.entry === 'direct' ? <QuantitySource reference={j.reference} /> : <>
+        {j.entry === 'direct' ? <QuantitySource reference={j.reference} projectId={projectId} /> : <>
         <p><span className="font-semibold">Formule :</span> {formulaText(cur.formula?.ast ?? template?.formulaAst, schema)} = {sym(cur.formula?.outputUnitCode)}</p>
         <div className="overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><caption className="sr-only">Dimensions saisies et conversions</caption>
           <thead><tr className="border-b border-black/10 text-ink/60"><th className="py-1.5 pr-2 font-medium">Dimension</th><th className="py-1.5 pr-2 font-medium">Saisie</th><th className="py-1.5 pr-2 font-medium">Convertie</th><th className="py-1.5 font-medium">Provenance</th></tr></thead>

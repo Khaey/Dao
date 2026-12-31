@@ -23,7 +23,7 @@ export type ConstructionStage = 'idea' | 'land' | 'plans' | 'permit';
 export type Wish = 'pool' | 'garage' | 'terrace' | 'garden' | 'kitchen';
 export type Dwelling = 'house' | 'apartment';
 export type Room = 'whole' | 'kitchen' | 'bathroom' | 'living' | 'bedrooms' | 'facade';
-export type Condition = 'refresh' | 'full';
+export type Condition = 'refresh' | 'medium' | 'full';
 export type Timing = 'asap' | 'months_3_6' | 'months_6_12' | 'later';
 export type BuildingUse = 'housing' | 'commercial' | 'office' | 'mixed';
 export type BuildingBase = 'none' | 'park' | 'full';
@@ -32,8 +32,8 @@ export type PoolType = 'concrete' | 'shell';
 export type HangarType = 'metal' | 'precast';
 export type FenceType = 'mesh' | 'wall' | 'stone';
 export type FenceHeight = 'low' | 'medium' | 'tall';
-/** `total` : surface totale d'un bâtiment ; `extension`, `hangar` : m² ; `fence` : mètres linéaires. */
-export type SizeKey = 'surface' | 'pool' | 'total' | 'extension' | 'hangar' | 'fence' | Room;
+/** `…Count`, `garageCars`, `land`, `terrace`, `garden` : précisions facultatives d'une maison neuve ; `total` : surface totale d'un bâtiment ; `extension`, `hangar` : m² ; `fence` : mètres linéaires. */
+export type SizeKey = 'surface' | 'pool' | 'total' | 'extension' | 'hangar' | 'fence' | 'bedroomCount' | 'bathroomCount' | 'kitchenCount' | 'garageCars' | 'land' | 'terrace' | 'garden' | Room;
 
 export type Answers = {
   kind: SimKind;
@@ -112,5 +112,9 @@ export type Report = {
 
 /** Bornes de saisie communes au navigateur et au serveur. */
 export const SIZE_LIMITS: Record<SizeKey, [number, number]> = {
-  surface: [20, 2000], pool: [8, 100], total: [100, 20000], extension: [5, 300], hangar: [30, 5000], fence: [5, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
+  bedroomCount: [1, 40], bathroomCount: [1, 30], kitchenCount: [1, 10], garageCars: [1, 12], land: [40, 50000], terrace: [5, 1000], garden: [5, 10000],
+  surface: [20, 2000], pool: [8, 100], total: [20, 20000], extension: [5, 300], hangar: [15, 5000], fence: [5, 2000], whole: [15, 2000], kitchen: [3, 80], bathroom: [2, 40], living: [8, 200], bedrooms: [6, 300], facade: [10, 3000],
 };
+
+/** Affichage français des dimensions, sans perdre les décimales saisies. */
+export const formatSize = (value: number): string => String(value).replace('.', ',');

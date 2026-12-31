@@ -8,10 +8,16 @@ import { Badge, Button, StatusBadge, useConfirm } from '../../../../components/u
 import { ToolButton } from '../../../../components/ui/layout';
 import { StaffButton } from '../../../../components/backoffice/PageChrome';
 import { Chips, LotTitle } from '../../../../components/referential/DeckTools';
-import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, offerTerm, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
+import { average, byWork, missingWorks, OfferFact, offerLeaders, OfferSummary, lowestPrice, offerTerm, partialPrice, PriceBar, sortOffers, Trend, WorkPrices, WorksGauge, type ComparedOffer, type OfferSort } from '../../../../components/offers/OfferComparison';
+import { LockedAnalysis, OfferAnalysis, readAnalysis } from '../../../../components/offers/OfferAnalysis';
+import type { AnalysisState } from '../../../../lib/offer-analysis';
+import type { Commission } from '../../../../lib/commission';
+import ArchitectOpinion from '../../../../components/offers/ArchitectOpinion';
+import { readRequestedOpinions, type RequestedOpinion } from '../../../../lib/offer-opinions';
 import { cn } from '../../../../lib/utils';
 import { commandBackoffice } from '../../../../lib/backoffice';
 import { projectApi } from '../../../../lib/collaboration';
+import { professionalRead } from '../../../../lib/professionals';
 import { supabaseBrowser } from '../../../../lib/supabase-browser';
 import AwardCancellation, { cancellationReasons } from './AwardCancellation';
 import AgreementLinks from '../../../../components/precontract/AgreementLinks';
@@ -71,6 +77,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
   // Staff (assisted) views are not gated here; the server checks the Client's settings.
   const settings=useMySettings(assisted?undefined:'client',projectId);
   const [verified, setVerified] = useState<Set<string> | null>(null);
+  const [accessibleProfiles, setAccessibleProfiles] = useState<Set<string>>(new Set());
   const [awards, setAwards] = useState<Award[]>([]);
   const [availability, setAvailability] = useState<Record<string, string>>({});
   const [cancellations, setCancellations] = useState<any[]>([]);
@@ -85,6 +92,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
     if (!('startViewTransition' in document) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
     document.startViewTransition(() => flushSync(apply));
   };
+  const [opinions, setOpinions] = useState<RequestedOpinion[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [assistanceReason,setAssistanceReason]=useState('');
@@ -98,6 +106,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
 
   const load = useCallback(async () => {
     setLoading(true);
+    setAccessibleProfiles(new Set());
     setError('');
     const supabase = supabaseBrowser();
     const bidsResult = await supabase.from('bids').select('id,contractor_id').eq('project_id', projectId);
@@ -206,13 +215,37 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
     return () => { active = false; };
   }, [load]);
 
+  // A verified badge is not permission to open a professional profile.
+  // Reuse the exact read used by the destination, with preview disabled. Failure leaves the link hidden.
+  useEffect(() => {
+    let active = true;
+    const ids = [...new Set(offers.map(offer => offer.contractorId).filter(Boolean))];
+    setAccessibleProfiles(new Set());
+    void Promise.allSettled(ids.map(async id => {
+      const profile = await professionalRead({ view: 'public', id, preview: 'false' });
+      return profile?.id === id && profile.preview !== true ? id : null;
+    })).then(results => {
+      if (active) setAccessibleProfiles(new Set(results.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : [])));
+    });
+    return () => { active = false; };
+  }, [offers]);
+
   const grouped = useMemo(() => {
     const byLot = new Map<string, Offer[]>();
     for (const offer of offers) byLot.set(offer.requestVersionId, [...(byLot.get(offer.requestVersionId) ?? []), offer]);
     for (const values of byLot.values()) values.sort((a, b) => a.priceMillimes - b.priceMillimes || a.durationDays - b.durationDays);
     return byLot;
   }, [offers]);
+  // L'avis d'un architecte est facultatif : il s'ajoute à la comparaison sans jamais la retenir.
+  useEffect(() => { let active = true; void readRequestedOpinions(publicationId).then(rows => { if (active) setOpinions(rows); }); return () => { active = false; }; }, [publicationId]);
+  // L'analyse D.A.O. n'appartient qu'au Client : ni le Gestionnaire ni un Artisan ne la demande.
+  const [analysis, setAnalysis] = useState<{ analysis: AnalysisState; commission: Commission | null }>({ analysis: { state: 'off' }, commission: null });
+  const hasOffers = offers.length > 0;
+  const loadAnalysis = useCallback(async () => { if (assisted || !canManage || !hasOffers) return; setAnalysis(await readAnalysis(() => supabaseBrowser().rpc('offer_analysis_v1', { p_publication_id: publicationId }), projectId)); }, [assisted, canManage, hasOffers, publicationId, projectId]);
+  useEffect(() => { void loadAnalysis(); }, [loadAnalysis]);
   const activeAward = useMemo(() => new Map(awards.map((award) => [award.request_id, award])), [awards]);
+
+  const toAnalyse = lots.filter(lot => !activeAward.has(availability[lot.id])).reduce((sum, lot) => sum + (grouped.get(lot.request_version_id)?.length ?? 0), 0);
 
   // Juste après une attribution : un seul bouton pour revenir en arrière, sur le lot qui vient d'être attribué.
   const undoable = justAwarded ? awards.find(item => item.bid_item_id === justAwarded) : undefined;
@@ -283,10 +316,13 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
       const compare = lotOffers.length > 1 && settingAvailable(settings,'client.offer_comparison');
       const highest = Math.max(0, ...lotOffers.map(offer => offer.priceMillimes));
       const works = lot.works_scope ?? [];
-      const compared: ComparedOffer[] = lotOffers.map((offer, index) => ({ itemId: offer.itemId, number: index + 1, priceMillimes: offer.priceMillimes, durationDays: offer.durationDays, lines: quoteLines[offer.itemId] ?? [] }));
+      const advice = opinions.filter(item => item.lotId === lot.id);
+      // Avec un architecte, chaque offre porte le numéro qu'il voit lui aussi : ils parlent de la même.
+      const compared: ComparedOffer[] = lotOffers.map((offer, index) => ({ itemId: offer.itemId, number: advice[0]?.numbers[offer.itemId] ?? index + 1, priceMillimes: offer.priceMillimes, durationDays: offer.durationDays, lines: quoteLines[offer.itemId] ?? [] }));
       // Une précision n'a sa ligne que si au moins une offre l'a donnée : les cartes restent alignées.
       const showTax = compared.some(offer => offerTerm(offer, 'price_tax')), showSupply = compared.some(offer => offerTerm(offer, 'supply')), showWorks = works.length > 0 && compared.some(byWork);
       const leaders = compare ? offerLeaders(compared, works) : { price: [], delay: [], works: [] };
+      const cheapest = lowestPrice(compared, works);
       const ordered = compare ? sortOffers(compared, works, sorts[lot.id] ?? 'price') : compared;
       return <section key={lot.id} className="space-y-4 border-t border-deck-line pt-4" aria-labelledby={`lot-${lot.id}`}>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -298,30 +334,33 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           </div>
           <p className="w-full text-sm text-black/55">{lotOffers.length ? `${plural(lotOffers.length, 'offre')} · ${lowest === highest ? formatTnd(lowest) : `de ${formatTnd(lowest)} à ${formatTnd(highest)}`}` : 'En attente d’offres'}</p>
         </div>
+        {lotOffers.length > 0 && advice.map(item => <ArchitectOpinion key={item.name} request={item} awarded={Boolean(awarded)} />)}
         {compare && !awarded && <OfferSummary offers={compared} works={works} />}
         {compare && !awarded && <Chips label={`Trier les offres du lot ${lot.safe_title}`} value={sorts[lot.id] ?? 'price'} onChange={by => sortLot(lot.id, by)} options={[['price', 'Moins cher d’abord'], ['delay', 'Plus rapide d’abord'], ...(leaders.works.length ? [['works', 'Plus complet d’abord'] as const] : [])]} />}
         {lotOffers.length === 0 ? <p className="rounded-field border border-dashed border-deck-line px-4 py-6 text-center text-sm text-black/55">Aucune offre soumise pour ce lot.</p> : <div className={cn('grid gap-3', lotOffers.length > 1 && 'md:grid-cols-2', lotOffers.length > 2 && 'xl:grid-cols-3')}>
           {ordered.map((shown, place) => {
-            const offer = lotOffers[shown.number - 1];
+            const offer = lotOffers.find(item => item.itemId === shown.itemId)!;
+            const advised = advice.some(item => item.opinion?.recommendedItemId === offer.itemId);
+            const remarks = advice.flatMap(item => item.opinion?.offers.filter(entry => entry.itemId === offer.itemId && entry.note).map(entry => entry.note!) ?? []);
             const isWinner = awarded?.bid_item_id === offer.itemId;
             const declined = !isWinner && offer.result === 'not_selected';
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
             const details = quoteLines[offer.itemId] ?? [], attached = documents[offer.versionId] ?? [];
-            const unpriced = missingWorks(shown, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
+            const unpriced = missingWorks(shown, works), partial = compare && partialPrice(shown, compared, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
             const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))));
             const Choose = lotOffers.length > 1 ? ToolButton : StaffButton;
             return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border border-deck-line bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', isWinner && 'border-vif shadow-lg ring-1 ring-vif', declined && 'opacity-60')}>
-              <div className="flex flex-wrap items-center gap-2 border-l-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex-1 text-lg font-bold text-ink">Offre {shown.number}</h4>{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
+              <div className="flex flex-wrap items-center gap-2 border-l-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex-1 text-lg font-bold text-ink">Offre {shown.number}</h4>{advised && <Badge vivid tone="clay">Conseillée</Badge>}{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
               <div className="border-b border-deck-line px-4 pb-3.5 pt-3">
               <p className="text-[32px] font-extrabold leading-tight tracking-tight tabular-nums text-ink">{formatTnd(offer.priceMillimes)}</p>
-              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} /><p><Trend full value={offer.priceMillimes} mean={average(lotOffers.map(item => item.priceMillimes))} /></p></div>}
+              {compare && <div className="mt-2 space-y-1.5"><PriceBar price={offer.priceMillimes} highest={highest} />{!partial && <p><Trend full value={offer.priceMillimes} mean={average(compared.filter(item => !partialPrice(item, compared, works)).map(item => item.priceMillimes))} /></p>}</div>}
               {compare && <p className="mt-2 flex min-h-[22px] flex-wrap gap-1.5">
-                {leaders.price.includes(shown) && <Lead tone="success">Prix le plus bas</Lead>}{leaders.delay.includes(shown) && <Lead>La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead>La plus complète</Lead>}</p>}
+                {partial && <Badge vivid tone="waiting">Prix incomplet</Badge>}{leaders.price.includes(shown) && <Lead tone="success">{compared.some(item => partialPrice(item, compared, works)) ? 'Offre complète la moins chère' : 'Prix le plus bas'}</Lead>}{leaders.delay.includes(shown) && <Lead>La plus rapide</Lead>}{leaders.works.includes(shown) && <Lead>La plus complète</Lead>}</p>}
               </div>
               <div className="flex flex-1 flex-col px-4 pb-4">
               <dl className="mt-1">
                 <OfferFact icon={Clock} label="Délai proposé" tone={compare && offer.durationDays === fastest ? 'best' : 'plain'}>{compare && <span className="me-2"><Trend value={offer.durationDays} mean={average(lotOffers.map(item => item.durationDays))} /></span>}{plural(offer.durationDays, 'jour')}</OfferFact>
-                {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{offer.priceMillimes === lowest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - lowest)}`}</OfferFact>}
+                {compare && <OfferFact icon={Coins} label="Écart avec la moins chère">{partial ? 'Prix incomplet' : offer.priceMillimes === cheapest ? 'Aucun' : `+ ${formatTnd(offer.priceMillimes - cheapest)}`}</OfferFact>}
                 {showTax && <OfferFact icon={ReceiptText} label="Prix" tone={tax ? 'plain' : 'unknown'}>{tax ? PRICE_TAX[tax as keyof typeof PRICE_TAX] : 'Non précisé'}</OfferFact>}
                 {showSupply && <OfferFact icon={Package} label="Matériaux" tone={supply === 'labour_only' ? 'warn' : supply ? 'plain' : 'unknown'}>{supply === 'included' ? 'Compris' : supply ? 'Non compris' : 'Non précisé'}</OfferFact>}
                 {showWorks && <OfferFact icon={ListChecks} label="Ouvrages chiffrés" tone={!byWork(shown) ? 'unknown' : unpriced.length ? 'warn' : 'plain'}>{byWork(shown) ? `${works.length - unpriced.length} sur ${works.length}` : 'Un seul prix'}</OfferFact>}
@@ -331,13 +370,14 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
               {offer.groupId && <p className="mt-2 flex items-start gap-1.5 rounded-field bg-deck-open px-3 py-2 text-[13px] font-semibold text-ink"><Package aria-hidden="true" size={14} className="mt-0.5 shrink-0" />Lots proposés ensemble : {packageLots}</p>}
               {offer.inclusions && offer.inclusions !== 'Ouvrages détaillés dans le devis.' && <div className="mt-2"><p className="text-[13px] text-[#5E584F]">Inclus</p><p className="whitespace-pre-wrap break-words text-sm text-ink">{offer.inclusions}</p></div>}
               {offer.exclusions && <div className="mt-2"><p className="text-[13px] text-[#5E584F]">Non inclus</p><p className="whitespace-pre-wrap break-words text-sm text-amber-800">{offer.exclusions}</p></div>}
+              {remarks.map(text => <div key={text} className="mt-2 rounded-field bg-deck-open px-3 py-2"><p className="text-[13px] font-semibold text-ink">Remarque de l’architecte</p><p className="whitespace-pre-wrap break-words text-sm text-ink" translate="no">{text}</p></div>)}
               <details className="group mt-3 border-t border-deck-line [&_summary::-webkit-details-marker]:hidden" open={lotOffers.length === 1 || undefined}><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-teal">Voir le devis complet<ChevronDown aria-hidden="true" size={16} className="ml-auto transition group-open:rotate-180" /></summary>
               {(subLotsByItem[offer.itemId]??[]).length>0&&<div className="mb-3 rounded-field bg-sand/55 p-3" data-testid="offer-sub-lots"><p className="text-xs font-bold uppercase tracking-wide text-black/45">Décomposition technique proposée</p><ol className="mt-2 space-y-2">{(subLotsByItem[offer.itemId]??[]).map(sub=><li key={sub.node_key} className="rounded-lg bg-white p-2.5 text-sm"><p className="font-semibold text-ink">{sub.position}. {sub.title}</p>{sub.scope&&<p className="mt-0.5 whitespace-pre-wrap text-black/60">{sub.scope}</p>}<p className="mt-1 text-xs text-black/50">{sub.start_date&&sub.end_date?`Du ${new Date(sub.start_date).toLocaleDateString('fr-TN')} au ${new Date(sub.end_date).toLocaleDateString('fr-TN')} (${sub.duration_days} j)`:'Dates non renseignées'}{sub.budget_millimes!=null?` · ${formatTnd(Number(sub.budget_millimes))}`:''}</p></li>)}</ol>{(()=>{const own=new Map(Object.values(subLotsByItem).flat().filter(sub=>sub.bid_version_id===offer.versionId).map(sub=>[sub.node_key,sub.title]));const name=(kind:string,ref:string)=>kind==='proposal'?(own.get(ref)??'sous-lot'):kind==='lot'?'un lot du chantier':'un sous-lot officiel';const links=subLotLinksByVersion[offer.versionId]??[];return links.length>0?<><p className="mt-3 text-xs font-bold uppercase tracking-wide text-black/45">Enchaînements proposés</p><ul className="mt-1 space-y-1 text-sm text-black/65">{links.map(link=><li key={`${link.pred_kind}:${link.pred_ref}>${link.succ_kind}:${link.succ_ref}`}>{name(link.pred_kind,link.pred_ref)} → {name(link.succ_kind,link.succ_ref)}</li>)}</ul></>:null;})()}<p className="mt-2 text-xs text-black/45">Proposition de l’Artisan : elle ne modifie ni le lot ni son attribution, et le planning du chantier n’est établi qu’après attribution.</p></div>}
               <div className="rounded-field bg-sand/55 p-3">{details.length?<><div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-black/45"><th className="pb-1 pr-2">Poste</th><th className="pb-1 pr-2">Qté</th><th className="pb-1 pr-2">PU</th><th className="pb-1 text-right">Total</th></tr></thead><tbody>{details.map(line=><tr key={line.id} className="border-t border-black/5"><td className="py-1.5 pr-2 font-medium text-ink">{line.designation} <span className="text-black/40">· {line.unit}</span>{quoteLineNotes(line).length>0&&<span className="flex flex-wrap gap-x-2 font-normal text-black/50">{quoteLineNotes(line).map(note=><span key={note}>{note}</span>)}</span>}</td><td className="whitespace-nowrap py-1.5 pr-2 tabular-nums">{Number(line.quantity_milli)/1000}</td><td className="whitespace-nowrap py-1.5 pr-2 tabular-nums">{formatTnd(Number(line.unit_price_millimes))}</td><td className="whitespace-nowrap py-1.5 text-right font-semibold tabular-nums">{formatTnd(Number(line.total_millimes))}</td></tr>)}</tbody></table></div></>:<p className="mt-1 text-xs text-black/50">L’Artisan a donné un seul prix pour ce lot.</p>}
               <div className="mt-2 flex flex-wrap gap-2"><ToolButton  onClick={()=>void exportQuote(offer.versionId)}>Exporter le devis PDF</ToolButton>{attached.map(document=><ToolButton key={document.id}  onClick={()=>void downloadQuote(document.id)}>Voir {document.original_name}</ToolButton>)}</div></div>
               <p className="mt-3 text-xs text-black/40">Version {offer.versionNo} · soumise le {new Date(offer.submittedAt).toLocaleDateString('fr-TN')}</p>
               </details>
-              {offer.contractorId && (!verified || verified.has(offer.contractorId)) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
+              {accessibleProfiles.has(offer.contractorId) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
               {canManage&&!assisted&&!awarded&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&
                 <div className="mt-4 rounded-field border border-teal/15 bg-teal/[0.035] p-3.5">
                   <p className="text-xs font-semibold text-teal">Artisan ouvert à la négociation</p>
@@ -365,8 +405,11 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           })}
         </div>}
         {compare && !awarded && <WorkPrices lotTitle={lot.safe_title} offers={compared} works={works} />}
+        {analysis.analysis.state === 'open' && !awarded && <OfferAnalysis lotTitle={lot.safe_title} projectId={projectId} works={works} ranges={analysis.analysis.prices} vatPercent={analysis.analysis.vatPercent} reachable={analysis.analysis.reachable}
+          offers={compared.map(item => { const offer = lotOffers.find(entry => entry.itemId === item.itemId)!; return { ...item, contractorId: offer.contractorId, exclusions: offer.exclusions }; })} />}
       </section>;
     })}
+    {!loading && analysis.analysis.state === 'locked' && analysis.analysis.works > 0 && toAnalyse > 0 && <LockedAnalysis projectId={projectId} count={toAnalyse} commission={analysis.commission} onAccepted={loadAnalysis} />}
     {cancelling && <AwardCancellation awardItemId={cancelling.id} initialReason={cancelReason} assisted={assisted} assistance={assistField} assistanceReason={assistanceReason} onClose={() => setCancelling(null)}
       onDone={async () => { setCancelling(null); setJustAwarded(null); setError(''); setMessage('Attribution annulée. Vous pouvez choisir une autre offre.'); await load(); }} />}
     {confirmDialog}

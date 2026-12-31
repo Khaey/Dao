@@ -18,6 +18,30 @@ test('inscription : libellés et autocomplete de chaque champ', async ({ page })
   await expect(page.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/auth/login');
 });
 
+test('inscription : l’architecte coche au moins une activité, le cabinet reste facultatif', async ({ page }) => {
+  await page.goto('/auth/register');
+  await page.getByLabel('Nom complet').fill('Architecte');
+  await page.getByLabel('Adresse e-mail').fill('architecte@exemple.invalid');
+  await page.getByLabel('Mot de passe', { exact: true }).fill('Mot-de-passe-9');
+  await page.getByRole('radio', { name: /Architecte \/ Bureau d’études/ }).check();
+  const create = page.getByRole('button', { name: 'Créer mon compte' });
+  await expect(page.getByLabel('Cabinet ou bureau (facultatif)')).toBeVisible();
+  await expect(create).toBeEnabled();
+  await page.getByRole('checkbox', { name: 'Plans et études' }).uncheck();
+  await expect(create).toBeEnabled();
+  await page.getByRole('checkbox', { name: 'Contrôle des travaux' }).uncheck();
+  await expect(create).toBeDisabled();
+});
+
+test('inscription : le lien d’une mission remplit l’adresse et choisit Architecte', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/auth/register#mission=' + encodeURIComponent('atelier+tunis@exemple.invalid'));
+  const email = page.getByLabel('Adresse e-mail');
+  await expect(email).toHaveValue('atelier+tunis@exemple.invalid');
+  await expect(email).not.toBeEditable();
+  await expect(page.getByRole('radio', { name: /Architecte \/ Bureau d’études/ })).toBeChecked();
+});
+
 test('inscription : mobile sans défilement horizontal', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/auth/register');
@@ -31,7 +55,7 @@ for (const viewport of [{ width: 1520, height: 737 }, { width: 1366, height: 650
   test(`inscription : tient sur un écran ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/auth/register');
-    for (const type of [/^Client/, /Artisan \/ Entreprise/]) {
+    for (const type of [/^Client/, /Artisan \/ Entreprise/, /Architecte \/ Bureau d’études/]) {
       await page.getByRole('radio', { name: type }).check();
       await expect(page.getByRole('link', { name: 'Se connecter' })).toBeInViewport({ ratio: 1 });
       const overflow = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);

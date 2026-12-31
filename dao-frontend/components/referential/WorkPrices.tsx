@@ -16,7 +16,8 @@ const UNITS: Record<string, string> = { m: 'le mètre', m2: 'le m²', m3: 'le m�
 /** Exemples montrés avant d'enregistrer : l'effet du nouveau prix sur le simulateur. */
 const EXAMPLES: Array<[key: string, label: string]> = [['construction.house.confort', 'Maison neuve confort, au m²'], ['renovation.apartment.full', 'Appartement à refaire, au m²'], ['renovation.bathroom.all', 'Salle de bain à refaire'],
   ['renovation.kitchen.all', 'Cuisine à refaire'], ['building.housing.confort', 'Immeuble confort, au m²'], ['other.pool.concrete', 'Piscine en béton, au m²'], ['other.hangar.metal', 'Hangar métallique, au m²'],
-  ['other.fence_wall.medium', 'Mur de clôture, au mètre'], ['renovation.facade.all', 'Façade, au m²']];
+  ['other.fence_wall.medium', 'Mur de clôture, au mètre'], ['renovation.facade.all', 'Façade, au m²'], ['building.office.confort', 'Bureaux confort, au m²'],
+  ['other.hangar.precast', 'Hangar en béton, au m²'], ['other.fence_mesh.medium', 'Clôture grillagée de 2 m, au mètre'], ['other.fence_stone.medium', 'Clôture décorée, au mètre'], ['building.basement.park', 'Parking en sous-sol, au m²'], ['building.basement.full', 'Sous-sol complet, au m²']];
 const day = (value: string) => new Date(value).toLocaleDateString('fr-FR');
 const range = (min: number, max: number) => `${formatMillimes(min)} à ${formatMillimes(max)}`;
 const toText = (millimes: number) => String(millimes / 1000).replace('.', ',');

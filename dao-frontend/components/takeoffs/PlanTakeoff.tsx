@@ -200,7 +200,7 @@ function Workspace({
   const matched = (row: QuantityRow) => items.find(
     (item) => item.id === selection[row.key] && item.unit === row.unit && optionsFor(row).some((option) => option.id === item.id),
   );
-  const valid = selectedRows.length > 0 && selectedRows.every((row) => {
+  const valid = step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
     const item = matched(row);
     return Boolean(item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
   });
@@ -341,6 +341,34 @@ function Workspace({
     },
   ];
 
+  const measureDetails = <>
+              {room && (
+                <>
+                  {field('Hauteur des murs (m)', height, setHeight, () => setHeightConfirmed(false))}
+                  {!!height && positive(height) > 0 && (
+                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={heightConfirmed} onChange={(event) => setHeightConfirmed(event.target.checked)} /><span>Je confirme cette hauteur.</span></label>
+                  )}
+                  <fieldset className="space-y-2 border-t border-deck-line pt-3">
+                    <legend className="text-sm font-bold">Portes et fenêtres</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {(['Porte', 'Fenêtre'] as const).map((type) => <ToolButton key={type} onClick={() => { setOpenings([...openings, { type, width: '', height: '' }]); setOpeningsConfirmed(false); }}>+ {type}</ToolButton>)}
+                    </div>
+                    {openings.map((opening, index) => (
+                      <div key={`${opening.type}-${index}`} className="rounded-field border border-deck-line p-3">
+                        <div className="mb-2 flex items-center justify-between gap-2"><p className="font-semibold">{opening.type} {index + 1}</p><button className="text-xs font-semibold text-vif underline" onClick={() => { setOpenings(openings.filter((_, position) => position !== index)); setOpeningsConfirmed(false); }}>Retirer</button></div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {(['width', 'height'] as const).map((key) => <label key={key} className="text-xs font-semibold">{key === 'width' ? 'Largeur' : 'Hauteur'} (m)<input className={`${fieldClass} mt-1`} inputMode="decimal" value={opening[key]} onChange={(event) => { setOpenings(openings.map((candidate, position) => position === index ? { ...candidate, [key]: event.target.value } : candidate)); setOpeningsConfirmed(false); }} /></label>)}
+                        </div>
+                      </div>
+                    ))}
+                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={openingsConfirmed} onChange={(event) => setOpeningsConfirmed(event.target.checked)} /><span>{openings.length ? 'Je confirme les portes et fenêtres saisies.' : 'Je confirme qu’il n’y a pas de porte ni de fenêtre à déduire.'}</span></label>
+                    {openingsConfirmed && openings.some((opening) => !positive(opening.width) || !positive(opening.height)) && <p role="alert" className="text-xs font-semibold text-red-700">Saisissez la largeur et la hauteur de chaque ouverture.</p>}
+                  </fieldset>
+                </>
+              )}
+              {slab && field('Épaisseur de la dalle (cm)', thickness, setThickness)}
+  </>;
+
   return (
     <fieldset disabled={busy || sending} className="min-w-0 space-y-3 border-0 p-0">
       <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-0.5 whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
@@ -359,11 +387,12 @@ function Workspace({
             <span className="min-[701px]:hidden">{label}</span><span className="hidden min-[701px]:inline">{index + 1}. {label}</span>
           </button>
         ))}
-        <span className="ml-auto flex min-w-0 shrink items-center gap-1 pl-1 min-[701px]:gap-2 min-[701px]:pl-2">
-          <span className="min-w-0 max-w-[5.5rem] truncate text-[10px] font-semibold min-[701px]:max-w-none min-[701px]:text-xs" aria-live="polite">{scale && acceptedScale ? <StatusBadge vivid tone="success">Échelle OK</StatusBadge> : <StatusBadge vivid tone="waiting">{scale ? 'À confirmer' : 'À calibrer'}</StatusBadge>}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-1 pl-1 min-[701px]:gap-2 min-[701px]:pl-2">
+          <span className="shrink-0 whitespace-nowrap" aria-live="polite">{scale && acceptedScale && step > 0 ? <StatusBadge vivid tone="success">Échelle OK</StatusBadge> : <StatusBadge vivid tone="waiting">{scale ? 'À confirmer' : 'À calibrer'}</StatusBadge>}</span>
           <label className="sr-only" htmlFor="takeoff-page">Page du plan</label>
-          <select id="takeoff-page" className="min-h-9 w-[4.25rem] shrink-0 rounded-chip border border-deck-line bg-deck-card px-1 text-[10px] font-semibold min-[701px]:w-auto min-[701px]:max-w-24 min-[701px]:px-2 min-[701px]:text-xs" value={page} onChange={(event) => setPage(Number(event.target.value))}>
-            {Array.from({ length: pages }, (_, index) => <option value={index + 1} key={index}>Page {index + 1}/{pages}</option>)}
+          <span aria-hidden="true" className="hidden text-xs font-semibold min-[701px]:inline">Page</span>
+          <select id="takeoff-page" className="min-h-9 w-[3.5rem] shrink-0 rounded-chip border border-deck-line bg-deck-card px-1 text-xs font-semibold min-[701px]:w-auto min-[701px]:max-w-24 min-[701px]:px-2" value={page} onChange={(event) => setPage(Number(event.target.value))}>
+            {Array.from({ length: pages }, (_, index) => <option value={index + 1} key={index}>{index + 1}/{pages}</option>)}
           </select>
         </span>
       </nav>
@@ -385,8 +414,9 @@ function Workspace({
               if (step > 0) {
                 setSelection({});
                 setSent([]);
+              } else {
+                setAcceptedScale(false);
               }
-              setAcceptedScale(false);
               setOpeningsConfirmed(false);
               setHeightConfirmed(false);
             }}
@@ -420,7 +450,7 @@ function Workspace({
                 </label>
               )}
               <label className="flex min-h-10 items-center gap-2 text-sm font-semibold">
-                <input type="checkbox" checked={multipleScales} onChange={(event) => { setMultipleScales(event.target.checked); setZone([]); }} />
+                <input type="checkbox" checked={multipleScales} onChange={(event) => { setMultipleScales(event.target.checked); setZone([]); setMarks([]); setAcceptedScale(false); }} />
                 Plusieurs échelles sur cette page
               </label>
               {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
@@ -448,7 +478,8 @@ function Workspace({
                 <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: points.slice(0, -1) }))}>Annuler le dernier point</ToolButton>
                 <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: [] }))}>Effacer ce tracé</ToolButton>
               </div>
-              <StaffButton className="w-full" disabled={!shape} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
+              {measureDetails}
+              <StaffButton className="w-full" disabled={!shape || !acceptedScale} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
             </>
           )}
 
@@ -462,31 +493,7 @@ function Workspace({
                 Pièce ou repère
                 <input className={`${fieldClass} mt-1`} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
               </label>
-              {room && (
-                <>
-                  {field('Hauteur des murs (m)', height, setHeight, () => setHeightConfirmed(false))}
-                  {!!height && positive(height) > 0 && (
-                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={heightConfirmed} onChange={(event) => setHeightConfirmed(event.target.checked)} /><span>Je confirme cette hauteur.</span></label>
-                  )}
-                  <fieldset className="space-y-2 border-t border-deck-line pt-3">
-                    <legend className="text-sm font-bold">Portes et fenêtres</legend>
-                    <div className="flex flex-wrap gap-2">
-                      {(['Porte', 'Fenêtre'] as const).map((type) => <ToolButton key={type} onClick={() => { setOpenings([...openings, { type, width: '', height: '' }]); setOpeningsConfirmed(false); }}>+ {type}</ToolButton>)}
-                    </div>
-                    {openings.map((opening, index) => (
-                      <div key={`${opening.type}-${index}`} className="rounded-field border border-deck-line p-3">
-                        <div className="mb-2 flex items-center justify-between gap-2"><p className="font-semibold">{opening.type} {index + 1}</p><button className="text-xs font-semibold text-vif underline" onClick={() => { setOpenings(openings.filter((_, position) => position !== index)); setOpeningsConfirmed(false); }}>Retirer</button></div>
-                        <div className="grid grid-cols-2 gap-2">
-                          {(['width', 'height'] as const).map((key) => <label key={key} className="text-xs font-semibold">{key === 'width' ? 'Largeur' : 'Hauteur'} (m)<input className={`${fieldClass} mt-1`} inputMode="decimal" value={opening[key]} onChange={(event) => { setOpenings(openings.map((candidate, position) => position === index ? { ...candidate, [key]: event.target.value } : candidate)); setOpeningsConfirmed(false); }} /></label>)}
-                        </div>
-                      </div>
-                    ))}
-                    <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={openingsConfirmed} onChange={(event) => setOpeningsConfirmed(event.target.checked)} /><span>{openings.length ? 'Je confirme les portes et fenêtres saisies.' : 'Je confirme qu’il n’y a pas de porte ni de fenêtre à déduire.'}</span></label>
-                    {openingsConfirmed && openings.some((opening) => !positive(opening.width) || !positive(opening.height)) && <p role="alert" className="text-xs font-semibold text-red-700">Saisissez la largeur et la hauteur de chaque ouverture.</p>}
-                  </fieldset>
-                </>
-              )}
-              {slab && field('Épaisseur de la dalle (cm)', thickness, setThickness)}
+              {measureDetails}
               {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} className="bg-deck-card" empty="Aucune quantité calculable." />}
               {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
               <StaffButton className="w-full" disabled={!name.trim() || !valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</StaffButton>

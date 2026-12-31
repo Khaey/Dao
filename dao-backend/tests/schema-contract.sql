@@ -108,7 +108,7 @@ BEGIN
   expected_tables := expected_tables || ARRAY['payment_holders','lot_held_deposits','lot_held_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_checks'];
   expected_versions := expected_versions || ARRAY['20261231080000'];
-  expected_versions := expected_versions || ARRAY['20270101030000','20270101040000'];
+  expected_versions := expected_versions || ARRAY['20270101030000','20270101040000','20270101160000','20270102020000'];
   expected_versions := expected_versions || ARRAY['20261231070000'];
   expected_versions := expected_versions || ARRAY['20270101050000'];
   expected_versions := expected_versions || ARRAY['20270101060000'];
@@ -116,6 +116,44 @@ BEGIN
   expected_tables := expected_tables || ARRAY['dao_contract_signers'];
   expected_versions := expected_versions || ARRAY['20270101100000'];
   expected_versions := expected_versions || ARRAY['20270101120000'];
+  -- #1014 : compte Architecte / Bureau d'études, sans accès automatique à un chantier.
+  expected_versions := expected_versions || ARRAY['20270101150000'];
+  expected_versions := expected_versions || ARRAY['20270101140000'];
+  expected_tables := expected_tables || ARRAY['market_price_settings','market_price_decisions'];
+  -- #1014, étape 2 : contrôle des travaux par l'architecte ajouté par le Client.
+  expected_versions := expected_versions || ARRAY['20270101170000'];
+  -- #1014, étape 3 : prix de l'architecte et paiements notés.
+  expected_versions := expected_versions || ARRAY['20270101180000'];
+  -- #1014 : avis de l'architecte sur les offres.
+  expected_versions := expected_versions || ARRAY['20270101200000'];
+  -- #1012 : refus d'un professionnel pour les prix tirés des devis.
+  expected_versions := expected_versions || ARRAY['20270101210000'];
+  -- #1014 : une mission de plus pour un architecte déjà présent.
+  expected_versions := expected_versions || ARRAY['20270101220000'];
+  -- #1012 : date de départ des prix tirés des devis.
+  expected_versions := expected_versions || ARRAY['20270101230000'];
+  expected_versions := expected_versions || ARRAY['20270102000000','20270102010000'];
+  -- #1014 : prix demandé au bureau d'études de D.A.O.
+  expected_versions := expected_versions || ARRAY['20270102040000'];
+  expected_versions := expected_versions || ARRAY['20270102050000'];
+  -- #1012 : analyse des devis pour le Client, fermée par défaut.
+  expected_versions := expected_versions || ARRAY['20270102060000'];
+  expected_versions := expected_versions || ARRAY['20270102070000'];
+  expected_versions := expected_versions || ARRAY['20270102080000'];
+  -- Avenant à un contrat signé (#1083).
+  expected_versions := expected_versions || ARRAY['20270102083000'];
+  expected_versions := expected_versions || ARRAY['20270102090000'];
+  -- #1088 : compte Fournisseur / Loueur, éteint par défaut.
+  expected_versions := expected_versions || ARRAY['20270102100000'];
+  expected_versions := expected_versions || ARRAY['20270102110000'];
+  -- #1088 : demandes de prix, commandes, livraisons et paiements notés.
+  expected_versions := expected_versions || ARRAY['20270102120000'];
+  -- Paramètres de chaque profil.
+  expected_versions := expected_versions || ARRAY['20270102130000'];
+  -- #979 D16 : état enregistré à la clôture.
+  expected_versions := expected_versions || ARRAY['20270102131500'];
+  -- #1088 : suivi des locations.
+  expected_versions := expected_versions || ARRAY['20270102140000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -212,12 +250,56 @@ BEGIN
     FROM unnest(ARRAY[
       'public.create_project_draft(text,numeric,date,bigint,uuid,uuid,uuid)',
       'public.initialize_my_account(text,text,text,text)',
+      'public.initialize_my_engineering_account(text,text,text,text[])',
+      'public.update_my_engineering_profile(text,text[])',
+      'public.my_engineering_sites_v1()',
+      'public.supplier_open_v1()',
+      'public.initialize_my_supplier_account(text,text,text,text[])',
+      'public.my_supplier_profile_v1()',
+      'public.update_my_supplier_profile_v1(text,text[])',
+      'public.my_supplier_depot_v1(jsonb)',
+      'public.supply_suppliers_v1(uuid,text,uuid)',
+      'public.supply_request_v1(jsonb)',
+      'public.supply_invite_v1(uuid,text)',
+      'public.supply_claim_v1(text)',
+      'public.supply_quote_v1(jsonb)',
+      'public.supply_keep_v1(uuid,uuid,boolean)',
+      'public.supply_order_v1(uuid,text)',
+      'public.supply_delivery_v1(uuid,date,jsonb,text)',
+      'public.supply_issue_v1(uuid,text,text,text)',
+      'public.supply_issue_answer_v1(uuid,text,text)',
+      'public.supply_payment_v1(uuid,bigint,date,text,text)',
+      'public.supply_payment_answer_v1(uuid,text)',
+      'public.supply_buyer_v1(uuid)',
+      'public.supply_supplier_v1()',
+      'public.supply_rental_v1(uuid,text,text,date,text,bigint)',
+      'public.supply_rental_answer_v1(uuid,text,text)',
+      'public.supply_extend_v1(uuid,date)',
+      'public.supply_extend_answer_v1(uuid,text)',
+      'public.supply_photo_v1(uuid,text,text,text,bigint,text)',
+      'public.supply_photos_v1(uuid)',
+      'public.engineering_fee_offer_v1(uuid,text,bigint,jsonb)',
+      'public.engineering_fee_answer_v1(uuid,boolean)',
+      'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',
+      'public.engineering_fee_payment_answer_v1(uuid,text,text)',
+      'public.engineering_fees_v1(uuid)',
+      'public.engineering_dao_office_v1(jsonb)',
+      'public.engineering_dao_request_v1(uuid)',
+      'public.engineering_offers_v1()',
+      'public.engineering_offer_opinion_submit_v1(jsonb,text)',
+      'public.offer_opinions_v1(uuid)',
+      'public.technical_controls_v1(uuid)',
+      'public.submit_technical_control_v1(jsonb,text)',
+      'public.engineering_invite_v1(uuid,text,uuid,text[],boolean)',
+      'public.engineering_team_v1(uuid)',
+      'public.engineering_invitation_cancel_v1(uuid)',
+      'public.engineering_claim_invitations_v1()',
       'dao_private.initialize_registration_account(text,text,text,text)',
-      'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text)',
+      'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text,uuid)',
       'public.issue_project_invitation(uuid,text,text,boolean)',
       'public.issue_project_invitation(uuid,text,text,text,boolean)',
       'public.issue_project_invitation(uuid,text,text,text,uuid,boolean)',
-      'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb)',
+      'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb,uuid)',
       'public.preview_project_invitation(text)',
       'public.project_invitation_registration_context(text)',
       'public.respond_project_invitation(text,boolean)',
@@ -258,8 +340,10 @@ BEGIN
       'public.open_project_member_conversation(uuid,uuid)',
       'public.list_my_conversations()',
       'public.list_conversation_messages(uuid,timestamptz,integer)',
+      'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
       'public.send_conversation_message(uuid,text,uuid)',
       'public.mark_conversation_read(uuid)',
+      'public.mark_conversation_messages_read(uuid,uuid[])',
       'public.my_notifications(integer,timestamptz,uuid,boolean)',
       'public.my_unread_notification_count()',
       'public.mark_my_notification_read(uuid)',
@@ -412,18 +496,29 @@ BEGIN
      OR has_table_privilege('anon','public.native_installment_scope_proposals','SELECT') THEN
     RAISE EXCEPTION 'schema contract: installment scope history must stay behind JWT-scoped RPCs';
   END IF;
-  -- #836 : une seule liste de prix estimés, lue par le moteur d'estimation et la façade du simulateur (la garde ARCH-01 ne voit pas les fonctions).
+  -- #836 : une seule liste de prix estimés, lue par le moteur d'estimation, la façade du simulateur et, une fois ouverte, l'analyse des devis du Client #1012 (la garde ARCH-01 ne voit pas les fonctions).
   FOR missing_name IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname IN ('public','dao_private') AND (position('btp_dao_price_list_v' IN p.prosrc)>0 OR position('btp_dao_work_estimates_v' IN p.prosrc)>0)
-      AND p.oid NOT IN ('dao_private.btp_estimate_compute(uuid,jsonb)'::regprocedure,'public.btp_sim_catalog_v1()'::regprocedure) LOOP
+      AND p.oid NOT IN ('dao_private.btp_estimate_compute(uuid,jsonb)'::regprocedure,'public.btp_sim_catalog_v1()'::regprocedure,'public.offer_analysis_v1(uuid)'::regprocedure) LOOP
     RAISE EXCEPTION 'schema contract: % must not read the D.A.O. price list',missing_name;
   END LOOP;
   IF to_regprocedure('dao_private.btp_dao_work_estimates_v1()') IS NOT NULL
+     OR has_function_privilege('anon','public.offer_analysis_v1(uuid)','EXECUTE')
      OR has_function_privilege('anon','public.btp_dao_price_admin_v1(text,jsonb)','EXECUTE')
      OR has_function_privilege('anon','public.btp_admin_import_works(jsonb,text)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.btp_dao_price_write_v1(uuid,text,integer,text,text,bigint,bigint,bigint,text,text,text)','EXECUTE')
      OR has_function_privilege('authenticated','dao_private.btp_dao_price_list_v1()','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: D.A.O. price list must stay single and admin-only';
+  END IF;
+  -- #1012 : le prix du marché reste réservé à l'Admin, par RPC, sans lecture directe des calculs ni des décisions.
+  IF has_function_privilege('anon','public.market_price_admin_v1(text,jsonb)','EXECUTE')
+     OR has_function_privilege('anon','public.my_market_prices_choice()','EXECUTE')
+     OR has_function_privilege('anon','public.set_my_market_prices_choice(boolean)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.market_price_quotes_v1()','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.market_price_rows_v1()','EXECUTE')
+     OR has_table_privilege('authenticated','public.market_price_settings','SELECT')
+     OR has_table_privilege('authenticated','public.market_price_decisions','SELECT') THEN
+    RAISE EXCEPTION 'schema contract: market prices must stay admin-only';
   END IF;
   -- #551 : tarifs et estimations écrits uniquement par RPC, jamais lisibles par anon.
   FOR missing_name IN SELECT unnest(ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events']) LOOP
@@ -536,6 +631,8 @@ BEGIN
     'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
     'public.push_subscribe_v1(text,text,text,text)',
     'public.push_unsubscribe_v1(text)',
+    'public.push_preferences_v1()',
+    'public.push_preferences_update_v1(text[],boolean)',
     'public.project_today_v1(uuid)',
     'public.project_budget_v1(uuid)',
     'public.project_report_share_command_v1(jsonb)'
@@ -563,7 +660,7 @@ BEGIN
     RAISE EXCEPTION 'schema contract: material photo check must stay server only';
   END IF;
   -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
-  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])']) LOOP
+  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])','public.send_answer_reminders()']) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE')
        OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'schema contract: % must stay server only',missing_name;
@@ -723,11 +820,11 @@ BEGIN
   END LOOP;
   IF has_table_privilege('authenticated','public.bid_item_results','INSERT') OR has_table_privilege('authenticated','public.award_cancellations','INSERT') OR has_column_privilege('authenticated','public.bid_item_results','source_award_item_id','SELECT') THEN RAISE EXCEPTION 'P2.1 history writes or competing source award exposed'; END IF;
   FOR missing_name IN SELECT unnest(ARRAY[
-    'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text)',
+    'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text,uuid)',
     'public.issue_project_invitation(uuid,text,text,boolean)',
     'public.issue_project_invitation(uuid,text,text,text,boolean)',
     'public.issue_project_invitation(uuid,text,text,text,uuid,boolean)',
-    'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb)',
+    'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb,uuid)',
     'public.respond_project_invitation(text,boolean)',
     'public.revoke_project_invitation(uuid)',
     'public.update_project_member(uuid,boolean,boolean)',
@@ -759,8 +856,10 @@ BEGIN
     'public.open_project_member_conversation(uuid,uuid)',
     'public.list_my_conversations()',
     'public.list_conversation_messages(uuid,timestamptz,integer)',
+    'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
     'public.send_conversation_message(uuid,text,uuid)',
-    'public.mark_conversation_read(uuid)'
+    'public.mark_conversation_read(uuid)',
+    'public.mark_conversation_messages_read(uuid,uuid[])'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'messaging RPC grant mismatch: %',missing_name;
