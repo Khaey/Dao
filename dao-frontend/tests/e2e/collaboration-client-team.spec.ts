@@ -86,7 +86,7 @@ test('Client avec équipe existante : invitation, chantier commun et publication
     const directLot = reviewer.locator('label').filter({ hasText: 'Lot principal E2E' }).getByRole('checkbox');
     await directLot.check();
     await reviewer.getByRole('button', { name: 'Publier le DAO' }).click();
-    await expect(reviewer.getByRole('alert')).toContainText('Un lot confié directement');
+    await expect(reviewer.getByRole('alert').filter({ hasText: 'Un lot confié directement' })).toBeVisible();
     expect(await adminRows('publications', `project_id=eq.${project.projectId}&select=id`)).toHaveLength(0);
     await directLot.uncheck();
     await reviewer.getByRole('button', { name: 'Publier le DAO' }).click();
