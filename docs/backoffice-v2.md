@@ -63,6 +63,8 @@ autres lots. Ce contrôle de confort n'est pas une garantie atomique : la
 commande SQL reste l'autorité ; la garde sous verrou projet et le consentement
 explicite du Client pour chaque lot sont des prérequis à la livraison complète
 de #1114. Les dossiers historiques ne sont pas reclassés.
+
+Le prototype de consentement SQL est isolé dans `tests/direct-lot-consultation-candidate.sql` et essayé sur le schéma jetable PGlite avec retour arrière transactionnel. Il n'est pas une migration et n'est pas activé. Il faudra le transformer en migration revue avec la CLI, tester les courses indépendantes et relier le choix Client / la file Gestionnaire avant intégration.
  
 Les autres lots restent ouverts. Le retrait du dernier ferme la publication.
 Une correction crée des versions nouvelles, exige l’approbation de la dernière
