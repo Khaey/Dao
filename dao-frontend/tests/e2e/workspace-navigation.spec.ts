@@ -111,11 +111,23 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   // OPT5 #1115 : carte chantier ancrée, défilement indépendant, RTL et mobile.
   await page.setViewportSize({width:1440,height:900});
   const project = await createProjectWithMainLot(page,info,'carte-chantier-titre-long-avec-plusieurs-mots-pour-verifier-la-hauteur-du-menu');
+  const todayRead = page.waitForResponse(response => response.url().includes('/rest/v1/rpc/project_today_v1') && response.request().method() === 'POST');
   await page.goto('/app/projects/'+project.projectId);
+  await todayRead;
   const card = page.getByTestId('sidebar-project-card');
-  const change = card.getByRole('link');
+  const progress = card.getByRole('progressbar', {name:'Avancement global'});
+  const nav = card.locator('xpath=ancestor::aside').getByRole('navigation');
+  const projectsLink = nav.getByRole('link', {name:'Mes chantiers', exact:true});
   await expect(card).toContainText(project.title);
-  await expect(change).toHaveAttribute('href','/app/projects');
+  await expect(card.locator('img')).toBeVisible();
+  await expect(card.getByRole('link')).toHaveCount(0);
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuemin','0');
+  await expect(progress).toHaveAttribute('aria-valuemax','100');
+  // No tracked progress on this draft: keep an honest neutral gauge, not a fictional 0%.
+  await expect(progress).toHaveAttribute('aria-valuetext','Non disponible');
+  await expect(progress).not.toHaveAttribute('aria-valuenow', /.+/);
+  await expect(projectsLink).toHaveAttribute('href','/app/projects');
   // Simulate the long synthesis independently of the data returned by the environment.
   await page.locator('main').evaluate(el=>{el.style.minHeight='220vh';});
   const fits = async () => {
@@ -123,7 +135,7 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
       const r=el.getBoundingClientRect();
       return r.top>=-1 && r.bottom<=innerHeight+1 && r.left>=-1 && r.right<=innerWidth+1;
     })).toBe(true);
-    await expect(change).toBeInViewport();
+    await expect(progress).toBeInViewport();
   };
   for (const width of [1280,1440,1520,1920]) {
     await page.setViewportSize({width,height:900});
@@ -134,11 +146,10 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   }
   await page.setViewportSize({width:1280,height:480});
   await fits();
-  const nav = card.locator('xpath=ancestor::aside').getByRole('navigation');
   await nav.evaluate(el=>{el.scrollTop=el.scrollHeight;});
   await fits();
-  await change.focus();
-  await expect(change).toBeFocused();
+  await projectsLink.focus();
+  await expect(projectsLink).toBeFocused();
   // Smaller viewport approximates desktop zoom; navigation remains independently scrollable.
   await page.setViewportSize({width:1100,height:400});
   await fits();
