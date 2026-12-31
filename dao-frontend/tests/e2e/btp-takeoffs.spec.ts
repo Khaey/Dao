@@ -106,6 +106,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 
+  await page.setViewportSize(info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
   // #1010 — Même chantier CI jetable, plan architectural fictif détaillé reprenant les cotes de la maquette Cord.
   const doc = '00000000-0000-4000-8000-000000000001', revision = '00000000-0000-4000-8000-000000000002';
   await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ title: 'Villa Jasmin · RDC', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'villa-jasmin-rdc.png', mimeType: 'image/png' } }] }] } } }));
@@ -173,9 +174,10 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await expect(nav.getByText('Échelle OK')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter au brouillon du métré' })).toBeDisabled();
   await expect(page.getByText('Aucune ligne n’est sélectionnée.')).toBeVisible();
-  await expect(page.getByText('Séjour', { exact: true }).last()).toBeVisible();
-  await expect(page.getByText('Cuisine', { exact: true }).last()).toBeVisible();
-  await expect(page.getByText('Dalle RDC', { exact: true }).last()).toBeVisible();
+  const quantities = page.getByRole('table', { name: 'Quantités calculées sur le plan' });
+  for (const label of ['Séjour', 'Cuisine', 'Dalle RDC', '20,00 m²', '42,00 m²', '17,10 m', '11,62 m²', '106,48 m²', '15,97 m³']) {
+    await expect(quantities).toContainText(label);
+  }
   await page.evaluate(() => window.scrollTo(0,0));
   await page.screenshot({ path: info.outputPath('1010-quantites.png'), fullPage: true });
   await nav.getByRole('button', { name: /Échelle/ }).click();
