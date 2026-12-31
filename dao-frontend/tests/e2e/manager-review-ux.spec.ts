@@ -22,8 +22,20 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'manager-ux', 'Pose et essais du réseau électrique.', 'Lot électricité gestionnaire');
   await page.goto(`/app/projects/${project.projectId}`);
+  await expect(page.getByRole('link', {name:'Vérifier et envoyer mon dossier', exact:true})).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  // Simulated read failure only; access permissions and the actual save remain real.
+  const privateRoute = '**/rest/v1/project_private_details*';
+  await page.route(privateRoute, route => route.fulfill({status:503, json:{message:'Synthetic read error'}}));
+  await page.reload();
+  await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
+  await expect(page.getByText('Les coordonnées privées n’ont pas pu être chargées.')).toBeVisible();
+  await expect(page.getByLabel('Adresse exacte')).toHaveCount(0);
+  await page.unroute(privateRoute);
+  await page.getByRole('alert').filter({hasText:'Les coordonnées privées n’ont pas pu être chargées.'}).getByRole('button',{name:'Réessayer'}).click();
+  await expect(page.getByText('Coordonnées privées / Accès chantier — ouvrir')).toBeVisible();
   const address = 'Adresse fictive #1115 — rue E2E';
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
+  await expect(page.getByText('Adresse exacte non renseignée.', {exact:true})).toBeVisible();
   await page.getByLabel('Adresse exacte').fill(address);
   await page.locator('form').filter({ has: page.getByLabel('Adresse exacte') }).getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByText('Coordonnées privées enregistrées.', { exact: true })).toBeVisible();
