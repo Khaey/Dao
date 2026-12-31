@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Coins, Equal, ListChecks, Tag, Zap, 
 import type { ReactNode } from 'react';
 import type { QuotePrecision } from '../../../dao-backend/src/lib/quote-line';
 import { formatMillimes } from '../../lib/money';
+import { summarizeComparableOfferPrices } from '../../lib/offer-summary';
 import { cn } from '../../lib/utils';
 import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { Badge, DataTable, type DataColumn } from '../ui';
@@ -75,15 +76,20 @@ export const sortOffers = (offers: ComparedOffer[], works: ComparedWork[], by: O
 
 /** L'essentiel en trois repères, puis ce qui empêche de comparer les prix tels quels. */
 export function OfferSummary({ offers, works }: { offers: ComparedOffer[]; works: ComparedWork[] }) {
-  const whole = offers.filter(offer => !partialPrice(offer, offers, works)), partial = whole.length < offers.length, ranked = whole.length ? whole : offers;
-  const lowest = lowestPrice(offers, works), fastest = Math.min(...offers.map(offer => offer.durationDays));
+  const whole = offers.filter(offer => !partialPrice(offer, offers, works)), partial = whole.length < offers.length;
+  const summaryPrices = summarizeComparableOfferPrices(offers.map(offer => ({ priceMillimes: offer.priceMillimes, complete: whole.includes(offer) })));
+  const cheapest = summaryPrices.lowestMillimes === null ? [] : whole.filter(offer => offer.priceMillimes === summaryPrices.lowestMillimes);
+  const priceLabel = summaryPrices.completeCount === 0 ? 'Aucune offre complète'
+    : partial ? summaryPrices.completeCount === 1 ? 'Seule offre complète' : 'Offre complète la moins chère'
+      : 'Prix le plus bas';
+  const fastest = Math.min(...offers.map(offer => offer.durationDays));
   const detailed = works.length ? offers.filter(byWork) : [], priced = (offer: ComparedOffer) => pricedWorks(offer, works);
   const most = Math.max(0, ...detailed.map(priced));
   const who = (list: ComparedOffer[]) => `Offre${list.length > 1 ? 's' : ''} ${list.map(offer => offer.number).join(', ')}`;
   const tiles: [LucideIcon, string, string][] = [
-    [Tag, `${partial && whole.length ? 'Offre complète la moins chère' : 'Prix le plus bas'} · ${who(ranked.filter(offer => offer.priceMillimes === lowest))}`, formatMillimes(lowest)],
+    [Tag, summaryPrices.lowestMillimes === null ? priceLabel : `${priceLabel} · ${who(cheapest)}`, summaryPrices.lowestMillimes === null ? '—' : formatMillimes(summaryPrices.lowestMillimes)],
     [Zap, `Délai le plus court · ${who(offers.filter(offer => offer.durationDays === fastest))}`, `${fastest} jour${fastest > 1 ? 's' : ''}`],
-    [Coins, 'Écart entre les offres', formatMillimes(Math.max(...offers.map(offer => offer.priceMillimes)) - Math.min(...offers.map(offer => offer.priceMillimes)))],
+    [Coins, 'Écart entre les offres complètes', summaryPrices.spreadMillimes === null ? '—' : formatMillimes(summaryPrices.spreadMillimes)],
   ];
   if (detailed.length) tiles.push([ListChecks, `Devis le plus complet · ${who(detailed.filter(offer => priced(offer) === most))}`, `${most} sur ${works.length}`]);
   const reasons = [

@@ -2,6 +2,7 @@
 import { formatMillimes } from '../../../../lib/money';
 import TradeProposalLink from '../../../../components/TradeProposalLink';
 import ReviewHistory from '../../../../components/backoffice/ReviewHistory';
+import { readBackoffice } from '../../../../lib/backoffice';
 
 import Link from 'next/link';
 import { FormEvent, TouchEvent as ReactTouchEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -59,6 +60,8 @@ export default function ProjectDetail() {
   const router = useRouter();
   const formRef = useRef<HTMLDivElement>(null); const loadGeneration = useRef(0);
   const [team, setTeam] = useState<Team>(emptyTeam); const [userId, setUserId] = useState('');
+  const [privateState, setPrivateState] = useState<'ready' | 'forbidden' | 'error'>('error');
+  const [staffReview, setStaffReview] = useState<'not_staff' | 'unknown' | 'unassigned' | 'mine' | 'other' | 'admin'>('not_staff');
   const [activeTab, setActiveTab] = useState<Tab>('today');
   const [unreachable, setUnreachable] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false); const moreRef = useRef<HTMLDivElement>(null);
@@ -262,14 +265,36 @@ export default function ProjectDetail() {
     }
     if (!isCurrentLoad()) return;
 
+    // Même autorité de lecture que le panneau de revue. Ne déduire aucun droit de la présence d'un dossier.
+    const actorId = sessionResult.data.session?.user.id;
+    let staffState: typeof staffReview = 'unknown';
+    if (actorId) {
+      const roleRead = await supabase.from('user_roles').select('role').eq('user_id', actorId);
+      if (!roleRead.error) {
+        const staff = roleRead.data?.some(row => row.role === 'dao_admin' || row.role === 'dao_reviewer');
+        if (!staff) staffState = 'not_staff';
+        else {
+          const review = await readBackoffice('project', { project_id: id }).catch(() => null);
+          if (review && review.rows?.version?.id === latestProjectVersion?.id && review.actor_id === actorId) {
+            const assigned = review.rows.assignment?.reviewer_id;
+            staffState = !assigned ? 'unassigned' : review.rows.can_manage ? (assigned === actorId ? 'mine' : 'admin') : 'other';
+          }
+        }
+      }
+    }
+    if (!isCurrentLoad()) return;
+    setStaffReview(staffState);
     setTeam(teamResult);
-    setUserId(sessionResult.data.session?.user.id ?? '');
+    setUserId(actorId ?? '');
     setProject(projectResult.data);
     setProjectVersions(versions);
     setProjectVersion(latestProjectVersion);
     setTrades(tradesResult.data ?? []);
     setReviews((reviewsResult.data ?? []).filter(review => versions.some(version => version.id === review.project_version_id)));
-    setPrivateForm(privateResult.data ?? {});
+    const privateStatus = !teamResult.can_view_private_details || privateResult.error?.code === '42501'
+      ? 'forbidden' : privateResult.error ? 'error' : 'ready';
+    setPrivateState(privateStatus);
+    setPrivateForm(privateStatus === 'ready' ? privateResult.data ?? {} : {});
     setDocuments(documentResult.data ?? []);
     setRequests(nextRequests);
     setAiProposals(nextAiProposals);
@@ -341,7 +366,17 @@ export default function ProjectDetail() {
   const journeyProgress = isReady(commercial) && commercial.publications.length ? commercial : null;
   const nextStepText = nextStep(isClient ? 'client' : 'participant', { projectStatus: project.status, versionStatus: projectVersion?.status ?? null, stage: project.project_stage, lots: journeyProgress ? journeyProgress.lots : null, awardedLots: journeyProgress ? journeyProgress.awarded : null, offersToCompare: (journeyProgress?.lotsWithOffers ?? 0) > 0 }).text;
   // Offres et attributions encore inconnues (chargement ou erreur) : ne rien affirmer, renvoyer à l'encadré dédié.
-  const nextStepShown = publishedLike && isClient && !journeyProgress ? 'Offres et attribution : voir l’encadré « Après publication ».' : nextStepText;
+  const awaitingReview = project.status !== 'archived' && ['client_review', 'dao_review'].includes(projectVersion?.status);
+  const knownStaff = staffReview !== 'not_staff' && staffReview !== 'unknown';
+  const reviewText = !knownStaff ? (staffReview === 'unknown' && !isClient ? 'Les droits de revue n’ont pas pu être vérifiés. Actualisez le chantier.' : null)
+    : project.status === 'archived' ? 'Chantier archivé : consultation uniquement.'
+    : awaitingReview ? staffReview === 'unassigned' ? 'Ce dossier attend une prise en charge.'
+      : staffReview === 'other' ? 'Dossier suivi par un autre gestionnaire. Consultation uniquement.'
+      : 'Examinez cette version du dossier, puis approuvez-la ou demandez des corrections.'
+    : projectVersion?.status === 'rejected' ? 'Corrections demandées : en attente du Client.'
+    : projectVersion?.status === 'approved' ? 'Dossier approuvé. Consultez le dossier pour la suite.'
+    : null;
+  const nextStepShown = reviewText ?? (publishedLike && isClient && !journeyProgress ? 'Offres et attribution : voir l’encadré « Après publication ».' : nextStepText);
   // Completeness counts only what the D.A.O. review requires; budget and documents are shown apart as optional.
   const preparationItems: [string, boolean][] = [['Informations générales', Boolean(projectForm.title)], ['Localisation', Boolean(location)], ['Au moins un lot', activeRequests.length > 0]];
   const optionalItems: [string, boolean][] = [['Budget indicatif', Boolean(project.indicative_budget_millimes) || totalLotBudget > 0], ['Documents et plans', documents.length > 0]];
@@ -354,14 +389,17 @@ export default function ProjectDetail() {
   const dossierAction = <>{isClient && effectiveStatus === 'draft' && activeRequests.length > 0 && <Link href={`/app/projects/${id}/review`} className={primaryAction}>Vérifier mon dossier<ArrowRight size={16} aria-hidden="true" /></Link>}{isClient && effectiveStatus === 'rejected' && <button type="button" className={primaryAction} onClick={() => void correctProject()}>Corriger mon dossier</button>}</>;
   const bigAction = cn(primaryAction, 'min-h-14 w-full shrink-0 px-6 text-base sm:w-auto');
   const offersToCompare = isClient && commercialReady && activeRequests.some(request => commercial.offerLots?.includes(request.id) && !commercial.byLot[request.id]);
-  // Une seule action mise en avant : la prochaine étape du Client. Sans action de sa part, aucun bouton.
-  const nextStepAction = !isClient ? null
+  // Réutilise les décisions et la prise en charge du panneau de revue existant.
+  const nextStepAction = knownStaff ? awaitingReview
+    ? <Link href={`/app/dao/projects/${id}`} className={staffReview === 'other' ? secondaryAction : bigAction}>{staffReview === 'other' ? 'Consulter le dossier' : 'Examiner le dossier'}<ArrowRight size={18} aria-hidden="true" /></Link>
+    : null
+    : !isClient ? null
     : effectiveStatus === 'rejected' ? <button type="button" className={bigAction} disabled={saving} onClick={() => void correctProject()}>Corriger mon dossier<ArrowRight size={18} aria-hidden="true" /></button>
     : effectiveStatus === 'draft' && activeRequests.length === 0 ? <button type="button" className={bigAction} onClick={() => selectTab('works')}>Décrire les travaux<ArrowRight size={18} aria-hidden="true" /></button>
     : effectiveStatus === 'draft' ? <Link href={`/app/projects/${id}/review`} className={bigAction}>Vérifier et envoyer mon dossier<ArrowRight size={18} aria-hidden="true" /></Link>
     : offersToCompare && commercial.publications[0] ? <Link href={`/app/publications/${commercial.publications[0].id}#offres`} className={bigAction}>Comparer les offres<ArrowRight size={18} aria-hidden="true" /></Link> : null;
   const nextStepCard = <div className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-    <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p data-testid="journey-next-step" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{nextStepAction && effectiveStatus === 'draft' ? activeRequests.length === 0 ? 'Dites quels travaux vous voulez faire.' : 'Votre dossier est prêt : vérifiez-le, puis envoyez-le.' : nextStepShown}</p></div>{nextStepAction}</div>;
+    <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p data-testid="journey-next-step" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{!knownStaff && nextStepAction && effectiveStatus === 'draft' ? activeRequests.length === 0 ? 'Dites quels travaux vous voulez faire.' : 'Votre dossier est prêt : vérifiez-le, puis envoyez-le.' : nextStepShown}</p></div>{nextStepAction}</div>;
   const secondaryActive = isPrimaryProjectTab(activeTab) ? null : SECONDARY_PROJECT_TABS.find(tab => tab.id === activeTab) ?? null;
   const lotName = (request: RequestView, index: number) => request.title || `Lot ${index + 1}`;
   const currentPublicationId = commercialReady ? commercial.publications[0]?.id : undefined;
@@ -374,7 +412,7 @@ export default function ProjectDetail() {
   const awardedTotal = commercialReady ? Object.values(commercial.byLot).reduce((sum, award) => sum + award.agreedMillimes, 0) : 0;
   const toneOf = { teal: 'action', clay: 'waiting', neutral: 'neutral' } as const;
   const decisionCount = trackedDecisions.status === 'ready' ? decisionRows.length + (trackedDecisions.view?.mineCount ?? 0) : null;
-  const ctx: ProjectDetailContext = { worksReadable, lotProgress: synth.ready && !synth.error && synth.data ? Object.fromEntries(synth.data.lots.map(l => [l.request_id, { percent: l.percent, agreedMillimes: l.agreed_millimes }])) : undefined, globalPercent: synth.ready && !synth.error && synth.data && synth.data.lots_total > 0 ? synth.data.global_percent : null, trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
+  const ctx: ProjectDetailContext = { worksReadable, lotProgress: synth.ready && !synth.error && synth.data ? Object.fromEntries(synth.data.lots.map(l => [l.request_id, { percent: l.percent, agreedMillimes: l.agreed_millimes }])) : undefined, globalPercent: synth.ready && !synth.error && synth.data && synth.data.lots_total > 0 ? synth.data.global_percent : null, trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, privateState, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
 
 
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
@@ -407,7 +445,7 @@ export default function ProjectDetail() {
       <div className="flex flex-wrap items-center gap-2">{commercialLabel(commercial) ? <><Pill tone={commercialLabel(commercial)!.tone}>{commercialLabel(commercial)!.text}</Pill><Pill tone="neutral">{project.status === 'closed' ? 'Publication clôturée' : 'Publication en ligne'}</Pill></> : <StatusPill status={displayProjectStatus(effectiveStatus)} />}{['open', 'published', 'closed'].includes(project.status) && approvedVersionLabel(projectVersion?.status, projectVersion?.version_no) && <Pill tone="neutral">{approvedVersionLabel(projectVersion?.status, projectVersion?.version_no)}</Pill>}{!project.client_id && <Pill tone="clay">Client à confirmer</Pill>}</div>
       <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:flex-wrap lg:max-w-md lg:justify-end">{messagingActions}</div>
     </div>}
-    {activeTab === 'today' && !awarded && synth.ready && nextStepCard}
+    {activeTab === 'today' && ((!awarded && synth.ready) || (knownStaff && awaitingReview)) && nextStepCard}
     {(activeTab !== 'today' || awarded) && !project.client_id && <div className="flex flex-wrap items-center gap-2"><Pill tone="clay">Client à confirmer</Pill></div>}
     {error && <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><AlertCircle size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{error}</p>}
     {success && <p className="flex items-start gap-2 rounded-xl border border-teal/20 bg-teal/[0.07] px-4 py-3 text-sm text-teal" role="status"><Check size={16} aria-hidden="true" className="mt-0.5 shrink-0" />{success}</p>}
