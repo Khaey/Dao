@@ -27,7 +27,7 @@ test('Gestionnaire #338 : file actionnable, prise en charge, lecture seule et re
   const privateRoute = '**/rest/v1/project_private_details*';
   await page.route(privateRoute, route => route.fulfill({status:503, json:{message:'Synthetic read error'}}));
   await page.reload();
-  const privatePanel = page.locator('details').filter({ has: page.getByRole('heading', { name: 'Informations privées et confidentielles' }) });
+  const privatePanel = page.locator('details').filter({ has: page.locator('summary').filter({ hasText: 'Coordonnées privées / Accès chantier — ouvrir' }) });
   await privatePanel.locator('summary').click();
   const privateAlert = privatePanel.getByRole('alert');
   await expect(privateAlert.getByText('Les coordonnées privées n’ont pas pu être chargées.', { exact: true })).toBeVisible();
