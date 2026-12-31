@@ -32,7 +32,7 @@ export async function existingTeamV2Foundation({db,as,client,other,contractor}) 
   await as(other,()=>assert.rejects(snap(pid),{code:'42501'}));
   await as(contractor,()=>assert.rejects(snap(pid),{code:'42501'}));
   for (const actor of [client,other,contractor]) await as(actor,()=>assert.rejects(db.query('select * from dao_private.existing_team_v2_notes'),{code:'42501'}));
-  await as(client,()=>assert.rejects(db.query("select public.issue_project_invitation($1,'contractor',null,'Fixture',$2,false)",[pid,view.artisans[0].lots[0].id]),{code:'23514'}));
+  await as(client,()=>assert.rejects(db.query("select public.issue_project_invitation($1,'contractor',null,'Fixture',$2,false)",[pid,view.artisans[0].lots[1].id]),{code:'23514'}));
   const classic=(await as(client,()=>db.query("select (public.create_collaborative_project('client_existing_team','Legacy','',$1,null,null,'not_started','not_set')).id",[gov]))).rows[0].id;
   assert.equal(await as(client,()=>snap(classic)),null);
   await as(client,()=>assert.rejects(create(classic),{code:'23514'}));

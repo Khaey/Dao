@@ -16,10 +16,11 @@ test('#1114 V2 foundation: JWT ownership, account opt-in, concurrent create and 
     const id=u.data.user!.id;
     const profile=await admin.from('profiles').insert({user_id:id,display_name:'Fixture V2'});assert.ifError(profile.error);
     const membership=await admin.from('user_roles').insert({user_id:id,role});assert.ifError(membership.error);
+    if(role==='contractor'){const cp=await admin.from('contractor_profiles').insert({user_id:id,business_name:'Artisan fixture',verification_status:'pending'});assert.ifError(cp.error);}
     const login=createClient(url,key,opts);const session=await login.auth.signInWithPassword({email,password});assert.ifError(session.error);
     return {id,db:createClient(url,key,{...opts,global:{headers:{Authorization:'Bearer '+session.data.session!.access_token}}})};
   }
-  const client=await actor('client'),other=await actor('client'),contractor=await actor('contractor'),operator=await actor('dao_admin');
+  const client=await actor('client'),other=await actor('client'),contractor=await actor('contractor'),otherArtisan=await actor('contractor'),operator=await actor('dao_admin');
   const gov=await admin.from('governorates').select('id').eq('code','E2E_TEST').single();assert.ifError(gov.error);
   const trade=await admin.from('trades').select('id').eq('code','plumbing').single();assert.ifError(trade.error);
   const pid=randomUUID(),team=[{id:randomUUID(),name:'Fixture privée',lots:[
@@ -55,6 +56,22 @@ test('#1114 V2 foundation: JWT ownership, account opt-in, concurrent create and 
     assert.ok((await client.db.rpc('note_existing_team_v2',{...noteArgs,p_amount_millimes:550000})).error);
     const updated=await client.db.rpc('existing_team_v2_snapshot',{p_project_id:pid});assert.ifError(updated.error);
     assert.equal(updated.data.artisans[0].lots[0].notes.filter((n:any)=>n.kind==='payment_noted').length,1);
+    const group=await client.db.rpc('invite_existing_team_v2',{p_artisan_id:v.artisans[0].id,p_email:null});assert.ifError(group.error);
+    const token=group.data.token, invitationId=group.data.id;
+    const preview=await anon.rpc('preview_project_invitation',{p_token:token});assert.ifError(preview.error);assert.equal(preview.data.project_id,null);assert.deepEqual(preview.data.lots,[]);
+    const argsClaim={p_token:token},argsRespond={p_token:token,p_accept:true};
+    assert.ok((await contractor.db.rpc('respond_project_invitation',argsRespond)).error);
+    const both=await Promise.all([contractor.db.rpc('claim_direct_invitation_1114',argsClaim),otherArtisan.db.rpc('claim_direct_invitation_1114',argsClaim)]);
+    assert.equal(both.filter(x=>!x.error).length,1);
+    const winner=both[0].error?otherArtisan:contractor,loser=both[0].error?contractor:otherArtisan;
+    const review={p_invitation_id:invitationId,p_claimant_id:winner.id,p_confirm:true};
+    assert.ok((await other.db.rpc('review_direct_invitation_claim_1114',review)).error);
+    assert.ok((await winner.db.rpc('respond_project_invitation',argsRespond)).error);
+    const confirmed=await client.db.rpc('review_direct_invitation_claim_1114',review);assert.ifError(confirmed.error);
+    const joined=await winner.db.rpc('respond_project_invitation',argsRespond);assert.ifError(joined.error);assert.equal(joined.data,pid);
+    assert.ok((await loser.db.rpc('respond_project_invitation',argsRespond)).error);
+    const scoped=await winner.db.from('project_requests').select('id').eq('project_id',pid);assert.ifError(scoped.error);assert.equal(scoped.data.length,3);
+    const invisible=await loser.db.from('project_requests').select('id').eq('project_id',pid);assert.ifError(invisible.error);assert.equal(invisible.data.length,0);
   } finally {
     const clear=await operator.db.rpc('admin_setting_command',{p_action:'clear',p_input:{...setting,expected_override_id:enable.data.override_id}});
     assert.ifError(clear.error);

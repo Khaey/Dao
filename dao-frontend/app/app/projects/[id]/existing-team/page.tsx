@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
+import GroupInvitation from './GroupInvitation';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
 import { defaultProjectPhoto } from '../../../../../../dao-backend/src/project-journey/hero';
 import { summarizePrivateFollowUp, type NotebookLot } from '../../../../../../dao-backend/src/project-journey/private-follow-up-summary';
@@ -87,6 +88,7 @@ export default function ExistingTeamNotebook() {
       <div className={cn(card,'border-t-2 border-t-amber-500')}><p className={money}>{remainingText}</p><p className="mt-1 text-xs text-ink/70">Reste estimé</p>{summary.excludedLots>0&&<p className="mt-1 text-xs text-ink/65">{summary.pricedLots} lot(s) chiffré(s) sur {summary.lots}</p>}</div>
     </div>
     {message&&<p role="status" className="rounded-panel border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-teal">{message}</p>}
+    <GroupInvitation projectId={id} artisans={data.artisans}/>
     <section className="space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
       <h2 className="text-xl font-bold text-ink">Prix et paiements</h2>
       {data.artisans.map(a=>{

@@ -2,10 +2,11 @@ import { test, expect } from './support/fixtures';
 import { login } from './support/flow';
 import { recordE2EValue } from './support/state';
 import { createClient } from '@supabase/supabase-js';
-import { adminRows } from './support/collaboration';
+import { adminRows, signOut } from './support/collaboration';
 
-test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',async({page,e2eClient,e2eAdmin},info)=>{
-  test.skip(!e2eClient||!e2eAdmin,'Disposable E2E credentials required');
+test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',async({page,e2eClient,e2eAdmin,e2eArtisan},info)=>{
+  test.setTimeout(120_000);
+  test.skip(!e2eClient||!e2eAdmin||!e2eArtisan,'Disposable E2E credentials required');
   const url=process.env.DAO_SUPABASE_URL!,key=process.env.DAO_SUPABASE_PUBLISHABLE_KEY!;
   expect(url).toBe('http://127.0.0.1:54321');expect(key).toBeTruthy();
   const opts={auth:{persistSession:false,autoRefreshToken:false}};
@@ -36,7 +37,7 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     const projectId=page.url().match(/\/app\/projects\/([0-9a-f-]{36})\/existing-team$/)![1];
     recordE2EValue(info,'projects',projectId);
     await expect(page.getByRole('heading',{name:'Démolition V2 E2E',exact:true})).toBeVisible();
-    await expect(page.getByRole('heading',{name:'Artisan fictif V2'})).toHaveCount(1);
+    await expect(page.getByRole('heading',{name:'Artisan fictif V2'})).toHaveCount(2);
     expect(await adminRows('project_requests',`project_id=eq.${projectId}&select=id,consultation_intent`)).toHaveLength(3);
     expect(await adminRows('project_invitations',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
     expect(await adminRows('publications',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
@@ -53,6 +54,26 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     await row.getByRole('link',{name:'Démolition V2 E2E'}).click();
     await expect(page).toHaveURL(/\/existing-team$/);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBe(0);
+    await page.getByRole('button',{name:'Inviter cet artisan'}).click();
+    const link=await page.getByLabel('Lien d’invitation').inputValue();
+    expect(link).toMatch(/\/invite\/[a-f0-9]{64}$/);
+    await expect(page.getByRole('link',{name:'WhatsApp'})).toBeVisible();
+    await signOut(page);await login(page,e2eArtisan!);await page.goto(link);
+    await expect(page.getByRole('heading',{name:'Invitation privée'})).toBeVisible();
+    await expect(page.getByText('Démolition V2 E2E')).toHaveCount(0);
+    await page.getByRole('button',{name:'Confirmer mon identité'}).click();
+    await expect(page.getByText('Identité transmise.')).toBeVisible();
+    await page.goto('/app');await signOut(page);await login(page,e2eClient!);await page.goto('/app/projects/'+projectId+'/existing-team');
+    await page.getByRole('button',{name:'C’est bien mon artisan'}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Confirmer',exact:true}).click();
+    await expect(page.getByText('Identité confirmée · attente Artisan')).toBeVisible();
+    await signOut(page);await login(page,e2eArtisan!);await page.goto(link);
+    await page.getByRole('button',{name:'Confirmer mon identité'}).click();
+    await page.getByRole('button',{name:'Confirmer et rejoindre le chantier'}).click();
+    await expect(page).toHaveURL(new RegExp('/app/projects/'+projectId+'$'));
+    const assigned=await adminRows('project_requests',`project_id=eq.${projectId}&select=id,contractor_member_id`);
+    expect(assigned).toHaveLength(3);expect(assigned.every((r:any)=>r.contractor_member_id&&r.contractor_member_id===assigned[0].contractor_member_id)).toBeTruthy();
+
   }finally{
     const clear=await operator.rpc('admin_setting_command',{p_action:'clear',p_input:{...setting,expected_override_id:enable.data.override_id}});
     expect(clear.error).toBeNull();
