@@ -20,7 +20,7 @@ import OcePlanningSection from '../../../../components/OcePlanningSection';
 import ReviewOpportunities from '../../../../components/reviews/ReviewOpportunities';
 import { emptyTeam, projectApi, stageLabels, Team } from '../../../../lib/collaboration';
 import { cn, effectiveProjectStatus, displayProjectStatus, approvedVersionLabel, statusLabel } from '../../../../lib/utils';
-import { DossierSteps, ErrorPanel, fieldClass, Pill, primaryAction, ProgressBar, readableStatus, secondaryAction, StatusPill } from '../_components/ProjectUi';
+import { DossierSteps, ErrorPanel, fieldClass, Pill, primaryAction, readableStatus, secondaryAction, StatusPill } from '../_components/ProjectUi';
 import ProjectDocumentsTab from '../../../../components/documents/ProjectDocumentsTab';
 import OfficialSubLotsPanel, { type OfficialSubLot } from '../../../../components/execution-native/OfficialSubLotsPanel';
 import { CommercialPanel, commercialLabel, isReady, useCommercialProgress } from '../../../../components/client/CommercialProgress';
@@ -29,6 +29,7 @@ import { describeLotBudgets, summarizeLotBudgets } from '../../../../../dao-back
 import { PROJECT_HERO, defaultProjectPhoto } from '../../../../../dao-backend/src/project-journey/hero';
 import { ChoicePage, NewChoice } from '../../../../components/material-choices/MaterialChoices';
 import ProjectHero, { ProgressRing } from '../../../../components/project-tabs/ProjectHero';
+import SummaryTile, { summaryGrid } from '../../../../components/project-tabs/SummaryTile';
 import { adjacentPrimaryTab, closedProjectTabs, foldedProjectTabs, isPrimaryProjectTab, PRIMARY_PROJECT_TABS, projectTabSlug, resolveProjectTab, SECONDARY_PROJECT_TABS, type ProjectTab } from '../../../../../dao-backend/src/project-journey/navigation';
 import { desiredDatesLabel } from '../../../../lib/desired-dates';
 import QuantitiesCard from '../../../../components/takeoffs/QuantitiesCard';
@@ -361,7 +362,6 @@ export default function ProjectDetail() {
     : offersToCompare && commercial.publications[0] ? <Link href={`/app/publications/${commercial.publications[0].id}#offres`} className={bigAction}>Comparer les offres<ArrowRight size={18} aria-hidden="true" /></Link> : null;
   const nextStepCard = <div className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
     <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p data-testid="journey-next-step" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{nextStepAction && effectiveStatus === 'draft' ? activeRequests.length === 0 ? 'Dites quels travaux vous voulez faire.' : 'Votre dossier est prêt : vérifiez-le, puis envoyez-le.' : nextStepShown}</p></div>{nextStepAction}</div>;
-  const tile = 'relative min-w-0 overflow-hidden rounded-tile border border-t-4 border-deck-line border-t-vif bg-deck-card p-4 sm:p-5';
   const secondaryActive = isPrimaryProjectTab(activeTab) ? null : SECONDARY_PROJECT_TABS.find(tab => tab.id === activeTab) ?? null;
   const lotName = (request: RequestView, index: number) => request.title || `Lot ${index + 1}`;
   const currentPublicationId = commercialReady ? commercial.publications[0]?.id : undefined;
@@ -414,12 +414,12 @@ export default function ProjectDetail() {
     {confirmDialog}
     {removedLot && <UndoToast key={removedLot.id} message="Lot retiré." onUndo={() => restoreRequest(removedLot.id)} onClose={() => setRemovedLot(null)} />}
     {rejectedReason && <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5"><AlertCircle size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-red-600" /><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wide text-red-700">Corrections demandées</p><p className="mt-1.5 text-sm text-red-800">{rejectedReason}</p></div></div>}
-    {activeTab !== 'decisions' && activeTab !== 'works' && activeTab !== 'planning' && activeTab !== 'proofs' && activeTab !== 'budget' && (activeTab !== 'today' || (synth.ready && !awarded)) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Budget projet</dt><dd className="mt-1.5 break-words text-lg font-bold tabular-nums tracking-tight text-ink">{formatTnd(project.indicative_budget_millimes)}</dd></div>
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Lots</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-ink">{requestCountLabel}</dd><dd className="mt-0.5 break-words text-xs text-ink/65">Total : {lotBudgetText}</dd></div>
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Avancement des travaux</dt><dd className="mt-1.5 text-base font-bold leading-snug text-ink">{stageLabels[project.project_stage] ?? 'À préciser'}</dd></div>
-      <div className={tile}><dt className="text-xs font-medium text-ink/65">Complétude du dossier</dt><dd className="mt-1.5 text-lg font-bold tabular-nums tracking-tight text-teal">{completion}%</dd><dd className="mt-2"><ProgressBar value={completion} label="Complétude du dossier" /></dd></div>
-    </dl>}
+    {activeTab !== 'decisions' && activeTab !== 'works' && activeTab !== 'planning' && activeTab !== 'proofs' && activeTab !== 'budget' && (activeTab !== 'today' || (synth.ready && !awarded)) && <div className={summaryGrid} data-testid="project-overview-tiles">
+      <SummaryTile icon={<Wallet size={19} aria-hidden="true" />} value={formatTnd(project.indicative_budget_millimes)} label="Budget projet" mobileLabel="Budget" />
+      <SummaryTile icon={<Hammer size={19} aria-hidden="true" />} value={requestCountLabel} label="Lots" hint={`Total : ${lotBudgetText}`} />
+      <SummaryTile icon={<ClipboardCheck size={19} aria-hidden="true" />} testId="project-progress-tile" label={awarded ? 'Avancement déclaré' : 'Avancement des travaux'} value={awarded && synth.data ? `${synth.data.global_percent} %` : isClient && !synth.ready ? 'Chargement…' : isClient && synth.error ? 'Statut indisponible' : stageLabels[project.project_stage] ?? 'À préciser'} />
+      <SummaryTile icon={<FileText size={19} aria-hidden="true" />} value={`${completion}%`} label="Complétude du dossier" mobileLabel="Dossier" />
+    </div>}
     <div className="hidden">
       {/* #619 C1 : six entrées principales qui défilent sur mobile, menu secondaire « Plus » toujours visible à droite. */}
       <div className="flex items-stretch border-b border-black/10">
