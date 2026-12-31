@@ -30,12 +30,12 @@ export default function ProjectSidebarCard({ pathname }: { pathname: string }) {
   if (!id) return null;
   return <div data-testid="sidebar-project-card" className="mt-3 shrink-0 overflow-hidden rounded-2xl border border-deck-line bg-white">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={defaultProjectPhoto(type)} alt="" className="h-[110px] w-full object-cover" />
+    <img src={defaultProjectPhoto(type)} alt="" className="h-[clamp(3rem,15dvh,110px)] w-full object-cover" />
     <div className="space-y-2 p-3">
-      <p className="truncate text-[15px] font-bold text-ink">{title || 'Ce chantier'}</p>
+      <p title={title || undefined} className="line-clamp-2 break-words text-[15px] font-bold text-ink">{title || 'Ce chantier'}</p>
       {percent !== null && <div><div className="flex items-center justify-between text-xs text-[#5E584F]"><span>Avancement global</span><b className="text-ink">{percent} %</b></div>
         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#EADFD2]"><i className="block h-full rounded-full bg-vif" style={{ width: `${percent}%` }} /></div></div>}
-      <Link href="/app/projects" className="inline-flex text-xs font-semibold text-vif hover:underline">Changer de chantier</Link>
+      <Link href="/app/projects" className="inline-flex min-h-11 items-center text-xs font-semibold text-teal hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">Changer de chantier</Link>
     </div>
   </div>;
 }
