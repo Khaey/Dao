@@ -129,4 +129,6 @@ await check('no plaintext token column or browser access to token hashes', async
 console.log(JSON.stringify({suite:'collaboration model and legacy backfill',passed,failed:0}));
 const { collaborationCommands } = await import('./collaboration-command-cases.mjs');
 await collaborationCommands({db,as,client,other,contractor});
+const { directInvitationClaimCases } = await import('./direct-invitation-claim-cases.mjs');
+await directInvitationClaimCases(db);
 await db.close();
