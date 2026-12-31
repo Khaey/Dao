@@ -108,3 +108,59 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   await page.goto('/app/dao/reviews');
   await expect(page.getByRole('alert').filter({ hasText: 'Action non autorisée pour cet avis.' })).toBeVisible();
 });
+
+
+test('OPT5 #1115 : carte chantier ancrée, défilement indépendant, RTL et mobile', async ({page,e2eClient}, info) => {
+  expect(e2eClient).toBeTruthy();
+  test.setTimeout(180_000);
+  await page.setViewportSize({width:1440,height:900});
+  await login(page,e2eClient!);
+  const project = await createProjectWithMainLot(page,info,'carte-chantier-titre-long-avec-plusieurs-mots-pour-verifier-la-hauteur-du-menu');
+  await page.goto('/app/projects/'+project.projectId);
+  const card = page.getByTestId('sidebar-project-card');
+  const change = card.getByRole('link');
+  await expect(card).toContainText(project.title);
+  await expect(change).toHaveAttribute('href','/app/projects');
+  // Simulate the long synthesis independently of the data returned by the environment.
+  await page.locator('main').evaluate(el=>{el.style.minHeight='220vh';});
+  const fits = async () => {
+    await expect.poll(()=>card.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=-1 && r.bottom<=innerHeight+1 && r.left>=-1 && r.right<=innerWidth+1;
+    })).toBe(true);
+    await expect(change).toBeInViewport();
+  };
+  for (const width of [1280,1440,1520,1920]) {
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await fits();
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await fits();
+  }
+  await page.setViewportSize({width:1280,height:480});
+  await fits();
+  const nav = card.locator('xpath=ancestor::aside').getByRole('navigation');
+  await nav.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await fits();
+  await change.focus();
+  await expect(change).toBeFocused();
+  // Smaller viewport approximates desktop zoom; navigation remains independently scrollable.
+  await page.setViewportSize({width:1100,height:400});
+  await fits();
+  await page.setViewportSize({width:1440,height:900});
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:info.outputPath('1115-menu-PC.png')});
+  await page.evaluate(()=>localStorage.setItem('dao:langue','ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+  await expect(card).toBeVisible();
+  await fits();
+  await page.evaluate(()=>localStorage.removeItem('dao:langue'));
+  await page.setViewportSize({width:390,height:844});
+  await page.reload();
+  await expect(page.locator('html')).not.toHaveAttribute('dir','rtl');
+  await expect(card).toBeHidden();
+  await expect(page.getByRole('button',{name:'Plus',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath('1115-menu-mobile.png')});
+});
