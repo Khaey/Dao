@@ -36,7 +36,7 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]{36}\/existing-team$/);
     const projectId=page.url().match(/\/app\/projects\/([0-9a-f-]{36})\/existing-team$/)![1];
     recordE2EValue(info,'projects',projectId);
-    await expect(page.getByRole('heading',{name:'Démolition V2 E2E',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Démolition V2 E2E',exact:true,level:1})).toBeVisible();
     await expect(page.getByRole('heading',{name:'Artisan fictif V2'})).toHaveCount(2);
     expect(await adminRows('project_requests',`project_id=eq.${projectId}&select=id,consultation_intent`)).toHaveLength(3);
     expect(await adminRows('project_invitations',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
