@@ -1,0 +1,59 @@
+name: Captures location Fournisseur
+
+# #1088 — Recette dédiée des deux parcours de location (Loueur et Artisan), API simulée, sans secrets ni base.
+# Une seule exécution par push de PR touchant la location : produit les PNG PC 1440 et mobile 390 en artefact.
+
+on:
+  pull_request:
+    paths:
+      - 'dao-frontend/tests/public/supply.spec.ts'
+      - 'dao-frontend/components/supply/**'
+      - 'dao-frontend/lib/supply.ts'
+      - '.github/workflows/supply-rental-captures.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rental-captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-validation.invalid
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-validation-publishable-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dao-frontend/package-lock.json
+      - name: Install backend runtime dependencies for Next.js API routes
+        working-directory: dao-backend
+        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Install frontend dependencies
+        working-directory: dao-frontend
+        run: npm ci --no-audit --no-fund
+      - name: Build frontend
+        working-directory: dao-frontend
+        run: npm run build
+      - name: Install Playwright browser
+        working-directory: dao-frontend
+        run: npx playwright install --with-deps chromium
+      - name: Capture rental screens (desktop 1440 and mobile 390)
+        working-directory: dao-frontend
+        env:
+          SUPPLIER_SHOTS: ${{ runner.temp }}/rental-shots
+        run: |
+          mkdir -p "$SUPPLIER_SHOTS"
+          npx playwright test -c playwright.public.config.ts tests/public/supply.spec.ts -g "location en cours|Loueur accepte" --reporter=line
+      - name: Upload rental screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rental-captures-${{ github.event.pull_request.head.sha }}
+          path: |
+            ${{ runner.temp }}/rental-shots
+            dao-frontend/test-results
+          if-no-files-found: warn
+          retention-days: 14

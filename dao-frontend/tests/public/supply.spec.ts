@@ -121,3 +121,45 @@ test('le lien reçu ouvre l’inscription Fournisseur et l’e-mail invité est 
   await expect(page.getByRole('radio', { name: /Fournisseur \/ Loueur/ })).toBeChecked(); await expect(page.getByLabel('Adresse e-mail')).toHaveValue('');
   expect(await page.evaluate(() => localStorage.getItem('dao.supply.link'))).toBe('b'.repeat(64));
 });
+
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Tunis' });
+const step = (n: string, by: string, on: string, o: object = {}) => ({ id: id(n), by, on, note: null, amountMillimes: null, state: 'confirmed', answer: null, ...o });
+const rental = (o: object = {}) => ({ from: inDays(-10), to: inDays(3), dayMillimes: '45000', vatBps: 0, depositMillimes: '300000', transportTtcMillimes: '60000', steps: { received: step('90', 'buyer', inDays(-10)) }, extension: null, ...o });
+const rented = (o: object = {}) => ({ ...order, kind: 'rent', totalMillimes: '690000', lines: [], deliveries: [], payments: [], rental: rental(o) });
+const rentRequest = { kind: 'rent', title: 'Bétonnière 350 L', from: inDays(-10), to: inDays(3), items: [{ id: I[0], label: 'Bétonnière 350 L', quantityMilli: '1000', unit: 'pièce' }] };
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+async function photos(page: Page) {
+  const sent: any[] = [];
+  await page.route('**/api/supply/photos**', r => { const post = r.request().method() === 'POST'; if (post) sent.push(r.request().postDataJSON()); return r.fulfill({ json: { data: !post ? [{ id: id('95'), step: 'received', by: 'supplier', url: '/simulateur/chantier.webp' }] : sent.at(-1).action === 'upload' ? { id: id('96'), path: 'supply/x.jpg', token: null } : { ready: true } } }); });
+  return sent;
+}
+
+test('la location en cours : prolonger au même prix, ajouter une photo, rendre le matériel', async ({ page }) => {
+  const sent = await api(page, { supply_buyer_v1: buyer({ ...rentRequest, orders: [rented()] }, 'client'), supply_extend_v1: id('91'), supply_rental_v1: id('92') }, 'client'), uploads = await photos(page);
+  await page.goto(`/app/achats/${P}/commande/${O}`);
+  await expect(page.getByRole('heading', { name: 'Retour dans 3 jours' })).toBeVisible(); await expect(page.getByText('En location')).toBeVisible(); await expect(page.getByText('630 TND')).toBeVisible(); await expect(page.getByText('Noté par les deux')).toBeVisible();
+  await page.getByRole('button', { name: 'Prolonger' }).click(); await page.getByLabel('Nouvelle fin').fill(inDays(7)); await expect(page.getByText('180 TND')).toBeVisible(); await noSideScroll(page); await snap(page, 'location');
+  await page.getByRole('button', { name: 'Demander' }).click(); await expect.poll(() => sent.find(([name]) => name === 'supply_extend_v1')?.[1]).toEqual({ p_order_id: O, p_new_end: inDays(7) });
+  await page.locator('input[type=file]').last().setInputFiles({ name: 'retour.png', mimeType: 'image/png', buffer: pixel });
+  await expect.poll(() => uploads.map(row => [row.action, row.step ?? row.photoId, row.mime])).toEqual([['upload', 'returned', 'image/jpeg'], ['ready', id('96'), undefined]]);
+  await page.getByRole('button', { name: 'Je rends le matériel' }).click(); const dialog = page.getByRole('dialog'), save = dialog.getByRole('button', { name: 'Enregistrer' });
+  await dialog.getByRole('radio', { name: 'Il y a un défaut' }).check(); await expect(save).toBeDisabled(); await dialog.getByLabel('Explication').fill('Une roue abîmée'); await snap(page, 'rendre'); await save.click(); await expect(dialog).toHaveCount(0);
+  expect(sent.find(([name]) => name === 'supply_rental_v1')![1]).toEqual({ p_order_id: O, p_side: 'buyer', p_step: 'returned', p_on: inDays(0), p_note: 'Une roue abîmée', p_amount_millimes: null });
+  await page.getByRole('button', { name: 'Un problème ?' }).click(); await expect(page.getByRole('radio', { name: 'Annuler la location' })).toHaveCount(0);
+});
+
+test('le Loueur accepte une prolongation, confirme le retour et rend la caution en partie avec une raison', async ({ page }) => {
+  let current: object = rental({ extension: { id: id('93'), to: inDays(7), days: 4, amountMillimes: '180000', state: 'open' } });
+  const sent = await api(page, { supply_claim_v1: 0, my_supplier_profile_v1: profile, supply_extend_answer_v1: undefined, supply_rental_answer_v1: undefined, supply_rental_v1: id('94') }, 'supplier'); await photos(page);
+  await page.route('**/rest/v1/rpc/supply_supplier_v1', r => r.fulfill({ json: inbox({ ...rentRequest, quote: quotes[0], order: { ...rented(), rental: current } }) }));
+  await page.goto(`/app/fournisseur/commandes/${O}`);
+  await expect(page.getByText('Votre client veut prolonger')).toBeVisible(); await expect(page.getByRole('button', { name: 'Prolonger' })).toHaveCount(0); await noSideScroll(page); await snap(page, 'location-loueur');
+  current = rental({ steps: { received: step('90', 'buyer', inDays(-10)), returned: step('97', 'buyer', inDays(0), { state: 'noted', note: 'Une roue abîmée' }) } });
+  await page.getByRole('button', { name: 'Accepter' }).click(); await expect.poll(() => sent.find(([name]) => name === 'supply_extend_answer_v1')?.[1]).toEqual({ p_extension_id: id('93'), p_action: 'accept' });
+  await expect(page.getByRole('heading', { name: 'Matériel rendu' })).toBeVisible(); await page.getByRole('button', { name: 'Confirmer' }).click(); await expect.poll(() => sent.find(([name]) => name === 'supply_rental_answer_v1')?.[1]).toMatchObject({ p_step_id: id('97'), p_action: 'confirm' });
+  await page.getByRole('button', { name: 'Rendre la caution' }).click(); const dialog = page.getByRole('dialog'), save = dialog.getByRole('button', { name: 'Enregistrer' });
+  await dialog.getByLabel('Montant rendu (TND)').fill('301'); await expect(save).toBeDisabled(); await dialog.getByLabel('Montant rendu (TND)').fill('200'); await expect(save).toBeDisabled(); await dialog.getByLabel('Explication').fill('Roue à changer'); await snap(page, 'caution'); 
+  current = rental({ steps: { received: step('90', 'buyer', inDays(-10)), returned: step('97', 'buyer', inDays(0)), deposit: step('98', 'supplier', inDays(0), { amountMillimes: '200000', note: 'Roue à changer', state: 'disputed', answer: 'La roue était déjà abîmée' }) } });
+  await save.click(); await expect(page.getByText('La roue était déjà abîmée')).toBeVisible(); await expect(page.getByText('À vérifier ensemble')).toBeVisible(); await expect(page.getByRole('button', { name: 'Corriger' })).toBeVisible(); await noSideScroll(page); await snap(page, 'caution-refusee');
+  expect(sent.find(([name]) => name === 'supply_rental_v1')![1]).toMatchObject({ p_side: 'supplier', p_step: 'deposit', p_note: 'Roue à changer', p_amount_millimes: 200000 });
+});

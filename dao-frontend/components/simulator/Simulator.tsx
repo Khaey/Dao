@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MessageCircleQuestion, Pencil } from 'lucide-react';
+import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
 import { WISH_WORKS, exclusions, simulate, siteScope, validateAnswers } from '../../../dao-backend/src/simulator/engine';
 import { costRange, durationLabel, tnd } from '../../../dao-backend/src/simulator/pdf';
 import { OWN_GUIDE, SIZE_LIMITS, type Answers, type Report, type SimCatalog, type SizeKey, type Wish } from '../../../dao-backend/src/simulator/contract';
@@ -145,6 +146,8 @@ export default function Simulator() {
   const [analyseStep, setAnalyseStep] = useState(0);
   const [limited, setLimited] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const retryCatalog = useRef<() => void>(() => {});
+  const [invalidSizes, setInvalidSizes] = useState<Partial<Record<AreaKey, boolean>>>({});
 
   useEffect(() => {
     setLimited(isLimited());
@@ -176,9 +179,10 @@ export default function Simulator() {
         if (active) { setCatalog(payload.data); setCatalogError(''); }
       } catch (error: any) {
         // A failed refresh must not leave a previously published price on screen.
-        if (active) { setCatalog(null); setCatalogError(error.message || 'Simulateur indisponible.'); }
+        if (active) { setCatalog(null); setCatalogError('Le référentiel ne répond pas pour le moment. Vos réponses sont conservées. Réessayez dans un instant.'); }
       } finally { loading = false; }
     };
+    retryCatalog.current = () => { void refresh(); };
     void refresh();
     const onVisible = () => { if (document.visibilityState === 'visible') void refresh(); };
     document.addEventListener('visibilitychange', onVisible);
@@ -192,7 +196,8 @@ export default function Simulator() {
   useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [screen]);
 
   const valid = useMemo(() => { try { return answers.kind ? validateAnswers(answers) : null; } catch { return null; } }, [answers]);
-  const report: Report | null = useMemo(() => (catalog && valid ? simulate(catalog, valid) : null), [catalog, valid]);
+  const report: Report | null = useMemo(() => { try { return catalog && valid ? simulate(catalog, valid) : null; } catch { return null; } }, [catalog, valid]);
+  useEffect(() => { if (screen !== 'sizes') setInvalidSizes({}); }, [screen]);
 
   const go = useCallback((next: Screen) => { setHistory(h => [...h, screen]); setScreen(next); }, [screen]);
   const back = () => setHistory(h => { const copy = [...h]; const previous = copy.pop(); if (previous) setScreen(previous); return copy; });
@@ -200,12 +205,12 @@ export default function Simulator() {
   const nextOf = (id: StepId): Screen => { const i = steps.indexOf(id); return i < steps.length - 1 ? steps[i + 1] : 'analyse'; };
 
   useEffect(() => {
-    if (screen !== 'analyse') return;
+    if (screen !== 'analyse' || !report) return;
     setAnalyseStep(0);
     let i = 0;
     const timer = setInterval(() => { i += 1; setAnalyseStep(i); if (i > 4) { clearInterval(timer); setScreen('report'); } }, 450);
     return () => clearInterval(timer);
-  }, [screen]);
+  }, [screen, report]);
 
   const set = (patch: Partial<Answers>) => setAnswers(a => ({ ...a, ...patch }));
   const choose = (id: StepId, value: string) => {
@@ -274,7 +279,7 @@ export default function Simulator() {
     {total ? <div className="h-1 bg-ink/10" aria-hidden="true"><div className="h-1 bg-teal transition-all" style={{ width: `${Math.round(step / total * 100)}%` }} /></div> : null}
   </header>;
 
-  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70">{catalogError} Aucune estimation n’est inventée en attendant : réessayez dans un instant.</p><Link href="/" className={`mt-8 inline-flex rounded-xl bg-teal px-6 py-3 font-semibold text-white ${focus}`}>Revenir à l’accueil</Link></main></div>;
+  if (catalogError) return <div className="min-h-screen bg-sand text-ink">{header('Simulation')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Simulateur momentanément indisponible</h1><p className="mt-4 text-ink/70"><span>{catalogError}</span>{' '}<span>Aucune estimation n’est inventée en attendant.</span></p><button type="button" onClick={() => retryCatalog.current()} className={`mt-8 inline-flex w-full justify-center rounded-control bg-vif px-6 py-3 font-semibold text-white sm:w-auto ${focus}`}>Réessayer</button></main></div>;
 
   // ---------- Questions ----------
   if ((steps as string[]).includes(screen) || screen === 'kind') {
@@ -286,8 +291,8 @@ export default function Simulator() {
     const title = id === 'sizes' ? 'Quelles dimensions, à peu près ?' : id === 'place' ? 'Où se trouve le chantier ?' : OPTIONS[id].t;
     const sub = id === 'sizes' ? 'Un ordre de grandeur suffit. Vous pourrez le modifier dans le rapport.' : id === 'place' ? 'Pour vous mettre en relation avec des professionnels de votre région.' : OPTIONS[id].s;
     if (id === 'sizes') {
-      showNext = true; hint = 'Modifiable dans le rapport';
-      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} />)}</div>;
+      showNext = true; canContinue = !sizeKeys(answers).some(key => invalidSizes[key]); hint = 'Modifiable dans le rapport';
+      body = <div className="space-y-4">{sizeKeys(answers).map(key => <SizeRow key={key} sizeKey={key} value={answers.sizes?.[key]} onChange={v => setSize(key, v)} onValidityChange={bad => setInvalidSizes(old => ({ ...old, [key]: bad }))} />)}</div>;
     } else if (id === 'place') {
       showNext = true; canContinue = !!answers.governorate; hint = answers.governorate ? `Chantier à ${answers.governorate}` : 'Choisissez un gouvernorat';
       body = <div>
@@ -328,6 +333,8 @@ export default function Simulator() {
   }
 
   if (screen === 'analyse' || !report) {
+    const failed = !!catalog && !report;
+    if (failed) return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}<main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">Votre rapport n’a pas pu être calculé</h1><p className="mt-4 text-ink/70">Vos réponses sont conservées. Vous pouvez réessayer ou revenir à vos questions.</p><div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><button type="button" onClick={() => { setScreen('analyse'); retryCatalog.current(); }} className={`rounded-control bg-vif px-6 py-3 font-semibold text-white ${focus}`}>Réessayer</button><button type="button" onClick={() => { const index = steps.indexOf('sizes'); setHistory(index > 0 ? steps.slice(0, index) : []); setScreen(index >= 0 ? 'sizes' : 'kind'); }} className={`rounded-control border border-ink/20 px-6 py-3 font-semibold ${focus}`}>Revenir aux questions</button></div></main></div>;
     const lines = ['Lecture du référentiel BTP publié', 'Composition des lots de votre projet', 'Évaluation de la complexité et des durées', 'Calcul du coût avec les prix indicatifs', 'Préparation de votre rapport'];
     return <div className="min-h-screen bg-sand text-ink">{header('Votre rapport')}
       <main className="mx-auto grid max-w-5xl gap-8 px-5 py-12 md:grid-cols-2 md:items-center md:px-6">
@@ -356,10 +363,11 @@ export default function Simulator() {
   const houseCost = (bound: 'min' | 'max') => report.cost.lines.filter(l => !isExtra(l.code)).reduce((sum, l) => sum + l[bound], 0);
   const configurable = answers.kind === 'construction' && !!report.cost.guide && !report.cost.perUnit && !!answers.sizes?.surface && report.sources.some(s => s.code === OWN_GUIDE);
   const missingSizes = configurable ? [] : sizeKeys(answers).filter(k => !answers.sizes?.[k]);
-  const kpi = (id: typeof tab, label: string, value: string, sub: string, extra?: React.ReactNode) => <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id}
-    className={`rounded-panel border-2 bg-white p-4 text-left ${tab === id ? 'border-teal' : 'border-ink/10 hover:border-ink/30'} ${focus}`}>
-    <span className="block text-xs font-semibold uppercase tracking-wider text-ink/60">{label}</span><span className="mt-1 block text-xl font-bold [overflow-wrap:anywhere]">{value}</span>{extra}<span className="mt-1 block text-xs text-ink/60">{sub}</span></button>;
-  const meter = <span className="mt-2 flex gap-1" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
+  const kpi = (id: typeof tab, label: string, value: string, sub: string) => <button key={id} type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
+    className={`flex min-w-0 flex-col items-stretch text-left [&>div]:flex-1 ${focus}`}>
+    <SummaryTile testId={`simulator-kpi-${id}`} label={label} value={value} hint={sub} />
+  </button>;
+  const meter = <span className="mt-2 hidden gap-1 min-[701px]:flex" aria-hidden="true">{[1, 2, 3, 4, 5].map(i => <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= report.complexity.level ? 'bg-clay' : 'bg-ink/10'}`} />)}</span>;
 
   if (screen === 'contact' || screen === 'sent') {
     return <div className="min-h-screen bg-sand text-ink">{header(screen === 'sent' ? 'Rapport envoyé' : 'Rapport complet')}
@@ -415,13 +423,12 @@ export default function Simulator() {
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold leading-tight outline-none md:text-4xl">{report.title}</h1>
             {report.summary.length ? <p className="mt-2 max-w-2xl text-ink/70">{report.summary.join(' ')}</p> : null}
             <Trail answers={answers} steps={steps} current={null} onEdit={s => go(s)} /></div>
-          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`hidden shrink-0 rounded-xl bg-teal px-6 py-3.5 lg:block font-semibold text-white hover:bg-tealdark ${focus}`}>Recevoir le rapport complet (PDF)</button>}
+          {limited ? <p className="hidden shrink-0 rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} data-testid="simulator-report-action" className="hidden shrink-0 lg:inline-flex !bg-vif !text-ink hover:!bg-vif">Recevoir le rapport complet (PDF)</Button>}
         </div>
-        <div className={`mt-6 grid grid-cols-2 gap-3 ${hasLots ? 'md:grid-cols-5' : 'md:grid-cols-4'}`}>
+        <div data-testid="simulator-summary-grid" className={`mt-6 ${summaryGrid}`}>
           {kpi('cost', 'Coût indicatif', costValue, report.cost.perUnit ? 'Précisez la dimension' : excluded ? excluded : report.cost.guide ? extrasPriced ? answers.kind === 'construction' ? 'Maison et options choisies' : 'Travaux ajoutés compris' : 'Repère national hors options' : fenceScenario ? 'Simulation à confirmer par devis' : report.cost.status === 'partial' ? 'Partiel : voir le détail' : report.cost.status === 'complete' ? 'Fourchette indicative' : 'Aucun prix vérifié')}
-          {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`, meter)}
+          {kpi('complexity', 'Complexité', report.complexity.label, `Niveau ${report.complexity.level} sur 5`)}
           {kpi('duration', 'Durée estimée', duration, report.schedule.status === 'unavailable' ? 'Pas encore de durée vérifiée' : 'Indicative, par phase')}
-          {hasLots ? kpi('lots', 'Lots de travaux', String(selectedLots.length), `${selectedWorks} travaux · un professionnel par lot`) : null}
           {kpi('checks', 'Points à vérifier', String(report.checks.length), 'Avant de démarrer')}
         </div>
       </div>
@@ -476,12 +483,12 @@ export default function Simulator() {
         <h2 className="text-xl font-bold">Votre rapport complet</h2>
         <p className="mt-1 text-sm text-ink/65">Un PDF à garder et à montrer aux professionnels.</p>
         <ul className="mt-4 space-y-2 text-sm">{['Coût par poste et ses sources', 'Durée par phase', 'Lots et travaux retenus', 'Points à vérifier'].map(t => <li key={t} className="flex gap-2"><span className="font-bold text-teal" aria-hidden="true">✓</span>{t}</li>)}</ul>
-        {limited ? <p className="mt-5 hidden w-full rounded-xl lg:block bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <button onClick={() => go('contact')} className={`mt-5 hidden w-full rounded-xl bg-teal px-5 py-3 font-semibold text-white hover:bg-tealdark lg:block ${focus}`}>Recevoir mon rapport PDF</button>}
+        
         {limited ? null : <p className="mt-2 hidden text-center text-xs text-ink/60 lg:block">Gratuit, par e-mail</p>}
         <button onClick={() => continueToAccount('register')} className={`mt-4 w-full rounded-xl border-2 border-ink px-5 py-3 font-semibold ${focus}`}>Créer mon chantier</button>
       </aside>
     </main>
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} className="min-h-12 w-full text-base">Recevoir le rapport complet (PDF)</Button>}</div>
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-white/95 px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden">{limited ? <p className="w-full rounded-xl bg-deck-closed px-5 py-3 text-center font-semibold text-ink/70">Rapport PDF : bientôt disponible</p> : <Button type="button" onClick={() => go('contact')} data-testid="simulator-report-action" className="min-h-12 w-full !bg-vif !text-ink text-base hover:!bg-vif">Recevoir le rapport complet (PDF)</Button>}</div>
   </div>;
 }
 
@@ -489,17 +496,27 @@ function Field({ label, onChange, ...props }: { label: string; onChange: (value:
   return <label className="block text-sm font-semibold">{label}<input {...props} onChange={e => onChange(e.target.value)} className={`mt-1.5 block min-h-12 w-full rounded-control border border-ink/20 bg-white px-3 text-base font-normal ${focus}`} /></label>;
 }
 
-function SizeRow({ sizeKey, value, onChange, compact = false }: { sizeKey: AreaKey; value: number | undefined; onChange: (value: number | null) => void; compact?: boolean }) {
+function dimensionValue(text: string, [min, max]: [number, number]): number | null {
+  const normal = text.replace(',', '.');
+  const n = Number(normal);
+  return /^\d{1,5}(?:\.\d)?$/.test(normal) && n >= min && n <= max ? n : null;
+}
+
+function SizeRow({ sizeKey, value, onChange, onValidityChange, compact = false }: { sizeKey: AreaKey; value: number | undefined; onChange: (value: number | null) => void; onValidityChange?: (bad: boolean) => void; compact?: boolean }) {
   const size = SIZES[sizeKey];
   const unit = size.unit ?? 'm²';
-  const [custom, setCustom] = useState('');
+  const [custom, setCustom] = useState<string | null>(null);
+  const input = custom ?? (value != null && !size.vals.includes(value) ? String(value).replace('.', ',') : '');
+  const limits = SIZE_LIMITS[sizeKey];
+  const bad = input !== '' && dimensionValue(input, limits) === null;
+  const select = (v: number | null) => { setCustom(null); onValidityChange?.(false); onChange(v); };
   return <div className={`flex flex-col gap-3 ${compact ? '' : 'rounded-panel border border-ink/10 bg-white p-4'} sm:flex-row sm:items-center`}>
     <div className="flex items-center gap-3 sm:w-56">{compact ? null : <span className="h-12 w-16 shrink-0 overflow-hidden rounded-card"><Photo name={size.i} /></span>}<b>{size.l}{compact ? ' : non précisée' : ''}{!compact && size.hint ? <small className="block text-sm font-normal text-ink/60">{size.hint}</small> : null}</b></div>
     <div className="flex flex-wrap items-center gap-2">
-      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} {unit}</button>)}
-      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="numeric" placeholder="Autre" value={custom} onChange={e => setCustom(e.target.value.replace(/\D/g, '').slice(0, 5))}
-        onBlur={() => { const n = Number(custom); if (n) onChange(n); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> {unit}</label>
-      {!compact ? <button type="button" aria-pressed={value == null} onClick={() => onChange(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
+      {size.vals.map(v => <button key={v} type="button" aria-pressed={value === v} onClick={() => select(v)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value === v ? 'border-teal bg-teal text-white' : 'border-ink/15 bg-white hover:border-ink/40'} ${focus}`}>{v} {unit}</button>)}
+      <label className="flex items-center gap-1 text-sm"><span className="sr-only">Autre valeur ({unit})</span><input inputMode="decimal" placeholder="Autre" value={input} aria-invalid={bad} onChange={e => { const text = e.target.value; setCustom(text); const n = dimensionValue(text, limits); onValidityChange?.(text !== '' && n === null); if (!compact && (!text || n !== null)) onChange(n); }} onBlur={() => { if (compact && !bad && input) onChange(dimensionValue(input, limits)); }} className={`min-h-11 w-20 rounded-full border-2 border-ink/15 px-3 ${focus}`} /> {unit}</label>
+      {!compact ? <button type="button" aria-pressed={value == null} onClick={() => select(null)} className={`min-h-11 rounded-full border-2 px-4 text-sm font-semibold ${value == null ? 'border-ink bg-ink text-white' : 'border-ink/15 bg-white'} ${focus}`}>Je ne sais pas</button> : null}
+      {bad ? <small role="alert" className="w-full text-red-700">{`De ${limits[0]} à ${limits[1]} ${unit}, une décimale maximum.`}</small> : null}
     </div></div>;
 }
 
@@ -512,11 +529,11 @@ function Stepper({ label, value, limits: [min, max], onChange }: { label: string
 }
 function AreaField({ label, value, limits: [min, max], onChange }: { label: string; value: number | undefined; limits: [number, number]; onChange: (value: number | null) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const bad = !!draft && (Number(draft) < min || Number(draft) > max);
-  return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m²`}</small> : null}</span>
-    <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="numeric" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
-      onChange={e => { const text = e.target.value.replace(/\D/g, '').slice(0, 5), n = Number(text); setDraft(text); if (!text) onChange(null); else if (n >= min && n <= max) onChange(n); }}
-      onBlur={() => setDraft(null)} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
+  const bad = !!draft && dimensionValue(draft, [min, max]) === null;
+  return <label className="flex items-center justify-between gap-3 py-2"><span className="font-semibold">{label}{bad ? <small role="alert" className="block font-normal text-red-700">{`De ${min} à ${max} m², une décimale maximum.`}</small> : null}</span>
+    <span className="flex shrink-0 items-center gap-2 text-sm text-ink/70"><input inputMode="decimal" aria-invalid={bad} placeholder="À préciser" value={draft ?? value ?? ''}
+      onChange={e => { const text = e.target.value, n = dimensionValue(text, [min, max]); setDraft(text); if (!text || n !== null) onChange(n); }}
+      onBlur={() => { if (!bad) setDraft(null); }} className={`h-11 w-28 rounded-control border bg-white px-3 text-right text-base font-semibold text-ink placeholder:text-sm placeholder:font-normal ${bad ? 'border-red-600' : 'border-ink/20'} ${focus}`} /> m²</span></label>;
 }
 
 /** Réglages du projet dans le rapport : tout est déjà proposé, chaque changement recalcule le budget aussitôt. */
