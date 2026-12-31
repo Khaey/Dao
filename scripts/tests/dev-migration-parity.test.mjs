@@ -19,11 +19,11 @@ const sampleContract={
   probeReadOnlyTransaction:true,probeLeastPrivilegeLogin:true,
 };
 
-test('231 Git migrations map to audited 267 DEV rows; historical blobs pinned',()=>{
+test('236 Git migrations map to audited 272 DEV rows; historical blobs pinned',()=>{
   const result=compareMigrationParity(files,db,manifest,read);
   assert.equal(result.pass,true,JSON.stringify(result));
-  assert.equal(result.gitCount,231);
-  assert.equal(result.devCount,267);
+  assert.equal(result.gitCount,236);
+  assert.equal(result.devCount,272);
   assert.equal(manifest.ledgerOnly.length,3);
   assert.equal(manifest.entries.filter(e=>e.dev.length>1).length,18);
   const a=manifest.entries.find(e=>e.file.startsWith('20261213020000_'));
@@ -312,4 +312,65 @@ test('candidate parity is fail-closed before any SSH activation or transfer; pos
   const recette=fs.readFileSync('.github/workflows/dev-recette.yml','utf8');
   assert.match(recette,/Verify selected DEV release SHA after deployment/);
   assert.match(recette,/Verify DEV migration parity after deployment/);
+});
+
+test('#1114 V2: five reviewed Git blobs map to exact DEV ledger rows',()=>{
+  const expected=[
+    {
+      "file": "20270102140100_existing_team_v2_foundation.sql",
+      "gitBlob": "ad6efd1e2ace3d02dd9d8b939c0acb6035d19eae",
+      "dev": [
+        {
+          "version": "20261231202501",
+          "name": "existing_team_v2_foundation_20270102140100"
+        }
+      ],
+      "provenance": "named-replay:#1114"
+    },
+    {
+      "file": "20270102140200_existing_team_v2_identity.sql",
+      "gitBlob": "0b7d749e6ee3d03809f6c4ab5d63117a7e5cae6c",
+      "dev": [
+        {
+          "version": "20261231202519",
+          "name": "existing_team_v2_identity_20270102140200"
+        }
+      ],
+      "provenance": "named-replay:#1114"
+    },
+    {
+      "file": "20270102140300_existing_team_v2_consultation.sql",
+      "gitBlob": "47c7d9f622662816ee0ce8b2edfec87fddc5875e",
+      "dev": [
+        {
+          "version": "20261231202522",
+          "name": "existing_team_v2_consultation_20270102140300"
+        }
+      ],
+      "provenance": "named-replay:#1114"
+    },
+    {
+      "file": "20270102140400_existing_team_v2_reviews.sql",
+      "gitBlob": "7c65ca07b25223cb147627e5e85876ddabde403a",
+      "dev": [
+        {
+          "version": "20261231202525",
+          "name": "existing_team_v2_reviews_20270102140400"
+        }
+      ],
+      "provenance": "named-replay:#1114"
+    },
+    {
+      "file": "20270102140500_existing_team_v2_scope.sql",
+      "gitBlob": "9554611e754e5d1e0e9e65fdf3595ffeacd1145f",
+      "dev": [
+        {
+          "version": "20261231202529",
+          "name": "existing_team_v2_scope_20270102140500"
+        }
+      ],
+      "provenance": "named-replay:#1114"
+    }
+  ];
+  for(const entry of expected) assert.deepEqual(manifest.entries.find(e=>e.file===entry.file),entry);
 });

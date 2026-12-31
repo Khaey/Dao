@@ -89,3 +89,9 @@ La maquette 5 « Deck » est l’unique référence pour tous les écrans Client
 - Fournir la version en arabe tunisien de tout nouveau texte Client ou Artisan.
 
 Source — Mémoire du projet et décisions d’Ahmed des 15, 22, 24, 25 et 29 décembre 2026.
+
+## Reprise DEV 21 — #1114 (31 décembre 2026)
+
+- Visa visuel Ahmed acquis après corrections Deck, captures PC/mobile privées ; CI [53008821475](https://github.com/Khaey/Dao/actions/runs/53008821475) verte et [#1121](https://github.com/Khaey/Dao/pull/1121) fusionnée (`28539bccccdfeaeba7f860e2b370f9b4b9841c6e`).
+- L’owner DEV 21 tient la fenêtre SQL exclusive [#1114](https://github.com/Khaey/Dao/issues/1114#issuecomment-8264614639). Cinq migrations appliquées une seule fois à Supabase DEV depuis les blobs fusionnés, ledger réel 272 lignes / 236 fichiers Git, huit tables privées V2 RLS activée et sans SELECT direct anon/authenticated. Les tuples exacts sont dans le manifeste cumulatif.
+- Attestation cumulative à fusionner sous les trois gates ; ne pas relancer le SHA intermédiaire sans manifeste complet. Avant libération : vérifier les preuves pré/post-activation, le SHA DEV effectif et la recette fonctionnelle. Capacité désactivée par défaut ; aucune activation PROD. #1119/#1120 restent distinctes pour leur historique à arbitrer.
