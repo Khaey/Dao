@@ -109,6 +109,12 @@ export function createDaoApi(
     async updateProjectMember(request: Request) {
       return run(() => actor(request).then(() => json(request).then(i => services.projects.updateMember(i))));
     },
+    async existingTeamV2(request: Request) {
+      return run(() => actor(request).then(() => services.projects.existingTeamV2(new URL(request.url).searchParams.get('project_id') ?? '')));
+    },
+    async noteExistingTeamV2(request: Request) {
+      return run(() => actor(request).then(() => json(request).then(i => services.projects.noteExistingTeamV2(i))));
+    },
     async projectTeam(request: Request) {
       return run(() => actor(request).then(() => services.projects.team(new URL(request.url).searchParams.get('project_id') ?? '')));
     },

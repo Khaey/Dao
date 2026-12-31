@@ -8,9 +8,11 @@ import { defaultProjectPhoto } from '../../../../../../dao-backend/src/project-j
 /** #619 E1 — Ouvrages et quantités : lots, sous-lots, ouvrages et métrés sur un seul écran. */
 export default function ProjectWorksPage() {
   const { id } = useParams<{ id: string }>();
-  const view = useSearchParams().get('vue') === 'metres' ? 'metres' : 'ouvrages';
+  const params = useSearchParams();
+  const view = params.get('vue') === 'metres' ? 'metres' : 'ouvrages';
+  const backToNotebook = params.get('retour') === 'carnet';
   return <section className="space-y-4" aria-label="Ouvrages et quantités">
-    <ProjectHero slim back={{ href: `/app/projects/${id}`, label: 'Retour au chantier' }} photo={defaultProjectPhoto('construction')} title="Ouvrages et quantités" titleId="works-title" as="h1">Lots, sous-lots, ouvrages et métrés. Vos prix et métrés restent privés.</ProjectHero>
+    <ProjectHero slim back={{ href: `/app/projects/${id}${backToNotebook ? '/existing-team' : ''}`, label: backToNotebook ? 'Retour au carnet privé' : 'Retour au chantier' }} photo={defaultProjectPhoto('construction')} title="Ouvrages et quantités" titleId="works-title" as="h1">Lots, sous-lots, ouvrages et métrés. Vos prix et métrés restent privés.</ProjectHero>
     <ProjectWorksTable projectId={id} initialView={view} />
   </section>;
 }

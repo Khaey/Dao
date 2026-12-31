@@ -13,6 +13,7 @@ import type { Place } from '../../../../../dao-backend/src/territory/locate';
 import { ProjectProfileFields } from '../../../../components/project-profile/ProjectProfile';
 import { ErrorPanel } from '../_components/ProjectUi';
 import ClientTeamProjectForm from './_components/ClientTeamProjectForm';
+import ClientTeamV2Form from './_components/ClientTeamV2Form';
 import { LocationPicker, placePrecision } from './_components/LocationPicker';
 import { controlClass, CreationHeader, describe, Field, focusField, FormAlert, formatTnd, MoreDetails, CreateAction, creationForm, creationScreen } from './_components/CreationUi';
 
@@ -41,6 +42,7 @@ export default function NewProject() {
   // #577 — entrée « Avec l'assistant » pilotable dans Settings (client.project_assistant, activée par défaut).
   // La base refuse de toute façon un nouveau brouillon d'assistant si la capacité est coupée.
   const [assistantEnabled, setAssistantEnabled] = useState(true);
+  const [existingTeamV2Enabled, setExistingTeamV2Enabled] = useState(false);
   useEffect(() => { void (async () => {
     const { data } = await supabaseBrowser().auth.getSession();
     if (data.session) {
@@ -52,6 +54,8 @@ export default function NewProject() {
         const settings = await fetchMySettings('client').catch(() => null);
         const entry = settings?.settings['client.project_assistant'];
         setAssistantEnabled(!entry || (entry.value !== false && entry.state !== 'unavailable'));
+        const teamV2 = settings?.settings['client.existing_team_notebook'];
+        setExistingTeamV2Enabled(teamV2?.value === true && teamV2.state === 'available');
       }
     }
     setReady(true);
@@ -60,10 +64,10 @@ export default function NewProject() {
   if (contractor) return <CollaborativeProjectForm contractor />;
   if (!client) return <div className="mx-auto max-w-3xl"><ErrorPanel title="Création indisponible" message="Un compte client ou artisan est nécessaire pour créer un chantier." backHref="/app/projects" /></div>;
   if (mode === 'marketplace') return <MarketplaceProjectForm onCancel={() => setMode('')} />;
-  if (mode === 'existing') return <ClientTeamProjectForm onCancel={() => setMode('')} />;
+  if (mode === 'existing') return existingTeamV2Enabled ? <ClientTeamV2Form onCancel={() => setMode('')} /> : <ClientTeamProjectForm onCancel={() => setMode('')} />;
   const choices = [
     { id: 'marketplace' as const, icon: Search, title: 'Je cherche des professionnels', text: 'Décrivez vos travaux et recevez des offres.' },
-    { id: 'existing' as const, icon: Users, title: 'J’ai déjà mes artisans / entreprises', text: 'Invitez-les et suivez vos travaux ensemble.' },
+    { id: 'existing' as const, icon: Users, title: existingTeamV2Enabled ? 'J’ai déjà mon artisan' : 'J’ai déjà mes artisans / entreprises', text: existingTeamV2Enabled ? 'Commencez seul, invitez vos artisans quand vous voulez.' : 'Invitez-les et suivez vos travaux ensemble.' },
   ];
   return <section className="mx-auto max-w-4xl space-y-4">
     <CreationHeader backHref="/app/projects" title="Nouveau chantier" description="Comment voulez-vous démarrer ? Vous pourrez tout compléter ensuite." />

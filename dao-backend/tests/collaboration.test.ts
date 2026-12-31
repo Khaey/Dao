@@ -73,3 +73,17 @@ test('invalid RPC arguments produce a client validation response',async()=> {
   const api=createDaoApi({projects} as any,async()=>({id:'authenticated-client'}));
   const response=await api.respondProjectInvitation(request({token:'fixture',accept:true}));assert.equal(response.status,400);
 });
+
+test('#1114 V2 create uses its authenticated command, legacy and arbitrary actor untouched',async()=> {
+  let call:any;
+  const projects=new ProjectService({rpc:async(name:string,input:any)=>{call={name,input};return {data:{id:'p'},error:null};}});
+  const team=[{id:'a',name:'Artisan',lots:[{id:'l',title:'Lot'}]}];
+  await projects.create({project_origin:'client_existing_team',creation_id:'p',title:'Travaux',governorate_id:'g',team_v2:team,user_id:'forged'});
+  assert.deepEqual(call,{name:'create_existing_team_v2',input:{p_project_id:'p',p_title:'Travaux',p_governorate_id:'g',p_delegation_id:null,p_locality_id:null,p_team:team}});
+  await assert.rejects(projects.create({project_origin:'client_existing_team',team_v2:[]}),e=>(e as any).code==='BAD_REQUEST');
+  await projects.existingTeamV2('p');
+  assert.deepEqual(call,{name:'existing_team_v2_snapshot',input:{p_project_id:'p'}});
+  const api=createDaoApi({projects} as any,async()=>null);
+  const response=await api.existingTeamV2(new Request('http://localhost/api/projects/existing-team?project_id=p'));
+  assert.equal(response.status,401);
+});
