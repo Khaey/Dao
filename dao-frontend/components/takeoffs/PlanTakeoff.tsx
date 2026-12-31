@@ -234,10 +234,10 @@ function Workspace({
 
   function field(label: string, value: string, set: (value: string) => void, onEdit?: () => void) {
     return (
-      <label className="block text-sm font-semibold text-ink">
-        {label}
+      <label className="grid grid-cols-[minmax(0,1fr)_6.5rem] items-center gap-2 text-sm font-semibold text-ink">
+        <span>{label}</span>
         <input
-          className={`${fieldClass} mt-1 sm:max-w-32`}
+          className={`${fieldClass} min-w-0 text-right`}
           inputMode="decimal"
           maxLength={14}
           value={value}
@@ -299,17 +299,19 @@ function Workspace({
         const alreadyAdded = chosen ? isUsed(row, chosen.id) : false;
         if (row.displayOnly) return <StatusBadge vivid tone="neutral">Surface calculée</StatusBadge>;
         if (!eligible(row) && !checked) return <button type="button" className={secondaryAction} onClick={() => { setActiveId(row.trace.id); setStep(1); setSelection({}); }}>{row.unavailable ?? 'Quantité à vérifier'}</button>;
-        if (!options.length && !checked) return <span className="text-xs text-ink/60">Aucun ouvrage compatible dans les lots du chantier. Ajoutez un ouvrage adapté dans Travaux.</span>;
+        if (!options.length && !checked) return row.quantityKey === 'baseboards' ? null : <span className="text-xs text-ink/60">Ouvrage à ajouter dans Travaux</span>;
         return (
           <div className="min-w-0 space-y-1">
             <label className="flex min-h-10 items-center gap-2 font-semibold">
               <input
                 type="checkbox"
+                aria-label={`Conserver · ${row.trace.name} · ${row.title}`}
+                className="accent-vif"
                 checked={checked}
                 disabled={sent.includes(row.key)}
                 onChange={(event) => {
                   const next = { ...selection };
-                  if (event.target.checked) next[row.key] = '';
+                  if (event.target.checked) next[row.key] = options.filter(item => !isUsed(row, item.id)).length === 1 ? options.find(item => !isUsed(row, item.id))!.id : '';
                   else delete next[row.key];
                   setSelection(next);
                 }}
@@ -345,7 +347,8 @@ function Workspace({
       cell: row => (
         <div className="min-w-0 space-y-1">
           <div className="min-w-0">
-            <p className="font-semibold text-ink">{row.title}</p>
+            <p className="font-semibold text-ink">{optionsFor(row).length === 1 ? optionsFor(row)[0].label.split(' · ').slice(1).join(' · ') || optionsFor(row)[0].label : row.title}</p>
+            {optionsFor(row).length === 1 && <p className="text-xs text-ink/65">{row.title}</p>}
             <p className="text-xs leading-relaxed text-ink/65">{row.formula}</p>
             {row.quantityKey === 'baseboards' && optionsFor(row).length === 0 && <StatusBadge vivid tone="neutral">Hors référentiel</StatusBadge>}
           </div>
@@ -376,7 +379,13 @@ function Workspace({
                     <div className="flex flex-wrap gap-2">
                       {(['Porte', 'Fenêtre'] as const).map((type) => <ToolButton key={type} onClick={() => { setOpenings([...openings, { type, width: '', height: '' }]); setOpeningsConfirmed(false); }}>+ {type}</ToolButton>)}
                     </div>
-                    {openings.map((opening, index) => (
+                    {openings.map((opening, index) => openingsConfirmed && positive(opening.width) > 0 && positive(opening.height) > 0 ? (
+                      <div key={index} className="flex flex-wrap items-center justify-between gap-2 border-b border-deck-line py-2 text-xs">
+                        <span className="font-semibold">{opening.type} {index + 1}</span>
+                        <span className="tabular-nums">{formatQuantity(positive(opening.width), 2)} × {formatQuantity(positive(opening.height), 2)} m</span>
+                        <button type="button" className="font-semibold text-vif underline" onClick={() => setOpeningsConfirmed(false)}>Modifier</button>
+                      </div>
+                    ) : (
                       <div key={`${opening.type}-${index}`} className="rounded-field border border-deck-line p-3">
                         <div className="mb-2 flex items-center justify-between gap-2"><p className="font-semibold">{opening.type} {index + 1}</p><button className="text-xs font-semibold text-vif underline" onClick={() => { setOpenings(openings.filter((_, position) => position !== index)); setOpeningsConfirmed(false); }}>Retirer</button></div>
                         <div className="grid grid-cols-2 gap-2">
@@ -467,9 +476,9 @@ function Workspace({
                 </div>
               )}
               {scale && (
-                <div className="rounded-field bg-deck-open p-3" aria-live="polite">
+                <div className="rounded-field bg-deck-card border border-deck-line p-3" aria-live="polite">
                   <p className="font-semibold">Mesuré avec A–B : {fmt(scale.measured)} m</p>
-                  <p className="mt-1 text-sm">Écart avec C–D : {fmt(scale.gap)} m ({fmt(scale.percent)} %)</p>
+                  <p className="mt-1 text-sm">Écart avec C–D : {fmt(Math.abs(scale.gap))} m ({fmt(Math.abs(scale.percent))} %)</p>
                 </div>
               )}
               {scale && Math.abs(scale.percent) > 0.0001 && (
@@ -520,7 +529,8 @@ function Workspace({
             <>
               <div>
                 <h2 className="text-base font-bold">Quantités à ajouter</h2>
-                <p className="mt-1 text-sm text-ink/65">Aucune ligne n’est sélectionnée. Choisissez un ouvrage du référentiel pour chaque quantité.</p>
+                <p className="mt-1 text-sm text-ink/65">{selectedRows.length || sent.length ? 'Vérifiez les ouvrages et quantités retenus.' : 'Aucune ligne n’est sélectionnée.'}</p>
+                {rows.some(row => eligible(row) && !row.displayOnly && row.quantityKey !== 'baseboards' && !optionsFor(row).length) && <p className="mt-1 text-xs text-ink/65">Ajoutez les ouvrages manquants dans Travaux pour pouvoir les retenir.</p>}
               </div>
               {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
                 key: row.trace.id,
