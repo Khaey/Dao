@@ -159,5 +159,3 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('1115-menu-mobile.png')});
 });
-
-});
