@@ -141,7 +141,7 @@ function Workspace({
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const [acceptedScale, setAcceptedScale] = useState(false);
-  const [traces, setTraces] = useState<Trace[]>([emptyTrace('1', 'piece', '')]);
+  const [traces, setTraces] = useState<Trace[]>([emptyTrace('1', 'piece', 'Pièce 1')]);
   const [activeId, setActiveId] = useState('1');
   const nextId = useRef(2);
   const trace = traces.find((candidate) => candidate.id === activeId) ?? traces[0];
@@ -251,7 +251,7 @@ function Workspace({
   }
 
   function clearTraces() {
-    setTraces([emptyTrace('1', 'piece', '')]);
+    setTraces([emptyTrace('1', 'piece', 'Pièce 1')]);
     setActiveId('1');
     nextId.current = 2;
     setSelection({});
@@ -298,7 +298,7 @@ function Workspace({
         const chosen = matched(row);
         const alreadyAdded = chosen ? isUsed(row, chosen.id) : false;
         if (row.displayOnly) return <StatusBadge vivid tone="neutral">Surface calculée</StatusBadge>;
-        if (!eligible(row) && !checked) return <span className="text-xs text-ink/60">{row.unavailable ?? 'Quantité à vérifier'}</span>;
+        if (!eligible(row) && !checked) return <button type="button" className={secondaryAction} onClick={() => { setActiveId(row.trace.id); setStep(1); setSelection({}); }}>{row.unavailable ?? 'Quantité à vérifier'}</button>;
         if (!options.length && !checked) return <span className="text-xs text-ink/60">Aucun ouvrage compatible dans les lots du chantier. Ajoutez un ouvrage adapté dans Travaux.</span>;
         return (
           <div className="min-w-0 space-y-1">
@@ -319,7 +319,7 @@ function Workspace({
             {checked && (
               <select
                 className={fieldClass}
-                aria-label={`Ouvrage du référentiel · ${row.title}`}
+                aria-label={`Ouvrage du référentiel · ${row.trace.name} · ${row.title}`}
                 disabled={sent.includes(row.key)}
                 value={selection[row.key]}
                 onChange={(event) => setSelection({ ...selection, [row.key]: event.target.value })}
@@ -522,12 +522,13 @@ function Workspace({
                 <h2 className="text-base font-bold">Quantités à ajouter</h2>
                 <p className="mt-1 text-sm text-ink/65">Aucune ligne n’est sélectionnée. Choisissez un ouvrage du référentiel pour chaque quantité.</p>
               </div>
-              {traces.filter(t => rows.some(row => row.trace.id === t.id)).map(t => <div key={t.id} className="min-w-0 space-y-1">
-                <label className="flex items-center gap-2 text-sm font-semibold">Pièce ou repère<input className={fieldClass} maxLength={80} value={t.name} onChange={event => setTraces(previous => previous.map(candidate => candidate.id === t.id ? { ...candidate, name: event.target.value } : candidate))} /></label>
-                <button type="button" className={secondaryAction} onClick={() => { setActiveId(t.id); setSelection({}); setStep(1); }}>Modifier les mesures</button>
-              </div>)}
-              {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({ key: row.trace.id, label: row.trace.name || 'Pièce sans nom' })} groupNoun={['quantité', 'quantités']} className="bg-deck-card" empty="Aucune quantité calculable." />}
+              {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
+                key: row.trace.id,
+                label: row.trace.name || 'Pièce sans nom',
+                action: <button type="button" className={secondaryAction} aria-label={'Modifier les mesures : ' + (row.trace.name || 'Pièce sans nom')} onClick={() => { setActiveId(row.trace.id); setStep(1); setSelection({}); }}>Modifier</button>,
+              })} groupNoun={['quantité', 'quantités']} className="bg-deck-card" empty="Aucune quantité calculable." />}
               {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+              <p className="text-xs text-ink/65" role="status">{selectedRows.length ? selectedRows.length + ' quantité(s) cochée(s), en brouillon : rien n’est validé.' : 'Aucune quantité cochée.'}</p>
               <StaffButton className="w-full" disabled={!valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</StaffButton>
               {sent.length > 0 && <StatusBadge vivid tone="success">{sent.length} quantité{sent.length > 1 ? 's' : ''} enregistrée{sent.length > 1 ? 's' : ''}</StatusBadge>}
               <button type="button" className={secondaryAction} onClick={() => { addTrace('piece'); setStep(1); }}>Nouveau tracé</button>
