@@ -174,9 +174,15 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await expect(nav.getByText('Échelle OK')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter au brouillon du métré' })).toBeDisabled();
   await expect(page.getByText('Aucune ligne n’est sélectionnée.')).toBeVisible();
-  const quantities = page.getByRole('table', { name: 'Quantités calculées sur le plan' });
-  for (const label of ['Séjour', 'Cuisine', 'Dalle RDC', '20,00 m²', '42,00 m²', '17,10 m', '11,62 m²', '106,48 m²', '15,97 m³']) {
-    await expect(quantities).toContainText(label);
+  const quantities = page.getByRole('grid', { name: 'Quantités calculées sur le plan' });
+  for (const label of ['Séjour', 'Cuisine', 'Dalle RDC']) await expect(quantities).toContainText(label);
+  // Les clics du navigateur sont arrondis aux pixels écran : la géométrie exacte est testée séparément.
+  const values = (await quantities.locator('td').allTextContents()).flatMap(text => {
+    const match = text.trim().match(/^(\d+(?:,\d+)?)\s+(m²|m³|m)$/);
+    return match ? [{ value: Number(match[1].replace(',', '.')), unit: match[2] }] : [];
+  });
+  for (const [expected, unit] of [[20, 'm²'], [42, 'm²'], [17.10, 'm'], [11.62, 'm²'], [106.48, 'm²'], [15.97, 'm³']] as const) {
+    expect(values.some(row => row.unit === unit && Math.abs(row.value - expected) <= Math.max(0.08, expected * 0.02)), `Quantité attendue : ${expected} ${unit}`).toBeTruthy();
   }
   await page.evaluate(() => window.scrollTo(0,0));
   await page.screenshot({ path: info.outputPath('1010-quantites.png'), fullPage: true });
