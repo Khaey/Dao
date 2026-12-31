@@ -17,7 +17,7 @@ async function supplier(page: Page, profile: typeof shop) {
 }
 
 for (const mode of ['closed', 'flag-error'] as const) {
-  test(`un lien invité ne crée pas d’Auth quand l’inscription fournisseur est ${mode}`, async ({ page }) => {
+  test(`un lien invité ne crée pas d’Auth quand l’inscription fournisseur est ${mode}`, async ({ page, isMobile }, testInfo) => {
     let signups = 0;
     await page.route('**/rest/v1/rpc/supplier_open_v1', route => mode === 'closed'
       ? route.fulfill({ json: false })
@@ -31,6 +31,8 @@ for (const mode of ['closed', 'flag-error'] as const) {
     await page.getByLabel('Nom du magasin ou du dépôt').fill('Matériaux Exemple');
     const create = page.getByRole('button', { name: 'Créer mon compte' });
     await expect(create).toBeDisabled();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath(`supplier-registration-closed-${mode}-${isMobile ? 'mobile-390' : 'pc-1440'}.png`), fullPage: true });
     await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
     await expect(page.getByRole('alert')).toContainText('Les inscriptions Fournisseur / Loueur ne sont pas ouvertes');
     expect(signups).toBe(0);
