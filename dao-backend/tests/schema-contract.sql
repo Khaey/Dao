@@ -150,7 +150,10 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102120000'];
   -- Paramètres de chaque profil.
   expected_versions := expected_versions || ARRAY['20270102130000'];
+  -- #979 D16 : état enregistré à la clôture.
   expected_versions := expected_versions || ARRAY['20270102131500'];
+  -- #1088 : suivi des locations.
+  expected_versions := expected_versions || ARRAY['20270102140000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -269,6 +272,12 @@ BEGIN
       'public.supply_payment_answer_v1(uuid,text)',
       'public.supply_buyer_v1(uuid)',
       'public.supply_supplier_v1()',
+      'public.supply_rental_v1(uuid,text,text,date,text,bigint)',
+      'public.supply_rental_answer_v1(uuid,text,text)',
+      'public.supply_extend_v1(uuid,date)',
+      'public.supply_extend_answer_v1(uuid,text)',
+      'public.supply_photo_v1(uuid,text,text,text,bigint,text)',
+      'public.supply_photos_v1(uuid)',
       'public.engineering_fee_offer_v1(uuid,text,bigint,jsonb)',
       'public.engineering_fee_answer_v1(uuid,boolean)',
       'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',

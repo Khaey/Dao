@@ -1,5 +1,9 @@
 # D.A.O — instructions for every Work/Codex session
 
+**Reprise obligatoire — [guide commun Codex et Claude](docs/pilot/reprise.md).** Lire les règles Deck avant tout travail visuel. Pour chaque écran modifié, transmettre en privé les captures PC 1 440 px et mobile 390 px comparées à la maquette 5. Pour une correction conforme à Deck, PILOT peut donner le visa au nom d’Ahmed. Pour les autres changements visuels, Ahmed conserve le visa. Cet accord est obligatoire avant fusion directe ou activation de l’auto-merge. Une CI verte ne vaut pas accord.
+
+**Après chaque travail**, actualiser GitHub selon le guide commun. Publier les changements sur la branche de mission, actualiser la PR et consigner le résultat dans l’issue, y compris pour un audit ou une interruption. Documenter les décisions durables et les changements de fonctionnement dans la même PR. Continuer les tâches indépendantes autorisées.
+
 ## Règle permanente du propriétaire — livraison rapide, contrôles proportionnés (13/12/2026)
 
 Applicable à **tous les agents actuels et futurs**, y compris les agents de revue et de coordination. Référence : [#631](https://github.com/Khaey/Dao/issues/631#issuecomment-7666901168).
@@ -9,32 +13,15 @@ Applicable à **tous les agents actuels et futurs**, y compris les agents de rev
 - Logique métier : tests de régression pertinents. SQL, migrations, JWT/RLS, droits, sécurité, prix, intégrité des données, moteurs d'autorité et CI/OPS : contrôles automatisés adaptés au risque, sous responsabilité de l'owner. Aucun visa indépendant systématique ni attente de PILOT 14.
 - Réutiliser les preuves valides pour le même SHA et les mêmes entrées ; regrouper les recettes DEV compatibles, paralléliser les tâches indépendantes, éviter le polling et les campagnes redondantes. Ne jamais présenter un déploiement ignoré ni un test incomplet comme PASS.
 - Les trois checks obligatoires et les protections du ruleset restent en vigueur. COP 7 (#85) est seul responsable des optimisations de durée CI ; BIS 1 conserve la parité, la fiabilité du déploiement et #631 ; mesurer les gains et ne modifier aucune garantie sans décision explicite. La parité Git ↔ Supabase et la recette liée au SHA réellement activé restent nécessaires. Le regroupement des recettes ne dispense pas des preuves obligatoires.
-- Activer l'auto-merge squash GitHub dès que la PR est prête, non draft, que ses dépendances et migrations sont réconciliées et que tous les checks/protections requis seront satisfaits. Si déjà verte et fusionnable, fusionner directement via la méthode protégée. Ne pas activer l'auto-merge d'une PR empilée avant ses parents. Arbitrer uniquement les blocages réels ; ne jamais contourner un contrôle GitHub ou une autorisation externe obligatoire.
+- Sous réserve de l’accord visuel préalable pour tout écran modifié et des autorisations applicables, activer l'auto-merge squash GitHub dès que la PR est prête, non draft, que ses dépendances et migrations sont réconciliées et que tous les checks/protections requis seront satisfaits. Si déjà verte et fusionnable, fusionner directement via la méthode protégée. Ne pas activer l'auto-merge d'une PR empilée avant ses parents. Arbitrer uniquement les blocages réels ; ne jamais contourner un contrôle GitHub ou une autorisation externe obligatoire.
 - Préfixer chaque titre PR et message squash de livraison par `[NOM AGENT]`.
 - Un seul checkpoint utile par jalon ; remonter uniquement la livraison, le blocage démontré ou l'arbitrage indispensable. Un commentaire GitHub ne démarre pas une session arrêtée.
 
-## ENVIRONNEMENTS REELS ET REDACTION DES BILANS (05 novembre 2026)
+## Environnements et comptes rendus
 
-**Decision du proprietaire — applicable a TOUS les agents, nouveaux comme existants.**
-D.A.O. fonctionne sur **DEV** et sur les environnements de test jetables de CI.
-**Aucun environnement de production n'existe actuellement dans le projet.**
+Distinguer CI jetable, DEV partagé et dao.tn. Le site public dispose de sa propre base depuis #861. Pour toutes les équipes, la promotion automatique vers dao.tn des corrections validées est autorisée après CI et DEV réussis. Conserver les réglages existants. Aucune intervention directe en production ou activation sensible par cette autorisation. Voir [le guide de mise en service](docs/production.md) et les workflows en vigueur. Vérifier le SHA réellement servi, le résultat de la recette et les options actives avant de les annoncer. Publier un catalogue est une opération distincte.
 
-- **Interdiction des mentions automatiques de « PROD »** dans les messages,
-  checkpoints, PR, issues, rapports de tests et passations : ne pas ecrire
-  « Aucune modification PROD », « Pas de deploiement PROD » ou une variante.
-  Un environnement inexistant n'est pas un resultat de recette.
-- Parler uniquement des elements reels verifies : **main / PR / CI jetable /
-  Supabase DEV / deploy-dev / ecran DEV / migrations DEV**, avec des preuves.
-  Ne pas ajouter de statut negatif generique sur un environnement inexistant.
-- Distinguer les faits propres au domaine : « catalogue publie sur DEV »,
-  « brouillon cree », « validation non testee » seulement quand ces points
-  sont pertinents et attestes. Ne pas melanger la **publication d'une version
-  de catalogue** avec un deploiement d'application.
-- Une **future** phase de mise en service peut etre documentee dans une
-  specification explicitement prospective, jamais decrite comme un
-  environnement, une verification ou un risque de deploiement deja existant.
-- Conserver sans compromis les restrictions sur secrets, couts, droits,
-  interventions infrastructure et operations externes non autorisees.
+Aucun nouvel accès, coût, changement de visibilité, intervention sur les données, l’infrastructure ou les réglages sensibles n’est autorisé par cette mise à jour. Préserver les protections et les secrets.
 
 ## QUOTA GUARD — economie Work/Codex/Claude (17 octobre 2026)
 
@@ -85,19 +72,9 @@ l'analyse, au code et au diagnostic.** Ne pas multiplier les jobs a l'identique.
 
 Voir `docs/ai-context/AUTONOMOUS_EXECUTION.md` pour les details.
 
-## Organisation courante — DAO PILOT 13 (29 octobre 2026)
+## Coordination PILOT 14
 
-**Sources de vérité : [`CLAUDE.md`](CLAUDE.md), [`docs/agents.md`](docs/agents.md),
-[`docs/decisions.md`](docs/decisions.md) et [`docs/architecture.md`](docs/architecture.md).**
-La coordination active est [PILOT 13 — issue #511](https://github.com/Khaey/Dao/issues/511).
-Le précédent PILOT 12 (#436) est archivé. Les missions #419 (suivi), #423 (Settings S1–S4),
-#441 (UX Admin/Gestionnaire), #387 (UX transversal) et #515 (intégrations V1) sont clôturées
-au périmètre vérifié. Les contrôles manuels non attestés restent distincts dans #175 ; #523
-(annulations) est explicitement **reportée par le propriétaire**.
-**Un chantier = un seul responsable de bout en bout.** Les affectations actives et les limites
-figurent dans `docs/agents.md` ; aucun commentaire GitHub ne démarre une session d'agent.
-Les sections ci-dessous (PILOT 5 à 7) sont **historiques** : leurs invariants de sécurité,
-de quota et de CI sont conservés, pas leurs affectations passées.
+Voir [les responsabilités](docs/agents.md), [les décisions](docs/decisions.md) et [l’architecture](docs/architecture.md). Les anciennes affectations PILOT sont historiques. Vérifier l’issue du responsable et les décisions récentes avant d’agir. Conserver les protections techniques et les limites de chaque mission.
 
 ## DECISION OWNER / PILOT 6 — AUTONOMIE PAR DEFAUT POUR TOUS (16 octobre 2026)
 
@@ -110,13 +87,7 @@ de quota et de CI sont conservés, pas leurs affectations passées.
 **Les instructions ci-dessous et `docs/ai-context/AUTONOMOUS_EXECUTION.md` precisent les invariants.** Une restriction de securite explicite et actuelle garde priorite sur l'autonomie ordinaire. Aucune instruction ni commentaire ne demarre automatiquement une session interrompue.
 
 
-**Pilot transition / coordination:** on taking over as **DAO Pilot 5 or later**,
-start with [issue #154](https://github.com/Khaey/Dao/issues/154) and
-[the 2026-10-14 Pilot 5 handoff](docs/ai-context/PILOT5_HANDOFF_20261014.md),
-then verify live main, PRs, CI, and latest canonical owner checkpoints.
-The older [Pilot 4 handoff](docs/ai-context/PILOT4_HANDOFF_20261013.md)
-is historical; dated snapshots never supersede live evidence. Do not infer that a
-GitHub comment launches a ChatGPT Work session.
+**Pilot transition:** use the [shared handover](docs/pilot/reprise.md) and current owner issue. Older handovers are historical.
 
 Before changing this repository, read the **current owner issue and last
 meaningful checkpoint**, `docs/ai-context/AUTONOMOUS_EXECUTION.md` and the

@@ -73,7 +73,12 @@ async function open(page: Page, analysis: object, commission: object = terms, ar
   };
   await page.route('**/rest/v1/**', route => { const name = new URL(route.request().url()).pathname.split('/').pop()!; return route.fulfill({ json: name === 'offer_analysis_v1' ? state : tables[name] ?? (route.request().url().includes('/rpc/') ? null : []) }); });
   await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
+    const requestUrl = new URL(route.request().url()), path = requestUrl.pathname;
+    if (path === '/api/professionals' && requestUrl.searchParams.get('view') === 'public') {
+      const contractorId = requestUrl.searchParams.get('id');
+      if (contractorId === uuid(2)) return route.fulfill({ json: { data: { id: contractorId, name: 'Artisan publié' } } });
+      return route.fulfill({ status: contractorId === uuid(3) ? 404 : 403, json: { error: 'Fiche indisponible' } });
+    }
     if (route.request().method() === 'POST') { sent.push({ path, body: route.request().postDataJSON() }); if (path === '/api/projects/commission') state = opened; }
     const data = path === '/api/messages/conversations' ? 'c1' : path === '/api/projects/commission' ? commission : path === '/api/messages' ? { id: 'm1' } : null;
     return data ? route.fulfill({ json: { data } }) : route.fulfill({ status: 503, json: { error: 'indisponible' } });
@@ -93,6 +98,10 @@ async function shot(page: Page, name: string, part: string) {
 
 test('Client : chaque offre analysée, question envoyée ou copiée selon l’Artisan', async ({ page }) => {
   const sent = await open(page, opened), card = page.getByTestId('offer-analysis'), question = card.getByRole('listitem').filter({ hasText: '?' });
+  const profileLinks = page.getByRole('link', { name: 'Consulter la fiche professionnelle' });
+  await expect(profileLinks).toHaveCount(1);
+  await expect(profileLinks).toHaveAttribute('href', `/app/professionals/${uuid(2)}`);
+  await page.screenshot({ path: test.info().outputPath(`offres-fiche-accessible-${test.info().project.name}.png`), fullPage: true });
   await expect(card).toContainText('16 800 à 17 340'); await expect(card).toContainText('3 sur 3'); await expect(card).toContainText('14 020 à 19 300');
   await expect(card.getByRole('note')).toContainText('« Chape » n’a pas de prix dans cette offre.'); await expect(card.getByRole('note')).toContainText('Comptez 1 440 à 1 980 TND HT de plus.');
   await expect(card.getByRole('note')).toContainText('L’Offre 1 peut donc coûter autant que l’Offre 2.');
