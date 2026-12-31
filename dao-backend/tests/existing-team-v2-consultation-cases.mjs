@@ -7,8 +7,8 @@ export async function existingTeamV2Consultation({db,as,client,other,contractor}
   await db.query("insert into public.user_roles(user_id,role) values($1,'dao_reviewer')",[staff]);
   const pid=randomUUID(),aid=randomUUID(),op=randomUUID();
   const rpc=(actor,sql,params=[])=>as(actor,()=>db.query(sql,params).then(r=>r.rows[0]?.out));
-  await rpc(client,'select public.create_existing_team_v2($1,$2,$3,null,null,$4) out',[pid,'Titre privé fictif',gov,JSON.stringify([{id:aid,name:'Connu',lots:[{id:randomUUID(),title:'Travaux privés',price_millimes:20000000}]}])]);
-  const snap=await rpc(client,'select public.existing_team_v2_snapshot($1) out',[pid]);const privateLot=snap.artisans[0].lots[0].id;
+  await rpc(client,'select public.create_existing_team_v2($1,$2,$3,null,null,$4) out',[pid,'Titre privé fictif',gov,JSON.stringify([{id:aid,name:'Connu',lots:[{id:randomUUID(),title:'Démolition',price_millimes:2000000},{id:randomUUID(),title:'Fondations',price_millimes:8000000},{id:randomUUID(),title:'Maçonnerie',price_millimes:15000000}]}])]);
+  const snap=await rpc(client,'select public.existing_team_v2_snapshot($1) out',[pid]);const privateLots=snap.artisans[0].lots.map(l=>l.id); assert.equal(privateLots.length,3); assert.equal(snap.artisans[0].lots.reduce((sum,l)=>sum+l.notes[0].amount_millimes,0),25000000);
   await assert.rejects(rpc(client,'select public.submit_project_for_review($1) out',[pid]),{code:'23514'});
   const args=[pid,op,trade,'Plomberie','Périmètre public fictif',6500000];
   const add=actor=>rpc(actor,'select public.add_existing_team_v2_consultation($1,$2,$3,$4,$5,$6) out',args);
@@ -23,7 +23,7 @@ export async function existingTeamV2Consultation({db,as,client,other,contractor}
   const queue=await rpc(staff,"select public.backoffice_read('projects','{}') out");
   assert.equal(queue.rows.find(x=>x.id===pid).publishable_lots,1);
   const pub=lots=>rpc(staff,"select (public.publish_project($1,'public',$2::uuid[],null,null)).id out",[pid,lots]);
-  await assert.rejects(pub([privateLot,lot]),{code:'23514'});
+  await assert.rejects(pub([...privateLots,lot]),{code:'23514'});
   assert.equal((await db.query('select count(*)::int n from public.publications where project_id=$1',[pid])).rows[0].n,0);
   const publication=await pub([lot]);
   const rows=await as(contractor,()=>db.query('select safe_title,safe_description,indicative_budget_millimes from public.publications where id=$1',[publication]).then(r=>r.rows));

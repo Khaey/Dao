@@ -10,7 +10,7 @@ test('#1114 V2 foundation: JWT ownership, account opt-in, concurrent create and 
   assert.ok(key);assert.ok(secret);
   const opts={auth:{persistSession:false,autoRefreshToken:false}};
   const admin=createClient(url,secret,opts),anon=createClient(url,key,opts);
-  async function actor(role:'client'|'contractor'|'dao_admin'){
+  async function actor(role:'client'|'contractor'|'dao_admin'|'dao_reviewer'){
     const email=`team-v2-${randomUUID()}@example.invalid`,password='D!ao-'+randomUUID();
     const u=await admin.auth.admin.createUser({email,password,email_confirm:true});assert.ifError(u.error);
     const id=u.data.user!.id;
@@ -72,6 +72,39 @@ test('#1114 V2 foundation: JWT ownership, account opt-in, concurrent create and 
     assert.ok((await loser.db.rpc('respond_project_invitation',argsRespond)).error);
     const scoped=await winner.db.from('project_requests').select('id').eq('project_id',pid);assert.ifError(scoped.error);assert.equal(scoped.data.length,3);
     const invisible=await loser.db.from('project_requests').select('id').eq('project_id',pid);assert.ifError(invisible.error);assert.equal(invisible.data.length,0);
+    // A02/A08: all four profiles, one exact mixed project on real disposable Supabase.
+    const before=await client.db.rpc('project_budget_v1',{p_project_id:pid});assert.ifError(before.error);
+    assert.equal(before.data.awarded.count,0);
+    const eligible=await winner.db.rpc('direct_offers_v1',{p_project_id:pid});assert.ifError(eligible.error);
+    const privateIds=v.artisans[0].lots.map((l:any)=>l.id);
+    assert.deepEqual(new Set(eligible.data.eligible_lots.map((l:any)=>l.request_id)),new Set(privateIds));
+    const argsConsult={p_project_id:pid,p_operation_id:randomUUID(),p_trade_id:trade.data!.id,p_title:'Plomberie',p_scope:'Périmètre de consultation fictif',p_budget_millimes:null};
+    const consultation=await client.db.rpc('add_existing_team_v2_consultation',argsConsult);assert.ifError(consultation.error);
+    const staff=await actor('dao_reviewer');
+    const request=await client.db.rpc('submit_project_for_review',{p_project_id:pid});assert.ifError(request.error);
+    const claim=await staff.db.rpc('backoffice_command',{p_action:'claim',p_input:{project_id:pid},p_key:randomUUID()});assert.ifError(claim.error);
+    const approved=await staff.db.rpc('review_project',{p_project_id:pid,p_approve:true,p_comment:null});assert.ifError(approved.error);
+    const selectable=await staff.db.rpc('publication_eligible_request_ids_1114',{p_project_id:pid});assert.ifError(selectable.error);assert.deepEqual(selectable.data,[consultation.data]);
+    const publish=(ids:string[])=>staff.db.rpc('publish_project',{p_project_id:pid,p_visibility:'public',p_request_ids:ids});
+    assert.ok((await publish([...privateIds,consultation.data])).error);
+    const none=await admin.from('publications').select('id',{count:'exact',head:true}).eq('project_id',pid);assert.ifError(none.error);assert.equal(none.count,0);
+    const published=await publish([consultation.data]);assert.ifError(published.error);
+    const visible=await loser.db.from('publication_requests').select('safe_title').eq('publication_id',published.data.id);assert.ifError(visible.error);assert.deepEqual(visible.data,[{safe_title:'Plomberie'}]);
+    const onlyPrivate=await winner.db.from('project_requests').select('id').eq('project_id',pid);assert.ifError(onlyPrivate.error);assert.deepEqual(new Set(onlyPrivate.data.map(r=>r.id)),new Set(privateIds));
+    const latest=await client.db.rpc('existing_team_v2_snapshot',{p_project_id:pid});assert.ifError(latest.error);
+    assert.equal(latest.data.artisans[0].lots.reduce((sum:number,l:any)=>sum+l.notes.find((n:any)=>n.kind==='price_noted').amount_millimes,0),25000000);
+    const header=await loser.db.from('publications').select('safe_title,safe_description,indicative_budget_millimes').eq('id',published.data.id).single();assert.ifError(header.error);assert.deepEqual(header.data,{safe_title:'Consultation de travaux',safe_description:'Consultation des lots sélectionnés',indicative_budget_millimes:null});
+    for(const lot of v.artisans[0].lots){
+      const amount=lot.notes.find((n:any)=>n.kind==='price_noted').amount_millimes;
+      const offer=await winner.db.rpc('submit_direct_offer_v1',{p_idempotency_key:randomUUID(),p_request_id:lot.id,p_price_millimes:amount,p_duration_days:10,p_inclusions:'Travaux fictifs',p_exclusions:null});assert.ifError(offer.error);
+      const award=await client.db.rpc('award_bid_item_atomic',{p_idempotency_key:randomUUID(),p_bid_item_id:offer.data.bid_item_id});assert.ifError(award.error);
+    }
+    const awarded=await client.db.rpc('project_budget_v1',{p_project_id:pid});assert.ifError(awarded.error);
+    assert.equal(awarded.data.awarded.count,3);assert.equal(Number(awarded.data.awarded.amountMillimes),25000000);
+    assert.equal(awarded.data.lots.find((l:any)=>l.requestId===consultation.data).awarded,null);
+    const contracts=await admin.from('contracts').select('id',{count:'exact',head:true}).eq('project_id',pid);assert.ifError(contracts.error);assert.equal(contracts.count,0);
+
+
   } finally {
     const clear=await operator.db.rpc('admin_setting_command',{p_action:'clear',p_input:{...setting,expected_override_id:enable.data.override_id}});
     assert.ifError(clear.error);

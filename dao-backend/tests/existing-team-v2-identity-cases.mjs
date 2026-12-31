@@ -48,5 +48,13 @@ export async function existingTeamV2Identity({db,as,client,other,contractor}) {
   await rpc(client,'select public.review_direct_invitation_claim_1114($1,$2,false) out',[i2.id,second]);
   await assert.rejects(rpc(second,'select public.respond_project_invitation($1,true) out',[i2.token]),{code:'23514'});
   assert.equal(await rpc(second,'select count(*)::int out from public.project_requests where project_id=$1',[pid]),0);
+  const expiring=await rpc(client,'select public.invite_existing_team_v2($1,null) out',[bid]);
+  await db.query("update public.project_invitations set created_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=$1",[expiring.id]);
+  assert.equal(await rpc(second,'select public.preview_project_invitation($1) out',[expiring.token]),null);
+  await assert.rejects(rpc(second,'select public.claim_direct_invitation_1114($1) out',[expiring.token]),{code:'23514'});
+  const replacement=await rpc(client,'select public.invite_existing_team_v2($1,null) out',[bid]);
+  await rpc(second,'select public.claim_direct_invitation_1114($1) out',[replacement.token]);
+  await rpc(client,'select public.revoke_project_invitation($1) out',[replacement.id]);
+  await assert.rejects(rpc(second,'select public.respond_project_invitation($1,true) out',[replacement.token]),{code:'23514'});
   console.log(JSON.stringify({suite:'#1114 V2 group identity and scoped RLS',result:'PASS',scope:'PGlite fresh schema; real JWT remains required'}));
 }
