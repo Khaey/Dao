@@ -1,14 +1,24 @@
-# #1114 — V2 carnet privé, tranche fondation (WIP, non activée)
+# #1114 — Carnet privé V2
 
-Référence produit : mandat #1114 et planches privées V2 PDF 1 p.2–6. Un seul choix « J’ai déjà mon artisan » si le compte est autorisé, parcours historique conservé sinon. Création avec intitulé, lieu et nom ; téléphone/e-mail/métier/prix facultatifs ; plusieurs lots réels par fiche avec ajout/retrait avant confirmation. Réouverture depuis Mes chantiers.
+Référence produit privée V2, planches 2 à 6. Une seule entrée Client lorsque la capacité `client.existing_team_notebook` est disponible. La capacité est désactivée par défaut. Les anciens projets ne sont pas convertis.
 
-- Moteur conservé : `create_collaborative_project`, `add_project_request`, versions/IDs canoniques. Le groupe sans compte et les notes restent dans `dao_private`. Un métier inconnu utilise le même fallback interne que l'assistant, indiqué « À préciser », sans autorisation de publication.
-- Prix noté distinct de `project_request_versions.budget_millimes`, aucun accord/devis/attribution/contrat/paiement confirmé créé. Les écritures privées sont append-only par clé opération ; la même clé et même contenu rendent le même résultat. Les corrections restent visibles dans l'historique du carnet.
-- La création utilise l'ID stable du formulaire et un hash de la demande, verrou advisory puis verrou projet. Un ancien projet n'est jamais converti. La réouverture et l'ajout d'une note ne disparaissent pas si le paramètre de création est coupé. Aucun montant ni contact privé dans le DTO de projet courant.
-- `client.existing_team_notebook` (catalogue version 14, défaut OFF) empêche une activation implicite de nouvelles fonctions en PROD ; l'activation d'un compte de test est uniquement utilisée dans les recettes jetables. Une éventuelle activation DEV doit suivre la fenêtre et les autorisations; aucun override partagé n'est modifié dans cette tranche.
-- La CLI officielle 2.118.0 (version CI) a généré le fichier sous timestamp courant. Le plus haut numéro sur main est 20270102140000 ; le fichier inédit est ordonné 20270102140100 avant tout déploiement. Aucun ledger ni manifeste DEV remappé.
-- En attendant les commandes sécurisées d'invitation groupée, d'identification, et de consultation explicite, les gardes V2 refusent ces actions dans les anciens RPC. Ces gardes ne touchent pas aux projets existants. Ne pas fusionner / activer la tranche seule.
+La création accepte lieu, nom de l’artisan et lots groupés, avec téléphone, e-mail, métier et prix facultatifs. Les identifiants de formulaire rendent la création rejouable. Les requêtes et versions sont celles du moteur de collaboration existant. Les coordonnées, photos et notes du carnet restent privées. Un métier inconnu est affiché « À préciser ».
 
-Recettes : schéma reconstruit localement, comptes séparés, absence de contact et prix, création atomique, répétition, droit de lecture, notes sans paiements contractuels. Réels JWT/HTTP et E2E 1440/390 dans CI jetable. Les preuves visuelles de l'ensemble seront regroupées après intégration des écrans d'invitation et de suivi.
+## Transitions par rôle
 
-Retour arrière non destructif : couper la création V2 par le paramètre (jamais effacer groupe ou notes), garder lecture et historique, corriger par migration ultérieure. Avant livraison, remplacer les gardes transitoires par le workflow complet et coordonner le détail partagé avec #1115, les ouvrages avec #1010, puis réconcilier main et fenêtre SQL. Pas d'activation PROD.
+| Action | Client | Artisan | Gestionnaire / candidat |
+|---|---|---|---|
+| Création | Carnet privé, prix notés facultatifs | Aucun accès | Aucun lot privé publié |
+| Invitation | Prépare un lien, confirme le compte ou refuse | Revendique puis accepte après confirmation | Aucun accès au carnet |
+| Proposition | Choisit périmètre, prix ou versement à partager | Confirme ou conteste le lot attribué à son compte | Aucun accès aux notes |
+| Offre directe | Accepte et attribue via le moteur existant | Envoie une offre sur ses lots | Aucune publication |
+| Consultation mixte | Sélectionne des lots distincts et les soumet à revue | Candidat voit les seuls lots publiés | Revue puis publication explicite |
+| Exécution | Choisit les conditions, paiements et réceptions selon ses droits | Accède aux lots attribués selon ses droits | Validations techniques existantes |
+
+Une invitation acceptée ne crée ni accord de prix, ni contrat, ni paiement. La revue du dossier reste distincte de l’avancement déclaré par lot.
+
+## Reprise et retour arrière
+
+Migrations additives 140100 à 140500. Désactiver la capacité pour arrêter les nouvelles créations sans supprimer les groupes, versions ou historiques. Une correction SQL ultérieure conserve les données. Réserver la fenêtre SQL et vérifier la parité Git/ledger avant activation DEV. Aucun réglage PROD modifié.
+
+Les tests PGlite couvrent les transitions et droits, les tests JWT et Playwright PC/mobile s’exécutent sur la pile Supabase jetable en CI.
