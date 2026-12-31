@@ -8162,6 +8162,8 @@
   "D.A.O. a vérifié et signé le contrat": "D.A.O. ثبّتت العقد وصحّحتو",
   "D.A.O. a demandé une correction": "D.A.O. طلبت تصليح",
   "Fournisseur / Loueur": "مزوّد / كرّاي سلعة",
+  "Vérification des inscriptions Fournisseur / Loueur en cours. Réessayez dans un instant.": "قاعدين نتثبّتوا في فتح تسجيل مزوّد / كرّاي سلعة. عاود جرّب بعد شويّة.",
+  "Les inscriptions Fournisseur / Loueur ne sont pas ouvertes pour le moment. Gardez ce lien et réessayez plus tard.": "تسجيل المزوّد / كرّاي السلعة موش محلول توّة. خلّي اللينك وعاود جرّب بعد.",
   "Je vends, je loue du matériel, ou les deux": "نبيع، نكري معدّات، ولا الزوز",
   "Cochez au moins une activité : vente ou location.": "اختار نشاط واحد على الأقل: بيع ولا كراء.",
   "Le nom du magasin ou du dépôt est obligatoire.": "اسم الحانوت ولا الديبو لازم.",
@@ -8586,5 +8588,6 @@
  "Proposition du Client": "اقتراح الكليون",
  "Proposition de l’Artisan": "اقتراح الصنايعي",
  "En attente de l’accord du Client": "يستنّى موافقة الكليون",
- "vérification incomplète": "التثبّت موش كامل"
+ "vérification incomplète": "التثبّت موش كامل",
+ "La clôture du chantier ne confirme pas le règlement. Vérifiez séparément les acomptes et les honoraires.": "غلق الشانطي ما يأكّدش اللي الخلاص تكمّل. ثبّت وحدك في التسبقات وأتعاب المهنيين."
 }

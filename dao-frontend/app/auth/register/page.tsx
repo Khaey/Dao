@@ -46,6 +46,7 @@ export default function Register() {
   const [activities, setActivities] = useState<EngineeringActivity[]>(['studies', 'control']);
   // Compte Fournisseur / Loueur (#1088) : proposé seulement quand l'Admin l'a ouvert.
   const [supplierOpen, setSupplierOpen] = useState(false);
+  const [supplierOpenChecked, setSupplierOpenChecked] = useState(false);
   const [sales, setSales] = useState<SupplierActivity[]>(['sale', 'rent']);
   const [businessName, setBusinessName] = useState('');
   const [error, setError] = useState('');
@@ -58,7 +59,7 @@ export default function Register() {
   const [supplyLink, setSupplyLink] = useState('');
   const engineeringOpen = useOpenServices().engineering;
 
-  useEffect(() => { void readSupplierOpen().then(setSupplierOpen); }, []);
+  useEffect(() => { void readSupplierOpen().then(open => { setSupplierOpen(open); setSupplierOpenChecked(true); }); }, []);
   useEffect(() => {
     const target = invitationReturn(window.location.search);
     setReturnTo(target);
@@ -110,10 +111,20 @@ export default function Register() {
     ? (guided ? name.trim() : businessName.trim())
     : accountType === 'engineering' || accountType === 'supplier' ? businessName.trim() : '';
 
+  const supplierInviteBlocked = fromSupply && accountType === 'supplier' && (!supplierOpenChecked || !supplierOpen);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!accountType) {
       setError('Choisissez un type de compte pour continuer.');
+      return;
+    }
+    if (accountType === 'supplier' && !supplierOpenChecked) {
+      setError('Vérification des inscriptions Fournisseur / Loueur en cours. Réessayez dans un instant.');
+      return;
+    }
+    if (accountType === 'supplier' && !supplierOpen) {
+      setError('Les inscriptions Fournisseur / Loueur ne sont pas ouvertes pour le moment. Gardez ce lien et réessayez plus tard.');
       return;
     }
     if (accountType === 'contractor' && !effectiveBusinessName) {
@@ -278,8 +289,9 @@ export default function Register() {
               </div>
             </div>
             {guided && <p className="text-xs text-ink/50">Votre nom est prérempli par l’invitant et reste modifiable avant validation.</p>}
+            {supplierInviteBlocked && supplierOpenChecked && <p role="status" className="rounded-field border border-deck-amber bg-deck-open px-4 py-3 text-sm text-ink">Les inscriptions Fournisseur / Loueur ne sont pas ouvertes pour le moment. Gardez ce lien et réessayez plus tard.</p>}
             {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-            <Button className="min-h-11 w-full text-base short:min-h-10" disabled={saving || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName) || (accountType === 'engineering' && !activities.length) || (accountType === 'supplier' && (!effectiveBusinessName || !sales.length))}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
+            <Button className="min-h-11 w-full text-base short:min-h-10" disabled={saving || supplierInviteBlocked || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName) || (accountType === 'engineering' && !activities.length) || (accountType === 'supplier' && (!effectiveBusinessName || !sales.length))}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
             <p className="pr-14 text-[11px] leading-[1.35] text-ink/60 sm:text-xs lg:pr-0">En créant votre compte, vous acceptez les <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/conditions">conditions d’utilisation</Link>. La page <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/confidentialite">Confidentialité</Link> explique l’usage de vos données.</p>
           </form>}
           <p className="mt-1.5 pr-14 text-sm text-ink/65 lg:mt-3 lg:pr-0 lg:text-center lg:short:mt-1.5">Déjà inscrit ? <Link className={`font-bold text-teal hover:underline ${focus}`} href={loginHref}>Se connecter</Link></p>
