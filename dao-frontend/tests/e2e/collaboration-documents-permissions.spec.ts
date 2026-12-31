@@ -23,6 +23,10 @@ test('Documents partagés et coordonnées privées : autorisation explicite puis
   expect(Boolean(shared && privateDocument)).toBeTruthy();
   await signOut(page);
   await acceptWithLogin(page, project.link, e2eArtisan!);
+  const privateRead = page.waitForResponse(response => response.url().includes('/rest/v1/project_private_details') && response.request().method() === 'GET');
+  await page.reload();
+  const response = await privateRead;
+  expect(await response.text()).not.toContain('Adresse confidentielle E2E collaboration');
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await expect(page.getByLabel('Adresse exacte')).toHaveCount(0);
   await expect(page.getByText('Vous n’avez pas accès aux coordonnées privées de ce chantier.')).toBeVisible();
