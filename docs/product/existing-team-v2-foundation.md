@@ -1,0 +1,14 @@
+# #1114 — V2 carnet privé, tranche fondation (WIP, non activée)
+
+Référence produit : mandat #1114 et planches privées V2 PDF 1 p.2–6. Un seul choix « J’ai déjà mon artisan » si le compte est autorisé, parcours historique conservé sinon. Création avec intitulé, lieu et nom ; téléphone/e-mail/métier/prix facultatifs ; plusieurs lots réels par fiche avec ajout/retrait avant confirmation. Réouverture depuis Mes chantiers.
+
+- Moteur conservé : `create_collaborative_project`, `add_project_request`, versions/IDs canoniques. Le groupe sans compte et les notes restent dans `dao_private`. Un métier inconnu utilise le même fallback interne que l'assistant, indiqué « À préciser », sans autorisation de publication.
+- Prix noté distinct de `project_request_versions.budget_millimes`, aucun accord/devis/attribution/contrat/paiement confirmé créé. Les écritures privées sont append-only par clé opération ; la même clé et même contenu rendent le même résultat. Les corrections restent visibles dans l'historique du carnet.
+- La création utilise l'ID stable du formulaire et un hash de la demande, verrou advisory puis verrou projet. Un ancien projet n'est jamais converti. La réouverture et l'ajout d'une note ne disparaissent pas si le paramètre de création est coupé. Aucun montant ni contact privé dans le DTO de projet courant.
+- `client.existing_team_notebook` (catalogue version 14, défaut OFF) empêche une activation implicite de nouvelles fonctions en PROD ; l'activation d'un compte de test est uniquement utilisée dans les recettes jetables. Une éventuelle activation DEV doit suivre la fenêtre et les autorisations; aucun override partagé n'est modifié dans cette tranche.
+- La CLI officielle 2.118.0 (version CI) a généré le fichier sous timestamp courant. Le plus haut numéro sur main est 20270102140000 ; le fichier inédit est ordonné 20270102140100 avant tout déploiement. Aucun ledger ni manifeste DEV remappé.
+- En attendant les commandes sécurisées d'invitation groupée, d'identification, et de consultation explicite, les gardes V2 refusent ces actions dans les anciens RPC. Ces gardes ne touchent pas aux projets existants. Ne pas fusionner / activer la tranche seule.
+
+Recettes : schéma reconstruit localement, comptes séparés, absence de contact et prix, création atomique, répétition, droit de lecture, notes sans paiements contractuels. Réels JWT/HTTP et E2E 1440/390 dans CI jetable. Les preuves visuelles de l'ensemble seront regroupées après intégration des écrans d'invitation et de suivi.
+
+Retour arrière non destructif : couper la création V2 par le paramètre (jamais effacer groupe ou notes), garder lecture et historique, corriger par migration ultérieure. Avant livraison, remplacer les gardes transitoires par le workflow complet et coordonner le détail partagé avec #1115, les ouvrages avec #1010, puis réconcilier main et fenêtre SQL. Pas d'activation PROD.

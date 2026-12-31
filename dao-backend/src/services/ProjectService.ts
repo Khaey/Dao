@@ -18,6 +18,21 @@ export class ProjectService {
       if (input.project_origin !== 'client_existing_team' && input.project_origin !== 'contractor_existing_client') {
         throw new DomainError('Origine du chantier invalide', 'BAD_REQUEST');
       }
+      if (input.project_origin === 'client_existing_team' && input.team_v2 !== undefined) {
+        if (!Array.isArray(input.team_v2) || !input.team_v2.length || typeof input.creation_id !== 'string') {
+          throw new DomainError('Travaux, lieu et artisan requis.', 'BAD_REQUEST');
+        }
+        // The JWT-scoped RPC checks the opt-in, ownership and replay; no actor,
+        // amount agreement or invitation is accepted from another identity.
+        return this.command('create_existing_team_v2', {
+          p_project_id: input.creation_id,
+          p_title: String(input.title ?? ''),
+          p_governorate_id: input.governorate_id,
+          p_delegation_id: input.delegation_id ?? null,
+          p_locality_id: input.locality_id ?? null,
+          p_team: input.team_v2,
+        });
+      }
       if (input.project_origin === 'client_existing_team' && Array.isArray(input.team)) {
         if (input.team.length < 1) throw new DomainError('Ajoutez au moins un artisan et son lot principal.', 'BAD_REQUEST');
         return this.command('create_client_existing_team_project', {
@@ -271,6 +286,25 @@ export class ProjectService {
       p_member_id: input.member_id,
       p_revoke: input.revoke === true,
       p_can_view_private_details: typeof input.can_view_private_details === 'boolean' ? input.can_view_private_details : null,
+    });
+  }
+
+  async existingTeamV2(projectId: string) {
+    if (!projectId) throw new DomainError('Chantier requis.', 'BAD_REQUEST');
+    return this.command('existing_team_v2_snapshot', { p_project_id: projectId });
+  }
+
+  async noteExistingTeamV2(input: Record<string, unknown>) {
+    if (!input.request_id || !input.operation_id || !['price_noted', 'payment_noted', 'note'].includes(String(input.kind))) {
+      throw new DomainError('Note ou montant invalide.', 'BAD_REQUEST');
+    }
+    const amount = input.amount_millimes ?? null;
+    if (amount !== null && (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0)) {
+      throw new DomainError('Note ou montant invalide.', 'BAD_REQUEST');
+    }
+    return this.command('note_existing_team_v2', {
+      p_request_id: input.request_id, p_operation_id: input.operation_id, p_kind: input.kind,
+      p_amount_millimes: amount, p_note: input.note ?? null, p_noted_on: input.noted_on ?? null,
     });
   }
 

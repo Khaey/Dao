@@ -1,0 +1,60 @@
+import { test, expect } from './support/fixtures';
+import { login } from './support/flow';
+import { recordE2EValue } from './support/state';
+import { createClient } from '@supabase/supabase-js';
+import { adminRows } from './support/collaboration';
+
+test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',async({page,e2eClient,e2eAdmin},info)=>{
+  test.skip(!e2eClient||!e2eAdmin,'Disposable E2E credentials required');
+  const url=process.env.DAO_SUPABASE_URL!,key=process.env.DAO_SUPABASE_PUBLISHABLE_KEY!;
+  expect(url).toBe('http://127.0.0.1:54321');expect(key).toBeTruthy();
+  const opts={auth:{persistSession:false,autoRefreshToken:false}};
+  const auth=createClient(url,key,opts);
+  const signed=await auth.auth.signInWithPassword({email:e2eAdmin!.email,password:e2eAdmin!.password});expect(signed.error).toBeNull();
+  const operator=createClient(url,key,{...opts,global:{headers:{Authorization:'Bearer '+signed.data.session!.access_token}}});
+  const setting={key:'client.existing_team_notebook',scope:'account',user_id:e2eClient!.id,reason:'Synthetic V2 E2E fixture'};
+  const enable=await operator.rpc('admin_setting_command',{p_action:'set',p_input:{...setting,value:true,expected_override_id:null}});
+  expect(enable.error).toBeNull();
+  try{
+    await login(page,e2eClient!);await page.goto('/app/projects/new');
+    await page.getByRole('button',{name:'J’ai déjà mon artisan'}).click();
+    await expect(page.getByRole('heading',{name:'J’ai déjà mon artisan'})).toBeVisible();
+    await page.getByLabel('Quels travaux ?').fill('Démolition V2 E2E');
+    await page.getByRole('button',{name:'Choisir dans une liste'}).click();
+    await page.getByLabel('Gouvernorat').selectOption({index:1});
+    await page.getByLabel('Nom de votre artisan').fill('Artisan fictif V2');
+    await page.getByLabel('Prix noté (TND)').fill('2000');
+    await page.getByText('Ajouter des précisions').click();
+    await page.getByRole('button',{name:'Ajouter un lot à cet artisan'}).click();
+    await page.getByLabel('Nom du lot').nth(1).fill('Fondations');
+    await page.getByLabel('Prix noté (TND)').nth(1).fill('8000');
+    await page.getByRole('button',{name:'Ajouter un lot à cet artisan'}).click();
+    await page.getByLabel('Nom du lot').nth(2).fill('Maçonnerie');
+    await page.getByLabel('Prix noté (TND)').nth(2).fill('15000');
+    await page.getByRole('button',{name:'Commencer le suivi'}).click();
+    await expect(page).toHaveURL(/\/app\/projects\/[0-9a-f-]{36}\/existing-team$/);
+    const projectId=page.url().match(/\/app\/projects\/([0-9a-f-]{36})\/existing-team$/)![1];
+    recordE2EValue(info,'projects',projectId);
+    await expect(page.getByRole('heading',{name:'Démolition V2 E2E',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Artisan fictif V2'})).toHaveCount(1);
+    expect(await adminRows('project_requests',`project_id=eq.${projectId}&select=id,consultation_intent`)).toHaveLength(3);
+    expect(await adminRows('project_invitations',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
+    expect(await adminRows('publications',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
+    await expect(page.getByText(/25\s?000\s?TND/).first()).toBeVisible();
+    await page.getByRole('button',{name:'Noter un paiement'}).first().click();
+    await page.getByLabel('Montant (TND)').fill('500');
+    await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+    await expect(page.getByRole('status').filter({hasText:'Noté par vous.'})).toBeVisible();
+    await expect(page.getByText(/24\s?500\s?TND/).first()).toBeVisible();
+    await page.reload();await expect(page.getByText(/24\s?500\s?TND/).first()).toBeVisible();
+    await page.goto('/app/projects');
+    const row=page.locator(`[data-testid="project-row-${projectId}"]:visible`);
+    await expect(row).toContainText('Suivi privé');
+    await row.getByRole('link',{name:'Démolition V2 E2E'}).click();
+    await expect(page).toHaveURL(/\/existing-team$/);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBe(0);
+  }finally{
+    const clear=await operator.rpc('admin_setting_command',{p_action:'clear',p_input:{...setting,expected_override_id:enable.data.override_id}});
+    expect(clear.error).toBeNull();
+  }
+});

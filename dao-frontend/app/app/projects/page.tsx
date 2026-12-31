@@ -20,7 +20,7 @@ import ProjectHero from '../../../components/project-tabs/ProjectHero';
 import { workspacePhoto } from '../../../lib/workspace-photo';
 import { awardedLotsLabel } from '../../../../dao-backend/src/project-journey/presentation';
 
-type ProjectRow = { id: string; title: string; project_type: string; usage_code?: string | null; scale_code?: string | null; surface_m2?: number | null; status: string; desired_end_date?: string | null; indicative_budget_millimes?: number | null; location: string; lotCount: number; client_id: string | null; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null; myRole?: string };
+type ProjectRow = { id: string; title: string; project_type: string; usage_code?: string | null; scale_code?: string | null; surface_m2?: number | null; status: string; desired_end_date?: string | null; indicative_budget_millimes?: number | null; location: string; lotCount: number; client_id: string | null; project_stage: string; projectStatus: string; versionStatus?: string | null; versionNo?: number | null; myRole?: string; existingTeamV2?: boolean };
 /** One line per chantier (#356): readable project rows merged with the Artisan's active awards, deduplicated by id. */
 type Line = { id: string; title: string; project?: ProjectRow; award?: AwardedProject; offers?: ClientOffers; myOffers?: MyOfferState };
 const typeLabels: Record<string, string> = { construction: 'Construction', renovation: 'Rénovation', repair: 'Réparation', extension: 'Extension', other: 'Autre' };
@@ -80,14 +80,15 @@ export default function Projects() {
     const projectRows = supabase.from('projects').select('id,project_type,usage_code,scale_code,status,desired_end_date,indicative_budget_millimes,surface_m2,created_at,client_id,project_stage');
     const versionRows = supabase.from('project_versions').select('project_id,title,status,governorate_id,delegation_id,locality_id,version_no');
     const lotRows = supabase.from('project_requests').select('id,project_id,status').neq('status', 'withdrawn');
-    const [projects, versions, requests, governors, delegations] = await Promise.all([(ids ? projectRows.in('id', ids) : projectRows).order('created_at', { ascending: false }), (ids ? versionRows.in('project_id', ids) : versionRows).order('version_no', { ascending: false }), ids ? lotRows.in('project_id', ids) : lotRows, supabase.from('governorates').select('id,name_fr'), supabase.from('delegations').select('id,name_fr')]); if (projects.error) { setError('Impossible de charger vos projets.'); setLoading(false); return; }
+    const [projects, versions, requests, governors, delegations, privateNotebooks] = await Promise.all([(ids ? projectRows.in('id', ids) : projectRows).order('created_at', { ascending: false }), (ids ? versionRows.in('project_id', ids) : versionRows).order('version_no', { ascending: false }), ids ? lotRows.in('project_id', ids) : lotRows, supabase.from('governorates').select('id,name_fr'), supabase.from('delegations').select('id,name_fr'), supabase.rpc('my_existing_team_v2_ids')]); if (projects.error) { setError('Impossible de charger vos projets.'); setLoading(false); return; }
+    const privateIds = new Set<string>((privateNotebooks.data ?? []) as string[]);
     const latest = new Map<string, any>(); for (const version of versions.data ?? []) if (!latest.has(version.project_id)) latest.set(version.project_id, version);
     // 2 084 localités : seules celles des chantiers affichés sont lues (l’API plafonne une lecture à 1 000 lignes).
     const localityIds = [...new Set([...latest.values()].map(version => version.locality_id).filter(Boolean))];
     const localities = { data: (await Promise.all(Array.from({ length: Math.ceil(localityIds.length / 100) }, (_, i) => supabase.from('localities').select('id,name_fr').in('id', localityIds.slice(i * 100, i * 100 + 100))))).flatMap(part => part.data ?? []) };
     const govMap = new Map((governors.data ?? []).map(row => [row.id, row.name_fr])); const delegationMap = new Map((delegations.data ?? []).map(row => [row.id, row.name_fr])); const localityMap = new Map(localities.data.map(row => [row.id, row.name_fr])); const ownRoleByProject = new Map(memberships.map(member => [member.project_id, member.participation_role]));
     setRequestRows((requests.data ?? []) as { id: string; project_id: string }[]);
-    setRows((projects.data ?? []).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title && version.title !== 'Nouveau projet' ? version.title : typeLabels[project.project_type] ?? 'Projet', location: [govMap.get(version?.governorate_id), delegationMap.get(version?.delegation_id), localityMap.get(version?.locality_id)].filter(Boolean).join(' · ') || 'Localisation à préciser', lotCount: (requests.data ?? []).filter(request => request.project_id === project.id).length, myRole: project.client_id === userId && userId ? 'client' : ownRoleByProject.get(project.id) }; }));
+    setRows((projects.data ?? []).map(project => { const version = latest.get(project.id); return { ...project, status: effectiveProjectStatus(project.status, version?.status), projectStatus: project.status, versionStatus: version?.status ?? null, versionNo: version?.version_no ?? null, title: version?.title && version.title !== 'Nouveau projet' ? version.title : typeLabels[project.project_type] ?? 'Projet', location: [govMap.get(version?.governorate_id), delegationMap.get(version?.delegation_id), localityMap.get(version?.locality_id)].filter(Boolean).join(' · ') || 'Localisation à préciser', lotCount: (requests.data ?? []).filter(request => request.project_id === project.id).length, existingTeamV2: privateIds.has(project.id), myRole: project.client_id === userId && userId ? 'client' : ownRoleByProject.get(project.id) }; }));
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
@@ -133,11 +134,12 @@ export default function Projects() {
 
   // #387 phase 2: one « Suivi du chantier » destination per chantier. Awarded lots open the native follow-up (lots,
   // planning, journal, documents, conditions); a chantier followed only by its own team keeps its project tab.
-  const followUp = (line: Line): RowAction => ({ label: 'Suivi du chantier', href: line.award || (line.offers?.awardedLots ?? 0) > 0 || !line.project ? `/app/native-execution/${line.id}` : `/app/projects/${line.id}?tab=tracking` });
+  const followUp = (line: Line): RowAction => ({ label: 'Suivi du chantier', href: line.project?.existingTeamV2 ? `/app/projects/${line.id}/existing-team` : line.award || (line.offers?.awardedLots ?? 0) > 0 || !line.project ? `/app/native-execution/${line.id}` : `/app/projects/${line.id}?tab=tracking` });
   function actions(line: Line): { primary: RowAction | null; more: RowAction[] } {
     const more: RowAction[] = [];
     const conditions = (line.award?.awardIds ?? []).filter(id => agreementStates[id]).map((id, _index, list) => ({ label: list.length > 1 ? conditionsLinkLabel(line.award!.lots, id) : 'Conditions et calendrier', href: `/app/awards/${id}/conditions` }));
     const dao = line.award?.publicationId ? { label: 'Voir le DAO', href: `/app/artisan/publications/${line.award.publicationId}` } : null;
+    if (line.project?.existingTeamV2) return { primary: followUp(line), more: [] };
     if (line.project) {
       const open = { label: 'Ouvrir', href: `/app/projects/${line.id}` };
       const tracking = followUp(line);
@@ -160,7 +162,7 @@ export default function Projects() {
   }
 
   // A selected Artisan without project membership can only open an award-scoped destination.
-  const rowDestination = (line: Line, primary: RowAction | null) => line.project ? `/app/projects/${line.id}` : primary?.href ?? null;
+  const rowDestination = (line: Line, primary: RowAction | null) => line.project?.existingTeamV2 ? `/app/projects/${line.id}/existing-team` : line.project ? `/app/projects/${line.id}` : primary?.href ?? null;
   const openRow = (event: MouseEvent<HTMLElement>, href: string | null) => {
     if (!href || (event.target as Element).closest('a, button, input, select, textarea, [role="button"]')) return;
     router.push(href);
@@ -172,6 +174,7 @@ export default function Projects() {
   };
 
   const statusCell = (line: Line) => {
+    if (line.project?.existingTeamV2) return <Pill>Suivi privé</Pill>;
     const business = commercial(line, agreementStates), project = line.project, version = project && ['open', 'published', 'closed'].includes(project.projectStatus) ? approvedVersionLabel(project.versionStatus, project.versionNo) : null;
     const notes = [
       business?.sub,
@@ -188,7 +191,7 @@ export default function Projects() {
   };
   const amount = (line: Line) => line.award && !line.project ? { label: 'Montant attribué', value: formatTnd(line.award.lots.reduce((sum, lot) => sum + lot.agreedMillimes, 0)) } : { label: 'Budget indicatif', value: formatTnd(line.project?.indicative_budget_millimes) };
   const lotsCell = (line: Line) => line.project ? lotsLabel(line.project.lotCount) : `${lotsLabel(line.award!.lots.length)} attribué${line.award!.lots.length > 1 ? 's' : ''}`;
-  const titleCell = (line: Line, className: string) => line.project ? <Link href={`/app/projects/${line.id}`} className={className}>{line.title}</Link> : <span className={className}>{line.title}</span>;
+  const titleCell = (line: Line, className: string) => line.project ? <Link href={rowDestination(line,null)!} className={className}>{line.title}</Link> : <span className={className}>{line.title}</span>;
 
   // Photo, titre, lieu et lots retenus : même bloc dans le tableau et dans la liste mobile.
   const identity = (line: Line) => { const project = line.project; return <div className="flex min-w-0 items-center gap-3">

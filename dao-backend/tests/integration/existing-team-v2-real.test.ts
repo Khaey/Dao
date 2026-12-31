@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+
+test('#1114 V2 foundation: JWT ownership, account opt-in, concurrent create and private notes',async()=>{
+  const url=process.env.DAO_SUPABASE_URL!;
+  assert.equal(url,'http://127.0.0.1:54321','Disposable local stack only');
+  const key=process.env.DAO_SUPABASE_PUBLISHABLE_KEY!,secret=process.env.DAO_SUPABASE_SECRET_KEY!;
+  assert.ok(key);assert.ok(secret);
+  const opts={auth:{persistSession:false,autoRefreshToken:false}};
+  const admin=createClient(url,secret,opts),anon=createClient(url,key,opts);
+  async function actor(role:'client'|'contractor'|'dao_admin'){
+    const email=`team-v2-${randomUUID()}@example.invalid`,password='D!ao-'+randomUUID();
+    const u=await admin.auth.admin.createUser({email,password,email_confirm:true});assert.ifError(u.error);
+    const id=u.data.user!.id;
+    const profile=await admin.from('profiles').insert({user_id:id,display_name:'Fixture V2'});assert.ifError(profile.error);
+    const membership=await admin.from('user_roles').insert({user_id:id,role});assert.ifError(membership.error);
+    const login=createClient(url,key,opts);const session=await login.auth.signInWithPassword({email,password});assert.ifError(session.error);
+    return {id,db:createClient(url,key,{...opts,global:{headers:{Authorization:'Bearer '+session.data.session!.access_token}}})};
+  }
+  const client=await actor('client'),other=await actor('client'),contractor=await actor('contractor'),operator=await actor('dao_admin');
+  const gov=await admin.from('governorates').select('id').eq('code','E2E_TEST').single();assert.ifError(gov.error);
+  const trade=await admin.from('trades').select('id').eq('code','plumbing').single();assert.ifError(trade.error);
+  const pid=randomUUID(),team=[{id:randomUUID(),name:'Fixture privée',lots:[
+    {id:randomUUID(),title:'Démolition',trade_id:trade.data!.id,price_millimes:2000000},
+    {id:randomUUID(),title:'Fondations',trade_id:trade.data!.id,price_millimes:8000000},
+    {id:randomUUID(),title:'Maçonnerie',price_millimes:15000000},
+  ]}];
+  const args={p_project_id:pid,p_title:'Fixture V2',p_governorate_id:gov.data!.id,p_delegation_id:null,p_locality_id:null,p_team:team};
+  assert.ok((await client.db.rpc('create_existing_team_v2',args)).error);
+  assert.ok((await anon.rpc('create_existing_team_v2',args)).error);
+  const setting={key:'client.existing_team_notebook',scope:'account',user_id:client.id,reason:'Synthetic V2 disposable fixture'};
+  const enable=await operator.db.rpc('admin_setting_command',{p_action:'set',p_input:{...setting,value:true,expected_override_id:null}});
+  assert.ifError(enable.error);
+  try {
+    const results=await Promise.all([1,2,3].map(()=>client.db.rpc('create_existing_team_v2',args)));
+    results.forEach(r=>{assert.ifError(r.error);assert.equal(r.data.id,pid);});
+    assert.equal(results.filter(r=>r.data.created).length,1);
+    const snapshot=await client.db.rpc('existing_team_v2_snapshot',{p_project_id:pid});assert.ifError(snapshot.error);
+    const v=snapshot.data; assert.equal(v.artisans.length,1);assert.equal(v.artisans[0].lots.length,3);
+    assert.equal(v.artisans[0].lots.reduce((total:number,l:any)=>total+l.notes[0].amount_millimes,0),25000000);
+    for(const db of [other.db,contractor.db,operator.db,anon]){
+      assert.ok((await db.rpc('existing_team_v2_snapshot',{p_project_id:pid})).error);
+      assert.ok((await db.schema('dao_private').from('existing_team_v2_notes').select('*')).error);
+    }
+    const canonical=await admin.from('project_request_versions').select('id,budget_millimes').eq('project_id',pid);
+    assert.ifError(canonical.error);assert.equal(canonical.data!.length,3);assert.ok(canonical.data!.every(row=>row.budget_millimes===null));
+    const invite=await admin.from('project_invitations').select('id').eq('project_id',pid);assert.ifError(invite.error);assert.equal(invite.data!.length,0);
+    const req=v.artisans[0].lots[0].id, operation=randomUUID();
+    const noteArgs={p_request_id:req,p_operation_id:operation,p_kind:'payment_noted',p_amount_millimes:500000,p_note:'Avance',p_noted_on:'2026-01-01'};
+    const notes=await Promise.all([client.db.rpc('note_existing_team_v2',noteArgs),client.db.rpc('note_existing_team_v2',noteArgs)]);
+    notes.forEach(r=>assert.ifError(r.error));assert.equal(notes[0].data,notes[1].data);
+    assert.ok((await other.db.rpc('note_existing_team_v2',noteArgs)).error);
+    assert.ok((await client.db.rpc('note_existing_team_v2',{...noteArgs,p_amount_millimes:550000})).error);
+    const updated=await client.db.rpc('existing_team_v2_snapshot',{p_project_id:pid});assert.ifError(updated.error);
+    assert.equal(updated.data.artisans[0].lots[0].notes.filter((n:any)=>n.kind==='payment_noted').length,1);
+  } finally {
+    const clear=await operator.db.rpc('admin_setting_command',{p_action:'clear',p_input:{...setting,expected_override_id:enable.data.override_id}});
+    assert.ifError(clear.error);
+  }
+  const replay=await client.db.rpc('create_existing_team_v2',args);assert.ifError(replay.error);assert.equal(replay.data.created,false);
+  assert.ok((await client.db.rpc('create_existing_team_v2',{...args,p_project_id:randomUUID()})).error);
+});
