@@ -111,7 +111,7 @@ test('Artisan : « Un seul prix » garde le devis simple', async ({ page, isMobi
 
 test('Client : trois offres comparées, sans cacher ce qui les rend différentes', async ({ page, isMobile }, testInfo) => {
   const line = (offer: number, n: number, quantity: number, price: number, supply = 'included', more = {}) => ({ id: `q${offer}${n}`, bid_item_id: `i${offer}`, section: 'other', designation: works[n].label, unit: 'm²', quantity_milli: quantity * 1000, unit_price_millimes: price * 1000, total_millimes: quantity * price * 1000, position: n + 1, work_item_id: works[n].id, price_tax: 'ht', supply, quality: null, delivery: null, ...more });
-  const prices = [15360, 17130, 18900], days = [21, 14, 25], pros = [1, 2, 3].map(n => `40000000-0000-4000-8000-00000000000${n}`);
+  const prices = [15360, 17130, 18920], days = [21, 14, 25], pros = [1, 2, 3].map(n => `40000000-0000-4000-8000-00000000000${n}`);
   await open(page, 'client', {
     publications: publication, projects: { client_id: userId },
     publication_requests: [{ id: 'l1', request_version_id: 'rv1', trade_id: 't1', safe_title: 'Maçonnerie et enduits', safe_scope: 'Murs et enduits.', technical_scope: [], works_scope: works }],
@@ -134,7 +134,7 @@ test('Client : trois offres comparées, sans cacher ce qui les rend différentes
   await expect(page.locator('#offres')).not.toContainText('Prix le plus bas');
   await expect(offers.nth(2)).toContainText('3 sur 4');
   await expect(offers.nth(2)).toContainText('Sans prix : Chape');
-  await expect(offers.nth(1)).toContainText('+ 1 770 TND');
+  await expect(offers.nth(1)).toContainText('+ 1 790 TND');
   await expect(offers.nth(2)).not.toContainText('sous la moyenne');
   await expect(offers.nth(1)).toContainText('5 %au-dessus de la moyenne'); // moyenne des seules offres complètes
   await expect(page.getByRole('grid', { name: 'Prix par ouvrage du lot Maçonnerie et enduits' }).getByRole('row').filter({ hasText: 'Chape' })).toContainText('Sans prix');
