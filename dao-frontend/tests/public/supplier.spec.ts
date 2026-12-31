@@ -33,7 +33,7 @@ for (const mode of ['closed', 'flag-error'] as const) {
     await expect(create).toBeDisabled();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: testInfo.outputPath(`supplier-registration-closed-${mode}-${isMobile ? 'mobile-390' : 'pc-1440'}.png`), fullPage: true });
-    await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
+    await page.locator('form').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     await expect(page.getByRole('alert')).toContainText('Les inscriptions Fournisseur / Loueur ne sont pas ouvertes');
     expect(signups).toBe(0);
   });
