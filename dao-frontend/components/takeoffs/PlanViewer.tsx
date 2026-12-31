@@ -145,16 +145,17 @@ export default function PlanViewer({
   }
   const displayed = points.map((p, i) => (cursor && drag.current?.index === i ? cursor : p));
   const path = (p: Point[]) => p.map(({ x, y }) => x + ',' + y).join(' ');
+  const drawingTool = 'min-w-0 flex-1 shrink flex-col justify-center gap-1 border-0 px-1 py-1 text-[10px] leading-none lg:w-[68px] lg:flex-none lg:text-xs aria-pressed:bg-deck-open aria-pressed:text-teal';
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-panel border border-deck-line bg-white lg:flex-row">
       {!compact && <div role="toolbar" aria-label="Outils du plan" className="order-2 flex gap-1 border-t border-deck-line bg-deck-card p-1 lg:order-1 lg:flex-col lg:border-r lg:border-t-0">
-        <ToolButton aria-pressed={pan} onClick={() => setPan(true)}><Move size={17} aria-hidden />Déplacer</ToolButton>
+        <ToolButton className={drawingTool} aria-pressed={pan} onClick={() => setPan(true)}><Move size={17} aria-hidden />Déplacer</ToolButton>
         {onContour ? <>
-          <ToolButton onClick={() => { setPan(false); onContour(); }}><SquareDashed size={17} aria-hidden />Contour</ToolButton>
-          <ToolButton onClick={() => { setPan(false); onLine?.(); }}><Slash size={17} aria-hidden />Ligne</ToolButton>
-          {onOpening && <ToolButton onClick={onOpening}><DoorOpen size={17} aria-hidden />Ouverture</ToolButton>}
-        </> : <ToolButton aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points</ToolButton>}
-        <ToolButton disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
+          <ToolButton className={drawingTool} onClick={() => { setPan(false); onContour(); }}><SquareDashed size={17} aria-hidden />Contour</ToolButton>
+          <ToolButton className={drawingTool} onClick={() => { setPan(false); onLine?.(); }}><Slash size={17} aria-hidden />Ligne</ToolButton>
+          {onOpening && <ToolButton className={drawingTool} onClick={onOpening}><DoorOpen size={17} aria-hidden />Ouverture</ToolButton>}
+        </> : <ToolButton className={drawingTool} aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points</ToolButton>}
+        <ToolButton className={drawingTool} disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
       </div>}
       <div className="relative order-1 min-w-0 flex-1 overflow-hidden lg:order-2">
         <svg
