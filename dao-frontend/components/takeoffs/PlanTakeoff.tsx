@@ -359,7 +359,7 @@ function Workspace({
       align: 'right',
       cell: (row) => {
         const item = matched(row);
-        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? '—' : `${item ? formatQuantity(row.value, item.precision) : fmt(row.value)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
+        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? '—' : `${formatQuantity(row.value, item?.precision ?? 2)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
       },
     },
   ];
