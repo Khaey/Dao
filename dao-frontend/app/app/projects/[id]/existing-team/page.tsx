@@ -6,6 +6,7 @@ import { Plus } from 'lucide-react';
 import GroupInvitation from './GroupInvitation';
 import MixedConsultation from './MixedConsultation';
 import SharedReviews from './SharedReviews';
+import LotLifecycle from './LotLifecycle';
 import PrivatePhotos from './PrivatePhotos';
 import { DirectOffersPanel } from '../../../../../components/private-offers/DirectOffersPanel';
 import Link from 'next/link';
@@ -52,6 +53,7 @@ export default function ExistingTeamNotebook() {
   const {id}=useParams<{id:string}>();
   const [data,setData]=useState<Snapshot|null>(null);
   const [reviews,setReviews]=useState<Review[]>([]);
+  const [revision,setRevision]=useState(0);
   const [busy,setBusy]=useState(true), [loadError,setLoadError]=useState('');
   const [message,setMessage]=useState('');
   const [editor,setEditor]=useState<{lotId:string;kind:Kind}|null>(null);
@@ -146,7 +148,8 @@ export default function ExistingTeamNotebook() {
       })}
       <p className="text-sm text-ink/65">« Noté par vous » : c’est votre carnet. Ce n’est pas un accord avec l’artisan.</p>
     </section>
-    <DirectOffersPanel projectId={id}/>
+    <DirectOffersPanel projectId={id} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/>
+    <LotLifecycle projectId={id} revision={revision}/>
     <nav className="flex flex-wrap gap-2" aria-label="Suivi du chantier">
       <Link className={secondaryAction} href={`/app/native-execution/${id}`}>Lots et avancement</Link>
       <Link className={secondaryAction} href={`/app/native-execution/${id}?section=versements`}>Paiements</Link>

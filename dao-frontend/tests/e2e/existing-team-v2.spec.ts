@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { adminRows, signOut } from './support/collaboration';
 
 test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',async({page,e2eClient,e2eAdmin,e2eArtisan},info)=>{
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   test.skip(!e2eClient||!e2eAdmin||!e2eArtisan,'Disposable E2E credentials required');
   const url=process.env.DAO_SUPABASE_URL!,key=process.env.DAO_SUPABASE_PUBLISHABLE_KEY!;
   expect(url).toBe('http://127.0.0.1:54321');expect(key).toBeTruthy();
@@ -79,6 +79,17 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     await page.goto('/app/projects/'+projectId+'/shared-notes');
     await page.getByRole('button',{name:'Confirmer',exact:true}).first().click();
     await expect(page.getByText('Confirmé par l’artisan')).toBeVisible();
+    await page.getByLabel('Lot', {exact:true}).selectOption({label:'Démolition V2 E2E'});
+    await page.getByLabel('Prix en TND').fill('2000');
+    await page.getByLabel('Prestations incluses').fill('Démolition et évacuation');
+    await page.getByRole('button',{name:"Envoyer l'offre au Client"}).click();
+    await expect(page.getByText('Offre envoyée au Client.')).toBeVisible();
+    await page.goto('/app');await signOut(page);await login(page,e2eClient!);
+    await page.goto('/app/projects/'+projectId+'/existing-team');
+    await page.getByRole('button',{name:'Accepter et attribuer'}).click();
+    await expect(page.getByText('Offre acceptée : le lot est attribué.',{exact:false})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Contrat et avenants'}).first()).toBeVisible();
+    await expect(page.getByText('Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.')).toBeVisible();
     const assigned=await adminRows('project_requests',`project_id=eq.${projectId}&select=id,contractor_member_id`);
     expect(assigned).toHaveLength(3);expect(assigned.every((r:any)=>r.contractor_member_id&&r.contractor_member_id===assigned[0].contractor_member_id)).toBeTruthy();
 

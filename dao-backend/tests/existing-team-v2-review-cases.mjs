@@ -43,5 +43,13 @@ export async function existingTeamV2Reviews({db,as,client,other,contractor}){
  await assert.rejects(rpc(other,'select public.existing_team_v2_photos($1) out',[pid]),{code:'42501'});
  await assert.rejects(rpc(contractor,'select public.existing_team_v2_photos($1) out',[pid]),{code:'42501'});
  await assert.rejects(db.query("update public.documents set share_scope='project_members' where id=$1",[doc]),{code:'42501'});
+ const offer=await rpc(contractor,"select public.submit_direct_offer_v1($1,$2,19000000,30,'Maçonnerie et finitions',null) out",['v2-offer-'+randomUUID(),lot.id]);
+ const offers=await rpc(client,'select public.direct_offers_v1($1) out',[pid]);
+ assert.equal(offers.offers.length,1);
+ await assert.rejects(rpc(other,'select public.direct_offers_v1($1) out',[pid]),{code:'42501'});
+ const award=await rpc(client,'select public.award_bid_item_atomic($1,$2) out',['v2-award-'+randomUUID(),offers.offers[0].bid_item_id]);
+ assert.equal((await db.query('select count(*)::int n from public.award_items where request_id=$1 and active',[lot.id])).rows[0].n,1);
+ const today=await rpc(client,'select public.project_today_v1($1) out',[pid]);
+ assert.equal(today.lots.length,1);assert.equal(today.lots[0].request_id,lot.id);
  console.log(JSON.stringify({suite:'#1114 V2 shared reviews, corrections and isolation',result:'PASS'}));
 }

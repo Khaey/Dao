@@ -8685,5 +8685,14 @@
  "Photos indisponibles.": "التصاور موش متوفّرة.",
  "Photo indisponible.": "التصويرة موش متوفّرة.",
  "Suivi partagé indisponible.": "المتابعة المشتركة موش متوفّرة.",
- "Partage impossible. Vérifiez le rattachement de l’artisan et les versions.": "المشاركة موش ممكنة. ثبّت في ربط الصنايعي والنسخ."
+ "Partage impossible. Vérifiez le rattachement de l’artisan et les versions.": "المشاركة موش ممكنة. ثبّت في ربط الصنايعي والنسخ.",
+ "État par lot": "حالة كل أشغال",
+ "Participation acceptée": "المشاركة مقبولة",
+ "Participation à confirmer": "المشاركة تستنّى التأكيد",
+ "Accord": "الاتفاق",
+ "Périmètre et prix confirmés": "النطاق والسعر تأكّدوا",
+ "Partiellement confirmé": "تأكّد جزئياً",
+ "Contrat et avenants": "العقد والملحقات",
+ "Non déclaré": "ما تصرّحش بيه",
+ "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد."
 }
