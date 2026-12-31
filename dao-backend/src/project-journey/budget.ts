@@ -44,3 +44,67 @@ export function describeLotBudgets(summary: LotBudgetSummary, format: (millimes:
     default: return format(summary.total);
   }
 }
+
+/** A single current lot, keyed by its stable request/draft identity.
+ * The caller resolves the latest authorized snapshot before grouping.
+ * artisanId identifies the known artisan record, not a trade or a name.
+ * A null artisanId denotes a separate unassigned/consultation pool.
+ */
+export type ArtisanBudgetLot = {
+  lotId: string;
+  artisanId: string | null;
+  budget_millimes?: number | string | null;
+};
+
+export type ArtisanLotBudgetSummary = {
+  project: LotBudgetSummary;
+  artisans: ReadonlyArray<{ artisanId: string; budget: LotBudgetSummary }>;
+  unassigned: LotBudgetSummary;
+};
+
+/** Reuse the canonical budget states; never sum the same lot twice.
+ * Equal duplicates can occur when a list joins several trades/documents.
+ * Conflicting snapshots are a caller error, rather than choosing a price
+ * or artisan silently. No price, assignment or commercial state is created.
+ */
+export function summarizeArtisanLotBudgets(lots: ReadonlyArray<ArtisanBudgetLot>): ArtisanLotBudgetSummary {
+  const unique = new Map<string, ArtisanBudgetLot>();
+  for (const lot of lots) {
+    if (!lot.lotId.trim() || (lot.artisanId !== null && !lot.artisanId.trim())) {
+      throw new Error('Invalid lot or artisan identity');
+    }
+    const value = lot.budget_millimes;
+    const normalized = value == null || value === '' ? null : Number(value);
+    if (normalized !== null && (!Number.isSafeInteger(normalized) || normalized < 0)) {
+      throw new Error('Invalid lot budget in millimes');
+    }
+    const previous = unique.get(lot.lotId);
+    if (previous) {
+      if (previous.artisanId !== lot.artisanId || previous.budget_millimes !== normalized) {
+        throw new Error('Conflicting snapshots for the same lot');
+      }
+      continue;
+    }
+    unique.set(lot.lotId, { lotId: lot.lotId, artisanId: lot.artisanId, budget_millimes: normalized });
+  }
+  const groups = new Map<string, ArtisanBudgetLot[]>();
+  const unassigned: ArtisanBudgetLot[] = [];
+  for (const lot of unique.values()) {
+    if (lot.artisanId === null) unassigned.push(lot);
+    else {
+      const group = groups.get(lot.artisanId) ?? [];
+      group.push(lot);
+      groups.set(lot.artisanId, group);
+    }
+  }
+  const checkedSummary = (rows: ReadonlyArray<ArtisanBudgetLot>) => {
+    const summary = summarizeLotBudgets(rows);
+    if (!Number.isSafeInteger(summary.total)) throw new Error('Lot budget total exceeds safe integer range');
+    return summary;
+  };
+  return {
+    project: checkedSummary([...unique.values()]),
+    artisans: [...groups].map(([artisanId, rows]) => ({ artisanId, budget: checkedSummary(rows) })),
+    unassigned: checkedSummary(unassigned),
+  };
+}
