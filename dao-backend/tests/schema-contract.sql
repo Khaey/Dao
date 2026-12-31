@@ -150,6 +150,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102120000'];
   -- Paramètres de chaque profil.
   expected_versions := expected_versions || ARRAY['20270102130000'];
+  -- #979 D16 : état enregistré à la clôture.
+  expected_versions := expected_versions || ARRAY['20270102131500'];
   -- #1088 : suivi des locations.
   expected_versions := expected_versions || ARRAY['20270102140000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
