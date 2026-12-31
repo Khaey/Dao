@@ -106,6 +106,15 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 
+  // Référentiel réel : ajouter les ouvrages compatibles dans le lot du chantier, sans simuler l'API BTP.
+  await page.goto(`/app/projects/${project.projectId}?tab=lots`);
+  for (const [term, label] of [['carrelage', /Carrelage et faïence/], ['peinture', /Préparation des supports et peinture/]] as const) {
+    await lot.getByRole('button', { name: /Ajouter des ouvrages au lot/ }).click();
+    await lot.getByLabel('Rechercher un ouvrage').fill(term);
+    await lot.getByRole('checkbox', { name: label }).check();
+    await lot.getByRole('button', { name: /Ajouter 1 ouvrage/ }).click();
+    await expect(lot.getByTestId('work-item').filter({ hasText: label })).toBeVisible();
+  }
   await page.setViewportSize(info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
   // #1010 — Même chantier CI jetable, plan architectural fictif détaillé reprenant les cotes de la maquette Cord.
   const doc = '00000000-0000-4000-8000-000000000001', revision = '00000000-0000-4000-8000-000000000002';
@@ -186,6 +195,29 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   }
   await page.evaluate(() => window.scrollTo(0,0));
   await page.screenshot({ path: info.outputPath('1010-quantites.png'), fullPage: true });
-  await nav.getByRole('button', { name: /Échelle/ }).click();
+  for (const [name, work] of [
+    ['Conserver · Séjour · Sol', /Carrelage et faïence/],
+    ['Conserver · Séjour · Murs intérieurs à enduire ou peindre', /Préparation des supports et peinture/],
+    ['Conserver · Cuisine · Sol', /Carrelage et faïence/],
+  ] as const) {
+    const checkbox = quantities.getByRole('checkbox', { name, exact: true });
+    await expect(checkbox).not.toBeChecked();
+    await checkbox.check();
+    const select = quantities.getByLabel(name.replace('Conserver', 'Ouvrage du référentiel'), { exact: true });
+    await expect(select.locator('option:checked')).toHaveText(work);
+  }
+  const add = page.getByRole('button', { name: 'Ajouter au brouillon du métré' });
+  await expect(add).toBeEnabled();
+  await page.evaluate(() => window.scrollTo(0,0));
+  await page.screenshot({ path: info.outputPath('1010-quantites-cochees.png'), fullPage: true });
+  await add.click();
+  await expect(page.getByText('3 quantités enregistrées', { exact: true })).toBeVisible();
+  await expect(add).toBeDisabled();
+  await page.goto(`/app/projects/${project.projectId}/metres`);
+  for (const label of ['Séjour · Sol', 'Séjour · Murs intérieurs à enduire ou peindre', 'Cuisine · Sol']) {
+    await expect(page.getByRole('button', { name: new RegExp(label) })).toHaveCount(1);
+  }
+  await page.getByRole('button', { name: 'Métré sur plan' }).click();
+  await page.getByLabel('Plan du dossier').selectOption(revision);
   await expect(nav.getByText('À calibrer')).toBeVisible();
 });
