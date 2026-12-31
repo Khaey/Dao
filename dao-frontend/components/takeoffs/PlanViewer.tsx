@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Move, Plus, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Move, MousePointer2, SquareDashed, Slash, DoorOpen, Undo2, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { ToolButton } from '../ui';
 import { signedDocumentUrl, type DossierDocument } from '../documents/dossier-model';
 import { distance, type Point } from './planGeometry';
@@ -56,6 +56,12 @@ export default function PlanViewer({
   onPages,
   zone,
   colors,
+  compact = false,
+  otherTraces,
+  onUndo,
+  onContour,
+  onLine,
+  onOpening,
 }: {
   file: DossierDocument;
   page: number;
@@ -66,6 +72,12 @@ export default function PlanViewer({
   onPages: (n: number) => void;
   zone?: Point[];
   colors?: boolean;
+  compact?: boolean;
+  otherTraces?: { points: Point[]; closed: boolean }[];
+  onUndo?: () => void;
+  onContour?: () => void;
+  onLine?: () => void;
+  onOpening?: () => void;
 }) {
   const [frame, setFrame] = useState<Frame>(),
     [error, setError] = useState(false);
@@ -134,10 +146,19 @@ export default function PlanViewer({
   const displayed = points.map((p, i) => (cursor && drag.current?.index === i ? cursor : p));
   const path = (p: Point[]) => p.map(({ x, y }) => x + ',' + y).join(' ');
   return (
-    <div className="min-w-0">
-      <div className="relative overflow-hidden rounded-xl border bg-white">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-panel border border-deck-line bg-white lg:flex-row">
+      {!compact && <div role="toolbar" aria-label="Outils du plan" className="order-2 flex gap-1 border-t border-deck-line bg-deck-card p-1 lg:order-1 lg:flex-col lg:border-r lg:border-t-0">
+        <ToolButton aria-pressed={pan} onClick={() => setPan(true)}><Move size={17} aria-hidden />Déplacer</ToolButton>
+        {onContour ? <>
+          <ToolButton onClick={() => { setPan(false); onContour(); }}><SquareDashed size={17} aria-hidden />Contour</ToolButton>
+          <ToolButton onClick={() => { setPan(false); onLine?.(); }}><Slash size={17} aria-hidden />Ligne</ToolButton>
+          {onOpening && <ToolButton onClick={onOpening}><DoorOpen size={17} aria-hidden />Ouverture</ToolButton>}
+        </> : <ToolButton aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points</ToolButton>}
+        <ToolButton disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
+      </div>}
+      <div className="relative order-1 min-w-0 flex-1 overflow-hidden lg:order-2">
         <svg
-          className="h-[50dvh] min-h-72 w-full touch-none lg:h-[68vh]"
+          className={compact ? "aspect-[4/3] w-full" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
           aria-label="Plan à mesurer"
           viewBox={rotated ? '0 0 ' + h + ' ' + w : '0 0 ' + w + ' ' + h}
           onPointerDown={(e) => {
@@ -194,6 +215,7 @@ export default function PlanViewer({
                 strokeWidth={radius / 3}
               />
             )}
+            {otherTraces?.map((t, i) => t.closed ? <polygon key={i} points={path(t.points)} className="fill-vif/5 stroke-vif/50" strokeWidth={radius / 3} /> : <polyline key={i} points={path(t.points)} fill="none" className="stroke-vif/50" strokeWidth={radius / 3} />)}
             <g className="stroke-vif" strokeWidth={radius / 2} fill="none">
               {colors ? (
                 <>
@@ -228,13 +250,12 @@ export default function PlanViewer({
             <path d="M-14 0H14 M0 -14V14" className="stroke-vif" />
           </svg>
         )}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2 rounded-field border border-deck-line bg-deck-card p-2 text-sm font-semibold">
+      {!compact && <div className="flex flex-wrap gap-1 border-t border-deck-line bg-deck-card p-1 text-xs font-semibold">
         <ToolButton aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
         <ToolButton onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden />Recentrer</ToolButton>
         <ToolButton aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
         <ToolButton onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />Tourner 90°</ToolButton>
-        <ToolButton aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={15} aria-hidden />{pan ? 'Reprendre la visée' : 'Déplacer le plan'}</ToolButton>
+      </div>}
       </div>
     </div>
   );
