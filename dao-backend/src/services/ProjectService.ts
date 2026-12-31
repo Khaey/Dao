@@ -295,7 +295,7 @@ export class ProjectService {
   }
 
   async noteExistingTeamV2(input: Record<string, unknown>) {
-    if (!input.request_id || !input.operation_id || !['price_noted', 'payment_noted', 'note'].includes(String(input.kind))) {
+    if (!input.request_id || !input.operation_id || !['price_noted', 'payment_noted', 'scope_noted', 'note'].includes(String(input.kind))) {
       throw new DomainError('Note ou montant invalide.', 'BAD_REQUEST');
     }
     const amount = input.amount_millimes ?? null;

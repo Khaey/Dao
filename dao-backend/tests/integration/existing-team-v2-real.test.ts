@@ -31,7 +31,7 @@ test('#1114 V2 foundation: JWT ownership, account opt-in, concurrent create and 
   const args={p_project_id:pid,p_title:'Fixture V2',p_governorate_id:gov.data!.id,p_delegation_id:null,p_locality_id:null,p_team:team};
   assert.ok((await client.db.rpc('create_existing_team_v2',args)).error);
   assert.ok((await anon.rpc('create_existing_team_v2',args)).error);
-  const setting={key:'client.existing_team_notebook',scope:'account',user_id:client.id,reason:'Synthetic V2 disposable fixture'};
+  const setting={key:'client.existing_team_notebook',scope:'account',user_id:client.id,reason:'Synthetic V2 disposable fixture',valid_until:'2099-01-01T00:00:00Z'};
   const enable=await operator.db.rpc('admin_setting_command',{p_action:'set',p_input:{...setting,value:true,expected_override_id:null}});
   assert.ifError(enable.error);
   try {

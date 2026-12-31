@@ -41,7 +41,7 @@ export default function ProjectInvitation() {
     setSaving(true); setError('');
     try {
       const id = await projectApi<string>('/api/projects/invitations/respond', { token, accept });
-      if (accept) router.push(`/app/projects/${id}`); else setDeclined(true);
+      if (accept) router.push(preview?.identity_required ? `/app/projects/${id}/shared-notes` : `/app/projects/${id}`); else setDeclined(true);
     } catch (exception: any) { setError(exception.message); } finally { setSaving(false); }
   }
   const returnTo = `/invite/${token}`;

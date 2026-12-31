@@ -135,4 +135,6 @@ const { existingTeamV2Identity }=await import('./existing-team-v2-identity-cases
 await existingTeamV2Identity({db,as,client,other,contractor});
 const { existingTeamV2Consultation }=await import('./existing-team-v2-consultation-cases.mjs');
 await existingTeamV2Consultation({db,as,client,other,contractor});
+const {existingTeamV2Reviews}=await import('./existing-team-v2-review-cases.mjs');
+await existingTeamV2Reviews({db,as,client,other,contractor});
 await db.close();

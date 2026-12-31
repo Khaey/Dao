@@ -13,7 +13,7 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
   const auth=createClient(url,key,opts);
   const signed=await auth.auth.signInWithPassword({email:e2eAdmin!.email,password:e2eAdmin!.password});expect(signed.error).toBeNull();
   const operator=createClient(url,key,{...opts,global:{headers:{Authorization:'Bearer '+signed.data.session!.access_token}}});
-  const setting={key:'client.existing_team_notebook',scope:'account',user_id:e2eClient!.id,reason:'Synthetic V2 E2E fixture'};
+  const setting={key:'client.existing_team_notebook',scope:'account',user_id:e2eClient!.id,reason:'Synthetic V2 E2E fixture',valid_until:'2099-01-01T00:00:00Z'};
   const enable=await operator.rpc('admin_setting_command',{p_action:'set',p_input:{...setting,value:true,expected_override_id:null}});
   expect(enable.error).toBeNull();
   try{
@@ -70,7 +70,15 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     await signOut(page);await login(page,e2eArtisan!);await page.goto(link);
     await page.getByRole('button',{name:'Confirmer mon identité'}).click();
     await page.getByRole('button',{name:'Confirmer et rejoindre le chantier'}).click();
-    await expect(page).toHaveURL(new RegExp('/app/projects/'+projectId+'$'));
+    await expect(page).toHaveURL(new RegExp('/app/projects/'+projectId+'/shared-notes$'));
+    await page.goto('/app');await signOut(page);await login(page,e2eClient!);
+    await page.goto('/app/projects/'+projectId+'/existing-team');
+    await page.getByRole('button',{name:'Partager pour confirmation'}).first().click();
+    await page.getByRole('dialog').getByRole('button',{name:'Partager',exact:true}).click();
+    await page.goto('/app');await signOut(page);await login(page,e2eArtisan!);
+    await page.goto('/app/projects/'+projectId+'/shared-notes');
+    await page.getByRole('button',{name:'Confirmer',exact:true}).first().click();
+    await expect(page.getByText('Confirmé par l’artisan')).toBeVisible();
     const assigned=await adminRows('project_requests',`project_id=eq.${projectId}&select=id,contractor_member_id`);
     expect(assigned).toHaveLength(3);expect(assigned.every((r:any)=>r.contractor_member_id&&r.contractor_member_id===assigned[0].contractor_member_id)).toBeTruthy();
 
