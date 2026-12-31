@@ -85,7 +85,8 @@ test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran c
   await expect(page.getByRole('search').getByLabel('Rechercher un chantier suivi')).toBeVisible();
 });
 
-test('Avis : navigation Admin visible et accès Client refusé', async ({ page, e2eAdmin, e2eClient }) => {
+test('Avis : navigation Admin visible et accès Client refusé', async ({ page, e2eAdmin, e2eClient }, info) => {
+  test.setTimeout(180_000);
   expect(e2eAdmin).toBeTruthy();
   expect(e2eClient).toBeTruthy();
 
@@ -107,14 +108,8 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   await expect(page.getByRole('link', { name: 'Avis', exact: true })).toHaveCount(0);
   await page.goto('/app/dao/reviews');
   await expect(page.getByRole('alert').filter({ hasText: 'Action non autorisée pour cet avis.' })).toBeVisible();
-});
-
-
-test('OPT5 #1115 : carte chantier ancrée, défilement indépendant, RTL et mobile', async ({page,e2eClient}, info) => {
-  expect(e2eClient).toBeTruthy();
-  test.setTimeout(180_000);
+  // OPT5 #1115 : carte chantier ancrée, défilement indépendant, RTL et mobile.
   await page.setViewportSize({width:1440,height:900});
-  await login(page,e2eClient!);
   const project = await createProjectWithMainLot(page,info,'carte-chantier-titre-long-avec-plusieurs-mots-pour-verifier-la-hauteur-du-menu');
   await page.goto('/app/projects/'+project.projectId);
   const card = page.getByTestId('sidebar-project-card');
@@ -163,4 +158,6 @@ test('OPT5 #1115 : carte chantier ancrée, défilement indépendant, RTL et mobi
   await expect(page.getByRole('button',{name:'Plus',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('1115-menu-mobile.png')});
+});
+
 });
