@@ -115,13 +115,14 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   await page.goto('/app/projects/'+project.projectId);
   await todayRead;
   const card = page.getByTestId('sidebar-project-card');
-  const progress = card.getByRole('progressbar', {name:'Avancement global'});
+  const progress = card.getByRole('progressbar');
   const nav = card.locator('xpath=ancestor::aside').getByRole('navigation');
   const projectsLink = nav.getByRole('link', {name:'Mes chantiers', exact:true});
   await expect(card).toContainText(project.title);
   await expect(card.locator('img')).toBeVisible();
   await expect(card.getByRole('link')).toHaveCount(0);
   await expect(progress).toBeVisible();
+  await expect(progress).toHaveAccessibleName('Avancement global');
   await expect(progress).toHaveAttribute('aria-valuemin','0');
   await expect(progress).toHaveAttribute('aria-valuemax','100');
   // No tracked progress on this draft: keep an honest neutral gauge, not a fictional 0%.
