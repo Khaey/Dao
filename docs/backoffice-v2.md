@@ -55,6 +55,15 @@ les nouvelles lignes, soumissions de brouillons et attributions de cette publica
 Les offres et snapshots déjà soumis restent inchangés. Les professionnels ayant
 soumis gardent accès à leur publication historique.
 
+#1114 (tranche API) : avant d'appeler la commande de publication, l'API
+refuse la sélection entière si elle contient un lot actuellement rattaché à
+un professionnel ou faisant l'objet d'une invitation Contractor pending non
+expirée. Elle ne modifie aucun snapshot ni ne publie silencieusement les
+autres lots. Ce contrôle de confort n'est pas une garantie atomique : la
+commande SQL reste l'autorité ; la garde sous verrou projet et le consentement
+explicite du Client pour chaque lot sont des prérequis à la livraison complète
+de #1114. Les dossiers historiques ne sont pas reclassés.
+ 
 Les autres lots restent ouverts. Le retrait du dernier ferme la publication.
 Une correction crée des versions nouvelles, exige l’approbation de la dernière
 version, puis une nouvelle identité de publication. Une publication fermée ne

@@ -81,6 +81,14 @@ test('Client avec équipe existante : invitation, chantier commun et publication
     await reviewer.goto(`/app/dao/publications/new?project_id=${project.projectId}`);
     await expect(reviewer.locator('label').filter({ hasText: 'Lot principal E2E' }).getByRole('checkbox')).not.toBeChecked();
     await expect(reviewer.locator('label').filter({ hasText: 'Plomberie à rechercher' }).getByRole('checkbox')).toBeChecked();
+    // #1114: deliberately try to include the known artisan's lot. The API
+    // refuses the entire selection, without silently publishing a subset.
+    const directLot = reviewer.locator('label').filter({ hasText: 'Lot principal E2E' }).getByRole('checkbox');
+    await directLot.check();
+    await reviewer.getByRole('button', { name: 'Publier le DAO' }).click();
+    await expect(reviewer.getByRole('alert')).toContainText('Un lot confié directement');
+    expect(await adminRows('publications', `project_id=eq.${project.projectId}&select=id`)).toHaveLength(0);
+    await directLot.uncheck();
     await reviewer.getByRole('button', { name: 'Publier le DAO' }).click();
     await expect(reviewer).toHaveURL(/\/app\/publications\/[0-9a-f-]{36}$/);
     const publicationId = reviewer.url().split('/').pop()!;
