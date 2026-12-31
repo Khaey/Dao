@@ -46,7 +46,7 @@ test('Documents privés : dépôt, consultation, retrait et confidentialité', a
   await openProjectTab(page, 'Aujourd’hui');
   await page.getByText('Coordonnées privées / Accès chantier — ouvrir').click();
   await expect(page.getByRole('heading', { name: 'Informations privées et confidentielles' })).toBeVisible();
-  await expect(page.getByText('Réservées aux participants disposant d’une autorisation explicite. Jamais visibles sur le marketplace.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Accessibles uniquement aux personnes habilitées. Jamais visibles sur le marketplace.', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Adresse exacte')).toHaveValue('Sahloul 3, près de la mosquée');
   await page.getByLabel('Adresse exacte').fill('12 rue de Sahloul, Sousse');
   await page.getByLabel('Instructions d’accès').fill('Appeler avant l’arrivée.');
