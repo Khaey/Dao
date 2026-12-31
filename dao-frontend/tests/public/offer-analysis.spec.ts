@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { analyseOffer, caughtUp } from '../../lib/offer-analysis';
+import { summarizeComparableOfferPrices } from '../../lib/offer-summary';
 import { noSideScroll, signIn } from './support/signed-in';
 
 // Analyse D.A.O. d'une offre (#1012) : calcul pur, puis écran du Client avec une base simulée.
@@ -15,6 +16,20 @@ const first = offer(0, 15360, [line(0, 0, 52), line(0, 1, 20), line(0, 2, 28)]);
 const second = offer(1, 17130, [line(1, 0, 50), line(1, 1, 21), line(1, 2, 27), line(1, 3, 21)]);
 const third = offer(2, 18900, [line(2, 0, 57), line(2, 1, 22), line(2, 2, 30), line(2, 3, 24)]);
 const all = [first, second, third];
+
+test('un prix partiel ne fausse ni l’offre complète la moins chère ni l’écart', () => {
+  expect(summarizeComparableOfferPrices([
+    { priceMillimes: 18_920_000, complete: true },
+    { priceMillimes: 17_130_000, complete: true },
+    { priceMillimes: 5_000_000, complete: false },
+  ])).toEqual({ completeCount: 2, lowestMillimes: 17_130_000, spreadMillimes: 1_790_000 });
+
+  expect(summarizeComparableOfferPrices([
+    { priceMillimes: 5_000_000, complete: false },
+    { priceMillimes: 6_000_000, complete: false },
+  ])).toEqual({ completeCount: 0, lowestMillimes: null, spreadMillimes: null });
+});
+
 
 test('un ouvrage oublié est estimé avec la quantité des autres offres', () => {
   const result = analyseOffer(first, null, all, works, ranges, 19);
