@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Card, DataTable, StatusBadge, ToolButton, type DataColumn } from '../ui';
 import { StaffButton } from '../backoffice/PageChrome';
 import { fieldClass, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
@@ -29,6 +29,9 @@ type Props = {
   error: string;
 };
 type ShapeKind = 'piece' | 'line' | 'slab';
+type Trace = { id: string; kind: ShapeKind; points: Point[]; name: string; height: string; heightConfirmed: boolean; thickness: string; openings: Opening[]; openingsConfirmed: boolean };
+const emptyTrace = (id: string, kind: ShapeKind, name: string): Trace => ({ id, kind, name, points: [], height: '', heightConfirmed: false, thickness: '', openings: [], openingsConfirmed: false });
+type GroupedRow = QuantityRow & { trace: Trace; quantityKey: string };
 
 const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 4 });
 const formatQuantity = (n: number, precision: number) => n.toFixed(precision).replace('.', ',');
@@ -74,7 +77,7 @@ export default function PlanTakeoff(props: Props) {
       <label className="sr-only" htmlFor="takeoff-plan">Plan du dossier</label>
       <select
         id="takeoff-plan"
-        className={fieldClass}
+        className={`${fieldClass} max-w-full sm:max-w-md`}
         disabled={props.busy}
         value={id}
         onChange={(event) => {
@@ -138,20 +141,36 @@ function Workspace({
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const [acceptedScale, setAcceptedScale] = useState(false);
-  const [kind, setKind] = useState<ShapeKind>('piece');
-  const [traces, setTraces] = useState<Record<ShapeKind, Point[]>>({ piece: [], line: [], slab: [] });
-  const [name, setName] = useState('');
-  const [height, setHeight] = useState('');
-  const [thickness, setThickness] = useState('');
-  const [openings, setOpenings] = useState<Opening[]>([]);
-  const [openingsConfirmed, setOpeningsConfirmed] = useState(false);
-  const [heightConfirmed, setHeightConfirmed] = useState(false);
+  const [traces, setTraces] = useState<Trace[]>([emptyTrace('1', 'piece', '')]);
+  const [activeId, setActiveId] = useState('1');
+  const nextId = useRef(2);
+  const trace = traces.find((candidate) => candidate.id === activeId) ?? traces[0];
+  const { kind, points, name, height, thickness, openings, openingsConfirmed, heightConfirmed } = trace;
+  function editTrace(changes: Partial<Trace>) {
+    setTraces(previous => previous.map(current => current.id === trace.id ? { ...current, ...changes } : current));
+  }
+  const setName = (name: string) => editTrace({ name });
+  const setHeight = (height: string) => editTrace({ height, heightConfirmed: false });
+  const setThickness = (thickness: string) => editTrace({ thickness });
+  const setOpenings = (openings: Opening[]) => editTrace({ openings, openingsConfirmed: false });
+  const setOpeningsConfirmed = (openingsConfirmed: boolean) => editTrace({ openingsConfirmed });
+  const setHeightConfirmed = (heightConfirmed: boolean) => editTrace({ heightConfirmed });
+  function addTrace(kind: ShapeKind) {
+    const id = String(nextId.current++);
+    const count = traces.filter(t => t.kind === kind).length + 1;
+    setTraces(previous => [...previous, emptyTrace(id, kind, kind === 'piece' ? 'Pièce ' + count : kind === 'slab' ? 'Dalle ' + count : 'Ligne ' + count)]);
+    setActiveId(id);
+  }
+  function selectKind(kind: ShapeKind) {
+    const existing = traces.find(t => t.kind === kind);
+    if (existing) setActiveId(existing.id);
+    else addTrace(kind);
+  }
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
 
-  const scale = calibration(marks, first, second);
-  const points = traces[kind];
+  const scale = useMemo(() => calibration(marks, first, second), [marks, first, second]);
   const line = kind === 'line';
   const slab = kind === 'slab';
   const room = kind === 'piece';
@@ -160,49 +179,57 @@ function Workspace({
   const activePoints = step === 0 ? (zoning ? zone : marks) : points;
   const updatePoints = step === 0
     ? (zoning ? setZone : setMarks)
-    : (next: Point[]) => setTraces((previous) => ({ ...previous, [kind]: next }));
+    : (next: Point[]) => editTrace({ points: next });
   const photo = plan.photo;
 
-  const rows = useMemo<QuantityRow[]>(() => {
+  const rows = useMemo<GroupedRow[]>(() => traces.flatMap(trace => {
+    const { kind, points, thickness, height, heightConfirmed, openingsConfirmed, openings } = trace;
+    const line = kind === 'line', slab = kind === 'slab';
+    const shape = scale && measure(points, scale.scale, !line);
     if (!shape) return [];
+    function group(rows: QuantityRow[]): GroupedRow[] {
+      return rows.map(row => ({ ...row, key: trace.id + ':' + row.key, quantityKey: row.key, trace }));
+    }
     if (line)
-      return [{ key: 'line', title: 'Ligne · longueur de maçonnerie', unit: 'm', value: shape.length, formula: 'Longueur de la ligne tracée', referenceTerms: /maçon|mur porteur|mur de|brique|bloc béton/i }];
+      return group([{ key: 'line', title: 'Ligne · longueur de maçonnerie', unit: 'm', value: shape.length, formula: 'Longueur de la ligne tracée', referenceTerms: /maçon|mur porteur|mur de|brique|bloc béton/i }]);
     if (slab) {
       const volume = positive(thickness) ? (shape.area * positive(thickness)) / 100 : null;
-      return [
+      return group([
         { key: 'slab-area', title: 'Surface du contour extérieur', unit: 'm2', value: shape.area, formula: 'Contour extérieur séparé · murs compris', displayOnly: true },
         { key: 'slab-volume', title: 'Dalle · volume', unit: 'm3', value: volume, formula: `${fmt(shape.area)} m² × ${thickness || 'épaisseur à indiquer'} cm / 100`, unavailable: positive(thickness) ? undefined : 'Indiquer l’épaisseur', referenceTerms: /dalle|plancher|béton|ossature/i },
-      ];
+      ]);
     }
     const wallsReady = positive(height) > 0 && heightConfirmed && openingsConfirmed;
     const openingsReady = openingsConfirmed && openings.every((opening) => positive(opening.width) > 0 && positive(opening.height) > 0);
     const invalidOpeningHeight = openings.some((opening) => positive(height) > 0 && positive(opening.height) > positive(height));
     const completedFinish = openingsReady && wallsReady ? finishes(shape.length, height, openings, true) : null;
     const plinthsReady = openingsReady ? finishes(shape.length, '', openings, true) : null;
-    return [
+    return group([
       { key: 'floor', title: 'Sol', unit: 'm2', value: shape.area, formula: 'Surface du contour intérieur', referenceTerms: /sol|carrelage|faïence|revêtement/i },
       { key: 'walls', title: 'Murs intérieurs à enduire ou peindre', unit: 'm2', value: completedFinish?.walls ?? null, formula: `${fmt(shape.length)} m × ${height || 'hauteur à indiquer'} m − ouvertures`, unavailable: !positive(height) || !heightConfirmed ? 'Indiquer la hauteur' : !openingsConfirmed ? 'Confirmer portes et fenêtres' : !openingsReady || invalidOpeningHeight ? 'Vérifier les ouvertures' : undefined, referenceTerms: /enduit|peinture|plâtre|revêtement.*mur|mur.*(enduit|peint|plâtre)/i },
       { key: 'baseboards', title: 'Plinthes', unit: 'm', value: plinthsReady?.base ?? null, formula: `${fmt(shape.length)} m − largeur des portes`, unavailable: !openingsConfirmed ? 'Confirmer portes et fenêtres' : !openingsReady ? 'Vérifier les ouvertures' : undefined, referenceTerms: /plinthe/i },
-    ];
-  }, [shape, line, slab, thickness, room, height, heightConfirmed, openingsConfirmed, openings]);
+    ]);
+  }), [traces, scale]);
 
   const eligible = (row: QuantityRow) => row.value !== null && Number.isFinite(row.value) && row.value > 0 && !row.unavailable;
   const optionsFor = (row: QuantityRow) => items.filter((item) => item.unit === row.unit && (!row.referenceTerms || row.referenceTerms.test(item.label)));
-  const scopeFor = (row: QuantityRow) => {
+  const scopeFor = (row: GroupedRow) => {
+    const { points, kind } = row.trace;
     const shapeKey = `${marks.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}|${points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}|${first}|${second}|${zone.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}`;
-    const scope = `plan-${plan.file.id.slice(0, 8)}-${plan.revision.slice(0, 8)}-${page}-${kind}-${row.key}-${stableHash(shapeKey)}`;
+    const scope = `plan-${plan.file.id.slice(0, 8)}-${plan.revision.slice(0, 8)}-${page}-${kind}-${row.quantityKey}-${stableHash(shapeKey)}`;
     return scopeKeyFrom(scope).slice(0, 80);
   };
-  const isUsed = (row: QuantityRow, itemId: string) => usedScopes.some(
+  const isUsed = (row: GroupedRow, itemId: string) => usedScopes.some(
     (used) => used.workItemId === itemId && used.scopeKey === scopeFor(row),
   );
   const selectedRows = rows.filter((row) => row.key in selection && !sent.includes(row.key));
-  const matched = (row: QuantityRow) => items.find(
+  const matched = (row: GroupedRow) => items.find(
     (item) => item.id === selection[row.key] && item.unit === row.unit && optionsFor(row).some((option) => option.id === item.id),
   );
-  const valid = step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
+  const uniqueScopes = new Set(selectedRows.map(row => selection[row.key] + ':' + scopeFor(row)));
+  const valid = uniqueScopes.size === selectedRows.length && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
     const item = matched(row);
-    return Boolean(item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
+    return Boolean(row.trace.name.trim() && item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
   });
 
   function field(label: string, value: string, set: (value: string) => void, onEdit?: () => void) {
@@ -210,7 +237,7 @@ function Workspace({
       <label className="block text-sm font-semibold text-ink">
         {label}
         <input
-          className={`${fieldClass} mt-1`}
+          className={`${fieldClass} mt-1 sm:max-w-32`}
           inputMode="decimal"
           maxLength={14}
           value={value}
@@ -224,13 +251,9 @@ function Workspace({
   }
 
   function clearTraces() {
-    setTraces({ piece: [], line: [], slab: [] });
-    setOpenings([]);
-    setOpeningsConfirmed(false);
-    setHeight('');
-    setHeightConfirmed(false);
-    setThickness('');
-    setName('');
+    setTraces([emptyTrace('1', 'piece', '')]);
+    setActiveId('1');
+    nextId.current = 2;
     setSelection({});
     setSent([]);
   }
@@ -257,7 +280,7 @@ function Workspace({
           action: 'enter_quantity',
           work_item_id: item.id,
           scope_key: scopeFor(row),
-          label: `${name.trim()} · ${row.title}`.slice(0, 160),
+          label: `${row.trace.name.trim()} · ${row.title}`.slice(0, 160),
           reference,
           quantity: { value: row.value.toFixed(6), unit: item.unit },
         });
@@ -269,41 +292,16 @@ function Workspace({
     }
   }
 
-  const columns: DataColumn<QuantityRow>[] = [
-    {
-      id: 'work',
-      header: 'Ouvrage et calcul',
-      cell: (row) => (
-        <div className="min-w-0">
-          <p className="font-semibold text-ink">{row.title}</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink/65">{row.formula}</p>
-          {row.unavailable && <p className="mt-1 text-xs font-semibold text-ink/65">{row.unavailable}</p>}
-          {row.key === 'baseboards' && optionsFor(row).length === 0 && <StatusBadge vivid tone="neutral">Hors référentiel</StatusBadge>}
-        </div>
-      ),
-    },
-    {
-      id: 'quantity',
-      header: 'Quantité',
-      align: 'right',
-      cell: (row) => {
-        const item = matched(row);
-        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? '—' : `${item ? formatQuantity(row.value, item.precision) : fmt(row.value)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
-      },
-    },
-    {
-      id: 'keep',
-      header: 'Ajouter au brouillon',
-      cell: (row) => {
+  function choice(row: GroupedRow) {
         const options = optionsFor(row);
         const checked = row.key in selection;
         const chosen = matched(row);
         const alreadyAdded = chosen ? isUsed(row, chosen.id) : false;
         if (row.displayOnly) return <StatusBadge vivid tone="neutral">Surface calculée</StatusBadge>;
         if (!eligible(row) && !checked) return <span className="text-xs text-ink/60">{row.unavailable ?? 'Quantité à vérifier'}</span>;
-        if (!options.length && !checked) return <span className="text-xs text-ink/60">Aucun ouvrage compatible</span>;
+        if (!options.length && !checked) return <span className="text-xs text-ink/60">Aucun ouvrage compatible dans les lots du chantier. Ajoutez un ouvrage adapté dans Travaux.</span>;
         return (
-          <div className="min-w-40 space-y-2">
+          <div className="min-w-0 space-y-1">
             <label className="flex min-h-10 items-center gap-2 font-semibold">
               <input
                 type="checkbox"
@@ -337,6 +335,31 @@ function Workspace({
             {sent.includes(row.key) && <StatusBadge vivid tone="success">Brouillon enregistré</StatusBadge>}
           </div>
         );
+ 
+  }
+
+  const columns: DataColumn<GroupedRow>[] = [
+    {
+      id: 'work',
+      header: 'Ouvrage et calcul',
+      cell: row => (
+        <div className="min-w-0 space-y-1">
+          <div className="min-w-0">
+            <p className="font-semibold text-ink">{row.title}</p>
+            <p className="text-xs leading-relaxed text-ink/65">{row.formula}</p>
+            {row.quantityKey === 'baseboards' && optionsFor(row).length === 0 && <StatusBadge vivid tone="neutral">Hors référentiel</StatusBadge>}
+          </div>
+          {choice(row)}
+        </div>
+      ),
+    },
+    {
+      id: 'quantity',
+      header: 'Quantité',
+      align: 'right',
+      cell: (row) => {
+        const item = matched(row);
+        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? '—' : `${item ? formatQuantity(row.value, item.precision) : fmt(row.value)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
       },
     },
   ];
@@ -348,7 +371,7 @@ function Workspace({
                   {!!height && positive(height) > 0 && (
                     <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={heightConfirmed} onChange={(event) => setHeightConfirmed(event.target.checked)} /><span>Je confirme cette hauteur.</span></label>
                   )}
-                  <fieldset className="space-y-2 border-t border-deck-line pt-3">
+                  <fieldset id="plan-openings" className="space-y-2 border-t border-deck-line pt-3">
                     <legend className="text-sm font-bold">Portes et fenêtres</legend>
                     <div className="flex flex-wrap gap-2">
                       {(['Porte', 'Fenêtre'] as const).map((type) => <ToolButton key={type} onClick={() => { setOpenings([...openings, { type, width: '', height: '' }]); setOpeningsConfirmed(false); }}>+ {type}</ToolButton>)}
@@ -398,7 +421,7 @@ function Workspace({
       </nav>
 
       <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
-        <section aria-label="Plan à mesurer" className="min-w-0">
+        <section aria-label="Plan à mesurer" className={step === 2 ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
           <PlanViewer
             file={plan.file}
             page={page}
@@ -408,6 +431,12 @@ function Workspace({
             closed={step > 0 && !line}
             zone={multipleScales ? zone : undefined}
             colors={step === 0 && !zoning}
+            compact={step === 2}
+            otherTraces={step > 0 ? traces.filter(t => t.id !== trace.id && t.points.length > 1).map(t => ({ points: t.points, closed: t.kind !== 'line' })) : undefined}
+            onUndo={step < 2 ? () => { updatePoints(activePoints.slice(0, -1)); if (step === 0) setAcceptedScale(false); else { setSelection({}); } } : undefined}
+            onContour={step === 1 ? () => { if (line) selectKind('piece'); } : undefined}
+            onLine={step === 1 ? () => { if (!line) selectKind('line'); } : undefined}
+            onOpening={step === 1 && room ? () => document.getElementById('plan-openings')?.scrollIntoView({ block: 'center' }) : undefined}
             change={step > 1 ? undefined : (next) => {
               if (zoning && next.length === 2 && (Math.abs(next[0].x - next[1].x) < 2 || Math.abs(next[0].y - next[1].y) < 2)) return;
               updatePoints(next);
@@ -423,7 +452,7 @@ function Workspace({
           />
         </section>
 
-        <Card className="min-w-0 space-y-3 p-4">
+        <Card className="flex min-w-0 flex-col gap-3 p-3 lg:p-4">
           {step === 0 && (
             <>
               <div>
@@ -454,7 +483,7 @@ function Workspace({
                 Plusieurs échelles sur cette page
               </label>
               {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
-              <StaffButton className="w-full" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
+              <StaffButton className="mt-auto w-full" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
             </>
           )}
 
@@ -464,22 +493,26 @@ function Workspace({
                 <h2 className="text-base font-bold">Tracer une mesure</h2>
                 <p className="mt-1 text-sm text-ink/65">Touchez chaque angle, puis déplacez un point pour le corriger.</p>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-field bg-deck-closed p-1" role="group" aria-label="Type de tracé">
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Type de tracé">
                 {([['piece', 'Pièce'], ['line', 'Ligne'], ['slab', 'Dalle']] as const).map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={kind === value} className={kind === value ? 'min-h-10 rounded-chip bg-deck-card px-2 text-sm font-bold text-vif shadow-sm' : 'min-h-10 rounded-chip px-2 text-sm font-semibold text-ink'} onClick={() => { setKind(value); setSelection({}); setSent([]); }}>{label}</button>
+                  <button key={value} type="button" aria-pressed={kind === value} className={kind === value ? 'min-h-10 rounded-chip bg-deck-card px-2 text-sm font-bold text-vif shadow-sm' : 'min-h-10 rounded-chip px-2 text-sm font-semibold text-ink'} onClick={() => selectKind(value)}>{label}</button>
                 ))}
               </div>
+              <div role="group" aria-label="Contours tracés" className="flex flex-wrap gap-2">
+                {traces.map(t => <button key={t.id} type="button" aria-pressed={t.id === trace.id} className={t.id === trace.id ? 'rounded-chip border border-vif bg-deck-open px-2 py-1 text-sm font-semibold' : 'rounded-chip border border-deck-line px-2 py-1 text-sm'} onClick={() => setActiveId(t.id)}>{t.name || 'Pièce sans nom'}</button>)}
+                <button type="button" className={secondaryAction} onClick={() => addTrace('piece')}>+ Contour</button>
+              </div>
+              <label className="block text-sm font-semibold">Pièce ou repère<input className={fieldClass} maxLength={80} value={name} onChange={event => setName(event.target.value)} /></label>
               <p className="text-sm">
                 {slab ? 'Contour extérieur de dalle, séparé du contour intérieur de la pièce et facultatif. Les murs sont compris.' : line ? 'Tracez une ligne distincte, par exemple pour une maçonnerie mesurée en longueur.' : 'Contour intérieur de la pièce.'}
               </p>
-              {!!shape && <p className="rounded-field bg-deck-open p-3 font-bold tabular-nums">{line ? `${fmt(shape.length)} m` : `${fmt(shape.area)} m² · ${fmt(shape.length)} m de tour`}</p>}
+              {!!shape && <dl className="grid grid-cols-2 gap-2">{!line && <div className="rounded-field border border-deck-line p-2"><dt className="text-xs text-ink/65">{slab ? 'Surface' : 'Sol'}</dt><dd className="text-lg font-bold tabular-nums">{formatQuantity(shape.area, 2)} m²</dd></div>}<div className="rounded-field border border-deck-line p-2"><dt className="text-xs text-ink/65">{line ? 'Longueur' : slab ? 'Tour extérieur' : 'Tour de la pièce'}</dt><dd className="text-lg font-bold tabular-nums">{formatQuantity(shape.length, 2)} m</dd></div></dl>}
               {points.length >= (line ? 2 : 3) && !shape && <p role="alert" className="text-sm font-semibold text-red-700">Tracé croisé ou dégénéré. Déplacez un angle.</p>}
               <div className="flex flex-wrap gap-2">
-                <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: points.slice(0, -1) }))}>Annuler le dernier point</ToolButton>
-                <ToolButton disabled={!points.length} onClick={() => setTraces((previous) => ({ ...previous, [kind]: [] }))}>Effacer ce tracé</ToolButton>
+                <ToolButton disabled={!points.length} onClick={() => { editTrace({ points: [] }); setSelection({}); }}>Effacer ce tracé</ToolButton>
               </div>
               {measureDetails}
-              <StaffButton className="w-full" disabled={!shape || !acceptedScale} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
+              <StaffButton className="mt-auto w-full" disabled={!rows.length || !acceptedScale} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
             </>
           )}
 
@@ -489,16 +522,15 @@ function Workspace({
                 <h2 className="text-base font-bold">Quantités à ajouter</h2>
                 <p className="mt-1 text-sm text-ink/65">Aucune ligne n’est sélectionnée. Choisissez un ouvrage du référentiel pour chaque quantité.</p>
               </div>
-              <label className="block text-sm font-semibold text-ink">
-                Pièce ou repère
-                <input className={`${fieldClass} mt-1`} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-              </label>
-              {measureDetails}
-              {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} className="bg-deck-card" empty="Aucune quantité calculable." />}
+              {traces.filter(t => rows.some(row => row.trace.id === t.id)).map(t => <div key={t.id} className="min-w-0 space-y-1">
+                <label className="flex items-center gap-2 text-sm font-semibold">Pièce ou repère<input className={fieldClass} maxLength={80} value={t.name} onChange={event => setTraces(previous => previous.map(candidate => candidate.id === t.id ? { ...candidate, name: event.target.value } : candidate))} /></label>
+                <button type="button" className={secondaryAction} onClick={() => { setActiveId(t.id); setSelection({}); setStep(1); }}>Modifier les mesures</button>
+              </div>)}
+              {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({ key: row.trace.id, label: row.trace.name || 'Pièce sans nom' })} groupNoun={['quantité', 'quantités']} className="bg-deck-card" empty="Aucune quantité calculable." />}
               {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
-              <StaffButton className="w-full" disabled={!name.trim() || !valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</StaffButton>
+              <StaffButton className="w-full" disabled={!valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</StaffButton>
               {sent.length > 0 && <StatusBadge vivid tone="success">{sent.length} quantité{sent.length > 1 ? 's' : ''} enregistrée{sent.length > 1 ? 's' : ''}</StatusBadge>}
-              <button type="button" className={secondaryAction} onClick={() => { clearTraces(); setStep(1); }}>Nouveau tracé</button>
+              <button type="button" className={secondaryAction} onClick={() => { addTrace('piece'); setStep(1); }}>Nouveau tracé</button>
             </>
           )}
         </Card>
