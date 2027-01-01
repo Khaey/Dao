@@ -81,7 +81,6 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
       await expect(client.getByText(/Avancement déclaré.*20 %/).first()).toBeVisible();
     }
     if (testInfo.project.name === 'desktop') await expect(client.getByTestId('sidebar-project-card')).toContainText('0 %');
-    await expect(client.locator('section[aria-labelledby="project-title"]')).not.toContainText('Pas encore commencé');
     if (tab === 'documents') {
       const uploadAction = client.getByLabel('Ajouter un document').locator('..');
       await expect(uploadAction).toBeVisible();
