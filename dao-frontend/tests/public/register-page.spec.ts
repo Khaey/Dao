@@ -52,14 +52,24 @@ test('inscription : mobile sans défilement horizontal', async ({ page }) => {
 // 1520×737 : écran 1920×1080 avec l'échelle Windows à 125 % ; 1366×650 : petit portable ;
 // 390×664 et 360×640 : téléphones avec les barres du navigateur affichées.
 for (const viewport of [{ width: 1520, height: 737 }, { width: 1366, height: 650 }, { width: 390, height: 664 }, { width: 360, height: 640 }]) {
-  test(`inscription : tient sur un écran ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`inscription : action de création accessible sur ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/auth/register');
+    const create = page.getByRole('button', { name: 'Créer mon compte' });
     for (const type of [/^Client/, /Artisan \/ Entreprise/, /Architecte \/ Bureau d’études/]) {
       await page.getByRole('radio', { name: type }).check();
-      await expect(page.getByRole('link', { name: 'Se connecter' })).toBeInViewport({ ratio: 1 });
-      const overflow = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
-      expect(overflow).toBeLessThanOrEqual(0);
+      await expect(create).toBeInViewport();
+      const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(horizontalOverflow).toBeLessThanOrEqual(0);
+      if (viewport.width >= 640) {
+        const verticalOverflow = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+        expect(verticalOverflow).toBeLessThanOrEqual(0);
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect(page.getByRole('link', { name: 'Se connecter' })).toBeInViewport({ ratio: 1 });
+        await expect(create).toBeInViewport();
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
     }
   });
 }

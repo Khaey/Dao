@@ -17,3 +17,12 @@ export function redirectToLoginAfterExpiry() {
 let deliberateSignOut = false;
 export function noteDeliberateSignOut() { deliberateSignOut = true; }
 export function wasDeliberateSignOut() { return deliberateSignOut; }
+
+// A public professional CTA can return only to that same, valid client profile.
+// Keep the target narrow so authentication parameters cannot redirect to another app area.
+const PROFESSIONAL_APP_PATH = /^\/app\/professionals\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function professionalSelectionReturn(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const value = params.get('returnTo') ?? params.get('retour');
+  return value && PROFESSIONAL_APP_PATH.test(value) ? value : null;
+}

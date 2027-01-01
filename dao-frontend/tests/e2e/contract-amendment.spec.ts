@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noSideScroll, signIn } from './support/signed-in';
+import { noSideScroll, signIn } from '../public/support/signed-in';
 
 // Avenant : écrans avec API simulée. Le contrat signé reste intact ; les mêmes parties signent, D.A.O. en dernier.
 const id = (n: number) => `20000000-0000-4000-8000-0000000000${n}`;
@@ -16,10 +16,14 @@ const amendment = (state: string, extra: object = {}) => ({ id: id(16), referenc
   content: { ...content, changesMillimes: '1500000', totalMillimes: '43500000', amendment: { number: 1, changes, extraDays: 6, previousMillimes: '42000000' } }, dao: { signer, signedAt: null, documentId: null, note: null }, ...extra });
 const draft = { canEdit: true, canDeposit: true, canWithdraw: true };
 async function shot(page: Page, name: string) {
-  await noSideScroll(page); const dir = process.env.CONTRACT_SHOTS; if (!dir) return;
+  await noSideScroll(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, height: await page.evaluate(() => { scrollTo(0, 0); return document.documentElement.scrollHeight; }) }); await page.waitForTimeout(400);
-  await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}.png`, fullPage: true }); await page.setViewportSize(size);
+  // Save each PNG in the uploaded test-results folder and attach it to the Playwright report.
+  const imagePath = test.info().outputPath(`1083-${name}-${test.info().project.name}.png`);
+  await page.screenshot({ path: imagePath, fullPage: true });
+  await test.info().attach(`1083-${name}-${test.info().project.name}`, { path: imagePath, contentType: 'image/png' });
+  await page.setViewportSize(size);
 }
 async function open(page: Page, { dao = true, items = [] as object[], total = '43500000', canAmend = true } = {}) {
   const sent: any[] = []; let now = items;

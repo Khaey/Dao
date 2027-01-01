@@ -73,12 +73,16 @@ export default function ProjectFollowUpPage() {
   const current = available.includes(section) ? section : 'planning';
   // Section demandée par le lien, droits pas encore lus : attendre, sans lire tout le planning pour rien (#992).
   const waiting = section !== 'planning' && current === 'planning' && !settled;
-  // Quantités, modifications et conditions : options rangées sous « Plus » ; celle qui est ouverte reste affichée.
+  // Sur PC, les sections complémentaires restent sous « Plus ». Sur mobile, elles sont toutes accessibles dans la rangée défilante.
   const [showAll, setShowAll] = useState(false);
   const later = available.filter(item => ['metres', 'perimetre', 'conditions'].includes(item) && item !== current);
-  const shown = showAll ? available : available.filter(item => !later.includes(item));
-  // Mobile : la pastille active reste visible dans la rangée défilante, sans déplacer la page.
-  const showTab = useCallback((tab: HTMLButtonElement | null) => { const row = tab?.closest('nav'); if (tab && row && row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.offsetLeft - 16; }, []);
+  const showTab = useCallback((tab: HTMLButtonElement | null) => {
+    const row = tab?.closest('nav');
+    if (!tab || !row || row.scrollWidth <= row.clientWidth) return;
+    const bounds = row.getBoundingClientRect(), item = tab.getBoundingClientRect();
+    if (item.left < bounds.left) row.scrollLeft -= bounds.left - item.left;
+    else if (item.right > bounds.right) row.scrollLeft += item.right - bounds.right;
+  }, []);
   const choose = (next: Section) => {
     setSection(next);
     try { const url = new URL(window.location.href); if (next === 'planning') url.searchParams.delete('section'); else url.searchParams.set('section', next); url.searchParams.delete('choix'); url.searchParams.delete('de'); window.history.replaceState(window.history.state, '', url.pathname + url.search); } catch { /* history indisponible */ }
@@ -89,11 +93,14 @@ export default function ProjectFollowUpPage() {
 
   return <section className="mx-auto w-full max-w-7xl space-y-4">
     <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Avancement, dates et documents de vos lots, au même endroit.</ProjectHero>
-    {available.length > 1 && <nav aria-label="Sections du suivi" className="pt-3 min-[701px]:-mx-1 min-[701px]:overflow-x-auto min-[701px]:px-1">
-      <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 min-[701px]:flex min-[701px]:min-w-max">{shown.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
-        className={'min-h-11 rounded-chip border px-2.5 py-1.5 text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ' + (current === item ? 'border-vif bg-vif text-ink' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
-        {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="min-h-11 rounded-chip border border-deck-line bg-transparent px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{showAll ? 'Moins' : 'Plus'}</button>}</div>
-    </nav>}
+    {available.length > 1 && <div>
+      <p id="followup-scroll-hint" className="mb-1 text-xs text-ink/70 min-[701px]:hidden">Faites défiler horizontalement pour voir toutes les sections.</p>
+      <nav aria-label="Sections du suivi" aria-describedby="followup-scroll-hint" tabIndex={0} className="pt-2 -mx-1 overflow-x-auto px-1 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+        <div className="flex min-w-max gap-2">{available.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} onFocus={event => showTab(event.currentTarget)} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
+          className={'min-h-11 whitespace-nowrap rounded-chip border px-2.5 py-1.5 text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ' + (!showAll && later.includes(item) ? 'min-[701px]:hidden ' : '') + (current === item ? 'border-vif bg-vif text-ink' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
+          {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="hidden min-[701px]:inline-flex min-h-11 items-center rounded-chip border border-deck-line bg-transparent px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{showAll ? 'Moins' : 'Plus'}</button>}</div>
+      </nav>
+    </div>}
     {waiting && <Card className="p-5 text-sm text-ink/70"><p role="status">Chargement…</p></Card>}
     {current === 'planning' && !waiting && <>
       {viewer && !viewer.staff && <ControlCards projectId={projectId} />}

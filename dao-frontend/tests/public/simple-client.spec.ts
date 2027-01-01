@@ -361,3 +361,21 @@ test('Équipe : le souhait des Paramètres ouvre le bon choix, sans inviter pers
   await radio.nth(0).check(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toHaveCount(0); expect(calls).toEqual(['forget_project_controller_wish_v1']);
   await page.reload(); await expect(radio.nth(0)).toBeChecked();
 });
+
+test('budget : aucune modification et modifications acceptées de solde nul restent distinctes', async ({ page }) => {
+  await signIn(page, { lots: true, dates: true, started: true });
+  let acceptedCount = 0;
+  await page.route('**/api/projects/budget**', route => route.fulfill({ json: { data: {
+    projectId: id, nonContractual: true, planned: { available: false },
+    awarded: { count: 1, amountMillimes: '30000000' },
+    acceptedChanges: { acceptedCount, netMillimes: '0', plusMillimes: acceptedCount ? '1000000' : '0', minusMillimes: acceptedCount ? '1000000' : '0' },
+    revisedAwardedMillimes: '30000000', situations: { byStatus: {}, quantityOnly: true }, lots: [],
+  } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const changes = page.getByTestId('project-budget-tiles').locator(':scope > div').nth(2);
+  await expect(changes).toContainText('Aucune');
+  acceptedCount = 2;
+  await page.reload();
+  await expect(changes).toContainText(/0\s*TND/);
+  await expect(changes).not.toContainText('Aucune');
+});

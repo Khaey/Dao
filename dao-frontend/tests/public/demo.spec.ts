@@ -41,9 +41,24 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await expect(sections.getByRole('button',{name:'Carnet de chantier'})).toBeVisible();
   await expect(sections.getByRole('button',{name:'Paiements'})).toBeVisible();
   if(info.project.name==='mobile') {
-    expect(await sections.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-    const tabs=await sections.getByRole('button').evaluateAll(items=>items.map(el=>({left:el.getBoundingClientRect().left,top:el.getBoundingClientRect().top})));
-    expect(new Set(tabs.map(tab=>tab.top)).size).toBeGreaterThan(1);
+    expect(await sections.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+    const tabs=await sections.getByRole('button').evaluateAll(items=>items.map(el=>({top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height})));
+    expect(new Set(tabs.map(tab=>tab.top)).size).toBe(1);
+    expect(tabs.every(tab=>tab.height>=44)).toBe(true);
+    const first=sections.getByRole('button',{name:'Lots et planning',exact:true});
+    const journal=sections.getByRole('button',{name:'Carnet de chantier',exact:true});
+    await sections.getByRole('button').last().focus();
+    expect(await sections.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+    await first.focus();
+    await first.press('Tab');
+    await expect(journal).toBeFocused();
+    await journal.press('Enter');
+    await expect(journal).toHaveAttribute('aria-current','true');
+    const payments=sections.getByRole('button',{name:'Paiements',exact:true});
+    await payments.tap();
+    await expect(payments).toHaveAttribute('aria-current','true');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-current','true');
   }
   await capture('suivi-onglets');
   const action=a.getByRole('button',{name:'Déclarer l’avancement',exact:true});
@@ -107,6 +122,10 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   const tiles=app.getByTestId('project-budget-tiles');
   await expect(tiles.locator(':scope > div')).toHaveCount(4);
   expect(await tiles.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(info.project.name==='mobile'?2:4);
+  const changes=tiles.locator(':scope > div').nth(2);
+  await expect(changes).toContainText('Aucune');
+  await expect(changes).toContainText('modification acceptée');
+  await expect(changes).not.toContainText('—');
   await tiles.scrollIntoViewIfNeeded();
   await capture('budget-indicateurs');
   await app.getByTestId('budget-payments').scrollIntoViewIfNeeded();
@@ -329,8 +348,11 @@ test('Architecte · missions, étude, contrôle et honoraires fictifs',async({pa
   await route('/app/projects/00000000-0000-4000-8000-000000100001?tab=equipe');
   await expect(app.getByText('Étude de rénovation du séjour',{exact:true})).toBeVisible();
   const review=app.getByRole('button',{name:'Revue technique terminée',exact:true});
-  await expect(review).toHaveCSS('background-color','rgb(242, 107, 29)');
-  await expect(review).toHaveCSS('color','rgb(16, 27, 26)');
+  const receive=app.getByRole('button',{name:'Réception technique',exact:true});
+  await expect(receive).toHaveCSS('background-color','rgb(242, 107, 29)');
+  await expect(receive).toHaveCSS('color','rgb(16, 27, 26)');
+  await expect(review).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(review).toHaveCSS('border-top-style','solid');
   await review.scrollIntoViewIfNeeded();
   await capture('client-revue-action');
   await review.click();
