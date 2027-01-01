@@ -19,7 +19,7 @@ export default function AddPhotos({ files, lots, lotId, projectTitle, onBack, on
   const [lot, setLot] = useState(lotId);
   const current = lots.find(item => item.awardItemId === lot) ?? lots[0];
   const [note, setNote] = useState(''); const [place, setPlace] = useState(''); const [otherPlace, setOtherPlace] = useState(false);
-  const [percent, setPercent] = useState(current.percent);
+  const [percent, setPercent] = useState(current.declaredPercent ?? current.percent);
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
   const id = useId(); const started = useRef(false); const camera = useRef<HTMLInputElement>(null);
 
@@ -32,12 +32,12 @@ export default function AddPhotos({ files, lots, lotId, projectTitle, onBack, on
   }
   useEffect(() => { if (!started.current) { started.current = true; void add(files.slice(0, MAX)); } }, [files]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
-  function chooseLot(next: string) { setLot(next); setPlace(''); setOtherPlace(false); setPercent(lots.find(item => item.awardItemId === next)!.percent); }
+  function chooseLot(next: string) { const selected = lots.find(item => item.awardItemId === next)!; setLot(next); setPlace(''); setOtherPlace(false); setPercent(selected.declaredPercent ?? selected.percent); }
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!photos.length) { setError('Ajoutez au moins une photo.'); return; }
     setSaving(true); setError('');
-    try { await onSend({ awardItemId: current.awardItemId, note: note.trim().length < 3 ? `${note.trim()} Photo du chantier`.trim() : note.trim(), place: place.trim() || null, percent: percent === current.percent ? null : percent, photos: photos.map(photo => photo.blob) }); }
+    try { await onSend({ awardItemId: current.awardItemId, note: note.trim().length < 3 ? `${note.trim()} Photo du chantier`.trim() : note.trim(), place: place.trim() || null, percent: percent === (current.declaredPercent ?? current.percent) ? null : percent, photos: photos.map(photo => photo.blob) }); }
     catch { setError('Ce téléphone n’a plus assez de place pour garder l’envoi. Libérez de l’espace puis réessayez.'); setSaving(false); }
   }
   const label = 'mb-1.5 block text-[14.5px] font-bold text-ink';
@@ -62,7 +62,7 @@ export default function AddPhotos({ files, lots, lotId, projectTitle, onBack, on
       </div></div>
       <div role="group" aria-label="Avancement du lot"><span className={label}>Avancement du lot <span className="font-normal text-ink/60">(facultatif)</span></span><div className="flex items-center gap-3 sm:max-w-sm">
         <button type="button" aria-label="Moins 5 %" disabled={percent <= 0} onClick={() => setPercent(value => Math.max(0, value - 5))} className={step}><Minus size={20} aria-hidden="true" /></button>
-        <p className="flex-1 text-center" aria-live="polite"><span className="block text-[26px] font-extrabold leading-tight tabular-nums">{percent} %</span><span className="block text-[13.5px] text-ink/70">{percent === current.percent ? 'Inchangé' : `${current.percent} % avant cet envoi`}</span></p>
+        <p className="flex-1 text-center" aria-live="polite"><span className="block text-[26px] font-extrabold leading-tight tabular-nums">{percent} %</span><span className="block text-[13.5px] text-ink/70">{percent === (current.declaredPercent ?? current.percent) ? 'Inchangé' : `${current.declaredPercent ?? current.percent} % avant cet envoi`}</span></p>
         <button type="button" aria-label="Plus 5 %" disabled={percent >= 100} onClick={() => setPercent(value => Math.min(100, value + 5))} className={step}><Plus size={20} aria-hidden="true" /></button>
       </div></div>
     </div>

@@ -11,7 +11,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'contract_suggested' | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
   | 'material_choice_to_answer' | 'material_choice_answered'
-  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
+  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'site_progress_review' | 'site_progress_decision' | 'insurance_expiring'
   | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
   | 'supply_sale_request' | 'supply_sale_order' | 'supply_sale_delivery' | 'supply_sale_issue' | 'supply_sale_answer' | 'supply_sale_payment' | 'supply_sale_rental'
   | 'supply_buy_quote' | 'supply_buy_issue' | 'supply_buy_answer' | 'supply_buy_payment' | 'supply_buy_rental'
@@ -62,6 +62,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   engineering_mandate_paid: 'Paiement noté : à confirmer', engineering_mandate_payment_disputed: 'Architecte : paiement non reçu',
   offer_opinion_requested: 'Offre reçue : votre avis est attendu', offer_opinion_received: 'Avis de l’architecte sur les offres',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
+  site_progress_review: 'Avancement à confirmer', site_progress_decision: 'Décision du Client sur l’avancement',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -129,7 +130,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
     if (kind !== 'technical_control_result') return `/app/engineering/controls?controle=${control}`;
     return workspace === 'contractor' ? `/app/native-execution/${targetId}?controle=${control}` : `/app/projects/${targetId}?tab=works&controle=${control}`;
   }
-  if (kind.startsWith('site_photo')) return `/app/carnet/${targetId}?photo=${notificationId(sourceId)}`;
+  if (kind.startsWith('site_photo') || kind.startsWith('site_progress_')) return `/app/carnet/${targetId}?photo=${notificationId(sourceId)}`;
   if (kind.startsWith('situation_')) return `/app/native-execution/${targetId}`;
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);

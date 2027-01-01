@@ -48,21 +48,59 @@ test('#619 project_today_v1 : avancement pondéré, droits inchangés', async ()
   assert.ifError((await admin.from('bid_versions').update({status:'submitted',submitted_at:new Date().toISOString()}).eq('id',bv.id)).error);
   const award=await insert('awards',{project_id:project,contractor_id:profile.id,status:'confirmed'});
   const percents=[80,20],amounts=[300000,100000];
+  const eventIds:string[]=[];
   for (const [i,l] of lots.entries()) {
     const ai=await insert('award_items',{award_id:award.id,project_id:project,contractor_id:profile.id,request_id:l.req,bid_item_id:l.item,agreed_millimes:amounts[i],active:true});
-    await insert('site_log_events',{project_id:project,award_item_id:ai.id,request_id:l.req,actor_id:pro.id,event_kind:'progress',
+    const ev=await insert('site_log_events',{project_id:project,award_item_id:ai.id,request_id:l.req,actor_id:pro.id,event_kind:'progress',
       declared_status:'in_progress',progress_percent:percents[i],note:'Avancement déclaré',idempotency_key:'today-'+randomUUID(),command_payload:{}});
+    eventIds.push(ev.id as string);
   }
   for (const who of [owner,pro,reviewer]) {
     const r=await who.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(r.error);
-    assert.equal(r.data.global_percent,65);
-    assert.equal(r.data.lots_total,2);assert.equal(r.data.lots_running,2);assert.equal(r.data.lots_done,0);
+    assert.equal(r.data.global_percent,0,'déclaré ne vaut pas officiel');
+    assert.deepEqual(r.data.lots.map((x:any)=>x.percent),[0,0]);
+    assert.deepEqual(r.data.lots.map((x:any)=>x.declared_percent),[80,20]);
+    assert.deepEqual(r.data.lots.map((x:any)=>x.agreement_status),['pending','pending']);
+    assert.equal(r.data.lots_total,2);assert.equal(r.data.lots_running,0,'pending declared progress is not official running progress');assert.equal(r.data.lots_done,0);
+    assert.deepEqual(r.data.lots.map((x:any)=>x.declared_status),['in_progress','in_progress']);
     assert.equal(r.data.weighted_by,'agreed_millimes');
     assert.equal(r.data.lots.length,2);
   }
-  for (const who of [other,stranger]) {
+  const confirmedFirst=await owner.db.rpc('record_site_observation',{p_event_id:eventIds[0],p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:'confirm-'+randomUUID()});assert.ifError(confirmedFirst.error);
+  let afterFirst=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(afterFirst.error);assert.equal(afterFirst.data.global_percent,60);
+  const challengeOfConfirmed=await owner.db.rpc('record_site_observation',{p_event_id:eventIds[0],p_outcome:'disputed',p_reason:'Je demande une vérification',p_idempotency_key:'recheck-'+randomUUID()});assert.ifError(challengeOfConfirmed.error);
+  afterFirst=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(afterFirst.error);assert.equal(afterFirst.data.global_percent,60,'contester une version confirmée conserve le dernier officiel');
+  // Old technical validation and consultation cannot confirm a progress event.
+  const legacy=await owner.db.rpc('record_site_observation',{p_event_id:eventIds[1],p_outcome:'technical_validated',p_reason:'Contrôle technique isolé',p_idempotency_key:'technical-'+randomUUID()});assert.ifError(legacy.error);
+  afterFirst=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(afterFirst.error);assert.equal(afterFirst.data.global_percent,60);
+  const confirmedSecond=await owner.db.rpc('record_site_observation',{p_event_id:eventIds[1],p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:'confirm-'+randomUUID()});assert.ifError(confirmedSecond.error);
+  let official=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(official.error);assert.equal(official.data.global_percent,65);
+  // A new 50% declaration stays pending and retains the previously confirmed 80% official value.
+  const newDeclaration=await insert('site_log_events',{project_id:project,award_item_id:official.data.lots.find((x:any)=>x.declared_percent===80).award_item_id,
+    request_id:lots[0].req,actor_id:pro.id,event_kind:'progress',declared_status:'in_progress',progress_percent:50,note:'Version corrigée',idempotency_key:'today-'+randomUUID(),command_payload:{}});
+  official=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(official.error);assert.equal(official.data.global_percent,65);
+  assert.equal(official.data.lots.find((x:any)=>x.declared_percent===50).percent,80);
+  // The superseded declaration cannot be confirmed after a newer version exists.
+  const stale=await owner.db.rpc('record_site_observation',{p_event_id:eventIds[0],p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:'stale-'+randomUUID()});
+  assert.ok(stale.error,'stale version rejected');
+  const contested=await owner.db.rpc('record_site_observation',{p_event_id:newDeclaration.id,p_outcome:'disputed',p_reason:'Je conteste ce pourcentage',p_idempotency_key:'contest-'+randomUUID()});assert.ifError(contested.error);
+  official=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(official.error);assert.equal(official.data.global_percent,65);
+  assert.equal(official.data.lots.find((x:any)=>x.declared_percent===50).agreement_status,'contested');
+  const corrected=await insert('site_log_events',{project_id:project,award_item_id:newDeclaration.award_item_id,request_id:lots[0].req,actor_id:pro.id,
+    event_kind:'progress',declared_status:'in_progress',progress_percent:50,note:'Version corrigée après contestation',idempotency_key:'today-'+randomUUID(),command_payload:{}});
+  official=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(official.error);assert.equal(official.data.global_percent,65);
+  const confirmationKey='confirm-'+randomUUID();
+  const confirmedCorrection=await owner.db.rpc('record_site_observation',{p_event_id:corrected.id,p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:confirmationKey});assert.ifError(confirmedCorrection.error);
+  official=await owner.db.rpc('project_today_v1',{p_project_id:project});assert.ifError(official.error);assert.equal(official.data.global_percent,43);
+  assert.equal(official.data.lots.find((x:any)=>x.declared_percent===50).percent,50);
+  const idempotent=await owner.db.rpc('record_site_observation',{p_event_id:corrected.id,p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:confirmationKey});assert.ifError(idempotent.error);
+  assert.equal(idempotent.data.id,confirmedCorrection.data.id,'same command is idempotent');
+  assert.equal((await owner.db.from('site_client_observations').select('id').eq('event_id',corrected.id).eq('outcome','progress_confirmed')).data?.length,1,'no duplicate confirmation');
+  for (const who of [other,stranger,reviewer,pro]) {
     const r=await who.db.rpc('project_today_v1',{p_project_id:project});
-    assert.ok(r.error,'accès refusé hors participants');
+    if (who===reviewer || who===pro) { assert.ifError(r.error); } else assert.ok(r.error,'accès refusé hors participants');
+    const decision=await who.db.rpc('record_site_observation',{p_event_id:eventIds[0],p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:'wrong-role-'+randomUUID()});
+    assert.ok(decision.error,'seul le Client du chantier peut confirmer');
   }
   const denied=await anon.rpc('project_today_v1',{p_project_id:project});
   assert.ok(denied.error,'anon sans EXECUTE');
