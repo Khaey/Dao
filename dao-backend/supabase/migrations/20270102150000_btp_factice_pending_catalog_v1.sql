@@ -6,7 +6,7 @@ do $$
 declare d text; n int;
 begin
   -- 1. Statut : seules les lignes factices, avec leur dernière révision vérifiée, passent en « à vérifier ».
-  update public.btp_sim_rates r set status='pending', updated_at=now()
+  update public.btp_sim_rates r set status='pending', verified_revision=null, verified_at=null, updated_at=now()
    where r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other'))
      and exists(select 1 from public.btp_sim_rate_revisions v join public.btp_sim_sources s on s.id=v.source_id
                 where v.rate_id=r.id and v.revision=r.verified_revision and s.code='valeur-factice-dao');
@@ -20,6 +20,13 @@ begin
   end if;
   d := replace(d, $a$r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other'))$a$,
     $b$(r.status='verified' or (r.status='pending' and exists(select 1 from public.btp_sim_rate_revisions fv join public.btp_sim_sources fs on fs.id=fv.source_id
-        where fv.rate_id=r.id and fv.revision=r.verified_revision and fs.code='valeur-factice-dao'))) and (r.measure='duration' or r.project_kind in ('building','other'))$b$);
+        where fv.rate_id=r.id and fv.revision=coalesce(r.verified_revision,r.current_revision) and fs.code='valeur-factice-dao'))) and (r.measure='duration' or r.project_kind in ('building','other'))$b$);
+  -- 3. Révision publiée : pour une ligne « à vérifier », la révision courante (celle qui a été vérifiée avant).
+  if (length(d) - length(replace(d, 'dao_private.btp_sim_rate_json(r,r.verified_revision) order by r.measure', ''))) = 0
+     or (length(d) - length(replace(d, 'v.revision=r.verified_revision', ''))) = 0 then
+    raise exception using errcode='22023', message='btp_sim_catalog_v1: revision anchors not found';
+  end if;
+  d := replace(d, 'dao_private.btp_sim_rate_json(r,r.verified_revision) order by r.measure', 'dao_private.btp_sim_rate_json(r,coalesce(r.verified_revision,r.current_revision)) order by r.measure');
+  d := replace(d, 'v.revision=r.verified_revision', 'v.revision=coalesce(r.verified_revision,r.current_revision)');
   execute d;
 end $$;
