@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { noSideScroll, signIn } from './support/signed-in';
 
 // Fiches lisibles sans compte et date de fin d'assurance : API simulée, noms d'exemple (les droits sont prouvés en base).
-const uid = (n: number) => `70000000-0000-4000-8000-00000000000${n}`;
+const uid = (n: number) => `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const card = (n: number, name: string, type: string, trades: string[], areas: string[], rating: number | null, reviews: number, years: number, works: number, photo = true) => ({ id: uid(n), name, type, trades, areas, city: 'Nabeul', rating, reviews, years, works, photo_id: photo ? uid(n) : null });
 const rows = [
   card(1, 'Exemple Carrelage', 'artisan', ['Revêtements'], ['Nabeul', 'Sousse'], 4.7, 6, 12, 8), card(2, 'Exemple Électricité', 'company', ['Électricité'], ['Tunis', 'Ariana', 'Ben Arous'], 4.5, 4, 9, 5),
@@ -74,6 +74,29 @@ test('fiche publique → inscription : conserve le professionnel choisi sur PC e
   await page.goto('/auth/register?returnTo=' + encodeURIComponent('//external.example'));
   await expect(page.getByRole('radio', { name: /Client/ })).not.toBeChecked();
   await expect(page.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/auth/login');
+});
+
+test('annuaire : 20 entrées de recette isolées restent filtrables sur PC et mobile', async ({ page }, info) => {
+  const fixtures = Array.from({ length: 20 }, (_, index) => {
+    const number = index + 1;
+    const electrician = number % 2 === 0;
+    return card(number, 'Recette isolée ' + String(number).padStart(2, '0'), electrician ? 'company' : 'artisan',
+      [electrician ? 'Électricité' : 'Plomberie'], [electrician ? 'Sousse' : 'Nabeul'], 4.6, 2, 5, 1);
+  });
+  await api(page, fixtures);
+  await page.goto('/professionnels');
+  const table = page.getByRole('grid', { name: 'Professionnels' });
+  await expect(page.getByRole('heading', { level: 1, name: /Trouver un professionnel/ })).toBeVisible();
+  await expect(table.getByRole('link', { name: /Voir la fiche de Recette isolée/ })).toHaveCount(20);
+  await expect(page.getByText('20 professionnels ·')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await shot(page, 'annuaire-20-fixtures', info.project.name);
+  await page.screenshot({ path: info.outputPath('directory-20-fixtures.png'), fullPage: true });
+
+  await page.getByRole('group', { name: 'Métiers' }).getByRole('button', { name: 'Électricité 10' }).click();
+  await expect(table.getByRole('link', { name: /Voir la fiche de Recette isolée/ })).toHaveCount(10);
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('Recette isolée 20 Sousse');
+  await expect(table.getByRole('link', { name: 'Voir la fiche de Recette isolée 20' })).toHaveCount(1);
 });
 test('aucune fiche, ou fiche retirée : message clair', async ({ page }) => {
   await api(page, []);
