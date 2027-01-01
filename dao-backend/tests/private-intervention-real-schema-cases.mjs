@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 // Full fresh schema, simulated JWT claims. Real HTTP/JWT remains a separate CI gate.
-export async function privateInterventionRealSchema({ db, as, client, other }) {
+export async function privateInterventionRealSchema({ db, as, client, other, contractor }) {
   const gov = (await db.query("select id from public.governorates where code='E2E_TEST'")).rows[0].id;
   const trade = (await db.query("select id from public.trades where code='plumbing'")).rows[0].id;
   const project = randomUUID(), operation = randomUUID();
@@ -24,5 +24,30 @@ export async function privateInterventionRealSchema({ db, as, client, other }) {
   const intent = (await db.query('select consultation_intent from public.project_requests where id=$1', [request])).rows[0];
   assert.equal(intent.consultation_intent, 'private');
   await as(other, () => assert.rejects(db.query('select public.private_interventions_v1($1)', [project]), { code: '42501' }));
+  const rpc = (actor, name, args) => as(actor, () => db.query(
+    'select public.' + name + '(' + args.map((_, i) => '$' + (i + 1)).join(',') + ') result', args
+  ).then(r => r.rows[0].result));
+  const initial = snapshot.artisans.find(a => a.name === 'Artisan initial');
+  const issue = await rpc(client, 'invite_existing_team_v2', [initial.id, null]);
+  await rpc(contractor, 'claim_direct_invitation_1114', [issue.token]);
+  await rpc(client, 'review_direct_invitation_claim_1114', [issue.id, contractor, true]);
+  await rpc(contractor, 'respond_project_invitation', [issue.token, true]);
+  const offer = await rpc(contractor, 'submit_direct_offer_v1', [randomUUID(), initial.lots[0].id, 10000000, 30, 'Maçonnerie', null]);
+  const awarded = await rpc(client, 'award_bid_item_atomic', [randomUUID(), offer.bid_item_id]);
+  const award = awarded.award_item_id;
+  await rpc(client, 'interrupt_private_intervention_v1', [award, randomUUID(), 'Litige']);
+  const before = await rpc(client, 'private_interventions_v1', [project]);
+  assert.equal(before[0].active, true);
+  await assert.rejects(rpc(other, 'interrupt_private_intervention_v1', [award, randomUUID(), 'Litige']), { code: '42501' });
+  const proposal = await rpc(client, 'prepare_private_replacement_v1', [award, randomUUID(), 'Travaux restants distincts', 4500000, 'Artisan B']);
+  await assert.rejects(rpc(client, 'release_private_replacement_v1', [proposal]), { code: '23514' });
+  await rpc(client, 'cancel_award_item_atomic', [randomUUID(), award, 'disagreement', null]);
+  const replacement = await rpc(client, 'release_private_replacement_v1', [proposal]);
+  assert.equal(await rpc(client, 'release_private_replacement_v1', [proposal]), replacement);
+  const old = (await db.query('select active,agreed_millimes from public.award_items where id=$1', [award])).rows[0];
+  assert.equal(old.active, false); assert.equal(String(old.agreed_millimes), '10000000');
+  await assert.rejects(db.query('update public.award_items set active=true where id=$1', [award]), { code: '23514' });
+  const after = await rpc(client, 'private_interventions_v1', [project]);
+  assert.equal(after[0].proposal.releasedRequestId, replacement);
   console.log(JSON.stringify({ suite: 'Phase 3 private lot, invitation without email and cross-account denial', result: 'PASS', scope: 'full PGlite schema, simulated JWT' }));
 }
