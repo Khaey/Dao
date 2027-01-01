@@ -6,10 +6,8 @@ le profil de l’utilisateur connecté quand un lot autorise la déclaration.
 En cas d’échec, l’écran propose de réessayer ; les commandes restent contrôlées
 par le serveur. Test de régression : `native-work-situations.spec.ts`.
 
-La comparaison des offres conserve les offres d’un lot retiré, mais ne propose
-plus de l’attribuer dans cette publication. Le report reste le motif de retrait
-existant, suivi d’une nouvelle publication si nécessaire ; aucun état financier
-ou contractuel n’est créé. Recette : `reliquats-1124.spec.ts`.
+Le traitement des lots non attribués (D02) est suivi séparément dans la
+contribution DEV 21 à #1124 ; aucun état financier ou contractuel n’est créé.
 
 **BIS 3, 13/12/2026 — PR #647, migration unique `20261213120000_site_quantity_evidence_links_v1.sql`. Non fusionnée ni déployée sur DEV avant revue indépendante.**
 
