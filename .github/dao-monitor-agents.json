@@ -450,6 +450,12 @@
       "agent": "CLAUDE Paramètres",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 1124,
+      "agent": "GEM 1",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
