@@ -1,3 +1,4 @@
+import type { Page, TestInfo } from '@playwright/test';
 import { compareDemo } from './support/demo-parity';
 import { test, expect } from './support/fixtures';
 import { createProjectWithMainLot, login, openReview } from './support/flow';
@@ -7,6 +8,13 @@ import { recordE2EValue } from './support/state';
 // #356 P0 (owner report): after a real award — and WITHOUT any team membership — the awarded Artisan finds the
 // chantier in their dashboard and « Mes chantiers », and the winning offer leaves « En cours » for the results.
 // A cancelled award immediately leaves the active space while the history stays readable.
+
+async function saveDeckProof(page: Page, info: TestInfo, name: string) {
+  const path = info.outputPath(`${name}.png`);
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await info.attach(name, { path, contentType: 'image/png' });
+}
+
 test.use({ actionTimeout: 20_000, navigationTimeout: 30_000 });
 
 test('Artisan #356 : chantier attribué visible sans appartenance, offre classée dans les résultats, annulation', async ({ page, browser, e2eClient, e2eReviewer, e2eArtisan, e2eOtherClient }, info) => {
@@ -78,18 +86,14 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await expect(clientTrack.getByRole('heading', { name: 'Lots et planning', exact: true })).toBeVisible();
   await expect(clientRow.getByText('Non renseignées', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.innerWidth)).toBe(viewport.width);
-  await info.attach('opt20-client-' + info.project.name + '-fr-sans-dates', {
-    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-fr-sans-dates');
 
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByText('موش مكتوبة', { exact: true }).first()).toBeVisible();
-  await info.attach('opt20-client-' + info.project.name + '-ar-tn-rtl-sans-dates', {
-    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-ar-tn-rtl-sans-dates');
 
   const [artisanPlanResponse] = await Promise.all([
     artisan.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
@@ -106,18 +110,14 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await expect(artisanTrack.getByRole('heading', { name: 'Lots et planning', exact: true })).toBeVisible();
   await expect(artisanRow.getByText('Non renseignées', { exact: true })).toBeVisible();
   expect(await artisan.evaluate(() => window.innerWidth)).toBe(viewport.width);
-  await info.attach('opt20-artisan-' + info.project.name + '-fr-sans-dates', {
-    body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-fr-sans-dates');
 
   await artisan.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await artisan.reload();
   await expect(artisan.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(artisan.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(artisan.getByText('موش مكتوبة', { exact: true }).first()).toBeVisible();
-  await info.attach('opt20-artisan-' + info.project.name + '-ar-tn-rtl-sans-dates', {
-    body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-ar-tn-rtl-sans-dates');
 
   // An unrelated Client is not an award holder and must be refused by the real JWT-scoped endpoint.
   const outsiderContext = await browser.newContext({ viewport });
@@ -152,18 +152,14 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   const datedClientPlan = await datedClientResponse.json() as any;
   expect(datedClientPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
   await expect(clientRow.getByText(/2027/)).toBeVisible();
-  await info.attach('opt20-client-' + info.project.name + '-fr-avec-dates', {
-    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-fr-avec-dates');
 
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByText(/2027/)).toBeVisible();
-  await info.attach('opt20-client-' + info.project.name + '-ar-tn-rtl-avec-dates', {
-    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-ar-tn-rtl-avec-dates');
 
   await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
   await page.reload();
@@ -185,17 +181,13 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   expect(datedArtisanPlan.data.viewer.workspace).toBe('contractor');
   expect(datedArtisanPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
   await expect(artisan.getByText(/2027/)).toBeVisible();
-  await info.attach('opt20-artisan-' + info.project.name + '-ar-tn-rtl-avec-dates', {
-    body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-ar-tn-rtl-avec-dates');
 
   await artisan.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
   await artisan.reload();
   expect(await artisan.locator('html').getAttribute('dir')).toBeNull();
   await expect(artisanRow.getByText(/2027/)).toBeVisible();
-  await info.attach('opt20-artisan-' + info.project.name + '-fr-avec-dates', {
-    body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-fr-avec-dates');
   await outsiderContext.close();
 
   // Restore the Client publication page for the original award lifecycle assertions below.
