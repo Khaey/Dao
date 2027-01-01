@@ -8,8 +8,11 @@ import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./supp
 async function openReception(page: Page, projectId: string) {
   await page.goto(`/app/native-execution/${projectId}?section=reception`);
   await waitForContent(page);
-  await expect(page.getByText("Chargement de la réception…")).toHaveCount(0, { timeout: 20_000 });
-  return page.getByTestId("project-reception");
+  const ready = page.getByTestId("project-reception");
+  // L'absence instantanée du texte de chargement ne prouve pas que le
+  // composant a monté. Attendre la réponse autorisée OU le refus explicite.
+  await expect(ready.or(page.getByText("La réception est réservée au Client", { exact: false }))).toBeVisible({ timeout: 20_000 });
+  return ready;
 }
 
 test("Réception : rien par défaut, choix du Client, contestation, retrait et refus d’un tiers", async ({ as, snap }, testInfo) => {
@@ -24,18 +27,27 @@ test("Réception : rien par défaut, choix du Client, contestation, retrait et r
   await expectNoHorizontalOverflow(client);
   await required.click();
   await expect(client.getByLabel("Exemplaire signé obligatoire")).toBeVisible();
+  await expect(required).toBeChecked();
+  await expect(required).toBeEnabled();
 
   try {
     // Un Artisan titulaire prépare le procès-verbal de son lot.
     let artisan: Page | null = null; let lot = "";
     for (const role of ["artisanA", "artisanB"] as const) {
       const page = await as(role);
-      await openReception(page, projectId);
+      const reception = await openReception(page, projectId);
+      if (!await reception.isVisible()) continue; // refus explicite, pas de course de chargement
+      await expect(page.getByTestId("reception-rule")).toContainText("Le Client demande un procès-verbal");
       const card = page.getByTestId("lot-reception");
+      const prepare = reception.getByRole("row", { name: /Voir la réception/ }).filter({ hasText: "À préparer" });
+      if (await prepare.count()) await prepare.first().click();
       if (!await card.count()) continue;
+      await expect(card).toBeVisible();
       const leftover = card.getByRole("button", { name: "Retirer", exact: true });
       if (await leftover.count()) { await leftover.click(); await card.getByRole("button", { name: "Retirer", exact: true }).click(); await expect(page.locator("main").getByRole("status")).toContainText("Procès-verbal retiré"); }
-      if (!await card.getByRole("button", { name: "Envoyer le procès-verbal" }).count()) continue;
+      const send = card.getByRole("button", { name: "Envoyer le procès-verbal" });
+      if (await card.getByText("À préparer", { exact: true }).count()) await expect(send).toBeVisible();
+      if (!await send.count()) continue;
       artisan = page; lot = (await card.getByRole("heading", { level: 2 }).innerText()).split("\n")[0].trim(); break;
     }
     expect(artisan, "un Artisan de recette peut préparer un procès-verbal").not.toBeNull();
