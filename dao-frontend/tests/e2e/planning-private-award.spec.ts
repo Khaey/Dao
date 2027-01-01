@@ -60,7 +60,7 @@ test('planning privé : lots attribués, dates absentes, suivi déclaratif et ar
   await expect(page.getByRole('heading', { name: 'Planning des lots attribués' })).toBeVisible();
   await expect(planning.getByText('Lot synthétique maçonnerie planifié')).toBeVisible();
   await expect(planning.getByText('Lot synthétique carrelage à planifier')).toBeVisible();
-  await expect(planning.getByText('À planifier', { exact: false })).toBeVisible();
+  await expect(planning.locator('small').filter({ hasText: 'À planifier' })).toBeVisible();
   await expect(planning.getByText('Lot synthétique sans attribution')).toHaveCount(0);
   await expect(planning.getByRole('link', { name: 'Ouvrir le suivi du chantier →' })).toBeVisible();
 
@@ -135,7 +135,7 @@ test('planning privé : chargement, absence, refus et erreur restent distincts',
   await page.reload();
   const planning = page.getByRole('region', { name: 'Planning des lots attribués' });
   await expect(planning.getByText('Lot privé simple sans dates')).toBeVisible();
-  await expect(planning.getByText('À planifier', { exact: false })).toBeVisible();
+  await expect(planning.locator('small').filter({ hasText: 'À planifier' })).toBeVisible();
   await expect(planning.getByText('Dates non renseignées')).toHaveCount(0);
   await expect(planning.getByRole('link', { name: 'Ouvrir le suivi du chantier →' })).toBeVisible();
   await testInfo.attach('planning-prive-simple-fr-' + testInfo.project.name, {
@@ -149,6 +149,6 @@ test('planning privé : chargement, absence, refus et erreur restent distincts',
 
   mode = 'failed';
   await page.reload();
-  await expect(page.getByRole('alert')).toContainText('Suivi du projet temporairement indisponible.');
+  await expect(planning.getByRole('alert')).toContainText('Suivi du projet temporairement indisponible.');
   await expect(page.getByText('Aucun lot attribué', { exact: true })).toHaveCount(0);
 });
