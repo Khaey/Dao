@@ -66,6 +66,10 @@ test('Ouvrages #577 : lot, sous-lot manuel, ouvrages du référentiel et hors r�
   // Travaux affiche les lots et leurs ouvrages une seule fois ; le tableau de gestion
   // complet reste accessible séparément, sans recopier la liste dans le même écran.
   await expect(page.getByTestId('works-table')).toHaveCount(0);
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await expect(page.locator('[data-works-workspace]').getByRole('button', { name: 'Aide D.A.O.' })).toBeVisible();
+    await expect(page.locator('button.fixed[aria-label="Aide D.A.O."]')).toBeHidden();
+  }
   await page.getByRole('link', { name: 'Ouvrir « Ouvrages et quantités »' }).click();
   await expect(page.getByRole('heading', { name: 'Ouvrages et quantités' })).toBeVisible();
   const table = page.getByRole('grid', { name: 'Ouvrages du chantier' });
