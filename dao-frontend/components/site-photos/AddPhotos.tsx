@@ -22,7 +22,8 @@ export default function AddPhotos({ files, lots, entries, lotId, projectTitle, o
   const [percent, setPercent] = useState(current.percent); const [eventId, setEventId] = useState('');
   const existing = entries.filter(entry => entry.awardItemId === current.awardItemId);
   const selectedEvent = existing.find(entry => entry.id === eventId);
-  const [error, setError] = useState(''); const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(''); const [saving, setSaving] = useState(false); const [arabic, setArabic] = useState(false);
+  useEffect(() => { setArabic(window.localStorage.getItem('dao:langue') === 'ar'); }, []);
   const id = useId(); const started = useRef(false); const camera = useRef<HTMLInputElement>(null);
 
   async function add(list: File[]) {
@@ -56,7 +57,7 @@ export default function AddPhotos({ files, lots, entries, lotId, projectTitle, o
       </ul>
       <input ref={camera} type="file" accept="image/*" multiple hidden data-testid="carnet-more" onChange={event => { void add([...event.target.files ?? []].slice(0, MAX - photos.length)); event.target.value = ''; }} />
       {lots.length > 1 && <label className="block"><span className={label}>Lot</span><select className={cn(fieldClass, 'text-base')} value={current.awardItemId} onChange={event => chooseLot(event.target.value)} translate="no">{lots.map(item => <option key={item.awardItemId} value={item.awardItemId}>{item.title}</option>)}</select></label>}
-      <label className="block"><span className={label}>Rattacher les photos</span><select aria-label="Rattacher les photos" className={cn(fieldClass, 'text-base')} value={eventId} onChange={event => setEventId(event.target.value)}><option value="">Nouvelle déclaration ou intervention</option>{existing.map(entry => <option key={entry.id} value={entry.id}>{entry.percent === null ? 'Intervention' : 'Déclaration'} · {entry.note.slice(0, 100)}</option>)}</select></label>
+      <label className="block"><span className={label}>{arabic ? 'إرفاق الصور' : 'Rattacher les photos'}</span><select aria-label={arabic ? 'إرفاق الصور' : 'Rattacher les photos'} className={cn(fieldClass, 'text-base')} value={eventId} onChange={event => setEventId(event.target.value)}><option value="">Nouvelle déclaration ou intervention</option>{existing.map(entry => <option key={entry.id} value={entry.id}>{entry.percent === null ? 'Intervention' : 'Déclaration'} · {entry.note.slice(0, 100)}</option>)}</select></label>
       {selectedEvent ? <p role="status" className="rounded-field bg-sand px-3 py-2 text-sm text-ink/75">Les photos seront ajoutées à cette entrée. L’avancement déclaré restera inchangé.</p> : <>
       <div><label htmlFor={`${id}-note`} className={label}>Ce qui est fait <span className="font-normal text-ink/60">(facultatif)</span></label><textarea id={`${id}-note`} rows={2} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} placeholder="Ex. Salle de bain terminée" className={cn(fieldClass, 'min-h-[68px] resize-none text-base')} /></div>
       <div role="group" aria-label="Où"><span className={label}>Où <span className="font-normal text-ink/60">(facultatif)</span></span><div className="flex flex-wrap gap-2">
