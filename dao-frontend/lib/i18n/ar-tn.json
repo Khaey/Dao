@@ -3583,6 +3583,7 @@
  "Fin souhaitée du projet": "وقتاش تحبّ المشروع يكمل",
  "Beaucoup d’ouvrages à saisir ou à importer ?": "عندك برشا خدمات تكتبهم ولا تجيبهم من ملفّ؟",
  "Ouvrir « Ouvrages et quantités »": "حلّ «الخدمات والكمّيات»",
+ "Un lot regroupe des travaux. Un ouvrage décrit une tâche à quantifier dans ce lot.": "القسم يجمع أشغال. الخدمة هي مهمّة تنجم تقيسها داخل القسم هذا.",
  "Lots de travaux": "أقسام الأشغال",
  "Chaque lot reste autonome et versionné pour obtenir des offres comparables.": "كلّ قسم وحدو وعندو نسخ، باش العروض تتقارن.",
  "Ajouter un lot": "زيد قسم",

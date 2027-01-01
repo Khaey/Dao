@@ -62,6 +62,16 @@ test('Ouvrages #577 : lot, sous-lot manuel, ouvrages du référentiel et hors r�
   await expect(custom).toContainText('À confirmer');
   await custom.getByRole('button', { name: /Retirer Pose d’une niche/ }).click();
   await expect(works.getByTestId('work-item')).toHaveCount(2);
+
+  // Travaux affiche les lots et leurs ouvrages une seule fois ; le tableau de gestion
+  // complet reste accessible séparément, sans recopier la liste dans le même écran.
+  await expect(page.getByTestId('works-table')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Ouvrir « Ouvrages et quantités »' }).click();
+  await expect(page.getByRole('heading', { name: 'Ouvrages et quantités' })).toBeVisible();
+  const table = page.getByRole('grid', { name: 'Ouvrages du chantier' });
+  await expect(table).toContainText(/carrelage/i);
+  await page.getByRole('link', { name: 'Retour au chantier' }).click();
+  await expect(page.getByRole('heading', { name: project.title }).first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
