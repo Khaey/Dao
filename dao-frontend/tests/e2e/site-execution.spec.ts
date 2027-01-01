@@ -43,6 +43,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await declaration.getByLabel('Justification').fill('Déclaration initiale à 20 %.');
   await declaration.getByRole('button', { name: 'Ajouter l’avancement' }).click();
   await expect(page.getByRole('status')).toContainText('Avancement du lot ajouté');
+  const progressEvent = (await adminRows('site_log_events', `award_item_id=eq.${awardItem.id}&event_kind=eq.progress&select=id&order=created_at.desc&limit=1`))[0];
   const intervention = page.locator('details').filter({ hasText: 'Consigner une intervention' });
   await intervention.locator('summary').click();
   await intervention.getByLabel('Rapport court').fill('Pose du réseau principal et contrôle visuel.');
@@ -52,6 +53,8 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(page.getByRole('status')).toContainText('Intervention ajoutée');
   await expect(page.getByText('Pose du réseau principal et contrôle visuel.', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('preuve-intervention.jpg', { exact: true }).last()).toBeVisible();
+  const progressEventsAfterPhoto = await adminRows('site_log_events', `award_item_id=eq.${awardItem.id}&event_kind=eq.progress&select=id`);
+  expect(progressEventsAfterPhoto.map(row => row.id)).toEqual([progressEvent.id]);
 
   const denied = await actorCommand(page, e2eSecondArtisan!, '/api/projects/execution', { kind: 'progress', award_item_id: awardItem.id, status: 'in_progress', percent: 50, reason: 'Tentative concurrente', document_ids: [], idempotency_key: randomUUID() });
   expect(denied.status()).toBe(403);
@@ -65,18 +68,19 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
     await expect(client.locator('section[aria-labelledby="project-title"]')).toBeVisible();
     if (['documents', 'equipe', 'historique', 'consultation'].includes(tab)) {
       const tile = client.getByTestId('project-progress-tile');
-      await expect(tile.locator('..')).toContainText('Avancement déclaré');
-      await expect(tile).toContainText('20 %');
+      await expect(tile.locator('..')).toContainText('Avancement officiel');
+      await expect(tile).toContainText('0 %');
+      if (testInfo.project.name === 'desktop') await expect(tile.locator('..')).toContainText('Dernière déclaration : 20 % · en attente du Client');
       const four = client.getByTestId('project-overview-tiles').locator(':scope > div');
       await expect(four).toHaveCount(4);
       const tops = await four.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
       expect(new Set(tops).size).toBe(1);
     } else if (tab === 'travaux') {
-      await expect(client.locator('section[aria-labelledby="project-title"]').getByText('20 %', {exact:true}).filter({visible:true}).first()).toBeVisible();
+      await expect(client.locator('section[aria-labelledby="project-title"]').getByText('0 %', {exact:true}).filter({visible:true}).first()).toBeVisible();
     } else {
       await expect(client.getByText(/Avancement déclaré.*20 %/).first()).toBeVisible();
     }
-    if (testInfo.project.name === 'desktop') await expect(client.getByTestId('sidebar-project-card')).toContainText('20 %');
+    if (testInfo.project.name === 'desktop') await expect(client.getByTestId('sidebar-project-card')).toContainText('0 %');
     await expect(client.locator('section[aria-labelledby="project-title"]')).not.toContainText('Pas encore commencé');
     if (tab === 'documents') {
       const uploadAction = client.getByLabel('Ajouter un document').locator('..');
@@ -91,9 +95,23 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   }
   await client.goto('/app/projects');
   const card = client.getByTestId(`project-row-${project.projectId}`);
-  await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow','20');
-  await expect(card).not.toContainText('Pas encore commencé');
+  await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow','0');
   await client.screenshot({path:testInfo.outputPath('1098-progress-carte.png'),fullPage:true});
+  await client.goto(`/app/native-execution/${project.projectId}?section=journal&request_id=${request.id}&event_id=${progressEvent.id}`);
+  await expect(client.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
+  const linkedDeclaration = client.locator(`#journal-event-${progressEvent.id}`);
+  await expect(linkedDeclaration).toBeVisible();
+  await expect(linkedDeclaration).toContainText('20 %');
+  await expect(linkedDeclaration).toContainText('en attente du Client');
+  await client.screenshot({path:testInfo.outputPath('1124-pending-progress-journal.png'),fullPage:true});
+  const linkedForm = linkedDeclaration.locator('details').filter({ hasText: 'Décision du Client sur cet avancement' });
+  await linkedForm.locator('summary').click();
+  await linkedForm.getByLabel('Retour').selectOption('progress_confirmed');
+  await linkedForm.getByRole('button', { name: 'Enregistrer le retour' }).click();
+  await expect(client.getByRole('status')).toContainText('Avancement confirmé');
+  await client.screenshot({path:testInfo.outputPath('1124-confirmed-progress-journal.png'),fullPage:true});
+  await client.goto(`/app/projects/${project.projectId}?tab=documents`);
+  await expect(client.getByTestId('project-progress-tile')).toContainText('20 %');
   await client.goto(`/app/projects/${project.projectId}?tab=preuves`);
   await expect(client.getByText('Pose du réseau principal et contrôle visuel.', { exact: true })).toBeVisible();
   const event = client.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();

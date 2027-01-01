@@ -121,7 +121,7 @@ export default function SiteExecutionJournal({ projectId, userId, documents, req
     setProgress(value => ({ ...value, ...progressSelection(snapshot.lots, lot.award_item_id) }));
   }, [requestId, snapshot]);
   useEffect(() => {
-    if (!eventId || !snapshot || loadingMore) return;
+    if (!eventId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId) || !snapshot || loadingMore) return;
     if (snapshot.events.some(row => row.id === eventId)) {
       document.getElementById(`journal-event-${eventId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else if (snapshot.next_cursor) {
