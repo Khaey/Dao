@@ -37,7 +37,7 @@ export function buildProofCards(snapshot: JournalSnapshot | null): ProofCard[] {
 }
 
 export default function ProofsTab({ ctx }: { ctx: ProjectDetailContext }) {
-  const { documents, id, selectTab, trackedDecisions, userId } = ctx;
+  const { documents, id, publishedLike, selectTab, trackedDecisions, userId } = ctx;
   const [snapshot, setSnapshot] = useState<JournalSnapshot | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const onLoaded = useCallback((next: JournalSnapshot | null) => setSnapshot(next), []);
