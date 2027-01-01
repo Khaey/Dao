@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionableOfferLots, awardedLotsLabel, canPreparePublication, journeyPhase, nextStep, phaseLabel, phaseTone, publicationLotOptions, type JourneyInput } from '../src/project-journey/presentation.js';
+import { actionableOfferLots, awardedLotsLabel, canPreparePublication, journeyPhase, nextStep, phaseLabel, phaseTone, type JourneyInput } from '../src/project-journey/presentation.js';
 
 const published = (extra: Partial<JourneyInput> = {}): JourneyInput => ({ projectStatus: 'open', versionStatus: 'approved', stage: 'not_started', lots: 2, awardedLots: 0, ...extra });
 
@@ -72,17 +72,6 @@ test('Client next step after publication depends on offers and remaining lots', 
   assert.match(nextStep('client', published({ awardedLots: 1, stage: 'in_progress', offersToCompare: true })).text, /comparez les offres des lots restants/i);
   assert.match(nextStep('client', published({ awardedLots: 1, stage: 'started' })).text, /sans Artisan/);
   assert.equal(nextStep('staff', published({ awardedLots: 1, stage: 'in_progress' })).owner, 'client');
-});
-
-test('remaining publication lots expose only actions consistent with their status and role', () => {
-  const input = { lotStatus: 'open', publicationStatus: 'published', awarded: false, canManage: true, assisted: false };
-  assert.deepEqual(publicationLotOptions(input), { open: true, withdrawn: false, canDefer: true, withdrawal: 'request' });
-  assert.equal(publicationLotOptions({ ...input, assisted: true, publicationStatus: 'suspended' }).withdrawal, 'staff');
-  assert.deepEqual(publicationLotOptions({ ...input, canManage: false, assisted: true }), { open: true, withdrawn: false, canDefer: false, withdrawal: null });
-  assert.deepEqual(publicationLotOptions({ ...input, lotStatus: 'withdrawn' }), { open: false, withdrawn: true, canDefer: false, withdrawal: null });
-  assert.equal(publicationLotOptions({ ...input, awarded: true }).open, false);
-  assert.equal(publicationLotOptions({ ...input, lotStatus: undefined }).canDefer, false);
-  assert.deepEqual(publicationLotOptions({ ...input, publicationStatus: 'closed' }), { open: true, withdrawn: false, canDefer: true, withdrawal: null });
 });
 
 test('withdrawn or superseded publication offers never prompt a new choice', () => {

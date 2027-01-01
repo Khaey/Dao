@@ -33,21 +33,6 @@ export type JourneyInput = {
 export type JourneyTone = 'neutral' | 'clay' | 'teal' | 'red';
 export type JourneyStep = { text: string; owner: 'you' | 'dao' | 'client' | 'none' };
 
-/** Options affichées pour un lot de publication. Les commandes restent contrôlées par le serveur. */
-export function publicationLotOptions(input: {
-  lotStatus?: string; publicationStatus: string; awarded: boolean; canManage: boolean; assisted: boolean;
-}) {
-  const open = !input.awarded && (input.lotStatus === 'open' || input.lotStatus === 'reserved');
-  const canDecide = open && input.canManage;
-  const canRequestWithdrawal = canDecide && ['published', 'suspended'].includes(input.publicationStatus);
-  return {
-    open,
-    withdrawn: input.lotStatus === 'withdrawn',
-    canDefer: canDecide,
-    withdrawal: canRequestWithdrawal ? (input.assisted ? 'staff' : 'request') as 'staff' | 'request' : null,
-  };
-}
-
 /** Une offre d’un lot retiré ou d’une publication remplacée reste historique. */
 export function actionableOfferLots(
   publications: Array<{ id: string; status: string }>,
