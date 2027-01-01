@@ -324,6 +324,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   for (const [x, y] of [[95, 180], [150, 180], [95, 255], [150, 255]]) await clickPoint(x, y);
   await page.getByLabel('Longueur A–B (m)').fill('4');
   await page.getByLabel('Contrôle C–D (m)').fill('4');
+  if (await discrepancy.isVisible()) await discrepancy.check();
   await page.getByRole('button', { name: 'Confirmer l’échelle' }).click();
   for (const [x, y] of [[98, 185], [147, 185], [147, 249], [98, 249]]) await clickPoint(x, y);
   await page.getByLabel('Pièce ou repère').fill('Parloir');
