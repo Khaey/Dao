@@ -186,7 +186,9 @@ export async function lotPaymentsCases(db, test, { U, as }) {
       order by ai.created_at, ai.id`, [award.project_id])).rows;
     const actors = new Map([['proA', U.proA], ['proB', U.proB], ['general', U.general]]);
     for (const item of activeItems) {
-      const summary = await as('clientA', () => one('select dao_private.lot_money_summary($1)', [item.id]));
+      const snapshot = await as('clientA', () => read(award.project_id));
+      const summary = snapshot.lots.find(lot => lot.awardItemId === item.id)?.summary;
+      if (!summary) throw Error('Synthetic active award missing from client payment snapshot');
       const total = BigInt(summary.revisedMillimes);
       const confirmed = BigInt(summary.confirmedMillimes);
       const remaining = total - confirmed;
@@ -205,5 +207,5 @@ export async function lotPaymentsCases(db, test, { U, as }) {
     eq(settled.automatic, true); eq(settled.status, 'paid'); eq(settled.canOpenPayments, true);
     const holder = await as('proA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
     eq(holder.automatic, true); eq(holder.status, null); eq(holder.canOpenPayments, true);
-  });;
+  });
 }
