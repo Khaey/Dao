@@ -84,9 +84,10 @@ test('Client : négocier les conditions et conserver le rattachement après refu
 test('Artisan : retrait, nouvelle offre et relecture',async({page})=>{
   const {calls,goto}=await open(page,'contractor'); await goto();
   const panel=page.locator('#direct-offers');
+  await expect(panel.getByRole('button',{name:"Envoyer l'offre au Client"})).toBeVisible();
   await expect(panel.getByRole('button',{name:'Retirer l’offre'})).toBeVisible();
   await panel.getByRole('button',{name:'Retirer l’offre'}).click();
-  await panel.getByRole('combobox',{name:'Lot',exact:true}).selectOption('r1');
+  await panel.getByLabel('Lot',{exact:true}).selectOption('r1');
   await expect(panel.getByRole('button',{name:'Nouvelle offre'})).toBeVisible();
   await panel.getByLabel('Prix en TND').fill('9500');
   await panel.getByLabel('Prestations incluses').fill('Murs et enduits');

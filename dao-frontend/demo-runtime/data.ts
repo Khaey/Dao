@@ -240,6 +240,7 @@ function rpc(name:string,args:Row):unknown {
     case 'offer_opinions_v1':return [];
     case 'engineering_team_v1':return {missions:[],waiting:[]};
     case 'direct_offers_v1':return {viewer_role:role,eligible_lots:[],offers:[]};
+    case 'direct_offer_negotiation_v1':return {viewer_role:role,eligible_lots:[],offers:[],history:[]};
     case 'project_decisions_v1':return decisions(site);
     case 'publication_lot_availability':{
       const s=sites.find(s=>publicationIdOf(s)===args.p_publication_id);

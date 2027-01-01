@@ -56,7 +56,9 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
   const commandKey = useRef(createSendKey());
   const load = useCallback(async () => {
     const { data, error } = await supabaseBrowser().rpc('direct_offer_negotiation_v1', { p_project: projectId });
-    if (error || !data) { setHidden(true); return; }
+    if (error || !data || !Array.isArray(data.offers) || !Array.isArray(data.eligible_lots) || !Array.isArray(data.history)) {
+      setHidden(true); return;
+    }
     setHidden(false); setView(data as View);
   }, [projectId]);
   useEffect(() => { void load(); }, [load, revision]);
@@ -107,7 +109,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
     </header>
     {view.viewer_role === 'contractor' && view.eligible_lots.length > 0 && <form onSubmit={submit} className="grid gap-3 rounded-panel border border-deck-line p-4 sm:max-w-xl">
       <label className="grid gap-1 text-sm font-semibold">Lot
-        <select required className="rounded-field border border-deck-line bg-deck-card p-3" value={form.requestId}
+        <select required aria-label="Lot" className="rounded-field border border-deck-line bg-deck-card p-3" value={form.requestId}
           onChange={e => { commandKey.current.done(); setForm({ ...initial, requestId: e.target.value }); }}>
           <option value="">Choisir un lot</option>
           {view.eligible_lots.map(l => <option key={l.request_id} value={l.request_id}>{l.title}</option>)}
@@ -115,7 +117,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
       </label>
       <TermsFields form={form} setForm={setForm} />
       <div><Button className="bg-vif text-ink hover:bg-tealdark hover:text-white" disabled={busy || !form.requestId}>
-        {selectedHistory ? 'Nouvelle offre' : "Envoyer l’offre au Client"}
+        {selectedHistory ? 'Nouvelle offre' : "Envoyer l'offre au Client"}
       </Button></div>
     </form>}
     <ul className="divide-y divide-deck-line">
