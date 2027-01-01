@@ -2,6 +2,7 @@ import { parsePlanSource, replacedPlan } from '../../components/takeoffs/plan-so
 import { test, expect } from '@playwright/test';
 import { calibration, finishes, measure, positive } from '../../components/takeoffs/planGeometry';
 import { comparePlans, readPlanArchive, withSnapshot, type PlanWork } from '../../components/takeoffs/plan-work';
+import { openingLabel, planDisplayName } from '../../components/takeoffs/plan-labels';
 
 const points = (...pairs: number[][]) => pairs.map(([x, y]) => ({ x, y }));
 const room = points([0, 0], [500, 0], [500, 400], [0, 400]);
@@ -34,6 +35,10 @@ test('Finitions, confirmation explicite et ouvertures impossibles', () => {
     { type: 'Porte', width: '0,90', height: '2' },
     { type: 'Fenêtre', width: '1,20', height: '1' },
   ];
+  const mixed = [...openings, { type: 'Porte' as const, width: '0,8', height: '2' }];
+  expect(mixed.map((_, i) => openingLabel(mixed, i))).toEqual(['Porte 1', 'Fenêtre 1', 'Porte 2']);
+  expect(planDisplayName('HABS_salle-de-bain')).toBe('Plan relevé_salle-de-bain');
+  expect(planDisplayName('HABITATION')).toBe('HABITATION');
   expect(finishes(18, '2,5', openings, false)).toBeNull();
   expect(finishes(18, '2,5', openings, true)).toMatchObject({ base: 17.1, walls: 42 });
   expect(finishes(18, '1', openings, true)).toBeNull();

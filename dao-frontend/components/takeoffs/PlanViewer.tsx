@@ -171,7 +171,7 @@ export default function PlanViewer({
           <ToolButton className={drawingTool} onClick={() => { setPan(false); onContour(); }}><SquareDashed size={17} aria-hidden />Contour</ToolButton>
           <ToolButton className={drawingTool} onClick={() => { setPan(false); onLine?.(); }}><Slash size={17} aria-hidden />Ligne</ToolButton>
           {onOpening && <ToolButton className={drawingTool} onClick={onOpening}><DoorOpen size={17} aria-hidden />Ouverture</ToolButton>}
-        </> : <ToolButton className={drawingTool} aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points</ToolButton>}
+        </> : <ToolButton className={drawingTool} aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points de calibration</ToolButton>}
         <ToolButton className={drawingTool} disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
         <ToolButton className={drawingTool} disabled={!points.length} onClick={onDelete}>Supprimer</ToolButton>
       </div>}
@@ -184,7 +184,7 @@ export default function PlanViewer({
           <ToolButton className="justify-center px-2" aria-label="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />90°</ToolButton>
         </div>}
         <svg
-          className={compact ? "aspect-[16/9] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
+          className={compact ? "aspect-[16/9] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[min(72dvh,780px)] lg:min-h-[480px]"}
           aria-label="Plan à mesurer"
           viewBox={rotated ? '0 0 ' + h + ' ' + w : '0 0 ' + w + ' ' + h}
           onPointerDown={(e) => {

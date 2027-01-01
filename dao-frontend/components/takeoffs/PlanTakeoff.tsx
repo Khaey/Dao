@@ -10,6 +10,7 @@ import { calibration, measure, positive, finishes, type Opening, type Point } fr
 import { comparePlans, readPlanArchive, withSnapshot, type PlanArchive, type PlanSnapshot, type PlanWork, type ShapeKind, type Trace } from './plan-work';
 import PlanViewer from './PlanViewer';
 import { planPersistence, type SavedPlan } from './plan-persistence';
+import { openingLabel, planDisplayName } from './plan-labels';
 
 type Plan = { file: DossierDocument; familyId: string; version: number; revision: string; title: string; photo: boolean; current: boolean };
 type QuantityRow = {
@@ -198,7 +199,7 @@ export default function PlanTakeoff(props: Props) {
         </option>
         {plans?.map((candidate) => (
           <option key={candidate.revision} value={candidate.revision}>
-            {candidate.title} · V{candidate.version}{candidate.current ? '' : ' (remplacée, à revérifier)'} · {candidate.file.originalName}
+            {planDisplayName(candidate.title)} · V{candidate.version}{candidate.current ? '' : ' (remplacée, à revérifier)'} · {planDisplayName(candidate.file.originalName)}
           </option>
         ))}
       </select>
@@ -526,7 +527,7 @@ function Workspace({
       align: 'right',
       cell: (row) => {
         const item = matched(row);
-        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? '—' : `${formatQuantity(row.value, item?.precision ?? 2)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
+        return <span className="whitespace-nowrap font-bold tabular-nums">{row.value === null ? 'À préciser' : `${formatQuantity(row.value, item?.precision ?? 2)} ${UNIT_SYMBOLS[row.unit]}`}</span>;
       },
     },
   ];
@@ -545,13 +546,13 @@ function Workspace({
                     </div>
                     {openings.map((opening, index) => openingsConfirmed && positive(opening.width) > 0 && positive(opening.height) > 0 ? (
                       <div key={index} className="flex flex-wrap items-center justify-between gap-2 border-b border-deck-line py-2 text-xs">
-                        <span className="font-semibold">{opening.type} {index + 1}</span>
+                        <span className="font-semibold">{openingLabel(openings, index)}</span>
                         <span className="tabular-nums">{formatQuantity(positive(opening.width), 2)} × {formatQuantity(positive(opening.height), 2)} m</span>
                         <button type="button" className="font-semibold text-vif underline" onClick={() => setOpeningsConfirmed(false)}>Modifier</button>
                       </div>
                     ) : (
                       <div key={`${opening.type}-${index}`} className="rounded-field border border-deck-line p-3">
-                        <div className="mb-2 flex items-center justify-between gap-2"><p className="font-semibold">{opening.type} {index + 1}</p><button className="text-xs font-semibold text-vif underline" onClick={() => { setOpenings(openings.filter((_, position) => position !== index)); setOpeningsConfirmed(false); }}>Retirer</button></div>
+                        <div className="mb-2 flex items-center justify-between gap-2"><p className="font-semibold">{openingLabel(openings, index)}</p><button type="button" className="text-xs font-semibold text-vif underline" onClick={() => { setOpenings(openings.filter((_, position) => position !== index)); setOpeningsConfirmed(false); }}>Retirer</button></div>
                         <div className="grid grid-cols-2 gap-2">
                           {(['width', 'height'] as const).map((key) => <label key={key} className="text-xs font-semibold">{key === 'width' ? 'Largeur' : 'Hauteur'} (m)<input className={`${fieldClass} mt-1`} inputMode="decimal" value={opening[key]} onChange={(event) => { setOpenings(openings.map((candidate, position) => position === index ? { ...candidate, [key]: event.target.value } : candidate)); setOpeningsConfirmed(false); }} /></label>)}
                         </div>
@@ -600,7 +601,7 @@ function Workspace({
       </div>
 
       {step !== 2 && <button type="button" className={`${secondaryAction} lg:hidden print:hidden`} onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}>Aide D.A.O.</button>}
-      <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
+      <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,2.4fr)_minmax(18rem,1fr)]'}`}>
         <section id="plan-mesures" aria-label="Plan à mesurer" className="min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <PlanViewer
             file={plan.file}
@@ -614,7 +615,7 @@ function Workspace({
             colors={step === 0 && !zoning}
             compact={step === 2}
             printSheet={step === 2 && scale ? {
-              title: `Plan annoté · ${plan.title} · V${plan.version} · page ${page}`,
+              title: `Plan annoté · ${planDisplayName(plan.title)} · V${plan.version} · page ${page}`,
               scale: `Échelle A–B : ${first} m · contrôle C–D : ${second} m · écart : ${fmt(scale.percent)} %`,
               traces: traces.filter(t => t.points.length > 1).map(t => ({
                 id: t.id, name: t.name, points: t.points, closed: t.kind !== 'line',
@@ -626,7 +627,7 @@ function Workspace({
               })),
               quantities: rows.map(r => ({
                 trace: r.trace.id, title: r.title,
-                value: r.value === null ? 'À compléter' : `${formatQuantity(r.value, matched(r)?.precision ?? 2)} ${UNIT_SYMBOLS[r.unit]}`,
+                value: r.value === null ? 'À préciser' : `${formatQuantity(r.value, matched(r)?.precision ?? 2)} ${UNIT_SYMBOLS[r.unit]}`,
                 formula: r.formula, selected: r.key in selection,
               })),
             } : undefined}
@@ -675,7 +676,7 @@ function Workspace({
               )}
               {scale && (
                 <div className="rounded-field bg-deck-card border border-deck-line p-3" aria-live="polite">
-                  <p className="font-semibold">Mesuré avec A–B : {fmt(scale.measured)} m</p>
+                  <p className="font-semibold">Contrôle C–D avec l’échelle A–B : {fmt(scale.measured)} m</p>
                   <p className="mt-1 text-sm">Écart avec C–D : {fmt(Math.abs(scale.gap))} m ({fmt(Math.abs(scale.percent))} %)</p>
                 </div>
               )}

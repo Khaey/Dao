@@ -49,8 +49,8 @@ const COVERAGE: Record<string, { label: string; tone: 'success' | 'waiting' | 'r
 };
 
 const sym = (unit?: string | null) => unit ? UNIT_SYMBOLS[unit] ?? unit : '';
-const fmt = (value?: string | number | null) => value == null ? '—' : String(value).replace('.', ',');
-const when = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+const fmt = (value?: string | number | null) => value == null ? 'À préciser' : String(value).replace('.', ',');
+const when = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : 'À préciser';
 const idem = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
@@ -450,7 +450,7 @@ function TakeoffDetail({ takeoff, frozen, projectId, work, template, catalogVers
         {Array.isArray(j.steps) && j.steps.length > 0 && <div><p className="font-semibold">Opérations</p><ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs tabular-nums">{j.steps.map((s: any, i: number) => <li key={i}>{
           s.op === 'identity' ? `${fieldLabel(s.field, schema)} = ${fmt(s.value)} ${sym(s.unit)}` : s.op === 'multiply' ? `Produit = ${fmt(s.value)} ${sym(s.unit)}` : s.op === 'subtract' ? `${fmt(s.left)} − ${fmt(s.right)} = ${fmt(s.value)} ${sym(s.unit)}` : JSON.stringify(s)}</li>)}</ol></div>}
         {(cur.formula?.assumptions ?? []).length > 0 && <div><p className="font-semibold">Hypothèses du modèle</p><ul className="mt-1 list-disc pl-5 text-xs">{cur.formula.assumptions.map((a: string) => <li key={a}>{a}</li>)}</ul></div>}
-        <p className="text-xs text-ink/60">Modèle : {versionLabel} · source {cur.formula?.sourceRef ?? '—'} · moteur {cur.formula?.engineVersion ?? '—'} · révision du {when(cur.createdAt)} par {actor(cur.createdBy)}</p>
+        <p className="text-xs text-ink/60">Modèle : {versionLabel} · source {cur.formula?.sourceRef ?? 'À préciser'} · moteur {cur.formula?.engineVersion ?? 'À préciser'} · révision du {when(cur.createdAt)} par {actor(cur.createdBy)}</p>
         <p className="break-all text-[11px] text-ink/50">Empreintes SHA-256 — entrées {cur.inputSha256?.slice(0, 16)}… · résultat {cur.resultSha256?.slice(0, 16)}…</p>
       </div>
     </details>}
@@ -482,7 +482,7 @@ function BudgetPanel({ projectId, estimate, error, works, takeoffs }: { projectI
       <div className="mt-3 flex flex-wrap items-center gap-2"><Badge tone={coverage.tone}>{coverage.label}</Badge><span className="text-xs text-ink/60">{result.coverage.pricedLines}/{result.coverage.totalLines} ligne(s) chiffrée(s) · tarifs sourcés vérifiés uniquement</span></div>
       {result.lines?.length > 0 && <ul className="mt-3 space-y-1.5" aria-label="Causes par ligne">{result.lines.map((line: any, index: number) => <li key={`${line.workItemId ?? line.workId}/${line.scopeKey ?? index}`} className="rounded-lg bg-sand px-3 py-2 text-xs">
         <span className="font-semibold text-ink">{line.itemLabel ?? line.workLabel ?? works.get(line.workId)?.label ?? line.workId}</span>{line.requestTitle && <span className="text-ink/60"> · {line.requestTitle}</span>}
-        <span className="text-ink/60"> · {line.quantitySource?.kind === 'takeoff' ? `métré validé (révision ${line.quantitySource.revision ?? '—'})` : line.quantitySource?.kind === 'declared' ? 'quantité déclarée' : 'sans quantité'}</span>
+        <span className="text-ink/60"> · {line.quantitySource?.kind === 'takeoff' ? `métré validé (révision ${line.quantitySource.revision ?? 'À préciser'})` : line.quantitySource?.kind === 'declared' ? 'quantité déclarée' : 'sans quantité'}</span>
         {line.status === 'missing' ? <ul className="mt-1 list-disc pl-5 text-red-800">{(line.missing ?? []).map((c: string) => <li key={c}>{ESTIMATE_CAUSES[c] ?? c}</li>)}</ul> : <span className="text-emerald-800"> · chiffrée</span>}
       </li>)}</ul>}
     </>}
