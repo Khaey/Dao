@@ -8701,5 +8701,24 @@
  "Partiellement confirmé": "تأكّد جزئياً",
  "Contrat et avenants": "العقد والملحقات",
  "Non déclaré": "ما تصرّحش بيه",
- "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد."
+ "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد.",
+ "Interventions et historique": "التدخّلات والسجلّ",
+ "L’interruption concerne l’intervention. Le contrat, l’attribution et les accès suivent leurs règles propres.": "إيقاف التدخّل يخصّ الخدمة. العقد والإسناد والدخول عندهم قواعدهم.",
+ "Intervention interrompue": "التدخّل موقوف",
+ "Attribution active": "الإسناد ناشط",
+ "Attribution historique": "إسناد سابق",
+ "Montant convenu": "المبلغ المتّفق عليه",
+ "Versements confirmés": "الخلاصات المأكّدة",
+ "Motif de l’interruption": "سبب الإيقاف",
+ "Interrompre l’intervention": "وقّف التدخّل",
+ "Confirmer l’interruption": "أكّد الإيقاف",
+ "Travaux complémentaires": "أشغال مكمّلة",
+ "Ajouter un lot privé": "زيد قسم خاص",
+ "Nom du lot": "اسم القسم",
+ "Métier": "الحرفة",
+ "Périmètre distinct": "خدمة منفصلة",
+ "Nom de l’artisan à inviter": "اسم الصنايعي اللي باش تدعيو",
+ "Ajouter le lot": "زيد القسم",
+ "Ce lot reste privé. L’invitation et l’accord seront à confirmer séparément.": "القسم يبقى خاص. الدعوة والموافقة يلزم يتأكّدوا وحدهم."
+
 }

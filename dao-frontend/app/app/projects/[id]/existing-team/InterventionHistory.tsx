@@ -1,0 +1,73 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { supabaseBrowser } from '../../../../../lib/supabase-browser';
+import { formatMillimes } from '../../../../../lib/money';
+import { primaryAction, secondaryAction, Pill } from '../../_components/ProjectUi';
+
+type Intervention = {
+  awardItemId: string; requestId: string; active: boolean; agreedMillimes: string;
+  summary: { confirmedMillimes: string };
+  interruption: null | { id: string; reason: string; createdAt: string };
+};
+
+/** Owner-only operational history. Contract and payment changes stay in their own flows. */
+export default function InterventionHistory({ projectId, titles }: { projectId: string; titles: Record<string, string> }) {
+  const [rows, setRows] = useState<Intervention[] | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const operation = useRef('');
+  const load = useCallback(async () => {
+    const { data, error: failure } = await supabaseBrowser().rpc('private_interventions_v1', { p_project_id: projectId });
+    if (failure || !Array.isArray(data)) { setError('Historique des interventions indisponible.'); setRows(null); return; }
+    setRows(data as Intervention[]); setError('');
+  }, [projectId]);
+  useEffect(() => { void load(); }, [load]);
+  async function interrupt(event: FormEvent) {
+    event.preventDefault();
+    if (!editing || !reason.trim() || busy) return;
+    setBusy(true); setError('');
+    operation.current ||= crypto.randomUUID();
+    try {
+      const { error: failure } = await supabaseBrowser().rpc('interrupt_private_intervention_v1', {
+        p_award_item_id: editing, p_operation_id: operation.current, p_reason: reason.trim()
+      });
+      if (failure) { setError('Interruption non enregistrée. Vérifiez la disponibilité du lot.'); return; }
+      setEditing(null); setReason(''); operation.current = ''; await load();
+    } finally { setBusy(false); }
+  }
+  return <section className="space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
+    <h2 className="text-xl font-bold text-ink">Interventions et historique</h2>
+    <p className="text-sm text-ink/70">L’interruption concerne l’intervention. Le contrat, l’attribution et les accès suivent leurs règles propres.</p>
+    {error && <div role="alert" className="text-sm text-red-700">{error} <button type="button" className={secondaryAction} onClick={() => void load()}>Actualiser</button></div>}
+    {!rows && !error && <p role="status">Chargement…</p>}
+    {rows?.length === 0 && <p className="text-sm text-ink/65">Aucune attribution enregistrée.</p>}
+    {rows?.map(row => <article key={row.awardItemId} className="space-y-3 rounded-xl border border-deck-line p-3">
+      <h3 className="font-bold text-ink">{titles[row.requestId] ?? 'Lot attribué'}</h3>
+      <Pill tone={row.interruption ? 'clay' : 'neutral'}>{row.interruption ? 'Intervention interrompue' : row.active ? 'Attribution active' : 'Attribution historique'}</Pill>
+      <dl className="grid gap-1 text-sm">
+        <div className="flex flex-wrap justify-between gap-2"><dt>Montant convenu</dt><dd className="font-semibold">{formatMillimes(row.agreedMillimes)}</dd></div>
+        <div className="flex flex-wrap justify-between gap-2"><dt>Versements confirmés</dt><dd className="font-semibold">{formatMillimes(row.summary.confirmedMillimes)}</dd></div>
+      </dl>
+      {row.interruption && <div className="space-y-1 text-sm">
+        <p>Motif · {row.interruption.reason}</p>
+        <p>Date · <time dateTime={row.interruption.createdAt}>{new Date(row.interruption.createdAt).toLocaleDateString('fr-TN')}</time></p>
+        <p>Les versements restent liés au titulaire initial. Vérifiez les conditions du contrat avant de préparer un périmètre distinct.</p>
+      </div>}
+      {editing === row.awardItemId ? <form onSubmit={interrupt} className="space-y-3">
+        <label className="grid gap-1 text-sm font-semibold">Motif de l’interruption
+          <textarea required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)}
+            className="min-h-24 rounded-field border border-deck-line bg-white p-3 text-ink" />
+        </label>
+        <p className="text-sm">Cette action conserve l’historique et ne modifie aucun contrat ni paiement.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={primaryAction} disabled={busy || !reason.trim()}>Confirmer l’interruption</button>
+          <button type="button" className={secondaryAction} disabled={busy} onClick={() => { setEditing(null); setReason(''); operation.current = ''; }}>Annuler</button>
+        </div>
+      </form> : !editing && row.active && !row.interruption && <button type="button" className={secondaryAction}
+        onClick={() => { setEditing(row.awardItemId); setReason(''); setError(''); operation.current = ''; }}>Interrompre l’intervention</button>}
+    </article>)}
+  </section>;
+}
