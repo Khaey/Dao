@@ -60,7 +60,7 @@ export default function PlanTakeoff(props: Props) {
             d.families.flatMap((f) => f.revisions.flatMap(revision => {
               const file = revision.document;
               return file && revision.fileStatus === 'approved' && ['application/pdf', 'image/jpeg', 'image/png'].includes(file.mimeType)
-                ? [{ file, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo', current: revision.isCurrent }] : [];
+                ? [{ file, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo' || file.mimeType === 'image/jpeg' || file.mimeType === 'image/png', current: revision.isCurrent }] : [];
             })),
           );
       })

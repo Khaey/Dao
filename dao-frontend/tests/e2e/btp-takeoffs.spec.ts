@@ -321,6 +321,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await page.getByRole('button', { name: 'Métré sur plan' }).click();
   await page.getByLabel('Plan du dossier').selectOption(revision);
   await expect(svg.locator('image')).toHaveAttribute('href', /^blob:/, { timeout: 30_000 });
+  await expect(page.getByText('Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.')).toBeVisible();
   for (const [x, y] of [[95, 180], [150, 180], [95, 255], [150, 255]]) await clickPoint(x, y);
   await page.getByLabel('Longueur A–B (m)').fill('4');
   await page.getByLabel('Contrôle C–D (m)').fill('4');
