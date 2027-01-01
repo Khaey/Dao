@@ -1,5 +1,7 @@
 import { test, expect } from './support/fixtures';
 import { createDraftProject, expectMainLot, login, openProjectTab } from './support/flow';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 // #560 — Parcours métrés complet sur la pile Supabase jetable : chantier → ouvrage du référentiel
 // → dimensions réelles avec provenance → données insuffisantes → calcul justifié → soumission sans
@@ -304,4 +306,45 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await page.getByRole('button', { name: 'Agrandir' }).click();
   await expect(nav.getByText('À calibrer')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirmer l’échelle' })).toBeDisabled();
+
+  // Contre-recette visuelle sur un véritable relevé architectural HABS ME-53
+  // (Morse-Libby House, 1934), domaine public. Source : loc.gov/item/me0023/.
+  // L’image est recadrée sur la feuille ; les cotes ci-dessous sont de recette,
+  // pas une expertise du bâtiment historique.
+  await page.unroute('**/api/documents/dossier?**');
+  await page.unroute('**/api/documents/project/download');
+  await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ title: 'Relevé HABS ME-53', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'morse-libby-plan.png', mimeType: 'image/png' } }] }] } } }));
+  await page.route('**/api/documents/project/download', route => route.fulfill({ json: { data: new URL('/plan-habs-1010.png', page.url()).href } }));
+  const habs = await readFile(join(__dirname, 'morse-libby-plan.png'));
+  await page.route('**/plan-habs-1010.png', route => route.fulfill({ contentType: 'image/png', body: habs }));
+  await page.goto(`/app/projects/${project.projectId}/metres`);
+  await page.getByRole('button', { name: 'Métré sur plan' }).click();
+  await page.getByLabel('Plan du dossier').selectOption(revision);
+  await expect(svg.locator('image')).toHaveAttribute('href', /^blob:/, { timeout: 30_000 });
+  for (const [x, y] of [[95, 180], [150, 180], [95, 255], [150, 255]]) await clickPoint(x, y);
+  await page.getByLabel('Longueur A–B (m)').fill('4');
+  await page.getByLabel('Contrôle C–D (m)').fill('4');
+  await page.getByRole('button', { name: 'Confirmer l’échelle' }).click();
+  for (const [x, y] of [[98, 185], [147, 185], [147, 249], [98, 249]]) await clickPoint(x, y);
+  await page.getByLabel('Pièce ou repère').fill('Parloir');
+  await page.getByLabel('Hauteur des murs (m)').fill('2,5');
+  await page.getByLabel('Je confirme cette hauteur.').check();
+  await page.getByRole('button', { name: '+ Porte' }).click();
+  await page.getByLabel('Largeur (m)', { exact: true }).last().fill('0,90');
+  await page.getByLabel('Hauteur (m)', { exact: true }).last().fill('2');
+  await page.getByRole('button', { name: '+ Fenêtre' }).click();
+  await page.getByLabel('Largeur (m)', { exact: true }).last().fill('1,20');
+  await page.getByLabel('Hauteur (m)', { exact: true }).last().fill('1');
+  await page.getByLabel('Je confirme les portes et fenêtres saisies.').check();
+  await page.getByRole('button', { name: '+ Contour' }).click();
+  await page.getByLabel('Pièce ou repère').fill('Salle à manger');
+  for (const [x, y] of [[218, 198], [300, 198], [300, 246], [218, 246]]) await clickPoint(x, y);
+  await page.getByRole('button', { name: 'Voir les quantités' }).click();
+  await expect(quantities).toContainText('Parloir');
+  await expect(quantities).toContainText('Salle à manger');
+  await quantities.getByRole('checkbox', { name: 'Conserver · Parloir · Sol' }).check();
+  await quantities.getByRole('checkbox', { name: 'Conserver · Parloir · Murs intérieurs à enduire ou peindre' }).check();
+  await quantities.getByRole('checkbox', { name: 'Conserver · Salle à manger · Sol' }).check();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('1010-plan-habs.png'), fullPage: true });
 });
