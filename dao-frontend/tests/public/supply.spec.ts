@@ -31,6 +31,7 @@ test('l’Artisan demande un prix en une page, à un fournisseur connu et à un 
   const sent = await api(page, { supply_buyer_v1: { ...buyer(), requests: [] }, supply_suppliers_v1: [{ id: S[0], name: 'Matériaux Exemple', depot: 'Dépôt La Marsa', used: true }, { id: S[1], name: 'Comptoir du Bâtiment', depot: 'Ariana', used: false }], supply_request_v1: R }, 'contractor');
   await page.goto(`/app/achats/${P}/nouveau`);
   await expect(page.getByRole('heading', { name: 'Demander un prix' })).toBeVisible(); await expect(page.getByText('Pour préparer mon devis')).toBeVisible();
+  if (test.info().project.name === 'mobile') await expect(page.getByRole('button', { name: 'Aide D.A.O.' })).toBeVisible();
   await page.getByLabel('Article', { exact: true }).fill('Ciment'); await page.getByLabel('Quantité').fill('1 200'); await page.getByLabel('Unité').fill('sacs');
   await expect(page.getByRole('button', { name: 'Choisissez un fournisseur' })).toBeDisabled();
   await page.getByRole('checkbox', { name: /Matériaux Exemple/ }).check(); await page.getByRole('button', { name: 'Lien à envoyer' }).click();
@@ -138,6 +139,7 @@ test('la location en cours : prolonger au même prix, ajouter une photo, rendre 
   const sent = await api(page, { supply_buyer_v1: buyer({ ...rentRequest, orders: [rented()] }, 'client'), supply_extend_v1: id('91'), supply_rental_v1: id('92') }, 'client'), uploads = await photos(page);
   await page.goto(`/app/achats/${P}/commande/${O}`);
   await expect(page.getByRole('heading', { name: 'Retour dans 3 jours' })).toBeVisible(); await expect(page.getByText('En location')).toBeVisible(); await expect(page.getByText('630 TND')).toBeVisible(); await expect(page.getByText('Noté par les deux')).toBeVisible();
+  if (test.info().project.name === 'mobile') { const help = page.getByRole('button', { name: 'Aide D.A.O.' }); await expect(help).toHaveCount(1); await help.click(); await expect(page.getByRole('dialog', { name: 'Aide D.A.O.' })).toBeVisible(); await page.getByRole('button', { name: 'Fermer l’aide' }).click(); }
   await page.getByRole('button', { name: 'Prolonger' }).click(); await page.getByLabel('Nouvelle fin').fill(inDays(7)); await expect(page.getByText('180 TND')).toBeVisible(); await noSideScroll(page); await snap(page, 'location');
   await page.getByRole('button', { name: 'Demander' }).click(); await expect.poll(() => sent.find(([name]) => name === 'supply_extend_v1')?.[1]).toEqual({ p_order_id: O, p_new_end: inDays(7) });
   await page.locator('input[type=file]').last().setInputFiles({ name: 'retour.png', mimeType: 'image/png', buffer: pixel });
@@ -154,6 +156,7 @@ test('le Loueur accepte une prolongation, confirme le retour et rend la caution 
   await page.route('**/rest/v1/rpc/supply_supplier_v1', r => r.fulfill({ json: inbox({ ...rentRequest, quote: quotes[0], order: { ...rented(), rental: current } }) }));
   await page.goto(`/app/fournisseur/commandes/${O}`);
   await expect(page.getByText('Votre client veut prolonger')).toBeVisible(); await expect(page.getByRole('button', { name: 'Prolonger' })).toHaveCount(0); await noSideScroll(page); await snap(page, 'location-loueur');
+  if (test.info().project.name === 'mobile') { const help = page.getByRole('button', { name: 'Aide D.A.O.' }); await expect(help).toHaveCount(1); await help.click(); await expect(page.getByRole('dialog', { name: 'Aide D.A.O.' })).toBeVisible(); await page.getByRole('button', { name: 'Fermer l’aide' }).click(); }
   current = rental({ steps: { received: step('90', 'buyer', inDays(-10)), returned: step('97', 'buyer', inDays(0), { state: 'noted', note: 'Une roue abîmée' }) } });
   await page.getByRole('button', { name: 'Accepter' }).click(); await expect.poll(() => sent.find(([name]) => name === 'supply_extend_answer_v1')?.[1]).toEqual({ p_extension_id: id('93'), p_action: 'accept' });
   await expect(page.getByRole('heading', { name: 'Matériel rendu' })).toBeVisible(); await page.getByRole('button', { name: 'Confirmer' }).click(); await expect.poll(() => sent.find(([name]) => name === 'supply_rental_answer_v1')?.[1]).toMatchObject({ p_step_id: id('97'), p_action: 'confirm' });
