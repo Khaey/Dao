@@ -24,9 +24,10 @@ const journal = { project_id: PROJECT, can_observe: false, lots: [], next_cursor
 ] };
 
 type Workspace = 'client' | 'contractor' | 'dao_manager';
-const lot = (requestId: string, awardItemId: string, title: string, declare: boolean) => ({
+const lot = (requestId: string, awardItemId: string, title: string, declare: boolean, workspace: Workspace) => ({
   requestId, requestVersionId: null, title, scope: null, status: 'awarded',
-  award: { awardId: awardItemId.replace('a000', 'f000'), awardItemId, contractorId: CONTRACTOR, contractorName: 'Artisan fictif A' },
+  // The actual contractor projection hides both fields; only their own profile is readable.
+  award: { awardId: awardItemId.replace('a000', 'f000'), awardItemId, contractorId: workspace === 'contractor' ? null : CONTRACTOR, contractorName: workspace === 'contractor' ? null : 'Artisan fictif A' },
   permissions: { canRead: true, canPrepareChange: false, canDeclareProgress: declare, canReviewProgress: !declare, canAcceptEngagingChange: false, canEditActivities: false },
   dates: { proposed: null, agreed: null, plan: null, observed: null }, progress: null, quantities: [],
   officialSubLots: [], executionSubLots: [], milestones: [], dependencies: [], modalities: null,
@@ -34,8 +35,8 @@ const lot = (requestId: string, awardItemId: string, title: string, declare: boo
 const plan = (workspace: Workspace) => ({
   schemaVersion: 1, projectId: PROJECT, generatedAt: '2026-10-25T10:00:00Z', viewer: { workspace },
   sourceRevisions: { plan: 1, executionCursor: null }, page: { limit: 50, nextCursor: null },
-  lots: [lot('00000000-0000-4000-8000-0000000000f1', ITEM_A, 'Lot maçonnerie', workspace === 'contractor'),
-    lot('00000000-0000-4000-8000-0000000000f2', ITEM_B, 'Lot carrelage', workspace === 'contractor')],
+  lots: [lot('00000000-0000-4000-8000-0000000000f1', ITEM_A, 'Lot maçonnerie', workspace === 'contractor', workspace),
+    lot('00000000-0000-4000-8000-0000000000f2', ITEM_B, 'Lot carrelage', workspace === 'contractor', workspace)],
   agreementsByAward: [], activities: { supported: false, items: [], truncated: false }, dependencies: [],
   changeProposals: [], changeProposalsTruncated: false, forecast: null,
 });
@@ -58,6 +59,7 @@ type State = { list: unknown[]; detail: unknown; listStatus?: number; posts: any
 async function stub(page: Page, workspace: Workspace, state: State) {
   const json = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route(/\/api\/projects\/native-execution\?/, route => json(route, 200, { data: plan(workspace) }));
+  if (workspace === 'contractor') await page.route(/\/rest\/v1\/contractor_profiles\?/, route => json(route, 200, [{ id: CONTRACTOR }]));
   await page.route(/\/api\/projects\/execution\?/, route => json(route, 200, { data: journal }));
   await page.route(/\/rest\/v1\/documents\?/, route => route.request().method() === 'GET'
     ? json(route, 200, [{ id: DOC, original_name: 'photo-murs.jpg', owner_id: CONTRACTOR, share_scope: 'project_members', status: 'approved' }]) : route.continue());
@@ -123,7 +125,7 @@ test('Situations de travaux : l’Artisan crée un brouillon multi-lots en quant
   await expect(situations.getByRole('button', { name: 'Soumettre au Client' })).toBeVisible();
   await expect(situations.getByRole('button', { name: 'Modifier le brouillon' })).toBeVisible();
   await expect(situations.getByRole('button', { name: 'Valider techniquement les quantités' })).toHaveCount(0);
-  await expect(situations.getByText('Artisan fictif A', { exact: true })).toBeVisible();
+  await expect(situations.getByText('Artisan attributaire', { exact: true })).toBeVisible();
 });
 
 test('Situations de travaux : le Client démarre la revue, gère le conflit puis valide à 0 sans paiement', async ({ page, e2eClient }) => {
