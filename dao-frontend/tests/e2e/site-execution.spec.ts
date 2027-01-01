@@ -50,7 +50,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const privateApiStatuses: number[] = [];
   otherClientPage.on('response', response => { if (response.url().includes('/api/projects/site-photos')) privateApiStatuses.push(response.status()); });
   await otherClientPage.goto(`/app/carnet/${project.projectId}`);
-  const deniedAlert = otherClientPage.getByRole('alert');
+  const deniedAlert = otherClientPage.getByRole('alert').filter({ hasText: 'Carnet indisponible' });
   await expect(deniedAlert).toContainText('Carnet indisponible');
   await expect.poll(() => privateApiStatuses).toContain(403);
   await expect(otherClientPage.getByText(project.lotTitle, { exact: false })).toHaveCount(0);
