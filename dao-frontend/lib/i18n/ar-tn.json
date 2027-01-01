@@ -8723,6 +8723,7 @@
   "Justificatifs demandés à l’Artisan.": "طلبنا الوثائق اللي تثبت من الصنايعي.",
   "Ex. Ajoutez une photo de la zone terminée": "مثال: زيد تصويرة للبلاصة اللي كمّلتها",
   "Dernière déclaration :": "آخر تصريح:",
+  "Dernière déclaration : {} % · {}": "آخر تصريح: {0} % · {1}",
   "en attente du Client": "في انتظار موافقة الكليون",
   "confirmé par le Client": "مأكّد من الكليون",
   "contesté par le Client": "معترض عليه من الكليون",
