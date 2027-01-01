@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 import { timedFetch } from '../../lib/timed-fetch';
 import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
@@ -12,7 +13,7 @@ type Link = { id: string; from: string | null; to: string | null; state: string;
 
 const field = 'mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm text-ink';
 const button = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
-const primary = cn(button, 'border-teal bg-teal text-white hover:bg-teal/90');
+const primary = cn(button, 'border-vif', primaryAction);
 const stateLabels: Record<string, string> = {
   effective: 'Active', awaiting_confirmation: 'En attente de confirmation', unresolved: 'Extrémité non planifiée', proposed: 'Proposée', rejected: 'Retirée',
 };

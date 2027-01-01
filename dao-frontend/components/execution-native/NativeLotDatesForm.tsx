@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 import { timedFetch } from '../../lib/timed-fetch';
 import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
@@ -8,7 +9,7 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 
 const field = 'mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm text-ink';
 const button = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
-const primary = cn(button, 'border-teal bg-teal text-white hover:bg-teal/90');
+const primary = cn(button, 'border-vif', primaryAction);
 type LotPlan = { status: string; planned_start?: string | null; planned_end?: string | null };
 
 /** Dates prévues DAO du lot via l'API JWT DEV 3 (#418) : jamais de synchronisation OCE, jamais d'engagement contractuel. */

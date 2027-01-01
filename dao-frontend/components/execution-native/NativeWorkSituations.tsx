@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 import { timedFetch } from '../../lib/timed-fetch';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -29,7 +30,7 @@ type Pending = { action: SituationAction; key: string; note: string; quantities:
 
 const field = 'mt-1 w-full rounded-field border border-deck-line bg-transparent px-3 py-2.5 text-sm text-ink';
 const button = 'inline-flex min-h-10 items-center justify-center rounded-field border border-deck-line bg-transparent px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
-const primary = cn(button, 'border-vif bg-vif font-bold text-white hover:bg-teal');
+const primary = cn(button, 'border-vif font-bold', primaryAction);
 const roles: Record<string, string> = { client: 'Client', contractor: 'Artisan', manager: 'Gestionnaire' };
 const labels: Record<SituationAction, string> = {
   save_draft: 'Modifier le brouillon', submit: 'Soumettre au Client', start_review: 'Démarrer la revue', request_revision: 'Demander une correction',

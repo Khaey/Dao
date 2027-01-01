@@ -1,4 +1,5 @@
 'use client';
+import { primaryAction } from '../../../components/ui/primary-action';
 import LimitNotice from '../../../components/subscriptions/LimitNotice';
 import ProjectHero, { heroAction } from '../../../components/project-tabs/ProjectHero';
 import { formatMillimes } from '../../../lib/money';
@@ -154,7 +155,7 @@ export default function ArtisanDashboard() {
     {!responds && <div role="note" className={`flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center ${professional?.verification_status === 'suspended' ? 'border-red-200 bg-red-50 text-red-800' : 'border-clay/25 bg-clay/[0.05] text-black/70'}`}>
       <ShieldAlert aria-hidden="true" size={18} className="shrink-0 text-clay" />
       <p className="min-w-0 flex-1"><strong className="text-ink">Mon profil professionnel</strong> · <Badge tone={professional?.verification_status === 'suspended' ? 'red' : 'clay'}>{verificationLabel[professional?.verification_status ?? ''] ?? 'Statut indisponible'}</Badge> <span className="block sm:inline">{professional?.verification_status === 'suspended' ? 'Votre profil est suspendu : vous pouvez consulter les DAO, mais pas soumettre d’offre. Contactez D.A.O. depuis l’assistance.' : 'Corrigez votre profil pour pouvoir envoyer des offres. Vous pouvez déjà consulter les DAO publics.'}</span></p>
-      <Link href="/app/profile#professional-profile" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-teal px-4 text-sm font-semibold text-white transition hover:bg-tealdark">Voir mon profil</Link>
+      <Link href="/app/profile#professional-profile" className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-4 text-sm font-semibold transition ${primaryAction}`}>Voir mon profil</Link>
     </div>}
     {error ? <ErrorPanel title="Les DAO disponibles n’ont pas pu être chargés" message={error} onRetry={() => void load()} /> : <div className="space-y-3">
       <label className="relative block"><span className="sr-only">Rechercher</span><Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-black/40" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un DAO (titre ou description)" className={`${select} pl-10`} /></label>

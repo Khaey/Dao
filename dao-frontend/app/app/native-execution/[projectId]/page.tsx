@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../../../../components/ui/primary-action';
 import Link from 'next/link';
 import { Camera, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -77,7 +78,7 @@ export default function ProjectFollowUpPage() {
   const later = available.filter(item => ['metres', 'perimetre', 'conditions'].includes(item) && item !== current);
   const shown = showAll ? available : available.filter(item => !later.includes(item));
   // Mobile : la pastille active reste visible dans la rangée défilante, sans déplacer la page.
-  const showTab = useCallback((tab: HTMLButtonElement | null) => { const row = tab?.closest('nav'); if (tab && row) row.scrollLeft = tab.offsetLeft - row.offsetLeft - 16; }, []);
+  const showTab = useCallback((tab: HTMLButtonElement | null) => { const row = tab?.closest('nav'); if (tab && row && row.scrollWidth > row.clientWidth) row.scrollLeft = tab.offsetLeft - row.offsetLeft - 16; }, []);
   const choose = (next: Section) => {
     setSection(next);
     try { const url = new URL(window.location.href); if (next === 'planning') url.searchParams.delete('section'); else url.searchParams.set('section', next); url.searchParams.delete('choix'); url.searchParams.delete('de'); window.history.replaceState(window.history.state, '', url.pathname + url.search); } catch { /* history indisponible */ }
@@ -88,10 +89,10 @@ export default function ProjectFollowUpPage() {
 
   return <section className="mx-auto w-full max-w-7xl space-y-4">
     <ProjectHero slim back={fromDao ? { href: '/app/dao/tracking', label: 'Suivi terrain' } : { href: '/app/projects', label: 'Mes chantiers' }} photo={defaultProjectPhoto('construction')} title="Suivi du chantier" titleId="follow-up-title" as="h1">Avancement, dates et documents de vos lots, au même endroit.</ProjectHero>
-    {available.length > 1 && <nav aria-label="Sections du suivi" className="-mx-1 overflow-x-auto px-1 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="flex min-w-max gap-2">{shown.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
-        className={'min-h-10 rounded-chip border px-3.5 text-sm font-semibold ' + (current === item ? 'border-vif bg-vif text-white' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
-        {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="min-h-10 rounded-chip border border-deck-line bg-transparent px-3.5 text-sm font-semibold text-ink/70 hover:bg-sand">{showAll ? 'Moins' : 'Plus'}</button>}</div>
+    {available.length > 1 && <nav aria-label="Sections du suivi" className="pt-3 min-[701px]:-mx-1 min-[701px]:overflow-x-auto min-[701px]:px-1">
+      <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 min-[701px]:flex min-[701px]:min-w-max">{shown.map(item => <button key={item} type="button" ref={current === item ? showTab : undefined} aria-current={current === item ? 'true' : undefined} onClick={() => choose(item)}
+        className={'min-h-11 rounded-chip border px-2.5 py-1.5 text-sm font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ' + (current === item ? 'border-vif bg-vif text-ink' : 'border-deck-line bg-deck-card text-ink hover:bg-sand')}>{sectionLabels[item]}</button>)}
+        {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className="min-h-11 rounded-chip border border-deck-line bg-transparent px-2.5 py-1.5 text-sm font-semibold text-ink hover:bg-sand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{showAll ? 'Moins' : 'Plus'}</button>}</div>
     </nav>}
     {waiting && <Card className="p-5 text-sm text-ink/70"><p role="status">Chargement…</p></Card>}
     {current === 'planning' && !waiting && <>
@@ -114,7 +115,7 @@ export default function ProjectFollowUpPage() {
     {current === 'versements' && viewer && <LotPayments projectId={projectId} />}
     {current === 'reception' && viewer && <ProjectReception projectId={projectId} />}
     {current === 'documents' && viewer && (viewer.owner
-      ? <Card className="p-5 sm:p-6"><SectionHeading title="Plans et documents du chantier" description="Versions, partage par lot et revue technique se gèrent dans l’onglet Documents du chantier." /><Link href={`/app/projects/${projectId}?tab=documents`} className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-teal px-4 text-sm font-semibold text-white hover:bg-tealdark">Ouvrir les documents du chantier</Link></Card>
+      ? <Card className="p-5 sm:p-6"><SectionHeading title="Plans et documents du chantier" description="Versions, partage par lot et revue technique se gèrent dans l’onglet Documents du chantier." /><Link href={`/app/projects/${projectId}?tab=documents`} className={`mt-4 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold ${primaryAction}`}>Ouvrir les documents du chantier</Link></Card>
       : <LotDocumentsCard projectId={projectId} userId={viewer.userId} />)}
     {current === 'conditions' && <Card className="space-y-4 p-5 sm:p-6">
       <SectionHeading title="Conditions et calendrier" description="Accord facultatif entre le Client et l’Artisan, lot par lot. Il ne signe aucun contrat et ne déclenche aucun paiement." />

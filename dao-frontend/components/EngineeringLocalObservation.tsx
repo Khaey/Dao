@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from './ui/primary-action';
 import { FormEvent, useState } from 'react';
 import { supabaseBrowser } from '../lib/supabase-browser';
 import { projectApi } from '../lib/collaboration';
@@ -60,7 +61,7 @@ export default function EngineeringLocalObservation({mandateId}:{mandateId:strin
       <label className="block text-sm font-semibold">Objet du constat<input required maxLength={160} value={title} onChange={event=>setTitle(event.target.value)} className="mt-1 block min-h-11 w-full rounded-lg border p-2" /></label>
       <label className="block text-sm font-semibold">Observation<textarea required minLength={3} maxLength={2000} value={note} onChange={event=>setNote(event.target.value)} className="mt-1 block min-h-24 w-full rounded-lg border p-2" /></label>
       <div className="text-sm"><p className="font-semibold">Photos autorisées</p><label className="mt-2 inline-block cursor-pointer rounded-lg border px-3 py-2">{busy?'Envoi…':'Ajouter une photo'}<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||!awardItemId} onChange={event=>{const file=event.target.files?.[0];if(file)void upload(file);event.currentTarget.value='';}} /></label><ul className="mt-2 space-y-1">{photos.map(photo=><li key={photo.id}><label className="flex items-center gap-2"><input type="checkbox" disabled={photo.status!=='approved'} checked={selectedPhotos.includes(photo.id)} onChange={event=>setSelectedPhotos(current=>event.target.checked?[...current,photo.id]:current.filter(id=>id!==photo.id))} />{photo.name} · {photo.status==='approved'?'Approuvée':'En contrôle'}</label></li>)}</ul></div>
-      <button disabled={busy||lots.length===0} className="rounded-lg bg-teal px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Enregistrer le constat</button>
+      <button disabled={busy||lots.length===0} className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${primaryAction}`}>Enregistrer le constat</button>
       {lots.length===0&&<p className="text-sm text-black/60">Aucun lot attribué dans ce périmètre.</p>}
     </form><ul className="mt-4 space-y-2">{notes.map(item=><li key={item.id} className="rounded-lg bg-sand p-3 text-sm"><strong>{item.title}</strong> · {new Date(item.at).toLocaleDateString('fr-TN')}<p>{item.note}</p></li>)}</ul></>}
   </div>;

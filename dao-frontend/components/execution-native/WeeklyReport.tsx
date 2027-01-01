@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 // #619 C8 — Rapport de situation hebdomadaire : budget consolidé (C6) et reports de dates avec leurs causes (C5)
 // pour une semaine choisie, imprimable ou enregistrable en PDF par le navigateur. Informatif : aucun engagement,
 // aucune facture ni paiement. Lecture seule, sans nouvelle donnée : les droits sont ceux des lectures existantes.
@@ -68,7 +69,7 @@ function ShareLinks({ projectId }: { projectId: string }) {
     <div className="flex flex-wrap items-center gap-3">
       <label className="text-sm text-ink/70">Validité <select className="ml-1 min-h-11 rounded-xl border border-black/10 px-3" value={days ?? 14} onChange={e => setDays(Number(e.target.value))}>{[...new Set([7, 14, 30, days ?? 14])].sort((a, b) => a - b).map(d => <option key={d} value={d}>{d} jour{d > 1 ? 's' : ''}</option>)}</select></label>
       <label className="flex min-h-11 items-center gap-2 text-sm text-ink/70"><input type="checkbox" checked={hideAmounts} onChange={e => setHideAmounts(e.target.checked)} />Masquer les montants</label>
-      <button type="button" disabled={busy || invalid || active.length + Math.max(list.length, 1) > 5} className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => run({ action: 'create', days: days ?? 14, hideAmounts, ...(list.length ? { recipients: list } : {}) }).then(() => setRecipients(''))}>{list.length ? 'Envoyer le rapport' : 'Créer un lien'}</button>
+      <button type="button" disabled={busy || invalid || active.length + Math.max(list.length, 1) > 5} className={`min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-50 ${primaryAction}`} onClick={() => run({ action: 'create', days: days ?? 14, hideAmounts, ...(list.length ? { recipients: list } : {}) }).then(() => setRecipients(''))}>{list.length ? 'Envoyer le rapport' : 'Créer un lien'}</button>
     </div>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {created.map(c => <p key={c.shareId} className="break-all rounded-xl bg-sand p-3 text-sm" data-testid="report-share-result">
@@ -103,7 +104,7 @@ export default function WeeklyReport({ projectId }: { projectId: string }) {
         <div className="flex gap-2" data-print-hide>
           <button type="button" className="min-h-11 rounded-xl border border-black/10 px-4 text-sm font-semibold" onClick={() => setMonday(new Date(monday.getTime() - 7 * DAY))}>Semaine précédente</button>
           <button type="button" className="min-h-11 rounded-xl border border-black/10 px-4 text-sm font-semibold" disabled={iso(monday) >= iso(mondayOf(new Date()))} onClick={() => setMonday(new Date(monday.getTime() + 7 * DAY))}>Semaine suivante</button>
-          <button type="button" className="min-h-11 rounded-xl bg-teal px-4 text-sm font-semibold text-white" onClick={() => window.print()}>Imprimer ou enregistrer en PDF</button>
+          <button type="button" className={`min-h-11 rounded-xl px-4 text-sm font-semibold ${primaryAction}`} onClick={() => window.print()}>Imprimer ou enregistrer en PDF</button>
         </div>
       </div>
       {forbidden && <p className="text-sm text-ink/60">Le rapport est réservé au Client propriétaire, aux titulaires de lots attribués et au gestionnaire du chantier.</p>}
