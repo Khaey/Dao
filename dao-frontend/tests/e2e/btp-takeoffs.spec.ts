@@ -340,7 +340,12 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await page.getByRole('button', { name: '+ Contour' }).click();
   await page.getByLabel('Pièce ou repère').fill('Salle à manger');
   for (const [x, y] of [[218, 198], [300, 198], [300, 246], [218, 246]]) await clickPoint(x, y);
+  await page.getByRole('button', { name: 'Parloir', exact: true }).click();
+  await expect(page.getByLabel('Je confirme les portes et fenêtres saisies.')).toBeChecked();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('1010-plan-habs-ouvertures.png'), fullPage: true });
   await page.getByRole('button', { name: 'Voir les quantités' }).click();
+  await expect(page.getByRole('toolbar', { name: 'Outils du plan' })).toBeVisible();
   await expect(quantities).toContainText('Parloir');
   await expect(quantities).toContainText('Salle à manger');
   await quantities.getByRole('checkbox', { name: 'Conserver · Parloir · Sol' }).check();

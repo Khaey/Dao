@@ -176,11 +176,11 @@ export default function PlanViewer({
         <ToolButton className={drawingTool} disabled={!points.length} onClick={onDelete}>Supprimer</ToolButton>
       </div>}
       <div className="relative min-w-0 flex-1 overflow-hidden">
-        {compact && <div role="toolbar" aria-label="Outils du plan" className="hidden flex-wrap gap-1 border-b border-deck-line bg-deck-card p-1 lg:flex">
-          <ToolButton className="justify-center px-2" aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={17} aria-hidden />Déplacer</ToolButton>
+        {compact && <div role="toolbar" aria-label="Outils du plan" className="flex flex-wrap gap-1 border-b border-deck-line bg-deck-card p-1">
+          <ToolButton className="justify-center px-2" aria-label="Déplacer le plan" aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={17} aria-hidden /><span className="hidden sm:inline">Déplacer</span></ToolButton>
           <ToolButton className="justify-center px-2" aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
           <ToolButton className="justify-center px-2" aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
-          <ToolButton className="justify-center px-2" aria-label="Recentrer" onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden />Recentrer</ToolButton>
+          <ToolButton className="justify-center px-2" aria-label="Recentrer" onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden /><span className="hidden sm:inline">Recentrer</span></ToolButton>
           <ToolButton className="justify-center px-2" aria-label="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />90°</ToolButton>
         </div>}
         <svg
