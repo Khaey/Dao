@@ -155,7 +155,7 @@ BEGIN
   -- #1088 : suivi des locations.
   expected_versions := expected_versions || ARRAY['20270102140000'];
   -- #1114 : private existing-team foundation, feature OFF by default.
-  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000'];
+  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000','20270102170000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
