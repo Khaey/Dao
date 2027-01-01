@@ -48,8 +48,8 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const otherClientPage = await otherClientContext.newPage();
   await login(otherClientPage, e2eOtherClient!);
   await otherClientPage.goto(`/app/carnet/${project.projectId}`);
-  await expect(otherClientPage.getByRole('heading', { name: 'Carnet indisponible' })).toBeVisible();
-  await expect(otherClientPage.getByRole('alert')).toBeVisible();
+  const deniedAlert = otherClientPage.getByRole('alert');
+  await expect(deniedAlert).toContainText('Carnet indisponible');
   await otherClientContext.close();
 
   await signOut(page);
@@ -93,6 +93,27 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(page.getByRole('status')).toContainText('Intervention ajoutée');
   await expect(page.getByText('Pose du réseau principal et contrôle visuel.', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('preuve-intervention.jpg', { exact: true }).last()).toBeVisible();
+
+  // Ajout tardif de plusieurs photos à l’intervention existante : aucun nouvel événement ni changement de pourcentage.
+  const interventionRows = await adminRows('site_log_events', `project_id=eq.${project.projectId}&event_kind=eq.intervention&select=id,note,progress_percent`);
+  const existingIntervention = interventionRows.find((row: any) => row.note === 'Pose du réseau principal et contrôle visuel.');
+  expect(existingIntervention).toBeTruthy();
+  const evidenceBefore = await adminRows('site_log_evidence', `event_id=eq.${existingIntervention.id}&select=document_id`);
+  const eventsBefore = await adminRows('site_log_events', `project_id=eq.${project.projectId}&select=id`);
+  await page.goto(`/app/carnet/${project.projectId}`);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r3sAAAAASUVORK5CYII=', 'base64');
+  await page.getByTestId('carnet-camera').setInputFiles([{ name: 'carnet-ajout-1.png', mimeType: 'image/png', buffer: png }, { name: 'carnet-ajout-2.png', mimeType: 'image/png', buffer: png }]);
+  const destination = page.getByLabel('Rattacher les photos');
+  await expect(destination).toBeVisible();
+  await destination.selectOption(existingIntervention.id);
+  await expect(page.getByRole('status')).toContainText('L’avancement déclaré restera inchangé');
+  await page.getByRole('button', { name: 'Envoyer' }).click();
+  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
+  await expect.poll(async () => (await adminRows('site_log_evidence', `event_id=eq.${existingIntervention.id}&select=document_id`)).length).toBe(evidenceBefore.length + 2);
+  expect((await adminRows('site_log_events', `project_id=eq.${project.projectId}&select=id`)).length).toBe(eventsBefore.length);
+  const unchanged = (await adminRows('site_log_events', `id=eq.${existingIntervention.id}&select=progress_percent`))[0];
+  expect(unchanged.progress_percent).toBe(existingIntervention.progress_percent);
+  await page.screenshot({ path: testInfo.outputPath('private-carnet-artisan-late-photos.png'), fullPage: true });
 
   const denied = await actorCommand(page, e2eSecondArtisan!, '/api/projects/execution', { kind: 'progress', award_item_id: awardItem.id, status: 'in_progress', percent: 50, reason: 'Tentative concurrente', document_ids: [], idempotency_key: randomUUID() });
   expect(denied.status()).toBe(403);

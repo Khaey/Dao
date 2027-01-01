@@ -10,7 +10,7 @@ export type JournalPhoto = { documentId: string; mime: string; name: string; url
 export type JournalEntry = { id: string; createdAt: string; awardItemId: string; note: string; place: string | null; percent: number | null; previousPercent: number | null; photos: JournalPhoto[]; observations: JournalObservation[] };
 export type PhotoJournal = { projectId: string; projectTitle: string; role: 'client' | 'contractor'; lots: JournalLot[]; entries: JournalEntry[]; next: string | null };
 export type PendingPhoto = { key: string; blob: Blob; documentId?: string; sent?: boolean };
-export type PendingEntry = { key: string; userId: string; projectId: string; awardItemId: string; note: string; place: string | null; percent: number | null; createdAt: string; photos: PendingPhoto[]; error?: string };
+export type PendingEntry = { key: string; userId: string; projectId: string; awardItemId: string; eventId?: string; note: string; place: string | null; percent: number | null; createdAt: string; photos: PendingPhoto[]; error?: string };
 
 export class JournalError extends Error { constructor(readonly status: number, readonly code: string, message: string) { super(message); } }
 
@@ -107,7 +107,9 @@ async function sendEntry(entry: PendingEntry) {
     await run('pending', 'readwrite', store => store.put(entry)); // Reprise à la photo suivante après une coupure.
   }
   try {
-    await call(PATH, { action: 'send', awardItemId: entry.awardItemId, note: entry.note, place: entry.place, percent: entry.percent, documentIds: entry.photos.map(photo => photo.documentId), key: entry.key });
+    const documentIds = entry.photos.map(photo => photo.documentId);
+    if (entry.eventId) await call(PATH, { action: 'attach', eventId: entry.eventId, documentIds, key: entry.key });
+    else await call(PATH, { action: 'send', awardItemId: entry.awardItemId, note: entry.note, place: entry.place, percent: entry.percent, documentIds, key: entry.key });
   } catch (error) {
     if (error instanceof JournalError && error.code === 'PHOTO_MISSING') await run('pending', 'readwrite', store => store.put({ ...entry, photos: entry.photos.map(photo => ({ ...photo, sent: false })) }));
     throw error;

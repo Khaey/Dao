@@ -42,6 +42,13 @@ test('a photo is approved only after its real content was checked, then the entr
     assert.equal(bad.user.length, 0); assert.ok(!bad.admin.some(call => call[1].p_step === 'approve'));
   }
 });
+test('photos can be attached idempotently to an existing declaration or intervention', async () => {
+  const s = setup(); const response = await s.post({ action: 'attach', eventId: other, documentIds: [id], key: 'attach-12345678' });
+  assert.equal(response.status, 200);
+  assert.deepEqual(s.user.at(-1), ['site_photo_attach_v1', { p_event_id: other, p_document_ids: [id], p_idempotency_key: 'attach-12345678' }]);
+  const denied = await setup({ entryError: { code: '42501', message: 'SECRET' } }).post({ action: 'attach', eventId: other, documentIds: [id], key: 'attach-12345678' });
+  assert.equal(denied.status, 403); assert.ok(!(await denied.text()).includes('SECRET'));
+});
 test('an interrupted upload can be replayed, and an already checked photo is not sent twice', async () => {
   const body = { action: 'upload', awardItemId: id, mime: 'image/jpeg', size: 5, key: 'photo-12345678' };
   assert.deepEqual((await (await setup().post(body)).json()).data, { documentId: id, path: 'project/x/y.jpg', token: 'jeton:project/x/y.jpg' });

@@ -75,7 +75,7 @@ export default function PhotoJournal({ projectId }: { projectId: string }) {
   const writable = journal.lots.filter(item => item.canWrite); const artisan = journal.role === 'contractor';
   const lots = artisan ? writable : journal.lots;
   const back = artisan ? { href: `/app/native-execution/${projectId}?section=journal`, label: 'Suivi du chantier' } : { href: `/app/projects/${projectId}?tab=preuves`, label: 'Preuves' };
-  if (files && writable.length) return <AddPhotos files={files} lots={writable} lotId={lot ?? writable[0].awardItemId} projectTitle={journal.projectTitle} onBack={() => setFiles(null)} onSend={send} />;
+  if (files && writable.length) return <AddPhotos files={files} lots={writable} entries={journal.entries} lotId={lot ?? writable[0].awardItemId} projectTitle={journal.projectTitle} onBack={() => setFiles(null)} onSend={send} />;
   const entry = selected ? (focused?.id === selected ? focused : journal.entries.find(item => item.id === selected)) : undefined;
   if (entry) return <EntryDetail key={entry.id} entry={entry} lot={journal.lots.find(item => item.awardItemId === entry.awardItemId)} role={journal.role} projectTitle={journal.projectTitle} onBack={() => router.replace(base, { scroll: false })} onChanged={async () => { await Promise.all([focus(), load()]); }} />;
 

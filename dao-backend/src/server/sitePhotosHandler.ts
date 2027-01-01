@@ -91,6 +91,15 @@ export function createSitePhotosHandler({ db, service, resolveActor, signUpload,
         if (error) return refused(error);
         return Response.json({ data }, { headers });
       }
+      if (body.action === 'attach') {
+        const { eventId, documentIds, key } = body;
+        if (!only(body, ['eventId', 'documentIds', 'key']) || !id(eventId) || !Array.isArray(documentIds) || documentIds.length < 1 || documentIds.length > 10 || !documentIds.every(id) || !KEY.test(String(key))) return bad();
+        const problem = (await Promise.all(documentIds.map(document => checkPhoto(document, actor.id)))).find(Boolean);
+        if (problem) return problem;
+        const { data, error } = await db.rpc('site_photo_attach_v1', { p_event_id: eventId, p_document_ids: documentIds, p_idempotency_key: key });
+        if (error) return refused(error);
+        return Response.json({ data }, { headers });
+      }
       if (body.action === 'answer') {
         const { eventId, outcome, reason = null, key } = body;
         if (!only(body, ['eventId', 'outcome', 'reason', 'key']) || !id(eventId) || !['acknowledged', 'question', 'disputed'].includes(outcome) || (reason !== null && typeof reason !== 'string') || !KEY.test(String(key))) return bad();
