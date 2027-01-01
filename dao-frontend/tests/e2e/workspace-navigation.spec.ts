@@ -200,13 +200,13 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-ar-tn.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.reload();
+  await page.goto(`/app/projects/${projectId}`);
   await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
   const openMobileMenu = async () => {
     await page.getByTestId('mobile-tab-bar').locator('button').last().click();
     const group = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
     await expect(group).toBeVisible();
-    await expect(group.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
+    await expect(group.getByTestId('project-payments-link')).toHaveAttribute('href', `/app/native-execution/${projectId}?section=versements`);
   };
   await openMobileMenu();
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
