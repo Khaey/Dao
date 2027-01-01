@@ -5,12 +5,13 @@ import { Card, DataTable, StatusBadge, ToolButton, type DataColumn } from '../ui
 import { StaffButton } from '../backoffice/PageChrome';
 import { fieldClass, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
 import { loadDossier, type DossierDocument } from '../documents/dossier-model';
-import { UNIT_SYMBOLS, scopeKeyFrom } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
+import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
 import { calibration, measure, positive, finishes, type Opening, type Point } from './planGeometry';
 import { comparePlans, readPlanArchive, withSnapshot, type PlanArchive, type PlanSnapshot, type PlanWork, type ShapeKind, type Trace } from './plan-work';
 import PlanViewer from './PlanViewer';
+import { planPersistence, type SavedPlan } from './plan-persistence';
 
-type Plan = { file: DossierDocument; version: number; revision: string; title: string; photo: boolean; current: boolean };
+type Plan = { file: DossierDocument; familyId: string; version: number; revision: string; title: string; photo: boolean; current: boolean };
 type QuantityRow = {
   key: string;
   title: string;
@@ -23,9 +24,8 @@ type QuantityRow = {
 };
 type Props = {
   projectId: string;
-  items: { id: string; label: string; unit: string; precision: number }[];
-  usedScopes?: { workItemId: string | null; scopeKey: string }[];
-  save: (body: Record<string, unknown>) => Promise<boolean>;
+  lots: { id: string; label: string }[];
+  items: { id: string; requestId: string; label: string; unit: string; precision: number }[];
   busy: boolean;
   error: string;
 };
@@ -34,11 +34,9 @@ type GroupedRow = QuantityRow & { trace: Trace; quantityKey: string };
 
 const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 4 });
 const formatQuantity = (n: number, precision: number) => n.toFixed(precision).replace('.', ',');
-const stableHash = (value: string) => {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index++) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
-  return (hash >>> 0).toString(36);
-};
+const canonical = (value: unknown): string => JSON.stringify(value, (_key, v) =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
+const sameWork = (a: PlanWork, b: PlanWork) => canonical(a) === canonical(b);
 
 export default function PlanTakeoff(props: Props) {
   const [plans, setPlans] = useState<Plan[]>(),
@@ -47,8 +45,17 @@ export default function PlanTakeoff(props: Props) {
     [pages, setPages] = useState(1),
     [error, setError] = useState(false);
   const [history, setHistory] = useState<PlanSnapshot[]>([]);
+  const [lot, setLot] = useState('');
+  const [ready, setReady] = useState(false);
+  const [central, setCentral] = useState<SavedPlan>();
+  const [centralError, setCentralError] = useState('');
+  const [centralLoading, setCentralLoading] = useState(false);
+  const [rebaseApproved, setRebaseApproved] = useState(false);
+  const [reload, setReload] = useState(0);
   const [restore, setRestore] = useState<PlanSnapshot>();
   const [restoreKey, setRestoreKey] = useState(0);
+  const pendingRestore = useRef<PlanSnapshot | undefined>(undefined);
+  const [dirty, setDirty] = useState(false);
   const [archiveMessage, setArchiveMessage] = useState('');
   const [comparison, setComparison] = useState<[number, number]>([0, 0]);
   useEffect(() => {
@@ -60,7 +67,7 @@ export default function PlanTakeoff(props: Props) {
             d.families.flatMap((f) => f.revisions.flatMap(revision => {
               const file = revision.document;
               return file && revision.fileStatus === 'approved' && ['application/pdf', 'image/jpeg', 'image/png'].includes(file.mimeType)
-                ? [{ file, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo' || file.mimeType === 'image/jpeg' || file.mimeType === 'image/png', current: revision.isCurrent }] : [];
+                ? [{ file, familyId: f.id, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo' || file.mimeType === 'image/jpeg' || file.mimeType === 'image/png', current: revision.isCurrent }] : [];
             })),
           );
       })
@@ -72,8 +79,67 @@ export default function PlanTakeoff(props: Props) {
     };
   }, [props.projectId]);
   const plan = plans?.find((candidate) => candidate.revision === id);
+  const canLeave = () => !dirty || window.confirm('Des modifications ne sont pas enregistrées dans D.A.O. Quitter ce travail ?');
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  useEffect(() => {
+    let active = true;
+    setCentral(undefined); setRestore(undefined); setReady(false); setCentralLoading(false); setRebaseApproved(false);
+    if (!plan || !lot) return () => { active = false; };
+    setCentralLoading(true);
+    planPersistence.list(props.projectId).then(list => {
+      const found = list.find(s => s.requestId === lot && s.familyId === plan.familyId && s.page === page);
+      return found ? planPersistence.read(found.id) : undefined;
+    }).then(s => {
+      if (!active) return;
+      setCentral(s); setReady(true);
+      if (pendingRestore.current?.revisionId === plan.revision && pendingRestore.current.page === page) {
+        setRestore(pendingRestore.current); pendingRestore.current = undefined; setRestoreKey(k => k + 1);
+      } else if (s && s.work.revisionId === plan.revision) {
+        setRestore({ ...s.work, savedAt: s.createdAt }); setRestoreKey(k => k + 1);
+      }
+    }).catch(() => { if (active) setCentralError('Reprise impossible : vérifiez vos droits ou rechargez le travail.'); })
+      .finally(() => { if (active) setCentralLoading(false); });
+    return () => { active = false; };
+  }, [props.projectId, plan, lot, page, reload]);
+  function updateCentral(s: SavedPlan) {
+    setCentral(s);
+  }
+  async function saveCentral(work: PlanWork) {
+    if (!lot || !ready || centralLoading || centralError || (central && central.work.revisionId !== work.revisionId && !rebaseApproved)) return false;
+    setCentralError('');
+    try { updateCentral(await planPersistence.save(props.projectId, lot, central?.currentRevision ?? 0, work)); setDirty(false); return true; }
+    catch (e) { setCentralError((e instanceof Error ? e.message : 'Sauvegarde impossible.') + ' Rechargez la version centrale avant de réessayer.'); return false; }
+  }
+  async function integrate(traceId: string, quantityKey: string, itemId: string) {
+    if (!central) return false;
+    setCentralError('');
+    try {
+      const link = central.links.filter(l => l.traceId === traceId && l.quantityKey === quantityKey).at(-1);
+      updateCentral(await planPersistence.integrate(central.id, central.currentRevision, traceId, quantityKey, itemId, link?.takeoffRevision));
+      return true;
+    } catch (e) { setCentralError(e instanceof Error ? e.message : 'Intégration impossible.'); return false; }
+  }
+  async function openCentralRevision(revision: number) {
+    if (!central || !canLeave()) return;
+    try {
+      const historical = await planPersistence.read(central.id, revision);
+      const target = plans?.find(p => p.revision === historical.work.revisionId);
+      if (!target) throw Error('Plan historique inaccessible.');
+      const snapshot = { ...historical.work, savedAt: historical.createdAt };
+      if (id !== target.revision || page !== historical.work.page) pendingRestore.current = snapshot;
+      setId(target.revision); setPage(historical.work.page); setRestore(snapshot); setRestoreKey(k => k + 1); setDirty(true);
+    } catch (e) { setCentralError(e instanceof Error ? e.message : 'Version inaccessible.'); }
+  }
   function openSnapshot(snapshot: PlanSnapshot) {
+    if (!canLeave()) return;
+    if (id !== snapshot.revisionId || page !== snapshot.page) pendingRestore.current = snapshot;
     setId(snapshot.revisionId); setPage(snapshot.page); setPages(1); setRestore(snapshot); setRestoreKey(k => k + 1);
+    setDirty(true);
   }
   async function importArchive(file?: File) {
     if (!file) return;
@@ -110,6 +176,8 @@ export default function PlanTakeoff(props: Props) {
         disabled={props.busy}
         value={id}
         onChange={(event) => {
+          if (!canLeave()) return;
+          setDirty(false);
           setId(event.target.value);
           setRestore(undefined);
           setPage(1);
@@ -131,11 +199,37 @@ export default function PlanTakeoff(props: Props) {
           </option>
         ))}
       </select>
+      <label className="block text-xs font-semibold">Lot du métré
+        <select className={`${fieldClass} max-w-full sm:max-w-md`} value={lot} disabled={props.busy} onChange={event => {
+          if (canLeave()) { setDirty(false); setLot(event.target.value); setRestore(undefined); }
+        }}><option value="">Choisir un lot</option>{props.lots.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
+      </label>
+      {centralError && <p role="alert" className="text-sm font-semibold text-red-700">{centralError} <button type="button" className={secondaryAction} onClick={() => {
+        if (canLeave()) { setDirty(false); setCentralError(''); setReload(n => n + 1); }
+      }}>Recharger la version centrale</button></p>}
+      {centralLoading && <p role="status">Chargement du travail central…</p>}
+      {central && <div className="space-y-1 rounded-field border border-deck-line p-2">
+        <p role="status" className="text-xs font-semibold">Travail central v{central.currentRevision} · {central.work.revisionId === plan?.revision ? 'plan courant sélectionné' : 'autre révision du plan'}</p>
+        {central.work.revisionId !== plan?.revision && <button type="button" className={secondaryAction} onClick={() => {
+          if (!canLeave() || !plan) return;
+          setRestore({ ...central.work, documentId: plan.file.id, revisionId: plan.revision, page,
+            savedAt: central.createdAt, marks: [], zone: [], acceptedScale: false, traces: central.work.traces.map(t => ({ ...t, heightConfirmed: false, openingsConfirmed: false })) });
+          setRebaseApproved(true); setRestoreKey(k => k + 1); setDirty(true);
+        }}>Reporter les tracés sur ce plan et recalibrer</button>}
+        {central.work.revisionId !== plan?.revision && !rebaseApproved && <button type="button" className={secondaryAction} onClick={() => {
+          setRebaseApproved(true); setRestore(undefined); setRestoreKey(k => k + 1);
+        }}>Commencer une nouvelle version sans reporter les tracés</button>}
+        {central.history.length > 1 && <label className="block text-xs">Versions centrales
+          <select className={fieldClass} value="" onChange={e => void openCentralRevision(Number(e.target.value))}>
+            <option value="">Rouvrir une version</option>{central.history.map(h => <option key={h.revision} value={h.revision}>v{h.revision} · {h.createdAt}</option>)}
+          </select>
+        </label>}
+      </div>}
       <details className="rounded-field border border-deck-line bg-deck-card px-3 py-2">
         <summary className="cursor-pointer text-xs font-semibold text-ink">Rouvrir un fichier de travail du chantier</summary>
         <label className="mt-2 inline-flex min-h-10 cursor-pointer items-center rounded-field border border-deck-line px-3 text-xs font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-teal">
           Choisir un fichier JSON
-          <input type="file" aria-label="Rouvrir un fichier de travail du chantier" accept=".json,application/json" className="sr-only" disabled={!plans || props.busy}
+          <input type="file" aria-label="Rouvrir un fichier de travail du chantier" accept=".json,application/json" className="sr-only" disabled={!plans || !lot || props.busy}
             onChange={event => { void importArchive(event.target.files?.[0]); event.target.value = ''; }} />
         </label>
       </details>
@@ -165,17 +259,18 @@ export default function PlanTakeoff(props: Props) {
           <button type="button" className={secondaryAction} onClick={() => openSnapshot(after)}>Rouvrir cette version</button>
         </>}
       </details>}
-      {plan && (
+      {plan && lot && ready && !centralLoading && (!central || central.work.revisionId === plan.revision || rebaseApproved) && (
         <Workspace
           {...props}
-          key={`${id}:${page}:${restoreKey}`}
+          key={`${id}:${lot}:${page}:${restoreKey}`}
           plan={plan}
           page={page}
           pages={pages}
-          setPage={setPage}
+          setPage={n => { if (canLeave()) { setDirty(false); setPage(n); } }}
           setPages={setPages}
           initial={restore?.revisionId === id && restore.page === page ? restore : undefined}
-          onSave={saveArchive}
+          onSave={saveArchive} central={central} lot={lot} saveCentral={saveCentral} integrate={integrate}
+          onDirty={setDirty}
         />
       )}
     </div>
@@ -188,12 +283,11 @@ function Workspace({
   setPage,
   setPages,
   items,
-  usedScopes = [],
-  save,
   error,
   busy,
   initial,
   onSave,
+  central, lot, saveCentral, integrate, onDirty,
 }: Props & {
   plan: Plan;
   page: number;
@@ -202,6 +296,9 @@ function Workspace({
   setPages: (n: number) => void;
   initial?: PlanSnapshot;
   onSave: (work: PlanWork) => void;
+  central?: SavedPlan; lot: string; saveCentral: (work: PlanWork) => Promise<boolean>;
+  integrate: (traceId: string, quantityKey: string, itemId: string) => Promise<boolean>;
+  onDirty: (dirty: boolean) => void;
 }) {
   const [step, setStep] = useState(initial?.acceptedScale ? 1 : 0);
   const [marks, setMarks] = useState<Point[]>(initial?.marks ?? []);
@@ -213,7 +310,6 @@ function Workspace({
   const [frameSize, setFrameSize] = useState<{ width: number; height: number }>();
   const [traces, setTraces] = useState<Trace[]>(initial?.traces ?? [emptyTrace('1', 'piece', 'Pièce 1')]);
   const [activeId, setActiveId] = useState(initial?.traces[0]?.id ?? '1');
-  const nextId = useRef(Math.max(1, ...(initial?.traces.map(t => Number(t.id) || 0) ?? [])) + 1);
   const trace = traces.find((candidate) => candidate.id === activeId) ?? traces[0];
   const { kind, points, name, height, thickness, openings, openingsConfirmed, heightConfirmed } = trace;
   function editTrace(changes: Partial<Trace>) {
@@ -226,7 +322,7 @@ function Workspace({
   const setOpeningsConfirmed = (openingsConfirmed: boolean) => editTrace({ openingsConfirmed });
   const setHeightConfirmed = (heightConfirmed: boolean) => editTrace({ heightConfirmed });
   function addTrace(kind: ShapeKind) {
-    const id = String(nextId.current++);
+    const id = crypto.randomUUID();
     const count = traces.filter(t => t.kind === kind).length + 1;
     setTraces(previous => [...previous, emptyTrace(id, kind, kind === 'piece' ? 'Pièce ' + count : kind === 'slab' ? 'Dalle ' + count : 'Ligne ' + count)]);
     setActiveId(id);
@@ -239,10 +335,24 @@ function Workspace({
   const [selection, setSelection] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const work: PlanWork = useMemo(() => ({ documentId: plan.file.id, revisionId: plan.revision, page, marks, zone,
+    multipleScales, first, second, acceptedScale, traces }),
+  [plan.file.id, plan.revision, page, marks, zone, multipleScales, first, second, acceptedScale, traces]);
+  const baseline = useRef(initial && central ? canonical(central.work) : initial ? '' : canonical(work));
+  const workKey = canonical(work);
+  useEffect(() => { onDirty(workKey !== baseline.current); }, [workKey, onDirty]);
+  const saved = Boolean(central && central.revision === central.currentRevision && sameWork(central.work, work));
+  async function persist() {
+    setSaving(true);
+    try { if (await saveCentral(work)) { baseline.current = workKey; onDirty(false); setSent([]); } }
+    finally { setSaving(false); }
+  }
 
   const scale = useMemo(() => calibration(marks, first, second), [marks, first, second]);
   const allPoints = [...marks, ...zone, ...traces.flatMap(t => t.points)];
   const withinFrame = Boolean(frameSize && allPoints.every(p => p.x >= 0 && p.y >= 0 && p.x <= frameSize.width && p.y <= frameSize.height));
+  const scaleWithinFrame = Boolean(frameSize && [...marks, ...zone].every(p => p.x >= 0 && p.y >= 0 && p.x <= frameSize.width && p.y <= frameSize.height));
   const line = kind === 'line';
   const slab = kind === 'slab';
   const room = kind === 'piece';
@@ -284,22 +394,15 @@ function Workspace({
   }), [traces, scale]);
 
   const eligible = (row: QuantityRow) => row.value !== null && Number.isFinite(row.value) && row.value > 0 && !row.unavailable;
-  const optionsFor = (row: QuantityRow) => items.filter((item) => item.unit === row.unit && (!row.referenceTerms || row.referenceTerms.test(item.label)));
-  const scopeFor = (row: GroupedRow) => {
-    const { points, kind } = row.trace;
-    const shapeKey = `${marks.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}|${points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}|${first}|${second}|${zone.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(';')}`;
-    const scope = `plan-${plan.file.id.slice(0, 8)}-${plan.revision.slice(0, 8)}-${page}-${kind}-${row.quantityKey}-${stableHash(shapeKey)}`;
-    return scopeKeyFrom(scope).slice(0, 80);
-  };
-  const isUsed = (row: GroupedRow, itemId: string) => usedScopes.some(
-    (used) => used.workItemId === itemId && used.scopeKey === scopeFor(row),
-  );
+  const optionsFor = (row: QuantityRow) => items.filter((item) => item.requestId === lot && item.unit === row.unit && (!row.referenceTerms || row.referenceTerms.test(item.label)));
+  const isUsed = (row: GroupedRow, itemId: string) => Boolean(central?.links.some(
+    l => l.traceId === row.trace.id && l.quantityKey === row.quantityKey && (l.planRevision === central.currentRevision || l.workItemId !== itemId),
+  ));
   const selectedRows = rows.filter((row) => row.key in selection && !sent.includes(row.key));
   const matched = (row: GroupedRow) => items.find(
     (item) => item.id === selection[row.key] && item.unit === row.unit && optionsFor(row).some((option) => option.id === item.id),
   );
-  const uniqueScopes = new Set(selectedRows.map(row => selection[row.key] + ':' + scopeFor(row)));
-  const valid = withinFrame && uniqueScopes.size === selectedRows.length && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
+  const valid = saved && withinFrame && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
     const item = matched(row);
     return Boolean(row.trace.name.trim() && item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
   });
@@ -329,16 +432,7 @@ function Workspace({
       for (const row of selectedRows) {
         const item = matched(row);
         if (!item || row.value === null || isUsed(row, item.id)) continue;
-        const reference = `Plan ${plan.file.id} · révision ${plan.revision} V${plan.version} · p. ${page} · échelle ${first} m, contrôle ${second} m, écart ${fmt(scale.percent)} % · ${row.formula} · ${plan.title}`.slice(0, 300);
-        const saved = await save({
-          action: 'enter_quantity',
-          work_item_id: item.id,
-          scope_key: scopeFor(row),
-          label: `${row.trace.name.trim()} · ${row.title}`.slice(0, 160),
-          reference,
-          quantity: { value: row.value.toFixed(6), unit: item.unit },
-        });
-        if (!saved) break;
+        if (!await integrate(row.trace.id, row.quantityKey, item.id)) break;
         setSent((previous) => [...previous, row.key]);
       }
     } finally {
@@ -455,7 +549,7 @@ function Workspace({
   </>;
 
   return (
-    <fieldset disabled={busy || sending} className="min-w-0 space-y-3 border-0 p-0">
+    <fieldset disabled={busy || sending || saving} className="min-w-0 space-y-3 border-0 p-0">
       <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-0.5 whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
         {['Échelle', 'Tracé', 'Quantités'].map((label, index) => (
           <button
@@ -481,6 +575,12 @@ function Workspace({
           </select>
         </span>
       </nav>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={secondaryAction} disabled={saved || saving} onClick={() => void persist()}>
+          {saving ? 'Sauvegarde…' : 'Enregistrer le travail dans D.A.O.'}
+        </button>
+        <span role="status" className="text-xs text-ink/70">{saved ? `Version centrale v${central?.currentRevision} enregistrée` : 'Travail non enregistré dans D.A.O.'}</span>
+      </div>
 
       {step !== 2 && <button type="button" className={`${secondaryAction} lg:hidden print:hidden`} onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}>Aide D.A.O.</button>}
       <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
@@ -520,7 +620,7 @@ function Workspace({
               else {
                 const remaining = traces.filter(t => t.id !== trace.id);
                 if (remaining.length) { setTraces(remaining); setActiveId(remaining[0].id); }
-                else setTraces([emptyTrace(trace.id, trace.kind, trace.name)]);
+                else { const id = crypto.randomUUID(); setTraces([emptyTrace(id, trace.kind, trace.name)]); setActiveId(id); }
                 setSelection({}); setSent([]);
               }
             } : undefined}
@@ -573,7 +673,7 @@ function Workspace({
                 Plusieurs échelles sur cette page
               </label>
               {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
-              <StaffButton className="mt-auto w-full" disabled={!withinFrame || !scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
+              <StaffButton className="mt-auto w-full" disabled={!scaleWithinFrame || !scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
             </>
           )}
 
@@ -609,6 +709,7 @@ function Workspace({
               <div>
                 <h2 className="text-base font-bold">Quantités à ajouter</h2>
                 <p className="mt-1 text-sm text-ink/65">{selectedRows.length || sent.length ? 'Vérifiez les ouvrages et quantités retenus.' : 'Aucune ligne n’est sélectionnée.'}</p>
+                {!saved && <p className="mt-1 text-xs font-semibold">Enregistrez d’abord la version centrale avant d’ajouter des quantités.</p>}
                 {rows.some(row => eligible(row) && !row.displayOnly && row.quantityKey !== 'baseboards' && !optionsFor(row).length) && <p className="mt-1 text-xs text-ink/65">Ajoutez les ouvrages manquants dans Travaux pour pouvoir les retenir.</p>}
               </div>
               {rows.length > 0 && <DataTable deck compactDeck collapsible label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
@@ -628,7 +729,7 @@ function Workspace({
                 <button type="button" className={secondaryAction} onClick={() => window.print()}>
                   Imprimer ou enregistrer le plan annoté en PDF
                 </button>
-                <p className="text-xs text-ink/65">Téléchargement des tracés et de leur historique ; le plan reste privé dans le dossier. À partager uniquement avec les personnes habilitées.</p>
+                <p className="text-xs text-ink/65">Export local facultatif, distinct de la sauvegarde centrale. Le plan reste privé dans le dossier.</p>
               </div>
               <button type="button" className={secondaryAction} onClick={() => { addTrace('piece'); setStep(1); }}>Nouveau tracé</button>
             </>

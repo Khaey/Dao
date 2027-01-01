@@ -156,6 +156,7 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102140000'];
   -- #1114 : private existing-team foundation, feature OFF by default.
   expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000'];
+  expected_versions := expected_versions || ARRAY['20270102170000'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -717,13 +718,25 @@ BEGIN
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.btp_takeoff_snapshot_v1(uuid,uuid)',
     'public.btp_takeoff_template_v1(uuid,uuid)',
-    'public.btp_takeoff_command_v1(text,jsonb,text)'
+    'public.btp_takeoff_command_v1(text,jsonb,text)',
+    'public.btp_plan_list_v1(uuid)',
+    'public.btp_plan_read_v1(uuid,integer)',
+    'public.btp_plan_save_v1(uuid,uuid,integer,jsonb)',
+    'public.btp_plan_integrate_v1(uuid,integer,text,text,uuid,integer)'
   ]) LOOP
     IF has_function_privilege('anon',missing_name,'EXECUTE')
        OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
       RAISE EXCEPTION 'schema contract: takeoff RPC grant mismatch: %',missing_name;
     END IF;
   END LOOP;
+  IF has_table_privilege('authenticated','dao_private.btp_plan_workspaces','SELECT')
+     OR has_table_privilege('authenticated','dao_private.btp_plan_revisions','INSERT')
+     OR has_table_privilege('authenticated','dao_private.btp_plan_links','UPDATE')
+     OR has_function_privilege('authenticated','dao_private.btp_plan_quantity(jsonb,text,text)','EXECUTE')
+     OR EXISTS(SELECT 1 FROM pg_class WHERE oid IN ('dao_private.btp_plan_workspaces'::regclass,
+       'dao_private.btp_plan_revisions'::regclass,'dao_private.btp_plan_links'::regclass) AND NOT relrowsecurity) THEN
+    RAISE EXCEPTION 'schema contract: plan internals must stay closed';
+  END IF;
   FOR missing_name IN SELECT unnest(ARRAY[
     'public.native_execution_plan_v1(uuid,uuid,integer)',
     'public.native_execution_dependencies_v1(uuid)',

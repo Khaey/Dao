@@ -21,7 +21,7 @@ export function readPlanArchive(text: string, projectId: string): PlanArchive | 
     const short = (v: unknown, max = 80): v is string => typeof v === 'string' && v.length <= max;
     const points = (v: unknown, max: number): v is Point[] => Array.isArray(v) && v.length <= max &&
       v.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x >= 0 && p.y >= 0 && p.x <= 4096 && p.y <= 4096);
-    const trace = (t: Trace) => t && typeof t.id === 'string' && /^[1-9]\d{0,3}$/.test(t.id) && ['piece', 'line', 'slab'].includes(t.kind) &&
+    const trace = (t: Trace) => t && (uuid(t.id) || (typeof t.id === 'string' && /^[1-9]\d{0,3}$/.test(t.id))) && ['piece', 'line', 'slab'].includes(t.kind) &&
       short(t.name) && short(t.height, 14) && short(t.thickness, 14) &&
       typeof t.heightConfirmed === 'boolean' && typeof t.openingsConfirmed === 'boolean' &&
       points(t.points, t.kind === 'line' ? 500 : 80) && Array.isArray(t.openings) && t.openings.length <= 100 &&

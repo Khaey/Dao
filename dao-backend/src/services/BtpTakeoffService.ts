@@ -28,8 +28,17 @@ export class BtpTakeoffService {
   async snapshot(projectId:unknown,takeoffId:unknown) {
     return this.rpc('btp_takeoff_snapshot_v1',{p_project_id:uuid(projectId,'project_id'),p_takeoff_id:uuid(takeoffId,'takeoff_id',true)});
   }
+  async planList(projectId:unknown) {
+    return this.rpc('btp_plan_list_v1',{p_project:uuid(projectId,'project_id')});
+  }
+  async planRead(workspace:unknown,revisionValue:unknown) {
+    const rev=revision(revisionValue,true);
+    if(rev!==null&&rev<1) throw new DomainError('Révision invalide','BAD_REQUEST');
+    return this.rpc('btp_plan_read_v1',{p_workspace:uuid(workspace,'workspace_id'),p_revision:rev});
+  }
   async command(input:Record<string,unknown>) {
     const action=input.action;
+    if(action==='plan_save'||action==='plan_integrate') return this.planCommand(input);
     if(action==='enter_quantity') return this.enterQuantity(input);
     if(!['calculate','submit','validate'].includes(String(action))) throw new DomainError('Action de métré invalide','BAD_REQUEST');
     const allowed=action==='calculate'
@@ -59,6 +68,24 @@ export class BtpTakeoffService {
     const takeoffId=uuid(input.takeoff_id,'takeoff_id')!; const expected=revision(input.expected_revision)!;
     if(typeof input.note!=='undefined'&&(typeof input.note!=='string'||input.note.trim().length>1000)) throw new DomainError('Note invalide','BAD_REQUEST');
     return this.rpc(rpcName,{p_action:action,p_input:{takeoffId,expectedRevision:expected,note:typeof input.note==='string'?input.note.trim()||null:null},p_idempotency_key:key});
+  }
+  private async planCommand(input:Record<string,unknown>) {
+    if(input.action==='plan_save') {
+      if(Object.keys(input).some(k=>!['action','project_id','request_id','expected_revision','work'].includes(k))
+        || !input.work || typeof input.work!=='object' || Array.isArray(input.work))
+        throw new DomainError('Travail de plan invalide','BAD_REQUEST');
+      return this.rpc('btp_plan_save_v1',{p_project:uuid(input.project_id,'project_id'),
+        p_request:uuid(input.request_id,'request_id'),p_expected:revision(input.expected_revision),p_work:input.work});
+    }
+    if(Object.keys(input).some(k=>!['action','workspace_id','revision','trace_id','quantity_key','work_item_id','expected_takeoff_revision'].includes(k))
+      || typeof input.trace_id!=='string' || !/^(?:[1-9][0-9]{0,3}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(input.trace_id)
+      || typeof input.quantity_key!=='string' || !['floor','walls','baseboards','line','slab-volume'].includes(input.quantity_key))
+      throw new DomainError('Intégration de plan invalide','BAD_REQUEST');
+    const rev=revision(input.revision)!;
+    if(rev<1) throw new DomainError('Révision invalide','BAD_REQUEST');
+    return this.rpc('btp_plan_integrate_v1',{p_workspace:uuid(input.workspace_id,'workspace_id'),p_revision:rev,
+      p_trace:input.trace_id,p_key:input.quantity_key,p_item:uuid(input.work_item_id,'work_item_id'),
+      p_expected_takeoff:revision(input.expected_takeoff_revision,true)});
   }
   // E3 (#619) : quantité saisie directement, sans métré détaillé ; moteur de métrés existant, aucun prix créé.
   private async enterQuantity(input:Record<string,unknown>) {

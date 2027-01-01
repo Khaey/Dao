@@ -187,13 +187,12 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast', planView
   const canMeasure = !execution && actions.canWrite && !allAwarded;
   if (canMeasure && onPlan) return <div className="space-y-2">
       <PlanTakeoff key={projectId} projectId={projectId} error={error} busy={busy}
-      usedScopes={takeoffs.map(t => ({ workItemId: t.workItemId, scopeKey: t.scopeKey }))}
+      lots={lots.filter(l => !l.awarded).map(l => ({ id: l.requestId, label: l.title }))}
       items={lots.filter(l => !l.awarded).flatMap(l => l.items.flatMap(i => {
         const model = i.workId && templates.get(i.workId);
         return i.status === 'active' && i.measurable && model && i.unitCode === model.outputUnitCode
-          ? [{ id: i.id, label: l.title + ' · ' + i.label, unit: i.unitCode, precision: model.roundingScale }] : [];
-      }))}
-      save={body => command({ ...body, project_id: projectId, idempotency_key: idem('plan') }, 'Brouillon issu du plan enregistré.')} />
+          ? [{ id: i.id, requestId: l.requestId, label: l.title + ' · ' + i.label, unit: i.unitCode, precision: model.roundingScale }] : [];
+      }))} />
   </div>;
 
   return <div className="space-y-5">

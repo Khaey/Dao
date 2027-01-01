@@ -8,6 +8,7 @@ import { btpAdminCases } from './btp-admin-cases.mjs';
 import { btpEstimateCases } from './btp-estimate-cases.mjs';
 import { btpTypedPriceCases } from './btp-typed-price-cases.mjs';
 import { projectWorkItemsCases } from './project-work-items-cases.mjs';
+import { btpPlanPersistenceCases } from './btp-plan-persistence-cases.mjs';
 import { lotScopeChangesCases } from './lot-scope-changes-cases.mjs';
 import { scheduleDelayCases } from './schedule-delay-cases.mjs';
 import { projectBudgetCases } from './project-budget-cases.mjs';
@@ -57,7 +58,7 @@ const stopBeforeMigration=process.env.DAO_STOP_BEFORE_MIGRATION||'';
 const migrationFiles=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort();
 if(stopBeforeMigration&&!migrationFiles.some(f=>f.startsWith(stopBeforeMigration+'_')))throw Error('DAO_STOP_BEFORE_MIGRATION does not match a migration');
 for(const f of migrationFiles.filter(f=>!f.startsWith('20261028000000_provider_secret_vault_bridge')&&!f.startsWith('20261028100000_provider_connection_secret_binding')&&(!stopBeforeMigration||f.split('_',1)[0]<stopBeforeMigration)))await test('migration '+f,()=>db.exec(readFileSync(new URL('../supabase/migrations/'+f,import.meta.url),'utf8')));
-if(fails)throw Error(JSON.stringify(results));
+if(fails)throw Error(JSON.stringify(results.filter(r=>r.result==='FAIL')));
 // PGlite does not create Supabase CLI's migration ledger; this metadata-only
 // fixture lets the shared schema contract validate the actual DAO migrations.
 await db.exec('create schema supabase_migrations;create table supabase_migrations.schema_migrations(version text primary key);');
@@ -752,6 +753,7 @@ await test('#629 typed tariff identities preserve work FK and reject incompatibl
 });
 await legacyAiCases(db,test,{U,gov,trade,as});
 await projectWorkItemsCases(db,test,{U,gov,as});
+await btpPlanPersistenceCases(db,test,{U,gov,as});
 await lotScopeChangesCases(db,test,{U,as});
 await scheduleDelayCases(db,test,{U,as});
 await lotScopePriceCases(db,test,{U,as});
