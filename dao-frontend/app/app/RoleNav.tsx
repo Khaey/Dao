@@ -50,7 +50,7 @@ function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: {
   if (origin) paymentQuery.set('from', 'dao');
   const paymentsHref = `/app/native-execution/${id}?${paymentQuery.toString()}`;
   const visible = PROJECT_TABS.map(entry => entry.id).filter(entry => !closed.includes(entry));
-  return <ProjectTreeView {...{ title, current, decisionCount, href, paymentsHref, paymentsCurrent: followUp && nativeSection === 'versements', native: !!followUp, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
+  return <ProjectTreeView {...{ title, current, decisionCount, href, paymentsHref, paymentsCurrent: Boolean(followUp && nativeSection === 'versements'), native: !!followUp, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
 }
 
 export function ProjectTreeView({ title, current, decisionCount, href, paymentsHref, paymentsCurrent = false, native = false, onNavigate, visible, folded, dark = false }: {
