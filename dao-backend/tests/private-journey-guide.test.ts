@@ -23,6 +23,7 @@ test('artisan : ne pas redemander une offre déjà envoyée, ni promettre une ac
   view.offers.push({ request_id: 'r1', awarded: false, can_accept: false, status: 'submitted' });
   assert.match(privateGuide({ ...artisan, offers: view })!.text, /est envoyée/);
   view.offers[0].awarded = true;
+  view.eligible_lots = []; // Un lot attribué n’est plus éligible à une offre.
   assert.equal(privateGuide({ ...artisan, offers: view })?.action, 'followup');
   view.eligible_lots.push({ request_id: 'r2', title: 'Second lot' });
   assert.equal(privateGuide({ ...artisan, offers: view })?.action, 'offers');
