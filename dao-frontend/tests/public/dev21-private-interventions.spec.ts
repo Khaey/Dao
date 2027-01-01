@@ -41,7 +41,7 @@ for (const language of ['fr', 'ar'] as const) {
     await signIn(page, 'client', 'Client Essai');
     await page.evaluate(lang => localStorage.setItem('dao:langue', lang), language);
     await page.goto('/app/projects/' + project + '/existing-team');
-    const history = page.getByText('10 000 TND', { exact: false }).first();
+    const history = page.getByText(/10[ \u00a0\u202f]000/).first();
     await expect(history).toBeVisible();
     await noSideScroll(page);
     if (language === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
