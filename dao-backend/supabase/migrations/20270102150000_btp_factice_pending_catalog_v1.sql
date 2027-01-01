@@ -12,6 +12,13 @@ begin
    where r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other'))
      and exists(select 1 from public.btp_sim_rate_revisions v join public.btp_sim_sources s on s.id=v.source_id
                 where v.rate_id=r.id and v.revision=r.verified_revision and s.code='valeur-factice-dao');
+  -- La révision publiée ne doit pas changer : la révision vérifiée doit être la révision courante.
+  if exists(select 1 from public.btp_sim_rates r where r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other'))
+     and exists(select 1 from public.btp_sim_rate_revisions v join public.btp_sim_sources s on s.id=v.source_id
+                where v.rate_id=r.id and v.revision=r.verified_revision and s.code='valeur-factice-dao')
+     and r.verified_revision is distinct from r.current_revision) then
+    raise exception using errcode='22023', message='factice rate verified revision differs from current revision: refused';
+  end if;
   if n_cost<>30 or n_dur<>8 then
     raise exception using errcode='22023', message=format('expected 30 cost and 8 duration factice rates, got %s and %s', n_cost, n_dur);
   end if;
