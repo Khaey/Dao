@@ -53,6 +53,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(page.getByRole('status')).toContainText('Intervention ajoutée');
   await expect(page.getByText('Pose du réseau principal et contrôle visuel.', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('preuve-intervention.jpg', { exact: true }).last()).toBeVisible();
+  const interventionEvent = (await adminRows('site_log_events', `award_item_id=eq.${awardItem.id}&event_kind=eq.intervention&select=id&order=created_at.desc&limit=1`))[0];
   const progressEventsAfterPhoto = await adminRows('site_log_events', `award_item_id=eq.${awardItem.id}&event_kind=eq.progress&select=id`);
   expect(progressEventsAfterPhoto.map(row => row.id)).toEqual([progressEvent.id]);
 
@@ -96,13 +97,16 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const card = client.getByTestId(`project-row-${project.projectId}`);
   await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow','0');
   await client.screenshot({path:testInfo.outputPath('1098-progress-carte.png'),fullPage:true});
-  await client.goto(`/app/native-execution/${project.projectId}?section=journal&request_id=${request.id}&event_id=${progressEvent.id}`);
+  await client.goto(`/app/native-execution/${project.projectId}?section=journal&request_id=${request.id}&event_id=${interventionEvent.id}`);
   await expect(client.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
+  const linkedIntervention = client.locator(`#journal-event-${interventionEvent.id}`);
+  await expect(linkedIntervention).toBeVisible();
+  await expect(linkedIntervention).toContainText('Pose du réseau principal et contrôle visuel.');
+  await client.screenshot({path:testInfo.outputPath('1124-linked-intervention-journal.png'),fullPage:true});
   const linkedDeclaration = client.locator(`#journal-event-${progressEvent.id}`);
   await expect(linkedDeclaration).toBeVisible();
   await expect(linkedDeclaration).toContainText('20 %');
   await expect(linkedDeclaration).toContainText('en attente du Client');
-  await client.screenshot({path:testInfo.outputPath('1124-pending-progress-journal.png'),fullPage:true});
   const linkedForm = linkedDeclaration.locator('details').filter({ hasText: 'Décision du Client sur cet avancement' });
   await linkedForm.locator('summary').click();
   await linkedForm.getByLabel('Retour').selectOption('progress_confirmed');
