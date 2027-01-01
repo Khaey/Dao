@@ -102,7 +102,7 @@ export default function ExistingTeamNotebook() {
   const paidText=formatMillimes(summary.paidForEstimate);
   const remainingText=summary.remainingEstimate===null?'—':formatMillimes(summary.remainingEstimate);
   return <section className="mx-auto max-w-5xl space-y-5">
-    <ProjectHero slim photo={defaultProjectPhoto('construction')} title={data.title} as="h1" back={{href:'/app/projects',label:'Mes chantiers'}}>{data.location||''}</ProjectHero>
+    <ProjectHero slim mobileHelp photo={defaultProjectPhoto('construction')} title={data.title} as="h1" back={{href:'/app/projects',label:'Mes chantiers'}}>{data.location||''}</ProjectHero>
     <NotebookJourneyGuide key={revision} projectId={id} role="client" onRefresh={()=>setRevision(v=>v+1)} />
     <div className={cn(summaryGrid,'grid-cols-3')} data-testid="private-financial-summary">
       <SummaryTile icon={<Scale size={20}/>} testId="private-price-total" value={priceText} label="Prix estimé" mobileLabel="Prix" hint={summary.excludedLots>0?`${summary.pricedLots} lot(s) chiffré(s) sur ${summary.lots}`:'Prix notés ou confirmés'}/>

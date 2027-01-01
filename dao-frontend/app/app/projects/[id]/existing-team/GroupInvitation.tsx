@@ -71,7 +71,7 @@ export default function GroupInvitation({ projectId, artisans, onChanged, revisi
       const text=link?`Je vous invite à rejoindre votre chantier sur D.A.O. : ${link.link}`:'';
       return <article key={a.id} className="min-w-0 space-y-3 rounded-xl border border-deck-line p-3 sm:p-4">
         <div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold break-words">{a.name}</h3><Pill tone={status==='accepted'?'teal':'neutral'}>{label}</Pill></div>
-        {status!=='accepted'&&status!=='pending'&&allowed&&<button type="button" className={primaryAction} disabled={!!pending||!s} onClick={()=>void issue(a)}><UserPlus size={16}/>Inviter cet artisan</button>}
+        {status!=='accepted'&&status!=='pending'&&allowed&&<button type="button" className={secondaryAction} disabled={!!pending||!s} onClick={()=>void issue(a)}><UserPlus size={16}/>Inviter cet artisan</button>}
         {status==='pending'&&s?.claim&&!s.claim.approved&&<div className="space-y-2 bg-sand/60 rounded-xl p-3">
           <p className="text-sm text-ink/70">Ce compte demande à rejoindre vos lots :</p><p className="font-semibold break-words">{s.claim.business_name||s.claim.display_name||'Compte Artisan'}</p>{s.claim.business_name&&s.claim.display_name&&<p className="text-sm break-words">{s.claim.display_name}</p>}
           <div className="flex flex-wrap gap-2"><button className={primaryAction} disabled={!!pending} onClick={()=>void review(s,true)}>C’est bien mon artisan</button><button className={secondaryAction} disabled={!!pending} onClick={()=>void review(s,false)}>Ce n’est pas lui</button></div>

@@ -6,11 +6,12 @@ import { ArrowRight } from 'lucide-react';
 import { notebookGuide, type NotebookGuide } from '../../../dao-backend/src/project-journey/notebook-guide';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { primaryAction, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
+import AwardNextSteps from './AwardNextSteps';
 
 // Les données restent celles des RPC existantes, chacune contrôlée par le serveur.
 export default function NotebookJourneyGuide({ projectId, role, onRefresh }: { projectId: string; role: 'client' | 'contractor'; onRefresh?: () => void }) {
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState<{ status: 'loading' | 'error' | 'ready'; guide?: NotebookGuide }>({ status: 'loading' });
+  const [state, setState] = useState<{ status: 'loading' | 'error' | 'ready'; guide?: NotebookGuide; awarded?: boolean }>({ status: 'loading' });
   useEffect(() => {
     let active = true;
     setState({ status: 'loading' });
@@ -25,7 +26,7 @@ export default function NotebookJourneyGuide({ projectId, role, onRefresh }: { p
       if (offers.error || reviews.error || invitations.error || consultation.error || offers.data?.viewer_role !== role ||
         !Array.isArray(offers.data?.offers) || !Array.isArray(offers.data?.eligible_lots) || !Array.isArray(reviews.data?.reviews) ||
         !Array.isArray(invitations.data) || !Array.isArray(consultation.data?.lots)) throw new Error('Lecture indisponible');
-      if (active) setState({ status: 'ready', guide: notebookGuide({ role,
+      if (active) setState({ status: 'ready', awarded: offers.data.offers.some((o: { awarded: boolean }) => o.awarded), guide: notebookGuide({ role,
         invitations: invitations.data, offers: offers.data.offers, eligibleRequestIds: offers.data.eligible_lots.map((l: { request_id: string }) => l.request_id),
         reviews: reviews.data.reviews, consultation: consultation.data.lots, versionStatus: consultation.data.version_status,
         lots: [], now: Date.now(),
@@ -42,6 +43,7 @@ export default function NotebookJourneyGuide({ projectId, role, onRefresh }: { p
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: 'start' });
   }
+  if (state.awarded && guide?.target === 'followup') return <AwardNextSteps projectId={projectId} role={role} revision={revision} />;
   return <section aria-label="Prochaine étape du carnet privé" data-testid="notebook-journey-guide" className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
     <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p>
       <p aria-live="polite" aria-atomic="true" className="mt-1.5 text-base font-bold text-ink sm:text-lg">{state.status === 'loading' ? 'Vérification du carnet privé…' : state.status === 'error' ? 'Le carnet ne peut pas être vérifié. Réessayez.' : guide?.text}</p></div>

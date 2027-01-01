@@ -27,5 +27,5 @@ export function notebookGuide(input: {
   if (eligibleRequestIds.some(id => !offers.some(o => o.request_id === id && o.status === 'submitted' && !o.awarded))) return { text: 'Vous pouvez envoyer votre offre privée au Client pour le lot qui vous est rattaché.', target: 'offers', label: 'Préparer mon offre privée' };
   if (offers.some(o => o.awarded)) return { text: 'Votre lot est attribué. Retrouvez les travaux et la réception dans le suivi.', target: 'followup', label: 'Ouvrir le suivi du chantier' };
   if (offers.some(o => o.status === 'submitted')) return { text: 'Votre offre est envoyée. Le Client doit maintenant répondre.', target: null };
-  return { text: 'Votre participation est enregistrée. Aucune proposition ne demande votre réponse pour le moment.', target: null };
+  return { text: 'Aucune offre ni proposition à traiter n’est visible pour ce compte. Consultez le Client si vous attendez un rattachement à un lot.', target: null };
 }

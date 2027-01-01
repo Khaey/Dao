@@ -13,6 +13,7 @@ import { fieldClass, primaryAction, secondaryAction } from '../../app/app/projec
 import { UNIT_SYMBOLS } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
 import { suggestGuidedWorks, type GuidedCatalog, type GuidedNature, type GuidedSuggestion, type GuidedUsage } from '../../../dao-backend/src/btp-reference/guided-selection';
 import { LOCK_LABELS, loadGuidedCatalog, workItemCommand, type WorkItem, type WorkItemLot, type WorkItemsSnapshot } from './workItemsApi';
+import { repeatedWorkLabels, uniqueWorkItems } from './work-item-labels';
 
 const sym = (unit?: string | null) => unit ? UNIT_SYMBOLS[unit] ?? unit : '';
 const DIRECT = '';
@@ -25,9 +26,10 @@ export default function LotWorksPanel({ projectId, projectType, lot, canEdit, on
   const groups = useMemo(() => {
     const out: Array<{ id: string; title: string; items: WorkItem[] }> = [{ id: DIRECT, title: 'Directement dans le lot', items: [] }];
     for (const sub of lot.subLots) out.push({ id: sub.id, title: sub.title, items: [] });
-    for (const item of lot.items) (out.find(g => g.id === (item.subLotCurrent ? item.subLotId ?? DIRECT : DIRECT)) ?? out[0]).items.push(item);
+    for (const item of uniqueWorkItems(lot.items)) (out.find(g => g.id === (item.subLotCurrent ? item.subLotId ?? DIRECT : DIRECT)) ?? out[0]).items.push(item);
     return out.filter(g => g.items.length > 0);
   }, [lot]);
+  const labels = useMemo(() => repeatedWorkLabels(lot.items, [lot]), [lot]);
 
   async function run(body: Record<string, unknown>, message: string) {
     setBusy(true); setError('');
@@ -46,18 +48,19 @@ export default function LotWorksPanel({ projectId, projectType, lot, canEdit, on
     {lot.items.length === 0 && !picker && <p className="mt-2 text-xs text-ink/65">{editable ? 'Aucun ouvrage pour l’instant. Choisissez-les dans le référentiel D.A.O. ; les dimensions se renseignent plus tard.' : 'Aucun ouvrage détaillé pour ce lot.'}</p>}
     {groups.map(group => <div key={group.id || 'direct'} className="mt-3">
       {(lot.subLots.length > 0) && <p data-testid="work-group-title" className="text-xs font-semibold uppercase tracking-[0.08em] text-ink/60">{group.title}</p>}
-      <ul className="mt-1 space-y-1.5">{group.items.map(item => <ItemRow key={item.id} projectId={projectId} item={item} lot={lot} editable={editable} busy={busy} run={run} />)}</ul>
+      <ul className="mt-1 space-y-1.5">{group.items.map(item => <ItemRow key={item.id} projectId={projectId} item={item} context={labels.get(item.id)} lot={lot} editable={editable} busy={busy} run={run} />)}</ul>
     </div>)}
     {picker && <WorkPicker lot={lot} projectType={projectType} busy={busy} onClose={() => setPicker(false)}
       onAdd={async (items, message) => { if (await run({ action: 'add', requestId: lot.requestId, items }, message)) setPicker(false); }} />}
   </section>;
 }
 
-function ItemRow({ projectId, item, lot, editable, busy, run }: { projectId: string; item: WorkItem; lot: WorkItemLot; editable: boolean; busy: boolean; run: (body: Record<string, unknown>, message: string) => Promise<boolean> }) {
+function ItemRow({ projectId, item, context, lot, editable, busy, run }: { projectId: string; item: WorkItem; context?: string; lot: WorkItemLot; editable: boolean; busy: boolean; run: (body: Record<string, unknown>, message: string) => Promise<boolean> }) {
   return <li className="rounded-lg bg-white px-3 py-2 ring-1 ring-black/[0.05]" data-testid="work-item">
     <div className="flex flex-wrap items-start gap-2">
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm font-semibold text-ink">{item.label}</p>
+        {context && <p className="text-xs text-ink/65">{context}</p>}
         <p className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1 text-xs text-ink/60">
           {item.unitCode && <span>unité {sym(item.unitCode)}</span>}
           {item.custom && <span className="rounded-full bg-amber-50 px-2 text-amber-900">Hors référentiel · non chiffré</span>}

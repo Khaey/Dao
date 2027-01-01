@@ -16,6 +16,14 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
     const request = route.request();
     if (request.url().includes('/api/projects/team')) return route.fulfill({ json: { data: { members: [member], invitations: state.privateStep === 'invited' ? [{ expected_role: 'contractor', status: 'pending', expires_at: '2099-01-01' }] : [], events: [], is_client: state.privateRole !== 'contractor', can_prepare: state.privateRole !== 'contractor', can_view_private_details: true } } });
     if (request.url().includes('/api/projects/work-items')) return route.fulfill({ json: { data: { lots: [], canEdit: true } } });
+    if (request.url().includes('/api/projects/native-execution?') && state.privateStep === 'awarded') return route.fulfill({ json: { data: {
+      schemaVersion: 1, projectId: id, viewer: { workspace: state.privateRole }, page: { nextCursor: null },
+      sourceRevisions: { plan: null, executionCursor: null }, activities: { supported: false, items: [], truncated: false },
+      agreementsByAward: [], changeProposals: [], changeProposalsTruncated: false,
+      lots: [{ requestId: 'r1', title: 'Salle de bain', award: { awardId: 'a1', awardItemId: 'ai1' },
+        permissions: { canRead: true, canDeclareProgress: false, canReviewProgress: true },
+        dates: { agreed: null, plan: null }, progress: null }],
+    } } });
     if (request.url().endsWith('/api/projects') && request.method() === 'POST') {
       posts.push(request.postDataJSON());
       // Première tentative coupée : la seconde doit porter le même identifiant.
@@ -207,6 +215,12 @@ for (const [role, step, expected, action] of [
 ] as const) test(`chantier privé : prochaine étape ${role} / ${step}`, async ({ page }) => {
   await signIn(page, { lots: true, dates: false, privateRole: role, privateStep: step });
   await page.goto(`/app/projects/${id}`);
+  if (step === 'awarded') {
+    const guide = page.getByRole('region', { name: 'Prochaines étapes des lots attribués' });
+    await expect(guide).toContainText('Salle de bain');
+    await expect(guide.getByRole('button', { name: 'Actualiser les étapes' })).toBeVisible();
+    return;
+  }
   const guide = page.getByTestId('private-journey-guide');
   await expect(guide).toContainText(expected);
   await expect(page.getByRole('link', { name: 'Vérifier et envoyer mon dossier' })).toHaveCount(0);
@@ -246,6 +260,26 @@ test('achats du Client : le coût global engagé compte chaque somme une seule f
   await expect(page.getByRole('link', { name: 'Demander un prix' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await shot(page, `budget-${isMobile ? 'mobile' : 'pc'}`);
+});
+
+test('budget sans ouvrage : montant conservé et aide mobile dans l’en-tête', async ({ page, isMobile }) => {
+  await signIn(page, { lots: true, dates: false });
+  await page.route('**/api/projects/work-items?**', route => route.fulfill({ json: { data: {
+    projectId: id, canEdit: true, catalogVersion: null, removedCount: 0,
+    lots: [{ requestId: 'r1', title: 'Refaire la salle de bain', subLots: [], items: [], lockReason: null }],
+  } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const budget = page.getByRole('table', { name: 'Budget par lot' });
+  await expect(page.getByText('Aucun ouvrage détaillé').first()).toBeVisible();
+  await expect(page.getByText(/5\s?000/).first()).toBeVisible();
+  if (isMobile) {
+    const help = page.getByTestId('project-hero').getByRole('button', { name: 'Aide D.A.O.' });
+    await expect(help).toBeVisible();
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; window.scrollTo(0, document.body.scrollHeight); });
+    await expect(page.locator('button.fixed[aria-label="Aide D.A.O."]')).toBeHidden();
+    await help.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  }
 });
 
 test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {

@@ -30,5 +30,5 @@ export function privateGuide(input: {
   if (view.eligible_lots.some(l => !view.offers.some(o => o.request_id === l.request_id && o.status === 'submitted' && !o.awarded))) return { text: 'Vous êtes rattaché à un lot. Envoyez votre offre privée au Client pour qu’il puisse décider.', action: 'offers', label: 'Préparer mon offre privée' };
   if (view.offers.some(o => o.awarded) || input.lots.some(l => input.memberId && l.contractor_member_id === input.memberId && ['awarded', 'contracted'].includes(l.status))) return { text: 'Votre lot est attribué. Consultez le suivi pour déclarer l’avancement et préparer la réception.', action: 'followup', label: 'Ouvrir le suivi du chantier' };
   if (view.offers.some(o => o.status === 'submitted' && !o.awarded)) return { text: 'Votre offre privée est envoyée. Le Client doit maintenant répondre.', action: null };
-  return null;
+  return { text: 'Aucun lot attribué ni offre à envoyer n’est visible pour ce compte. Vérifiez le rattachement avec le Client.', action: null };
 }
