@@ -8,6 +8,7 @@ export async function directOfferNegotiationCases(db) {
     const id=randomUUID(); actors[role]=id;
     await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,role+'-'+id+'@example.invalid']);
     await db.query('insert into public.user_roles(user_id,role) values($1,$2)',[id,role==='artisan'?'contractor':'client']);
+    await db.query('insert into public.profiles(user_id,display_name,last_workspace) values($1,$2,$3)',[id,role,role==='artisan'?'contractor':'client']);
     if (role==='artisan') await db.query("insert into public.contractor_profiles(user_id,business_name,verification_status,allow_counter_offers) values($1,'Atelier test','verified',true)",[id]);
   }
   async function as(role,fn) {
