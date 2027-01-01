@@ -20,6 +20,11 @@ export function repeatedWorkLabels(items: WorkItem[], lots: Array<Pick<WorkItemL
   const result = new Map<string, string>();
   for (const group of groups.values()) {
     if (group.length < 2) continue;
+    // Deux identités dans le même lot sans sous-lots distincts peuvent être un doublon métier.
+    // Ne pas leur inventer une différence : l’arbitrage porte sur les données sources.
+    const subIds = group.map(item => item.subLotCurrent ? item.subLotId : null);
+    if (subIds.some(id => !id) || new Set(subIds).size !== group.length) continue;
+    if (group.some(item => !lots.find(l => l.requestId === item.requestId)?.subLots.some(s => s.id === item.subLotId))) continue;
     group.sort((a, b) => a.ordinal - b.ordinal || a.id.localeCompare(b.id));
     group.forEach((item, index) => {
       const sub = lots.find(l => l.requestId === item.requestId)?.subLots.find(s => s.id === item.subLotId);

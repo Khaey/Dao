@@ -31,6 +31,8 @@ test('ouvrages : identité, révision et distinction des occurrences sans mutati
   expect(labels.get('one')).toContain('Baignoire');
   expect(labels.get('two')).toContain('Douche');
   expect(repeatedWorkLabels([first, updated], []).size).toBe(0);
+  expect(repeatedWorkLabels([item('a', null, 1), item('b', null, 2)], []).size).toBe(0);
+  expect(repeatedWorkLabels([item('a', 'bath', 1), item('b', 'bath', 2)], [{ requestId: 'lot', subLots: [{ id: 'bath', title: 'Baignoire', ordinal: 1 }] }]).size).toBe(0);
   expect(first.revision).toBe(1);
 });
 test('après attribution : action selon les permissions et dates, sans contrat imposé', () => {
