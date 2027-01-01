@@ -453,7 +453,7 @@
     },
     {
       "issue": 1124,
-      "agent": "GEM 1",
+      "agent": "DEV 7",
       "role": "DEV",
       "watchdog": false
     }
