@@ -19,8 +19,10 @@ async function shot(page: Page, name: string) {
   await noSideScroll(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, height: await page.evaluate(() => { scrollTo(0, 0); return document.documentElement.scrollHeight; }) }); await page.waitForTimeout(400);
-  // Keep the synthetic Deck captures inside Playwright's standard test artifact for both desktop and mobile.
-  await page.screenshot({ path: test.info().outputPath(`${name}-${test.info().project.name}.png`), fullPage: true }); await page.setViewportSize(size);
+  // Attach images explicitly so the Playwright report and CI artifact keep them for review.
+  const image = await page.screenshot({ fullPage: true });
+  await test.info().attach(`1083-${name}-${test.info().project.name}`, { body: image, contentType: 'image/png' });
+  await page.setViewportSize(size);
 }
 async function open(page: Page, { dao = true, items = [] as object[], total = '43500000', canAmend = true } = {}) {
   const sent: any[] = []; let now = items;
