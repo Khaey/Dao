@@ -631,6 +631,7 @@ BEGIN
     'public.material_photo_upload_v1(uuid,text,bigint,text)',
     'public.site_photo_upload_v1(uuid,text,bigint,text)',
     'public.site_photo_entry_v1(uuid,text,text,integer,uuid[],text)',
+    'public.site_photo_attach_v1(uuid,uuid[],text)',
     'public.site_observation_reply_v1(uuid,text)',
     'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
     'public.push_subscribe_v1(text,text,text,text)',
@@ -662,6 +663,10 @@ BEGIN
      OR has_function_privilege('authenticated','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: material photo check must stay server only';
+  END IF;
+  IF has_function_privilege('anon','dao_private.site_photo_attach_v1(uuid,uuid[],text)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.site_photo_attach_v1(uuid,uuid[],text)','EXECUTE') THEN
+    RAISE EXCEPTION 'schema contract: private photo attachment helper must stay internal';
   END IF;
   -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
   FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])','public.send_answer_reminders()']) LOOP
