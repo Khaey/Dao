@@ -31,15 +31,30 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   const projectId = /projects\/([0-9a-f-]{36})/.exec(client.url())![1];
   await waitForContent(client);
 
-  // Ajouter obligatoirement le 2e lot avant envoi (D02).
+  // Ajouter et enregistrer les deux lots via l'onglet Travaux (réutilisation de project-lots.spec.ts).
+  await client.getByRole("tab", { name: "Travaux" }).click();
+  const lotsRegion = client.getByRole("region", { name: "Tableau des lots" });
+  const firstRow = lotsRegion.locator("tbody tr").first();
+  await expect(firstRow).toBeVisible({ timeout: 20_000 });
+  await firstRow.getByTitle("Modifier").click();
+  await client.getByLabel("Intitulé du lot").fill(lot1Title);
+  await client.getByRole("button", { name: "Enregistrer les modifications" }).click();
+  await expect(lotsRegion.getByText(lot1Title, { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  await client.getByRole("button", { name: "Ajouter un lot", exact: true }).click();
+  await client.getByLabel("Métier").selectOption({ label: "Électricité" });
+  await client.getByLabel("Intitulé du lot").fill(lot2Title);
+  await client.getByLabel("Travaux à faire").fill("Lot 2 non attribué (test D02).");
+  const addLotResponsePromise = client.waitForResponse(
+    (response) => response.url().includes("/api/projects/requests") && response.request().method() === "POST",
+  );
+  await client.getByRole("button", { name: "Ajouter la demande" }).click();
+  const addLotResponse = await addLotResponsePromise;
+  expect(addLotResponse.ok()).toBeTruthy();
+  await expect(lotsRegion.getByText(lot2Title, { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  // La page /review sert uniquement à relire et envoyer le dossier.
   await open(client, `/app/projects/${projectId}/review`);
-  const addLotBtn = client.getByRole("button", { name: /Ajouter un lot/i });
-  await expect(addLotBtn).toBeVisible({ timeout: 20_000 });
-  await addLotBtn.click();
-  const lotInputs = client.getByLabel(/Nom du lot|Intitulé du lot/i);
-  await expect(lotInputs).toHaveCount(2, { timeout: 10_000 });
-  await lotInputs.nth(0).fill(lot1Title);
-  await lotInputs.nth(1).fill(lot2Title);
   await client.getByRole("button", { name: "Envoyer mon dossier" }).click();
   await expect(client).toHaveURL(new RegExp(`/app/projects/${projectId}$`), { timeout: 30_000 });
   await waitForContent(client);
