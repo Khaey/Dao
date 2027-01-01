@@ -44,7 +44,8 @@ const signed = (m: string) => `${BigInt(m) < BigInt(0) ? '−' : BigInt(m) > Big
 type BudgetRead = { state: 'loading' | 'forbidden' | 'error'; data: null } | { state: 'ready'; data: BudgetSnapshot };
 const loading: BudgetRead = { state: 'loading', data: null };
 
-export function useProjectBudget(projectId: string | null): BudgetRead {
+export function useProjectBudget(projectId: string | null): BudgetRead & { retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ id: string; read: BudgetRead } | null>(null);
   useEffect(() => {
     if (!projectId) { setResult(null); return; }
@@ -54,11 +55,11 @@ export function useProjectBudget(projectId: string | null): BudgetRead {
       .then(data => publish(data?.projectId === projectId ? { state: 'ready', data } : { state: 'error', data: null }))
       .catch(e => publish({ state: e instanceof WorkItemsError && (e.status === 403 || e.status === 401) ? 'forbidden' : 'error', data: null }));
     return () => { live = false; };
-  }, [projectId]);
-  return projectId && result?.id === projectId ? result.read : loading;
+  }, [projectId, attempt]);
+  return { ...(projectId && result?.id === projectId ? result.read : loading), retry: () => { setResult(null); setAttempt(n => n + 1); } };
 }
 
-export default function ProjectBudget({ read }: { read: BudgetRead }) {
+export default function ProjectBudget({ read }: { read: BudgetRead & { retry?: () => void } }) {
   const { state, data } = read;
   const payments = data?.payments;
   const tracked = Boolean(payments);
@@ -82,7 +83,7 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     <SectionHeading title="Budget du chantier" description="Prévu, attribué et modifications acceptées, côte à côte. Information non contractuelle : aucune facture, dette ni paiement n’en découle." />
     {state === 'loading' && <p role="status" className="text-sm text-ink/60">Chargement…</p>}
     {state === 'forbidden' && <p className="text-sm text-ink/60">Le budget est réservé au Client propriétaire et au gestionnaire du chantier.</p>}
-    {state === 'error' && <p role="alert" className="text-sm text-red-700">Budget indisponible pour le moment.</p>}
+    {state === 'error' && <div><p role="alert" className="text-sm text-red-700">Budget indisponible pour le moment.</p>{read.retry && <button type="button" className="mt-2 text-sm font-semibold text-teal underline" onClick={read.retry}>Réessayer</button>}</div>}
     {state === 'ready' && data && <>
       <div className={summaryGrid} data-testid="project-budget-tiles">
         <SummaryTile mobileReadable icon={<Calculator size={20} />} label="Prévu (estimation privée)" mobileLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : '—'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC${planned.totals.daoEstimatedLines ? ' · prix estimés par D.A.O.' : ''}` : null} />
