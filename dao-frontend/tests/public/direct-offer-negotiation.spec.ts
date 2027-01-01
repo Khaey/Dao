@@ -18,11 +18,11 @@ async function open(page: Page, role:'client'|'contractor', initialPending=false
       const offer={...current,awarded:false,can_accept:role==='client'&&!pending&&!withdrawn,
         can_counter:role==='client'&&!pending&&!withdrawn,can_withdraw:role==='contractor'&&!withdrawn,
         blocked:pending?'pending':null};
-      const previous={...version,status:resubmitted?'superseded':'submitted',can_respond:role==='contractor'&&pending,
+      const previous={...version,status:resubmitted?(answered?'superseded':'withdrawn'):'submitted',can_respond:role==='contractor'&&pending,
         counters:pending||answered?[{id:'c1',status:answered?'accepted':'pending',amount_millimes:9000000,terms:{duration_days:25,inclusions:'Murs et enduits',exclusions:'Peinture'},note:'Délai proposé',author_id:'client',respondent_id:'artisan'}]:[],feedback:[]};
       return route.fulfill({json:{viewer_role:role,eligible_lots:role==='contractor'?[{request_id:'r1',title:'Maçonnerie'}]:[],
         offers:withdrawn&&role==='client'?[]:[offer],
-        history:resubmitted&&answered?[{...current,status:'submitted',can_respond:false,counters:[],feedback:[]},previous]:
+        history:resubmitted?[{...current,status:'submitted',can_respond:false,counters:[],feedback:[]},previous]:
           [{...previous,status:withdrawn?'withdrawn':previous.status}]
       }});
     }
