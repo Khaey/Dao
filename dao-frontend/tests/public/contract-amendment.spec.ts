@@ -16,10 +16,11 @@ const amendment = (state: string, extra: object = {}) => ({ id: id(16), referenc
   content: { ...content, changesMillimes: '1500000', totalMillimes: '43500000', amendment: { number: 1, changes, extraDays: 6, previousMillimes: '42000000' } }, dao: { signer, signedAt: null, documentId: null, note: null }, ...extra });
 const draft = { canEdit: true, canDeposit: true, canWithdraw: true };
 async function shot(page: Page, name: string) {
-  await noSideScroll(page); const dir = process.env.CONTRACT_SHOTS; if (!dir) return;
+  await noSideScroll(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, height: await page.evaluate(() => { scrollTo(0, 0); return document.documentElement.scrollHeight; }) }); await page.waitForTimeout(400);
-  await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}.png`, fullPage: true }); await page.setViewportSize(size);
+  // Keep the synthetic Deck captures inside Playwright's standard test artifact for both desktop and mobile.
+  await page.screenshot({ path: test.info().outputPath(`${name}-${test.info().project.name}.png`), fullPage: true }); await page.setViewportSize(size);
 }
 async function open(page: Page, { dao = true, items = [] as object[], total = '43500000', canAmend = true } = {}) {
   const sent: any[] = []; let now = items;
