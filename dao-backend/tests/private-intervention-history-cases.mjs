@@ -45,6 +45,24 @@ try {
   assert.equal((await db.query('select * from public.project_requests')).rows[0].consultation_intent,'private');
   await assert.rejects(() => sql(add.replace('Tableau','Autre')));
 
+  const prepare = "select public.prepare_private_replacement_v1('30000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','Travaux restants',4500000,'Artisan B')";
+  await sql(prepare); await sql(prepare);
+  const draft = (await db.query(read)).rows[0].private_interventions_v1[0].proposal;
+  assert.equal(draft.artisanName,'Artisan B'); assert.equal(draft.proposedMillimes,'4500000');
+  await assert.rejects(() => sql(prepare.replace('4500000','4600000')));
+  const release = "select public.release_private_replacement_v1('" + draft.id + "')";
+  await assert.rejects(() => sql(release));
+  await sql(`insert into public.project_request_versions values
+    ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',1,
+     '60000000-0000-4000-8000-000000000001','Maçonnerie','Initial',10000000);
+    update public.award_items set active=false;`);
+  await sql(release); await sql(release);
+  const links = (await db.query('select * from dao_private.private_replacement_releases')).rows;
+  assert.equal(links.length,1);
+  assert.equal((await db.query('select * from public.project_requests')).rows.length,2);
+  await sql('update public.award_items set active=true');
+  await assert.rejects(() => sql(prepare.replace('80000000','90000000')));
+
   const rows = (await db.query('select * from dao_private.private_intervention_interruptions')).rows;
   assert.equal(rows.length,1);
   const item = (await db.query('select * from award_items')).rows[0];
@@ -53,6 +71,6 @@ try {
   assert.equal(result[0].interruption.reason,'Litige');
   await assert.rejects(() => sql(write.replace('Litige','Autre')));
   await sql("set test.actor='10000000-0000-4000-8000-000000000002'");
-  await assert.rejects(() => sql(read)); await assert.rejects(() => sql(write)); await assert.rejects(() => sql(add));
+  await assert.rejects(() => sql(read)); await assert.rejects(() => sql(write)); await assert.rejects(() => sql(add)); await assert.rejects(() => sql(prepare)); await assert.rejects(() => sql(release));
   console.log('Interruption privée · lecture, refus tiers, idempotence et engagement préservé PASS');
 } finally { await db.close(); }

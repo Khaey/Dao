@@ -7,7 +7,7 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const project = '20000000-0000-4000-8000-000000000001';
 for (const language of ['fr', 'ar'] as const) {
   test('intervention privée : historique et ajout ' + language, async ({ page }) => {
-    let interrupted = false, added = false;
+    let interrupted = false, added = false, proposed = false;
     const commands: string[] = [];
     await page.route('**/rest/v1/**', route => {
       const name = new URL(route.request().url()).pathname.split('/').pop();
@@ -16,6 +16,7 @@ for (const language of ['fr', 'ar'] as const) {
         summary: { confirmedMillimes: '13000000' },
         interruption: interrupted ? { id: 'event-a', reason: 'Litige', createdAt: '2027-01-01T10:00:00Z' } : null
       }] });
+      if (name === 'prepare_private_replacement_v1') { proposed = true; return route.fulfill({ json: 'proposal-b' }); }
       if (name === 'interrupt_private_intervention_v1' || name === 'add_private_active_lot_v1') {
         commands.push(name);
         if (name === 'interrupt_private_intervention_v1') interrupted = true; else added = true;
@@ -58,6 +59,12 @@ for (const language of ['fr', 'ar'] as const) {
     await page.getByRole('button', { name: language === 'fr' ? 'Confirmer l’interruption' : 'أكّد الإيقاف' }).click();
     await expect.poll(() => interrupted).toBe(true);
     await expect(page.getByText('Litige', { exact: false }).first()).toBeVisible();
+    await page.getByRole('button', { name: language === 'fr' ? 'Préparer le remplacement' : 'حضّر التعويض' }).click();
+    await page.locator('textarea').last().fill('Travaux restants');
+    await page.getByRole('textbox', { name: language === 'fr' ? 'Prix proposé (TND)' : 'السوم المقترح (د.ت)' }).fill('4500');
+    await page.getByRole('textbox', { name: language === 'fr' ? 'Nom de l’artisan à inviter' : 'اسم الصنايعي اللي باش تدعيو' }).fill('Artisan B');
+    await page.getByRole('button', { name: language === 'fr' ? 'Enregistrer la proposition' : 'سجّل المقترح' }).click();
+    await expect.poll(() => proposed).toBe(true);
     await page.getByRole('button', { name: language === 'fr' ? 'Ajouter un lot privé' : 'زيد قسم خاص' }).click();
     await page.locator('#phase3-title').fill('Électricité');
     await page.locator('#phase3-trade').selectOption('electricity');

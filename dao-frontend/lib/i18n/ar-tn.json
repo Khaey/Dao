@@ -8719,6 +8719,16 @@
  "Périmètre distinct": "خدمة منفصلة",
  "Nom de l’artisan à inviter": "اسم الصنايعي اللي باش تدعيو",
  "Ajouter le lot": "زيد القسم",
- "Ce lot reste privé. L’invitation et l’accord seront à confirmer séparément.": "القسم يبقى خاص. الدعوة والموافقة يلزم يتأكّدوا وحدهم."
-
+ "Ce lot reste privé. L’invitation et l’accord seront à confirmer séparément.": "القسم يبقى خاص. الدعوة والموافقة يلزم يتأكّدوا وحدهم.",
+ "Proposition de remplacement préparée": "مقترح التعويض حاضر",
+ "Aucun accord ni attribution. Le contrat précédent reste inchangé.": "ما فماش موافقة ولا إسناد. العقد الأول يبقى كيف ما هو.",
+ "Préparer le remplacement": "حضّر التعويض",
+ "Travaux restants et périmètre distinct": "الأشغال الباقية والخدمة المنفصلة",
+ "Cette préparation ne modifie aucun contrat. Vérifiez le périmètre et les droits avant toute invitation ou attribution.": "التحضير هذا ما يبدّل حتى عقد. ثبّت في الخدمة والحقوق قبل الدعوة ولا الإسناد.",
+ "Enregistrer la proposition": "سجّل المقترح",
+ "Indiquez le restant, le prix proposé et l’artisan.": "حدّد الباقي والسوم المقترح والصنايعي.",
+ "Proposition non enregistrée. Actualisez le dossier.": "المقترح ما تسجّلش. عاود حمّل الملف.",
+ "L’attribution d’origine est active. Réglez son retrait dans le parcours autorisé avant de préparer l’invitation.": "الإسناد الأول مازال ناشط. سوّي سحبو بالطريقة المسموحة قبل ما تحضّر الدعوة.",
+ "Invitation indisponible. Vérifiez l’attribution d’origine.": "الدعوة موش متاحة. ثبّت في الإسناد الأول.",
+ "Lot privé préparé. Retrouvez l’invitation dans Équipe.": "القسم الخاص حاضر. تلقى الدعوة في الفريق."
 }

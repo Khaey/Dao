@@ -12,6 +12,73 @@ create table dao_private.private_intervention_interruptions (
 alter table dao_private.private_intervention_interruptions enable row level security;
 revoke all on dao_private.private_intervention_interruptions from public,anon,authenticated;
 
+-- A replacement proposal is a private draft. It never changes an existing award or contract.
+create table dao_private.private_replacement_proposals (
+  id uuid primary key default gen_random_uuid(),
+  award_item_id uuid not null references public.award_items(id),
+  operation_id uuid not null,
+  actor_id uuid not null references auth.users(id),
+  scope text not null check(length(btrim(scope)) between 1 and 4000),
+  proposed_millimes bigint not null check(proposed_millimes > 0),
+  artisan_name text not null check(length(btrim(artisan_name)) between 1 and 160),
+  created_at timestamptz not null default clock_timestamp(),
+  unique(award_item_id,operation_id)
+);
+alter table dao_private.private_replacement_proposals enable row level security;
+revoke all on dao_private.private_replacement_proposals from public,anon,authenticated;
+
+create function dao_private.prepare_private_replacement_v1(p_award uuid,p_operation uuid,
+  p_scope text,p_millimes bigint,p_artisan text) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare item public.award_items; prior dao_private.private_replacement_proposals; result uuid;
+begin
+  select * into item from public.award_items where id=p_award;
+  if auth.uid() is null or not dao_private.account_active(auth.uid()) or item.id is null
+    or not dao_private.owner(item.project_id) or not dao_private.is_existing_team_v2(item.project_id) then
+    raise exception using errcode='42501',message='Intervention indisponible';
+  end if;
+  perform 1 from public.projects where id=item.project_id for update;
+  if p_operation is null or p_scope is null or length(btrim(p_scope)) not between 1 and 4000
+    or p_millimes is null or p_millimes <= 0 or p_artisan is null or length(btrim(p_artisan)) not between 1 and 160 then
+    raise exception using errcode='22023',message='Périmètre, prix et artisan requis';
+  end if;
+  select * into prior from dao_private.private_replacement_proposals where award_item_id=p_award and operation_id=p_operation;
+  if prior.id is not null then
+    if prior.scope<>btrim(p_scope) or prior.proposed_millimes<>p_millimes or prior.artisan_name<>btrim(p_artisan)
+      or prior.actor_id<>auth.uid() then raise exception using errcode='23514',message='Opération déjà utilisée'; end if;
+    return prior.id;
+  end if;
+  if exists(select 1 from dao_private.private_replacement_releases where award_item_id=p_award) then
+    raise exception using errcode='23514',message='Remplacement déjà préparé';
+  end if;
+  if not exists(select 1 from dao_private.private_intervention_interruptions where award_item_id=p_award) then
+    raise exception using errcode='23514',message='Interruption requise';
+  end if;
+  insert into dao_private.private_replacement_proposals(award_item_id,operation_id,actor_id,scope,proposed_millimes,artisan_name)
+    values(p_award,p_operation,auth.uid(),btrim(p_scope),p_millimes,btrim(p_artisan)) returning id into result;
+  return result;
+end $$;
+
+create function public.prepare_private_replacement_v1(p_award uuid,p_operation uuid,p_scope text,p_millimes bigint,p_artisan text)
+returns uuid language sql security invoker set search_path='' as
+  $$select dao_private.prepare_private_replacement_v1($1,$2,$3,$4,$5)$$;
+revoke all on function dao_private.prepare_private_replacement_v1(uuid,uuid,text,bigint,text),
+  public.prepare_private_replacement_v1(uuid,uuid,text,bigint,text) from public,anon;
+grant execute on function dao_private.prepare_private_replacement_v1(uuid,uuid,text,bigint,text),
+  public.prepare_private_replacement_v1(uuid,uuid,text,bigint,text) to authenticated,service_role;
+
+-- Release only after the existing atomic cancellation has removed the active award.
+-- The new private request does not inherit payments or an accepted price.
+create table dao_private.private_replacement_releases (
+  award_item_id uuid primary key references public.award_items(id),
+  proposal_id uuid not null unique references dao_private.private_replacement_proposals(id),
+  request_id uuid not null unique references public.project_requests(id),
+  created_at timestamptz not null default clock_timestamp()
+);
+alter table dao_private.private_replacement_releases enable row level security;
+revoke all on dao_private.private_replacement_releases from public,anon,authenticated;
+
+
 create function dao_private.private_interventions_v1(p_project_id uuid) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 begin
@@ -23,6 +90,9 @@ begin
     'awardItemId',i.id,'requestId',i.request_id,'active',i.active,
     'agreedMillimes',i.agreed_millimes::text,
     'summary',dao_private.lot_money_summary(i.id),
+    'proposal',(select jsonb_build_object('id',q.id,'scope',q.scope,'proposedMillimes',q.proposed_millimes::text,
+      'artisanName',q.artisan_name,'createdAt',q.created_at,'releasedRequestId',(select r.request_id from dao_private.private_replacement_releases r where r.proposal_id=q.id)) from dao_private.private_replacement_proposals q
+      where q.award_item_id=i.id order by q.created_at desc,q.id desc limit 1),
     'interruption',case when h.id is null then null else jsonb_build_object(
       'id',h.id,'reason',h.reason,'createdAt',h.created_at) end
   ) order by i.created_at,i.id)
@@ -120,4 +190,38 @@ revoke all on function dao_private.add_private_active_lot_v1(uuid,uuid,uuid,text
   public.add_private_active_lot_v1(uuid,uuid,uuid,text,text,text) from public,anon;
 grant execute on function dao_private.add_private_active_lot_v1(uuid,uuid,uuid,text,text,text),
   public.add_private_active_lot_v1(uuid,uuid,uuid,text,text,text) to authenticated,service_role;
+create function dao_private.release_private_replacement_v1(p_proposal uuid) returns uuid
+language plpgsql security definer set search_path='' as $$
+declare q dao_private.private_replacement_proposals; i public.award_items;
+  v public.project_request_versions; released uuid; newest uuid;
+begin
+  select * into q from dao_private.private_replacement_proposals where id=p_proposal;
+  select * into i from public.award_items where id=q.award_item_id;
+  if auth.uid() is null or not dao_private.account_active(auth.uid()) or i.id is null
+    or not dao_private.owner(i.project_id) or not dao_private.is_existing_team_v2(i.project_id) then
+    raise exception using errcode='42501',message='Proposition indisponible';
+  end if;
+  perform 1 from public.projects where id=i.project_id for update;
+  select request_id into released from dao_private.private_replacement_releases where award_item_id=i.id;
+  if released is not null then
+    if exists(select 1 from dao_private.private_replacement_releases where award_item_id=i.id and proposal_id=q.id)
+      then return released; end if;
+    raise exception using errcode='23514',message='Remplacement déjà préparé';
+  end if;
+  select id into newest from dao_private.private_replacement_proposals where award_item_id=i.id
+    order by created_at desc,id desc limit 1;
+  if newest<>q.id or i.active or exists(select 1 from public.award_items where request_id=i.request_id and active) then
+    raise exception using errcode='23514',message='Attribution active ou proposition périmée';
+  end if;
+  select * into v from public.project_request_versions where request_id=i.request_id order by version_no desc limit 1;
+  if v.request_id is null or v.trade_id is null then raise exception using errcode='23514',message='Lot d’origine indisponible'; end if;
+  released:=dao_private.add_private_active_lot_v1(i.project_id,q.id,v.trade_id,v.title,q.scope,q.artisan_name);
+  insert into dao_private.private_replacement_releases(award_item_id,proposal_id,request_id) values(i.id,q.id,released);
+  return released;
+end $$;
+create function public.release_private_replacement_v1(p_proposal uuid) returns uuid
+language sql security invoker set search_path='' as $$select dao_private.release_private_replacement_v1($1)$$;
+revoke all on function dao_private.release_private_replacement_v1(uuid),public.release_private_replacement_v1(uuid) from public,anon;
+grant execute on function dao_private.release_private_replacement_v1(uuid),public.release_private_replacement_v1(uuid) to authenticated,service_role;
+
 commit;

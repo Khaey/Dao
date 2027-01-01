@@ -8,8 +8,79 @@ import { primaryAction, secondaryAction, Pill } from '../../_components/ProjectU
 type Intervention = {
   awardItemId: string; requestId: string; active: boolean; agreedMillimes: string;
   summary: { confirmedMillimes: string };
+  proposal?: null | { id: string; scope: string; proposedMillimes: string; artisanName: string; createdAt: string; releasedRequestId?: string | null };
   interruption: null | { id: string; reason: string; createdAt: string };
 };
+
+function proposedAmount(value: string): number | null {
+  const match = /^(\d+)(?:[.,](\d{1,3}))?$/.exec(value.trim());
+  if (!match) return null;
+  const amount = Number(match[1]) * 1000 + Number((match[2] ?? '').padEnd(3, '0'));
+  return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+}
+
+function ReplacementDraft({ awardId, active, proposal, onSaved }: {
+  awardId: string; active: boolean; proposal: Intervention['proposal']; onSaved: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false), [scope, setScope] = useState('');
+  const [price, setPrice] = useState(''), [artisan, setArtisan] = useState('');
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const operation = useRef('');
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const amount = proposedAmount(price);
+    if (!amount || !scope.trim() || !artisan.trim() || busy) { setError('Indiquez le restant, le prix proposé et l’artisan.'); return; }
+    setBusy(true); setError(''); operation.current ||= crypto.randomUUID();
+    try {
+      const { error: failure } = await supabaseBrowser().rpc('prepare_private_replacement_v1', {
+        p_award: awardId, p_operation: operation.current, p_scope: scope.trim(), p_millimes: amount, p_artisan: artisan.trim()
+      });
+      if (failure) { setError('Proposition non enregistrée. Actualisez le dossier.'); return; }
+      setOpen(false); operation.current = ''; await onSaved();
+    } finally { setBusy(false); }
+  }
+  async function release() {
+    if (!proposal || busy || active) return;
+    setBusy(true); setError('');
+    try {
+      const { error: failure } = await supabaseBrowser().rpc('release_private_replacement_v1', { p_proposal: proposal.id });
+      if (failure) { setError('Invitation indisponible. Vérifiez l’attribution d’origine.'); return; }
+      await onSaved();
+    } finally { setBusy(false); }
+  }
+  return <div className="space-y-3">
+    {proposal && <div className="rounded-field border border-deck-line p-3 text-sm">
+      <p className="font-semibold">Proposition de remplacement préparée</p>
+      <p>{proposal.artisanName} · {formatMillimes(proposal.proposedMillimes)}</p>
+      <p className="whitespace-pre-wrap">{proposal.scope}</p>
+      <p className="text-ink/70">Aucun accord ni attribution. Le contrat précédent reste inchangé.</p>
+    </div>}
+    {proposal && !proposal.releasedRequestId && !open && (active
+      ? <p className="text-sm text-ink/70">L’attribution d’origine est active. Réglez son retrait dans le parcours autorisé avant de préparer l’invitation.</p>
+      : <button type="button" className={primaryAction} disabled={busy} onClick={() => void release()}>Préparer l’invitation</button>)}
+    {proposal?.releasedRequestId && <p className="text-sm text-ink/70">Lot privé préparé. Retrouvez l’invitation dans Équipe.</p>}
+    {error && !open && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {!open && !proposal?.releasedRequestId && <button type="button" className={secondaryAction} onClick={() => {
+      setScope(proposal?.scope ?? ''); setArtisan(proposal?.artisanName ?? '');
+      setPrice(proposal ? String(Number(proposal.proposedMillimes) / 1000) : ''); setError(''); operation.current = ''; setOpen(true);
+    }}>{proposal ? 'Préparer une nouvelle version' : 'Préparer le remplacement'}</button>}
+    {open && <form onSubmit={save} className="space-y-3">
+      <label className="grid gap-1 text-sm font-semibold">Travaux restants et périmètre distinct
+        <textarea required maxLength={4000} value={scope} onChange={e => setScope(e.target.value)}
+          className="min-h-24 rounded-field border border-deck-line bg-white p-3 text-ink" /></label>
+      <label className="grid gap-1 text-sm font-semibold">Prix proposé (TND)
+        <input required inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)}
+          className="rounded-field border border-deck-line bg-white p-3 text-ink" /></label>
+      <label className="grid gap-1 text-sm font-semibold">Nom de l’artisan à inviter
+        <input required maxLength={160} value={artisan} onChange={e => setArtisan(e.target.value)}
+          className="rounded-field border border-deck-line bg-white p-3 text-ink" /></label>
+      <p className="text-sm text-ink/70">Cette préparation ne modifie aucun contrat. Vérifiez le périmètre et les droits avant toute invitation ou attribution.</p>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <div className="flex flex-wrap gap-2"><button type="submit" className={primaryAction} disabled={busy}>Enregistrer la proposition</button>
+        <button type="button" className={secondaryAction} disabled={busy} onClick={() => setOpen(false)}>Annuler</button></div>
+    </form>}
+  </div>;
+}
 
 /** Owner-only operational history. Contract and payment changes stay in their own flows. */
 export default function InterventionHistory({ projectId, titles }: { projectId: string; titles: Record<string, string> }) {
@@ -56,6 +127,7 @@ export default function InterventionHistory({ projectId, titles }: { projectId: 
         <p>Date · <time dateTime={row.interruption.createdAt}>{new Date(row.interruption.createdAt).toLocaleDateString('fr-TN')}</time></p>
         <p>Les versements restent liés au titulaire initial. Vérifiez les conditions du contrat avant de préparer un périmètre distinct.</p>
       </div>}
+      {row.interruption && <ReplacementDraft awardId={row.awardItemId} active={row.active} proposal={row.proposal} onSaved={load} />}
       {editing === row.awardItemId ? <form onSubmit={interrupt} className="space-y-3">
         <label className="grid gap-1 text-sm font-semibold">Motif de l’interruption
           <textarea required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)}
