@@ -41,4 +41,52 @@ test('#979 connexion coupée pendant l’envoi : le second essai porte la même 
   await box.fill('Bonjour'); await send.click();
   await expect.poll(() => keys.length).toBe(3);
   expect(keys[2]).not.toBe(keys[0]);
+
+  // D15 : une réponse perdue après création ou réponse ne doit pas produire
+  // une seconde commande. La déduplication serveur est testée sur Supabase jetable.
+  await test.step('Assistance : reprise de la création et de la réponse', async () => {
+    const ticket = { id: '30000000-0000-4000-8000-000000000001', reference: 'AS-000001', subject: 'Incident recette',
+      category: 'technical', status: 'waiting_staff', project_id: null, assignee_label: null,
+      created_at: '2026-12-29T10:00:00Z', updated_at: '2026-12-29T10:00:00Z', last_message_at: '2026-12-29T10:00:00Z', unread_count: 0 };
+    const creationKeys: string[] = [], replyKeys: string[] = [];
+    let created = false;
+    const messages = [{ id: 'm1', ticket_id: ticket.id, author_role: 'requester', author_label: 'Client', body: 'Incident de recette', created_at: ticket.created_at }];
+    await page.route('**/api/support/tickets**', async route => {
+      const request = route.request(), path = new URL(request.url()).pathname;
+      if (path.endsWith('/read')) return route.fulfill({ json: { data: {} } });
+      if (path.endsWith('/messages') && request.method() === 'POST') {
+        const body = request.postDataJSON(); replyKeys.push(body.idempotency_key);
+        if (replyKeys.length === 1) {
+          messages.push({ ...messages[0], id: 'm2', body: body.body });
+          return route.abort('connectionreset');
+        }
+        return route.fulfill({ json: { data: messages[1] } });
+      }
+      if (path === '/api/support/tickets' && request.method() === 'POST') {
+        creationKeys.push(request.postDataJSON().idempotency_key);
+        if (!created) { created = true; return route.abort('connectionreset'); }
+        return route.fulfill({ json: { data: ticket } });
+      }
+      if (path === '/api/support/tickets') return route.fulfill({ json: { data: { items: created ? [ticket] : [], next_cursor: null, total: created ? 1 : 0 } } });
+      return route.fulfill({ json: { data: { ticket, messages } } });
+    });
+    await page.goto('/app/messages?onglet=assistance');
+    await page.getByRole('button', { name: 'Nouvelle demande' }).click();
+    await page.getByLabel('Sujet', { exact: true }).fill(ticket.subject);
+    await page.getByLabel('Catégorie').selectOption('technical');
+    await page.getByLabel('Votre message').fill('Incident de recette');
+    const create = page.getByRole('button', { name: 'Envoyer la demande' });
+    await create.click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByLabel('Votre message')).toHaveValue('Incident de recette');
+    await create.click();
+    await expect(page.getByRole('heading', { name: ticket.subject })).toBeVisible();
+    expect(creationKeys).toHaveLength(2); expect(creationKeys[1]).toBe(creationKeys[0]);
+    const reply = page.getByLabel('Votre réponse'), sendReply = page.getByRole('button', { name: 'Envoyer la réponse' });
+    await reply.fill('Détail de recette'); await sendReply.click();
+    await expect(page.getByRole('alert')).toBeVisible(); await expect(reply).toHaveValue('Détail de recette');
+    await sendReply.click();
+    await expect(page.getByText('Détail de recette', { exact: true })).toHaveCount(1);
+    expect(replyKeys).toHaveLength(2); expect(replyKeys[1]).toBe(replyKeys[0]);
+  });
 });
