@@ -1,7 +1,7 @@
 'use client';
 // Suivre une location, la même page des deux côtés : chaque étape est notée par l'un, confirmée par l'autre. D.A.O. ne calcule ni retard ni retenue.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera } from 'lucide-react';
+import { Camera, MessageCircleQuestion } from 'lucide-react';
 import { StaffButton } from '../backoffice/PageChrome';
 import { ActionDialog, Card, Input, ToolButton, dialogAction } from '../ui';
 import { cn } from '../../lib/utils';
@@ -80,12 +80,12 @@ export function RentalCondition(props: Props) {
   const { order, rental, side } = props; const [photos, setPhotos] = useState<RentalPhoto[]>([]); const [error, setError] = useState('');
   const load = useCallback(async () => { try { setPhotos(await readRentalPhotos(order.id)); } catch (problem) { setError(message(problem)); } }, [order.id]);
   useEffect(() => { void load(); }, [load]);
-  return <Card className="space-y-3 p-4"><H>État du matériel</H><div className="grid grid-cols-2 gap-3">{(['received', 'returned'] as const).map(step => { const row = rental.steps[step], own = photos.filter(photo => photo.step === step);
+  return <div data-supply-rental-condition><Card className="space-y-3 p-4"><div className="flex items-center justify-between gap-2"><H>État du matériel</H><button type="button" aria-label="Aide D.A.O." aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-teal transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-teal/25 lg:hidden"><MessageCircleQuestion aria-hidden="true" size={19} /></button></div><div className="grid grid-cols-2 gap-3">{(['received', 'returned'] as const).map(step => { const row = rental.steps[step], own = photos.filter(photo => photo.step === step);
     return <div key={step} className="min-w-0 space-y-1.5"><p className="text-sm font-semibold">{step === 'received' ? 'Au départ' : 'Au retour'}</p>
       {own.length > 0 && <div className={cn('grid gap-1.5', own.length > 1 && 'grid-cols-2')}>{own.map((photo, at) => photo.url && <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-field focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={photo.url} alt={`${step === 'received' ? 'Au départ' : 'Au retour'} ${at + 1}`} className="h-20 w-full object-cover" /></a>)}</div>}
       {rental.steps.deposit?.state !== 'confirmed' && own.filter(photo => photo.by === side).length < 6 && <AddPhoto small={own.length > 0} onPick={async file => { setError(''); try { await sendRentalPhoto(order.id, side, step, file); await load(); } catch (problem) { setError(message(problem)); } }} />}
       {row && <p className={cn(soft, 'break-words')}><span>{row.note ?? 'Bon état'}</span><span>, </span><span>le</span> {longDay(row.on)}</p>}
-      <StepAnswer {...props} step={step} title={step === 'received' ? 'Au départ' : 'Au retour'} /></div>; })}</div><Alert>{error}</Alert></Card>;
+      <StepAnswer {...props} step={step} title={step === 'received' ? 'Au départ' : 'Au retour'} /></div>; })}</div><Alert>{error}</Alert></Card></div>;
 }
 function AddPhoto({ small, onPick }: { small: boolean; onPick: (file: File) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null); const [busy, setBusy] = useState(false);
