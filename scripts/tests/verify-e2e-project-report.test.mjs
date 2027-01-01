@@ -40,7 +40,7 @@ test('native shard inventories must partition the project exactly, with no overl
   assert.throws(() => verifyPartition(full, first, lines.slice(44).join('\n'), 'desktop', 1));
   assert.throws(() => verifyPartition(full, '', full, 'desktop', 1));
   const current = Array.from({length: 106}, (_, i) => '  [desktop] › new.spec.ts:' + i + ':1 › test ' + i);
-  assert.equal(verifyPartition(current.join('\\n'), current.slice(0, 53).join('\\n'), current.slice(53).join('\\n'), 'desktop', 1), 53);
+  assert.equal(verifyPartition(current.join('\n'), current.slice(0, 53).join('\n'), current.slice(53).join('\n'), 'desktop', 1), 53);
 });
 test('a shard report must match its discovered count', () => {
   const report = valid();
