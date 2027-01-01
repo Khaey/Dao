@@ -214,9 +214,8 @@ async function runFollowUpNavigation(page: any, projectId: string, projectTitle:
     const group = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
     await expect(group.getByText(projectTitle, { exact: true })).toBeVisible();
     await expect(group.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
-    return group;
   };
-  const group = await openMobileMenu();
+  await openMobileMenu();
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Menu de navigation' })).toHaveCount(0);
@@ -229,6 +228,6 @@ async function runFollowUpNavigation(page: any, projectId: string, projectTitle:
   await page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('button', { name: 'Artisan', exact: true }).click();
   await expect(page).toHaveURL('/app');
   await page.goto(nativeUrl);
-  const artisanGroup = await openMobileMenu();
+  await openMobileMenu();
   await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-mobile-390-fr.png'), fullPage: true });
 }
