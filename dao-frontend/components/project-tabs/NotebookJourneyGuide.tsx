@@ -44,9 +44,9 @@ export default function NotebookJourneyGuide({ projectId, role, onRefresh }: { p
   }
   return <section aria-label="Prochaine étape du carnet privé" data-testid="notebook-journey-guide" className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
     <div><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p>
-      <p role="status" className="mt-1.5 text-base font-bold text-ink sm:text-lg">{state.status === 'loading' ? 'Vérification du carnet privé…' : state.status === 'error' ? 'Le carnet ne peut pas être vérifié. Réessayez.' : guide?.text}</p></div>
+      <p aria-live="polite" aria-atomic="true" className="mt-1.5 text-base font-bold text-ink sm:text-lg">{state.status === 'loading' ? 'Vérification du carnet privé…' : state.status === 'error' ? 'Le carnet ne peut pas être vérifié. Réessayez.' : guide?.text}</p></div>
     {state.status === 'error' ? <button className={secondaryAction} onClick={() => setRevision(n => n + 1)}>Réessayer</button>
-      : guide?.target === 'followup' && role === 'contractor' ? <Link className={primaryAction} href={`/app/native-execution/${projectId}`}>{guide.label}<ArrowRight size={16} aria-hidden="true" /></Link>
+      : guide?.target === 'followup' ? <Link className={primaryAction} href={`/app/native-execution/${projectId}`}>{guide.label}<ArrowRight size={16} aria-hidden="true" /></Link>
       : <div className="flex flex-wrap gap-2">{guide?.target && <button className={primaryAction} onClick={focusTarget}>{guide.label}<ArrowRight size={16} aria-hidden="true" /></button>}
         <button className={secondaryAction} onClick={() => { setRevision(n => n + 1); onRefresh?.(); }}>Actualiser</button></div>}
   </section>;

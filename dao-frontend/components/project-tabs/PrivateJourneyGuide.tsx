@@ -36,7 +36,7 @@ export default function PrivateJourneyGuide({ id, role, completed, lots, team, u
     offers: state.view, offerState: state.status, now: Date.now() });
   if (!guide) return null;
   return <section aria-label="Prochaine étape du chantier privé" data-testid="private-journey-guide" className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-    <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p role="status" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{guide.text}</p></div>
+    <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p aria-live="polite" aria-atomic="true" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{guide.text}</p></div>
     {guide.action === 'followup' ? <Link className={primaryAction} href={`/app/native-execution/${id}`}>{guide.label}<ArrowRight size={16} aria-hidden="true" /></Link>
       : guide.action && <button type="button" className={guide.action === 'retry' ? secondaryAction : primaryAction} onClick={() => {
         if (guide.action === 'retry') setRevision(n => n + 1);
