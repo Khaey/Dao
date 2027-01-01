@@ -62,10 +62,10 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   // PILOT 14 #1124: the native read must follow the actual active award, without granting project membership.
   const nativeUrl = '/app/native-execution/' + project.projectId;
-  const clientPlanResponse = await page.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200,
-    () => page.goto(nativeUrl),
-  );
+  const [clientPlanResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    page.goto(nativeUrl),
+  ]);
   const clientPlan = await clientPlanResponse.json() as any;
   expect(clientPlan.data.viewer.workspace).toBe('client');
   expect(clientPlan.data.lots).toHaveLength(1);
@@ -92,11 +92,10 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
   });
 
-  await artisan.goto(nativeUrl);
-  const artisanPlanResponse = await artisan.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200,
-    () => artisan.reload(),
-  );
+  const [artisanPlanResponse] = await Promise.all([
+    artisan.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    artisan.goto(nativeUrl),
+  ]);
   const artisanPlan = await artisanPlanResponse.json() as any;
   expect(artisanPlan.data.viewer.workspace).toBe('contractor');
   expect(artisanPlan.data.lots).toHaveLength(1);
@@ -126,10 +125,10 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   const outsiderContext = await browser.newContext({ viewport });
   const outsider = await outsiderContext.newPage();
   await login(outsider, e2eOtherClient!);
-  const deniedResponse = await outsider.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403,
-    () => outsider.goto(nativeUrl),
-  );
+  const [deniedResponse] = await Promise.all([
+    outsider.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403),
+    outsider.goto(nativeUrl),
+  ]);
   expect(deniedResponse.status()).toBe(403);
   await expect(outsider.getByTestId('native-access-denied')).toBeVisible();
   await expect(outsider.getByText(lotTitle, { exact: true })).toHaveCount(0);
@@ -143,10 +142,10 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await dateSection.getByLabel('Fin prévue').fill('2027-01-10');
   await dateSection.getByRole('button', { name: 'Enregistrer les dates', exact: true }).click();
   await expect(dateSection.getByRole('status')).toContainText('Dates prévues enregistrées.');
-  const datedClientResponse = await page.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200,
-    () => page.reload(),
-  );
+  const [datedClientResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    page.reload(),
+  ]);
   const datedClientPlan = await datedClientResponse.json() as any;
   expect(datedClientPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
   await expect(clientRow.getByText(/2027/)).toBeVisible();
@@ -162,17 +161,17 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
   });
 
-  const stillDenied = await outsider.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403,
-    () => outsider.reload(),
-  );
+  const [stillDenied] = await Promise.all([
+    outsider.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403),
+    outsider.reload(),
+  ]);
   expect(stillDenied.status()).toBe(403);
   await expect(outsider.getByTestId('native-access-denied')).toBeVisible();
 
-  const datedArtisanResponse = await artisan.waitForResponse(
-    response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200,
-    () => artisan.reload(),
-  );
+  const [datedArtisanResponse] = await Promise.all([
+    artisan.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    artisan.reload(),
+  ]);
   const datedArtisanPlan = await datedArtisanResponse.json() as any;
   expect(datedArtisanPlan.data.viewer.workspace).toBe('contractor');
   expect(datedArtisanPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
