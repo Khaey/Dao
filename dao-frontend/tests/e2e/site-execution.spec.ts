@@ -37,7 +37,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { name: /كراس/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'كرّاس المرمّة' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('private-carnet-client-ar-rtl.png'), fullPage: true });
 
   // Le même carnet refuse un Client tiers, y compris avec l’URL directe.
