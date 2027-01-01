@@ -48,9 +48,83 @@ test('liste sans compte : filtres, tableau par métier et ouverture d’une fich
   await expect(page).toHaveURL(new RegExp(`/professionnels/${uid(1)}$`));
   await expect(page.getByRole('heading', { level: 1, name: /Exemple Carrelage/ })).toBeVisible();
   await expect(page.getByText('Client D.A.O. · novembre 2026')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Demander une offre' })).toHaveAttribute('href', '/auth/register');
+  await expect(page.getByRole('link', { name: 'Demander une offre' })).toHaveAttribute('href', `/auth/register?returnTo=${encodeURIComponent(`/app/professionals/${uid(1)}`)}`);
   await page.waitForLoadState('networkidle');
   await shot(page, 'fiche', info.project.name);
+});
+
+test('fiche publique → inscription : conserve le professionnel choisi sur PC et mobile', async ({ page }, info) => {
+  await api(page);
+  const target = `/app/professionals/${uid(1)}`;
+  await page.goto(`/professionnels/${uid(1)}`);
+  await expect(page.getByRole('heading', { level: 1, name: /Exemple Carrelage/ })).toBeVisible();
+
+  const request = page.getByRole('link', { name: 'Demander une offre' });
+  await expect(request).toHaveAttribute('href', `/auth/register?returnTo=${encodeURIComponent(target)}`);
+  await request.click();
+  await expect(page).toHaveURL(new RegExp(`/auth/register\\?returnTo=${encodeURIComponent(target)}import { expect, test, type Page } from '@playwright/test';
+import { noSideScroll, signIn } from './support/signed-in';
+
+// Fiches lisibles sans compte et date de fin d'assurance : API simulée, noms d'exemple (les droits sont prouvés en base).
+const uid = (n: number) => `70000000-0000-4000-8000-00000000000${n}`;
+const card = (n: number, name: string, type: string, trades: string[], areas: string[], rating: number | null, reviews: number, years: number, works: number, photo = true) => ({ id: uid(n), name, type, trades, areas, city: 'Nabeul', rating, reviews, years, works, photo_id: photo ? uid(n) : null });
+const rows = [
+  card(1, 'Exemple Carrelage', 'artisan', ['Revêtements'], ['Nabeul', 'Sousse'], 4.7, 6, 12, 8), card(2, 'Exemple Électricité', 'company', ['Électricité'], ['Tunis', 'Ariana', 'Ben Arous'], 4.5, 4, 9, 5),
+  card(3, 'Exemple Plomberie', 'artisan', ['Plomberie', 'Électricité'], ['Sousse', 'Monastir'], null, 0, 6, 3, false), card(4, 'Exemple Gros œuvre', 'company', ['Gros œuvre'], ['Sfax', 'Mahdia'], 3.2, 9, 18, 11),
+  card(5, 'Exemple Peinture', 'artisan', ['Revêtements'], ['Bizerte'], 4.8, 5, 7, 6),
+];
+const pictures = ['sdb', 'moderniser', 'cuisine', 'chantier', 'sejour'];
+async function api(page: Page, list: object[] = rows) {
+  await page.route('**/api/public/professionals**', route => {
+    const query = new URL(route.request().url()).searchParams, photo = query.get('photo'), id = query.get('id');
+    if (photo) return route.fulfill({ path: `public/simulateur/${pictures[Number(photo.slice(-1)) - 1]}.webp` });
+    if (!id) return route.fulfill({ json: { data: list } });
+    const row = rows.find(r => r.id === id);
+    return row ? route.fulfill({ json: { data: { ...row, portfolio: [{ title: 'Salle de bains', year: 2026, place: 'Nabeul', photos: [uid(1)] }, { title: 'Cuisine', year: 2025, place: 'Sousse', photos: [uid(3)] }],
+      comments: [{ rating: 5, comment: 'Travail propre, délais tenus.', month: '2026-11', response: 'Merci pour votre confiance.' }] } } }) : route.fulfill({ status: 404, json: { error: 'Fiche introuvable.' } });
+  });
+}
+const shot = async (page: Page, name: string, device: string) => {
+  await noSideScroll(page);
+  if (process.env.REVIEW_SHOTS) await page.screenshot({ path: `${process.env.REVIEW_SHOTS}/${name}-${device}.png`, fullPage: device === 'mobile' });
+};
+
+test('liste sans compte : filtres, tableau par métier et ouverture d’une fiche', async ({ page }, info) => {
+  await api(page);
+  await page.goto('/professionnels');
+  const table = page.getByRole('grid', { name: 'Professionnels' });
+  await expect(page.getByRole('heading', { level: 1, name: /Trouver un professionnel/ })).toBeVisible();
+  for (const row of rows) await expect(table.getByText(row.name, { exact: true })).toHaveCount(1);
+  await page.waitForLoadState('networkidle');
+  await shot(page, 'liste', info.project.name);
+  const trades = page.getByRole('group', { name: 'Métiers' });
+  await trades.getByRole('button', { name: /Électricité 2/ }).click();
+  await expect(table.getByText('Exemple Plomberie', { exact: true })).toBeVisible();
+  await expect(table.getByText('Exemple Carrelage', { exact: true })).toHaveCount(0);
+  await trades.getByRole('button', { name: /Tous/ }).click();
+  await page.getByLabel('Avis', { exact: true }).selectOption('4');
+  await expect(table.getByText('Exemple Gros œuvre', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Zone', { exact: true }).selectOption('Bizerte');
+  await expect(page.getByText('1 professionnel ·')).toBeVisible();
+  await page.getByLabel('Zone', { exact: true }).selectOption('');
+  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('carrelage nabeul');
+  await table.getByRole('link', { name: 'Voir la fiche de Exemple Carrelage' }).click();
+  await expect(page).toHaveURL(new RegExp(`/professionnels/${uid(1)}$`));
+  await expect(page.getByRole('heading', { level: 1, name: /Exemple Carrelage/ })).toBeVisible();
+  await expect(page.getByText('Client D.A.O. · novembre 2026')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Demander une offre' })).toHaveAttribute('href', `/auth/register?returnTo=${encodeURIComponent(`/app/professionals/${uid(1)}`)}`);
+  await page.waitForLoadState('networkidle');
+  await shot(page, 'fiche', info.project.name);
+});
+));
+  await expect(page.getByRole('radio', { name: /Client/ })).toBeChecked();
+  await expect(page.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', `/auth/login?retour=${encodeURIComponent(target)}`);
+  await page.waitForLoadState('networkidle');
+  await shot(page, 'inscription-pro-conserve', info.project.name);
+
+  await page.goto(`/auth/register?returnTo=${encodeURIComponent('//external.example')}`);
+  await expect(page.getByRole('radio', { name: /Client/ })).not.toBeChecked();
+  await expect(page.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/auth/login');
 });
 
 test('aucune fiche, ou fiche retirée : message clair', async ({ page }) => {
