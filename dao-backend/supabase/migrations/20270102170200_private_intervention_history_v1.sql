@@ -37,7 +37,7 @@ begin
     or not dao_private.owner(item.project_id) or not dao_private.is_existing_team_v2(item.project_id) then
     raise exception using errcode='42501',message='Intervention indisponible';
   end if;
-  perform 1 from public.projects where id=item.project_id for update;
+  perform 1 from public.projects where id=item.project_id for no key update;
   if p_operation is null or p_scope is null or length(btrim(p_scope)) not between 1 and 4000
     or p_millimes is null or p_millimes <= 0 or p_artisan is null or length(btrim(p_artisan)) not between 1 and 160 then
     raise exception using errcode='22023',message='Périmètre, prix et artisan requis';
@@ -112,7 +112,7 @@ begin
   if p_operation_id is null or p_reason is null or length(btrim(p_reason)) not between 1 and 2000 then
     raise exception using errcode='22023',message='Motif requis';
   end if;
-  perform 1 from public.projects where id=item.project_id for update;
+  perform 1 from public.projects where id=item.project_id for no key update;
   select * into item from public.award_items where id=p_award_item_id;
   select * into prior from dao_private.private_intervention_interruptions where award_item_id=item.id;
   if prior.id is not null then
@@ -163,7 +163,7 @@ begin
     or p_artisan_name is null or length(btrim(p_artisan_name)) not between 1 and 160 then
     raise exception using errcode='22023',message='Lot ou artisan invalide';
   end if;
-  select * into p from public.projects where id=p_project_id for update;
+  select * into p from public.projects where id=p_project_id for no key update;
   h:=encode(sha256(convert_to(jsonb_build_array(p_trade_id,btrim(p_title),btrim(p_scope),btrim(p_artisan_name))::text,'UTF8')),'hex');
   select * into prior from dao_private.private_lot_additions where project_id=p_project_id and operation_id=p_operation_id;
   if prior.request_id is not null then
@@ -201,7 +201,7 @@ begin
     or not dao_private.owner(i.project_id) or not dao_private.is_existing_team_v2(i.project_id) then
     raise exception using errcode='42501',message='Proposition indisponible';
   end if;
-  perform 1 from public.projects where id=i.project_id for update;
+  perform 1 from public.projects where id=i.project_id for no key update;
   select request_id into released from dao_private.private_replacement_releases where award_item_id=i.id;
   if released is not null then
     if exists(select 1 from dao_private.private_replacement_releases where award_item_id=i.id and proposal_id=q.id)
@@ -219,6 +219,21 @@ begin
   insert into dao_private.private_replacement_releases(award_item_id,proposal_id,request_id) values(i.id,q.id,released);
   return released;
 end $$;
+-- A released replacement reserves the original scope. The old request must
+-- not receive a new active award while its replacement is being considered.
+create function dao_private.guard_replaced_private_request() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if new.active and exists(select 1 from dao_private.private_replacement_releases r
+    join public.award_items original on original.id=r.award_item_id
+    where original.request_id=new.request_id) then
+    raise exception using errcode='23514',message='Périmètre remplacé';
+  end if;
+  return new;
+end $$;
+create trigger guard_replaced_private_request before insert or update of active,request_id on public.award_items
+  for each row execute function dao_private.guard_replaced_private_request();
+revoke all on function dao_private.guard_replaced_private_request() from public,anon,authenticated;
 create function public.release_private_replacement_v1(p_proposal uuid) returns uuid
 language sql security invoker set search_path='' as $$select dao_private.release_private_replacement_v1($1)$$;
 revoke all on function dao_private.release_private_replacement_v1(uuid),public.release_private_replacement_v1(uuid) from public,anon;

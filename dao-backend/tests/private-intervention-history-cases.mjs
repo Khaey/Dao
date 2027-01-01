@@ -45,6 +45,7 @@ try {
   assert.equal((await db.query('select * from public.project_requests')).rows[0].consultation_intent,'private');
   await assert.rejects(() => sql(add.replace('Tableau','Autre')));
 
+  assert.equal((await db.query('select active from award_items')).rows[0].active,true);
   const prepare = "select public.prepare_private_replacement_v1('30000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','Travaux restants',4500000,'Artisan B')";
   await sql(prepare); await sql(prepare);
   const draft = (await db.query(read)).rows[0].private_interventions_v1[0].proposal;
@@ -60,13 +61,13 @@ try {
   const links = (await db.query('select * from dao_private.private_replacement_releases')).rows;
   assert.equal(links.length,1);
   assert.equal((await db.query('select * from public.project_requests')).rows.length,2);
-  await sql('update public.award_items set active=true');
+  await assert.rejects(() => sql('update public.award_items set active=true'));
   await assert.rejects(() => sql(prepare.replace('80000000','90000000')));
 
   const rows = (await db.query('select * from dao_private.private_intervention_interruptions')).rows;
   assert.equal(rows.length,1);
   const item = (await db.query('select * from award_items')).rows[0];
-  assert.equal(item.active,true); assert.equal(String(item.agreed_millimes),'10000000');
+  assert.equal(item.active,false); assert.equal(String(item.agreed_millimes),'10000000');
   const result = (await db.query(read)).rows[0].private_interventions_v1;
   assert.equal(result[0].interruption.reason,'Litige');
   await assert.rejects(() => sql(write.replace('Litige','Autre')));
