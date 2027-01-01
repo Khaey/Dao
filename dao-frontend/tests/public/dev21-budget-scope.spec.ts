@@ -44,7 +44,21 @@ function budget(state: BudgetState) {
     acceptedChanges: { acceptedCount: state === 'compensated' ? 2 : 0, netMillimes: '0', plusMillimes: state === 'compensated' ? '1000000' : '0', minusMillimes: state === 'compensated' ? '1000000' : '0' },
     revisedAwardedMillimes: hasAward ? '15000000' : '0', paidMillimes: null, balanceMillimes: null,
     payments: { lots: hasAward ? 2 : 0, completeLots: 0, confirmedMillimes: '0', advanceMillimes: '0', pendingMillimes: '0', pendingCount: 0, disputedMillimes: '0', disputedCount: 0, maxBalanceMillimes: hasAward ? '15000000' : '0', cancelledAwardsMillimes: '0' },
-    situations: { byStatus: {}, quantityOnly: true }, lots: [] };
+    situations: { byStatus: {}, quantityOnly: true }, lots: hasAward ? [0, 1].map(i => {
+      const amount = i === 0 ? '10000000' : '5000000';
+      const change = state === 'compensated' ? (i === 0 ? '1000000' : '-1000000') : '0';
+      const revised = (BigInt(amount) + BigInt(change)).toString();
+      return { requestId: 'r' + i, title: i === 0 ? 'Maçonnerie' : 'Peinture', status: 'awarded',
+        clientBudgetMillimes: null, coverage: { totalItems: 0, pricedItems: 0, status: 'no_items' },
+        awarded: { awardItemId: ids[i], contractorName: 'Titulaire ' + i, amountMillimes: amount,
+          netChangesMillimes: change, acceptedPriceChanges: state === 'compensated' ? 1 : 0,
+          pendingScopeChanges: 0, revisedMillimes: revised },
+        payments: { ...base, agreedMillimes: amount, netChangesMillimes: change,
+          acceptedChanges: state === 'compensated' ? 1 : 0, revisedMillimes: revised,
+          confirmedMillimes: '0', confirmedCount: 0, advanceMillimes: '0', settlementMillimes: '0',
+          pendingMillimes: '0', pendingCount: 0, disputedMillimes: '0', disputedCount: 0,
+          maxBalanceMillimes: revised, paidMillimes: null, balanceMillimes: null } };
+    }) : [] };
 }
 async function setup(page: Page, role: Role, state: () => BudgetState = () => 'absent') {
   const calls: { path: string; method: string }[] = [];
@@ -134,6 +148,8 @@ for (const lang of ['fr', 'ar'] as const) {
           : (lang === 'fr' ? 'Aucun lot attribué' : 'ما تعطى حتّى قسم'));
       } else await expect(note).toHaveCount(0);
     }
+    await expect(page.getByText('Maçonnerie', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Peinture', { exact: true }).first()).toBeVisible();
     await expect(tiles.locator(':scope > div').nth(2)).toContainText(lang === 'fr' ? /0\s*TND/ : /0\s*د\.ت/);
     await frame(page, 'project-budget-tiles'); await capture(page, 'budget-compensated-' + lang);
     state = 'unavailable'; await page.reload();
