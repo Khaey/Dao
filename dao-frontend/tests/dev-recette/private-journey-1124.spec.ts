@@ -213,35 +213,12 @@ test("#1124 DEV : chantier privé, du premier écran au suivi et à la clôture"
     }
     await checkpoint(artisan, "avancement-declare");
     await client.reload();
-    await section(client, "Paiements");
-    for (const [i, lot] of lots.entries()) {
-      const payment = await selectPayment(client, lot);
-      await click(payment.getByRole("button", { name: "Noter un paiement" }));
-      const form = payment.getByTestId("payment-form");
-      await form.getByLabel("Montant versé (TND)").fill(String(1000 + i * 100));
-      await form.getByLabel("Date du paiement").fill(new Date().toISOString().slice(0, 10));
-      await click(form.getByRole("button", { name: "Noter", exact: true }));
-      await expect(client.getByTestId("payment-message")).toContainText("après la confirmation de l’Artisan");
-    }
-    await section(artisan, "Paiements");
-    for (const lot of lots) {
-      const payment = await selectPayment(artisan, lot);
-      await click(payment.getByRole("row", { name: /^Ouvrir le paiement/ }).first());
-      await click(artisan.getByRole("dialog", { name: "Détail du paiement" }).getByRole("button", { name: "J’ai reçu ce montant" }));
-      await expect(artisan.getByTestId("payment-message")).toContainText("Réception confirmée");
-    }
-    await checkpoint(artisan, "versements-fictifs-confirmes");
-    await client.reload();
-    for (const lot of lots) {
-      const payment = await selectPayment(client, lot);
-      await click(payment.getByRole("button", { name: "Tous les paiements sont saisis" }));
-      await expect(client.getByTestId("payment-message")).toContainText("Indication envoyée");
-    }
-    await artisan.reload();
-    for (const lot of lots) {
-      const payment = await selectPayment(artisan, lot);
-      await click(payment.getByRole("button", { name: "Oui, l’historique est complet" }));
-      await expect(artisan.getByTestId("payment-message")).toContainText("Historique complet");
+    // DEV partagé : consulter les soldes sans déclarer ni confirmer de paiement.
+    // Les cas financiers et contestations se vérifient sur la pile jetable.
+    for (const page of [client, artisan]) {
+      await section(page, "Paiements");
+      for (const lot of lots) await expect(await selectPayment(page, lot)).toBeVisible();
+      await checkpoint(page, "soldes-consultes-sans-paiement");
     }
     await client.reload();
     await section(client, "Réception");
@@ -263,6 +240,11 @@ test("#1124 DEV : chantier privé, du premier écran au suivi et à la clôture"
       await expect(client.getByText("Réception acceptée par les deux parties", { exact: false })).toBeVisible();
     }
     await click(button(client, "Clôturer le chantier"));
+    const reason = client.getByText(/Pourquoi clôturer maintenant/);
+    if (await reason.isVisible()) {
+      await client.getByRole("textbox", { name: /Pourquoi clôturer maintenant/ }).fill("Clôture du chantier fictif de recette, aucun paiement effectué.");
+      await click(button(client, "Clôturer quand même"));
+    }
     await expect(client.getByTestId("project-closed")).toContainText("Chantier clôturé");
     await checkpoint(client, "cloture");
   } catch {
