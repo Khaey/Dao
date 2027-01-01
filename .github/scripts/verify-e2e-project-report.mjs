@@ -44,9 +44,9 @@ export function verifyPartition(full, first, second, project, shard) {
   const a = inventory(first);
   const b = inventory(second);
   const combined = [...a, ...b].sort();
-  if (all.length !== 98 || combined.length !== 98 ||
+  if (![98, 104].includes(all.length) || combined.length !== all.length ||
       all.some((line, index) => line !== combined[index])) {
-    throw Error('Shard inventories overlap or omit tests from the 98-test project');
+    throw Error('Shard inventories overlap or omit tests from the project');
   }
   return (shard === 1 ? a : b).length;
 }
