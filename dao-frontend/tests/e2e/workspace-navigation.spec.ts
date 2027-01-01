@@ -205,8 +205,10 @@ async function runFollowUpNavigation(page: any, info: any) {
   await expect(page).toHaveURL(new RegExp(`/app/projects/${projectId}(?:\\\\?.*)?$`));
   await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
   const openMobileMenu = async () => {
-    await page.getByTestId('mobile-tab-bar').locator('button').last().click();
-    const group = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
+    const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
+    await page.getByTestId('mobile-tab-bar').getByRole('button', { name: 'Plus', exact: true }).click();
+    await expect(menu).toBeVisible();
+    const group = menu.getByRole('group', { name: 'Ce chantier' });
     await expect(group).toBeVisible();
     await expect(group).toContainText(projectTitle);
     await expect(group.getByTestId('project-payments-link')).toHaveAttribute('href', `/app/native-execution/${projectId}?section=versements`);
