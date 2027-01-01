@@ -413,9 +413,13 @@ export default function ProjectDetail() {
   const toneOf = { teal: 'action', clay: 'waiting', neutral: 'neutral' } as const;
   const decisionCount = trackedDecisions.status === 'ready' ? decisionRows.length + (trackedDecisions.view?.mineCount ?? 0) : null;
   const ctx: ProjectDetailContext = { worksReadable, lotProgress: synth.ready && !synth.error && synth.data ? Object.fromEntries(synth.data.lots.map(l => [l.request_id, { percent: l.percent, agreedMillimes: l.agreed_millimes }])) : undefined, globalPercent: synth.ready && !synth.error && synth.data && synth.data.lots_total > 0 ? synth.data.global_percent : null, trackedDecisions, acceptAi, activeRequests, aiProposals, awardedTotal, budget, budgetWarning, canEdit, canEditLots, cancelEdit, commercial, commercialReady, contractors, decisionRows, deletingRequestId, documents, duplicateRequest, editRequest, editingRequestId, formRef, id, isClient, load, location, lotName, lotStatus, mainLotForm, nextStepShown, optionalList, preparationItems, privateForm, privateState, professionalName, project, projectEdit, projectEditRef, projectForm, projectVersion, publishedLike, rejectAi, requestCountLabel, requests, savePrivateDetails, saveProject, saving, scope, selectTab, setActiveTab, setBudget, setEditingRequestId, setError, setMainLotForm, setMainLotTouched, setPrivateForm, setProject, setProjectEdit, setProjectForm, setScope, setShowLotForm, setSuccess, setTitle, setTrade, showLotForm, submitMainLot, submitRequest, team, title, toneOf, lotBudgetText, totalLotBudget, trade, trades, userId, withdrawRequest, workItems, workLots };
-
-
   const awarded = synth.ready && !synth.error && synth.data !== null && synth.data.lots_total > 0;
+  const declaredLots = synth.data?.lots.filter(lot => lot.declared_percent != null) ?? [];
+  const agreementCopy: Record<string, string> = { pending: 'en attente du Client', contested: 'contesté par le Client', evidence_requested: 'justificatifs demandés', confirmed: 'confirmé par le Client' };
+  const progressHint = !awarded ? null : declaredLots.length === 0 ? 'Aucune déclaration' : declaredLots.length === 1
+    ? `Dernière déclaration : ${declaredLots[0].declared_percent} % · ${agreementCopy[declaredLots[0].agreement_status ?? 'pending'] ?? 'état à préciser'}`
+    : 'Plusieurs déclarations récentes';
+
   const finished = project.project_stage === 'completed';
   const maxDelay = Math.max(0, ...(synth.delays?.items ?? []).map(item => item.daysLate));
   // Menu simple tant que rien n'est engagé ; le personnel D.A.O. garde toutes les entrées.
@@ -455,7 +459,7 @@ export default function ProjectDetail() {
     {activeTab !== 'decisions' && activeTab !== 'works' && activeTab !== 'planning' && activeTab !== 'proofs' && activeTab !== 'budget' && (activeTab !== 'today' || (synth.ready && !awarded)) && <div className={summaryGrid} data-testid="project-overview-tiles">
       <SummaryTile icon={<Wallet size={19} aria-hidden="true" />} value={formatTnd(project.indicative_budget_millimes)} label="Budget projet" mobileLabel="Budget" />
       <SummaryTile icon={<Hammer size={19} aria-hidden="true" />} value={requestCountLabel} label="Lots" hint={`Total : ${lotBudgetText}`} />
-      <SummaryTile icon={<ClipboardCheck size={19} aria-hidden="true" />} testId="project-progress-tile" label={awarded ? 'Avancement déclaré' : 'Avancement des travaux'} value={awarded && synth.data ? `${synth.data.global_percent} %` : isClient && !synth.ready ? 'Chargement…' : isClient && synth.error ? 'Statut indisponible' : stageLabels[project.project_stage] ?? 'À préciser'} />
+      <SummaryTile icon={<ClipboardCheck size={19} aria-hidden="true" />} testId="project-progress-tile" label={awarded ? 'Avancement officiel' : 'Avancement des travaux'} hint={progressHint} value={awarded && synth.data ? `${synth.data.global_percent} %` : isClient && !synth.ready ? 'Chargement…' : isClient && synth.error ? 'Statut indisponible' : stageLabels[project.project_stage] ?? 'À préciser'} />
       <SummaryTile icon={<FileText size={19} aria-hidden="true" />} value={`${completion}%`} label="Complétude du dossier" mobileLabel="Dossier" />
     </div>}
     <div className="hidden">

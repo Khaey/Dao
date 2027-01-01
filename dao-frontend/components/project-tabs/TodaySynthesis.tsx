@@ -10,6 +10,7 @@ import type { DelaysSnapshot } from '../execution-native/ScheduleDelays';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
 const proofTone: Record<string, string> = { 'Justificatif joint': 'bg-emerald-700 text-white', 'Déclaré': 'bg-sand text-ink/75', 'Non démarré': 'bg-sand text-ink/75' };
+const agreementCopy: Record<string, string> = { pending: 'en attente du Client', contested: 'contesté par le Client', evidence_requested: 'justificatifs demandés', confirmed: 'confirmé par le Client' };
 const card = 'rounded-panel border border-deck-line bg-deck-card p-3.5 min-[701px]:px-5 min-[701px]:py-[18px]';
 const badge = (text: string) => <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${proofTone[text] ?? proofTone['Déclaré']}`}>{text}</span>;
 const Bar = ({ value, label }: { value: number; label: string }) => <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span className="block h-full rounded-full bg-vif" style={{ width: `${value}%` }} /></div>;
@@ -37,7 +38,7 @@ export default function TodaySynthesis({ illustrations, finished = false, data, 
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-[14px]">
       <section aria-labelledby="lots-title" className={`${card} lg:col-start-1 lg:row-start-1`}>
         <h2 id="lots-title" className="text-xl font-bold text-ink">Avancement par lot</h2>
-        <div className={`mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid`}><span>Lot</span><span>Avancement</span><span className="text-right">%</span><span>Preuve</span></div>
+        <div className={`mt-3 hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_3.5rem_minmax(0,1.1fr)] gap-x-4 border-b border-black/[0.06] pb-2 text-[13px] font-medium text-black/55 md:grid`}><span>Lot</span><span>Avancement officiel</span><span className="text-right">%</span><span>Preuve</span></div>
         {data.lots.length === 0 ? <p className="mt-2 text-sm text-black/60">Aucun lot attribué : l’avancement apparaît dès la première attribution.</p> : <ul className="mt-2">{data.lots.map(lot => {
           // Clôturé sans avancement déclaré : « 0 % · Non démarré » serait faux.
           const undeclared = finished && lot.percent === 0;
@@ -45,7 +46,7 @@ export default function TodaySynthesis({ illustrations, finished = false, data, 
           const late = lotDelay.get(lot.award_item_id);
           return <li key={lot.award_item_id} className="border-b border-black/[0.06] px-1">
             <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 ${cols} md:gap-x-4`}>
-              <div className="min-w-0"><p className="truncate font-bold text-ink">{lot.title}</p><p className="truncate text-xs text-black/60">{lot.contractor_name}</p></div>
+              <div className="min-w-0"><p className="truncate font-bold text-ink">{lot.title}</p><p className="truncate text-xs text-black/60">{lot.contractor_name}</p>{lot.declared_percent != null && <p className="mt-0.5 text-xs text-black/65">Dernière déclaration : {lot.declared_percent} % · {agreementCopy[lot.agreement_status ?? 'pending'] ?? 'état à préciser'}</p>}</div>
               <p className="text-right text-base font-bold tabular-nums text-ink md:order-3">{undeclared ? '—' : `${lot.percent} %`}</p>
               <div className="col-span-2 md:order-2 md:col-span-1"><Bar value={lot.percent} label={`Avancement ${lot.title}`} /></div>
               <div className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:order-4 md:col-span-1">{badge(proof)}{late ? <span className="text-xs font-semibold text-red-700">+{late.days} j{late.cause ? ` · ${DELAY_CAUSE_LABELS[late.cause] ?? late.cause}` : ''}</span> : null}</div>
