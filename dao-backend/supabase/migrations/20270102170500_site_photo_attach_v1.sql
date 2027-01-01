@@ -73,7 +73,7 @@ begin
 end; $$;
 
 create function public.site_photo_attach_v1(p_event_id uuid,p_document_ids uuid[],p_idempotency_key text) returns jsonb
-language sql security invoker set search_path='' as $$
+language sql security definer set search_path='' as $
   select dao_private.site_photo_attach_v1($1,$2,$3);
 $$;
 
