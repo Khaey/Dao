@@ -3,53 +3,8 @@ import { test, expect } from './support/fixtures';
 import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 import { actorCommand, adminInsert, adminPatch, adminRows, approveDocument, signOut } from './support/collaboration';
 
-test('Carnet photo : entrée depuis Preuves sur un lot privé, accès Client/Artisan et refus à un tiers', async ({ page, e2eClient, e2eOtherClient, e2eArtisan }, testInfo) => {
-  test.skip(!e2eClient || !e2eOtherClient || !e2eArtisan, 'E2E Supabase credentials are not available');
-
-  await login(page, e2eClient!);
-  const project = await createProjectWithMainLot(page, testInfo, 'private-photo-notebook', 'Lot privé pour le carnet photo.');
-  const request = (await adminRows('project_requests', `project_id=eq.${project.projectId}&select=id`))[0];
-  const requestVersion = (await adminRows('project_request_versions', `request_id=eq.${request.id}&select=id`))[0];
-  const contractor = (await adminRows('contractor_profiles', `user_id=eq.${e2eArtisan!.id}&select=id`))[0];
-
-  await adminInsert('project_members', { project_id: project.projectId, user_id: e2eArtisan!.id, participation_role: 'contractor', status: 'accepted' });
-  await adminPatch('profiles', `user_id=eq.${e2eArtisan!.id}`, { last_workspace: 'contractor' });
-  const bid = (await adminInsert('bids', { project_id: project.projectId, contractor_id: contractor.id }))[0];
-  const bidVersion = (await adminInsert('bid_versions', { bid_id: bid.id, project_id: project.projectId, contractor_id: contractor.id, version_no: 1, status: 'draft', validity: 'current', expires_at: '2099-01-01' }))[0];
-  const bidItem = (await adminInsert('bid_items', { bid_version_id: bidVersion.id, project_id: project.projectId, contractor_id: contractor.id, request_version_id: requestVersion.id, request_id: request.id, price_millimes: 1500000, duration_days: 7, inclusions: 'Lot synthétique de recette' }))[0];
-  await adminPatch('bid_versions', `id=eq.${bidVersion.id}`, { status: 'submitted', submitted_at: new Date().toISOString() });
-  const award = (await adminInsert('awards', { project_id: project.projectId, contractor_id: contractor.id, status: 'confirmed' }))[0];
-  await adminInsert('award_items', { award_id: award.id, project_id: project.projectId, contractor_id: contractor.id, request_id: request.id, bid_item_id: bidItem.id, agreed_millimes: 1500000, active: true });
-  await adminPatch('project_requests', `id=eq.${request.id}`, { status: 'awarded' });
-
-  // Le projet reste privé : le propriétaire doit pouvoir ouvrir le carnet de son lot attribué.
-  await page.goto(`/app/projects/${project.projectId}`);
-  await openProjectTab(page, 'Preuves');
-  const notebookLink = page.getByRole('link', { name: 'Ouvrir le carnet photo' });
-  await expect(notebookLink).toBeVisible();
-  await notebookLink.click();
-  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
-  await expect(page.getByText(project.lotTitle, { exact: false }).first()).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('private-carnet-client.png'), fullPage: true });
-
-  // Le titulaire Artisan ouvre le même lot et conserve les commandes du carnet.
-  await signOut(page);
-  await login(page, e2eArtisan!);
-  await page.goto(`/app/carnet/${project.projectId}`);
-  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
-  await expect(page.getByTestId('carnet-camera')).toHaveCount(1);
-  await page.screenshot({ path: testInfo.outputPath('private-carnet-artisan.png'), fullPage: true });
-
-  // Le carnet privé refuse un autre Client même si celui-ci connaît l’URL.
-  await signOut(page);
-  await login(page, e2eOtherClient!);
-  await page.goto(`/app/carnet/${project.projectId}`);
-  await expect(page.getByRole('heading', { name: 'Carnet indisponible' })).toBeVisible();
-  await expect(page.getByRole('alert')).toBeVisible();
-});
-
-test('Carnet d’exécution : lot attribué, intervention justifiée et observation Client', async ({ page, browser, e2eClient, e2eArtisan, e2eSecondArtisan }, testInfo) => {
-  test.skip(!e2eClient || !e2eArtisan || !e2eSecondArtisan, 'E2E Supabase credentials are not available');
+test('Carnet d’exécution : lot attribué, intervention justifiée et observation Client', async ({ page, browser, e2eClient, e2eOtherClient, e2eArtisan, e2eSecondArtisan }, testInfo) => {
+  test.skip(!e2eClient || !e2eOtherClient || !e2eArtisan || !e2eSecondArtisan, 'E2E Supabase credentials are not available');
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, testInfo, 'site-execution', 'Pose et essais du réseau.', 'Lot plomberie carnet E2E');
 
@@ -70,8 +25,31 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const awardItem = (await adminInsert('award_items', { award_id: award.id, project_id: project.projectId, contractor_id: contractor.id, request_id: request.id, bid_item_id: bidItem.id, agreed_millimes: 1500000, active: true }))[0];
   await adminPatch('project_requests', `id=eq.${request.id}`, { status: 'awarded' });
 
+  // Lot attribué dans un projet qui reste privé : le Client propriétaire ouvre le carnet depuis Preuves.
+  await page.goto(`/app/projects/${project.projectId}`);
+  await openProjectTab(page, 'Preuves');
+  const notebookLink = page.getByRole('link', { name: 'Ouvrir le carnet photo' });
+  await expect(notebookLink).toBeVisible();
+  await notebookLink.click();
+  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
+  await expect(page.getByText(project.lotTitle, { exact: false }).first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('private-carnet-client.png'), fullPage: true });
+
+  // Le même carnet refuse un Client tiers, y compris avec l’URL directe.
+  const otherClientContext = await browser.newContext({ viewport: testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
+  const otherClientPage = await otherClientContext.newPage();
+  await login(otherClientPage, e2eOtherClient!);
+  await otherClientPage.goto(`/app/carnet/${project.projectId}`);
+  await expect(otherClientPage.getByRole('heading', { name: 'Carnet indisponible' })).toBeVisible();
+  await expect(otherClientPage.getByRole('alert')).toBeVisible();
+  await otherClientContext.close();
+
   await signOut(page);
   await login(page, e2eArtisan!);
+  await page.goto(`/app/carnet/${project.projectId}`);
+  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
+  await expect(page.getByTestId('carnet-camera')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('private-carnet-artisan.png'), fullPage: true });
   await page.goto(`/app/projects/${project.projectId}`);
   await openProjectTab(page, 'Documents');
   await page.getByLabel('Partage du nouveau document').selectOption('project_members');
