@@ -247,6 +247,32 @@ for (const [role, step, expected, action] of [
   }
 });
 
+test('offre privée : attribution unique et actualisation sans rechargement', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false, privateRole: 'client', privateStep: 'offered' });
+  let awarded = false, writes = 0;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/rest/v1/rpc/direct_offers_v1', route => route.fulfill({ json: {
+    viewer_role: 'client', eligible_lots: [], offers: [{ bid_item_id: 'i1', bid_version_id: 'v1', request_id: 'r1',
+      lot_title: 'Salle de bain', contractor_name: 'Artisan de recette', price_millimes: 1500000,
+      duration_days: 30, inclusions: 'Pose', status: 'submitted', awarded, can_accept: !awarded, can_withdraw: false }],
+  } }));
+  await page.route('**/rest/v1/rpc/award_bid_item_atomic', async route => {
+    writes++; await pending; awarded = true; return route.fulfill({ json: { id: 'a1' } });
+  });
+  await page.goto(`/app/projects/${id}?tab=decisions`);
+  const panel = page.locator('#direct-offers');
+  const accept = panel.getByRole('button', { name: 'Accepter et attribuer' });
+  await accept.click();
+  await expect(accept).toBeDisabled();
+  await accept.evaluate((button: HTMLButtonElement) => button.click());
+  await expect.poll(() => writes).toBe(1);
+  release();
+  await expect(panel.getByText('Attribuée', { exact: true })).toBeVisible();
+  await expect(accept).toHaveCount(0);
+  expect(writes).toBe(1);
+});
+
 test('travaux engagés : le menu complet revient tout seul', async ({ page, isMobile }) => {
   await signIn(page, { lots: true, dates: true, started: true });
   await page.goto(`/app/projects/${id}`);
