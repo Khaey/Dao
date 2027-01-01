@@ -69,6 +69,7 @@ export default function PlanViewer({
   compact = false,
   otherTraces,
   onUndo,
+  onDelete,
   onContour,
   onLine,
   onOpening,
@@ -87,6 +88,7 @@ export default function PlanViewer({
   compact?: boolean;
   otherTraces?: { points: Point[]; closed: boolean }[];
   onUndo?: () => void;
+  onDelete?: () => void;
   onContour?: () => void;
   onLine?: () => void;
   onOpening?: () => void;
@@ -160,10 +162,10 @@ export default function PlanViewer({
   }
   const displayed = points.map((p, i) => (cursor && drag.current?.index === i ? cursor : p));
   const path = (p: Point[]) => p.map(({ x, y }) => x + ',' + y).join(' ');
-  const drawingTool = 'min-w-0 flex-1 shrink flex-col justify-center gap-1 border-0 px-1 py-1 text-[10px] leading-none lg:w-[68px] lg:flex-none lg:text-xs aria-pressed:bg-deck-open aria-pressed:text-teal';
+  const drawingTool = 'min-w-0 shrink-0 justify-center gap-1 px-2 py-1 text-xs aria-pressed:bg-deck-open aria-pressed:text-teal max-[500px]:flex-col max-[500px]:gap-0.5 max-[500px]:px-1 max-[500px]:text-[10px]';
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-panel border border-deck-line bg-white lg:flex-row">
-      {!compact && <div role="toolbar" aria-label="Outils du plan" className="order-2 flex gap-1 border-t border-deck-line bg-deck-card p-1 lg:order-1 lg:flex-col lg:border-r lg:border-t-0">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-panel border border-deck-line bg-white">
+      {!compact && <div role="toolbar" aria-label="Outils du plan" className="flex flex-wrap gap-1 border-b border-deck-line bg-deck-card p-1">
         <ToolButton className={drawingTool} aria-pressed={pan} onClick={() => setPan(true)}><Move size={17} aria-hidden />Déplacer</ToolButton>
         {onContour ? <>
           <ToolButton className={drawingTool} onClick={() => { setPan(false); onContour(); }}><SquareDashed size={17} aria-hidden />Contour</ToolButton>
@@ -171,8 +173,9 @@ export default function PlanViewer({
           {onOpening && <ToolButton className={drawingTool} onClick={onOpening}><DoorOpen size={17} aria-hidden />Ouverture</ToolButton>}
         </> : <ToolButton className={drawingTool} aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points</ToolButton>}
         <ToolButton className={drawingTool} disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
+        <ToolButton className={drawingTool} disabled={!points.length} onClick={onDelete}>Supprimer</ToolButton>
       </div>}
-      <div className="relative order-1 min-w-0 flex-1 overflow-hidden lg:order-2">
+      <div className="relative min-w-0 flex-1 overflow-hidden">
         {compact && <div role="toolbar" aria-label="Outils du plan" className="hidden flex-wrap gap-1 border-b border-deck-line bg-deck-card p-1 lg:flex">
           <ToolButton className="justify-center px-2" aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={17} aria-hidden />Déplacer</ToolButton>
           <ToolButton className="justify-center px-2" aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>

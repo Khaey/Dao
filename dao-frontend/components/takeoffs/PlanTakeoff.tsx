@@ -484,7 +484,7 @@ function Workspace({
 
       {step !== 2 && <button type="button" className={`${secondaryAction} lg:hidden print:hidden`} onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}>Aide D.A.O.</button>}
       <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
-        <section id="plan-mesures" aria-label="Plan à mesurer" className="min-w-0 scroll-mt-24">
+        <section id="plan-mesures" aria-label="Plan à mesurer" className="min-w-0 scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
           <PlanViewer
             file={plan.file}
             page={page}
@@ -515,6 +515,15 @@ function Workspace({
             } : undefined}
             otherTraces={step > 0 ? traces.filter(t => t.id !== trace.id && t.points.length > 1).map(t => ({ points: t.points, closed: t.kind !== 'line' })) : undefined}
             onUndo={step < 2 ? () => { updatePoints(activePoints.slice(0, -1)); if (step === 0) setAcceptedScale(false); else { setSelection({}); } } : undefined}
+            onDelete={step < 2 ? () => {
+              if (step === 0) { setMarks([]); setZone([]); setAcceptedScale(false); }
+              else {
+                const remaining = traces.filter(t => t.id !== trace.id);
+                if (remaining.length) { setTraces(remaining); setActiveId(remaining[0].id); }
+                else setTraces([emptyTrace(trace.id, trace.kind, trace.name)]);
+                setSelection({}); setSent([]);
+              }
+            } : undefined}
             onContour={step === 1 ? () => { if (line) selectKind('piece'); } : undefined}
             onLine={step === 1 ? () => { if (!line) selectKind('line'); } : undefined}
             onOpening={step === 1 && room ? () => document.getElementById('plan-openings')?.scrollIntoView({ block: 'center' }) : undefined}
@@ -589,9 +598,6 @@ function Workspace({
               </p>
               {!!shape && <dl className="grid grid-cols-2 gap-2">{!line && <div className="rounded-field border border-deck-line p-2"><dt className="text-xs text-ink/65">{slab ? 'Surface' : 'Sol'}</dt><dd className="text-lg font-bold tabular-nums">{formatQuantity(shape.area, 2)} m²</dd></div>}<div className="rounded-field border border-deck-line p-2"><dt className="text-xs text-ink/65">{line ? 'Longueur' : slab ? 'Tour extérieur' : 'Tour de la pièce'}</dt><dd className="text-lg font-bold tabular-nums">{formatQuantity(shape.length, 2)} m</dd></div></dl>}
               {points.length >= (line ? 2 : 3) && !shape && <p role="alert" className="text-sm font-semibold text-red-700">Tracé croisé ou dégénéré. Déplacez un angle.</p>}
-              <div className="flex flex-wrap gap-2">
-                <ToolButton disabled={!points.length} onClick={() => { editTrace({ points: [] }); setSelection({}); }}>Effacer ce tracé</ToolButton>
-              </div>
               {measureDetails}
               {!withinFrame && frameSize && <p role="alert">Un tracé dépasse le plan. Vérifiez le fichier de travail avant de poursuivre.</p>}
               <StaffButton className="mt-auto w-full" disabled={!withinFrame || !rows.length || !acceptedScale} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
