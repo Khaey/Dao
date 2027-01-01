@@ -41,6 +41,9 @@ test("#1124 DEV : chantier privé, du premier écran au suivi et à la clôture"
   try {
     await client.goto("/app");
     await waitForContent(client);
+    // Le tableau de bord des clients ayant déjà un lot attribué n'affiche pas
+    // « Nouveau chantier ». La liste reste l'entrée commune, y compris sur mobile.
+    await click(client.getByRole("link", { name: "Mes chantiers", exact: true }).first());
     await click(client.getByRole("link", { name: "Nouveau chantier" }).first());
     await click(client.getByTestId("entry-existing"));
     await expect(client.getByLabel("Quels travaux ?")).toBeVisible();
