@@ -62,7 +62,9 @@ async function stub(page: Page, workspace: Workspace, state: State) {
   if (workspace === 'contractor') await page.route(/\/rest\/v1\/contractor_profiles\?/, route => {
     const query = new URL(route.request().url()).searchParams;
     if (query.get('select') !== 'id' || !query.has('user_id')) return route.continue();
-    return state.profileUnavailable ? json(route, 503, { message: 'Profil indisponible' }) : json(route, 200, [{ id: CONTRACTOR }]);
+    // A non-retried server error tests the visible failure immediately; PostgREST
+    // retries 503/520 with backoff before exposing the error to the component.
+    return state.profileUnavailable ? json(route, 500, { message: 'Profil indisponible' }) : json(route, 200, [{ id: CONTRACTOR }]);
   });
   await page.route(/\/api\/projects\/execution\?/, route => json(route, 200, { data: journal }));
   await page.route(/\/rest\/v1\/documents\?/, route => route.request().method() === 'GET'
