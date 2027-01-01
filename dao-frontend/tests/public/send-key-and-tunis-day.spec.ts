@@ -77,14 +77,14 @@ test('#979 connexion coupée pendant l’envoi : le second essai porte la même 
     await page.getByLabel('Votre message').fill('Incident de recette');
     const create = page.getByRole('button', { name: 'Envoyer la demande' });
     await create.click();
-    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('form[aria-labelledby="new-request-title"]').getByRole('alert')).toBeVisible();
     await expect(page.getByLabel('Votre message')).toHaveValue('Incident de recette');
     await create.click();
     await expect(page.getByRole('heading', { name: ticket.subject })).toBeVisible();
     expect(creationKeys).toHaveLength(2); expect(creationKeys[1]).toBe(creationKeys[0]);
     const reply = page.getByLabel('Votre réponse'), sendReply = page.getByRole('button', { name: 'Envoyer la réponse' });
     await reply.fill('Détail de recette'); await sendReply.click();
-    await expect(page.getByRole('alert')).toBeVisible(); await expect(reply).toHaveValue('Détail de recette');
+    await expect(page.locator('form').filter({ has: reply }).getByRole('alert')).toBeVisible(); await expect(reply).toHaveValue('Détail de recette');
     await sendReply.click();
     await expect(page.getByText('Détail de recette', { exact: true })).toHaveCount(1);
     expect(replyKeys).toHaveLength(2); expect(replyKeys[1]).toBe(replyKeys[0]);
