@@ -13,7 +13,7 @@ function price(value:string) {
   const [whole,fraction='']=clean.split('.');const n=Number(whole)*1000+Number(fraction.padEnd(3,'0'));
   if(!Number.isSafeInteger(n)||n<0)throw new Error('Montant invalide.');return n;
 }
-export default function MixedConsultation({projectId}:{projectId:string}) {
+export default function MixedConsultation({projectId,onChanged,revision=0}:{projectId:string;onChanged?:()=>void;revision?:number}) {
   const [state,setState]=useState<State|null>(null),[trades,setTrades]=useState<{id:string;name_fr:string}[]>([]);
   const [open,setOpen]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState('');
   const [title,setTitle]=useState(''),[scope,setScope]=useState(''),[trade,setTrade]=useState(''),[budget,setBudget]=useState('');
@@ -23,14 +23,15 @@ export default function MixedConsultation({projectId}:{projectId:string}) {
     if(error){setError('Consultation indisponible.');return;}
     setState(data);
   },[projectId]);
-  useEffect(()=>{void refresh();void supabaseBrowser().from('trades').select('id,name_fr').eq('active',true).order('name_fr').then(({data})=>setTrades(data??[]));},[refresh]);
+  useEffect(()=>{void refresh();},[refresh,revision]);
+  useEffect(()=>{void supabaseBrowser().from('trades').select('id,name_fr').eq('active',true).order('name_fr').then(({data})=>setTrades(data??[]));},[]);
   async function add(e:FormEvent) {
     e.preventDefault();if(saving)return;setSaving(true);setError('');
     try{
       op.current ||= crypto.randomUUID();
       const {error}=await supabaseBrowser().rpc('add_existing_team_v2_consultation',{p_project_id:projectId,p_operation_id:op.current,p_trade_id:trade,p_title:title,p_scope:scope,p_budget_millimes:price(budget)});
       if(error)throw error;
-      setOpen(false);op.current='';setTitle('');setScope('');setTrade('');setBudget('');await refresh();
+      setOpen(false);op.current='';setTitle('');setScope('');setTrade('');setBudget('');await refresh();onChanged?.();
     }catch{setError('Impossible d’ajouter ce lot. Vérifiez le métier, le périmètre et le montant.');}
     finally{setSaving(false);}
   }
@@ -38,7 +39,7 @@ export default function MixedConsultation({projectId}:{projectId:string}) {
     if(!await ask({title:'Envoyer les lots en consultation ?',text:'Seuls les lots de cette section pourront être publiés après revue D.A.O. Vos artisans et leurs notes restent privés.',confirm:'Envoyer pour revue'}))return;
     setSaving(true);setError('');
     try{
-      const {error}=await supabaseBrowser().rpc('submit_project_for_review',{p_project_id:projectId});if(error)throw error;await refresh();
+      const {error}=await supabaseBrowser().rpc('submit_project_for_review',{p_project_id:projectId});if(error)throw error;await refresh();onChanged?.();
     }catch{setError('Impossible d’envoyer ces lots en revue.');}
     finally{setSaving(false);}
   }

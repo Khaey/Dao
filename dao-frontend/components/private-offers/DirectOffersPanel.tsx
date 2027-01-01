@@ -12,7 +12,7 @@ type Lot = { request_id: string; title: string; budget_millimes: number | null }
 type View = { viewer_role: 'client' | 'contractor' | 'staff'; eligible_lots: Lot[]; offers: Offer[] };
 const key = () => 'direct-' + crypto.randomUUID();
 
-export function DirectOffersPanel({ projectId, onChanged }: { projectId: string; onChanged?: () => void }) {
+export function DirectOffersPanel({ projectId, onChanged, revision=0 }: { projectId: string; onChanged?: () => void; revision?: number }) {
   const [view, setView] = useState<View | null>(null);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -21,9 +21,10 @@ export function DirectOffersPanel({ projectId, onChanged }: { projectId: string;
   const load = useCallback(async () => {
     const result = await supabaseBrowser().rpc('direct_offers_v1', { p_project_id: projectId });
     if (result.error) { setHidden(true); return; }
+    setHidden(false);
     setView(result.data as View);
   }, [projectId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, revision]);
   if (hidden || !view || (!view.offers.length && !view.eligible_lots.length)) return null;
 
   async function submit() {
