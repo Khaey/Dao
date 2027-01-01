@@ -71,8 +71,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   expect(clientPlan.data.lots).toHaveLength(1);
   expect(clientPlan.data.lots[0].title).toBe(lotTitle);
   expect(clientPlan.data.lots[0].award.awardItemId).toBeTruthy();
-  expect(clientPlan.data.lots[0].dates.plan.start).toBeNull();
-  expect(clientPlan.data.lots[0].dates.plan.end).toBeNull();
+  expect(clientPlan.data.lots[0].dates.plan).toBeNull();
 
   const clientTrack = page.getByRole('region', { name: 'Suivi natif du chantier' });
   const clientRow = clientTrack.getByText(lotTitle, { exact: true }).locator('xpath=../../..');
@@ -101,8 +100,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   expect(artisanPlan.data.lots).toHaveLength(1);
   expect(artisanPlan.data.lots[0].title).toBe(lotTitle);
   expect(artisanPlan.data.lots[0].award.awardItemId).toBeTruthy();
-  expect(artisanPlan.data.lots[0].dates.plan.start).toBeNull();
-  expect(artisanPlan.data.lots[0].dates.plan.end).toBeNull();
+  expect(artisanPlan.data.lots[0].dates.plan).toBeNull();
   const artisanTrack = artisan.getByRole('region', { name: 'Suivi natif du chantier' });
   const artisanRow = artisanTrack.getByText(lotTitle, { exact: true }).locator('xpath=../../..');
   await expect(artisanTrack.getByRole('heading', { name: 'Lots et planning', exact: true })).toBeVisible();
