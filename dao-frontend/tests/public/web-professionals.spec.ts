@@ -13,7 +13,11 @@ const pictures = ['sdb', 'moderniser', 'cuisine', 'chantier', 'sejour'];
 async function api(page: Page, list: object[] = rows) {
   await page.route('**/api/public/professionals**', route => {
     const query = new URL(route.request().url()).searchParams, photo = query.get('photo'), id = query.get('id');
-    if (photo) return route.fulfill({ path: `public/simulateur/${pictures[Number(photo.slice(-1)) - 1]}.webp` });
+    if (photo) {
+      const photoNumber = Number(photo.split('-').pop());
+      const picture = Number.isInteger(photoNumber) && photoNumber > 0 ? pictures[(photoNumber - 1) % pictures.length] : undefined;
+      return picture ? route.fulfill({ path: `public/simulateur/${picture}.webp` }) : route.fulfill({ status: 404 });
+    }
     if (!id) return route.fulfill({ json: { data: list } });
     const row = rows.find(r => r.id === id);
     return row ? route.fulfill({ json: { data: { ...row, portfolio: [{ title: 'Salle de bains', year: 2026, place: 'Nabeul', photos: [uid(1)] }, { title: 'Cuisine', year: 2025, place: 'Sousse', photos: [uid(3)] }],
