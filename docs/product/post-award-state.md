@@ -1,5 +1,19 @@
 # État post-attribution et décisions P2 suivantes
 
+## Lots restant à traiter pendant et après les travaux (#1124, D02)
+
+La phase du chantier et l’état de chaque lot restent distincts. Tant qu’un lot
+est ouvert ou réservé, le Client propriétaire peut poursuivre la comparaison et
+choisir une offre, y compris après la clôture du chantier. Le Gestionnaire
+autorisé peut retirer un lot non attribué d’une publication active ou suspendue,
+avec le motif et les notifications existants. Le Client peut demander ce retrait
+à l’assistance. Un lot retiré conserve son historique et ne peut plus être attribué.
+
+« Reporter la décision » replie l’examen pour la visite en cours, sans créer
+d’état persistant. Le motif « Report » du retrait constitue une opération distincte
+effectuée par le Gestionnaire. La recette D02 vérifie ces options avant et après
+clôture ainsi que le maintien de l’attribution des autres lots.
+
 État factuel vérifié le 5 octobre 2026 sur `main`
 `d56726c36241dde04940432355d7572ca16a8ea9`, après la PR #39.
 La CI main #283 est verte, y compris schéma frais, reset/replay, intégration
