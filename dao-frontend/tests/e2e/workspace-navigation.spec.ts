@@ -222,7 +222,7 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.keyboard.press('Escape');
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
-  await openMobileMenu(true);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
 }
