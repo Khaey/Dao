@@ -86,7 +86,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(clientRow.getByText('Non renseignées', { exact: true })).toBeVisible();
+  await expect(page.getByText('موش مكتوبة', { exact: true }).first()).toBeVisible();
   await info.attach('opt20-client-' + info.project.name + '-ar-tn-rtl-sans-dates', {
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
   });
@@ -114,7 +114,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await artisan.reload();
   await expect(artisan.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(artisan.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(artisanRow.getByText('Non renseignées', { exact: true })).toBeVisible();
+  await expect(artisan.getByText('موش مكتوبة', { exact: true }).first()).toBeVisible();
   await info.attach('opt20-artisan-' + info.project.name + '-ar-tn-rtl-sans-dates', {
     body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
   });
@@ -130,6 +130,11 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   expect(deniedResponse.status()).toBe(403);
   await expect(outsider.getByTestId('native-access-denied')).toBeVisible();
   await expect(outsider.getByText(lotTitle, { exact: true })).toHaveCount(0);
+
+  // Restore French before using the French-only date form labels.
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 
   // The Client records indicative dates through the existing lot-date form; only the assigned Artisan reads them.
   await clientTrack.getByRole('button', { name: 'Options', exact: true }).click();
@@ -147,6 +152,15 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   const datedClientPlan = await datedClientResponse.json() as any;
   expect(datedClientPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
   await expect(clientRow.getByText(/2027/)).toBeVisible();
+  await info.attach('opt20-client-' + info.project.name + '-fr-avec-dates', {
+    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
+  });
+
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByText(/2027/)).toBeVisible();
   await info.attach('opt20-client-' + info.project.name + '-ar-tn-rtl-avec-dates', {
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
   });
@@ -155,9 +169,6 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(clientRow.getByText(/2027/)).toBeVisible();
-  await info.attach('opt20-client-' + info.project.name + '-fr-avec-dates', {
-    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
-  });
 
   const [stillDenied] = await Promise.all([
     outsider.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403),
@@ -173,7 +184,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   const datedArtisanPlan = await datedArtisanResponse.json() as any;
   expect(datedArtisanPlan.data.viewer.workspace).toBe('contractor');
   expect(datedArtisanPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
-  await expect(artisanRow.getByText(/2027/)).toBeVisible();
+  await expect(artisan.getByText(/2027/)).toBeVisible();
   await info.attach('opt20-artisan-' + info.project.name + '-ar-tn-rtl-avec-dates', {
     body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
   });
