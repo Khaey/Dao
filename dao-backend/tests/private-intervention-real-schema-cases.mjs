@@ -49,5 +49,25 @@ export async function privateInterventionRealSchema({ db, as, client, other, con
   await assert.rejects(db.query('update public.award_items set active=true where id=$1', [award]), { code: '23514' });
   const after = await rpc(client, 'private_interventions_v1', [project]);
   assert.equal(after[0].proposal.releasedRequestId, replacement);
+  const replacementUser = randomUUID();
+  await db.query('insert into auth.users(id) values($1)', [replacementUser]);
+  await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')", [replacementUser]);
+  await db.query("insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,'Artisan B','pending')", [replacementUser]);
+  const updated = await rpc(client, 'existing_team_v2_snapshot', [project]);
+  const replacementGroup = updated.artisans.find(a => a.name === 'Artisan B');
+  assert.equal(replacementGroup.lots[0].id, replacement);
+  const inviteB = await rpc(client, 'invite_existing_team_v2', [replacementGroup.id, null]);
+  await rpc(replacementUser, 'claim_direct_invitation_1114', [inviteB.token]);
+  await rpc(client, 'review_direct_invitation_claim_1114', [inviteB.id, replacementUser, true]);
+  await rpc(replacementUser, 'respond_project_invitation', [inviteB.token, true]);
+  const offerB = await rpc(replacementUser, 'submit_direct_offer_v1', [randomUUID(), replacement, 4500000, 15, 'Restant distinct', null]);
+  const awardedB = await rpc(client, 'award_bid_item_atomic', [randomUUID(), offerB.bid_item_id]);
+  assert.notEqual(awardedB.award_item_id, award);
+  await as(replacementUser, async () => {
+    const visible = await db.query('select id from public.project_requests where project_id=$1', [project]);
+    assert.ok(visible.rows.some(r => r.id === replacement));
+    assert.ok(!visible.rows.some(r => r.id === initial.lots[0].id));
+  });
+
   console.log(JSON.stringify({ suite: 'Phase 3 private lot, invitation without email and cross-account denial', result: 'PASS', scope: 'full PGlite schema, simulated JWT' }));
 }
