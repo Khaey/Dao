@@ -183,7 +183,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   expect(await client.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await clientContext.close();
 
-  await page.reload();
+  await page.goto(`/app/projects/${project.projectId}`);
   await openProjectTab(page, 'Preuves');
   const artisanEvent = page.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
   await expect(artisanEvent.getByText('Observation Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
