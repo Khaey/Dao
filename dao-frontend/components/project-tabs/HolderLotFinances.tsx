@@ -51,7 +51,7 @@ export default function HolderLotFinances({ projectId }: { projectId: string }) 
         ['Historique', historyState[s.history.state].label],
         ['Payé', amount(display.paid)],
         ['Reste à payer', display.balance !== null && display.balance.startsWith('-') ? '0 TND' : amount(display.balance)],
-        ...(display.overpaid ? [['Versé en trop', amount(display.overpaid)]] : []),
+        ...(display.overpaid ? [['Versé en trop', amount(display.overpaid)] as [string, string]] : []),
       ];
       return <section key={lot.awardItemId} className="rounded-xl border border-deck-line p-4" data-testid="holder-lot" aria-label={lot.title ?? 'Lot attribué'}>
         <h3 className="font-semibold text-ink">{lot.title ?? 'Lot attribué'}</h3>
