@@ -24,7 +24,7 @@ export default function PrivateJourneyGuide({ id, role, completed, lots, team, u
     if (role === 'client') void supabaseBrowser().rpc('existing_team_v2_consultation_state', { p_project_id: id }).then(({ data, error }) => {
       if (active && !error && data?.version_status === 'draft' && Array.isArray(data.lots))
         setConsultationPending(data.lots.some((lot: { status: string; published: boolean }) => lot.status === 'open' && !lot.published));
-    }).catch(() => {});
+    }, () => {});
     return () => { active = false; };
   }, [id, role, revision]);
   useEffect(() => {
