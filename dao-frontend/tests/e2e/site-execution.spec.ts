@@ -39,6 +39,9 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'كرّاس المرمّة' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('private-carnet-client-ar-rtl.png'), fullPage: true });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
 
   // Le même carnet refuse un Client tiers, y compris avec l’URL directe.
   const otherClientContext = await browser.newContext({ viewport: testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
