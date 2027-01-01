@@ -13,6 +13,7 @@ import { SUPPLIER_ACTIVITIES, readSupplierOpen, type SupplierActivity } from '..
 import { isLinkToken, keepLink } from '../../../lib/supply';
 import { signUpErrorMessage, type SignUpAnswers } from '../../../lib/account-setup';
 import { readPendingSimulation } from '../../../components/simulator/storage';
+import { professionalSelectionReturn } from '../../../lib/session-return';
 
 type InvitationRegistration = {
   expected_role: 'client' | 'contractor';
@@ -61,8 +62,11 @@ export default function Register() {
 
   useEffect(() => { void readSupplierOpen().then(open => { setSupplierOpen(open); setSupplierOpenChecked(true); }); }, []);
   useEffect(() => {
-    const target = invitationReturn(window.location.search);
+    const search = window.location.search;
+    const professionalTarget = professionalSelectionReturn(search);
+    const target = invitationReturn(search) ?? professionalTarget;
     setReturnTo(target);
+    if (professionalTarget) setAccountType('client');
     // Simulateur public (#601) : compte Client, coordonnées déjà saisies reprises si présentes.
     const pending = new URLSearchParams(window.location.search).get('simulation') ? readPendingSimulation() : null;
     if (!target && pending) {
@@ -86,7 +90,7 @@ export default function Register() {
       else if (isLinkToken(supplierLink)) { keepLink(supplierLink); setSupplyLink(supplierLink); }
       setAccountType('supplier'); setFromSupply(true);
     }
-    if (!target) {
+    if (!target || professionalTarget) {
       setCheckingInvitation(false);
       return;
     }
@@ -178,7 +182,7 @@ export default function Register() {
   }
 
   function confirmationUrl() {
-    return `${window.location.origin}/auth/login?confirmation=1${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ''}`;
+    return `${window.location.origin}/auth/login?confirmation=1${returnTo ? `&${returnParameter}=${encodeURIComponent(returnTo)}` : ''}`;
   }
 
   async function resend() {
@@ -192,7 +196,8 @@ export default function Register() {
   const withActivities = (value: string) => value === 'engineering' || value === 'supplier';
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
   const emailLocked = fromMission || (fromSupply && !supplyLink) || Boolean(invitation?.recipient_email);
-  const loginHref = returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/auth/login';
+  const returnParameter = returnTo?.startsWith('/invite/') ? 'returnTo' : 'retour';
+  const loginHref = returnTo ? `/auth/login?${returnParameter}=${encodeURIComponent(returnTo)}` : '/auth/login';
 
   return <main className="flex min-h-dvh flex-col bg-sand text-ink">
     <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
