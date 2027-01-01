@@ -4,6 +4,7 @@ import { timedFetch } from '../../lib/timed-fetch';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { useAuthenticatedUser } from '../../lib/use-authenticated-user';
 import { cn } from '../../lib/utils';
 import { Card, DataTable, SectionHeading, type DataColumn } from '../ui';
 import { lotIcon } from '../ui/lot-icon';
@@ -102,7 +103,24 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
   const awarded = useMemo(() => plan.lots.filter((lot): lot is Lot & { award: NonNullable<Lot['award']> } => Boolean(lot.award)), [plan.lots]);
   // An Artisan only declares on the lots the server lets them declare progress on.
   const ownLots = workspace === 'contractor' ? awarded.filter(lot => lot.permissions.canDeclareProgress) : [];
-  const ownContractorId = ownLots[0]?.award.contractorId ?? null;
+  // The tracking projection deliberately hides contractorId from contractors.
+  // Resolve only the signed-in user's own profile when the server grants a
+  // declaration on a lot; the command RPC still checks every award and role.
+  const needsProfile = ownLots.length > 0 && !ownLots[0]?.award.contractorId;
+  const { userId } = useAuthenticatedUser();
+  const [profile, setProfile] = useState<{ userId: string; id: string | null } | null>(null);
+  const [profileRevision, setProfileRevision] = useState(0);
+  useEffect(() => {
+    if (!needsProfile || !userId) return;
+    let active = true;
+    void (async () => {
+      const supabase = supabaseBrowser();
+      const result = await supabase.from('contractor_profiles').select('id').eq('user_id', userId).maybeSingle();
+      if (active) setProfile({ userId, id: result.error ? null : result.data?.id ?? null });
+    })().catch(() => { if (active) setProfile({ userId, id: null }); });
+    return () => { active = false; };
+  }, [needsProfile, userId, profileRevision]);
+  const ownContractorId = ownLots[0]?.award.contractorId ?? (needsProfile && profile?.userId === userId ? profile.id : null);
   const contractorName = (id: string) => awarded.find(lot => lot.award.contractorId === id)?.award.contractorName || 'Artisan attributaire';
   const lotTitle = (awardItemId: string) => awarded.find(lot => lot.award.awardItemId === awardItemId)?.title || 'Lot attribué';
   const canComment = plan.canComment !== false;
@@ -419,6 +437,7 @@ export default function NativeWorkSituations({ plan }: { plan: Plan }) {
         </li>)}</ul>
       </div>)}
       {list.hasMore && <button type="button" className={button} disabled={busy} onClick={() => void more()}>Afficher plus</button>}
+      {needsProfile && profile?.userId === userId && !profile.id && <p role="status" className="text-sm text-ink/70">Votre profil Artisan n’a pas pu être vérifié. <button type="button" className="font-semibold text-teal underline" onClick={() => { setProfile(null); setProfileRevision(value => value + 1); }}>Réessayer</button></p>}
       {workspace === 'contractor' && ownContractorId && !editor && <button type="button" className={button} disabled={busy} onClick={startCreate}>Nouvelle situation de travaux</button>}
       {editor?.mode === 'create' && editorForm}
     </>}

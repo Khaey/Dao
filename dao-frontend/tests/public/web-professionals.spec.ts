@@ -81,7 +81,7 @@ test('fiche publique → inscription : conserve le professionnel choisi sur PC e
   if (info.project.name === 'mobile') {
     const ratioDifference = await heroPhoto.evaluate(image => {
       const box = image.getBoundingClientRect();
-      return Math.abs(box.width / box.height - image.naturalWidth / image.naturalHeight);
+      return Math.abs(box.width / box.height - (image as HTMLImageElement).naturalWidth / (image as HTMLImageElement).naturalHeight);
     });
     expect(ratioDifference).toBeLessThan(0.01);
   }

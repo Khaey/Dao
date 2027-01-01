@@ -28,7 +28,9 @@ test("D17/D18 : inscription Client, Artisan, Architecte et ouverture Fournisseur
   // conformément à #1125. Aucune activation de la capacité DEV.
   let enabled = false;
   await page.route("**/rest/v1/rpc/supplier_open_v1", route => route.fulfill({ json: enabled }));
-  await page.goto("/auth/register#fournisseur=" + "a".repeat(40));
+  // Changer seulement le fragment ne remonte pas le formulaire : la lecture
+  // de l'invitation est faite au montage. Forcer une navigation de document.
+  await page.goto("/auth/register?recette=d18#fournisseur=" + "a".repeat(40));
   await expect(page.getByRole("status")).toContainText("Les inscriptions Fournisseur / Loueur ne sont pas ouvertes");
   await expect(create).toBeDisabled();
   await snap(page, "D18-fournisseur-ferme");

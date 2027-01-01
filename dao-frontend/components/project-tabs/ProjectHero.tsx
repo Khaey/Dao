@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import WorkspaceHelp from './WorkspaceHelp';
 
 /** Action secondaire posée sur un bandeau photo. */
 export const heroAction = 'inline-flex min-h-10 items-center gap-1.5 rounded-field bg-white px-3.5 text-sm font-semibold text-ink shadow-sm transition hover:text-teal';
@@ -18,7 +19,7 @@ export function HeroBack({ href, onClick, label, mobileOnly }: HeroBackProps) {
 }
 
 /** Bandeau compact de la maquette validée : photo par défaut du type de chantier, titre suivi d'un point orange, une phrase. */
-export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false, dense = false, slim = false, back }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean; dense?: boolean; slim?: boolean; /** Retour posé dans le bandeau : aucune ligne au-dessus ne doit le décaler vers le bas. */ back?: HeroBackProps }) {
+export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2', children, aside, row = false, large = false, dense = false, slim = false, back, mobileHelp = false }: { photo: string; title: string; titleId?: string; as?: 'h1' | 'h2'; children?: ReactNode; aside?: ReactNode; row?: boolean; large?: boolean; dense?: boolean; slim?: boolean; mobileHelp?: boolean; /** Retour posé dans le bandeau : aucune ligne au-dessus ne doit le décaler vers le bas. */ back?: HeroBackProps }) {
   // `slim` : écrans de gestion, une seule bande pour laisser la place au tableau.
   if (slim) return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className="relative overflow-hidden rounded-panel bg-ink text-white">
     <img src={photo} alt="" aria-hidden="true" loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
@@ -27,7 +28,7 @@ export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2',
       {back && <HeroBack {...back} />}
       <div className="min-w-0 flex-[1_1_190px]"><Heading id={titleId ?? 'project-hero-title'} className="break-words text-[22px] font-extrabold leading-tight tracking-tight lg:text-[30px]">{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
         {children && <div className="mt-0.5 text-[13px] leading-snug text-white/85 lg:text-[15px]">{children}</div>}</div>
-      {aside && <div className="max-w-full shrink-0">{aside}</div>}
+      {(aside || mobileHelp) && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{mobileHelp && <WorkspaceHelp />}{aside}</div>}
     </div>
   </section>;
   return <section data-testid="project-hero" aria-labelledby={titleId ?? 'project-hero-title'} className={`relative overflow-hidden rounded-panel bg-ink text-white ${large ? '' : '-mb-3 min-[701px]:-mb-2.5'}`}>
@@ -38,7 +39,7 @@ export default function ProjectHero({ photo, title, titleId, as: Heading = 'h2',
         <Heading id={titleId ?? 'project-hero-title'} className={`break-words font-extrabold tracking-tight ${dense ? 'text-[20px] leading-[1.25] min-[701px]:text-[30px]' : ''} ${large ? 'line-clamp-2 text-[18px] min-[701px]:line-clamp-none' : ''} ${large ? 'leading-[1.25] min-[701px]:leading-[1.5] min-[701px]:text-[30px] lg:text-[40px] lg:leading-[1.15] lg:tracking-[-0.02em]' : 'text-[28px] leading-[1.5] min-[701px]:text-[28px] lg:text-[46px] lg:tracking-[-0.02em]'}`}>{title}<span aria-hidden="true" className="text-vif">.</span></Heading>
         {children && <div className={`${large ? 'mt-1.5 text-[14.5px] leading-normal lg:mt-1.5 lg:max-w-[760px] lg:text-[17px] lg:leading-[1.45]' : 'mt-1.5 line-clamp-2 text-[14.5px] leading-normal min-[701px]:line-clamp-none lg:mt-3 lg:max-w-[720px] lg:text-[19px] lg:leading-[1.5]'} text-white/85`}>{children}</div>}
       </div></div>
-      {aside && <div className="shrink-0">{aside}</div>}
+      {(aside || mobileHelp) && <div className="flex shrink-0 flex-wrap items-center gap-2">{mobileHelp && <WorkspaceHelp />}{aside}</div>}
     </div>
   </section>;
 }

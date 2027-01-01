@@ -11,6 +11,7 @@ import SharedReviews from './SharedReviews';
 import LotLifecycle from './LotLifecycle';
 import PrivatePhotos from './PrivatePhotos';
 import { DirectOffersPanel } from '../../../../../components/private-offers/DirectOffersPanel';
+import NotebookJourneyGuide from '../../../../../components/project-tabs/NotebookJourneyGuide';
 import Link from 'next/link';
 import { supabaseBrowser } from '../../../../../lib/supabase-browser';
 import ProjectHero from '../../../../../components/project-tabs/ProjectHero';
@@ -101,7 +102,8 @@ export default function ExistingTeamNotebook() {
   const paidText=formatMillimes(summary.paidForEstimate);
   const remainingText=summary.remainingEstimate===null?'—':formatMillimes(summary.remainingEstimate);
   return <section className="mx-auto max-w-5xl space-y-5">
-    <ProjectHero slim photo={defaultProjectPhoto('construction')} title={data.title} as="h1" back={{href:'/app/projects',label:'Mes chantiers'}}>{data.location||''}</ProjectHero>
+    <ProjectHero slim mobileHelp photo={defaultProjectPhoto('construction')} title={data.title} as="h1" back={{href:'/app/projects',label:'Mes chantiers'}}>{data.location||''}</ProjectHero>
+    <NotebookJourneyGuide key={revision} projectId={id} role="client" onRefresh={()=>setRevision(v=>v+1)} />
     <div className={cn(summaryGrid,'grid-cols-3')} data-testid="private-financial-summary">
       <SummaryTile icon={<Scale size={20}/>} testId="private-price-total" value={priceText} label="Prix estimé" mobileLabel="Prix" hint={summary.excludedLots>0?`${summary.pricedLots} lot(s) chiffré(s) sur ${summary.lots}`:'Prix notés ou confirmés'}/>
       <SummaryTile icon={<CheckCircle2 size={20}/>} testId="private-paid-total" value={paidText} label="Payé noté et confirmé" mobileLabel="Payé" hint={`${formatMillimes(summary.paidConfirmed)} confirmé · ${formatMillimes(summary.paidNoted)} noté`}/>
@@ -110,10 +112,10 @@ export default function ExistingTeamNotebook() {
     {summary.excludedLots>0&&<p className="text-sm text-ink/70 min-[701px]:hidden">{summary.pricedLots} lot(s) chiffré(s) sur {summary.lots}</p>}
     {message&&<p role="status" className="rounded-panel border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-teal">{message}</p>}
     {summary.contestedPayments>0&&<p className="rounded-panel border border-amber-300 p-3 text-sm">Versements contestés exclus du reste estimé · {formatMillimes(summary.paidContested)}. Différence à résoudre · {formatMillimes(summary.differenceToResolve)}</p>}
-    <GroupInvitation projectId={id} artisans={data.artisans}/>
-    <MixedConsultation projectId={id}/>
-    <SharedReviews projectId={id} notes={data.artisans.flatMap(a=>a.lots.flatMap(l=>l.notes.map(n=>({...n,request_id:l.id,title:l.title}))))}/>
-    <section className="space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
+    <div id="notebook-artisans" tabIndex={-1} className="scroll-mt-24"><GroupInvitation projectId={id} artisans={data.artisans} revision={revision} onChanged={()=>setRevision(v=>v+1)}/></div>
+    <div id="notebook-consultation" tabIndex={-1} className="scroll-mt-24"><MixedConsultation projectId={id} revision={revision} onChanged={()=>setRevision(v=>v+1)}/></div>
+    <div id="notebook-reviews" tabIndex={-1} className="scroll-mt-24"><SharedReviews projectId={id} revision={revision} onChanged={()=>setRevision(v=>v+1)} notes={data.artisans.flatMap(a=>a.lots.flatMap(l=>l.notes.map(n=>({...n,request_id:l.id,title:l.title}))))}/></div>
+    <section id="notebook-lots" tabIndex={-1} className="scroll-mt-24 space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
       <h2 className="text-xl font-bold text-ink">Prix et paiements</h2>
       {data.artisans.map(a=>{
         const lots=a.lots.filter(l=>l.status!=='withdrawn');
@@ -158,8 +160,8 @@ export default function ExistingTeamNotebook() {
       })}
       <p className="text-sm text-ink/65">« Noté par vous » : c’est votre carnet. Ce n’est pas un accord avec l’artisan.</p>
     </section>
-    <DirectOffersPanel projectId={id} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/>
-    <LotLifecycle projectId={id} revision={revision}/>
+    <div id="notebook-offers" tabIndex={-1} className="scroll-mt-24"><DirectOffersPanel projectId={id} revision={revision} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/></div>
+    <div id="notebook-followup" tabIndex={-1} className="scroll-mt-24"><LotLifecycle projectId={id} revision={revision}/></div>
     <nav className="flex flex-wrap gap-2" aria-label="Suivi du chantier">
       <Link className={secondaryAction} href={`/app/native-execution/${id}`}>Lots et avancement</Link>
       <Link className={secondaryAction} href={`/app/native-execution/${id}?section=versements`}>Paiements</Link>

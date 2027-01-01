@@ -5,17 +5,25 @@ const id = '20000000-0000-4000-8000-000000000001';
 const userId = '10000000-0000-4000-8000-000000000001';
 const shot = async (page: Page, name: string, fullPage = true) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png`, fullPage }); };
 
-async function signIn(page: Page, state: { lots: boolean; dates: boolean; started?: boolean }) {
+async function signIn(page: Page, state: { lots: boolean; dates: boolean; started?: boolean; privateRole?: 'client' | 'contractor'; privateStep?: 'invited' | 'assigned' | 'offered' | 'awarded' | 'error' }) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'client@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
   const access_token = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user.id, exp: expires_at, role: 'authenticated' })}.c2lnbmF0dXJl`;
   const posts: any[] = [];
-  const member = { id: 'm1', user_id: userId, name: 'Client Essai', participation_role: 'client', status: 'accepted', created_at: '2026-01-01T00:00:00Z' };
+  const member = { id: 'm1', user_id: userId, name: 'Compte Essai', participation_role: state.privateRole ?? 'client', status: 'accepted', created_at: '2026-01-01T00:00:00Z' };
   await page.route('**/api/**', route => {
     const request = route.request();
-    if (request.url().includes('/api/projects/team')) return route.fulfill({ json: { data: { members: [member], invitations: [], events: [], is_client: true, can_prepare: true, can_view_private_details: true } } });
+    if (request.url().includes('/api/projects/team')) return route.fulfill({ json: { data: { members: [member], invitations: state.privateStep === 'invited' ? [{ expected_role: 'contractor', status: 'pending', expires_at: '2099-01-01' }] : [], events: [], is_client: state.privateRole !== 'contractor', can_prepare: state.privateRole !== 'contractor', can_view_private_details: true } } });
     if (request.url().includes('/api/projects/work-items')) return route.fulfill({ json: { data: { lots: [], canEdit: true } } });
+    if (request.url().includes('/api/projects/native-execution?') && state.privateStep === 'awarded') return route.fulfill({ json: { data: {
+      schemaVersion: 1, projectId: id, viewer: { workspace: state.privateRole }, page: { nextCursor: null },
+      sourceRevisions: { plan: null, executionCursor: null }, activities: { supported: false, items: [], truncated: false },
+      agreementsByAward: [], changeProposals: [], changeProposalsTruncated: false,
+      lots: [{ requestId: 'r1', title: 'Salle de bain', award: { awardId: 'a1', awardItemId: 'ai1' },
+        permissions: { canRead: true, canDeclareProgress: false, canReviewProgress: true },
+        dates: { agreed: null, plan: null }, progress: null }],
+    } } });
     if (request.url().endsWith('/api/projects') && request.method() === 'POST') {
       posts.push(request.postDataJSON());
       // Première tentative coupée : la seconde doit porter le même identifiant.
@@ -27,16 +35,26 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
   await page.route('**/rest/v1/**', route => {
     const name = new URL(route.request().url()).pathname.split('/').pop()!;
     const one = route.request().headers()['accept']?.includes('vnd.pgrst.object');
-    if (name === 'user_roles') return route.fulfill({ json: [{ role: 'client' }] });
+    if (name === 'user_roles') return route.fulfill({ json: [{ role: state.privateRole ?? 'client' }] });
     if (name === 'profiles') return route.fulfill({ json: { display_name: 'Client', last_workspace: 'client' } });
     if (name === 'governorates') return route.fulfill({ json: one ? { id: 'g1', name_fr: 'Sousse' } : [{ id: 'g1', name_fr: 'Sousse' }] });
     if (name === 'trades') return route.fulfill({ json: [{ id: 't1', name_fr: 'Carrelage et faïence' }, { id: 't2', name_fr: 'Plomberie' }] });
-    if (name === 'projects') return route.fulfill({ json: { id, status: 'draft', project_type: 'renovation', project_stage: state.started ? 'in_progress' : 'not_started', client_id: userId, confirmed_at: '2026-01-01T00:00:00Z', indicative_budget_millimes: 5000000, ...dates } });
+    if (name === 'projects') return route.fulfill({ json: { id, status: 'draft', project_origin: state.privateRole ? 'client_existing_team' : 'client_marketplace', project_type: 'renovation', project_stage: state.started ? 'in_progress' : 'not_started', client_id: state.privateRole === 'contractor' ? '10000000-0000-4000-8000-000000000002' : userId, confirmed_at: '2026-01-01T00:00:00Z', indicative_budget_millimes: 5000000, ...dates } });
     if (name === 'project_versions') return route.fulfill({ json: [{ id: 'v1', project_id: id, version_no: 1, status: 'draft', title: 'Refaire la salle de bain', description: 'Carrelage et douche', project_type: 'renovation', governorate_id: 'g1', indicative_budget_millimes: 5000000, ...dates }] });
-    if (name === 'project_requests') return route.fulfill({ json: state.lots ? [{ id: 'r1', status: 'open', created_at: '2026-01-01T00:00:00Z', contractor_member_id: null }] : [] });
+    if (name === 'project_requests') return route.fulfill({ json: state.lots ? [{ id: 'r1', status: state.privateStep === 'awarded' ? 'awarded' : 'open', created_at: '2026-01-01T00:00:00Z', contractor_member_id: state.privateStep && state.privateStep !== 'invited' ? 'm1' : null }] : [] });
     if (name === 'project_request_versions') return route.fulfill({ json: state.lots ? [{ id: 'rv1', request_id: 'r1', trade_id: 't2', version_no: 1, title: 'Refaire la salle de bain', scope: 'Carrelage et douche', budget_millimes: 5000000 }] : [] });
     if (name === 'project_version_requests') return route.fulfill({ json: state.lots ? [{ request_version_id: 'rv1' }] : [] });
     if (name === 'project_decisions_v1') return route.fulfill({ json: { items: [], total: 0, mineCount: 0, byKind: {} } });
+    // Un nouveau chantier sans mandat technique a une lecture réussie et vide.
+    // Ne pas afficher un incident de lecture artificiel dans les captures du guide.
+    if (name === 'engineering_followup_v1') return route.fulfill({ json: {
+      version: 'engineering_followup_v1', projectId: id, viewerRole: state.privateRole ?? 'client',
+      truncated: false, mandates: [], studies: [], missions: [], inspections: [], decisions: null,
+    } });
+    if (name === 'direct_offers_v1' && state.privateRole) {
+      if (state.privateStep === 'error') return route.fulfill({ status: 503, json: { message: 'indisponible' } });
+      return route.fulfill({ json: { viewer_role: state.privateRole, eligible_lots: state.privateRole === 'contractor' && state.privateStep === 'assigned' ? [{ request_id: 'r1', title: 'Plomberie' }] : [], offers: ['offered', 'awarded'].includes(state.privateStep ?? '') ? [{ request_id: 'r1', status: 'submitted', awarded: state.privateStep === 'awarded', can_accept: state.privateStep === 'offered' && state.privateRole === 'client' }] : [] } });
+    }
     return route.fulfill({ json: route.request().url().includes('/rpc/') ? null : [] });
   });
   await page.route('**/auth/v1/user**', route => route.fulfill({ json: user }));
@@ -186,6 +204,75 @@ for (const [name, state, action] of [
   await expect(page).toHaveURL(/tab=budget/);
 });
 
+for (const [role, step, expected, action] of [
+  ['client', 'invited', /accepter son invitation/, 'Voir les invitations'],
+  ['client', 'assigned', /aucun DAO n’est obligatoire/, 'Voir mon équipe'],
+  ['client', 'offered', /offre privée attend votre accord/, 'Examiner les offres privées'],
+  ['client', 'awarded', /Un lot est attribué/, 'Ouvrir le suivi du chantier'],
+  ['contractor', 'assigned', /Envoyez votre offre privée/, 'Préparer mon offre privée'],
+  ['contractor', 'offered', /Le Client doit maintenant répondre/, null],
+  ['client', 'error', /offres privées sont indisponibles/, 'Réessayer'],
+] as const) test(`chantier privé : prochaine étape ${role} / ${step}`, async ({ page, isMobile }) => {
+  await signIn(page, { lots: true, dates: false, privateRole: role, privateStep: step });
+  await page.goto(`/app/projects/${id}`);
+  if (isMobile && (step === 'assigned' || step === 'offered')) {
+    const help = page.getByTestId('project-hero').getByRole('button', { name: 'Aide D.A.O.' });
+    await expect(help).toBeVisible();
+    await expect(page.locator('button.fixed[aria-label="Aide D.A.O."]')).toBeHidden();
+    await help.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Fermer l’aide' }).click();
+  }
+  if (step === 'awarded') {
+    const guide = page.getByRole('region', { name: 'Prochaines étapes des lots attribués' });
+    await expect(guide).toContainText('Salle de bain');
+    await expect(guide.getByRole('button', { name: 'Actualiser les étapes' })).toBeVisible();
+    return;
+  }
+  const guide = page.getByTestId('private-journey-guide');
+  await expect(guide).toContainText(expected);
+  await expect(page.getByRole('link', { name: 'Vérifier et envoyer mon dossier' })).toHaveCount(0);
+  if (action) {
+    const control = guide.getByRole('button', { name: action }).or(guide.getByRole('link', { name: action }));
+    await expect(control).toBeVisible();
+    if (action === 'Examiner les offres privées' || action === 'Préparer mon offre privée') {
+      await control.click();
+      await expect(page.getByRole('heading', { name: 'Offres directes (professionnels connus)' })).toBeVisible();
+    }
+  } else await expect(guide.getByRole('button')).toHaveCount(0);
+  if ((role === 'client' && step === 'offered') || (role === 'contractor' && step === 'assigned')) {
+    await page.goto(`/app/projects/${id}`);
+    await expect(guide).toContainText(expected);
+    await page.screenshot({ path: test.info().outputPath(`1124-guide-${role}-${test.info().project.name}.png`), fullPage: true });
+  }
+});
+
+test('offre privée : attribution unique et actualisation sans rechargement', async ({ page }) => {
+  await signIn(page, { lots: true, dates: false, privateRole: 'client', privateStep: 'offered' });
+  let awarded = false, writes = 0;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/rest/v1/rpc/direct_offers_v1', route => route.fulfill({ json: {
+    viewer_role: 'client', eligible_lots: [], offers: [{ bid_item_id: 'i1', bid_version_id: 'v1', request_id: 'r1',
+      lot_title: 'Salle de bain', contractor_name: 'Artisan de recette', price_millimes: 1500000,
+      duration_days: 30, inclusions: 'Pose', status: 'submitted', awarded, can_accept: !awarded, can_withdraw: false }],
+  } }));
+  await page.route('**/rest/v1/rpc/award_bid_item_atomic', async route => {
+    writes++; await pending; awarded = true; return route.fulfill({ json: { id: 'a1' } });
+  });
+  await page.goto(`/app/projects/${id}?tab=decisions`);
+  const panel = page.locator('#direct-offers');
+  const accept = panel.getByRole('button', { name: 'Accepter et attribuer' });
+  await accept.click();
+  await expect(accept).toBeDisabled();
+  await accept.evaluate((button: HTMLButtonElement) => button.click());
+  await expect.poll(() => writes).toBe(1);
+  release();
+  await expect(panel.getByText('Attribuée', { exact: true })).toBeVisible();
+  await expect(accept).toHaveCount(0);
+  expect(writes).toBe(1);
+});
+
 test('travaux engagés : le menu complet revient tout seul', async ({ page, isMobile }) => {
   await signIn(page, { lots: true, dates: true, started: true });
   await page.goto(`/app/projects/${id}`);
@@ -207,6 +294,26 @@ test('achats du Client : le coût global engagé compte chaque somme une seule f
   await expect(page.getByRole('link', { name: 'Demander un prix' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await shot(page, `budget-${isMobile ? 'mobile' : 'pc'}`);
+});
+
+test('budget sans ouvrage : montant conservé et aide mobile dans l’en-tête', async ({ page, isMobile }) => {
+  await signIn(page, { lots: true, dates: false });
+  await page.route('**/api/projects/work-items?**', route => route.fulfill({ json: { data: {
+    projectId: id, canEdit: true, catalogVersion: null, removedCount: 0,
+    lots: [{ requestId: 'r1', title: 'Refaire la salle de bain', subLots: [], items: [], lockReason: null }],
+  } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const budget = page.getByRole('table', { name: 'Budget par lot' });
+  await expect(page.getByText('Aucun ouvrage détaillé').first()).toBeVisible();
+  await expect(page.getByText(/5\s?000/).first()).toBeVisible();
+  if (isMobile) {
+    const help = page.getByTestId('project-hero').getByRole('button', { name: 'Aide D.A.O.' });
+    await expect(help).toBeVisible();
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; window.scrollTo(0, document.body.scrollHeight); });
+    await expect(page.locator('button.fixed[aria-label="Aide D.A.O."]')).toBeHidden();
+    await help.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  }
 });
 
 test('envoi du dossier sans date : « dès que possible », sans blocage', async ({ page }) => {

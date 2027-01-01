@@ -25,6 +25,7 @@ import NeedSearch from './NeedSearch';
 import RoomModel from './RoomModel';
 import type { NeedGroup } from '../../../dao-backend/src/work-import/need-placement';
 import { LOCK_LABELS, WorkItemsError, workItemKey, workItemsApi, type WorkItem, type WorkItemLot } from './workItemsApi';
+import { repeatedWorkLabels, uniqueWorkItems } from './work-item-labels';
 
 type SummaryLot = Omit<WorkItemLot, 'items' | 'subLots'> & { itemCount: number; toConfirmCount: number; customCount: number; measuredCount: number; validatedCount: number; withoutSubLotCount: number;
   subLots: Array<{ id: string; title: string; ordinal: number; itemCount: number }> };
@@ -98,7 +99,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
       ]);
       if (mine !== seq.current) return;
       if (sum) setSummary(sum);
-      setRows(prev => more ? [...prev, ...page.items] : page.items); setTotal(page.total); setCursor(page.nextCursor);
+      setRows(prev => uniqueWorkItems(more ? [...prev, ...page.items] : page.items)); setTotal(page.total); setCursor(page.nextCursor);
       if (!more) setSelected(new Set());
       setState('ready'); setError('');
     } catch (e: any) {
@@ -112,6 +113,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
 
   const lots = summary?.lots ?? [];
   const lotById = useMemo(() => new Map(lots.map(l => [l.requestId, l])), [lots]);
+  const repeatedLabels = useMemo(() => repeatedWorkLabels(rows, lots), [rows, lots]);
   const shownRows = useMemo(() => rows.filter(r => (chip !== 'quantify' || r.takeoffs === 0) && (chip !== 'modified' || r.revision > 1) && (!statusFilter || statusKey(r) === statusFilter)), [rows, chip, statusFilter]);
   const groups = useMemo(() => {
     const filtered = Boolean(lotFilter || debounced || statusFilter || chip !== 'all');
@@ -169,6 +171,7 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
         onClick={e => e.stopPropagation()} onChange={() => toggle(r.id)} disabled={!editableLot(r.requestId)} /> },
     { id: 'label', header: 'Ouvrage', sortValue: r => r.label, cell: r => <div className="min-w-0">
         <p className="break-words font-semibold text-ink">{r.label}</p>
+        {repeatedLabels.has(r.id) && <p className="text-xs text-ink/65">{repeatedLabels.get(r.id)}</p>}
         <div className="mt-1 flex flex-wrap gap-1">
           {r.confirmation === 'to_confirm' && <StatusBadge tone="waiting">À confirmer</StatusBadge>}
           {r.custom && <StatusBadge>Hors référentiel</StatusBadge>}
@@ -287,8 +290,8 @@ export default function ProjectWorksTable({ projectId, projectType, initialView 
                 {isOpen && g.rows.map(r => { const st = statusOf(r);
                   return <div key={r.id} role="row" className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-b border-deck-line bg-transparent px-2 py-3 min-[701px]:grid-cols-[30px_minmax(150px,2.2fr)_1fr_.9fr_.8fr_1fr_1.7fr_1.1fr_30px] min-[701px]:gap-2.5 min-[701px]:px-2.5 min-[701px]:py-[13px]">
                     <span className="hidden min-[701px]:block"><input type="checkbox" aria-label={`Sélectionner ${r.label}`} className="h-4 w-4 accent-teal" checked={selected.has(r.id)} onChange={() => toggle(r.id)} disabled={!editableLot(r.requestId)} /></span>
-                    <button type="button" className="min-w-0 break-words text-left font-semibold text-ink hover:underline min-[701px]:text-sm" onClick={() => setOpen(r.id)} aria-label={`Ouvrir ${r.label}`}>{r.label}{r.custom && <span className="ml-2 text-xs font-medium text-ink/60">Hors référentiel</span>}</button>
-                    <span className="order-3 col-span-2 text-[13px] text-[#6f675d] min-[701px]:order-none min-[701px]:col-span-1 min-[701px]:text-sm min-[701px]:text-ink">—</span>
+                    <button type="button" className="min-w-0 break-words text-left font-semibold text-ink hover:underline min-[701px]:text-sm" onClick={() => setOpen(r.id)} aria-label={`Ouvrir ${r.label}${repeatedLabels.get(r.id) ? ` · ${repeatedLabels.get(r.id)}` : ''}`}>{r.label}{r.custom && <span className="ml-2 text-xs font-medium text-ink/60">Hors référentiel</span>}{repeatedLabels.has(r.id) && <span className="block text-xs font-normal text-ink/65">{repeatedLabels.get(r.id)}</span>}</button>
+                    <span className="order-3 col-span-2 text-[13px] text-[#6f675d] min-[701px]:order-none min-[701px]:col-span-1 min-[701px]:text-sm min-[701px]:text-ink">{subTitle(r) === '—' ? 'Directement dans le lot' : subTitle(r)}</span>
                     <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
                     <span className="hidden text-right tabular-nums min-[701px]:block">—</span>
                     <span className="hidden text-right tabular-nums min-[701px]:block">—</span>

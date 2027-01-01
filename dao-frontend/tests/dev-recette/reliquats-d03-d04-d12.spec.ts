@@ -32,14 +32,18 @@ test("D03 : deux lectures d’accord, panne ciblée et compteur inconnu, reprise
   // Conserver les ID provenant des réponses autorisées de ce seul chantier.
   await client.route("**/api/contracts/agreements?*", async route => {
     if (route.request().method() !== "GET") return route.continue();
-    const response = await route.fetch();
+    const id = new URL(route.request().url()).searchParams.get("award_id") ?? "";
+    // Au rejeu, la panne est locale au navigateur et limitée à l'accord déjà lu.
+    if (failing && id === failedAward) { failedReads++; return route.fulfill({ status: 503, json: { error: "Recette D03 : lecture indisponible" } }).catch(() => undefined); }
+    if (failing && id !== healthyAward) return route.continue().catch(() => undefined);
+    const response = await route.fetch().catch(() => null);
+    // Une navigation peut annuler une lecture encore en cours sur mobile.
+    if (!response) return route.abort().catch(() => undefined);
     const payload = await response.json().catch(() => null);
     const snapshot = payload?.data ?? payload;
-    const id = new URL(route.request().url()).searchParams.get("award_id") ?? "";
     if (!response.ok() || !id || (snapshot?.reference?.project_id ?? snapshot?.agreement?.project_id) !== projectId) return route.fulfill({ response });
     targetAwards.add(id);
     if (!failing || (id !== failedAward && id !== healthyAward)) return route.fulfill({ response });
-    if (id === failedAward) { failedReads++; return route.fulfill({ status: 503, json: { error: "Recette D03 : lecture indisponible" } }); }
     // Une lecture saine avec une action à faire : état d'écran synthétique,
     // uniquement sur l'accord réel identifié (jamais de mutation / POST).
     const healthy = { ...snapshot, agreement: null };
@@ -86,9 +90,16 @@ test("D03 : deux lectures d’accord, panne ciblée et compteur inconnu, reprise
 test("D04 : situation, preuve au rang 51, période/lot, panne distincte et saisie conservée", async ({ as, snap }) => {
   const client = await as("clientA");
   const projectId = await resolveOwnedFixture(client, FIXTURES.awarded);
-  const artisan = await as("artisanA");
-  await artisan.goto("/app/native-execution/" + projectId);
-  await waitForContent(artisan);
+  // Le titulaire dépend des attributions réelles, pas du nom du compte.
+  let artisan: Page | undefined;
+  for (const role of ["artisanA", "artisanB"] as const) {
+    const candidate = await as(role);
+    await candidate.goto("/app/native-execution/" + projectId);
+    await waitForContent(candidate);
+    const button = candidate.getByRole("button", { name: "Nouvelle situation de travaux" });
+    if (await button.waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false)) { artisan = candidate; break; }
+  }
+  if (!artisan) throw new Error("D04 : aucun Artisan de recette titulaire avec droit de déclaration sur ce chantier");
   const create = artisan.getByRole("button", { name: "Nouvelle situation de travaux" });
   await expect(create).toBeVisible({ timeout: 30_000 });
   let outage = true, lotId = "", journalFailures = 0, docFailures = 0, pageTwo = 0;
