@@ -13,6 +13,7 @@ import { SUPPLIER_ACTIVITIES, readSupplierOpen, type SupplierActivity } from '..
 import { isLinkToken, keepLink } from '../../../lib/supply';
 import { signUpErrorMessage, type SignUpAnswers } from '../../../lib/account-setup';
 import { readPendingSimulation } from '../../../components/simulator/storage';
+import { professionalSelectionReturn } from '../../../lib/session-return';
 
 type InvitationRegistration = {
   expected_role: 'client' | 'contractor';
@@ -61,8 +62,11 @@ export default function Register() {
 
   useEffect(() => { void readSupplierOpen().then(open => { setSupplierOpen(open); setSupplierOpenChecked(true); }); }, []);
   useEffect(() => {
-    const target = invitationReturn(window.location.search);
+    const search = window.location.search;
+    const professionalTarget = professionalSelectionReturn(search);
+    const target = invitationReturn(search) ?? professionalTarget;
     setReturnTo(target);
+    if (professionalTarget) setAccountType('client');
     // Simulateur public (#601) : compte Client, coordonnées déjà saisies reprises si présentes.
     const pending = new URLSearchParams(window.location.search).get('simulation') ? readPendingSimulation() : null;
     if (!target && pending) {
@@ -86,7 +90,7 @@ export default function Register() {
       else if (isLinkToken(supplierLink)) { keepLink(supplierLink); setSupplyLink(supplierLink); }
       setAccountType('supplier'); setFromSupply(true);
     }
-    if (!target) {
+    if (!target || professionalTarget) {
       setCheckingInvitation(false);
       return;
     }
@@ -178,7 +182,7 @@ export default function Register() {
   }
 
   function confirmationUrl() {
-    return `${window.location.origin}/auth/login?confirmation=1${returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : ''}`;
+    return `${window.location.origin}/auth/login?confirmation=1${returnTo ? `&${returnParameter}=${encodeURIComponent(returnTo)}` : ''}`;
   }
 
   async function resend() {
@@ -192,7 +196,8 @@ export default function Register() {
   const withActivities = (value: string) => value === 'engineering' || value === 'supplier';
   const expectedLabel = accountType === 'contractor' ? 'Artisan / Entreprise' : 'Client';
   const emailLocked = fromMission || (fromSupply && !supplyLink) || Boolean(invitation?.recipient_email);
-  const loginHref = returnTo ? `/auth/login?returnTo=${encodeURIComponent(returnTo)}` : '/auth/login';
+  const returnParameter = returnTo?.startsWith('/invite/') ? 'returnTo' : 'retour';
+  const loginHref = returnTo ? `/auth/login?${returnParameter}=${encodeURIComponent(returnTo)}` : '/auth/login';
 
   return <main className="flex min-h-dvh flex-col bg-sand text-ink">
     <header className="sticky top-0 z-20 border-b border-line bg-sand/95 backdrop-blur">
@@ -207,9 +212,9 @@ export default function Register() {
 
     <div className="flex w-full flex-1 flex-col lg:grid lg:grid-cols-2">
       {/* Photo bord à bord : le texte reste en haut pour ne jamais couvrir l'équipe de chantier. */}
-      <section aria-label="Votre futur espace de chantier" className="relative min-h-12 flex-1 overflow-hidden short:min-h-0 bg-ink text-white">
+      <section aria-label="Votre futur espace de chantier" className="relative aspect-[3/2] w-full flex-none overflow-hidden bg-ink text-white lg:aspect-auto lg:min-h-12 lg:flex-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/simulateur/chantier.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[55%_78%]" />
+        <img src="/simulateur/chantier.webp" alt="" className="absolute inset-0 h-full w-full object-cover lg:object-cover lg:object-[55%_78%]" />
         <div aria-hidden="true" className="absolute inset-0 hidden bg-gradient-to-b from-[#101b1ae6] via-[#101b1a80] via-35% to-transparent to-60% lg:block" />
         <div className="absolute inset-x-8 top-10 hidden lg:block lg:short:top-7">
           <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Votre espace de chantier</p>
@@ -230,7 +235,7 @@ export default function Register() {
             {resent && <p role="status" className="text-sm text-ink/80">{resent}</p>}
           </div>}
           {fromSimulation && <p className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-sm text-ink/80">Votre simulation sera reprise en brouillon de chantier dès votre compte créé.</p>}
-          {awaiting ? null : checkingInvitation ? <p className="mt-8 text-sm text-ink/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-2 space-y-2 short:space-y-1.5 lg:mt-3 lg:space-y-3 lg:short:mt-1.5 lg:short:space-y-2">
+          {awaiting ? null : checkingInvitation ? <p className="mt-8 text-sm text-ink/55" role="status">Préparation de votre inscription…</p> : <form onSubmit={submit} className="mt-2 space-y-2 short:space-y-1.5 lg:mt-3 lg:space-y-3 lg:short:mt-1.5 lg:short:space-y-2 pb-24 lg:pb-0">
             <div>
               <label htmlFor="dao-register-name" className={labelClass}>Nom complet</label>
               <Input id="dao-register-name" name="name" autoComplete="name" placeholder="Nom complet" value={name} onChange={event => setName(event.target.value)} required maxLength={160} className={fieldClass} />
@@ -291,7 +296,7 @@ export default function Register() {
             {guided && <p className="text-xs text-ink/50">Votre nom est prérempli par l’invitant et reste modifiable avant validation.</p>}
             {supplierInviteBlocked && supplierOpenChecked && <p role="status" className="rounded-field border border-deck-amber bg-deck-open px-4 py-3 text-sm text-ink">Les inscriptions Fournisseur / Loueur ne sont pas ouvertes pour le moment. Gardez ce lien et réessayez plus tard.</p>}
             {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
-            <Button className="min-h-11 w-full text-base short:min-h-10" disabled={saving || supplierInviteBlocked || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName) || (accountType === 'engineering' && !activities.length) || (accountType === 'supplier' && (!effectiveBusinessName || !sales.length))}>{saving ? 'Création…' : 'Créer mon compte'}</Button>
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sand/95 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"><Button className="mx-auto min-h-11 w-full max-w-[460px] text-base short:min-h-10" disabled={saving || supplierInviteBlocked || !accountType || !name.trim() || !email.trim() || password.length < 8 || (accountType === 'contractor' && !effectiveBusinessName) || (accountType === 'engineering' && !activities.length) || (accountType === 'supplier' && (!effectiveBusinessName || !sales.length))}>{saving ? 'Création…' : 'Créer mon compte'}</Button></div>
             <p className="pr-14 text-[11px] leading-[1.35] text-ink/60 sm:text-xs lg:pr-0">En créant votre compte, vous acceptez les <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/conditions">conditions d’utilisation</Link>. La page <Link className={`font-semibold text-teal hover:underline ${focus}`} href="/confidentialite">Confidentialité</Link> explique l’usage de vos données.</p>
           </form>}
           <p className="mt-1.5 pr-14 text-sm text-ink/65 lg:mt-3 lg:pr-0 lg:text-center lg:short:mt-1.5">Déjà inscrit ? <Link className={`font-bold text-teal hover:underline ${focus}`} href={loginHref}>Se connecter</Link></p>
