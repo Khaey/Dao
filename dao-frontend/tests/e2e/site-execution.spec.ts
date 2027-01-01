@@ -3,6 +3,43 @@ import { test, expect } from './support/fixtures';
 import { createProjectWithMainLot, login, openProjectTab } from './support/flow';
 import { actorCommand, adminInsert, adminPatch, adminRows, approveDocument, signOut } from './support/collaboration';
 
+test('Carnet photo : entrée depuis Preuves sur un lot privé, refus à un tiers', async ({ page, e2eClient, e2eOtherClient, e2eArtisan }, testInfo) => {
+  test.skip(!e2eClient || !e2eOtherClient || !e2eArtisan, 'E2E Supabase credentials are not available');
+
+  await login(page, e2eClient!);
+  const project = await createProjectWithMainLot(page, testInfo, 'private-photo-notebook', 'Lot privé pour le carnet photo.');
+  const request = (await adminRows('project_requests', `project_id=eq.${project.projectId}&select=id`))[0];
+  const requestVersion = (await adminRows('project_request_versions', `request_id=eq.${request.id}&select=id`))[0];
+  const contractor = (await adminRows('contractor_profiles', `user_id=eq.${e2eArtisan!.id}&select=id`))[0];
+
+  await adminInsert('project_members', { project_id: project.projectId, user_id: e2eArtisan!.id, participation_role: 'contractor', status: 'accepted' });
+  await adminPatch('profiles', `user_id=eq.${e2eArtisan!.id}`, { last_workspace: 'contractor' });
+  const bid = (await adminInsert('bids', { project_id: project.projectId, contractor_id: contractor.id }))[0];
+  const bidVersion = (await adminInsert('bid_versions', { bid_id: bid.id, project_id: project.projectId, contractor_id: contractor.id, version_no: 1, status: 'draft', validity: 'current', expires_at: '2099-01-01' }))[0];
+  const bidItem = (await adminInsert('bid_items', { bid_version_id: bidVersion.id, project_id: project.projectId, contractor_id: contractor.id, request_version_id: requestVersion.id, request_id: request.id, price_millimes: 1500000, duration_days: 7, inclusions: 'Lot synthétique de recette' }))[0];
+  await adminPatch('bid_versions', `id=eq.${bidVersion.id}`, { status: 'submitted', submitted_at: new Date().toISOString() });
+  const award = (await adminInsert('awards', { project_id: project.projectId, contractor_id: contractor.id, status: 'confirmed' }))[0];
+  const awardItem = (await adminInsert('award_items', { award_id: award.id, project_id: project.projectId, contractor_id: contractor.id, request_id: request.id, bid_item_id: bidItem.id, agreed_millimes: 1500000, active: true }))[0];
+  await adminPatch('project_requests', `id=eq.${request.id}`, { status: 'awarded' });
+
+  // Le projet reste privé : le propriétaire doit pouvoir ouvrir le carnet pour son lot attribué.
+  await page.goto(`/app/projects/${project.projectId}`);
+  await openProjectTab(page, 'Preuves');
+  const notebookLink = page.getByRole('link', { name: 'Ouvrir le carnet photo' });
+  await expect(notebookLink).toBeVisible();
+  await notebookLink.click();
+  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
+  await expect(page.getByText(project.lotTitle, { exact: false }).first()).toBeVisible();
+
+  // Le carnet privé refuse un autre Client même si celui-ci connaît l’URL.
+  await signOut(page);
+  await login(page, e2eOtherClient!);
+  await page.goto(`/app/carnet/${project.projectId}`);
+  await expect(page.getByRole('heading', { name: 'Carnet indisponible' })).toBeVisible();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(awardItem.id).toBeTruthy();
+});
+
 test('Carnet d’exécution : lot attribué, intervention justifiée et observation Client', async ({ page, browser, e2eClient, e2eArtisan, e2eSecondArtisan }, testInfo) => {
   test.skip(!e2eClient || !e2eArtisan || !e2eSecondArtisan, 'E2E Supabase credentials are not available');
   await login(page, e2eClient!);
