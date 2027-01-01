@@ -247,6 +247,12 @@ test("#1124 DEV : chantier privé, du premier écran au suivi et à la clôture"
     }
     await expect(client.getByTestId("project-closed")).toContainText("Chantier clôturé");
     await checkpoint(client, "cloture");
+    // Ne jamais annoncer une recette globale verte si la configuration DEV
+    // n'a pas permis de vérifier le cas mixte et le rôle Gestionnaire.
+    if (!v2) {
+      stage = "cas-mixte-NON-TESTE-carnet-V2-inactif";
+      throw Error("Couverture incomplète");
+    }
   } catch {
     // Les erreurs navigateur peuvent contenir le lien d’invitation : ne pas les republier.
     throw Error(`Recette #1124 interrompue à l’étape « ${stage} » ; clics=${clicks}. Vérifier le parcours sur DEV.`);
