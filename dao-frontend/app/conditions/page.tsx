@@ -23,6 +23,7 @@ export default function Terms() {
     <LegalSection title="4. Offres, choix et suivi">
       <ul>
         <li>Une offre envoyée doit être sincère. Un professionnel ne voit jamais les offres ni les prix de ses concurrents.</li>
+        <p>Le Client peut mandater un architecte-conseil pour donner un avis sur les offres des lots concernés. L’architecte voit ces offres sans le nom de l’Artisan ; leurs prix ne lui sont visibles que si le Client l’autorise dans la mission. Les professionnels concurrents ne peuvent pas consulter les offres des autres.</p>
         <li>Le client choisit librement, lot par lot. Il peut ne retenir aucune offre.</li>
         <li>Retenir une offre sur D.A.O. enregistre un choix. Cela ne remplace pas la signature du contrat ou du devis entre les parties.</li>
         <li>Le suivi, les réserves et les réceptions techniques consignés dans D.A.O. sont des informations déclarées par les participants. Ils ne valent pas réception juridique des travaux.</li>
