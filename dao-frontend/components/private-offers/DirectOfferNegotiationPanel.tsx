@@ -108,8 +108,8 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
       <p className="mt-1 text-sm text-muted">Offres privées sur vos lots, sans publication ni revue. Seuls le Client et le professionnel concerné les voient.</p>
     </header>
     {view.viewer_role === 'contractor' && view.eligible_lots.length > 0 && <form onSubmit={submit} className="grid gap-3 rounded-panel border border-deck-line p-4 sm:max-w-xl">
-      <label className="grid gap-1 text-sm font-semibold">Lot
-        <select required aria-label="Lot" className="rounded-field border border-deck-line bg-deck-card p-3" value={form.requestId}
+      <label className="grid gap-1 text-sm font-semibold">Lot privé
+        <select required aria-label="Lot privé" className="rounded-field border border-deck-line bg-deck-card p-3" value={form.requestId}
           onChange={e => { commandKey.current.done(); setForm({ ...initial, requestId: e.target.value }); }}>
           <option value="">Choisir un lot</option>
           {view.eligible_lots.map(l => <option key={l.request_id} value={l.request_id}>{l.title}</option>)}
