@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
 import { syntheticLabel } from "./transaction-fixtures";
 
-// #1124 — Recette ciblée D16 (clôture, réouverture, soldes inconnus, historique/actuel)
+// #1124 — Recette ciblée D16 (clôture, réouverture, soldes inconnus, comparaison À la clôture du / Aujourd'hui)
 // et D02 (lot non attribué restant avant et après clôture) sur données synthétiques isolées.
 test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
 
@@ -16,7 +16,7 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
     await waitForContent(page);
   };
 
-  // 1. Le Client crée un chantier avec deux lots (Lot 1 attribué ensuite, Lot 2 non attribué).
+  // 1. Le Client crée un chantier avec deux lots garantis (sans condition).
   const client = await as("clientA");
   await open(client, "/app/projects/new");
   await client.getByTestId("entry-marketplace").click();
@@ -31,22 +31,20 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   const projectId = /projects\/([0-9a-f-]{36})/.exec(client.url())![1];
   await waitForContent(client);
 
-  // Ajouter le 2e lot avant envoi pour tester D02 (lot non attribué).
+  // Ajouter obligatoirement le 2e lot avant envoi (D02).
   await open(client, `/app/projects/${projectId}/review`);
   const addLotBtn = client.getByRole("button", { name: /Ajouter un lot/i });
-  if (await addLotBtn.count()) {
-    await addLotBtn.click();
-    const lotInputs = client.getByLabel(/Nom du lot|Intitulé du lot/i);
-    if (await lotInputs.count() >= 2) {
-      await lotInputs.nth(0).fill(lot1Title);
-      await lotInputs.nth(1).fill(lot2Title);
-    }
-  }
+  await expect(addLotBtn).toBeVisible({ timeout: 20_000 });
+  await addLotBtn.click();
+  const lotInputs = client.getByLabel(/Nom du lot|Intitulé du lot/i);
+  await expect(lotInputs).toHaveCount(2, { timeout: 10_000 });
+  await lotInputs.nth(0).fill(lot1Title);
+  await lotInputs.nth(1).fill(lot2Title);
   await client.getByRole("button", { name: "Envoyer mon dossier" }).click();
   await expect(client).toHaveURL(new RegExp(`/app/projects/${projectId}$`), { timeout: 30_000 });
   await waitForContent(client);
 
-  // 2. D.A.O. approuve et publie.
+  // 2. D.A.O. approuve et publie les deux lots.
   const staff = await as("admin");
   await open(staff, "/app/dao/review");
   const row = staff.getByRole("grid", { name: "Revues en attente" }).getByRole("row").filter({ hasText: title }).first();
@@ -65,15 +63,18 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(staff).toHaveURL(/\/app\/publications\/[0-9a-f-]{36}/, { timeout: 30_000 });
   const publicationId = /publications\/([0-9a-f-]{36})/.exec(staff.url())![1];
 
-  // 3. L'Artisan répond uniquement sur le premier lot ; le 2e reste non attribué (D02).
+  // 3. L'Artisan répond uniquement sur lot1Title et décoche lot2Title (réutilisation artisan-awarded-multilot).
   const artisan = await as("artisanA");
   await open(artisan, `/app/artisan/publications/${publicationId}`);
-  await artisan.getByLabel("Prix proposé (TND)").first().fill("1500");
-  await artisan.getByLabel("Délai (jours)").first().fill("5");
-  await artisan.getByLabel("Proposition technique / inclusions").first().fill("Lot 1 uniquement (test D16/D02).");
+  await artisan.getByRole("article").filter({ has: artisan.getByRole("heading", { name: lot2Title, exact: true }) }).getByLabel("Répondre à ce lot").uncheck();
+  const lot1Region = artisan.getByRole("region", { name: `Prix du lot ${lot1Title}`, exact: true });
+  await lot1Region.getByLabel("Prix proposé (TND)").fill("1500");
+  await lot1Region.getByLabel("Délai (jours)").fill("5");
+  await lot1Region.getByLabel("Proposition technique / inclusions").fill("Lot 1 uniquement (test D16/D02).");
   await artisan.getByRole("button", { name: "Envoyer le devis" }).click();
   await expect(artisan.getByRole("heading", { name: "Offre envoyée" })).toBeVisible();
 
+  // Attribution du Lot 1 uniquement ; Lot 2 reste non attribué.
   await open(client, `/app/publications/${publicationId}#offres`);
   const comparison = client.getByRole("heading", { name: "Comparer les offres" }).locator("..");
   await expect(comparison.getByRole("button", { name: "Choisir cette offre" }).first()).toBeVisible();
@@ -81,40 +82,62 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await comparison.getByRole("button", { name: "Confirmer mon choix" }).click();
   await expect(comparison.getByText("Lot attribué", { exact: true })).toBeVisible();
 
+  // D02 — Avant clôture : vérifier le statut du lot non attribué (lot2Title) sur la publication.
+  await open(client, `/app/publications/${publicationId}`);
+  const lot2Card = client.getByRole("article").filter({ has: client.getByRole("heading", { name: lot2Title, exact: true }) });
+  await expect(lot2Card).toBeVisible({ timeout: 20_000 });
+  await expect(lot2Card).not.toContainText("Lot attribué");
+
   // 4. D16 — Soldes inconnus (« À préciser ») tant que l'historique n'est pas complet.
   await open(client, `/app/native-execution/${projectId}?section=versements`);
   await expect(client.getByTestId("payments-balance")).toContainText("À préciser", { timeout: 20_000 });
   await expectNoHorizontalOverflow(client);
 
-  // 5. D02 + D16 — Avant clôture : vérifier réception, solde inconnu « À préciser », puis clôturer.
+  // 5. D16 — Clôture avec point ouvert (solde inconnu) : renseigner le motif et confirmer « Clôturer quand même ».
   await open(client, `/app/native-execution/${projectId}?section=reception`);
   await expect(client.getByTestId("project-reception")).toBeVisible({ timeout: 20_000 });
   await expect(client.getByTestId("reception-balance")).toContainText("À préciser");
-  await expectNoHorizontalOverflow(client);
+  const closureCard = client.getByTestId("project-closure");
+  await expect(closureCard).toContainText("Lots avec un solde inconnu : 1");
+  await closureCard.getByRole("button", { name: "Clôturer le chantier" }).click();
+  await expect(closureCard.getByText(/Pourquoi clôturer maintenant \?/)).toBeVisible();
+  await closureCard.getByRole("textbox").fill("Clôture D16 avec solde inconnu (test)");
+  await closureCard.getByRole("button", { name: "Clôturer quand même", exact: true }).click();
+  await expect(closureCard).toContainText("Chantier clôturé", { timeout: 20_000 });
+  await expect(closureCard).toContainText("Explication donnée à la clôture : Clôture D16 avec solde inconnu (test)");
 
-  await client.getByRole("button", { name: "Clôturer le chantier" }).click();
-  await expect(client.getByTestId("project-closed")).toContainText("Chantier clôturé", { timeout: 20_000 });
-
-  // D16 — État actuel = Terminé / Chantier clôturé sur la fiche projet.
-  await open(client, `/app/projects/${projectId}`);
-  const hero = client.getByTestId("project-hero");
-  await expect(hero).toContainText("Terminé", { timeout: 20_000 });
-  await expect(hero).toContainText("Chantier clôturé");
+  // Vérifier les deux sections « À la clôture du ... » et « Aujourd’hui » à la clôture.
+  await expect(closureCard.getByRole("heading", { name: /^À la clôture du / })).toBeVisible();
+  await expect(closureCard.getByRole("heading", { name: "Aujourd’hui", exact: true })).toBeVisible();
+  await expect(closureCard.locator("ul").first()).toContainText("Lots avec un solde inconnu : 1");
   await expectNoHorizontalOverflow(client);
 
   // D02 — Après clôture, le lot non attribué reste visible et non attribué sur la publication.
   await open(client, `/app/publications/${publicationId}`);
-  await expect(client.locator("main")).toContainText(title);
+  const lot2AfterClose = client.getByRole("article").filter({ has: client.getByRole("heading", { name: lot2Title, exact: true }) });
+  await expect(lot2AfterClose).toBeVisible({ timeout: 20_000 });
+  await expect(lot2AfterClose).not.toContainText("Lot attribué");
+
+  // 6. D16 — Modifier la situation actuelle (marquer l'historique des paiements complet) et comparer
+  // « À la clôture du ... » (inchangé = 1) vs « Aujourd’hui » (mis à jour = 0 / disparu).
+  await open(client, `/app/native-execution/${projectId}?section=versements`);
+  await client.getByTestId("lot-payments").getByTestId("payment-lot").getByRole("button", { name: "Tous les paiements sont saisis" }).click();
+  await open(artisan, `/app/native-execution/${projectId}?section=versements`);
+  await artisan.getByTestId("lot-payments").getByTestId("payment-lot").getByRole("button", { name: "Oui, l’historique est complet" }).click();
+  await expect(artisan.getByTestId("payment-message")).toContainText("Historique complet");
+
+  await open(client, `/app/native-execution/${projectId}?section=reception`);
+  await expect(closureCard.locator("ul").first()).toContainText("Lots avec un solde inconnu : 1");
+  await expect(closureCard.getByText("Lots avec un solde inconnu : 1")).toHaveCount(1);
   await expectNoHorizontalOverflow(client);
 
-  // 6. D16 — Réouverture du chantier avec motif, puis vérification de l'état actuel rouvert.
-  await open(client, `/app/native-execution/${projectId}?section=reception`);
-  await expect(client.getByRole("button", { name: "Rouvrir le chantier" })).toBeVisible({ timeout: 20_000 });
-  await client.getByRole("button", { name: "Rouvrir le chantier" }).click();
-  await expect(client.getByText("Pourquoi rouvrir ce chantier ?")).toBeVisible();
-  await client.getByRole("textbox").fill("Vérification D16 réouverture (test)");
-  await client.getByRole("button", { name: "Rouvrir", exact: true }).click();
+  // 7. D16 — Réouverture du chantier avec motif.
+  await expect(closureCard.getByRole("button", { name: "Rouvrir le chantier" })).toBeVisible({ timeout: 20_000 });
+  await closureCard.getByRole("button", { name: "Rouvrir le chantier" }).click();
+  await expect(closureCard.getByText("Pourquoi rouvrir ce chantier ?")).toBeVisible();
+  await closureCard.getByRole("textbox").fill("Vérification D16 réouverture (test)");
+  await closureCard.getByRole("button", { name: "Rouvrir", exact: true }).click();
   await expect(client.locator("main").getByRole("status")).toContainText("Chantier rouvert.", { timeout: 20_000 });
-  await expect(client.getByRole("button", { name: "Clôturer le chantier" })).toBeVisible();
+  await expect(closureCard.getByRole("button", { name: "Clôturer le chantier" })).toBeVisible();
   await expectNoHorizontalOverflow(client);
 });
