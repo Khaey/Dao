@@ -12,15 +12,17 @@ import { isReady } from '../client/CommercialProgress';
 import ProjectBudget, { useProjectBudget } from '../execution-native/ProjectBudget';
 import GlobalCost, { useDirectSpend } from '../supply/GlobalCost';
 import { SupplyCard } from '../supply/BuyerPages';
+import HolderLotFinances from './HolderLotFinances';
 export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { activeRequests, budgetWarning, canEdit, commercial, id, isClient, lotName, lotStatus, project, requestCountLabel, toneOf, totalLotBudget } = ctx;
   // Le rôle concerne ce chantier. L’API Budget vérifie elle-même chaque lecture.
   const viewer = ctx.trackedDecisions.view;
   const manager = viewer?.projectId === id && viewer?.viewerRole === 'manager';
-  const canRead = isClient || canEdit || manager;
+  const canRead = isClient || manager;
   const read = useProjectBudget(canRead ? id : null);
   const snapshot = read.data;
   const spend = useDirectSpend(isClient ? id : null);
+  if (!canRead) return <HolderLotFinances projectId={id} />;
   const lots = new Map(snapshot?.lots.map(lot => [lot.requestId, lot]));
   const budgetRows: BudgetRow[] = activeRequests.map((request, index) => ({ request, index }));
   const agreedOf = (request: BudgetRow['request']) => {

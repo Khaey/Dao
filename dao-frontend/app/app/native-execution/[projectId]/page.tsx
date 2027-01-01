@@ -26,6 +26,7 @@ import { isDaoStaff, type AppRole } from '../../../../lib/roles';
 type Section = 'planning' | 'journal' | 'metres' | 'perimetre' | 'choix' | 'versements' | 'reception' | 'documents' | 'conditions';
 type ProjectDocument = { id: string; owner_id: string; original_name: string; status: string; share_scope: string };
 const sectionLabels: Record<Section, string> = { planning: 'Lots et planning', journal: 'Carnet de chantier', metres: 'Quantités réalisées', perimetre: 'Modifications des travaux', choix: 'Choix du Client', versements: 'Paiements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions' };
+const sectionFromQuery = (wanted: string | null): Section => wanted && Object.prototype.hasOwnProperty.call(sectionLabels, wanted) ? wanted as Section : 'planning';
 
 /**
  * « Suivi du chantier » (#387 phase 2): the single entry for following works. Every existing module stays, grouped in
@@ -40,7 +41,9 @@ export default function ProjectFollowUpPage() {
   const [viewer, setViewer] = useState<{ userId: string; owner: boolean; staff: boolean } | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const search = useSearchParams(), choiceParam = search.get('choix');
-  const [section, setSection] = useState<Section>(() => { const wanted = search.get('section'); return wanted && wanted in sectionLabels ? wanted as Section : 'planning'; });
+  const sectionParam = search.get('section'), requestedLot = search.get('lot');
+  const [section, setSection] = useState<Section>(() => sectionFromQuery(sectionParam));
+  useEffect(() => { setSection(sectionFromQuery(sectionParam)); }, [sectionParam]);
   const [settled, setSettled] = useState(false);
   const journals = useLiveJournals(projectId ? [projectId] : []);
   const journalLive = journals.includes(projectId);
@@ -85,7 +88,7 @@ export default function ProjectFollowUpPage() {
   }, []);
   const choose = (next: Section) => {
     setSection(next);
-    try { const url = new URL(window.location.href); if (next === 'planning') url.searchParams.delete('section'); else url.searchParams.set('section', next); url.searchParams.delete('choix'); url.searchParams.delete('de'); window.history.replaceState(window.history.state, '', url.pathname + url.search); } catch { /* history indisponible */ }
+    try { const url = new URL(window.location.href); if (next === 'planning') url.searchParams.delete('section'); else url.searchParams.set('section', next); url.searchParams.delete('choix'); url.searchParams.delete('de'); url.searchParams.delete('lot'); window.history.replaceState(null, '', url.pathname + url.search); } catch { /* history indisponible */ }
   };
 
   const choicesHome = { href: `/app/native-execution/${projectId}?section=choix`, label: 'Choix du Client' };
@@ -117,7 +120,7 @@ export default function ProjectFollowUpPage() {
       <p className="rounded-xl bg-sand px-4 py-3 text-sm text-black/65">Métrés d’exécution des ouvrages attribués : dimensions relevées sur le chantier, avec leur provenance, leurs révisions et leur validation. Ils ne modifient ni la version attribuée, ni le budget prévisionnel, ni aucun paiement.</p>
       <ProjectTakeoffs projectId={projectId} mode="execution" />
     </>}
-    {current === 'perimetre' && viewer && <LotScopeChanges projectId={projectId} canSeeTakeoffs={viewer.owner || viewer.staff} />}
+    {current === 'perimetre' && viewer && <LotScopeChanges projectId={projectId} requestedLot={requestedLot} canSeeTakeoffs={viewer.owner || viewer.staff} />}
     {current === 'choix' && <ContractorChoices projectId={projectId} home={choicesHome} />}
     {current === 'versements' && viewer && <LotPayments projectId={projectId} />}
     {current === 'reception' && viewer && <ProjectReception projectId={projectId} />}

@@ -39,6 +39,19 @@ export async function lotPaymentsCases(db, test, { U, as }) {
     eq(pro.viewerRole, 'contractor'); eq(pro.canDeclare, false);
   });
 
+  await test('payments: two lots for one holder, separate parties and read-only manager', async () => {
+    const expected = (await db.query('select ai.id from public.award_items ai join public.contractor_profiles cp on cp.id=ai.contractor_id where ai.project_id=$1 and cp.user_id=$2 and ai.active', [award.project_id, U.general])).rows.map(r => r.id).sort();
+    ok(expected.length >= 2, 'two distinct awarded lots for general contractor');
+    const holder = await as('general', () => read(award.project_id));
+    eq(JSON.stringify(holder.lots.map(l => l.awardItemId).sort()), JSON.stringify(expected));
+    ok(holder.lots.every(l => l.viewerRole === 'contractor' && l.summary.agreedMillimes && l.summary.revisedMillimes), 'holder receives only own summaries');
+    const client = await as('clientA', () => read(award.project_id));
+    ok(client.lots.some(l => l.awardItemId === award.id) && expected.every(id => client.lots.some(l => l.awardItemId === id)), 'client sees own project lots');
+    const manager = await as('admin', () => read(award.project_id));
+    ok(manager.lots.length >= 3 && manager.lots.every(l => l.viewerRole === 'observer' && !l.canDeclare && !l.canRequest), 'manager read only');
+    for (const outsider of ['clientB', 'proB']) await as(outsider, () => rejects(() => read(award.project_id), '42501'));
+  });
+
   await test('payments: strict input, only the Client declares', async () => {
     await as('proA', () => rejects(() => cmd('declare', base), '42501', 'payment_client_only'));
     await as('clientA', async () => {

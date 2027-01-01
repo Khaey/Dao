@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 
 test.setTimeout(100000);
-test.use({actionTimeout:15000});
+test.use({actionTimeout:15000,screenshot:'off',trace:'off',video:'off'});
 async function enter(page:Page, role:'Artisan'|'Client'|'Architecte') {
   await page.getByRole('button',{name:new RegExp(role)}).click();
   const app=page.frameLocator('iframe');
@@ -20,7 +20,7 @@ function monitor(page:Page,info:TestInfo) {
     const app=page.frameLocator('iframe');
     await expect(page.getByText(info.project.name==='mobile'?'Démo':'Mode démonstration',{exact:true})).toBeVisible();
     expect(await app.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-    await page.screenshot({path:info.outputPath(label+'.png')});
+    if (!label.startsWith('budget')) await page.screenshot({path:info.outputPath(label+'.png')});
     expect(effects).toEqual([]);
   };
 }
@@ -121,7 +121,7 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   await expect(app.locator('main')).toContainText('Études et implantation');
   const tiles=app.getByTestId('project-budget-tiles');
   await expect(tiles.locator(':scope > div')).toHaveCount(4);
-  expect(await tiles.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(info.project.name==='mobile'?2:4);
+  expect(await tiles.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
   const changes=tiles.locator(':scope > div').nth(2);
   await expect(changes).toContainText('Aucune');
   await expect(changes).toContainText('modification acceptée');

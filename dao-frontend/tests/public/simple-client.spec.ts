@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Les captures de visa des budgets sont produites localement.
+test.use({ screenshot: 'off', trace: 'off', video: 'off' });
+
 // #915, décision d'Ahmed (25/12/2026) : premier lot créé avec le chantier, une seule prochaine étape, menu court au départ.
 const id = '20000000-0000-4000-8000-000000000001';
 const userId = '10000000-0000-4000-8000-000000000001';
@@ -409,7 +412,6 @@ test('budget : budget absent ou non renseigné ne devient pas un solde nul', asy
   await expect(changes).not.toContainText(/0\s*TND/);
   await tiles.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await expect(changes).toBeInViewport({ ratio: 1 });
-  await page.screenshot({ path: test.info().outputPath('budget-absent.png'), scale: 'css' });
 
   unavailable = true;
   await page.reload();

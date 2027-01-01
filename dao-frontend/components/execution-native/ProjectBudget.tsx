@@ -7,7 +7,6 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Coins, FilePen, Layers } from 'lucide-react';
 import SummaryTile, { summaryGrid } from '../project-tabs/SummaryTile';
-import { cn } from '../../lib/utils';
 import { DataTable, type DataColumn } from '../ui/data-table';
 import { StatusBadge } from '../ui/layout';
 import { Card, SectionHeading } from '../ui';
@@ -18,6 +17,7 @@ import { formatMillimes, paymentAmount } from '../../lib/money';
 import { overpaidNet } from '../payments/balance';
 import type { MoneySummary } from '../payments/model';
 import { WorkItemsError, workItemsApi } from '../work-items/workItemsApi';
+import { missingBudgetExplanation } from './budget-indicators';
 
 type Coverage = { totalItems: number; pricedItems: number; status: 'no_items' | 'complete' | 'partial' | 'unavailable' };
 type BudgetLot = {
@@ -76,6 +76,7 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     { id: 'holder', header: 'Titulaire', hideBelow: 'lg', cell: l => l.awarded?.contractorName ?? 'Non attribué' },
   ], [tracked]);
   const planned = data?.planned.available ? data.planned : null;
+  const explanation = data ? missingBudgetExplanation(data.planned.available, data.awarded.count > 0) : [];
   const range = (min: number | null, max: number | null) => min == null || max == null ? 'Indisponible' : min === max ? formatMillimes(min) : `${formatMillimes(min).replace(/\sTND$/, '')} – ${formatMillimes(max)}`;
   return <Card className="space-y-4 p-5 sm:p-6" data-testid="project-budget">
     <SectionHeading title="Budget du chantier" description="Prévu, attribué et modifications acceptées, côte à côte. Information non contractuelle : aucune facture, dette ni paiement n’en découle." />
@@ -83,12 +84,13 @@ export default function ProjectBudget({ read }: { read: BudgetRead }) {
     {state === 'forbidden' && <p className="text-sm text-ink/60">Le budget est réservé au Client propriétaire et au gestionnaire du chantier.</p>}
     {state === 'error' && <p role="alert" className="text-sm text-red-700">Budget indisponible pour le moment.</p>}
     {state === 'ready' && data && <>
-      <div className={cn(summaryGrid, 'grid-cols-2 gap-2 min-[701px]:grid-cols-4')} data-testid="project-budget-tiles">
-        <SummaryTile mobileReadable icon={<Calculator size={20} />} label="Prévu (estimation privée)" mobileLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : '—'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC${planned.totals.daoEstimatedLines ? ' · prix estimés par D.A.O.' : ''}` : 'Aucune estimation'} />
-        <SummaryTile mobileReadable icon={<Layers size={20} />} label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : '—'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : 'Aucun lot attribué'} />
-        <SummaryTile mobileReadable icon={<FilePen size={20} />} label={data.acceptedChanges.acceptedCount ? 'Modifications acceptées' : 'modification acceptée'} mobileLabel={data.acceptedChanges.acceptedCount ? 'Modifications' : 'modification acceptée'} value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : 'Aucune'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : null} />
-        <SummaryTile mobileReadable icon={<Coins size={20} />} label="Attribué révisé" mobileLabel="Révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint="Attribué + modifications acceptées" />
+      <div className={summaryGrid} data-testid="project-budget-tiles">
+        <SummaryTile mobileReadable icon={<Calculator size={20} />} label="Prévu (estimation privée)" mobileLabel="Prévu" value={planned ? range(planned.totals.ttcMinMinor, planned.totals.ttcMaxMinor) : '—'} hint={planned ? `${planned.approved ? 'Approuvée' : 'Calculée'} · ${planned.coverage.pricedLines}/${planned.coverage.totalLines} lignes chiffrées · TTC${planned.totals.daoEstimatedLines ? ' · prix estimés par D.A.O.' : ''}` : null} />
+        <SummaryTile mobileReadable icon={<Layers size={20} />} label="Attribué" value={data.awarded.count ? formatMillimes(data.awarded.amountMillimes) : '—'} hint={data.awarded.count ? `${data.awarded.count} lot(s)` : null} />
+        <SummaryTile mobileReadable icon={<FilePen size={20} />} label={data.acceptedChanges.acceptedCount ? 'Modifications acceptées' : 'modification acceptée'} mobileLabel="Modifs." value={data.acceptedChanges.acceptedCount ? signed(data.acceptedChanges.netMillimes) : 'Aucune'} hint={data.acceptedChanges.acceptedCount ? `+ ${formatMillimes(data.acceptedChanges.plusMillimes) || '0 TND'} · − ${formatMillimes(data.acceptedChanges.minusMillimes) || '0 TND'}` : null} />
+        <SummaryTile mobileReadable icon={<Coins size={20} />} label="Attribué révisé" mobileLabel="Révisé" value={data.awarded.count ? formatMillimes(data.revisedAwardedMillimes) : '—'} hint={data.awarded.count ? "Attribué + modifications acceptées" : null} />
       </div>
+      {explanation.length > 0 && <p className="text-sm text-ink/75" data-testid="budget-missing-explanation">{explanation.map((text, index) => <span key={text}>{index ? ' ' : ''}{text}</span>)}</p>}
       <div className="rounded-xl bg-sand p-3 text-sm text-ink" data-testid="budget-payments">
         <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
           <div className="flex gap-2"><dt>Payé</dt><dd className="font-semibold">{payments && data.paidMillimes == null ? 'À préciser' : paymentAmount(data.paidMillimes)}</dd></div>
