@@ -203,7 +203,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
     const checkbox = quantities.getByRole('checkbox', { name, exact: true });
     await expect(checkbox).not.toBeChecked();
     await checkbox.check();
-    const row = quantities.getByRole('row').filter({ has: checkbox });
+    const row = quantities.getByRole('row').filter({ has: page.getByRole('checkbox', { name, exact: true }) });
     await expect(row).toContainText(work);
     const select = row.getByLabel(name.replace('Conserver', 'Ouvrage du référentiel'), { exact: true });
     if (await select.count()) await expect(select.locator('option:checked')).toHaveText(work);
