@@ -108,14 +108,17 @@ test('planning privé : lots attribués, dates absentes, suivi déclaratif et ar
 });
 
 test('planning privé : chargement, absence, refus et erreur restent distincts', async ({ page, e2eClient }, testInfo) => {
-  let mode: 'loading' | 'empty' | 'refused' | 'failed' = 'loading';
+  let mode: 'loading' | 'empty' | 'awarded' | 'refused' | 'failed' = 'loading';
   let releaseLoading: (() => void) | null = null;
   await page.route(/\/api\/projects\/native-execution\?/, async route => {
     if (mode === 'loading') await new Promise<void>(resolve => { releaseLoading = resolve; });
     if (mode === 'refused') return fulfillJson(route, 403, { code: 'FORBIDDEN', error: 'Accès refusé.' });
     if (mode === 'failed') return fulfillJson(route, 503, { code: 'UNAVAILABLE', error: 'Indisponible.' });
     const projectId = new URL(route.request().url()).searchParams.get('project_id') ?? '';
-    return fulfillJson(route, 200, { data: nativePlan(projectId, [lot(LOT_UNAWARDED, 'Lot privé sans attribution', null)]) });
+    const lots = mode === 'awarded'
+      ? [lot(LOT_UNDATED, 'Lot privé simple sans dates', AWARD_UNDATED)]
+      : [lot(LOT_UNAWARDED, 'Lot privé sans attribution', null)];
+    return fulfillJson(route, 200, { data: nativePlan(projectId, lots) });
   });
 
   await login(page, e2eClient!);
@@ -127,6 +130,17 @@ test('planning privé : chargement, absence, refus et erreur restent distincts',
   mode = 'empty';
   releaseLoading?.();
   await expect(page.getByText('Aucun lot attribué', { exact: true })).toBeVisible();
+
+  mode = 'awarded';
+  await page.reload();
+  const planning = page.getByRole('region', { name: 'Planning des lots attribués' });
+  await expect(planning.getByText('Lot privé simple sans dates')).toBeVisible();
+  await expect(planning.getByText('À planifier', { exact: false })).toBeVisible();
+  await expect(planning.getByText('Dates non renseignées')).toHaveCount(0);
+  await expect(planning.getByRole('link', { name: 'Ouvrir le suivi du chantier →' })).toBeVisible();
+  await testInfo.attach('planning-prive-simple-fr-' + testInfo.project.name, {
+    body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
+  });
 
   mode = 'refused';
   await page.reload();
