@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 
 // Simulateur public (#601) sans compte ni Supabase : la façade et l'envoi du PDF sont simulés
@@ -61,6 +63,7 @@ test('simulateur : questions au clic, rapport chiffré par poste, PDF par e-mail
   await expect(panel.getByText(/non contractuelle/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Premium' }).click();
   await expect(panel.getByText('135 000 – 225 000')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Recevoir .*rapport.*PDF/ })).toHaveCount(1);
   const shot = testInfo.outputPath(`simulateur-rapport-${testInfo.project.name}.png`);
   await page.screenshot({ path: shot, fullPage: true });
   await testInfo.attach(`simulateur-rapport-${testInfo.project.name}`, { path: shot, contentType: 'image/png' });
@@ -127,23 +130,49 @@ test('simulateur : ouverture limitée, le prix s’affiche sans demander de coor
   expect(posts).toHaveLength(0);
 });
 
-test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }) => {
-  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } }));
+test('simulateur : sans prix vérifié, aucun montant n’est affiché', async ({ page }, testInfo) => {
+  const posts: any[] = [];
+  await page.route('**/api/public/simulator', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: { ...catalog, rates: [], sources: [] } } });
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({ json: { data: { reference: 'SIM-261230-ABCDE', email: 'sami@example.tn' } } });
+  });
   await page.goto('/simulateur');
   await page.getByRole('button', { name: /Rénover mon logement/ }).click();
   await page.getByRole('button', { name: /Un appartement/ }).click();
   await page.getByRole('button', { name: /Salle de bain/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Tout refaire/ }).click();
+  const dimension = page.getByRole('textbox', { name: /Autre valeur/ });
+  await dimension.fill('4.55');
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+  await dimension.fill('4.5');
+  const savedSize = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('dao-simulateur-session') ?? '{}').answers?.sizes?.bathroom);
+  await expect.poll(savedSize).toBe(4.5);
+  await dimension.fill('4,5');
+  await expect.poll(savedSize).toBe(4.5);
+  await expect(dimension).toHaveAttribute('aria-invalid', 'false');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /^Tunis/ }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('button', { name: /Je me renseigne/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Rénovation : salle de bain à Tunis/ })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toBeVisible();
+  await expect(page.getByText(/salle de bain 4,5 m²/i).first()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1098-salle-de-bain-4-5.png'), fullPage: true });
+  await testInfo.attach('1098-salle-de-bain-4-5', { path: testInfo.outputPath('1098-salle-de-bain-4-5.png'), contentType: 'image/png' });
   await expect(page.locator('body')).not.toContainText(/\d TND/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: /^Recevoir .*rapport.*PDF/ }).first().click();
+  await page.getByLabel('Prénom').fill('Sami');
+  await page.getByLabel('Nom', { exact: true }).fill('Ben Ali');
+  await page.getByLabel('Téléphone mobile').fill('+216 98 123 456');
+  await page.getByLabel('Adresse e-mail').fill('sami@example.tn');
+  await page.getByRole('checkbox', { name: /J’accepte que D\.A\.O\./ }).check();
+  await page.getByRole('button', { name: 'Recevoir mon rapport gratuit' }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].answers.sizes.bathroom).toBe(4.5);
 });
 
 test('simulateur : onglet ouvert réactualise la façade et retire les anciens montants', async ({ page }) => {
@@ -175,7 +204,9 @@ test('simulateur : onglet ouvert réactualise la façade et retire les anciens m
     ...catalog, rates: [], sources: [], guides: [{ ...catalog.rates[1], source: catalog.sources[0] }]
   } } }));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByText('Repère national hors options')).toBeVisible();
+  const nationalGuide = page.getByText('Repère national hors options');
+  if (page.viewportSize()!.width < 701) await expect(nationalGuide).toBeHidden();
+  else await expect(nationalGuide).toBeVisible();
   await expect(page.getByRole('tabpanel').getByText('240 000 TND à 300 000 TND').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
@@ -333,4 +364,109 @@ test('simulateur : choix sans doublon, « Passer » sans choix seulement, fin ja
   await expect(room(/^Continuer$/)).toHaveCount(0); await expect(room(/^Passer$/)).toBeVisible();
   await room(/Jardin/).click();
   await expect(room(/^Passer$/)).toHaveCount(0); await expect(room(/^Continuer$/)).toBeVisible();
+});
+
+test('simulateur #1098 : commerce 80 m², correction 400 m² et reprise après indisponibilité', async ({ page }, testInfo) => {
+  let unavailable = false;
+  const data = { ...catalog, rates: [rate({ projectKind: 'building', scope: 'commercial', variant: 'confort', min: 1_000_000, max: 1_200_000, label: 'Commerce test' }), rate({ measure: 'duration', projectKind: 'building', scope: 'commercial', variant: 'all', min: 450, max: 780, label: 'Durée test issue de la ligne DEV explicitement fictive' })] };
+  await page.route('**/api/public/simulator', route => unavailable ? route.fulfill({ status: 503, json: { error: 'Test' } }) : route.fulfill({ json: { data } }));
+  await page.goto('/simulateur?projet=building');
+  await page.getByRole('button', { name: /^Commerce/ }).click();
+  await page.getByRole('button', { name: /^2 niveaux/ }).click();
+  const dimension = page.getByRole('textbox', { name: /Autre valeur/ });
+  await dimension.fill('-80');
+  await expect(page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+  await dimension.fill('80');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Non/ }).click();
+  await page.getByRole('button', { name: /^Tunis/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByText(/Surface totale déclarée : 80 m² sur 2 niveaux/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('80 000 TND à 96 000 TND').first()).toBeVisible();
+  await expect(page.getByTestId('simulator-kpi-duration')).not.toHaveText('À venir');
+  const pdfAction = page.locator('[data-testid="simulator-report-action"]:visible');
+  await expect(pdfAction).toHaveCount(1);
+  await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
+  await expect(summaryValues).toHaveCount(4);
+  const summaryTiles = summaryValues.locator('xpath=../..');
+  const summaryBounds = await summaryTiles.evaluateAll(nodes => nodes.map(node => {
+    const { top, height } = node.getBoundingClientRect();
+    return { top: Math.round(top), height: Math.round(height) };
+  }));
+  expect(new Set(summaryBounds.map(tile => tile.top)).size).toBe(1);
+  expect(new Set(summaryBounds.map(tile => tile.height)).size).toBe(1);
+  const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth));
+  expect(summaryFits).toBe(true);
+  const complexityWord = summaryValues.filter({ hasText: 'Intermédiaire' }).locator('span').first();
+  await expect(complexityWord).toHaveText('Intermédiaire');
+  // Range measures actual rendered text, not the span's full box: no split word at 390 px.
+  expect(await complexityWord.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getClientRects().length;
+  })).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath('1098-commerce-80.png'), fullPage: true });
+  await testInfo.attach('1098-commerce-80', { path: testInfo.outputPath('1098-commerce-80.png'), contentType: 'image/png' });
+  const area = page.getByLabel('Surface totale construite');
+  await area.fill('400');
+  await expect(page.getByRole('tabpanel').getByText('400 000 TND à 480 000 TND').first()).toBeVisible();
+  unavailable = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('heading', { name: 'Simulateur momentanément indisponible' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1098-indisponible.png'), fullPage: true });
+  unavailable = false;
+  await page.getByRole('button', { name: 'Réessayer' }).click();
+  await expect(page.getByText(/Surface totale déclarée : 400 m² sur 2 niveaux/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('400 000 TND à 480 000 TND').first()).toBeVisible();
+});
+
+test('simulateur #1098 : hangar 25 m²', async ({ page }, testInfo) => {
+  const data = { ...catalog, rates: [rate({ projectKind: 'other', scope: 'hangar', variant: 'metal', min: 200_000, max: 300_000, label: 'Hangar test' }), rate({ measure: 'duration', projectKind: 'other', scope: 'hangar', variant: 'all', min: 90, max: 240, label: 'Durée test issue de la ligne DEV explicitement fictive' })] };
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data } }));
+  await page.goto('/simulateur?projet=other');
+  await page.getByRole('button', { name: /Hangar ou garage/ }).click();
+  await page.getByRole('button', { name: /Charpente métallique/ }).click();
+  await page.getByRole('textbox', { name: /Autre valeur/ }).fill('25');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByRole('button', { name: /^Tunis/ }).click();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await expect(page.getByText(/Hangar à charpente métallique de 25 m²/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('tabpanel').getByText('5 000 TND à 7 500 TND').first()).toBeVisible();
+  await expect(page.getByTestId('simulator-kpi-duration')).not.toHaveText('À venir');
+  const pdfAction = page.locator('[data-testid="simulator-report-action"]:visible');
+  await expect(pdfAction).toHaveCount(1);
+  await expect(pdfAction).toHaveCSS('background-color', 'rgb(242, 107, 29)');
+  const summaryValues = page.locator('[data-testid^="simulator-kpi-"]');
+  await expect(summaryValues).toHaveCount(4);
+  const summaryTiles = summaryValues.locator('xpath=../..');
+  const summaryBounds = await summaryTiles.evaluateAll(nodes => nodes.map(node => {
+    const { top, height } = node.getBoundingClientRect();
+    return { top: Math.round(top), height: Math.round(height) };
+  }));
+  expect(new Set(summaryBounds.map(tile => tile.top)).size).toBe(1);
+  expect(new Set(summaryBounds.map(tile => tile.height)).size).toBe(1);
+  const summaryFits = await summaryValues.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth)); 
+  expect(summaryFits).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('1098-hangar-25.png'), fullPage: true });
+  await testInfo.attach('1098-hangar-25', { path: testInfo.outputPath('1098-hangar-25.png'), contentType: 'image/png' });
+});
+
+// Réutilise les prix de recette de la migration canonique, sans créer de prix.
+test('simulateur #1098 : salle de bain 4,5 m² avec estimation D.A.O. indicative', async ({ page }, testInfo) => {
+  const seed = readFileSync(resolve(process.cwd(), '../dao-backend/supabase/migrations/20261231050000_btp_dao_price_list_v1.sql'), 'utf8');
+  const workPrices = [...seed.matchAll(/^ {2}\(\d+,'([a-z0-9_]+)','([a-z0-9]+)','[^']+',(\d+)/gm)].map(m => ({ code: m[1], unitCode: m[2], amount: Number(m[3]) }));
+  expect(workPrices.length).toBeGreaterThan(0);
+  const source = { code:'estimation-dao', title:'Estimation indicative D.A.O.', publisher:'D.A.O.', kind:'dao_rule', uri:'https://dao.tn/simulateur', publishedOn:null, accessedOn:'2026-12-25' };
+  const data = { ...catalog, rates: [], sources: [], workPrices, guides: [{ ...rate({ projectKind:'renovation', scope:'bathroom', variant:'all', basis:'unit', min:7250000, max:12000000, label:'Salle de bains complète' }), source }] };
+  await page.route('**/api/public/simulator', route => route.fulfill({ json: { data } }));
+  await page.addInitScript(() => { if (!sessionStorage.getItem('dao-simulateur-session')) sessionStorage.setItem('dao-simulateur-session', JSON.stringify({ screen:'report', answers:{ kind:'renovation', dwelling:'apartment', condition:'full', rooms:['bathroom'], sizes:{ bathroom:4.5 }, governorate:'Tunis', timing:'later' } })); });
+  await page.goto('/simulateur');
+  await expect(page.getByRole('heading', { level:1, name:/Rénovation : salle de bain à Tunis/ })).toBeVisible({timeout:10_000});
+  await expect(page.getByText(/salle de bain 4,5 m²/i).first()).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText(/7\s?000 TND à 11\s?500 TND/).first()).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('pas encore relus par un professionnel');
+  await expect(page.getByRole('tabpanel').getByText('Pas encore chiffrable')).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath('1098-salle-de-bain-estimation-indicative.png'),fullPage:true});
+  await testInfo.attach('1098-salle-de-bain-estimation-indicative',{path:testInfo.outputPath('1098-salle-de-bain-estimation-indicative.png'),contentType:'image/png'});
 });

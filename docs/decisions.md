@@ -1,5 +1,11 @@
 # D.A.O. — Décisions métier et techniques validées
 
+## 30 décembre 2026 — Promotion des corrections et délégation du visa Deck
+
+Décision d’Ahmed du 30 décembre 2026 pour toutes les équipes D.A.O., Codex et Claude compris. Pour les corrections validées, conserver la promotion automatique de main vers dao.tn après réussite de la CI et du déploiement DEV. L’ancienne consigne générale « aucun changement en production » ne bloque plus ces fusions. Ne pas modifier DAO_PROD_ENABLED. Respecter les contrôles, les visas Deck et les restrictions propres à chaque mission. Cette autorisation ne couvre ni les interventions directes en production, ni l’activation de fonctions sensibles, ni la publication de tarifs. Vérifier séparément les résultats DEV et dao.tn et consigner les SHA dans le ticket.
+
+[Décision commune du 30 décembre](https://github.com/Khaey/Dao/issues/1108#issuecomment-8233179072). PILOT peut délivrer le visa visuel au nom d’Ahmed pour les corrections conformes à Deck. Cette délégation remplace uniquement l’exigence de visa personnel ci-dessous pour ces corrections. Les preuves visuelles et les autres validations restent obligatoires.
+
 ## 30 décembre 2026 — Synchronisation et visa visuel
 
 Décision d’Ahmed suivie dans [#1108](https://github.com/Khaey/Dao/issues/1108) et consignes visuelles de #1098. Toutes les équipes tiennent GitHub à jour après leurs travaux selon le [guide partagé](pilot/reprise.md). Pour chaque écran modifié, le visa d’Ahmed après comparaison privée des captures 1 440 et 390 px avec Deck précède toute fusion ou activation de fusion automatique. Cette exception remplace les anciennes consignes de fusion immédiate des écrans. Les contrôles CI restent requis.
@@ -399,6 +405,49 @@ Légende : **Livré** = fusionné sur `main` ; **Cadré** = décidé, pas (enti�
 | **Demande de prix sans catalogue**, à deux moments : l'Artisan prépare son devis (sans engagement, il garde un prix), ou réalise le lot attribué (il commande) ; le Client achète pour son chantier. Le fournisseur lit les articles, le lieu et la date ; le nom, l'adresse et le téléphone n'arrivent qu'avec sa commande. **Les prix reçus n'appartiennent qu'au demandeur** : ni le Client, ni l'Artisan, ni un autre fournisseur, ni l'Admin ne les lisent. | En PR | #1088 |
 | Comparaison au **total livré, toutes taxes comprises, à quantité égale** ; une réponse incomplète ou expirée n'est jamais « la moins chère ». Un prix se commande jusqu'à sa date de validité, puis il est ferme. Livraisons partielles : reste = commandé − annulé − (livré − refusé). Annulation acceptée par l'autre partie : seul ce qui n'est pas livré est retiré. Paiements **notés**, jamais encaissés, à part des versements des lots. | En PR | #1088 |
 | **Coût global engagé** du Client = contrats révisés des Artisans + ses achats + ses locations, cautions exclues. Les achats d'un Artisan, compris dans son contrat, ne s'y ajoutent jamais et restent invisibles au Client. | En PR | #1088 |
+
+## 18. Décisions validées du 13 au 30 décembre 2026 (synchronisation Claude, #1108)
+
+Compilation des décisions explicites du propriétaire et de leur état vérifié à la date indiquée. Le
+statut « En ligne » signifie livré sur DEV ou dao.tn ; « Éteint » signifie livré mais désactivé par
+réglage ; « Attend » signifie qu'une décision ou un accord reste à obtenir. Les tarifs, textes juridiques
+et prix non validés ne sont pas repris comme acquis.
+
+| Décision du propriétaire (date) | État | Source |
+| --- | --- | --- |
+| **Visa visuel avant fusion** de tout écran modifié : captures PC 1 440 px et mobile 390 px comparées à la maquette 5, accord d'Ahmed avant fusion (15/12, 30/12). Une CI verte ne vaut pas accord. | En vigueur | [reprise.md](pilot/reprise.md) |
+| **Thème Deck** : composants et jetons partagés uniquement, aucun style local (15/12, 24/12). Menu noir réservé au Gestionnaire et à l'Admin ; Client, Artisan et Architecte ont le menu clair (24/12). | En vigueur | [reprise.md](pilot/reprise.md) |
+| **Contrat facultatif** : un petit chantier peut se faire sans contrat, un grand peut en avoir un (25/12). | En vigueur | Décision du 25/12 |
+| **Réglages paramétrables** : toute règle susceptible de varier (procès-verbal, pièces du badge, validation des métrés) reçoit d'emblée un réglage, au lieu d'être figée (25/12). | En vigueur | #556 §5.1, #911 |
+| **Simplicité** : D.A.O. reste simple pour les utilisateurs simples ; toute nouveauté est facultative et discrète tant qu'on ne s'en sert pas (25/12). | En vigueur | Règle primordiale |
+| **Migrations DEV** : appliquées automatiquement par les agents, jamais à la main par le propriétaire ; supprimer ensuite tout fichier ou objet temporaire (06/11). Une migration qui contient `drop function` fait demander à Supabase une confirmation à l'écran, valable une minute : préférer `create or replace` ou un nouveau nom, ou prévenir le propriétaire et attendre qu'il soit devant un PC (29/12). | En vigueur | Décisions du 06/11 et du 29/12 |
+| **Contrôles métier** : un compte Client ou Artisan ne peut ni répondre à son propre chantier ni se l'attribuer ; l'Artisan qui crée le chantier de son client peut y répondre (29/12). | En ligne DEV et dao.tn (#1057) | #1057 (PR 1058, 1059, 1061) |
+| **Second compte Admin** de dao.tn : compte légitime, invité par le propriétaire (29/12). | Constaté | Décision du 29/12 |
+| **Visites (Admin)** : qui vient sur le site, sans identifier le visiteur sans compte ; totaux conservés 400 jours (28/12). | En ligne dao.tn (#1004) ; accès Admin réel à confirmer | Décision du 28/12 |
+| **Abonnements** : Client sans abonnement, avec commission par chantier ; Artisan et entreprise abonnés ; pas de « Client Pro » ; analyse détaillée des devis après validation des prix (28/12). Tarifs proposés (2 %, 39 et 99 TND) **non validés**. | Éteint en ligne (#974, PR #975) ; tarifs attendent | Décisions du 28/12 |
+| **Architecte / Bureau d'études** : compte distinct, contrôle du chantier, honoraires (28/12). | En ligne DEV et dao.tn (#1014) | Décisions du 28/12 |
+| **Métré sur plan** : maquette validée (28/12). | En développement (#1010) | Décision du 28/12 |
+| **Alertes téléphone** : toutes les notifications D.A.O. y arrivent (28/12). | En développement (#1027) | Décision du 28/12 |
+| **Dépôt Fournisseur / Loueur** : un seul profil, vente et location cochables, ouverture par l'Admin, pas de catalogue au lancement, prix d'achat confidentiels, coût global engagé sans double compte (29/12). | Achats et budget en ligne **éteint** (#1088, PR 1089) ; locations en attente de parité | Section 17 |
+| **Paramètres** : rangement en neuf sujets côté Admin et une page par profil, motif demandé seulement pour les réglages sensibles (29/12). | Rangement fusionné (#1091, PR 1092) ; page par profil en attente de parité | #1091 |
+| **Impossibilité de répondre à soi-même** : voir contrôles métier ci-dessus. | En ligne (#1057) | 29/12 |
+| **Prix du BTP** : garder des prix estimés, les plus réalistes possible, toujours affichés comme indicatifs ; l'architecte les ajustera (25/12). Baisse de 30 % demandée par le propriétaire (27/12). | En ligne (#836) ; à ajuster après ouverture | Décisions du 25/12 et 27/12 |
+| **Analyse des devis** : comparaison des offres ; « Prix du marché » activé le 29/12 ; analyse ouverte aux Clients le 29/12. | En ligne | Décision du 28/12 |
+| **Ouverture de dao.tn au public** : tout le site, comptes compris (25/12). Ouverture effective le 28/12 à 00 h 13. | En ligne | Décision du 25/12 |
+| **Choix des matériaux** par le Client, branché sur les décisions (25/12). | En ligne DEV et dao.tn (#936, PR 939) | Décision du 25/12 |
+| **Réception, garanties et clôture** : procès-verbal paramétrable par chantier (25/12). | En ligne (#911) | Décision du 25/12 |
+| **Carnet de chantier sur téléphone** : photo directe, envoi gardé sans réseau (25/12). | Livré, essayé sur Android le 26/12 (#926) | Décision du 25/12 |
+| **Annuler une action** : verrou des attributions engagées et écrans « Annuler » (25/12). | Livré le 26/12 (#523) | Décision du 25/12 |
+| **Arabe tunisien** : DAO en arabe tunisien ; tout nouveau texte Client ou Artisan a sa version arabe (25/12). | En cours (#922, PR 923) ; textes non relus par le propriétaire | Décision du 25/12 |
+| **Simulateur** : cartes au-delà de maison et rénovation (bâtiment, autre construction), chaque parcours finit par un prix indicatif (21/12). | Maquette proposée, **non lancée** | Décision du 21/12 |
+| **Mode de paiement** (avance, échéance, mensualité, lot, séquestre) : analyse et maquette remises. | **Attend** la décision du propriétaire | Dossier du propriétaire (26/12) |
+| **Contrat à trois parties** (Client, Artisan, D.A.O.) : modèle en ligne, article 4.3 vide. | **Attend** avis juridique et architecte | Dossier du 27/12 |
+| **« J'ai déjà mon artisan »** et **simulateur par taille** : maquettes remises (29/12). | **Attendent** l'accord du propriétaire | Décision du 29/12 |
+| **Avis juridique préliminaire** (30/12, à confirmer par un avocat) : garder paiement direct et acompte ; D.A.O. ne détient pas l'argent des travaux ; commission facturée à part ; attendre le juriste avant de désigner le signataire D.A.O. ; prudence sur le contrôle technique ; préparer la facturation électronique. | Avis reçu, **rien décidé** par le propriétaire | Avis du 30/12 |
+
+**Règle transverse** : toute fonction qui engage de l'argent, une signature, un séquestre ou une facture
+reste désactivée tant que le propriétaire n'a pas décidé et que le juriste et le comptable n'ont pas
+répondu. Aucune activation ne vaut décision de paiement.
 
 ## Questions ouvertes (ne pas trancher sans le propriétaire)
 

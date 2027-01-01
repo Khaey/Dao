@@ -3,7 +3,7 @@
 // (dao_private.setting_definitions) and a CI test fails when they diverge.
 // Defaults reproduce today's hard-coded behaviour: S1 changes nothing.
 
-export const SETTINGS_CATALOG_VERSION = 13;
+export const SETTINGS_CATALOG_VERSION = 14;
 
 export type SettingFamily = 'capability' | 'value' | 'catalog' | 'federated';
 export type SettingWorkspace = 'client' | 'contractor' | 'staff';
@@ -112,6 +112,12 @@ export const SETTINGS_CATALOG: SettingDefinition[] = [
   capability({ key: 'client.project_assistant', scopes: ['global', 'role', 'account'], workspaces: ['client'], delegable: false,
     implemented: true, enforcedBy: ['save_project_assistant_draft_v1'], label: 'Assistant de création de chantier',
     help: 'Le Client décrit son projet et l’assistant prépare les lots. La création manuelle reste toujours possible.' }),
+
+  // #1114: new private existing-team notebook. Default OFF: no activation of new projects
+  // on production. Turning it off prevents new V2 creations without hiding existing notebooks.
+  capability({ key: 'client.existing_team_notebook', scopes: ['global', 'role', 'account'], workspaces: ['client'], delegable: false,
+    default: false, sensitivity: 'sensitive', implemented: true, enforcedBy: ['create_existing_team_v2'],
+    label: 'Suivi avec ses propres artisans', help: 'Le Client démarre un carnet privé sans publication ni invitation obligatoire.' }),
 
   // #936: the awarded Artisan may ask the Client to pick a finish. Default ON, invisible while unused. OFF refuses
   // new choices only; choices already sent can still be answered.

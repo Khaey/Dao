@@ -2,6 +2,12 @@
 
 Référence commune Codex et Claude, établie le 30 décembre 2026 pour [#1108](https://github.com/Khaey/Dao/issues/1108). Chaque agent met à jour les éléments qui changent dans son périmètre. Aucun compte de chat n’est une source de vérité partagée.
 
+## Livraison des corrections validées
+
+Décision d’Ahmed du 30 décembre 2026 pour toutes les équipes D.A.O., Codex et Claude compris. Pour les corrections validées, conserver la promotion automatique de main vers dao.tn après réussite de la CI et du déploiement DEV. L’ancienne consigne générale « aucun changement en production » ne bloque plus ces fusions. Ne pas modifier DAO_PROD_ENABLED. Respecter les contrôles, les visas Deck et les restrictions propres à chaque mission. Cette autorisation ne couvre ni les interventions directes en production, ni l’activation de fonctions sensibles, ni la publication de tarifs. Vérifier séparément les résultats DEV et dao.tn et consigner les SHA dans le ticket.
+
+[Décision commune du 30 décembre](https://github.com/Khaey/Dao/issues/1108#issuecomment-8233179072).
+
 ## Au début ou après une interruption
 
 1. Vérifier le dépôt Khaey/Dao, le vrai SHA de main et la branche de travail. Préserver les modifications locales et celles des autres agents. Utiliser une branche isolée.
@@ -46,7 +52,7 @@ Ces références orientent la recherche. Vérifier les [PR ouvertes](https://git
 
 La maquette 5 « Deck » est l’unique référence pour tous les écrans Client, Artisan et Architecte. Ces règles s’appliquent à toute personne qui modifie ou vérifie ces écrans, démo comprise. Les règles transversales ci-dessous couvrent aussi les autres profils indiqués.
 
-**Avant toute fusion d’un écran modifié**, comparer les captures PC à 1 440 px et mobile à 390 px à la maquette, puis envoyer les deux à Ahmed. Attendre son accord avant toute fusion directe ou activation de la fusion automatique, même si la CI est verte. Cette règle prévaut sur les consignes générales de livraison rapide. Les contrôles techniques obligatoires restent en vigueur.
+**Avant toute fusion d’un écran modifié**, comparer les captures PC à 1 440 px et mobile à 390 px à la maquette, puis transmettre les deux en privé. PILOT peut valider les corrections conformes à Deck par délégation d’Ahmed. Ahmed valide les autres changements visuels. Attendre ce visa avant toute fusion directe ou activation de la fusion automatique, même si la CI est verte. Cette règle prévaut sur les consignes générales de livraison rapide. Les contrôles techniques obligatoires restent en vigueur.
 
 ### Thème et composants
 
@@ -83,3 +89,9 @@ La maquette 5 « Deck » est l’unique référence pour tous les écrans Client
 - Fournir la version en arabe tunisien de tout nouveau texte Client ou Artisan.
 
 Source — Mémoire du projet et décisions d’Ahmed des 15, 22, 24, 25 et 29 décembre 2026.
+
+## Reprise DEV 21 — #1114 (31 décembre 2026)
+
+- Visa visuel Ahmed acquis après corrections Deck, captures PC/mobile privées ; CI [53008821475](https://github.com/Khaey/Dao/actions/runs/53008821475) verte et [#1121](https://github.com/Khaey/Dao/pull/1121) fusionnée (`28539bccccdfeaeba7f860e2b370f9b4b9841c6e`).
+- L’owner DEV 21 tient la fenêtre SQL exclusive [#1114](https://github.com/Khaey/Dao/issues/1114#issuecomment-8264614639). Cinq migrations appliquées une seule fois à Supabase DEV depuis les blobs fusionnés, ledger réel 272 lignes / 236 fichiers Git, huit tables privées V2 RLS activée et sans SELECT direct anon/authenticated. Les tuples exacts sont dans le manifeste cumulatif.
+- Attestation cumulative à fusionner sous les trois gates ; ne pas relancer le SHA intermédiaire sans manifeste complet. Avant libération : vérifier les preuves pré/post-activation, le SHA DEV effectif et la recette fonctionnelle. Capacité désactivée par défaut ; aucune activation PROD. #1119/#1120 restent distinctes pour leur historique à arbitrer.

@@ -8,7 +8,7 @@ export type Topic = { id: TopicId; title: string; icon: LucideIcon; groups: Topi
 
 export const topics: Topic[] = [
   { id: 'create', title: 'Créer et publier', icon: FolderPlus, groups: [
-    { title: 'Nouveau chantier', keys: ['client.project_assistant', 'assistant.ai_model'] },
+    { title: 'Nouveau chantier', keys: ['client.project_assistant', 'assistant.ai_model', 'client.existing_team_notebook'] },
     { title: 'Publication', keys: ['publication.visibility_modes', 'publication.default_submission_days'] },
     { title: 'Invitations', keys: ['client.invite_professionals', 'invitations.ttl_days', 'invitations.reminder_hours_before'] },
   ], links: [

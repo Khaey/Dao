@@ -120,13 +120,18 @@ export async function lotReceptionsCases(db, test, { U, as }) {
       });
       eq(await one('select project_stage from public.projects where id=$1', [project]), 'completed');
       const seen = (await read('proA')).closure; eq(seen.closed, true); eq(seen.reason, null); eq(seen.canReopen, false);
+      eq(seen.remainingAtClosure, null, 'Artisan snapshot hidden ');
       eq(await one(`select remaining->>'openReserves' from public.project_closure_events where project_id=$1`, [project]), '1');
       // Après la réception, un défaut suit le circuit des réserves, même chantier clôturé.
       await reserve('Fissure apparue'); await db.query(`update public.site_technical_reserves set created_at=clock_timestamp()+interval '1 second' where title='Fissure apparue'`);
       eq(lotOf(await read('clientA')).reception.reservesSince, 1);
+      const after = (await read('clientA')).closure;
+      eq(after.remainingAtClosure.openReserves, 1, 'frozen at closure ');
+      eq(after.remaining.openReserves, 2, 'current reserves ');
       await as('clientA', async () => {
         await guarded(() => send('reopen', { projectId: project }), '22023');
         eq((await send('reopen', { projectId: project, reason: 'Fissure à reprendre' })).closure.closed, false);
+        eq((await one('select public.lot_receptions_v1($1)', [project])).closure.remainingAtClosure, null);
       });
       eq(await one('select project_stage from public.projects where id=$1', [project]), 'in_progress');
     });

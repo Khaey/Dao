@@ -24,6 +24,15 @@ async function shot(page: Page, name: string, full = true) {
   await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/${test.info().project.name}-${name}.png`, fullPage: full });
 }
 
+test('le carnet privé figure une seule fois dans la création de chantier', async ({ page }, info) => {
+  await openAdmin(page);
+  await go(page, 'Créer et publier');
+  await expect(page.getByText('Suivi avec ses propres artisans', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Suivi avec ses propres artisans', { exact: true })).toBeVisible();
+  await noSideScroll(page);
+  await page.screenshot({ path: info.outputPath('1114-reglage-carnet.png'), fullPage: true });
+});
+
 test('every setting has exactly one place', () => {
   const placed = topics.flatMap(topic => topic.groups.flatMap(group => group.keys));
   expect(new Set(placed).size).toBe(placed.length);

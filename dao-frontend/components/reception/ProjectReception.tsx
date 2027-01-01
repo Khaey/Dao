@@ -221,13 +221,27 @@ function SignedCopy({ busy, primary, onFile }: { busy: boolean; primary: boolean
 function Closure({ data, busy, run }: { data: ReceptionSnapshot; busy: boolean; run: Run }) {
   const [asking, setAsking] = useState<'close' | 'reopen' | null>(null);
   const { closure, rule, projectId } = data;
-  if (!closure.remaining || closure.remaining.lots === 0) return null;
+  const past = closure.remainingAtClosure;
+  if (!closure.remaining || (!closure.closed && closure.remaining.lots === 0)) return null;
   const items = remainingItems(closure.remaining, rule);
   const open = items.filter(i => !i.done);
   const blocked = closure.remaining.withoutReception > 0;
   const close = (reason?: string) => run({ action: 'close', projectId, ...(reason ? { reason } : {}) }, '').then(ok => { if (ok) setAsking(null); });
   return <Card className="space-y-4 p-3.5 sm:p-6" data-testid="project-closure">
     <SectionHeading title={closure.closed ? 'Chantier clôturé' : 'Clôturer le chantier'} description={closure.closed ? 'Un défaut peut encore être signalé et un paiement noté.' : 'Dernière étape : le chantier passe à « Terminé ». Vous pourrez le rouvrir.'} />
+    <p className="text-sm text-ink/75">La clôture du chantier ne confirme pas le règlement. Vérifiez séparément les acomptes et les honoraires.</p>
+    {closure.closed && <>
+      <h3 className="font-bold">À la clôture du {day(closure.at)}</h3>
+      {past ? <ul className="grid gap-2 text-sm text-ink sm:grid-cols-2">
+        <li>Lots suivis à la clôture : {past.lots}</li>
+        <li>Réserves à lever : {past.openReserves}</li>
+        <li>Paiements sans réponse ou contestés : {past.pendingPayments}</li>
+        <li>Lots avec un solde non nul : {past.unsettled}</li>
+        <li>Lots avec un solde inconnu : {past.unknownBalance}</li>
+      </ul> : <p>État à la clôture indisponible.</p>}
+      <h3 className="font-bold">Aujourd’hui</h3>
+    </>}
+    {closure.remaining.unknownBalance > 0 && <p className="text-sm text-ink">Lots avec un solde inconnu : {closure.remaining.unknownBalance}</p>}
     <ul className="grid gap-2 text-sm text-ink sm:grid-cols-2">{items.map(i => <li key={i.key} className="flex items-center gap-2.5"><span aria-hidden="true" className={cn('inline-flex h-6 w-6 flex-none items-center justify-center rounded-full', i.done ? 'bg-deck-green text-white' : 'border-2 border-deck-amber')}>{i.done && <Check size={14} />}</span>{i.text}</li>)}</ul>
     {closure.closed && closure.reason && <p className="text-sm text-ink/75">Explication donnée à la clôture : {closure.reason}</p>}
     {asking === 'close' ? <div className="rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5"><ReasonForm title={`Il reste ${open.length} point${open.length > 1 ? 's' : ''} ouvert${open.length > 1 ? 's' : ''}. Pourquoi clôturer maintenant ?`} submit="Clôturer quand même" busy={busy} onCancel={() => setAsking(null)} onSubmit={close} /></div>

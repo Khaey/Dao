@@ -1,5 +1,5 @@
 import {
-  DEMO_SOURCE_CODE, OWN_GUIDE, SIMULATOR_ENGINE, SIZE_LIMITS, TIERS,
+  DEMO_SOURCE_CODE, formatSize, OWN_GUIDE, SIMULATOR_ENGINE, SIZE_LIMITS, TIERS,
   type Answers, type CatalogLot, type CatalogWork, type CostLine, type Relevance, type Report, type ReportLot, type Room,
   type SimCatalog, type SimKind, type SimRate, type SimSource, type SizeKey, type Tier, type Wish,
 } from './contract.js';
@@ -56,8 +56,12 @@ export function validateAnswers(raw: unknown): Answers {
     for (const [key, value] of Object.entries(input.sizes as Record<string, unknown>)) {
       if (!(key in SIZE_LIMITS)) throw new SimulatorInputError('Surface inconnue.');
       if (value == null) continue;
-      const [min, max] = SIZE_LIMITS[key as SizeKey];
-      if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) throw new SimulatorInputError(`Valeur hors limites (${min} à ${max}).`);
+      const sizeKey = key as SizeKey;
+      const [min, max] = SIZE_LIMITS[sizeKey];
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new SimulatorInputError(`Valeur hors limites (${min} à ${max}).`);
+      const countKeys = new Set<SizeKey>(['bedroomCount', 'bathroomCount', 'kitchenCount', 'garageCars']);
+      const precisionOk = countKeys.has(sizeKey) ? Number.isInteger(value) : Math.abs(value * 10 - Math.round(value * 10)) < 1e-8;
+      if (!precisionOk || value < min || value > max) throw new SimulatorInputError(`Valeur hors limites (${min} à ${max}).`);
       sizes[key as SizeKey] = value;
     }
   }
@@ -183,7 +187,7 @@ function quickCosts(catalog: SimCatalog, a: Answers): Report['cost'] {
   let perUnit: 'm²' | 'm' | undefined;
   let incomplete = false;
   const add = (rate: SimRate, qty: number, basis: string, tierDependent = false) => lines.push({
-    code: rate.code, label: rate.label, lotCodes: [], min: rate.min * qty, max: rate.max * qty, basis, sources: [rate.sourceCode], tierDependent, demo: rate.sourceCode === DEMO_SOURCE_CODE,
+    code: rate.code, label: rate.label, lotCodes: [], min: Math.round(rate.min * qty), max: Math.round(rate.max * qty), basis, sources: [rate.sourceCode], tierDependent, demo: rate.sourceCode === DEMO_SOURCE_CODE,
   });
   const main = (rate: SimRate | undefined, qty: number | undefined, basis: (q: number) => string, tierDependent = false) => {
     if (!qty && rate) {
@@ -246,7 +250,7 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
   const unpriced: Array<{ code: string; label: string }> = [];
   const notes: string[] = [];
   const line = (rate: SimRate, min: number, max: number, basis: string, extra: SimRate[] = []) => lines.push({
-    code: rate.code, label: rate.label, lotCodes: rate.lotCodes, min, max, basis,
+    code: rate.code, label: rate.label, lotCodes: rate.lotCodes, min: Math.round(min), max: Math.round(max), basis,
     sources: [...new Set([rate, ...extra].map(r => r.sourceCode))], tierDependent: [rate, ...extra].some(r => (TIERS as string[]).includes(r.variant)),
   });
   let tierApplies = false;
@@ -298,7 +302,7 @@ function costs(catalog: SimCatalog, a: Answers, lots: ReportLot[]): Report['cost
       const rate = rates.find(r => r.scope === room && r.variant === variant && r.basis === 'm2')
         ?? (dwelling && variant ? rates.find(r => r.scope === dwelling && r.variant === variant && r.basis === 'm2') : null);
       if (!area || !rate) return false;
-      lines.push({ code: `${rate.code}.${room}`, label: `${ROOM_LABELS[room]} — ${rate.label.toLowerCase()}`, lotCodes: rate.lotCodes, min: rate.min * area, max: rate.max * area,
+      lines.push({ code: `${rate.code}.${room}`, label: `${ROOM_LABELS[room]} — ${rate.label.toLowerCase()}`, lotCodes: rate.lotCodes, min: Math.round(rate.min * area), max: Math.round(rate.max * area),
         basis: `${area} m² × prix au m²`, sources: [rate.sourceCode], tierDependent: false });
       return true;
     };
@@ -594,20 +598,20 @@ function summary(a: Answers): string[] {
     if (a.stage) out.push(stage);
     if (a.wishes?.length) out.push(`Envies : ${a.wishes.map(w => ({ pool: 'piscine', garage: 'garage', terrace: 'terrasse', garden: 'jardin', kitchen: 'cuisine équipée' }[w])).join(', ')}.`);
   } else if (a.kind === 'building') {
-    if (a.sizes?.total) out.push(`Surface totale déclarée : ${a.sizes.total} m²${a.levels ? ` sur ${a.levels} niveau${a.levels > 1 ? 'x' : ''}` : ''}.`);
+    if (a.sizes?.total) out.push(`Surface totale déclarée : ${formatSize(a.sizes.total)} m²${a.levels ? ` sur ${a.levels} niveau${a.levels > 1 ? 'x' : ''}` : ''}.`);
     if (a.base && a.base !== 'none') out.push(a.base === 'park' ? 'Parking en sous-sol prévu.' : 'Sous-sol complet prévu.');
   } else if (a.kind === 'other') {
-    if (a.other === 'extension' && a.sizes?.extension) out.push(`Extension de ${a.sizes.extension} m² au sol sur ${a.extLevels ?? 1} niveau${a.extLevels === 2 ? 'x' : ''}.`);
-    if (a.other === 'pool' && a.sizes?.pool) out.push(`Piscine ${a.poolType === 'shell' ? 'à coque' : 'en béton'} de ${a.sizes.pool} m².`);
-    if (a.other === 'hangar' && a.sizes?.hangar) out.push(`Hangar ${a.hangarType === 'precast' ? 'en béton préfabriqué' : 'à charpente métallique'} de ${a.sizes.hangar} m².`);
-    if (a.other === 'fence' && (a.sizes?.fence || a.fenceType || a.fenceHeight)) out.push(`${[`Clôture${a.sizes?.fence ? ` de ${a.sizes.fence} m` : ''}`,
+    if (a.other === 'extension' && a.sizes?.extension) out.push(`Extension de ${formatSize(a.sizes.extension)} m² au sol sur ${a.extLevels ?? 1} niveau${a.extLevels === 2 ? 'x' : ''}.`);
+    if (a.other === 'pool' && a.sizes?.pool) out.push(`Piscine ${a.poolType === 'shell' ? 'à coque' : 'en béton'} de ${formatSize(a.sizes.pool)} m².`);
+    if (a.other === 'hangar' && a.sizes?.hangar) out.push(`Hangar ${a.hangarType === 'precast' ? 'en béton préfabriqué' : 'à charpente métallique'} de ${formatSize(a.sizes.hangar)} m².`);
+    if (a.other === 'fence' && (a.sizes?.fence || a.fenceType || a.fenceHeight)) out.push(`${[`Clôture${a.sizes?.fence ? ` de ${formatSize(a.sizes.fence)} m` : ''}`,
       a.fenceType ? { mesh: 'grillage', wall: 'mur en parpaings enduit', stone: 'pierre ou béton décoratif' }[a.fenceType] : '',
       a.fenceHeight ? `hauteur ${{ low: '1,2 m', medium: '2 m', tall: '2,5 m' }[a.fenceHeight]}` : ''].filter(Boolean).join(', ')}.`);
   } else {
     const partial = !a.rooms?.includes('whole') && a.rooms?.length;
     if (a.condition && partial) out.push(`${a.condition === 'full' ? 'À refaire entièrement' : a.condition === 'medium' ? 'Rénovation moyenne' : 'À rafraîchir'} : ${a.rooms!.map(r => ROOM_LABELS[r].toLowerCase()).join(', ')}.`);
     else if (a.condition) out.push(a.condition === 'full' ? 'Le logement est à refaire entièrement.' : a.condition === 'medium' ? 'Le logement demande une rénovation moyenne.' : 'Le logement est surtout à rafraîchir.');
-    const declared = (a.rooms ?? []).filter(r => a.sizes?.[r]).map(r => `${ROOM_LABELS[r].toLowerCase()} ${a.sizes![r]} m²`);
+    const declared = (a.rooms ?? []).filter(r => a.sizes?.[r]).map(r => `${ROOM_LABELS[r].toLowerCase()} ${formatSize(a.sizes![r]!)} m²`);
     if (declared.length) out.push(`Surfaces déclarées : ${declared.join(', ')}.`);
   }
   if (a.abroad) out.push('Vous suivrez le chantier depuis l’étranger.');

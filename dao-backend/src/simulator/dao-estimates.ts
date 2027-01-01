@@ -6,7 +6,7 @@
  * +10 à 20 %, TVA de 19 %, fourchette. Hypothèses D.A.O. à ajuster par un professionnel : ni devis, ni relevé de marché.
  * Elles ne s'appliquent qu'aux estimations D.A.O. ; un prix sourcé et vérifié n'est jamais modifié.
  */
-import { DEMO_SOURCE_CODE, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type OtherKind, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
+import { DEMO_SOURCE_CODE, formatSize, OWN_GUIDE, type BuildingUse, type Condition, type Dwelling, type HouseModel, type OtherKind, type Room, type SimCatalog, type Tier, type Wish } from './contract.js';
 
 /** Codes de la liste de prix. `MISC` = petits travaux et fournitures divers ; les gros postes ont leur prix propre (`NAMED`). */
 const EARTH = 'btp_work_earthworks', FOUNDATION = 'btp_work_foundations', STRUCTURE = 'btp_work_structure', WALL = 'btp_work_masonry';
@@ -127,7 +127,7 @@ export function roomEstimate(prices: Prices, room: Room, condition: Condition | 
   const value = kept(prices, ROOMS[room][condition], area, removed);
   const [factor, step, margin] = lump ? [1.1, 250, .25] : RANGES[room][condition];
   const [min, max] = value ? range(value * factor, step, margin) : [0, 0];
-  return lump ? { basis: 'unit', min, max, detail: `${size ? '' : 'pour environ '}${area} m²` } : { basis: 'm2', min, max, detail: '' };
+  return lump ? { basis: 'unit', min, max, detail: `${size ? '' : 'pour environ '}${formatSize(area)} m²` } : { basis: 'm2', min, max, detail: '' };
 }
 
 const wholePosts = (dwelling: Dwelling, condition: Condition): Posts => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { analyseOffer, caughtUp } from '../../lib/offer-analysis';
+import { summarizeComparableOfferPrices } from '../../lib/offer-summary';
 import { noSideScroll, signIn } from './support/signed-in';
 
 // Analyse D.A.O. d'une offre (#1012) : calcul pur, puis écran du Client avec une base simulée.
@@ -15,6 +16,20 @@ const first = offer(0, 15360, [line(0, 0, 52), line(0, 1, 20), line(0, 2, 28)]);
 const second = offer(1, 17130, [line(1, 0, 50), line(1, 1, 21), line(1, 2, 27), line(1, 3, 21)]);
 const third = offer(2, 18900, [line(2, 0, 57), line(2, 1, 22), line(2, 2, 30), line(2, 3, 24)]);
 const all = [first, second, third];
+
+test('un prix partiel ne fausse ni l’offre complète la moins chère ni l’écart', () => {
+  expect(summarizeComparableOfferPrices([
+    { priceMillimes: 18_920_000, complete: true },
+    { priceMillimes: 17_130_000, complete: true },
+    { priceMillimes: 5_000_000, complete: false },
+  ])).toEqual({ completeCount: 2, lowestMillimes: 17_130_000, spreadMillimes: 1_790_000 });
+
+  expect(summarizeComparableOfferPrices([
+    { priceMillimes: 5_000_000, complete: false },
+    { priceMillimes: 6_000_000, complete: false },
+  ])).toEqual({ completeCount: 0, lowestMillimes: null, spreadMillimes: null });
+});
+
 
 test('un ouvrage oublié est estimé avec la quantité des autres offres', () => {
   const result = analyseOffer(first, null, all, works, ranges, 19);
@@ -73,7 +88,12 @@ async function open(page: Page, analysis: object, commission: object = terms, ar
   };
   await page.route('**/rest/v1/**', route => { const name = new URL(route.request().url()).pathname.split('/').pop()!; return route.fulfill({ json: name === 'offer_analysis_v1' ? state : tables[name] ?? (route.request().url().includes('/rpc/') ? null : []) }); });
   await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
+    const requestUrl = new URL(route.request().url()), path = requestUrl.pathname;
+    if (path === '/api/professionals' && requestUrl.searchParams.get('view') === 'public') {
+      const contractorId = requestUrl.searchParams.get('id');
+      if (contractorId === uuid(2)) return route.fulfill({ json: { data: { id: contractorId, name: 'Artisan publié' } } });
+      return route.fulfill({ status: contractorId === uuid(3) ? 404 : 403, json: { error: 'Fiche indisponible' } });
+    }
     if (route.request().method() === 'POST') { sent.push({ path, body: route.request().postDataJSON() }); if (path === '/api/projects/commission') state = opened; }
     const data = path === '/api/messages/conversations' ? 'c1' : path === '/api/projects/commission' ? commission : path === '/api/messages' ? { id: 'm1' } : null;
     return data ? route.fulfill({ json: { data } }) : route.fulfill({ status: 503, json: { error: 'indisponible' } });
@@ -93,6 +113,10 @@ async function shot(page: Page, name: string, part: string) {
 
 test('Client : chaque offre analysée, question envoyée ou copiée selon l’Artisan', async ({ page }) => {
   const sent = await open(page, opened), card = page.getByTestId('offer-analysis'), question = card.getByRole('listitem').filter({ hasText: '?' });
+  const profileLinks = page.getByRole('link', { name: 'Consulter la fiche professionnelle' });
+  await expect(profileLinks).toHaveCount(1);
+  await expect(profileLinks).toHaveAttribute('href', `/app/professionals/${uuid(2)}`);
+  await page.screenshot({ path: test.info().outputPath(`offres-fiche-accessible-${test.info().project.name}.png`), fullPage: true });
   await expect(card).toContainText('16 800 à 17 340'); await expect(card).toContainText('3 sur 3'); await expect(card).toContainText('14 020 à 19 300');
   await expect(card.getByRole('note')).toContainText('« Chape » n’a pas de prix dans cette offre.'); await expect(card.getByRole('note')).toContainText('Comptez 1 440 à 1 980 TND HT de plus.');
   await expect(card.getByRole('note')).toContainText('L’Offre 1 peut donc coûter autant que l’Offre 2.');
