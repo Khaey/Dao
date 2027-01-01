@@ -16,7 +16,7 @@ function setup(options: { file?: Uint8Array | null; status?: string; entryError?
   const db = { rpc: async (name: string, args: Record<string, unknown>) => { user.push([name, args]);
     if (name === 'site_photo_upload_v1') return { data: { documentId: id, path: 'project/x/y.jpg', status: options.status ?? 'quarantined' }, error: null };
     if (name === 'site_photo_entry_v1' && options.entryError) return { data: null, error: options.entryError };
-    if (name === 'site_photo_journal_v1') return { data: { entries: Array.from({ length: 20 }, () => ({ id, createdAt: '2026-12-25T10:00:00.123456+00:00', photos: [{ documentId: id, mime: 'image/jpeg' }, { documentId: other, mime: 'application/pdf' }] })) }, error: null };
+    if (name === 'site_photo_journal_v2') return { data: { entries: Array.from({ length: 20 }, () => ({ id, createdAt: '2026-12-25T10:00:00.123456+00:00', photos: [{ documentId: id, mime: 'image/jpeg' }, { documentId: other, mime: 'application/pdf' }] })) }, error: null };
     return { data: { id, projectId: id }, error: null }; } };
   const service = () => ({ rpc: async (name: string, args: Record<string, unknown>) => { admin.push([name, args]);
     if (name === 'site_photo_check_v1') return { data: { status: options.status ?? 'quarantined', path: 'p', mime: 'image/jpeg', size: jpeg.length }, error: null };

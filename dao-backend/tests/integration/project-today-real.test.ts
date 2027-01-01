@@ -35,6 +35,27 @@ test('#619 project_today_v1 : avancement pondéré, droits inchangés', async ()
   await insert('review_assignments',{project_id:project,reviewer_id:reviewer.id,assigned_at:new Date().toISOString()});
   const gov=await admin.from('governorates').select('id').eq('code','E2E_TEST').single();assert.ifError(gov.error);
   const trade=await admin.from('trades').select('id').eq('code','plumbing').single();assert.ifError(trade.error);
+  // Required single-lot business sequence: 0 / 0 / 0 / 0 / 50 official.
+  const singleProject=(await insert('projects',{client_id:owner.id})).id as string;
+  await insert('project_versions',{project_id:singleProject,version_no:1,title:'Single lot #1124',description:'Disposable',governorate_id:gov.data!.id,status:'approved'});
+  const singleBid=await insert('bids',{project_id:singleProject,contractor_id:profile.id});
+  const singleBv=await insert('bid_versions',{bid_id:singleBid.id,project_id:singleProject,contractor_id:profile.id,version_no:1,expires_at:'2099-01-01'});
+  const singleReq=await insert('project_requests',{project_id:singleProject,status:'awarded'});
+  const singleReqv=await insert('project_request_versions',{project_id:singleProject,request_id:singleReq.id,version_no:1,trade_id:trade.data!.id,title:'Lot unique',scope:'Travaux'});
+  const singleBi=await insert('bid_items',{bid_version_id:singleBv.id,project_id:singleProject,contractor_id:profile.id,request_id:singleReq.id,request_version_id:singleReqv.id,price_millimes:10000000,duration_days:3,inclusions:'x'});
+  assert.ifError((await admin.from('bid_versions').update({status:'submitted',submitted_at:new Date().toISOString()}).eq('id',singleBv.id)).error);
+  const singleAward=await insert('awards',{project_id:singleProject,contractor_id:profile.id,status:'confirmed'});
+  const singleItem=await insert('award_items',{award_id:singleAward.id,project_id:singleProject,contractor_id:profile.id,request_id:singleReq.id,bid_item_id:singleBi.id,agreed_millimes:10000000,active:true});
+  const singleRead=async()=>{const r=await owner.db.rpc('project_today_v1',{p_project_id:singleProject});assert.ifError(r.error);return r.data.global_percent as number;};
+  assert.equal(await singleRead(),0,'0 before any declaration');
+  const single70=await insert('site_log_events',{project_id:singleProject,award_item_id:singleItem.id,request_id:singleReq.id,actor_id:pro.id,event_kind:'progress',declared_status:'in_progress',progress_percent:70,note:'70 déclaré',idempotency_key:'single-'+randomUUID(),command_payload:{}});
+  assert.equal(await singleRead(),0,'70 pending remains unofficial');
+  assert.ifError((await owner.db.rpc('record_site_observation',{p_event_id:single70.id,p_outcome:'disputed',p_reason:'Je demande une vérification',p_idempotency_key:'single-contest-'+randomUUID()})).error);
+  assert.equal(await singleRead(),0,'70 contested retains 0');
+  const single50=await insert('site_log_events',{project_id:singleProject,award_item_id:singleItem.id,request_id:singleReq.id,actor_id:pro.id,event_kind:'progress',declared_status:'in_progress',progress_percent:50,note:'50 corrigé',idempotency_key:'single-'+randomUUID(),command_payload:{}});
+  assert.equal(await singleRead(),0,'50 corrected and pending retains 0');
+  assert.ifError((await owner.db.rpc('record_site_observation',{p_event_id:single50.id,p_outcome:'progress_confirmed',p_reason:null,p_idempotency_key:'single-confirm-'+randomUUID()})).error);
+  assert.equal(await singleRead(),50,'only confirmation of the current 50 version changes official progress');
   await insert('project_versions',{project_id:project,version_no:1,title:'Today #619',description:'Disposable',governorate_id:gov.data!.id,status:'approved'});
   const bid=await insert('bids',{project_id:project,contractor_id:profile.id});
   const bv=await insert('bid_versions',{bid_id:bid.id,project_id:project,contractor_id:profile.id,version_no:1,expires_at:'2099-01-01'});

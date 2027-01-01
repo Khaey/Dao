@@ -258,7 +258,7 @@ $$;
 revoke all on function public.site_photo_journal_v2(uuid,uuid,timestamptz,uuid,integer) from public,anon;
 grant execute on function public.site_photo_journal_v2(uuid,uuid,timestamptz,uuid,integer) to authenticated;
 
-create or replace function dao_private.project_today_v1(p_project_id uuid)
+create or replace function public.project_today_v1(p_project_id uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare
   manager boolean:=dao_private.site_manager_reads_project(p_project_id);
