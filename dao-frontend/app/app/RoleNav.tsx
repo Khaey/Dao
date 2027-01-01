@@ -25,7 +25,7 @@ const NATIVE_FOLLOW_PATH = /^\/app\/native-execution\/([0-9a-f-]{36})$/i;
 const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
 const nativeProjectTab = (section: string | null): ProjectTab => ({
   planning: 'planning', journal: 'proofs', metres: 'works', perimetre: 'works',
-  choix: 'decisions', versements: 'budget', reception: 'budget', documents: 'documents', conditions: 'budget',
+  choix: 'decisions', versements: 'dashboard', reception: 'planning', documents: 'documents', conditions: 'budget',
 }[section ?? 'planning'] as ProjectTab | undefined) ?? 'planning';
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
