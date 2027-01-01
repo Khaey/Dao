@@ -774,6 +774,8 @@ await btpSimulatorCases(db,test,{as});
 await siteVisitsCases(db,test,{U,as});
 await bidQuoteWorksCases(db,test,{U,as});
 await marketPricesCases(db,test,{U,as});
+const { marketPriceOrderCases } = await import('./market-price-order-cases.mjs');
+await marketPriceOrderCases(db,test);
 await invitationRemindersCases(db,test,{U,P,as});
 await engineeringAccountCases(db,test,{U,P,as});
 await engineeringControlCases(db,test,{U,as});
