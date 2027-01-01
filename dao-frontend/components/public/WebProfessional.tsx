@@ -34,9 +34,10 @@ export default function WebProfessional({ id, initial }: { id: string; initial?:
 
   if (!page) return <PublicShell><ProjectHero slim as="h1" photo="/simulateur/chantier.webp" title="Professionnel" back={back} />
     <Card><p role={error ? 'alert' : 'status'} className="text-sm">{error || 'Chargement de la fiche…'}</p></Card></PublicShell>;
+  const registrationHref = `/auth/register?returnTo=${encodeURIComponent(`/app/professionals/${id}`)}`;
   const type = professionalTypeNames[page.type ?? ''] ?? 'Professionnel';
   return <PublicShell>
-    <ProjectHero slim as="h1" photo={page.photo_id ? webPhoto(page.photo_id) : '/simulateur/chantier.webp'} title={page.name} back={back} aside={<Link href="/auth/register" className={action}>Demander une offre</Link>}>
+    <ProjectHero slim as="h1" photo={page.photo_id ? webPhoto(page.photo_id) : '/simulateur/chantier.webp'} title={page.name} back={back} aside={<Link href={registrationHref} className={action}>Demander une offre</Link>}>
       <span className="inline-flex flex-wrap items-center gap-x-3"><span className="inline-flex items-center gap-1 font-semibold"><BadgeCheck aria-hidden="true" size={15} />Vérifié par D.A.O.</span><span>{type}</span>{page.city && <span className="inline-flex items-center gap-1"><MapPin aria-hidden="true" size={14} />{page.city}</span>}</span>
     </ProjectHero>
     <div className="grid grid-cols-4 gap-2 sm:gap-3">
@@ -59,7 +60,7 @@ export default function WebProfessional({ id, initial }: { id: string; initial?:
           : <p className="mt-2 text-sm text-black/55">Pas encore d’avis.</p>}</Card>
     </div><div className="space-y-4">
       <Card><h2 className="text-lg font-bold">Ce que D.A.O. a contrôlé</h2><ul className="mt-3 space-y-2.5 text-sm">{['Le dossier privé du professionnel', 'La fiche et les photos publiées ici', 'Les avis : seuls de vrais clients D.A.O. peuvent en laisser'].map(t => <li key={t} className="flex gap-2"><ShieldCheck aria-hidden="true" size={18} className="shrink-0 text-deck-green" />{t}</li>)}</ul></Card>
-      <Card><h2 className="text-lg font-bold">Le contacter</h2><p className="mt-2 flex gap-2 text-sm text-black/65"><Lock aria-hidden="true" size={18} className="shrink-0" />Ses coordonnées ne sont pas affichées ici. Créez un compte gratuit pour lui demander une offre.</p><Link href="/auth/register" className={`mt-3 w-full ${action}`}>Créer mon compte</Link></Card>
+      <Card><h2 className="text-lg font-bold">Le contacter</h2><p className="mt-2 flex gap-2 text-sm text-black/65"><Lock aria-hidden="true" size={18} className="shrink-0" />Ses coordonnées ne sont pas affichées ici. Créez un compte gratuit pour lui demander une offre.</p><Link href={registrationHref} className={`mt-3 w-full ${action}`}>Créer mon compte</Link></Card>
     </div></div>
   </PublicShell>;
 }
