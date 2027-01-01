@@ -8738,5 +8738,9 @@
  "Financement": "تمويل",
  "Accord mutuel": "اتفاق الطرفين",
  "Confirmer le retrait": "أكّد السحب",
- "Retrait refusé. Un contrat accepté ou signé peut nécessiter un traitement préalable.": "السحب مرفوض. العقد المقبول ولا الممضي يلزمو إجراء قبل."
+ "Retrait refusé. Un contrat accepté ou signé peut nécessiter un traitement préalable.": "السحب مرفوض. العقد المقبول ولا الممضي يلزمو إجراء قبل.",
+ "Confirmation technique": "التأكيد التقني",
+ "Observation contestée": "ملاحظة محلّ اعتراض",
+ "Avancement indisponible.": "التقدّم موش متاح.",
+ "Observations à consulter dans le carnet de chantier.": "الملاحظات تلقاها في كراس المرمّة."
 }

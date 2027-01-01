@@ -33,6 +33,10 @@ for (const language of ['fr', 'ar'] as const) {
         return route.fulfill({ json: 'event-a' });
       }
       if (name === 'my_effective_settings') return route.fulfill({ json: { catalog_version: 1, version: 1, workspace: 'client', project_id: project, settings: {} } });
+      if (name === 'site_execution_snapshot_v2') return route.fulfill({ json: {
+        lots: [{ award_item_id: 'award-a', latest_progress: { id: 'progress-a', percent: 70 } }],
+        events: [{ id: 'progress-a', observations: [{ outcome: 'disputed', reason: 'Mesure à vérifier' }] }]
+      } });
       if (name === 'direct_offers_v1') return route.fulfill({ json: { viewer_role: 'client', offers: [], eligible_lots: [] } });
       if (name === 'existing_team_v2_reviews') return route.fulfill({ json: { reviews: [] } });
       if (name === 'existing_team_v2_consultation_state') return route.fulfill({ json: { project_status: 'open', version_status: 'approved', lots: [] } });
@@ -54,6 +58,7 @@ for (const language of ['fr', 'ar'] as const) {
     await page.goto('/app/projects/' + project + '/existing-team');
     const history = page.getByText(/10[ \u00a0\u202f]000/).first();
     await expect(history).toBeVisible();
+    await expect(page.getByText(language === 'fr' ? 'Avancement déclaré · 70 %' : /70.*%/).first()).toBeVisible();
     await noSideScroll(page);
     if (language === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const section = page.getByRole('heading', { name: language === 'fr' ? 'Interventions et historique' : 'التدخّلات والسجلّ' });
