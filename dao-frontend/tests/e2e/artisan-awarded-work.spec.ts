@@ -135,8 +135,8 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await expect(outsider.getByText(lotTitle, { exact: true })).toHaveCount(0);
 
   // The Client records indicative dates through the existing lot-date form; only the assigned Artisan reads them.
-  await ownerTrack.getByRole('button', { name: 'Options', exact: true }).click();
-  const dateSection = ownerTrack.locator('details').filter({ hasText: 'Dates prévues du lot' }).first();
+  await clientTrack.getByRole('button', { name: 'Options', exact: true }).click();
+  const dateSection = clientTrack.locator('details').filter({ hasText: 'Dates prévues du lot' }).first();
   if ((await dateSection.getAttribute('open')) === null) await dateSection.locator('summary').click();
   await expect(dateSection.getByLabel('Début prévu')).toBeVisible();
   await dateSection.getByLabel('Début prévu').fill('2027-01-03');
