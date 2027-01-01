@@ -15,7 +15,7 @@ webpack({
     alias:{'next/link$':runtime, 'next/navigation$':runtime} },
   module:{rules:[{test:/\.(tsx?|jsx)$/,exclude:/node_modules/,loader:path.join(__dirname,'transpile.cjs')}]},
   plugins:[
-    new webpack.DefinePlugin({'window.location.search':'window.__demoSearch'}),
+    new webpack.DefinePlugin({'window.location.search':'window.__demoSearch','window.location.hash':'window.__demoHash'}),
     // No private plan downloads or PDF workers inside the opaque demo iframe.
     new webpack.NormalModuleReplacementPlugin(/[/]PlanTakeoff$/, path.join(__dirname,'plan-demo.tsx')),
     new webpack.NormalModuleReplacementPlugin(/[/]supabase-browser$/, path.join(__dirname,'data.ts')),

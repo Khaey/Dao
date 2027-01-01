@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from './ui/primary-action';
 import { useState } from 'react';
 import { supabaseBrowser } from '../lib/supabase-browser';
 
@@ -39,7 +40,7 @@ export default function EngineeringSchedule({mandateId}:{mandateId:string}) {
     {message&&<p role="status" className="mt-2 text-sm">{message}</p>}
     {activities&&<ul className="mt-3 space-y-3">{activities.length===0&&<li className="text-sm text-black/60">Aucune activité planifiée sur ce périmètre.</li>}{activities.map(a=><li key={a.id} className="rounded-lg bg-sand p-3 text-sm">
       <p className="font-semibold">{a.title}</p><p className="text-black/60">Révision {a.revision} · {a.plannedStart??'Début non fixé'} → {a.plannedEnd??'Fin non fixée'}</p>
-      <div className="mt-2 flex flex-wrap items-end gap-2"><label>Début proposé<input type="date" className="mt-1 block rounded-lg border p-2" value={start[a.id]??a.plannedStart??''} onChange={event=>setStart(current=>({...current,[a.id]:event.target.value}))} /></label><label>Fin proposée<input type="date" className="mt-1 block rounded-lg border p-2" value={end[a.id]??a.plannedEnd??''} onChange={event=>setEnd(current=>({...current,[a.id]:event.target.value}))} /></label><button disabled={busy} onClick={()=>void propose(a)} className="rounded-lg bg-teal px-3 py-2 font-semibold text-white disabled:opacity-50">Proposer ces dates</button></div>
+      <div className="mt-2 flex flex-wrap items-end gap-2"><label>Début proposé<input type="date" className="mt-1 block rounded-lg border p-2" value={start[a.id]??a.plannedStart??''} onChange={event=>setStart(current=>({...current,[a.id]:event.target.value}))} /></label><label>Fin proposée<input type="date" className="mt-1 block rounded-lg border p-2" value={end[a.id]??a.plannedEnd??''} onChange={event=>setEnd(current=>({...current,[a.id]:event.target.value}))} /></label><button disabled={busy} onClick={()=>void propose(a)} className={`rounded-lg px-3 py-2 font-semibold disabled:opacity-50 ${primaryAction}`}>Proposer ces dates</button></div>
     </li>)}</ul>}
   </div>;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 // #911 — Réception des lots, garanties, solde final et clôture du chantier.
 // Le Client choisit s'il demande un procès-verbal ; sans cette case, aucune étape n'est ajoutée. D.A.O. n'y est pas partie et
 // aucun paiement n'est déclenché. L'écran n'affiche que les actions autorisées par la base.
@@ -212,7 +213,7 @@ function Report({ lot, reception: r, rule, projectId, busy, run, guard, onEdit }
 }
 
 function SignedCopy({ busy, primary, onFile }: { busy: boolean; primary: boolean; onFile: (file: File) => Promise<void> }) {
-  return <label className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-field px-4 text-sm font-bold focus-within:ring-4 focus-within:ring-teal/15', primary ? 'bg-vif text-white hover:bg-teal' : 'border border-deck-line text-ink hover:bg-sand', busy && 'pointer-events-none opacity-60')}>
+  return <label className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-field px-4 text-sm font-bold focus-within:ring-4 focus-within:ring-teal/15', primary ? primaryAction : 'border border-deck-line text-ink hover:bg-sand', busy && 'pointer-events-none opacity-60')}>
     <Upload size={16} aria-hidden="true" />{busy ? 'Envoi…' : 'Ajouter l’exemplaire signé'}
     <input type="file" aria-label="Ajouter l’exemplaire signé" className="sr-only" accept={PROJECT_FILE_ACCEPT.replace(',.dwg', '')} disabled={busy} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void onFile(file); }} />
   </label>;

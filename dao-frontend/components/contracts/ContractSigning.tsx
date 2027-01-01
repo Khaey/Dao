@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 // Signatures d'un contrat de travaux ou d'un avenant : mêmes étapes, mêmes droits. Un avenant se signe comme le contrat qu'il modifie.
 import { useState } from 'react';
 import { Check, Download, Laptop, Printer, Upload } from 'lucide-react';
@@ -96,7 +97,7 @@ export function Signing({ data, contract, busy, run, guard }: { data: WorkContra
 }
 
 function Deposit({ busy, text, primary = false, onFile }: { busy: boolean; text: string; primary?: boolean; onFile: (file: File) => Promise<void> }) {
-  return <label className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-field px-4 text-sm font-bold focus-within:ring-4 focus-within:ring-teal/15', primary ? 'bg-vif text-white hover:bg-teal' : 'border border-deck-line text-ink hover:bg-sand', busy && 'pointer-events-none opacity-60')}>
+  return <label className={cn('inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-field px-4 text-sm font-bold focus-within:ring-4 focus-within:ring-teal/15', primary ? primaryAction : 'border border-deck-line text-ink hover:bg-sand', busy && 'pointer-events-none opacity-60')}>
     <Upload size={16} aria-hidden="true" />{busy ? 'Envoi…' : text}
     <input type="file" aria-label={text} className="sr-only" accept={PROJECT_FILE_ACCEPT.replace(',.dwg', '')} disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void onFile(file); }} />
   </label>;

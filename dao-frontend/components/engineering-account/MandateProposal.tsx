@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 import Link from 'next/link';
 import { useState } from 'react';
 import { StaffButton } from '../backoffice/PageChrome';
@@ -29,6 +30,6 @@ export default function MandateProposal({ mandate, work, onAnswered, onError }: 
       {fee && !fee.daoOffice && !waiting && <button type="button" disabled={busy} onClick={() => void answer(true)} className="inline-flex min-h-10 items-center text-[13px] font-semibold text-teal hover:underline">Accepter sans prix</button>}</div>
     <div className="flex gap-2 max-sm:w-full"><ToolButton className="min-h-11 max-sm:flex-1 max-sm:justify-center" disabled={busy} onClick={() => void answer(false)}>Refuser</ToolButton>
       {!fee ? <StaffButton type="button" className="max-sm:flex-1" disabled={busy} onClick={() => void answer(true)}>Accepter</StaffButton>
-        : <Link href={`/app/engineering/price?mission=${mandate.id}`} className={`${link} max-sm:flex-1 ${waiting ? 'border border-deck-line text-ink hover:bg-sand' : 'bg-vif text-white hover:bg-teal'}`}>{waiting ? 'Modifier mon prix' : offer ? 'Nouveau prix' : 'Donner mon prix'}</Link>}</div>
+        : <Link href={`/app/engineering/price?mission=${mandate.id}`} className={`${link} max-sm:flex-1 ${waiting ? 'border border-deck-line text-ink hover:bg-sand' : primaryAction}`}>{waiting ? 'Modifier mon prix' : offer ? 'Nouveau prix' : 'Donner mon prix'}</Link>}</div>
   </Card>;
 }

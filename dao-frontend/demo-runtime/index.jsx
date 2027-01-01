@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Layout from '../app/app/layout';
+import { Card, ToolButton } from '../components/ui';
 import { router, usePathname, useSearchParams, setParams } from './router';
 import { start } from './data';
+import { engineeringRoute } from './engineering';
+import { matchRoute } from './match-route.cjs';
 import { startLanguage } from '../lib/i18n/start';
 
-const pages = require.context('../app/app',true,/^\.\/(?!dao\/|engineering\/|execution\/)(?:.*\/)?page\.tsx$/);
+const pages = require.context('../app/app',true,/^\.\/(?!dao\/|engineering\/(?!mandates\/page\.tsx$|controls\/page\.tsx$|studies\/page\.tsx$|offers\/page\.tsx$|payments\/page\.tsx$|qualifications\/page\.tsx$)|execution\/)(?:.*\/)?page\.tsx$/);
 const routes = pages.keys().map(key=>{
   const names=[];
   const path='/app'+key.slice(1,-9).replace(/\[([^\]]+)\]/g,(_,name)=>{names.push(name);return '([^/]+)';});
@@ -20,9 +23,12 @@ function ServerPage({page,params}){
 function Application(){
   const path=usePathname();
   const search=useSearchParams();
-  const route=routes.find(item=>item.pattern.test(path)) ?? routes.find(item=>item.key==='./page.tsx');
-  const match=path.match(route.pattern);
-  const params=Object.fromEntries(route.names.map((name,i)=>[name,match[i+1]]));
+  const resolved=matchRoute(routes,path);
+  if(!resolved || !engineeringRoute(path,document.getElementById('root')?.dataset.role==='engineering')) {
+    const arabic=document.documentElement.lang.startsWith('ar');
+    return <main data-app-content className="min-h-screen bg-sand p-4 text-ink sm:p-8"><Card className="space-y-3 p-4"><p role="status">{arabic?'الصفحة هاذي موش متوفّرة في الديمو.':'Cette page de démonstration est indisponible.'}</p><ToolButton onClick={()=>router.replace('/app')}>{arabic?'ارجع للاستقبال':'Retour à l’accueil'}</ToolButton></Card></main>;
+  }
+  const {route,params}=resolved;
   setParams(params);
   const Page=pages(route.key).default;
   if(Page.constructor.name==='AsyncFunction')return <Layout><ServerPage key={path} page={Page} params={params}/></Layout>;

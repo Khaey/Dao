@@ -23,6 +23,17 @@ export async function lotScopeChangesCases(db, test, { U, as }) {
     join public.projects p on p.id=ai.project_id where ai.active and cp.user_id=$1 and p.client_id=$2 order by ai.created_at limit 1`, [U.proA, U.clientA])).rows[0];
   const lotOf = (snap, id = award.id) => snap.lots.find(l => l.awardItemId === id);
 
+  await test('scope read: two awards stay distinct for the holder and Client', async () => {
+    const ids = (await db.query('select ai.id from public.award_items ai join public.contractor_profiles cp on cp.id=ai.contractor_id where ai.project_id=$1 and cp.user_id=$2 and ai.active', [award.project_id, U.general])).rows.map(r => r.id).sort();
+    ok(ids.length >= 2, 'two distinct lots');
+    const holder = await as('general', () => snapshot(award.project_id));
+    ok(JSON.stringify(holder.lots.map(l => l.awardItemId).sort()) === JSON.stringify(ids), 'only holder lots');
+    ok(holder.lots.every(l => l.viewerRole === 'contractor'), 'holder role');
+    const client = await as('clientA', () => snapshot(award.project_id));
+    ok(ids.every(id => client.lots.some(l => l.awardItemId === id && l.viewerRole === 'client')), 'client may read both');
+    await as('proB', () => rejects(() => snapshot(award.project_id), '42501'));
+  });
+
   let change, baseline;
   await test('scope change: parties only; competitor, other Client and anonymous see nothing', async () => {
     ok(award, 'fixture: active award of proA on a Client A project');

@@ -1,4 +1,5 @@
 'use client';
+import { primaryAction } from './primary-action';
 // #523 — Annuler une action, une seule implémentation pour tous les écrans :
 //   * UndoToast : l'action est faite, « Annuler » la défait vraiment (commande serveur inverse) ;
 //   * useConfirm : une question courte avant ce qui ne peut pas être défait ;
@@ -12,7 +13,7 @@ import { cn } from '../../lib/utils';
 const base = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-field px-4 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-teal/20 disabled:cursor-not-allowed disabled:opacity-50';
 export const dialogAction = {
   danger: cn(base, 'bg-red-700 text-white hover:bg-red-800'),
-  main: cn(base, 'bg-vif text-white hover:bg-teal'),
+  main: cn(base, primaryAction),
   back: cn(base, 'border border-deck-line bg-transparent text-ink hover:bg-sand'),
 };
 

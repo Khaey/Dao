@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { NativeExecutionPlanDTO } from '../../../dao-backend/src/native-tracking/contract';
@@ -145,7 +146,7 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
   const role = dto?.viewer.workspace ?? null;
   return <section className="mx-auto w-full max-w-7xl space-y-5" aria-label="Suivi natif du chantier">
     <Card className="space-y-3">
-      <SectionHeading title="Lots et planning" description="Où en est chaque lot, avec ses dates." action={role === 'contractor' && onOpenJournal && lots.some(lot => lot.awardId && lot.canDeclareProgress) ? <button type="button" onClick={onOpenJournal} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal px-5 text-base font-semibold text-white hover:bg-tealdark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal">Déclarer l’avancement</button> : undefined} />
+      <SectionHeading title="Lots et planning" description="Où en est chaque lot, avec ses dates." action={role === 'contractor' && onOpenJournal && lots.some(lot => lot.awardId && lot.canDeclareProgress) ? <button type="button" onClick={onOpenJournal} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold ${primaryAction}`}>Déclarer l’avancement</button> : undefined} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-black/60">{role && <>Vue <strong>{workspaceLabels[role]}</strong> · </>}Lecture de vos lots autorisés</div>
         <div className="flex flex-wrap items-center gap-2">

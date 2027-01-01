@@ -1,18 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, HardHat, House, RotateCcw } from 'lucide-react';
+import { ArrowRight, DraftingCompass, HardHat, House, RotateCcw } from 'lucide-react';
 import { PageHeader } from '../../components/ui';
 import { chooseLanguage } from '../../lib/i18n/language';
 
 const roles = [
   { id:'client', title:'Client', Icon:House, photo:'r1', action:'Suivez vos chantiers, comparez les offres reçues et gardez le budget sous contrôle.' },
   { id:'contractor', title:'Artisan', Icon:HardHat, photo:'chantier', action:'Répondez aux demandes, suivez vos offres et déclarez votre avancement.' },
+  { id:'engineering', title:'Architecte', Icon:DraftingCompass, photo:'plans', action:'Consultez vos mandats, vos études, vos contrôles et les paiements de vos missions.' },
 ] as const;
 type Role = typeof roles[number]['id'];
 
 // An opaque document never inherits access to our cookies, local storage or API.
-// Only the two public identities and a bounded synthetic state (entries typed during this visit) cross this boundary.
+// Only the three public identities and a bounded synthetic state (entries typed during this visit) cross this boundary.
 const escaped = (value:string) => value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 async function workspace(role:Role, state:string) {
   const origin = location.origin;
@@ -80,10 +81,10 @@ export default function Demo() {
       <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="/auth/register">Créer mon vrai projet</a>
     </div>
     {doc ? <iframe key={session} ref={frame} title="Application D.A.O." sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" srcDoc={doc} className="min-h-0 w-full flex-1 border-0"/> :
-      <main className="mx-auto w-full max-w-5xl space-y-7 px-5 py-7">
+      <main className="mx-auto min-h-0 w-full max-w-5xl space-y-7 overflow-y-auto px-5 py-7">
         <a href="/" className="text-2xl font-bold">D.A.O<span className="text-vif">.</span></a>
         <PageHeader eyebrow="Plusieurs chantiers, offres et professionnels fictifs" title="Quel rôle voulez-vous essayer ?" description="Données fictives. Ce que vous saisissez reste visible en changeant de rôle. Aucun envoi réel. Réinitialisation après 15 minutes ou au rechargement." />
-        <div className="grid gap-5 md:grid-cols-2">{roles.map(({id,title,Icon,photo,action})=>
+        <div className="grid gap-5 md:grid-cols-3">{roles.map(({id,title,Icon,photo,action})=>
           <button key={id} onClick={async()=>{const token=++generation.current;const html=await workspace(id,state.current);if(token===generation.current)setDoc(html);}} className="overflow-hidden rounded-panel border border-deck-line bg-deck-card text-left hover:border-teal">
             <img className="h-32 w-full object-cover md:h-48" src={'/simulateur/'+photo+'.webp'} alt=""/>
             <span className="block p-5"><span className="flex items-center gap-2 text-xl font-bold"><Icon className="text-teal" size={21}/>{title}<ArrowRight className="ml-auto text-teal" size={20}/></span>

@@ -156,3 +156,19 @@ Rien de ce qui suit n'est développé. Chaque point demande une décision du pro
 | Retenue de garantie | Un taux est-il convenu, sur quelle base, et quand est-elle libérée ? | La saisir d'abord comme condition convenue entre les parties, sans calcul automatique |
 | Délais de garantie | Les durées convenues sont saisies au procès-verbal (#911). Quelles durées légales afficher ? | Aucune durée légale tant qu'un juriste ne l'a pas confirmée ; aucun départ depuis une levée de réserve ou un bilan technique |
 | Trop-versé | Faut-il un remboursement ou un avoir ? | L'afficher seulement ; les parties règlent hors de D.A.O. |
+
+## Lecture dans le budget et le suivi
+
+Le budget privé du chantier reste réservé au Client propriétaire et au gestionnaire affecté.
+L’Artisan consulte uniquement les résumés financiers de ses attributions via la lecture des paiements.
+Chaque lot conserve son montant attribué, ses modifications acceptées, son engagement révisé et ses versements par état.
+Les versements en attente ou contestés ne réduisent pas le reste. Un historique incomplet laisse le payé et le solde
+« À préciser ». Un solde maximal négatif indique toutefois un trop-versé certain sur ce lot.
+Aucune compensation entre lots n’est effectuée.
+
+Le lien vers les modifications des travaux utilise `?section=perimetre&lot=<awardItemId>`.
+Le suivi sélectionne le lot autorisé demandé et se synchronise lorsque la query change.
+Les droits restent déterminés par les lectures existantes.
+
+Les quatre indicateurs du budget restent sur une rangée. Une explication sous le groupe précise
+l’absence d’estimation ou d’attribution selon les données disponibles.

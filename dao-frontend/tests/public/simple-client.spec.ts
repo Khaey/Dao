@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Les captures de visa des budgets sont produites localement.
+test.use({ screenshot: 'off', trace: 'off', video: 'off' });
+
 // #915, décision d'Ahmed (25/12/2026) : premier lot créé avec le chantier, une seule prochaine étape, menu court au départ.
 const id = '20000000-0000-4000-8000-000000000001';
 const userId = '10000000-0000-4000-8000-000000000001';
 const shot = async (page: Page, name: string, fullPage = true) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${test.info().project.name}.png`, fullPage }); };
 
-async function signIn(page: Page, state: { lots: boolean; dates: boolean; started?: boolean }) {
+async function signIn(page: Page, state: { lots: boolean; dates: boolean; started?: boolean; budgetAbsent?: boolean }) {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: 'client@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
@@ -31,10 +34,10 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
     if (name === 'profiles') return route.fulfill({ json: { display_name: 'Client', last_workspace: 'client' } });
     if (name === 'governorates') return route.fulfill({ json: one ? { id: 'g1', name_fr: 'Sousse' } : [{ id: 'g1', name_fr: 'Sousse' }] });
     if (name === 'trades') return route.fulfill({ json: [{ id: 't1', name_fr: 'Carrelage et faïence' }, { id: 't2', name_fr: 'Plomberie' }] });
-    if (name === 'projects') return route.fulfill({ json: { id, status: 'draft', project_type: 'renovation', project_stage: state.started ? 'in_progress' : 'not_started', client_id: userId, confirmed_at: '2026-01-01T00:00:00Z', indicative_budget_millimes: 5000000, ...dates } });
-    if (name === 'project_versions') return route.fulfill({ json: [{ id: 'v1', project_id: id, version_no: 1, status: 'draft', title: 'Refaire la salle de bain', description: 'Carrelage et douche', project_type: 'renovation', governorate_id: 'g1', indicative_budget_millimes: 5000000, ...dates }] });
+    if (name === 'projects') return route.fulfill({ json: { id, status: 'draft', project_type: 'renovation', project_stage: state.started ? 'in_progress' : 'not_started', client_id: userId, confirmed_at: '2026-01-01T00:00:00Z', indicative_budget_millimes: state.budgetAbsent ? null : 5000000, ...dates } });
+    if (name === 'project_versions') return route.fulfill({ json: [{ id: 'v1', project_id: id, version_no: 1, status: 'draft', title: 'Refaire la salle de bain', description: 'Carrelage et douche', project_type: 'renovation', governorate_id: 'g1', indicative_budget_millimes: state.budgetAbsent ? null : 5000000, ...dates }] });
     if (name === 'project_requests') return route.fulfill({ json: state.lots ? [{ id: 'r1', status: 'open', created_at: '2026-01-01T00:00:00Z', contractor_member_id: null }] : [] });
-    if (name === 'project_request_versions') return route.fulfill({ json: state.lots ? [{ id: 'rv1', request_id: 'r1', trade_id: 't2', version_no: 1, title: 'Refaire la salle de bain', scope: 'Carrelage et douche', budget_millimes: 5000000 }] : [] });
+    if (name === 'project_request_versions') return route.fulfill({ json: state.lots ? [{ id: 'rv1', request_id: 'r1', trade_id: 't2', version_no: 1, title: 'Refaire la salle de bain', scope: 'Carrelage et douche', budget_millimes: state.budgetAbsent ? null : 5000000 }] : [] });
     if (name === 'project_version_requests') return route.fulfill({ json: state.lots ? [{ request_version_id: 'rv1' }] : [] });
     if (name === 'project_decisions_v1') return route.fulfill({ json: { items: [], total: 0, mineCount: 0, byKind: {} } });
     return route.fulfill({ json: route.request().url().includes('/rpc/') ? null : [] });
@@ -360,4 +363,60 @@ test('Équipe : le souhait des Paramètres ouvre le bon choix, sans inviter pers
   await expect(radio.nth(1)).toBeChecked(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toBeVisible(); expect(calls).toEqual([]);
   await radio.nth(0).check(); await expect(control.getByRole('button', { name: 'Envoyer l’invitation' })).toHaveCount(0); expect(calls).toEqual(['forget_project_controller_wish_v1']);
   await page.reload(); await expect(radio.nth(0)).toBeChecked();
+});
+
+test('budget : aucune modification et modifications acceptées de solde nul restent distinctes', async ({ page }) => {
+  await signIn(page, { lots: true, dates: true, started: true });
+  let acceptedCount = 0;
+  await page.route('**/api/projects/budget**', route => route.fulfill({ json: { data: {
+    projectId: id, nonContractual: true, planned: { available: false },
+    awarded: { count: 1, amountMillimes: '30000000' },
+    acceptedChanges: { acceptedCount, netMillimes: '0', plusMillimes: acceptedCount ? '1000000' : '0', minusMillimes: acceptedCount ? '1000000' : '0' },
+    revisedAwardedMillimes: '30000000', situations: { byStatus: {}, quantityOnly: true }, lots: [],
+  } } }));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const changes = page.getByTestId('project-budget-tiles').locator(':scope > div').nth(2);
+  await expect(changes).toContainText('Aucune');
+  acceptedCount = 2;
+  await page.reload();
+  await expect(changes).toContainText(/0\s*TND/);
+  await expect(changes).not.toContainText('Aucune');
+});
+
+test('budget : budget absent ou non renseigné ne devient pas un solde nul', async ({ page }) => {
+  await signIn(page, { lots: true, dates: true, started: true, budgetAbsent: true });
+  let unavailable = false;
+  // project_budget_v1 renvoie available:false et des agrégats à zéro en l'absence
+  // de données. Le budget saisi du lot est nullable. Une RPC sans données est un 503.
+  await page.route('**/api/projects/budget**', route => unavailable
+    ? route.fulfill({ status: 503, json: { error: 'Budget temporairement indisponible.', code: 'UNAVAILABLE' } })
+    : route.fulfill({ json: { data: {
+      projectId: id, nonContractual: true, currency: 'TND',
+      planned: { available: false },
+      awarded: { count: 0, amountMillimes: '0' },
+      acceptedChanges: { acceptedCount: 0, netMillimes: '0', plusMillimes: '0', minusMillimes: '0' },
+      revisedAwardedMillimes: '0',
+      payments: { lots: 0, completeLots: 0, confirmedMillimes: '0', advanceMillimes: '0', pendingMillimes: '0', pendingCount: 0, disputedMillimes: '0', disputedCount: 0, maxBalanceMillimes: '0', cancelledAwardsMillimes: '0', declarativeOnly: true },
+      paidMillimes: null, balanceMillimes: null, situations: { byStatus: {}, quantityOnly: true },
+      lots: [{ requestId: 'r1', title: 'Refaire la salle de bain', status: 'open', clientBudgetMillimes: null,
+        coverage: { totalItems: 0, pricedItems: 0, status: 'no_items' }, awarded: null, payments: null }],
+    } } }));
+  const response = page.waitForResponse(r => r.url().includes('/api/projects/budget'));
+  await page.goto(`/app/projects/${id}?tab=budget`);
+  const payload = await (await response).json();
+  expect(payload.data.planned).toEqual({ available: false });
+  expect(payload.data.lots[0].clientBudgetMillimes).toBeNull();
+  const tiles = page.getByTestId('project-budget-tiles');
+  const changes = tiles.locator(':scope > div').nth(2);
+  await expect(changes).toContainText('Aucune');
+  await expect(changes).not.toContainText(/0\s*TND/);
+  await tiles.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+  await expect(changes).toBeInViewport({ ratio: 1 });
+
+  unavailable = true;
+  await page.reload();
+  const budget = page.getByTestId('project-budget');
+  await expect(budget.getByRole('alert')).toHaveText('Budget indisponible pour le moment.');
+  await expect(tiles).toHaveCount(0);
+  await expect(budget).not.toContainText(/0\s*TND/);
 });
