@@ -185,6 +185,12 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await expect(page.getByText('Aucune ligne n’est sélectionnée.')).toBeVisible();
   const quantities = page.getByRole('grid', { name: 'Quantités calculées sur le plan' });
   for (const label of ['Séjour', 'Cuisine', 'Dalle RDC']) await expect(quantities).toContainText(label);
+  const roomGroup = quantities.getByRole('button', { name: /^Séjour/ });
+  await expect(roomGroup).toHaveAttribute('aria-expanded', 'true');
+  await roomGroup.click();
+  await expect(quantities.getByRole('checkbox', { name: /Conserver · Séjour/ })).toHaveCount(0);
+  await roomGroup.click();
+  await expect(roomGroup).toHaveAttribute('aria-expanded', 'true');
   if (info.project.name === 'desktop') {
     // Maquette Cord : le plan reste la zone principale ; le tableau ne défile pas horizontalement.
     const planBox = await svg.boundingBox();

@@ -356,22 +356,6 @@ function Workspace({
         if (!options.length && !checked) return row.quantityKey === 'baseboards' ? null : <span className="text-xs text-ink/60">Ouvrage à ajouter dans Travaux</span>;
         return (
           <div className="min-w-0 space-y-1">
-            <label className="flex min-h-8 items-center gap-2 font-semibold sm:min-h-10">
-              <input
-                type="checkbox"
-                aria-label={`Conserver · ${row.trace.name} · ${row.title}`}
-                className="accent-vif"
-                checked={checked}
-                disabled={sent.includes(row.key)}
-                onChange={(event) => {
-                  const next = { ...selection };
-                  if (event.target.checked) next[row.key] = options.filter(item => !isUsed(row, item.id)).length === 1 ? options.find(item => !isUsed(row, item.id))!.id : '';
-                  else delete next[row.key];
-                  setSelection(next);
-                }}
-              />
-              Conserver
-            </label>
             {checked && options.length > 1 && (
               <select
                 className={fieldClass}
@@ -393,6 +377,16 @@ function Workspace({
         );
   }
 
+  function selectable(row: GroupedRow) {
+    return !row.displayOnly && ((eligible(row) && optionsFor(row).length > 0) || row.key in selection);
+  }
+  function selectQuantity(row: GroupedRow, checked: boolean) {
+    const next = { ...selection };
+    const available = optionsFor(row).filter(item => !isUsed(row, item.id));
+    if (checked) next[row.key] = available.length === 1 ? available[0].id : '';
+    else delete next[row.key];
+    setSelection(next);
+  }
   const columns: DataColumn<GroupedRow>[] = [
     {
       id: 'work',
@@ -400,8 +394,14 @@ function Workspace({
       cell: row => (
         <div className="min-w-0 space-y-1">
           <div className="min-w-0">
-            <p className="font-semibold text-ink">{row.title}</p>
-            {optionsFor(row).length === 1 && !row.displayOnly && <p className="text-xs text-ink/65">{optionsFor(row)[0].label.split(' · ').slice(1).join(' · ') || optionsFor(row)[0].label}</p>}
+            {selectable(row) ? <label className="flex min-h-8 items-start gap-2 font-semibold text-ink">
+              <input type="checkbox" className="mt-1 shrink-0 accent-vif"
+                aria-label={`Conserver · ${row.trace.name} · ${row.title}`}
+                checked={row.key in selection} disabled={sent.includes(row.key)}
+                onChange={event => selectQuantity(row, event.target.checked)} />
+              <span>{row.title}</span>
+            </label> : <p className="font-semibold text-ink">{row.title}</p>}
+            {optionsFor(row).length === 1 && !row.displayOnly && <p className="hidden text-xs text-ink/65 sm:block">{optionsFor(row)[0].label.split(' · ').slice(1).join(' · ') || optionsFor(row)[0].label}</p>}
             <p className="text-xs leading-relaxed text-ink/65">{row.formula}</p>
             {row.quantityKey === 'baseboards' && optionsFor(row).length === 0 && <StatusBadge vivid tone="neutral">Hors référentiel</StatusBadge>}
           </div>
@@ -605,7 +605,7 @@ function Workspace({
                 <p className="mt-1 text-sm text-ink/65">{selectedRows.length || sent.length ? 'Vérifiez les ouvrages et quantités retenus.' : 'Aucune ligne n’est sélectionnée.'}</p>
                 {rows.some(row => eligible(row) && !row.displayOnly && row.quantityKey !== 'baseboards' && !optionsFor(row).length) && <p className="mt-1 text-xs text-ink/65">Ajoutez les ouvrages manquants dans Travaux pour pouvoir les retenir.</p>}
               </div>
-              {rows.length > 0 && <DataTable deck compactDeck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
+              {rows.length > 0 && <DataTable deck compactDeck collapsible label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
                 key: row.trace.id,
                 label: row.trace.name || 'Pièce sans nom',
                 action: <button type="button" className={secondaryAction} aria-label={'Modifier les mesures : ' + (row.trace.name || 'Pièce sans nom')} onClick={() => { setActiveId(row.trace.id); setStep(1); setSelection({}); }}>Modifier</button>,
