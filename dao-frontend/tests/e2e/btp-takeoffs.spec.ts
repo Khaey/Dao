@@ -323,6 +323,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n` +
     offsets.slice(1).map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('') +
     `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  central = undefined; // Separate synthetic plan fixture, not the previously saved workspace.
   await page.unroute('**/api/documents/dossier?**');
   await page.unroute('**/api/documents/project/download');
   await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ id: family, title: 'Plan PDF RECETTE', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'plan-recette.pdf', mimeType: 'application/pdf' } }] }] } } }));
