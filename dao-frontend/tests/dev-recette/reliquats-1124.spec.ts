@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+import { expect, expectNoHorizontalOverflow, openDossier, test, waitForContent } from "./support";
 import { syntheticLabel } from "./transaction-fixtures";
 
 // #1124 — Recette ciblée D16 (clôture, réouverture, soldes inconnus, comparaison À la clôture du / Aujourd'hui)
@@ -109,12 +109,17 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(lot1Comparison.getByText("Lot attribué", { exact: true })).toBeVisible();
 
   // D02 — Avant clôture : vérifier le statut du lot non attribué (lot2Title) sur la publication.
-  // Actions réellement disponibles : le lot reste ouvert aux offres sur la publication (aucune action
-  // dédiée « continuer / retirer / reporter » post-clôture n'existe à ce stade sans fonctionnalité inventée).
+  // Le choix reste possible, le retrait passe par D.A.O. et le report local ne modifie aucun état.
   await open(client, `/app/publications/${publicationId}`);
   const lot2Card = client.getByRole("heading", { name: "Comparer les offres" }).locator("..").getByRole("heading", { name: lot2Title, exact: true }).locator("xpath=../..");
   await expect(lot2Card).toBeVisible({ timeout: 20_000 });
   await expect(lot2Card).not.toContainText("Lot attribué");
+  await expect(lot2Card.getByRole("button", { name: "Choisir cette offre" })).toBeVisible();
+  await expect(lot2Card.getByRole("link", { name: "Demander un retrait à D.A.O." })).toBeVisible();
+  await lot2Card.getByRole("button", { name: "Reporter la décision" }).click();
+  await expect(lot2Card).toContainText("Aucun changement enregistré");
+  await expect(lot2Card.getByRole("button", { name: "Choisir cette offre" })).toHaveCount(0);
+  await lot2Card.getByRole("button", { name: "Reprendre l’examen" }).click();
   await expect(lot2Card.getByRole("button", { name: "Choisir cette offre" })).toBeVisible();
   await snap(client, "D02-avant-cloture");
 
@@ -154,6 +159,8 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   const lot2AfterClose = client.getByRole("heading", { name: "Comparer les offres" }).locator("..").getByRole("heading", { name: lot2Title, exact: true }).locator("xpath=../..");
   await expect(lot2AfterClose).toBeVisible({ timeout: 20_000 });
   await expect(lot2AfterClose).not.toContainText("Lot attribué");
+  await expect(lot2AfterClose.getByRole("button", { name: "Choisir cette offre" })).toBeVisible();
+  await expect(lot2AfterClose.getByRole("button", { name: "Reporter la décision" })).toBeVisible();
   await snap(client, "D02-apres-cloture");
 
   // 6. D16 — Modifier la situation actuelle (marquer l'historique des paiements complet) et comparer
@@ -180,4 +187,22 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(closureCard.getByRole("button", { name: "Clôturer le chantier" })).toBeVisible();
   await expectNoHorizontalOverflow(client);
   await snap(client, "D16-reouverture");
+
+  // Le Gestionnaire retire seulement le lot restant avec le motif existant.
+  await open(staff, `/app/publications/${publicationId}`);
+  const staffLot2 = staff.getByRole("heading", { name: "Comparer les offres" }).locator("..").getByRole("heading", { name: lot2Title, exact: true }).locator("xpath=../..");
+  await staffLot2.getByRole("button", { name: "Retirer de la publication" }).click();
+  const withdrawal = staff.getByRole("dialog");
+  await withdrawal.getByLabel("Motif").selectOption("postponed");
+  await withdrawal.getByRole("button", { name: "Confirmer le retrait" }).click();
+  await expect(staffLot2).toContainText("Retiré de la publication", { timeout: 20_000 });
+  await open(client, `/app/publications/${publicationId}`);
+  await expect(lot2Card).toContainText("Retiré de la publication", { timeout: 20_000 });
+  await expect(lot2Card.getByRole("button", { name: "Choisir cette offre" })).toHaveCount(0);
+  await expect(lot1Comparison).toContainText("Lot attribué");
+  await open(client, `/app/projects/${projectId}`);
+  await openDossier(client);
+  const commercial = client.getByRole("region", { name: "Offres et attribution" });
+  await expect(commercial.getByRole("link", { name: "Voir les offres et l’attribution" })).toBeVisible({ timeout: 20_000 });
+  await expect(commercial.getByRole("link", { name: /Comparer et choisir/ })).toHaveCount(0);
 });
