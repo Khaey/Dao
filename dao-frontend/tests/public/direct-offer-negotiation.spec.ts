@@ -100,7 +100,7 @@ test('Artisan : retrait, nouvelle offre et relecture',async({page})=>{
   await panel.getByRole('button',{name:'Nouvelle offre'}).click();
   await expect.poll(()=>calls.map(c=>c.name)).toEqual(['withdraw_bid_version','submit_direct_offer_v1']);
   await panel.getByText('Historique des offres').click();
-  await expect(panel.getByText(/Version 2/)).toBeVisible();
+  await expect(panel.getByText(/Maçonnerie · Atelier Sami · Version 2/)).toBeVisible();
 });
 
 test('Artisan : réponse aux conditions proposées',async({page})=>{
@@ -112,7 +112,7 @@ test('Artisan : réponse aux conditions proposées',async({page})=>{
   await expect.poll(()=>calls.map(c=>c.name)).toEqual(['respond_bid_counter']);
   expect(calls[0].body).toMatchObject({p_id:'c1',p_accept:true});
   await expect(panel.getByRole('status')).toContainText('Conditions acceptées');
-  await expect(panel.getByText(/Version 2/)).toBeVisible();
+  await expect(panel.getByText(/Maçonnerie · Atelier Sami · Version 2/)).toBeVisible();
 });
 
 for(const role of ['client','contractor'] as const)for(const lang of ['fr','ar'] as const) {
