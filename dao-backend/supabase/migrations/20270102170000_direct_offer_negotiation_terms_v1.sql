@@ -200,6 +200,9 @@ declare base jsonb; offers jsonb; history jsonb; role_name text; actor uuid:=aut
 begin
   base:=dao_private.direct_offers_v1(p_project);
   role_name:=base->>'viewer_role';
+  -- Le personnel conserve la lecture historique déjà autorisée des offres,
+  -- sans accès supplémentaire aux notes privées de négociation.
+  if role_name='staff' then return base||jsonb_build_object('history','[]'::jsonb); end if;
   if role_name='client' then
     setting_ok:=dao_private.resolve_setting('bids.counter_proposals',actor,'client',p_project)->>'state'='available';
   end if;

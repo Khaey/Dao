@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto';
 // All actors, invitations and offers exist only inside the disposable database.
 export async function directOfferNegotiationCases(db) {
   const actors = {};
-  for (const role of ['client','other','artisan']) {
+  for (const role of ['client','other','artisan','admin']) {
     const id=randomUUID(); actors[role]=id;
     await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,role+'-'+id+'@example.invalid']);
-    await db.query('insert into public.user_roles(user_id,role) values($1,$2)',[id,role==='artisan'?'contractor':'client']);
+    await db.query('insert into public.user_roles(user_id,role) values($1,$2)',[id,role==='admin'?'dao_admin':role==='artisan'?'contractor':'client']);
     await db.query('insert into public.profiles(user_id,display_name,last_workspace) values($1,$2,$3)',[id,role,role==='artisan'?'contractor':'client']);
     if (role==='artisan') await db.query("insert into public.contractor_profiles(user_id,business_name,verification_status,allow_counter_offers) values($1,'Atelier test','verified',true)",[id]);
   }
@@ -58,6 +58,9 @@ export async function directOfferNegotiationCases(db) {
   const key=randomUUID(), args=[first.bid_item_id,9000000,25,'Maçonnerie et enduit','Peinture','Délai proposé',key];
   const counter=await rpc('client','propose_direct_offer_counter_v1',args);
   assert.equal((await rpc('client','propose_direct_offer_counter_v1',args)).id,counter.id);
+  const staffView=await view('admin');
+  assert.equal(staffView.viewer_role,'staff'); assert.deepEqual(staffView.history,[]);
+  assert.equal('counters' in staffView.offers[0],false);
   await deny('client','propose_direct_offer_counter_v1',[...args.slice(0,3),'Autre périmètre',...args.slice(4)],'23505');
   v=await view('client'); assert.equal(v.offers[0].can_accept,false); assert.equal(v.offers[0].blocked,'pending');
   await deny('client','award_bid_item_atomic',['award-'+randomUUID(),first.bid_item_id],'23514');
