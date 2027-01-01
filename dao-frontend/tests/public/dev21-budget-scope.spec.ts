@@ -148,8 +148,8 @@ for (const lang of ['fr', 'ar'] as const) {
           : (lang === 'fr' ? 'Aucun lot attribué' : 'ما تعطى حتّى قسم'));
       } else await expect(note).toHaveCount(0);
     }
-    await expect(page.getByText('Maçonnerie', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Peinture', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(lang === 'fr' ? 'Maçonnerie' : 'البناء', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(lang === 'fr' ? 'Peinture' : 'الدهينة', { exact: true }).first()).toBeVisible();
     await expect(tiles.locator(':scope > div').nth(2)).toContainText(lang === 'fr' ? /0\s*TND/ : /0\s*د\.ت/);
     await frame(page, 'project-budget-tiles'); await capture(page, 'budget-compensated-' + lang);
     state = 'unavailable'; await page.reload();
