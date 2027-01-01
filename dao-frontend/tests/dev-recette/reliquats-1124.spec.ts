@@ -192,7 +192,7 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await dialog.getByRole("button", { name: "Confirmer le retrait" }).click();
   await expect(staffLot2).toContainText("Retiré de la publication", { timeout: 20_000 });
   await open(client, `/app/publications/${publicationId}`);
-  await expect(lot2AfterClose).toContainText("Retiré de la publication", { timeout: 20_000 });
+  await expect(lot2AfterClose).toContainText("Lot retiré", { timeout: 20_000 });
   await expect(lot2AfterClose.getByRole("button", { name: "Choisir cette offre" })).toHaveCount(0);
   await expect(lot2AfterClose).toContainText("Offre archivée : ce lot retiré ne peut plus être attribué.");
   await expect(lot1Comparison).toContainText("Lot attribué");

@@ -333,7 +333,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           <h3 id={`lot-${lot.id}`} className="w-full min-w-0 break-words text-lg sm:w-auto sm:flex-1 font-bold tracking-tight text-ink"><LotTitle title={lot.safe_title} /></h3>
           <div className="flex flex-wrap items-center gap-2">
             {awarded && <Badge tone="teal">Lot attribué</Badge>}
-            {withdrawn && <Badge tone="red">Retiré de la publication</Badge>}
+            {withdrawn && <Badge tone="red">Lot retiré</Badge>}
             {awarded && <AgreementLinks awardId={awarded.award_id} compact />}
             {awarded && <Button disabled={!canManage || saving} className={`min-h-11 ${ghost}`} onClick={() => { setCancelReason(''); setCancelling(awarded); }}>Annuler l’attribution</Button>}
           </div>
