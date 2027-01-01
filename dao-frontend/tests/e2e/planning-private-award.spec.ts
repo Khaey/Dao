@@ -71,7 +71,7 @@ test('planning privé : lots attribués, dates absentes, suivi déclaratif et ar
   await tracking.getByLabel('Situation déclarée du paiement — optionnel').selectOption('paid');
   await tracking.getByRole('button', { name: 'Enregistrer le suivi' }).click();
   await expect(tracking.getByRole('status').filter({ hasText: 'Suivi du chantier enregistré.' })).toBeVisible();
-  await expect(tracking.getByRole('listitem', { current: 'step' })).toContainText('Travaux en cours');
+  await expect(tracking.locator('[aria-current="step"]')).toContainText('Travaux en cours');
 
   await testInfo.attach('planning-suivi-fr-' + testInfo.project.name, {
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
