@@ -10,7 +10,7 @@ La base de lecture `ee9b20a22d66aa7b8911c0e199162238ac76d1f0` affiche l'action �
 
 Le candidat ajoute la négociation des conditions via les contre-propositions existantes, la demande de modification et le refus. L'acceptation de l'Artisan crée une nouvelle version d'offre. L'attribution reste une commande distincte. Les versions retirées ou remplacées et leurs réponses restent consultables. Un lot éligible accepte une nouvelle offre. Une version obsolète, refusée ou en négociation ne peut pas être attribuée.
 
-Les formulaires de l'offre directe et de sa contre-proposition affichent prix, délai et prestations avec leurs unités. La liste Artisan des contre-propositions affiche toutes les conditions. Le formulaire de publication reste inchangé dans cette tranche. Les formulaires du carnet partagés avec #1138 et les lots D02 de #1139 restent dans leurs périmètres respectifs.
+Les formulaires de l'offre directe et de sa contre-proposition affichent prix, délai et prestations avec leurs unités. La liste Artisan des contre-propositions affiche toutes les conditions. L'inventaire du devis publié confirme les libellés de prix, délai et prestations sur le formulaire de lot. Le prix par ouvrage reçoit son libellé TND sur mobile, y compris après saisie. Les formulaires du carnet partagés avec #1138 et les lots D02 de #1139 restent dans leurs périmètres respectifs.
 
 ## Capacité et limites
 
