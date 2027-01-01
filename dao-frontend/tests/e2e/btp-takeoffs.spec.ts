@@ -325,7 +325,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
     `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   await page.unroute('**/api/documents/dossier?**');
   await page.unroute('**/api/documents/project/download');
-  await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ title: 'Plan PDF RECETTE', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'plan-recette.pdf', mimeType: 'application/pdf' } }] }] } } }));
+  await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ id: family, title: 'Plan PDF RECETTE', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'plan-recette.pdf', mimeType: 'application/pdf' } }] }] } } }));
   await page.route('**/api/documents/project/download', route => route.fulfill({ json: { data: new URL('/plan-recette-1010.pdf', page.url()).href } }));
   await page.route('**/plan-recette-1010.pdf', route => route.fulfill({ contentType: 'application/pdf', body: Buffer.from(pdf) }));
   await page.goto(`/app/projects/${project.projectId}/metres`);
@@ -348,13 +348,14 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   // pas une expertise du bâtiment historique.
   await page.unroute('**/api/documents/dossier?**');
   await page.unroute('**/api/documents/project/download');
-  await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ title: 'Relevé HABS ME-53', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'morse-libby-plan.png', mimeType: 'image/png' } }] }] } } }));
+  await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ id: family, title: 'Relevé HABS ME-53', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'morse-libby-plan.png', mimeType: 'image/png' } }] }] } } }));
   await page.route('**/api/documents/project/download', route => route.fulfill({ json: { data: new URL('/plan-habs-1010.png', page.url()).href } }));
   const habs = await readFile(join(__dirname, 'morse-libby-plan.png'));
   await page.route('**/plan-habs-1010.png', route => route.fulfill({ contentType: 'image/png', body: habs }));
   await page.goto(`/app/projects/${project.projectId}/metres`);
   await page.getByRole('button', { name: 'Métré sur plan' }).click();
   await page.getByLabel('Plan du dossier').selectOption(revision);
+  await page.getByLabel('Lot du métré').selectOption({ label: project.title });
   await expect(svg.locator('image')).toHaveAttribute('href', /^blob:/, { timeout: 30_000 });
   await expect(page.getByText('Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.')).toBeVisible();
   for (const [x, y] of [[95, 180], [150, 180], [95, 255], [150, 255]]) await clickPoint(x, y);
