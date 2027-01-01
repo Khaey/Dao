@@ -42,7 +42,7 @@ function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: {
   if (!match) return null;
   const nativeSection = followUp ? search.get('section') : null;
   const current = followUp ? nativeProjectTab(nativeSection) : resolveProjectTab(tab) ?? 'today';
-  const origin = followUp && search.get('from') === 'dao' ? '&from=dao' : '';
+  const origin = search.get('from') === 'dao' ? '&from=dao' : '';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}${origin}`;
   const lot = followUp ? search.get('lot') : null;
   const paymentQuery = new URLSearchParams({ section: 'versements' });
