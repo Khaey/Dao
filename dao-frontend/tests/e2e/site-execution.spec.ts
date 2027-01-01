@@ -47,9 +47,14 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const otherClientContext = await browser.newContext({ viewport: testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
   const otherClientPage = await otherClientContext.newPage();
   await login(otherClientPage, e2eOtherClient!);
+  const privateApiStatuses: number[] = [];
+  otherClientPage.on('response', response => { if (response.url().includes('/api/projects/site-photos')) privateApiStatuses.push(response.status()); });
   await otherClientPage.goto(`/app/carnet/${project.projectId}`);
   const deniedAlert = otherClientPage.getByRole('alert');
   await expect(deniedAlert).toContainText('Carnet indisponible');
+  await expect.poll(() => privateApiStatuses).toContain(403);
+  await expect(otherClientPage.getByText(project.lotTitle, { exact: false })).toHaveCount(0);
+  await expect(otherClientPage.getByTestId('carnet-camera')).toHaveCount(0);
   await otherClientContext.close();
 
   await signOut(page);
@@ -156,6 +161,12 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow','20');
   await expect(card).not.toContainText('Pas encore commencé');
   await client.screenshot({path:testInfo.outputPath('1098-progress-carte.png'),fullPage:true});
+  await client.goto(`/app/carnet/${project.projectId}`);
+  const clientEvent = client.getByRole('link', { name: 'Pose du réseau principal et contrôle visuel.' });
+  await expect(clientEvent).toBeVisible();
+  await clientEvent.click();
+  await expect(client.getByRole('link', { name: /Ouvrir la photo/ })).toHaveCount(3);
+  await client.screenshot({path:testInfo.outputPath('private-carnet-client-event-photos.png'),fullPage:true});
   await client.goto(`/app/projects/${project.projectId}?tab=preuves`);
   await expect(client.getByText('Pose du réseau principal et contrôle visuel.', { exact: true })).toBeVisible();
   const event = client.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
