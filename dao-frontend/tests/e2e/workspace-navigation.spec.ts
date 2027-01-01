@@ -204,9 +204,11 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.goto(`/app/projects/${projectId}`);
   await expect(page).toHaveURL(new RegExp(`/app/projects/${projectId}(?:\\\\?.*)?$`));
   await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
-  const openMobileMenu = async () => {
+  const openMobileMenu = async (rtl = false) => {
     const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
-    await page.getByTestId('mobile-tab-bar').getByRole('button', { name: /^Plus/ }).click();
+    const bar = page.getByTestId('mobile-tab-bar');
+    if (rtl) await bar.locator('button').last().click();
+    else await bar.getByRole('button', { name: /^Plus/ }).click();
     await expect(menu).toBeVisible();
     const group = menu.getByRole('group', { name: 'Ce chantier' });
     await expect(group).toBeVisible();
@@ -220,7 +222,7 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.keyboard.press('Escape');
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
-  await openMobileMenu();
+  await openMobileMenu(true);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
 }
