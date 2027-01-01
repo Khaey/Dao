@@ -78,6 +78,13 @@ test('fiche publique → inscription : conserve le professionnel choisi sur PC e
   const heroPhoto = page.locator('section[aria-label="Votre futur espace de chantier"] img');
   await expect(heroPhoto).toBeVisible();
   await expect.poll(() => heroPhoto.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  if (info.project.name === 'mobile') {
+    const ratioDifference = await heroPhoto.evaluate(image => {
+      const box = image.getBoundingClientRect();
+      return Math.abs(box.width / box.height - image.naturalWidth / image.naturalHeight);
+    });
+    expect(ratioDifference).toBeLessThan(0.01);
+  }
   await page.screenshot({ path: info.outputPath('signup-selected-professional.png'), fullPage: false });
 
   await page.goto('/auth/register?returnTo=' + encodeURIComponent('//external.example'));

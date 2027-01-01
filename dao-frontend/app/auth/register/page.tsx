@@ -212,9 +212,9 @@ export default function Register() {
 
     <div className="flex w-full flex-1 flex-col lg:grid lg:grid-cols-2">
       {/* Photo bord à bord : le texte reste en haut pour ne jamais couvrir l'équipe de chantier. */}
-      <section aria-label="Votre futur espace de chantier" className="relative aspect-video w-full flex-none overflow-hidden bg-ink text-white lg:aspect-auto lg:min-h-12 lg:flex-1">
+      <section aria-label="Votre futur espace de chantier" className="relative aspect-[3/2] w-full flex-none overflow-hidden bg-ink text-white lg:aspect-auto lg:min-h-12 lg:flex-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/simulateur/chantier.webp" alt="" className="absolute inset-0 h-full w-full object-contain lg:object-cover lg:object-[55%_78%]" />
+        <img src="/simulateur/chantier.webp" alt="" className="absolute inset-0 h-full w-full object-cover lg:object-cover lg:object-[55%_78%]" />
         <div aria-hidden="true" className="absolute inset-0 hidden bg-gradient-to-b from-[#101b1ae6] via-[#101b1a80] via-35% to-transparent to-60% lg:block" />
         <div className="absolute inset-x-8 top-10 hidden lg:block lg:short:top-7">
           <p className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] text-[#ffb27b]"><span aria-hidden="true" className="h-[7px] w-[7px] rounded-full bg-vif" />Votre espace de chantier</p>
