@@ -135,6 +135,6 @@ for(const role of ['client','contractor'] as const)for(const lang of ['fr','ar']
     await form.evaluate(el=>el.scrollIntoView({block:'start'}));
     await page.evaluate(()=>window.scrollBy(0,-75));
     await page.addStyleTag({content:'nextjs-portal { display: none !important; }'});
-    if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/1124-${role}-${lang}-${isMobile?'390':'1440'}.png`,animations:'disabled'});
+    if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/1124-${role}-${lang}-${isMobile?'390':'1440'}.png`,animations:'disabled',scale:'css'});
   });
 }
