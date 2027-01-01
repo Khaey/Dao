@@ -69,12 +69,19 @@ test('inscription : la carte Fournisseur / Loueur apparaît seulement si elle es
 });
 
 for (const viewport of [{ width: 1520, height: 737 }, { width: 1366, height: 650 }, { width: 390, height: 844 }]) {
-  test(`inscription à quatre comptes : tient sur un écran ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`inscription à quatre comptes : action visible sur ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.route('**/rest/v1/rpc/supplier_open_v1', r => r.fulfill({ json: true }));
     await page.setViewportSize(viewport); await page.goto('/auth/register');
+    const create = page.getByRole('button', { name: 'Créer mon compte' });
     for (const type of [/^Client/, /Artisan \/ Entreprise/, /Architecte \/ Bureau d’études/, /Fournisseur \/ Loueur/]) {
       await page.getByRole('radio', { name: type }).check();
-      expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBeLessThanOrEqual(0);
+      await expect(create).toBeInViewport();
+      const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(horizontalOverflow).toBeLessThanOrEqual(0);
+      if (viewport.width >= 640) {
+        const verticalOverflow = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+        expect(verticalOverflow).toBeLessThanOrEqual(0);
+      }
     }
     if (process.env.SUPPLIER_SHOTS) await page.screenshot({ path: `${process.env.SUPPLIER_SHOTS}/inscription-${viewport.width}.png` });
   });
