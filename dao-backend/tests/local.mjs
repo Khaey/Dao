@@ -54,9 +54,9 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;
 create schema storage; create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;grant usage on schema storage to anon,authenticated;grant select,insert,update,delete on storage.objects to anon,authenticated;create policy test_broad_policy on storage.objects for all to anon,authenticated using(true) with check(true); create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
 const stopBeforeMigration=process.env.DAO_STOP_BEFORE_MIGRATION||'';
-const migrationFiles=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')&&!f.startsWith('20261028000000_provider_secret_vault_bridge')&&!f.startsWith('20261028100000_provider_connection_secret_binding')).sort();
+const migrationFiles=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort();
 if(stopBeforeMigration&&!migrationFiles.some(f=>f.startsWith(stopBeforeMigration+'_')))throw Error('DAO_STOP_BEFORE_MIGRATION does not match a migration');
-for(const f of migrationFiles.filter(f=>!stopBeforeMigration||f.split('_',1)[0]<stopBeforeMigration))await test('migration '+f,()=>db.exec(readFileSync(new URL('../supabase/migrations/'+f,import.meta.url),'utf8')));
+for(const f of migrationFiles.filter(f=>!f.startsWith('20261028000000_provider_secret_vault_bridge')&&!f.startsWith('20261028100000_provider_connection_secret_binding')&&(!stopBeforeMigration||f.split('_',1)[0]<stopBeforeMigration)))await test('migration '+f,()=>db.exec(readFileSync(new URL('../supabase/migrations/'+f,import.meta.url),'utf8')));
 if(fails)throw Error(JSON.stringify(results));
 // PGlite does not create Supabase CLI's migration ledger; this metadata-only
 // fixture lets the shared schema contract validate the actual DAO migrations.
