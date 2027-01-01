@@ -1,0 +1,76 @@
+import { test, expect } from './support/fixtures';
+import { createProjectWithMainLot, login } from './support/flow';
+
+function paymentLot(awardItemId: string, title: string) {
+  return {
+    awardItemId, awardId: `award-${awardItemId}`, requestId: `request-${awardItemId}`, title,
+    contractorName: 'Artisan E2E', active: true, viewerRole: 'client',
+    summary: {
+      agreedMillimes: '10000000', netChangesMillimes: '0', acceptedChanges: 0, revisedMillimes: '10000000',
+      confirmedMillimes: '0', confirmedCount: 0, advanceMillimes: '0', settlementMillimes: '0',
+      pendingMillimes: '0', pendingCount: 0, disputedMillimes: '0', disputedCount: 0,
+      history: { state: 'unknown', role: null, at: null, reason: null },
+      paidMillimes: null, balanceMillimes: null, maxBalanceMillimes: '10000000',
+      works: { situations: 0, valuedMillimes: null, unpricedLines: 0, duplicatedLines: 0, overQuantityLines: 0, indicative: true },
+    },
+    canDeclare: false, canStateHistory: false, canAnswerHistory: false,
+    installments: [], payments: [], plan: null, held: null, requests: [], canRequest: false,
+    requestableMillimes: null, lastAccount: null,
+  };
+}
+
+test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot', async ({ page, e2eClient }, info) => {
+  test.skip(!e2eClient, 'E2E Supabase credentials are not available');
+  await login(page, e2eClient!);
+  const project = await createProjectWithMainLot(page, info, 'follow-up-navigation');
+
+  const lots = [
+    paymentLot('award-first', 'Premier lot fictif'),
+    paymentLot('award-second', 'Second lot fictif'),
+  ];
+  await page.route('**/api/projects/payments**', async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('project_id') !== project.projectId) return route.continue();
+    if (route.request().method() !== 'GET') return route.abort();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: {
+      projectId: project.projectId, declarativeOnly: true, moneyMoved: false, debtCreated: false, lots,
+    } }) });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const nativeUrl = `/app/native-execution/${project.projectId}?section=versements&lot=award-second`;
+  await page.goto(nativeUrl);
+  const projectMenu = page.getByRole('group', { name: 'Ce chantier' });
+  await expect(projectMenu).toBeVisible();
+  await expect(projectMenu).toContainText(project.title);
+  const paymentLink = projectMenu.getByTestId('project-payments-link');
+  await expect(paymentLink).toHaveAttribute('href', nativeUrl);
+  await expect(paymentLink).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Sections du suivi' }).getByRole('button', { name: 'Paiements', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-pc-1440.png'), fullPage: true });
+
+  const scopeLink = page.getByTestId('payment-lot').getByRole('link', { name: 'Modifications des travaux — Second lot fictif' });
+  await expect(scopeLink).toHaveAttribute('href', `/app/native-execution/${project.projectId}?section=perimetre&lot=award-second`);
+  await scopeLink.click();
+  await expect(page).toHaveURL(new RegExp(`/app/native-execution/${project.projectId}\\?section=perimetre&lot=award-second`));
+  await expect(page.getByRole('navigation', { name: 'Sections du suivi' }).getByRole('button', { name: 'Modifications des travaux', exact: true })).toHaveAttribute('aria-current', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/app/native-execution/${project.projectId}\\?section=versements&lot=award-second`));
+  await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
+  await page.reload();
+  await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(nativeUrl);
+  const bar = page.getByTestId('mobile-tab-bar');
+  await expect(bar).toBeVisible();
+  await bar.getByRole('button', { name: /^Plus/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
+  await expect(menu.getByText(project.title, { exact: true })).toBeVisible();
+  await expect(menu.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
+  await menu.getByTestId('project-payments-link').click();
+  await expect(page).toHaveURL(new RegExp(`/app/native-execution/${project.projectId}\\?section=versements&lot=award-second`));
+  await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-mobile-390.png'), fullPage: true });
+});
