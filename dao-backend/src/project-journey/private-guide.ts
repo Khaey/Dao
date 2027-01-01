@@ -27,8 +27,8 @@ export function privateGuide(input: {
     if (input.lots.some(l => l.contractor_member_id && l.status === 'open')) return { text: 'Le professionnel est rattaché. Il doit maintenant envoyer son offre privée ; aucun DAO n’est obligatoire.', action: 'team', label: 'Voir mon équipe' };
     return { text: 'Ajoutez ou rattachez un professionnel aux lots connus. Vous pouvez aussi consulter des offres pour les autres lots.', action: input.lots.length ? 'team' : 'works', label: input.lots.length ? 'Voir mon équipe' : 'Préparer les lots' };
   }
-  if (view.offers.some(o => o.awarded) || input.lots.some(l => input.memberId && l.contractor_member_id === input.memberId && ['awarded', 'contracted'].includes(l.status))) return { text: 'Votre lot est attribué. Consultez le suivi pour déclarer l’avancement et préparer la réception.', action: 'followup', label: 'Ouvrir le suivi du chantier' };
   if (view.eligible_lots.some(l => !view.offers.some(o => o.request_id === l.request_id && o.status === 'submitted' && !o.awarded))) return { text: 'Vous êtes rattaché à un lot. Envoyez votre offre privée au Client pour qu’il puisse décider.', action: 'offers', label: 'Préparer mon offre privée' };
+  if (view.offers.some(o => o.awarded) || input.lots.some(l => input.memberId && l.contractor_member_id === input.memberId && ['awarded', 'contracted'].includes(l.status))) return { text: 'Votre lot est attribué. Consultez le suivi pour déclarer l’avancement et préparer la réception.', action: 'followup', label: 'Ouvrir le suivi du chantier' };
   if (view.offers.some(o => o.status === 'submitted' && !o.awarded)) return { text: 'Votre offre privée est envoyée. Le Client doit maintenant répondre.', action: null };
   return null;
 }

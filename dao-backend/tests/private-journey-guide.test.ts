@@ -24,6 +24,8 @@ test('artisan : ne pas redemander une offre déjà envoyée, ni promettre une ac
   assert.match(privateGuide({ ...artisan, offers: view })!.text, /est envoyée/);
   view.offers[0].awarded = true;
   assert.equal(privateGuide({ ...artisan, offers: view })?.action, 'followup');
+  view.eligible_lots.push({ request_id: 'r2', title: 'Second lot' });
+  assert.equal(privateGuide({ ...artisan, offers: view })?.action, 'offers');
   assert.equal(privateGuide({ ...artisan, offers: null, offerState: 'error' })?.action, 'retry');
   assert.equal(privateGuide({ ...artisan, offers: null, offerState: 'loading' })?.action, null);
   assert.equal(privateGuide({ ...base, origin: 'client_marketplace' }), null);
