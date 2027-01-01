@@ -52,6 +52,8 @@ export type DataTableProps<T> = {
   maxHeight?: number;
   /** Présentation exacte de la maquette 5 : en-tête transparent, lignes de 55 px, lots à barre orange, lignes empilées sous 701 px. */
   deck?: boolean;
+  /** Compacte les lignes Deck sur mobile sans modifier les tableaux existants. */
+  compactDeck?: boolean;
   /** Nom des lignes d'un groupe, au singulier et au pluriel (variante `deck`). */
   groupNoun?: [string, string];
   className?: string;
@@ -81,7 +83,7 @@ export function filterAndSort<T>(rows: T[], columns: DataColumn<T>[], opts: { qu
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const { label, rows, columns, rowKey, searchText, query, groupBy, onRowActivate, rowActionLabel, selectedKey, empty, loading,
-    virtualizeAbove = 200, rowHeight = 52, maxHeight = 640, deck = false, collapsible = false, groupNoun = ['ligne', 'lignes'], className } = props;
+    virtualizeAbove = 200, rowHeight = 52, maxHeight = 640, deck = false, compactDeck = false, collapsible = false, groupNoun = ['ligne', 'lignes'], className } = props;
   const [sort, setSort] = useState(props.initialSort ?? null);
   const [focus, setFocus] = useState(0);
   const [scrollTop, setScrollTop] = useState(0);
@@ -158,8 +160,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
               aria-label={rowActionLabel ? rowActionLabel(line.row) : undefined}
               onKeyDown={e => onKey(e, index, line.row)} onFocus={() => setFocus(index)} onClick={onRowActivate ? () => onRowActivate(line.row) : undefined}
               style={virtual ? { height: rowHeight } : undefined}
-              className={cn(deck && 'max-[700px]:flex max-[700px]:flex-wrap max-[700px]:items-center max-[700px]:gap-x-4 max-[700px]:gap-y-1.5 max-[700px]:border-b max-[700px]:border-deck-line max-[700px]:px-3 max-[700px]:py-3', 'group outline-none focus-visible:bg-teal/5 focus-visible:shadow-[inset_3px_0_0_theme(colors.teal)]', onRowActivate && 'cursor-pointer hover:bg-sand/60', selected && 'bg-teal/5 shadow-[inset_3px_0_0_theme(colors.teal)]')}>
-              {columns.map((column, i) => <td key={column.id} role={deck ? 'gridcell' : undefined} className={cn(deck ? 'h-[55px] border-b border-deck-line px-3 py-2 align-middle text-ink max-[700px]:h-auto max-[700px]:border-0 max-[700px]:p-0' : 'border-b border-black/5 px-3 py-2.5 align-middle text-ink', deck && i === 0 && 'font-semibold max-[700px]:basis-full', alignClass[column.align ?? 'left'], column.align === 'right' && 'tabular-nums', column.hideBelow && hide[column.hideBelow])}>{deck && column.stackLabel && <span aria-hidden="true" className="mr-1 text-[13px] text-[#6f675d] min-[701px]:hidden">{column.stackLabel}</span>}{column.cell(line.row)}</td>)}
+              className={cn(deck && 'max-[700px]:flex max-[700px]:flex-wrap max-[700px]:items-center max-[700px]:gap-x-4 max-[700px]:gap-y-1.5 max-[700px]:border-b max-[700px]:border-deck-line max-[700px]:px-3 max-[700px]:py-3', deck && compactDeck && 'max-[700px]:grid max-[700px]:grid-cols-[minmax(0,1fr)_auto] max-[700px]:items-start max-[700px]:gap-x-2 max-[700px]:py-2', 'group outline-none focus-visible:bg-teal/5 focus-visible:shadow-[inset_3px_0_0_theme(colors.teal)]', onRowActivate && 'cursor-pointer hover:bg-sand/60', selected && 'bg-teal/5 shadow-[inset_3px_0_0_theme(colors.teal)]')}>
+              {columns.map((column, i) => <td key={column.id} role={deck ? 'gridcell' : undefined} className={cn(deck ? 'h-[55px] border-b border-deck-line px-3 py-2 align-middle text-ink max-[700px]:h-auto max-[700px]:border-0 max-[700px]:p-0' : 'border-b border-black/5 px-3 py-2.5 align-middle text-ink', deck && i === 0 && 'font-semibold', deck && !compactDeck && i === 0 && 'max-[700px]:basis-full', alignClass[column.align ?? 'left'], column.align === 'right' && 'tabular-nums', column.hideBelow && hide[column.hideBelow])}>{deck && column.stackLabel && <span aria-hidden="true" className="mr-1 text-[13px] text-[#6f675d] min-[701px]:hidden">{column.stackLabel}</span>}{column.cell(line.row)}</td>)}
             </tr>;
           })}
           {virtual && end < lines.length && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: (lines.length - end) * rowHeight, padding: 0 }} /></tr>}

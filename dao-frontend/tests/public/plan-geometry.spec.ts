@@ -1,6 +1,7 @@
 import { parsePlanSource, replacedPlan } from '../../components/takeoffs/plan-source';
 import { test, expect } from '@playwright/test';
 import { calibration, finishes, measure, positive } from '../../components/takeoffs/planGeometry';
+import { comparePlans, readPlanArchive, withSnapshot, type PlanWork } from '../../components/takeoffs/plan-work';
 
 const points = (...pairs: number[][]) => pairs.map(([x, y]) => ({ x, y }));
 const room = points([0, 0], [500, 0], [500, 400], [0, 400]);
@@ -61,4 +62,24 @@ test('plan remplacé : avertissement uniquement pour une nouvelle révision visi
   expect(replacedPlan([{ revisions: [newer] }], source)).toBe(false);
   expect(replacedPlan([{ revisions: [{ ...original, isCurrent: false }, { ...newer, document: null }] }], source)).toBe(false);
   expect(parsePlanSource('Métré manuel')).toBeNull();
+});
+
+test('fichier de travail : versions, comparaison et refus des archives étrangères ou invalides', () => {
+  const projectId = '00000000-0000-4000-8000-000000000003';
+  const work: PlanWork = {
+    documentId: '00000000-0000-4000-8000-000000000001', revisionId: '00000000-0000-4000-8000-000000000002', page: 1,
+    marks: points([0, 0], [500, 0], [0, 0], [0, 400]), zone: [], multipleScales: false,
+    first: '5', second: '4', acceptedScale: true,
+    traces: [{ id: '1', kind: 'piece', name: 'Séjour', points: room, height: '2,5', heightConfirmed: true,
+      thickness: '', openings: [{ type: 'Porte', width: '0,9', height: '2' }], openingsConfirmed: true }],
+  };
+  const first = withSnapshot([], work);
+  expect(withSnapshot(first, work)).toBe(first);
+  const second = withSnapshot(first, { ...work, traces: [{ ...work.traces[0], height: '3' }] });
+  const text = JSON.stringify({ format: 'dao-plan-work-v1', projectId, snapshots: second });
+  expect(readPlanArchive(text, projectId)?.snapshots).toHaveLength(2);
+  expect(readPlanArchive(text, 'another-project')).toBeNull();
+  expect(readPlanArchive('{', projectId)).toBeNull();
+  expect(readPlanArchive(text.replace('"x":500', '"x":-500'), projectId)).toBeNull();
+  expect(comparePlans(second[0], second[1])[0]).toMatchObject({ before: { area: 20, walls: 43.2 }, after: { area: 20, walls: 52.2 } });
 });

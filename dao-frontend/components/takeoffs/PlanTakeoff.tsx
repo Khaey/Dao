@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { Card, DataTable, StatusBadge, ToolButton, type DataColumn } from '../ui';
 import { StaffButton } from '../backoffice/PageChrome';
 import { fieldClass, secondaryAction } from '../../app/app/projects/_components/ProjectUi';
-import { loadDossier, currentRevision, type DossierDocument } from '../documents/dossier-model';
+import { loadDossier, type DossierDocument } from '../documents/dossier-model';
 import { UNIT_SYMBOLS, scopeKeyFrom } from '../../../dao-backend/src/btp-takeoff-ui/presentation';
 import { calibration, measure, positive, finishes, type Opening, type Point } from './planGeometry';
+import { comparePlans, readPlanArchive, withSnapshot, type PlanArchive, type PlanSnapshot, type PlanWork, type ShapeKind, type Trace } from './plan-work';
 import PlanViewer from './PlanViewer';
 
-type Plan = { file: DossierDocument; version: number; revision: string; title: string; photo: boolean };
+type Plan = { file: DossierDocument; version: number; revision: string; title: string; photo: boolean; current: boolean };
 type QuantityRow = {
   key: string;
   title: string;
@@ -28,8 +29,6 @@ type Props = {
   busy: boolean;
   error: string;
 };
-type ShapeKind = 'piece' | 'line' | 'slab';
-type Trace = { id: string; kind: ShapeKind; points: Point[]; name: string; height: string; heightConfirmed: boolean; thickness: string; openings: Opening[]; openingsConfirmed: boolean };
 const emptyTrace = (id: string, kind: ShapeKind, name: string): Trace => ({ id, kind, name, points: [], height: '', heightConfirmed: false, thickness: '', openings: [], openingsConfirmed: false });
 type GroupedRow = QuantityRow & { trace: Trace; quantityKey: string };
 
@@ -47,21 +46,22 @@ export default function PlanTakeoff(props: Props) {
     [page, setPage] = useState(1),
     [pages, setPages] = useState(1),
     [error, setError] = useState(false);
+  const [history, setHistory] = useState<PlanSnapshot[]>([]);
+  const [restore, setRestore] = useState<PlanSnapshot>();
+  const [restoreKey, setRestoreKey] = useState(0);
+  const [archiveMessage, setArchiveMessage] = useState('');
+  const [comparison, setComparison] = useState<[number, number]>([0, 0]);
   useEffect(() => {
     let active = true;
     loadDossier(props.projectId)
       .then((d) => {
         if (active)
           setPlans(
-            d.families.flatMap((f) => {
-              const revision = currentRevision(f),
-                file = revision?.document;
-              return file &&
-                revision.fileStatus === 'approved' &&
-                ['application/pdf', 'image/jpeg', 'image/png'].includes(file.mimeType)
-                ? [{ file, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo' }]
-                : [];
-            }),
+            d.families.flatMap((f) => f.revisions.flatMap(revision => {
+              const file = revision.document;
+              return file && revision.fileStatus === 'approved' && ['application/pdf', 'image/jpeg', 'image/png'].includes(file.mimeType)
+                ? [{ file, version: revision.revisionNo, revision: revision.id, title: f.title, photo: f.category === 'photo', current: revision.isCurrent }] : [];
+            })),
           );
       })
       .catch(() => {
@@ -72,6 +72,33 @@ export default function PlanTakeoff(props: Props) {
     };
   }, [props.projectId]);
   const plan = plans?.find((candidate) => candidate.revision === id);
+  function openSnapshot(snapshot: PlanSnapshot) {
+    setId(snapshot.revisionId); setPage(snapshot.page); setPages(1); setRestore(snapshot); setRestoreKey(k => k + 1);
+  }
+  async function importArchive(file?: File) {
+    if (!file) return;
+    try {
+      if (file.size > 2_000_000) throw Error();
+      const archive = readPlanArchive(await file.text(), props.projectId);
+      if (!archive || !archive.snapshots.every(s => plans?.some(p => p.file.id === s.documentId && p.revision === s.revisionId))) throw Error();
+      setHistory(archive.snapshots); setComparison([0, archive.snapshots.length - 1]);
+      openSnapshot(archive.snapshots[archive.snapshots.length - 1]);
+      setArchiveMessage('Travail rouvert. Seuls les plans accessibles dans ce dossier sont utilisés.');
+    } catch { setArchiveMessage('Fichier invalide, autre chantier ou plan inaccessible. Aucun travail importé.'); }
+  }
+  function saveArchive(work: PlanWork) {
+    try {
+      const next = withSnapshot(history, work);
+      const archive: PlanArchive = { format: 'dao-plan-work-v1', projectId: props.projectId, snapshots: next };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'metre-plan-travail.json'; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setHistory(next); setComparison([Math.max(0, next.length - 2), next.length - 1]);
+      setArchiveMessage('Fichier de travail exporté. Il contient les tracés et leur historique, pas le plan original. Partagez-le uniquement avec les personnes habilitées.');
+    } catch (e) { setArchiveMessage(e instanceof Error ? e.message : 'Export impossible.'); }
+  }
+  const before = history[comparison[0]], after = history[comparison[1]];
   return (
     <div className="min-w-0 space-y-3 text-sm text-ink">
       <label className="sr-only" htmlFor="takeoff-plan">Plan du dossier</label>
@@ -82,6 +109,7 @@ export default function PlanTakeoff(props: Props) {
         value={id}
         onChange={(event) => {
           setId(event.target.value);
+          setRestore(undefined);
           setPage(1);
           setPages(1);
         }}
@@ -97,25 +125,56 @@ export default function PlanTakeoff(props: Props) {
         </option>
         {plans?.map((candidate) => (
           <option key={candidate.revision} value={candidate.revision}>
-            {candidate.title} · V{candidate.version} · {candidate.file.originalName}
+            {candidate.title} · V{candidate.version}{candidate.current ? '' : ' (remplacée, à revérifier)'} · {candidate.file.originalName}
           </option>
         ))}
       </select>
+      <label className="block text-xs font-semibold">Rouvrir un fichier de travail du chantier
+        <input type="file" accept=".json,application/json" className="mt-1 block max-w-full" disabled={!plans || props.busy}
+          onChange={event => { void importArchive(event.target.files?.[0]); event.target.value = ''; }} />
+      </label>
+      {archiveMessage && <p role="status" className="text-xs text-ink/70">{archiveMessage}</p>}
+      {plan && !plan.current && <p role="note" className="rounded-field bg-deck-closed p-2 text-sm font-semibold">Plan remplacé : les mesures de cette version restent inchangées et sont à revérifier.</p>}
+      {history.length > 1 && <details className="rounded-field border border-deck-line p-3">
+        <summary className="cursor-pointer font-semibold">Historique et comparaison des tracés</summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {([0, 1] as const).map(slot => <label key={slot} className="text-xs font-semibold">{slot ? 'Version comparée' : 'Version de référence'}
+            <select className={fieldClass} value={comparison[slot]} onChange={e => setComparison(c => slot ? [c[0], Number(e.target.value)] : [Number(e.target.value), c[1]])}>
+              {history.map((s, i) => <option key={i} value={i}>Travail {i + 1} · plan {s.revisionId.slice(0, 8)} · p. {s.page}</option>)}
+            </select>
+          </label>)}
+        </div>
+        {before && after && <>
+          {before.revisionId !== after.revisionId && <p role="note" className="my-2 font-semibold text-amber-800">Plans différents : mesures à revérifier, aucun recalcul automatique sur le nouveau plan.</p>}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs"><thead><tr><th>Tracé</th><th>Référence</th><th>Comparaison</th></tr></thead>
+              <tbody>{comparePlans(before, after).map(row => <tr key={row.key} className="border-t border-deck-line">
+                <th scope="row" className="py-2 pr-2">{row.name}</th>
+                {[row.before, row.after].map((metrics, i) => <td key={i} className="py-2 pr-2">
+                  {metrics ? Object.entries(metrics).map(([unit, value]) => `${({ area: 'sol / surface (m²)', length: 'longueur (m)', baseboards: 'plinthes (m)', walls: 'murs (m²)', volume: 'volume (m³)' } as Record<string, string>)[unit]} : ${fmt(value)}`).join(' · ') : 'Absent ou incomplet'}
+                </td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <button type="button" className={secondaryAction} onClick={() => openSnapshot(after)}>Rouvrir cette version</button>
+        </>}
+      </details>}
       {plan && (
         <Workspace
           {...props}
-          key={`${id}:${page}`}
+          key={`${id}:${page}:${restoreKey}`}
           plan={plan}
           page={page}
           pages={pages}
           setPage={setPage}
           setPages={setPages}
+          initial={restore?.revisionId === id && restore.page === page ? restore : undefined}
+          onSave={saveArchive}
         />
       )}
     </div>
   );
 }
-
 function Workspace({
   plan,
   page,
@@ -127,23 +186,28 @@ function Workspace({
   save,
   error,
   busy,
+  initial,
+  onSave,
 }: Props & {
   plan: Plan;
   page: number;
   pages: number;
   setPage: (n: number) => void;
   setPages: (n: number) => void;
+  initial?: PlanSnapshot;
+  onSave: (work: PlanWork) => void;
 }) {
-  const [step, setStep] = useState(0);
-  const [marks, setMarks] = useState<Point[]>([]);
-  const [zone, setZone] = useState<Point[]>([]);
-  const [multipleScales, setMultipleScales] = useState(false);
-  const [first, setFirst] = useState('');
-  const [second, setSecond] = useState('');
-  const [acceptedScale, setAcceptedScale] = useState(false);
-  const [traces, setTraces] = useState<Trace[]>([emptyTrace('1', 'piece', 'Pièce 1')]);
-  const [activeId, setActiveId] = useState('1');
-  const nextId = useRef(2);
+  const [step, setStep] = useState(initial?.acceptedScale ? 1 : 0);
+  const [marks, setMarks] = useState<Point[]>(initial?.marks ?? []);
+  const [zone, setZone] = useState<Point[]>(initial?.zone ?? []);
+  const [multipleScales, setMultipleScales] = useState(initial?.multipleScales ?? false);
+  const [first, setFirst] = useState(initial?.first ?? '');
+  const [second, setSecond] = useState(initial?.second ?? '');
+  const [acceptedScale, setAcceptedScale] = useState(initial?.acceptedScale ?? false);
+  const [frameSize, setFrameSize] = useState<{ width: number; height: number }>();
+  const [traces, setTraces] = useState<Trace[]>(initial?.traces ?? [emptyTrace('1', 'piece', 'Pièce 1')]);
+  const [activeId, setActiveId] = useState(initial?.traces[0]?.id ?? '1');
+  const nextId = useRef(Math.max(1, ...(initial?.traces.map(t => Number(t.id) || 0) ?? [])) + 1);
   const trace = traces.find((candidate) => candidate.id === activeId) ?? traces[0];
   const { kind, points, name, height, thickness, openings, openingsConfirmed, heightConfirmed } = trace;
   function editTrace(changes: Partial<Trace>) {
@@ -171,6 +235,8 @@ function Workspace({
   const [sending, setSending] = useState(false);
 
   const scale = useMemo(() => calibration(marks, first, second), [marks, first, second]);
+  const allPoints = [...marks, ...zone, ...traces.flatMap(t => t.points)];
+  const withinFrame = Boolean(frameSize && allPoints.every(p => p.x >= 0 && p.y >= 0 && p.x <= frameSize.width && p.y <= frameSize.height));
   const line = kind === 'line';
   const slab = kind === 'slab';
   const room = kind === 'piece';
@@ -227,7 +293,7 @@ function Workspace({
     (item) => item.id === selection[row.key] && item.unit === row.unit && optionsFor(row).some((option) => option.id === item.id),
   );
   const uniqueScopes = new Set(selectedRows.map(row => selection[row.key] + ':' + scopeFor(row)));
-  const valid = uniqueScopes.size === selectedRows.length && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
+  const valid = withinFrame && uniqueScopes.size === selectedRows.length && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
     const item = matched(row);
     return Boolean(row.trace.name.trim() && item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
   });
@@ -248,24 +314,6 @@ function Workspace({
         />
       </label>
     );
-  }
-
-  function clearTraces() {
-    setTraces([emptyTrace('1', 'piece', 'Pièce 1')]);
-    setActiveId('1');
-    nextId.current = 2;
-    setSelection({});
-    setSent([]);
-  }
-
-  function resetCalibration() {
-    clearTraces();
-    setZone([]);
-    setMarks([]);
-    setFirst('');
-    setSecond('');
-    setAcceptedScale(false);
-    setStep(0);
   }
 
   async function send() {
@@ -302,7 +350,7 @@ function Workspace({
         if (!options.length && !checked) return row.quantityKey === 'baseboards' ? null : <span className="text-xs text-ink/60">Ouvrage à ajouter dans Travaux</span>;
         return (
           <div className="min-w-0 space-y-1">
-            <label className="flex min-h-10 items-center gap-2 font-semibold">
+            <label className="flex min-h-8 items-center gap-2 font-semibold sm:min-h-10">
               <input
                 type="checkbox"
                 aria-label={`Conserver · ${row.trace.name} · ${row.title}`}
@@ -318,7 +366,7 @@ function Workspace({
               />
               Conserver
             </label>
-            {checked && (
+            {checked && options.length > 1 && (
               <select
                 className={fieldClass}
                 aria-label={`Ouvrage du référentiel · ${row.trace.name} · ${row.title}`}
@@ -337,7 +385,6 @@ function Workspace({
             {sent.includes(row.key) && <StatusBadge vivid tone="success">Brouillon enregistré</StatusBadge>}
           </div>
         );
- 
   }
 
   const columns: DataColumn<GroupedRow>[] = [
@@ -347,8 +394,8 @@ function Workspace({
       cell: row => (
         <div className="min-w-0 space-y-1">
           <div className="min-w-0">
-            <p className="font-semibold text-ink">{optionsFor(row).length === 1 ? optionsFor(row)[0].label.split(' · ').slice(1).join(' · ') || optionsFor(row)[0].label : row.title}</p>
-            {optionsFor(row).length === 1 && <p className="text-xs text-ink/65">{row.title}</p>}
+            <p className="font-semibold text-ink">{row.title}</p>
+            {optionsFor(row).length === 1 && !row.displayOnly && <p className="text-xs text-ink/65">{optionsFor(row)[0].label.split(' · ').slice(1).join(' · ') || optionsFor(row)[0].label}</p>}
             <p className="text-xs leading-relaxed text-ink/65">{row.formula}</p>
             {row.quantityKey === 'baseboards' && optionsFor(row).length === 0 && <StatusBadge vivid tone="neutral">Hors référentiel</StatusBadge>}
           </div>
@@ -412,7 +459,7 @@ function Workspace({
             className={step === index ? 'min-h-9 shrink-0 rounded-chip bg-vif px-1.5 text-[11px] font-bold text-white min-[701px]:px-3 min-[701px]:text-sm' : 'min-h-9 shrink-0 rounded-chip px-1.5 text-[11px] font-semibold text-ink hover:bg-deck-closed min-[701px]:px-3 min-[701px]:text-sm'}
             disabled={index > step || (step === 2 && sent.length > 0)}
             onClick={() => {
-              if (index === 0) resetCalibration();
+              if (index === 0) { setStep(0); setSelection({}); }
               else if (index < step) setStep(index);
             }}
           >
@@ -430,17 +477,35 @@ function Workspace({
       </nav>
 
       <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
-        <section aria-label="Plan à mesurer" className={step === 2 ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
+        <section aria-label="Plan à mesurer" className="min-w-0">
           <PlanViewer
             file={plan.file}
             page={page}
             onPages={setPages}
+            onFrame={setFrameSize}
             points={activePoints}
             limit={step === 0 ? (zoning ? 2 : 4) : line ? 500 : 80}
             closed={step > 0 && !line}
             zone={multipleScales ? zone : undefined}
             colors={step === 0 && !zoning}
             compact={step === 2}
+            printSheet={step === 2 && scale ? {
+              title: `Plan annoté · ${plan.title} · V${plan.version} · page ${page}`,
+              scale: `Échelle A–B : ${first} m · contrôle C–D : ${second} m · écart : ${fmt(scale.percent)} %`,
+              traces: traces.filter(t => t.points.length > 1).map(t => ({
+                id: t.id, name: t.name, points: t.points, closed: t.kind !== 'line',
+                assumptions: t.kind === 'slab' ? `Dalle : épaisseur ${t.thickness || 'non indiquée'} cm, contour extérieur.`
+                  : t.kind === 'line' ? 'Longueur de la ligne tracée.'
+                  : `Pièce : hauteur ${t.height || 'non indiquée'} m · ${t.openingsConfirmed
+                    ? t.openings.map(o => `${o.type} ${o.width} × ${o.height} m`).join(', ') || 'aucune ouverture à déduire'
+                    : 'ouvertures à confirmer'}.`,
+              })),
+              quantities: rows.map(r => ({
+                trace: r.trace.id, title: r.title,
+                value: r.value === null ? 'À compléter' : `${formatQuantity(r.value, matched(r)?.precision ?? 2)} ${UNIT_SYMBOLS[r.unit]}`,
+                formula: r.formula, selected: r.key in selection,
+              })),
+            } : undefined}
             otherTraces={step > 0 ? traces.filter(t => t.id !== trace.id && t.points.length > 1).map(t => ({ points: t.points, closed: t.kind !== 'line' })) : undefined}
             onUndo={step < 2 ? () => { updatePoints(activePoints.slice(0, -1)); if (step === 0) setAcceptedScale(false); else { setSelection({}); } } : undefined}
             onContour={step === 1 ? () => { if (line) selectKind('piece'); } : undefined}
@@ -492,7 +557,7 @@ function Workspace({
                 Plusieurs échelles sur cette page
               </label>
               {photo && <p className="rounded-field bg-deck-closed p-3 text-xs leading-relaxed">Une photo oblique peut déformer les mesures. Vérifiez les deux cotes sur le plan.</p>}
-              <StaffButton className="mt-auto w-full" disabled={!scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
+              <StaffButton className="mt-auto w-full" disabled={!withinFrame || !scale || (!acceptedScale && Math.abs(scale.percent) > 0.0001) || (multipleScales && zone.length !== 2)} onClick={() => { setAcceptedScale(true); setStep(1); }}>Confirmer l’échelle</StaffButton>
             </>
           )}
 
@@ -521,7 +586,8 @@ function Workspace({
                 <ToolButton disabled={!points.length} onClick={() => { editTrace({ points: [] }); setSelection({}); }}>Effacer ce tracé</ToolButton>
               </div>
               {measureDetails}
-              <StaffButton className="mt-auto w-full" disabled={!rows.length || !acceptedScale} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
+              {!withinFrame && frameSize && <p role="alert">Un tracé dépasse le plan. Vérifiez le fichier de travail avant de poursuivre.</p>}
+              <StaffButton className="mt-auto w-full" disabled={!withinFrame || !rows.length || !acceptedScale} onClick={() => setStep(2)}>Voir les quantités</StaffButton>
             </>
           )}
 
@@ -532,7 +598,7 @@ function Workspace({
                 <p className="mt-1 text-sm text-ink/65">{selectedRows.length || sent.length ? 'Vérifiez les ouvrages et quantités retenus.' : 'Aucune ligne n’est sélectionnée.'}</p>
                 {rows.some(row => eligible(row) && !row.displayOnly && row.quantityKey !== 'baseboards' && !optionsFor(row).length) && <p className="mt-1 text-xs text-ink/65">Ajoutez les ouvrages manquants dans Travaux pour pouvoir les retenir.</p>}
               </div>
-              {rows.length > 0 && <DataTable deck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
+              {rows.length > 0 && <DataTable deck compactDeck label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
                 key: row.trace.id,
                 label: row.trace.name || 'Pièce sans nom',
                 action: <button type="button" className={secondaryAction} aria-label={'Modifier les mesures : ' + (row.trace.name || 'Pièce sans nom')} onClick={() => { setActiveId(row.trace.id); setStep(1); setSelection({}); }}>Modifier</button>,
@@ -541,6 +607,16 @@ function Workspace({
               <p className="text-xs text-ink/65" role="status">{selectedRows.length ? selectedRows.length + ' quantité(s) cochée(s), en brouillon : rien n’est validé.' : 'Aucune quantité cochée.'}</p>
               <StaffButton className="w-full" disabled={!valid || busy || sending} onClick={() => void send()}>{sending || busy ? 'Enregistrement…' : 'Ajouter au brouillon du métré'}</StaffButton>
               {sent.length > 0 && <StatusBadge vivid tone="success">{sent.length} quantité{sent.length > 1 ? 's' : ''} enregistrée{sent.length > 1 ? 's' : ''}</StatusBadge>}
+              <div className="space-y-1 border-t border-deck-line pt-2">
+                <button type="button" className={secondaryAction} onClick={() => onSave({
+                  documentId: plan.file.id, revisionId: plan.revision, page, marks, zone, multipleScales,
+                  first, second, acceptedScale, traces,
+                })}>Enregistrer / partager le fichier de travail</button>
+                <button type="button" className={secondaryAction} onClick={() => window.print()}>
+                  Imprimer ou enregistrer le plan annoté en PDF
+                </button>
+                <p className="text-xs text-ink/65">Téléchargement des tracés et de leur historique ; le plan reste privé dans le dossier. À partager uniquement avec les personnes habilitées.</p>
+              </div>
               <button type="button" className={secondaryAction} onClick={() => { addTrace('piece'); setStep(1); }}>Nouveau tracé</button>
             </>
           )}

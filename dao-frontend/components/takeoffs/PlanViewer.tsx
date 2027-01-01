@@ -1,11 +1,18 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Move, MousePointer2, SquareDashed, Slash, DoorOpen, Undo2, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { ToolButton } from '../ui';
 import { signedDocumentUrl, type DossierDocument } from '../documents/dossier-model';
 import { distance, type Point } from './planGeometry';
 
 type Frame = { url: string; width: number; height: number; pages: number };
+type PrintSheet = {
+  title: string;
+  scale: string;
+  traces: { id: string; name: string; points: Point[]; closed: boolean; assumptions: string }[];
+  quantities: { trace: string; title: string; value: string; formula: string; selected: boolean }[];
+};
 async function raster(file: DossierDocument, page: number, signal: AbortSignal): Promise<Frame> {
   const response = await fetch(await signedDocumentUrl(file.id), { signal });
   if (!response.ok) throw Error();
@@ -62,6 +69,8 @@ export default function PlanViewer({
   onContour,
   onLine,
   onOpening,
+  printSheet,
+  onFrame,
 }: {
   file: DossierDocument;
   page: number;
@@ -78,6 +87,8 @@ export default function PlanViewer({
   onContour?: () => void;
   onLine?: () => void;
   onOpening?: () => void;
+  printSheet?: PrintSheet;
+  onFrame?: (size: { width: number; height: number }) => void;
 }) {
   const [frame, setFrame] = useState<Frame>(),
     [error, setError] = useState(false);
@@ -100,6 +111,7 @@ export default function PlanViewer({
         url = result.url;
         setFrame(result);
         onPages(result.pages);
+        onFrame?.({ width: result.width, height: result.height });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -108,7 +120,7 @@ export default function PlanViewer({
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [file, page, onPages]);
+  }, [file, page, onPages, onFrame]);
   if (!frame)
     return (
       <p role="status">
@@ -159,7 +171,7 @@ export default function PlanViewer({
       </div>}
       <div className="relative order-1 min-w-0 flex-1 overflow-hidden lg:order-2">
         <svg
-          className={compact ? "aspect-[4/3] w-full" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
+          className={compact ? "aspect-[16/7] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
           aria-label="Plan à mesurer"
           viewBox={rotated ? '0 0 ' + h + ' ' + w : '0 0 ' + w + ' ' + h}
           onPointerDown={(e) => {
@@ -257,6 +269,44 @@ export default function PlanViewer({
         <ToolButton className="justify-center px-2" aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
         <ToolButton className="justify-center px-2" aria-label="Tourner 90°" title="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden /></ToolButton>
       </div>}
+      {printSheet && <>
+        {createPortal(
+          <div data-plan-print className="hidden">
+            <style>{`@media print {
+              body > :not([data-plan-print]) { display: none !important; }
+              body > [data-plan-print] { display: block !important; color: #000; background: #fff; padding: 8mm; font: 11pt sans-serif; }
+              [data-plan-print] svg { width: 100%; max-height: 155mm; }
+              [data-plan-print] section { break-inside: avoid; margin: 4mm 0; }
+              [data-plan-print] table { width: 100%; border-collapse: collapse; }
+              [data-plan-print] td, [data-plan-print] th { border-bottom: 1px solid #999; padding: 2mm; text-align: left; }
+            }`}</style>
+            <h1>{printSheet.title}</h1>
+            <p>{printSheet.scale}</p>
+            <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Plan annoté">
+              <image href={url} width={w} height={h} />
+              {printSheet.traces.map((trace, index) => {
+                const color = ['#b52e16', '#17699c', '#7651a5', '#177044'][index % 4];
+                const points = path(trace.points);
+                const start = trace.points[0];
+                return <g key={index} stroke={color} strokeWidth={Math.max(w, h) / 300}>
+                  {trace.closed ? <polygon points={points} fill={color} fillOpacity=".12" /> : <polyline points={points} fill="none" />}
+                  {start && <text x={start.x} y={start.y} fill={color} stroke="white" strokeWidth={Math.max(w, h) / 350}
+                    paintOrder="stroke" fontSize={Math.max(w, h) / 45} fontWeight="bold">{index + 1} · {trace.name}</text>}
+                </g>;
+              })}
+            </svg>
+            {printSheet.traces.map((trace, index) => <section key={trace.id}>
+              <strong>{index + 1} · {trace.name}</strong><p>{trace.assumptions}</p>
+              <table><thead><tr><th>Quantité</th><th>Valeur</th><th>Calcul</th><th>Retenue</th></tr></thead>
+                <tbody>{printSheet.quantities.filter(q => q.trace === trace.id).map((q, i) => <tr key={i}>
+                  <td>{q.title}</td><td>{q.value}</td><td>{q.formula}</td><td>{q.selected ? 'Oui' : 'Non'}</td>
+                </tr>)}</tbody>
+              </table>
+            </section>)}
+            <p>Aperçu de calcul : seules les quantités explicitement enregistrées et validées font foi.</p>
+          </div>, document.body,
+        )}
+      </>}
       </div>
     </div>
   );

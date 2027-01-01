@@ -203,16 +203,45 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
     const checkbox = quantities.getByRole('checkbox', { name, exact: true });
     await expect(checkbox).not.toBeChecked();
     await checkbox.check();
-    const select = quantities.getByLabel(name.replace('Conserver', 'Ouvrage du référentiel'), { exact: true });
-    await expect(select.locator('option:checked')).toHaveText(work);
+    const row = quantities.getByRole('row').filter({ has: checkbox });
+    await expect(row).toContainText(work);
+    const select = row.getByLabel(name.replace('Conserver', 'Ouvrage du référentiel'), { exact: true });
+    if (await select.count()) await expect(select.locator('option:checked')).toHaveText(work);
   }
   const add = page.getByRole('button', { name: 'Ajouter au brouillon du métré' });
   await expect(add).toBeEnabled();
+  await page.evaluate(() => { window.print = () => { document.body.dataset.planPrinted = 'yes'; }; });
+  await page.getByRole('button', { name: 'Imprimer ou enregistrer le plan annoté en PDF' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-plan-printed', 'yes');
+  await page.emulateMedia({ media: 'print' });
+  const sheet = page.locator('[data-plan-print]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('img', { name: 'Plan annoté' })).toBeVisible();
+  for (const label of ['Séjour', 'Cuisine', 'Dalle RDC', 'Épaisseur 15 cm']) {
+    if (label === 'Épaisseur 15 cm') await expect(sheet).toContainText('épaisseur 15 cm');
+    else await expect(sheet).toContainText(label);
+  }
+  await expect(sheet).toContainText('Murs intérieurs à enduire ou peindre');
+  await page.emulateMedia({ media: 'screen' });
+  await expect(sheet).toBeHidden();
   await page.evaluate(() => window.scrollTo(0,0));
   await page.screenshot({ path: info.outputPath('1010-quantites-cochees.png'), fullPage: true });
   await add.click();
   await expect(page.getByText('3 quantités enregistrées', { exact: true })).toBeVisible();
   await expect(add).toBeDisabled();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Enregistrer / partager le fichier de travail' }).click();
+  const download = await downloadPromise;
+  const stream = await download.createReadStream();
+  expect(stream).toBeTruthy();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  await page.getByLabel('Rouvrir un fichier de travail du chantier').setInputFiles({
+    name: 'metre-plan-travail.json', mimeType: 'application/json', buffer: Buffer.concat(chunks),
+  });
+  await expect(page.getByText(/Travail rouvert/)).toBeVisible();
+  await page.getByRole('button', { name: 'Voir les quantités' }).click();
+  await expect(page.getByRole('grid', { name: 'Quantités calculées sur le plan' })).toContainText('Séjour');
   await page.goto(`/app/projects/${project.projectId}/metres`);
   for (const label of ['Séjour · Sol', 'Séjour · Murs intérieurs à enduire ou peindre', 'Cuisine · Sol']) {
     await expect(page.getByRole('button', { name: new RegExp(label) })).toHaveCount(1);
