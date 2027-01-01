@@ -124,6 +124,12 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(client.getByRole('status')).toContainText('Contestation enregistrée');
   await expect(event.getByText('Avancement contesté par le Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await client.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await client.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await client.reload();
+  await expect(client.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(client.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(client.getByText('التقدّم الرسمي').first()).toBeVisible();
+  await client.screenshot({path:testInfo.outputPath('1124-client-progress-journal-ar-tn.png'),fullPage:true});
   await clientContext.close();
 
   await page.reload();
@@ -131,4 +137,10 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const artisanEvent = page.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
   await expect(artisanEvent.getByText('Avancement contesté par le Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByText('التقدّم الرسمي').first()).toBeVisible();
+  await page.screenshot({path:testInfo.outputPath('1124-artisan-progress-journal-ar-tn.png'),fullPage:true});
 });
