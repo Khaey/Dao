@@ -111,7 +111,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const destination = page.getByLabel('Rattacher les photos');
   await expect(destination).toBeVisible();
   await destination.selectOption(existingIntervention.id);
-  await expect(page.getByRole('status')).toContainText('L’avancement déclaré restera inchangé');
+  await expect(page.getByRole('status').filter({ hasText: 'L’avancement déclaré restera inchangé' })).toContainText('L’avancement déclaré restera inchangé');
   const attachResponsePromise = page.waitForResponse(response => response.url().includes('/api/projects/site-photos') && response.request().method() === 'POST' && (response.request().postData() ?? '').includes('"action":"attach"'));
   await page.getByRole('button', { name: 'Envoyer' }).click();
   const attachResponse = await attachResponsePromise;
