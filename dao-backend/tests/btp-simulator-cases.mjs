@@ -84,7 +84,7 @@ export async function btpSimulatorCases(db, test, { as }) {
   await test('simulator 4 types: demo values are replaced by a sourced revision, which must be verified again; house costs stay refused', async () => {
     const list = await as('admin', () => admin('list'));
     const demo = list.rates.find(r => r.code === 'cost.building.housing.confort.factice');
-    eq(demo.status, 'pending'); eq(demo.sourceCode, 'valeur-factice-dao'); // #1098 : « à vérifier », toujours servi au public
+    eq(demo.status, 'pending'); eq(demo.sourceCode, 'valeur-factice-dao'); eq(list.rates.filter(r => r.status === 'pending' && r.sourceCode === 'valeur-factice-dao' && r.measure === 'cost').length, 30); eq(list.rates.filter(r => r.status === 'pending' && r.sourceCode === 'valeur-factice-dao' && r.measure === 'duration').length, 8); // #1098 : « à vérifier », toujours servi au public
     const source = list.sources.find(s => s.code === 'protunisie-construction-2026');
     const revised = await as('admin', () => admin('record', { rateId: demo.id, expectedRevision: 2, min: 1150000, max: 1650000, sourceId: source.id, sourceLocator: 'Tableau 3, immeubles R+3', note: 'Valeur sourcée' }));
     eq(revised.rate.status, 'pending');

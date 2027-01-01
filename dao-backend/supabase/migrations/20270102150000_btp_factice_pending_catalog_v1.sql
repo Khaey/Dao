@@ -3,9 +3,18 @@
 -- avec le statut « à vérifier » ; toute autre ligne en attente reste exclue.
 -- Affichage côté utilisateur : « Estimation indicative » (source estimation-dao) ; « valeur factice » reste interne.
 do $$
-declare d text; n int;
+declare d text; n int; n_cost int; n_dur int;
 begin
   -- 1. Statut : seules les lignes factices, avec leur dernière révision vérifiée, passent en « à vérifier ».
+  -- Composition attendue : 30 coûts et 8 durées (le total seul ne suffit pas).
+  select count(*) filter (where r.measure='cost'), count(*) filter (where r.measure='duration') into n_cost, n_dur
+    from public.btp_sim_rates r
+   where r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other'))
+     and exists(select 1 from public.btp_sim_rate_revisions v join public.btp_sim_sources s on s.id=v.source_id
+                where v.rate_id=r.id and v.revision=r.verified_revision and s.code='valeur-factice-dao');
+  if n_cost<>30 or n_dur<>8 then
+    raise exception using errcode='22023', message=format('expected 30 cost and 8 duration factice rates, got %s and %s', n_cost, n_dur);
+  end if;
   update public.btp_sim_rates r set status='pending', verified_revision=null, verified_at=null, updated_at=now()
    where r.status='verified' and (r.measure='duration' or r.project_kind in ('building','other'))
      and exists(select 1 from public.btp_sim_rate_revisions v join public.btp_sim_sources s on s.id=v.source_id
