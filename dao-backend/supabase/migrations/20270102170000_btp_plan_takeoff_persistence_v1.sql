@@ -317,6 +317,11 @@ begin
     select 1 from public.document_revisions a join public.document_revisions b on b.family_id=a.family_id
       where a.id=r.document_revision_id and b.revision_no>a.revision_no) then
     raise exception using errcode='40001',message='plan revision changed; review required'; end if;
+  -- The existing takeoff is readable by the project owner. Do not copy a
+  -- manager's private document measurements into that broader audience.
+  if exists(select 1 from public.document_families f join public.projects p on p.id=f.project_id
+    where f.id=w.family_id and f.visibility='private' and f.created_by<>p.client_id) then
+    raise exception using errcode='42501',message='plan must be shared with project owner before integration'; end if;
   select * into item from public.project_work_items where id=p_item and project_id=w.project_id and request_id=w.request_id;
   if item.id is null or item.status<>'active' or item.work_id is null then
     raise exception using errcode='42501',message='project lot work item required'; end if;

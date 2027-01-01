@@ -23,7 +23,7 @@ export async function btpPlanPersistenceCases(db, test, { U, gov, as }) {
       { type: 'Porte', width: '1', height: '2' }, { type: 'Fenêtre', width: '2', height: '1.5' }
     ], openingsConfirmed: true, ...extra });
   const pt = (x, y) => ({ x, y });
-  let project, lot, otherLot, family, doc, rev, doc2, rev2, privateDoc, privateRev, scopedDoc, scopedRev, floor, walls, foreignItem, saved, linked;
+  let project, lot, otherLot, family, doc, rev, doc2, rev2, privateDoc, privateRev, scopedDoc, scopedRev, staffDoc, staffRev, floor, walls, foreignItem, saved, linked;
   await test('plan: create independent fixture as Client', () => as('clientA', async () => {
     project = await one("select (public.create_project_draft('renovation',null,null,null,$1)).id", [gov]);
     const trade = await one("select id from public.trades order by id limit 1");
@@ -55,6 +55,11 @@ export async function btpPlanPersistenceCases(db, test, { U, gov, as }) {
     const scopedFamily = await insert('document_families', { project_id: project, created_by: U.clientA, title: 'Lot seul', category: 'plan', visibility: 'lots' });
     scopedRev = await insert('document_revisions', { project_id: project, family_id: scopedFamily, document_id: scopedDoc, revision_no: 1, created_by: U.clientA });
     await insert('document_family_lots', { project_id: project, family_id: scopedFamily, request_id: lot, created_by: U.clientA });
+    staffDoc = await insert('documents', { project_id: project, owner_id: U.admin,
+      object_path: 'project/' + project + '/' + randomUUID() + '.pdf', original_name: 'private.pdf',
+      mime_type: 'application/pdf', size_bytes: 10, status: 'approved', share_scope: 'owner_only' });
+    const staffFamily = await insert('document_families', { project_id: project, created_by: U.admin, title: 'Privé gestion', category: 'plan', visibility: 'private' });
+    staffRev = await insert('document_revisions', { project_id: project, family_id: staffFamily, document_id: staffDoc, revision_no: 1, created_by: U.admin });
   });
   const work = () => ({ documentId: doc, revisionId: rev, page: 1, marks: [pt(0,0),pt(100,0),pt(0,10),pt(100,10)],
     zone: [], multipleScales: false, first: '5', second: '5', acceptedScale: true, traces: [
@@ -102,6 +107,11 @@ export async function btpPlanPersistenceCases(db, test, { U, gov, as }) {
     });
     await db.exec('set role anon');
     try { await rejects(() => read(saved.id), '42501'); } finally { await db.exec('reset role'); }
+    await as('admin', async () => {
+      const privateWork = { ...work(), documentId: staffDoc, revisionId: staffRev };
+      const privateSaved = await save(project, lot, 0, privateWork);
+      await rejects(() => integrate(privateSaved.id, 1, '1', 'floor', floor), '42501');
+    });
   });
   await test('plan: explicit integration is idempotent and uses the existing takeoff validation history', async () => {
     await as('clientA', async () => {
