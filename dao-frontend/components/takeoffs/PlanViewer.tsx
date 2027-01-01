@@ -5,6 +5,9 @@ import { Move, MousePointer2, SquareDashed, Slash, DoorOpen, Undo2, RotateCcw, R
 import { ToolButton } from '../ui';
 import { signedDocumentUrl, type DossierDocument } from '../documents/dossier-model';
 import { distance, type Point } from './planGeometry';
+import { PDF_THEME, type PdfRgb } from '../../../dao-backend/src/services/pdfTheme';
+
+const pdfColor = (rgb: PdfRgb) => `rgb(${rgb.map(c => Math.round(c * 255)).join(',')})`;
 
 type Frame = { url: string; width: number; height: number; pages: number };
 type PrintSheet = {
@@ -274,23 +277,23 @@ export default function PlanViewer({
           <div data-plan-print className="hidden">
             <style>{`@media print {
               body > :not([data-plan-print]) { display: none !important; }
-              body > [data-plan-print] { display: block !important; color: #000; background: #fff; padding: 8mm; font: 11pt sans-serif; }
+              body > [data-plan-print] { display: block !important; color: ${pdfColor(PDF_THEME.ink)}; background: ${pdfColor(PDF_THEME.white)}; padding: 8mm; font: 11pt sans-serif; }
               [data-plan-print] svg { width: 100%; max-height: 155mm; }
               [data-plan-print] section { break-inside: avoid; margin: 4mm 0; }
               [data-plan-print] table { width: 100%; border-collapse: collapse; }
-              [data-plan-print] td, [data-plan-print] th { border-bottom: 1px solid #999; padding: 2mm; text-align: left; }
+              [data-plan-print] td, [data-plan-print] th { border-bottom: 1px solid ${pdfColor(PDF_THEME.line)}; padding: 2mm; text-align: left; }
             }`}</style>
             <h1>{printSheet.title}</h1>
             <p>{printSheet.scale}</p>
             <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Plan annoté">
               <image href={url} width={w} height={h} />
               {printSheet.traces.map((trace, index) => {
-                const color = ['#b52e16', '#17699c', '#7651a5', '#177044'][index % 4];
+                const color = pdfColor([PDF_THEME.orangeDark, PDF_THEME.ink, PDF_THEME.muted, PDF_THEME.orange][index % 4]);
                 const points = path(trace.points);
                 const start = trace.points[0];
                 return <g key={index} stroke={color} strokeWidth={Math.max(w, h) / 300}>
                   {trace.closed ? <polygon points={points} fill={color} fillOpacity=".12" /> : <polyline points={points} fill="none" />}
-                  {start && <text x={start.x} y={start.y} fill={color} stroke="white" strokeWidth={Math.max(w, h) / 350}
+                  {start && <text x={start.x} y={start.y} fill={color} stroke={pdfColor(PDF_THEME.white)} strokeWidth={Math.max(w, h) / 350}
                     paintOrder="stroke" fontSize={Math.max(w, h) / 45} fontWeight="bold">{index + 1} · {trace.name}</text>}
                 </g>;
               })}

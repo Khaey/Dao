@@ -90,7 +90,9 @@ export default function PlanTakeoff(props: Props) {
     try {
       const next = withSnapshot(history, work);
       const archive: PlanArchive = { format: 'dao-plan-work-v1', projectId: props.projectId, snapshots: next };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: 'application/json' }));
+      const contents = JSON.stringify(archive);
+      if (new Blob([contents]).size > 2_000_000) throw Error('Fichier trop volumineux. Créez une nouvelle série de versions.');
+      const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url; link.download = 'metre-plan-travail.json'; link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
