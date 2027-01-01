@@ -90,9 +90,9 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(lot2Card).toBeVisible({ timeout: 20_000 });
   await expect(lot2Card).not.toContainText("Lot attribué");
 
-  // 4. D16 — Soldes inconnus (« Aucun paiement à ce jour ») tant que l'historique n'est pas complet.
+  // 4. D16 — Soldes inconnus (« À préciser ») tant que l'historique n'est pas complet.
   await open(client, `/app/native-execution/${projectId}?section=versements`);
-  await expect(client.getByTestId("payments-balance")).toContainText("Aucun paiement à ce jour", { timeout: 20_000 });
+  await expect(client.getByTestId("payments-balance")).toContainText("À préciser", { timeout: 20_000 });
   await expectNoHorizontalOverflow(client);
 
   // 5. D16 — Clôture avec point ouvert (solde inconnu) : renseigner le motif et confirmer « Clôturer quand même ».
@@ -123,7 +123,7 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   // 6. D16 — Modifier la situation actuelle (marquer l'historique des paiements complet) et comparer
   // « À la clôture du ... » (inchangé = 1) vs « Aujourd’hui » (mis à jour = 0 / disparu).
   await open(client, `/app/native-execution/${projectId}?section=versements`);
-  await client.getByTestId("lot-payments").getByTestId("payment-lot").getByRole("button", { name: "Tous les paiements sont saisis" }).click();
+  await client.getByTestId("lot-payments").getByTestId("payment-lot").getByRole("button", { name: "Aucun paiement à ce jour" }).click();
   await open(artisan, `/app/native-execution/${projectId}?section=versements`);
   await artisan.getByTestId("lot-payments").getByTestId("payment-lot").getByRole("button", { name: "Oui, l’historique est complet" }).click();
   await expect(artisan.getByTestId("payment-message")).toContainText("Historique complet");
