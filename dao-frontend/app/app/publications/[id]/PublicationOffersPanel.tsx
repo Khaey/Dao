@@ -48,6 +48,7 @@ type Offer = {
   result: string;
 };
 type Award = { id: string; award_id: string; request_id: string; bid_item_id: string; agreed_millimes: number; active: boolean };
+type LotAvailability = { requestId: string; withdrawn: boolean };
 type QuoteDocument = { id:string; bid_version_id:string; original_name:string; size_bytes:number; status:string };
 type SubLotView = { bid_item_id:string; bid_version_id:string; node_key:string; position:number; title:string; scope:string|null; start_date:string|null; end_date:string|null; duration_days:number|null; budget_millimes:number|null };
 type SubLotLinkView = { bid_version_id:string; pred_kind:string; pred_ref:string; succ_kind:string; succ_ref:string };
@@ -79,7 +80,7 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
   const [verified, setVerified] = useState<Set<string> | null>(null);
   const [accessibleProfiles, setAccessibleProfiles] = useState<Set<string>>(new Set());
   const [awards, setAwards] = useState<Award[]>([]);
-  const [availability, setAvailability] = useState<Record<string, string>>({});
+  const [availability, setAvailability] = useState<Record<string, LotAvailability>>({});
   const [cancellations, setCancellations] = useState<any[]>([]);
   const [cancelling, setCancelling] = useState<Award | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -121,7 +122,8 @@ export default function PublicationOffersPanel({ projectId, publicationId, lots,
     setAwards((awardResult.data ?? []).filter((row) => row.active) as Award[]);
     const availabilityResult = await supabase.rpc('publication_lot_availability', { p_publication_id: publicationId });
     if (availabilityResult.error) throw new Error('Disponibilité des lots indisponible.');
-    setAvailability(Object.fromEntries((availabilityResult.data ?? []).map((row: any) => [row.publication_request_id, row.request_id])));
+    setAvailability(Object.fromEntries((availabilityResult.data ?? []).map((row: { publication_request_id: string; request_id: string; status: string }) =>
+      [row.publication_request_id, { requestId: row.request_id, withdrawn: row.status === 'withdrawn' }])));
     // Mention d’information : une lecture indisponible n’empêche jamais de comparer les offres.
     const verifiedResult = await supabase.rpc('publication_verified_contractors', { p_publication_id: publicationId });
     setVerified(verifiedResult.error ? null : new Set((verifiedResult.data ?? []) as string[]));
@@ -245,7 +247,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
   useEffect(() => { void loadAnalysis(); }, [loadAnalysis]);
   const activeAward = useMemo(() => new Map(awards.map((award) => [award.request_id, award])), [awards]);
 
-  const toAnalyse = lots.filter(lot => !activeAward.has(availability[lot.id])).reduce((sum, lot) => sum + (grouped.get(lot.request_version_id)?.length ?? 0), 0);
+  const toAnalyse = lots.filter(lot => !availability[lot.id]?.withdrawn && !activeAward.has(availability[lot.id]?.requestId ?? '')).reduce((sum, lot) => sum + (grouped.get(lot.request_version_id)?.length ?? 0), 0);
 
   // Juste après une attribution : un seul bouton pour revenir en arrière, sur le lot qui vient d'être attribué.
   const undoable = justAwarded ? awards.find(item => item.bid_item_id === justAwarded) : undefined;
@@ -310,7 +312,8 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
     {undoable && canManage && <Button className={`min-h-11 ${ghost}`} disabled={saving} onClick={() => { setCancelReason('award_error'); setCancelling(undoable); }}><Undo2 aria-hidden="true" size={16} className="mr-2" />Je me suis trompé, annuler</Button>}
     {!loading && lots.map((lot) => {
       const lotOffers = grouped.get(lot.request_version_id) ?? [];
-      const awarded = activeAward.get(availability[lot.id]);
+      const state = availability[lot.id];
+      const awarded = state?.withdrawn ? undefined : activeAward.get(state?.requestId ?? '');
       const lowest = lotOffers.length ? Math.min(...lotOffers.map(offer => offer.priceMillimes)) : 0;
       const fastest = lotOffers.length ? Math.min(...lotOffers.map(offer => offer.durationDays)) : 0;
       const compare = lotOffers.length > 1 && settingAvailable(settings,'client.offer_comparison');
@@ -329,6 +332,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
           <h3 id={`lot-${lot.id}`} className="w-full min-w-0 break-words text-lg sm:w-auto sm:flex-1 font-bold tracking-tight text-ink"><LotTitle title={lot.safe_title} /></h3>
           <div className="flex flex-wrap items-center gap-2">
             {awarded && <Badge tone="teal">Lot attribué</Badge>}
+            {state?.withdrawn && <Badge tone="red">Retiré de la publication</Badge>}
             {awarded && <AgreementLinks awardId={awarded.award_id} compact />}
             {awarded && <Button disabled={!canManage || saving} className={`min-h-11 ${ghost}`} onClick={() => { setCancelReason(''); setCancelling(awarded); }}>Annuler l’attribution</Button>}
           </div>
@@ -347,7 +351,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
             const packageLots = offer.groupId ? offers.filter(member => member.groupId === offer.groupId).map(member => lots.find(item => item.request_version_id === member.requestVersionId)?.safe_title ?? 'Lot').join(', ') : '';
             const details = quoteLines[offer.itemId] ?? [], attached = documents[offer.versionId] ?? [];
             const unpriced = missingWorks(shown, works), partial = compare && partialPrice(shown, compared, works), tax = offerTerm(shown, 'price_tax'), supply = offerTerm(shown, 'supply');
-            const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId))));
+            const blocked = !canManage || saving || (offer.groupId != null && offers.some(member => member.groupId === offer.groupId && (member.result === 'not_selected' || activeAward.has(member.requestId) || lots.some(entry => availability[entry.id]?.requestId === member.requestId && availability[entry.id]?.withdrawn))));
             const Choose = lotOffers.length > 1 ? ToolButton : StaffButton;
             return <article key={offer.itemId} data-testid="offer-card" style={{ animationDelay: `${place * 90}ms`, viewTransitionName: `offre-${offer.itemId}` }} className={cn('flex flex-col overflow-hidden rounded-tile border border-deck-line bg-white transition duration-200 motion-safe:animate-rise hover:shadow-lg motion-safe:hover:-translate-y-1', isWinner && 'border-vif shadow-lg ring-1 ring-vif', declined && 'opacity-60')}>
               <div className="flex flex-wrap items-center gap-2 border-l-4 border-vif bg-deck-open px-3 py-2.5"><h4 className="flex-1 text-lg font-bold text-ink">Offre {shown.number}</h4>{advised && <Badge vivid tone="clay">Conseillée</Badge>}{verified && <VerifiedBadge verified={verified.has(offer.contractorId)} />}{isWinner && <Trophy aria-hidden="true" size={20} className="shrink-0 text-vif" />}</div>
@@ -378,7 +382,7 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
               <p className="mt-3 text-xs text-black/40">Version {offer.versionNo} · soumise le {new Date(offer.submittedAt).toLocaleDateString('fr-TN')}</p>
               </details>
               {accessibleProfiles.has(offer.contractorId) && <a href={`/app/professionals/${offer.contractorId}`} className="flex min-h-11 items-center border-t border-deck-line text-sm font-semibold text-teal underline-offset-4 hover:underline">Consulter la fiche professionnelle</a>}
-              {canManage&&!assisted&&!awarded&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&
+              {canManage&&!assisted&&!awarded&&!state?.withdrawn&&offer.groupId===null&&counterOptions[offer.itemId]?.allowed&&(settingAvailable(settings,'bids.counter_proposals')||counterOptions[offer.itemId]?.status)&&
                 <div className="mt-4 rounded-field border border-teal/15 bg-teal/[0.035] p-3.5">
                   <p className="text-xs font-semibold text-teal">Artisan ouvert à la négociation</p>
                   {counterOptions[offer.itemId]?.status==='pending'?<p className="mt-2 text-sm text-black/65">Contre-proposition de {formatTnd(Number(counterOptions[offer.itemId].amount_millimes))} en attente de sa réponse.</p>
@@ -391,11 +395,12 @@ const indivisibleItems = new Map((groupItemsResult.data ?? []).filter(item => (g
                   </div>:<Button className={ghost} onClick={()=>{setCounterDraft(offer.itemId);setCounterAmount('');setCounterMessage('');}}>Faire une contre-proposition</Button>}
                 </div>}
                 <div className="mt-auto pt-4">
-              {isWinner ? <p className="flex items-center gap-1.5 rounded-field bg-teal/10 px-3 py-2.5 text-sm font-semibold text-teal"><CheckCircle2 aria-hidden="true" size={16} />Offre retenue · {formatTnd(Number(awarded.agreed_millimes))}</p> : declined ? <p className="text-sm font-semibold text-black/55">Non retenue</p> : !awarded && confirming === offer.itemId ? <div className="rounded-field border border-clay/25 bg-clay/[0.05] p-3.5">
+              {state?.withdrawn ? <p className="text-sm font-semibold text-ink/65">Offre conservée dans l’historique ; ce lot ne peut plus être attribué dans cette publication.</p> :
+              isWinner ? <p className="flex items-center gap-1.5 rounded-field bg-teal/10 px-3 py-2.5 text-sm font-semibold text-teal"><CheckCircle2 aria-hidden="true" size={16} />Offre retenue · {formatTnd(Number(awarded.agreed_millimes))}</p> : declined ? <p className="text-sm font-semibold text-black/55">Non retenue</p> : !awarded && confirming === offer.itemId ? <div className="rounded-field border border-clay/25 bg-clay/[0.05] p-3.5">
                 <p className="flex items-start gap-2 text-sm font-medium text-ink"><AlertTriangle aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-clay" />{offer.groupId ? 'Choisir cet Artisan pour tous ces lots ensemble ?' : 'Choisir cet Artisan pour ce lot ?'}</p>
                 {assisted && assistField}
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <Button className="min-h-11" disabled={!canManage || saving || (assisted&&!assistanceReason.trim())} onClick={() => void award(offer)}>{saving ? 'Enregistrement…' : 'Confirmer mon choix'}</Button>
+                  <Button className="min-h-11" disabled={blocked || (assisted&&!assistanceReason.trim())} onClick={() => void award(offer)}>{saving ? 'Enregistrement…' : 'Confirmer mon choix'}</Button>
                   <Button disabled={saving} className={`min-h-11 ${ghost}`} onClick={() => setConfirming(null)}>Annuler</Button>
                 </div>
               </div> : !awarded && <Choose disabled={blocked} className={cn('min-h-12 w-full justify-center font-bold', lotOffers.length > 1 && 'border-vif text-teal hover:bg-vif hover:text-white')} onClick={() => setConfirming(offer.itemId)}>{offer.groupId ? 'Choisir tous ces lots ensemble' : 'Choisir cette offre'}</Choose>}
