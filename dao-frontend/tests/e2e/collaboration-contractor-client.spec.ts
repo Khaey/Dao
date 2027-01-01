@@ -41,7 +41,7 @@ test('Artisan initiateur : client à confirmer, confirmation distincte du DAO et
   await openProjectTab(page, 'Planning');
   await page.locator('summary').filter({ hasText: 'Suivi déclaratif du chantier' }).click();
   await page.getByLabel('Avancement déclaré du chantier').selectOption('completed');
-  await page.getByLabel('Situation du paiement — optionnel').selectOption('unpaid');
+  await page.getByLabel('Situation déclarée du paiement — optionnel').selectOption('unpaid');
   await page.getByRole('button', { name: 'Enregistrer le suivi' }).click();
   await expect(page.getByRole('status')).toContainText('Suivi du chantier enregistré.');
   expect(await adminRows('projects', `id=eq.${project.projectId}&select=project_stage,payment_status,status`)).toEqual([{ project_stage: 'completed', payment_status: 'unpaid', status: 'draft' }]);
