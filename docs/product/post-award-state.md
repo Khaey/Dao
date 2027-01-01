@@ -11,7 +11,8 @@ historique et ne peut plus être attribué dans cette publication.
 
 Le motif « Report » est enregistré lors du retrait par le Gestionnaire.
 Le dossier ne propose plus de comparer une offre d’un lot retiré ou d’une
-publication remplacée. La recette D02 vérifie le choix avant et après clôture,
+publication remplacée. Les offres directes restent disponibles sans publication.
+La recette D02 vérifie le choix avant et après clôture,
 le retrait motivé et le maintien de l’attribution des autres lots.
 
 État factuel vérifié le 5 octobre 2026 sur `main`

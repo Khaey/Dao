@@ -38,16 +38,23 @@ export function actionableOfferLots(
   publications: Array<{ id: string; status: string }>,
   lots: Array<{ id: string; publication_id: string; request_version_id: string }>,
   withdrawals: Array<{ publication_request_id: string }>,
-  versions: Array<{ id: string; publication_id: string | null }>,
+  bids: Array<{ id: string; direct_request_id: string | null }>,
+  versions: Array<{ id: string; bid_id: string; publication_id: string | null }>,
   items: Array<{ request_id: string; request_version_id: string; bid_version_id: string }>,
 ): string[] {
   const live = new Set(publications.filter(p => ['published', 'suspended', 'closed'].includes(p.status)).map(p => p.id));
   const removed = new Set(withdrawals.map(w => w.publication_request_id));
-  const byVersion = new Map(versions.map(v => [v.id, v.publication_id]));
+  const byVersion = new Map(versions.map(v => [v.id, v]));
+  const directByBid = new Map(bids.map(b => [b.id, b.direct_request_id]));
   const available = lots.filter(lot => live.has(lot.publication_id) && !removed.has(lot.id));
+  const withdrawnVersions = new Set(lots.filter(lot => removed.has(lot.id)).map(lot => lot.request_version_id));
   return [...new Set(items.filter(item => {
-    if (!byVersion.has(item.bid_version_id)) return false;
-    const publication = byVersion.get(item.bid_version_id);
+    const version = byVersion.get(item.bid_version_id);
+    if (!version) return false;
+    const directRequest = directByBid.get(version.bid_id);
+    if (directRequest) return !version.publication_id && directRequest === item.request_id;
+    const publication = version.publication_id;
+    if (!publication && withdrawnVersions.has(item.request_version_id)) return false;
     return available.some(lot => lot.request_version_id === item.request_version_id && (!publication || lot.publication_id === publication));
   }).map(item => item.request_id))];
 }

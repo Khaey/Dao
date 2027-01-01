@@ -56,7 +56,7 @@ export function useCommercialProgress(projectId: string, activeLotIds: string[],
       const [publications, items, bids, contracts] = await Promise.all([
         supabase.from('publications').select('id,safe_title,status,published_at').eq('project_id', projectId).order('published_at', { ascending: false }),
         supabase.from('award_items').select('award_id,request_id,contractor_id,agreed_millimes').eq('project_id', projectId).eq('active', true),
-        supabase.from('bids').select('id').eq('project_id', projectId),
+        supabase.from('bids').select('id,direct_request_id').eq('project_id', projectId),
         supabase.from('contracts').select('award_id,status').eq('project_id', projectId),
       ]);
       if (!active) return;
@@ -80,7 +80,7 @@ export function useCommercialProgress(projectId: string, activeLotIds: string[],
         const bidIds = (bids.data ?? []).map(row => row.id);
         if (!bidIds.length) { lotsWithOffers = 0; offerLots = []; }
         else {
-          const versions = await supabase.from('bid_versions').select('id,publication_id').in('bid_id', bidIds).eq('status', 'submitted').eq('validity', 'current');
+          const versions = await supabase.from('bid_versions').select('id,bid_id,publication_id').in('bid_id', bidIds).eq('status', 'submitted').eq('validity', 'current');
           const versionIds = (versions.data ?? []).map(row => row.id);
           const offered = versionIds.length ? await supabase.from('bid_items').select('request_id,request_version_id,bid_version_id').in('bid_version_id', versionIds) : { data: [], error: null };
           if (!versions.error && !offered.error) {
@@ -92,7 +92,7 @@ export function useCommercialProgress(projectId: string, activeLotIds: string[],
               ? await supabase.from('publication_lot_withdrawals').select('publication_request_id').in('publication_request_id', publishedLotIds)
               : { data: [], error: null };
             if (!publishedLots.error && !withdrawals.error) {
-              offerLots = actionableOfferLots(all, publishedLots.data ?? [], withdrawals.data ?? [], versions.data ?? [], offered.data ?? []).filter(id => lotIds.has(id));
+              offerLots = actionableOfferLots(all, publishedLots.data ?? [], withdrawals.data ?? [], bids.data ?? [], versions.data ?? [], offered.data ?? []).filter(id => lotIds.has(id));
               lotsWithOffers = offerLots.filter(id => !awardedLots.has(id)).length;
             }
           }
