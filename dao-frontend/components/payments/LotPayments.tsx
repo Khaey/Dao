@@ -4,6 +4,7 @@
 // Suivi déclaratif : aucun mouvement d'argent, aucune facture, dette ni somme exigible. Les droits, l'ordre des
 // étapes et les montants viennent de la base ; cet écran n'affiche que les actions que la base autorise.
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Clock3, Coins, Download, FileCheck2, Plus, Scale, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -38,9 +39,12 @@ const roleHelp: Record<PaymentLot['viewerRole'], string> = {
 };
 
 export default function LotPayments({ projectId }: { projectId: string }) {
+  const search = useSearchParams();
+  const requestedLot = search.get('lot');
   const [snapshot, setSnapshot] = useState<PaymentsSnapshot | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(requestedLot);
+  useEffect(() => { setSelected(requestedLot); }, [projectId, requestedLot]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -114,6 +118,10 @@ export default function LotPayments({ projectId }: { projectId: string }) {
 }
 
 function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError, commission, onFee }: { commission: Commission | null; onFee: (amountMillimes: string) => void; lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
+  const search = useSearchParams();
+  const scopeQuery = new URLSearchParams({ section: 'perimetre', lot: lot.awardItemId });
+  if (search.get('from') === 'dao') scopeQuery.set('from', 'dao');
+  const scopeHref = `/app/native-execution/${projectId}?${scopeQuery.toString()}`;
   const [form, setForm] = useState<null | { correct: LotPayment | null; request?: PaymentRequest }>(null);
   /** Demande en préparation : `0` sans échéance, sinon le numéro de l'échéance choisie. */
   const [asking, setAsking] = useState<number | null>(null);
@@ -182,7 +190,7 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
     {lot.viewerRole !== 'observer' && <nav aria-label="Pièces du lot" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-deck-line pt-3 text-sm font-semibold">
       <Link href={`/app/awards/${lot.awardId}/conditions`} className="inline-flex min-h-10 items-center text-teal hover:underline">Conditions et échéances</Link>
       <Link href={`/app/awards/${lot.awardId}/contrat`} className="inline-flex min-h-10 items-center text-teal hover:underline">Contrat (facultatif)</Link>
-      <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications des travaux</Link>
+      <a href={scopeHref} aria-label={`Modifications des travaux — ${lot.title ?? 'lot attribué'}`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications des travaux</a>
       <Link href={`/app/native-execution/${projectId}?section=documents`} className="inline-flex min-h-10 items-center text-teal hover:underline">Documents</Link>
     </nav>}
 
