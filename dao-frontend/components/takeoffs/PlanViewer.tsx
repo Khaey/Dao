@@ -181,7 +181,7 @@ export default function PlanViewer({
           <ToolButton className="justify-center px-2" aria-label="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />90°</ToolButton>
         </div>}
         <svg
-          className={compact ? "aspect-[16/7] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
+          className={compact ? "aspect-[16/9] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
           aria-label="Plan à mesurer"
           viewBox={rotated ? '0 0 ' + h + ' ' + w : '0 0 ' + w + ' ' + h}
           onPointerDown={(e) => {
