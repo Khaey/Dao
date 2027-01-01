@@ -32,7 +32,7 @@ export async function btpFacticePendingMigrationCases(db, test) {
   if (!sourceId) throw Error('Expected the existing non-factice fixture source');
   const probe = (await db.query(`insert into public.btp_sim_rates
     (code,measure,project_kind,scope,variant,basis,label_fr,status,current_revision)
-    values ('cost.construction.migration.pending-probe','cost','construction','migration_probe',
+    values ('cost.building.migration.pending-probe','cost','building','migration_probe',
       'pending_probe','m2','Ligne pending de contrôle migration','pending',1)
     returning id`)).rows[0].id;
   await db.query(`insert into public.btp_sim_rate_revisions
@@ -102,7 +102,7 @@ export async function btpFacticePendingMigrationCases(db, test) {
 
   await test('#1140: une autre ligne pending reste exclue du catalogue public', async () => {
     const publicAfter = await catalog();
-    eq(publicAfter.rates.some(rate => rate.code === 'cost.construction.migration.pending-probe'), false);
+    eq(publicAfter.rates.some(rate => rate.code === 'cost.building.migration.pending-probe'), false);
     eq(publicAfter.sources.some(source => source.code === 'protunisie-construction-2026'), false);
     const row = (await db.query('select status,current_revision,verified_revision from public.btp_sim_rates where id=$1', [probe])).rows[0];
     eq(row, { status: 'pending', current_revision: 1, verified_revision: null });
