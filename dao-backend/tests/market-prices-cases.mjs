@@ -95,6 +95,19 @@ export async function marketPricesCases(db, test, { U, as }) {
     eq((await row()).market, 53000, 'four quotes of one Artisan count once: ');
   }));
 
+  await test('market prices: D09 uses one median voice per professional and period', () => inside(async () => {
+    const trendMedian = values => one('select dao_private.market_price_trend_median($1::jsonb)', [JSON.stringify(values)]);
+    const voice = (id, price, count = 1) => Array.from({ length: count }, () => ({ voice: id, price }));
+    const baseline = ['a', 'b', 'c', 'd', 'e'].flatMap(id => voice(id, 10000));
+    const recent = ['a', 'b', 'c', 'd'].flatMap(id => voice(id, 10000)).concat(voice('e', 13000, 6));
+    eq(Number(await trendMedian(baseline)), 10000, 'five reference voices: ');
+    eq(Number(await trendMedian(recent)), 10000, 'four voices at 100 plus one voice at 130: ');
+    eq(Number(await trendMedian(recent.filter(x => x.voice !== 'e'))), 10000, 'after removing the fifth professional: ');
+    eq(Number(await trendMedian(voice('same', 13000, 6))), 13000, 'six equal observations remain one voice: ');
+    eq(Number(await trendMedian(voice('same', 10000, 5).concat(voice('same', 16000)))), 10000,
+      'intra-professional median ignores a single high observation: ');
+  }));
+
   await test('market prices: a person accepts or keeps; the change is capped, traced and never repeated on the same quotes', () => inside(async () => {
     const { several } = await world();
     await settings({});
