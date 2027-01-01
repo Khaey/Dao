@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { privateGuide, type PrivateOfferView } from '../../../dao-backend/src/project-journey/private-guide';
@@ -16,6 +17,16 @@ export default function PrivateJourneyGuide({ id, role, completed, lots, team, u
 }) {
   const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error'; view: PrivateOfferView | null }>({ status: 'loading', view: null });
   const [revision, setRevision] = useState(0);
+  const [consultationPending, setConsultationPending] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setConsultationPending(false);
+    if (role === 'client') void supabaseBrowser().rpc('existing_team_v2_consultation_state', { p_project_id: id }).then(({ data, error }) => {
+      if (active && !error && data?.version_status === 'draft' && Array.isArray(data.lots))
+        setConsultationPending(data.lots.some((lot: { status: string; published: boolean }) => lot.status === 'open' && !lot.published));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [id, role, revision]);
   useEffect(() => {
     let active = true;
     setState({ status: 'loading', view: null });
@@ -35,7 +46,10 @@ export default function PrivateJourneyGuide({ id, role, completed, lots, team, u
     invitations: team.invitations, memberId: team.members.find(m => m.user_id === userId && m.status === 'accepted')?.id,
     offers: state.view, offerState: state.status, now: Date.now() });
   if (!guide) return null;
-  if (guide.action === 'followup') return <AwardNextSteps projectId={id} role={role} revision={revision} />;
+  if (guide.action === 'followup') return <div className="space-y-3">
+    <AwardNextSteps projectId={id} role={role} revision={revision} />
+    {consultationPending && <Link className={secondaryAction} href={`/app/projects/${encodeURIComponent(id)}/existing-team#notebook-consultation`}>Voir les autres travaux en consultation</Link>}
+  </div>;
   return <section aria-label="Prochaine étape du chantier privé" data-testid="private-journey-guide" className="flex flex-col gap-4 rounded-panel border border-deck-line border-l-4 border-l-vif bg-deck-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
     <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-teal">Prochaine étape</p><p aria-live="polite" aria-atomic="true" className="mt-1.5 text-base font-bold leading-snug text-ink sm:text-lg">{guide.text}</p></div>
     {guide.action && <button type="button" className={guide.action === 'retry' ? secondaryAction : primaryAction} onClick={() => {
