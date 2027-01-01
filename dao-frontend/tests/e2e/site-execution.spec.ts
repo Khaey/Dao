@@ -122,13 +122,13 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await event.getByLabel(/Motif/).fill('Merci d’ajouter une photo du raccord final.');
   await event.getByRole('button', { name: 'Enregistrer le retour' }).click();
   await expect(client.getByRole('status')).toContainText('Contestation enregistrée');
-  await expect(event.getByText('Observation Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
+  await expect(event.getByText('Avancement contesté par le Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await client.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await clientContext.close();
 
   await page.reload();
   await openProjectTab(page, 'Preuves');
   const artisanEvent = page.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
-  await expect(artisanEvent.getByText('Observation Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
+  await expect(artisanEvent.getByText('Avancement contesté par le Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
