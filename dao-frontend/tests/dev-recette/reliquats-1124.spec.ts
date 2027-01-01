@@ -83,14 +83,16 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(comparison.getByText("Lot attribué", { exact: true })).toBeVisible();
 
   // D02 — Avant clôture : vérifier le statut du lot non attribué (lot2Title) sur la publication.
+  // Actions réellement disponibles : le lot reste ouvert aux offres sur la publication (aucune action
+  // dédiée « continuer / retirer / reporter » post-clôture n'existe à ce stade sans fonctionnalité inventée).
   await open(client, `/app/publications/${publicationId}`);
   const lot2Card = client.getByRole("article").filter({ has: client.getByRole("heading", { name: lot2Title, exact: true }) });
   await expect(lot2Card).toBeVisible({ timeout: 20_000 });
   await expect(lot2Card).not.toContainText("Lot attribué");
 
-  // 4. D16 — Soldes inconnus (« À préciser ») tant que l'historique n'est pas complet.
+  // 4. D16 — Soldes inconnus (« Aucun paiement à ce jour ») tant que l'historique n'est pas complet.
   await open(client, `/app/native-execution/${projectId}?section=versements`);
-  await expect(client.getByTestId("payments-balance")).toContainText("À préciser", { timeout: 20_000 });
+  await expect(client.getByTestId("payments-balance")).toContainText("Aucun paiement à ce jour", { timeout: 20_000 });
   await expectNoHorizontalOverflow(client);
 
   // 5. D16 — Clôture avec point ouvert (solde inconnu) : renseigner le motif et confirmer « Clôturer quand même ».
