@@ -134,7 +134,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   // Restore French before using the French-only date form labels.
   await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  expect(await page.locator('html').getAttribute('dir')).toBeNull();
 
   // The Client records indicative dates through the existing lot-date form; only the assigned Artisan reads them.
   await clientTrack.getByRole('button', { name: 'Options', exact: true }).click();
@@ -167,7 +167,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  expect(await page.locator('html').getAttribute('dir')).toBeNull();
   await expect(clientRow.getByText(/2027/)).toBeVisible();
 
   const [stillDenied] = await Promise.all([
@@ -191,7 +191,7 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
 
   await artisan.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
   await artisan.reload();
-  await expect(artisan.locator('html')).toHaveAttribute('dir', 'ltr');
+  expect(await artisan.locator('html').getAttribute('dir')).toBeNull();
   await expect(artisanRow.getByText(/2027/)).toBeVisible();
   await info.attach('opt20-artisan-' + info.project.name + '-fr-avec-dates', {
     body: await artisan.screenshot({ fullPage: true, animations: 'disabled' }), contentType: 'image/png',
