@@ -76,7 +76,7 @@ test('Ouvrages #577 : lot, sous-lot manuel, ouvrages du référentiel et hors r�
   // complet reste accessible séparément, sans recopier la liste dans le même écran.
   await expect(page.getByTestId('works-table')).toHaveCount(0);
   if ((page.viewportSize()?.width ?? 0) < 1024) {
-    await expect(page.locator('[data-works-workspace]').getByRole('button', { name: 'Aide D.A.O.' })).toBeVisible();
+    await expect(page.getByTestId('project-hero').getByRole('button', { name: 'Aide D.A.O.' })).toBeVisible();
     await expect(page.locator('button.fixed[aria-label="Aide D.A.O."]')).toBeHidden();
   }
   await page.screenshot({ path: info.outputPath('1124-travaux.png'), fullPage: true });
