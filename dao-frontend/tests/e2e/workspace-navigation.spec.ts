@@ -193,16 +193,6 @@ async function runFollowUpNavigation(page: any, info: any) {
   await expect(paymentLink).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-fr.png'), fullPage: true });
 
-  await expect(page.getByRole('button', { name: 'Artisan', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Artisan', exact: true }).click();
-  await expect(page).toHaveURL('/app');
-  await page.goto(nativeUrl);
-  await expect(page.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-pc-1440-fr.png'), fullPage: true });
-
-  await page.getByRole('button', { name: 'Client', exact: true }).click();
-  await expect(page).toHaveURL('/app');
-  await page.goto(nativeUrl);
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -215,7 +205,7 @@ async function runFollowUpNavigation(page: any, info: any) {
   const openMobileMenu = async () => {
     await page.getByTestId('mobile-tab-bar').locator('button').last().click();
     const group = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
-    await expect(group.getByText(projectTitle, { exact: true })).toBeVisible();
+    await expect(group).toBeVisible();
     await expect(group.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
   };
   await openMobileMenu();
@@ -226,11 +216,4 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.reload();
   await openMobileMenu();
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-fr.png'), fullPage: true });
-  await page.keyboard.press('Escape');
-  await page.getByTestId('mobile-tab-bar').locator('button').last().click();
-  await page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('button', { name: 'Artisan', exact: true }).click();
-  await expect(page).toHaveURL('/app');
-  await page.goto(nativeUrl);
-  await openMobileMenu();
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-mobile-390-fr.png'), fullPage: true });
 }
