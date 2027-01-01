@@ -23,3 +23,9 @@ un journal d’audit infalsifiable. Les métrés enregistrés restent la source 
 choisir « Enregistrer en PDF ». Le document inclut les tracés, quantités, formules et
 hypothèses, sans modifier le plan source. La précision dépend du plan, des cotes
 et du placement des points ; une photo oblique peut déformer les mesures.
+
+La recette visuelle utilise aussi le relevé architectural HABS ME-53, Morse-Libby
+House (1934), issu de la [Library of Congress](https://www.loc.gov/item/me0023/).
+Le [fichier source](https://commons.wikimedia.org/wiki/File:Morse-Libby_House_floor_plan.png)
+est dans le domaine public ; la copie de test est recadrée et aplatie sur fond blanc.
+Les dimensions saisies dans le test sont des valeurs de recette, pas un relevé du bâtiment.
