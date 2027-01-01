@@ -107,7 +107,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
       <h3 className="text-lg font-bold text-ink">Offres directes (professionnels connus)</h3>
       <p className="mt-1 text-sm text-muted">Offres privées sur vos lots, sans publication ni revue. Seuls le Client et le professionnel concerné les voient.</p>
     </header>
-    {view.viewer_role === 'contractor' && view.eligible_lots.length > 0 && <form onSubmit={submit} className="grid gap-3 rounded-panel border border-deck-line p-4 sm:max-w-xl">
+    {!action && view.viewer_role === 'contractor' && view.eligible_lots.length > 0 && <form onSubmit={submit} className="grid gap-3 rounded-panel border border-deck-line p-4 sm:max-w-xl">
       <label className="grid gap-1 text-sm font-semibold">Lot
         <select required aria-label="Lot" className="rounded-field border border-deck-line bg-deck-card p-3" value={form.requestId}
           onChange={e => { commandKey.current.done(); setForm({ ...initial, requestId: e.target.value }); }}>
@@ -124,6 +124,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
       {view.offers.map(offer => <li key={offer.bid_version_id} className="space-y-3 py-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h4 className="font-semibold">{offer.lot_title} · {offer.contractor_name}</h4>
+            <p className="text-sm text-muted">Version {offer.version_no} · offre actuelle</p>
             <p className="mt-1 text-sm">{formatMillimes(offer.price_millimes)} · {offer.duration_days} jours</p>
             <p className="text-sm">Prestations incluses : {offer.inclusions}</p>
             {offer.exclusions && <p className="text-sm">Prestations exclues : {offer.exclusions}</p>}
@@ -133,7 +134,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
         {offer.blocked === 'pending' && <p className="text-sm">Contre-proposition en attente.</p>}
         {offer.blocked === 'response' && <p className="text-sm">Une nouvelle version est nécessaire.</p>}
         <div className="flex flex-wrap gap-2">
-          {offer.can_accept && <Button className="bg-vif text-ink hover:bg-tealdark hover:text-white" disabled={busy}
+          {!action && <>{offer.can_accept && <Button className="bg-vif text-ink hover:bg-tealdark hover:text-white" disabled={busy}
             onClick={() => void run('award_bid_item_atomic', { p_idempotency_key: key(), p_bid_item_id: offer.bid_item_id }, 'Offre acceptée : le lot est attribué. Aucun contrat ni paiement créé.')}>Accepter et attribuer</Button>}
           {offer.can_counter && <Button className="border border-deck-line bg-transparent text-ink hover:bg-sand" disabled={busy}
             onClick={() => openAction({ kind: 'counter', item: offer.bid_item_id }, offer)}>Contre-proposer</Button>}
@@ -142,7 +143,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
             <Button className="border border-deck-line bg-transparent text-ink hover:bg-sand" disabled={busy}
             onClick={() => openAction({ kind: 'declined', item: offer.bid_item_id }, offer)}>Refuser l’offre</Button></>}
           {offer.can_withdraw && <Button className="border border-deck-line bg-transparent text-ink hover:bg-sand" disabled={busy}
-            onClick={() => void run('withdraw_bid_version', { p_version_id: offer.bid_version_id }, 'Offre retirée.')}>Retirer l’offre</Button>}
+            onClick={() => void run('withdraw_bid_version', { p_version_id: offer.bid_version_id }, 'Offre retirée.')}>Retirer l’offre</Button>}</>}
         </div>
         {action?.item === offer.bid_item_id && <form onSubmit={action.kind === 'counter' ? submit : feedback}
           className="grid gap-3 rounded-panel border border-deck-line p-4 sm:max-w-xl">
