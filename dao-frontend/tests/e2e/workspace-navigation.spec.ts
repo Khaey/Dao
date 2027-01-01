@@ -87,7 +87,7 @@ test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran c
   if (e2eDualRole) {
     await signOut(page);
     await login(page, e2eDualRole);
-    await runFollowUpNavigation(page, project.projectId, project.title, info);
+    await runFollowUpNavigation(page, info);
   }
 });
 
@@ -178,7 +178,10 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   await page.screenshot({path:info.outputPath('1115-menu-mobile.png')});
 });
 
-async function runFollowUpNavigation(page: any, projectId: string, projectTitle: string, info: any) {
+async function runFollowUpNavigation(page: any, info: any) {
+  const followUpProject = await createProjectWithMainLot(page, info, 'follow-up-navigation');
+  const projectId = followUpProject.projectId;
+  const projectTitle = followUpProject.title;
   await page.setViewportSize({ width: 1440, height: 900 });
   const nativeUrl = `/app/native-execution/${projectId}?section=versements&lot=award-second`;
   await page.goto(nativeUrl);
