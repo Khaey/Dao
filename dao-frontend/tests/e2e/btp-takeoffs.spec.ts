@@ -185,6 +185,16 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await expect(page.getByText('Aucune ligne n’est sélectionnée.')).toBeVisible();
   const quantities = page.getByRole('grid', { name: 'Quantités calculées sur le plan' });
   for (const label of ['Séjour', 'Cuisine', 'Dalle RDC']) await expect(quantities).toContainText(label);
+  if (info.project.name === 'desktop') {
+    // Maquette Cord : le plan reste la zone principale ; le tableau ne défile pas horizontalement.
+    const planBox = await svg.boundingBox();
+    const panelBox = await page.getByRole('heading', { name: 'Quantités à ajouter' }).locator('../..').boundingBox();
+    expect(planBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    expect(planBox!.width).toBeGreaterThan(panelBox!.width);
+    await expect(page.getByRole('toolbar', { name: 'Outils du plan' })).toBeVisible();
+    expect(await quantities.evaluate(el => (el.parentElement?.scrollWidth ?? 0) - (el.parentElement?.clientWidth ?? 0))).toBeLessThanOrEqual(1);
+  }
   // Les clics du navigateur sont arrondis aux pixels écran : la géométrie exacte est testée séparément.
   const values = (await quantities.locator('td').allTextContents()).flatMap(text => {
     const match = text.trim().match(/^(\d+(?:,\d+)?)\s+(m²|m³|m)$/);

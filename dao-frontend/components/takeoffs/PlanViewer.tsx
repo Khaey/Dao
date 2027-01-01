@@ -173,6 +173,9 @@ export default function PlanViewer({
         <ToolButton className={drawingTool} disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
       </div>}
       <div className="relative order-1 min-w-0 flex-1 overflow-hidden lg:order-2">
+        {compact && <div role="toolbar" aria-label="Outils du plan" className="hidden gap-1 border-b border-deck-line bg-deck-card p-1 lg:flex">
+          <ToolButton className="justify-center px-2" aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={17} aria-hidden />Déplacer</ToolButton>
+        </div>}
         <svg
           className={compact ? "aspect-[16/7] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[max(480px,calc(100dvh-320px))]"}
           aria-label="Plan à mesurer"
@@ -266,12 +269,12 @@ export default function PlanViewer({
             <path d="M-14 0H14 M0 -14V14" className="stroke-vif" />
           </svg>
         )}
-      {!compact && <div className="flex gap-1 border-t border-deck-line bg-deck-card p-1 text-xs font-semibold">
+      <div className={`${compact ? 'hidden lg:flex' : 'flex'} gap-1 border-t border-deck-line bg-deck-card p-1 text-xs font-semibold`}>
         <ToolButton className="justify-center px-2" aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
         <ToolButton className="justify-center px-2" aria-label="Recentrer" title="Recentrer" onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden /></ToolButton>
         <ToolButton className="justify-center px-2" aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
         <ToolButton className="justify-center px-2" aria-label="Tourner 90°" title="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden /></ToolButton>
-      </div>}
+      </div>
       {printSheet && <>
         {createPortal(
           <div data-plan-print className="hidden">

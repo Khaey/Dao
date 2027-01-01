@@ -483,7 +483,7 @@ function Workspace({
       </nav>
 
       <button type="button" className={`${secondaryAction} lg:hidden print:hidden`} onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}>Aide D.A.O.</button>
-      <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
+      <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
         <section aria-label="Plan à mesurer" className="min-w-0">
           <PlanViewer
             file={plan.file}
