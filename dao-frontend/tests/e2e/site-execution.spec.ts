@@ -124,6 +124,8 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(client.getByRole('status')).toContainText('Contestation enregistrée');
   await expect(event.getByText('Avancement contesté par le Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await client.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await client.goto(`/app/native-execution/${project.projectId}?section=journal&request_id=${request.id}&event_id=${interventionEvent.id}`);
+  await expect(client.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
   await client.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await client.reload();
   await expect(client.locator('html')).toHaveAttribute('lang', 'ar-TN');
@@ -137,6 +139,8 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const artisanEvent = page.locator('li').filter({ hasText: 'Pose du réseau principal et contrôle visuel.' }).first();
   await expect(artisanEvent.getByText('Avancement contesté par le Client', { exact: true }).locator('..')).toContainText('Merci d’ajouter une photo du raccord final.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.goto(`/app/native-execution/${project.projectId}?section=journal&request_id=${request.id}&event_id=${interventionEvent.id}`);
+  await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
