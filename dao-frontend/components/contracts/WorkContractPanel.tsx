@@ -45,7 +45,7 @@ export default function WorkContractPanel({ awardId }: { awardId: string }) {
   const { contract } = data;
   const content = contract?.content ?? data.basis;
   const form = editing || (!contract && data.canPrepare);
-  return <div className="space-y-4" data-testid="work-contract">
+  return <div className={cn('space-y-4', data.amendments?.length ? 'pb-20 sm:pb-0' : '')} data-testid="work-contract">
     {hero}
     {message && <p role="status" className={cn(note, 'border-l-deck-green')}>{message}</p>}
     {error && <p role="alert" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{error}</p>}
