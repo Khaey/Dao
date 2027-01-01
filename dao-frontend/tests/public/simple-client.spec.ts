@@ -212,9 +212,17 @@ for (const [role, step, expected, action] of [
   ['contractor', 'assigned', /Envoyez votre offre privée/, 'Préparer mon offre privée'],
   ['contractor', 'offered', /Le Client doit maintenant répondre/, null],
   ['client', 'error', /offres privées sont indisponibles/, 'Réessayer'],
-] as const) test(`chantier privé : prochaine étape ${role} / ${step}`, async ({ page }) => {
+] as const) test(`chantier privé : prochaine étape ${role} / ${step}`, async ({ page, isMobile }) => {
   await signIn(page, { lots: true, dates: false, privateRole: role, privateStep: step });
   await page.goto(`/app/projects/${id}`);
+  if (isMobile && (step === 'assigned' || step === 'offered')) {
+    const help = page.getByTestId('project-hero').getByRole('button', { name: 'Aide D.A.O.' });
+    await expect(help).toBeVisible();
+    await expect(page.locator('button.fixed[aria-label="Aide D.A.O."]')).toBeHidden();
+    await help.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Fermer l’aide' }).click();
+  }
   if (step === 'awarded') {
     const guide = page.getByRole('region', { name: 'Prochaines étapes des lots attribués' });
     await expect(guide).toContainText('Salle de bain');
