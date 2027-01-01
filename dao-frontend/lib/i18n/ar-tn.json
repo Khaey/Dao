@@ -8730,5 +8730,13 @@
  "Proposition non enregistrée. Actualisez le dossier.": "المقترح ما تسجّلش. عاود حمّل الملف.",
  "L’attribution d’origine est active. Réglez son retrait dans le parcours autorisé avant de préparer l’invitation.": "الإسناد الأول مازال ناشط. سوّي سحبو بالطريقة المسموحة قبل ما تحضّر الدعوة.",
  "Invitation indisponible. Vérifiez l’attribution d’origine.": "الدعوة موش متاحة. ثبّت في الإسناد الأول.",
- "Lot privé préparé. Retrouvez l’invitation dans Équipe.": "القسم الخاص حاضر. تلقى الدعوة في الفريق."
+ "Lot privé préparé. Retrouvez l’invitation dans Équipe.": "القسم الخاص حاضر. تلقى الدعوة في الفريق.",
+ "Retirer l’attribution": "اسحب الإسناد",
+ "Le retrait suit la procédure d’annulation existante. Les contrats et versements restent inchangés.": "السحب يتبع إجراء الإلغاء الموجود. العقود والخلاصات يبقاو كيف ما هما.",
+ "Motif du retrait": "سبب السحب",
+ "Désaccord": "اختلاف",
+ "Financement": "تمويل",
+ "Accord mutuel": "اتفاق الطرفين",
+ "Confirmer le retrait": "أكّد السحب",
+ "Retrait refusé. Un contrat accepté ou signé peut nécessiter un traitement préalable.": "السحب مرفوض. العقد المقبول ولا الممضي يلزمو إجراء قبل."
 }
