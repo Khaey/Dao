@@ -266,4 +266,42 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   await page.getByRole('button', { name: 'Métré sur plan' }).click();
   await page.getByLabel('Plan du dossier').selectOption(revision);
   await expect(nav.getByText('À calibrer')).toBeVisible();
+
+  // Un vrai PDF à deux pages : exerce aussi PDF.js et son worker dans le build,
+  // et vérifie que l'échelle d'une page ne fuit pas sur l'autre.
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Contents 5 0 R >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 6 0 R >>',
+    '<< /Length 17 >>\nstream\n0 0 400 300 re S\nendstream',
+    '<< /Length 17 >>\nstream\n0 0 300 400 re S\nendstream',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n` +
+    offsets.slice(1).map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('') +
+    `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  await page.unroute('**/api/documents/dossier?**');
+  await page.unroute('**/api/documents/project/download');
+  await page.route('**/api/documents/dossier?**', route => route.fulfill({ json: { data: { families: [{ title: 'Plan PDF RECETTE', category: 'plan', revisions: [{ id: revision, revisionNo: 1, isCurrent: true, fileStatus: 'approved', document: { id: doc, originalName: 'plan-recette.pdf', mimeType: 'application/pdf' } }] }] } } }));
+  await page.route('**/api/documents/project/download', route => route.fulfill({ json: { data: new URL('/plan-recette-1010.pdf', page.url()).href } }));
+  await page.route('**/plan-recette-1010.pdf', route => route.fulfill({ contentType: 'application/pdf', body: Buffer.from(pdf) }));
+  await page.goto(`/app/projects/${project.projectId}/metres`);
+  await page.getByRole('button', { name: 'Métré sur plan' }).click();
+  await page.getByLabel('Plan du dossier').selectOption(revision);
+  await expect(svg.locator('image')).toHaveAttribute('href', /^blob:/, { timeout: 30_000 });
+  await expect(page.getByLabel('Page du plan')).toContainText('2/2');
+  const firstFrame = await svg.locator('image').getAttribute('href');
+  await page.getByLabel('Page du plan').selectOption('2');
+  await expect(svg.locator('image')).not.toHaveAttribute('href', firstFrame!, { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Tourner 90°' }).click();
+  await page.getByRole('button', { name: 'Agrandir' }).click();
+  await expect(nav.getByText('À calibrer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirmer l’échelle' })).toBeDisabled();
 });
