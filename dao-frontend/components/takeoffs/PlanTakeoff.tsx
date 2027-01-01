@@ -131,10 +131,14 @@ export default function PlanTakeoff(props: Props) {
           </option>
         ))}
       </select>
-      <label className="block text-xs font-semibold">Rouvrir un fichier de travail du chantier
-        <input type="file" accept=".json,application/json" className="mt-1 block max-w-full" disabled={!plans || props.busy}
-          onChange={event => { void importArchive(event.target.files?.[0]); event.target.value = ''; }} />
-      </label>
+      <details className="rounded-field border border-deck-line bg-deck-card px-3 py-2">
+        <summary className="cursor-pointer text-xs font-semibold text-ink">Rouvrir un fichier de travail du chantier</summary>
+        <label className="mt-2 inline-flex min-h-10 cursor-pointer items-center rounded-field border border-deck-line px-3 text-xs font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-teal">
+          Choisir un fichier JSON
+          <input type="file" aria-label="Rouvrir un fichier de travail du chantier" accept=".json,application/json" className="sr-only" disabled={!plans || props.busy}
+            onChange={event => { void importArchive(event.target.files?.[0]); event.target.value = ''; }} />
+        </label>
+      </details>
       {archiveMessage && <p role="status" className="text-xs text-ink/70">{archiveMessage}</p>}
       {plan && !plan.current && <p role="note" className="rounded-field bg-deck-closed p-2 text-sm font-semibold">Plan remplacé : les mesures de cette version restent inchangées et sont à revérifier.</p>}
       {history.length > 1 && <details className="rounded-field border border-deck-line p-3">

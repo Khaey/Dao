@@ -236,6 +236,7 @@ test('Métrés #560 : dimensions réelles, calcul justifié, validation sans aut
   expect(stream).toBeTruthy();
   const chunks: Buffer[] = [];
   for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  await page.getByText('Rouvrir un fichier de travail du chantier', { exact: true }).click();
   await page.getByLabel('Rouvrir un fichier de travail du chantier').setInputFiles({
     name: 'metre-plan-travail.json', mimeType: 'application/json', buffer: Buffer.concat(chunks),
   });
