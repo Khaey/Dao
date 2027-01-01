@@ -5,7 +5,8 @@
 // calcul, révisions et droits par l'API du moteur #548, budget par l'API d'estimation #551.
 // Aucune quantité, valeur par défaut ni prix n'est créé ici.
 import { timedFetch } from '../../lib/timed-fetch';
-import { signedDocumentUrl } from '../documents/dossier-model';
+import { loadDossier, signedDocumentUrl } from '../documents/dossier-model';
+import { parsePlanSource, replacedPlan } from './plan-source';
 import PlanTakeoff from './PlanTakeoff';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -48,8 +49,8 @@ const COVERAGE: Record<string, { label: string; tone: 'success' | 'waiting' | 'r
 };
 
 const sym = (unit?: string | null) => unit ? UNIT_SYMBOLS[unit] ?? unit : '';
-const fmt = (value?: string | number | null) => value == null ? '—' : String(value).replace('.', ',');
-const when = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+const fmt = (value?: string | number | null) => value == null ? 'À préciser' : String(value).replace('.', ',');
+const when = (value?: string | null) => value ? new Intl.DateTimeFormat('fr-TN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : 'À préciser';
 const idem = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
@@ -67,8 +68,10 @@ async function api(path: string, body?: unknown) {
  * mode « execution » (#577, 07/11/2026) : métrés d'exécution des lots attribués, dans le suivi du chantier ;
  * mêmes dimensions, révisions et validation, jamais lus par le budget prévisionnel.
  */
-export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { projectId: string; mode?: 'forecast' | 'execution' }) {
-  const [onPlan, showPlan] = useState(false);
+export default function ProjectTakeoffs({ projectId, mode = 'forecast', planView, onPlanViewChange }: { projectId: string; mode?: 'forecast' | 'execution'; planView?: boolean; onPlanViewChange?: (active: boolean) => void }) {
+  const [localPlanView, setLocalPlanView] = useState(false);
+  const onPlan = planView ?? localPlanView;
+  const showPlan = (active: boolean) => { setLocalPlanView(active); onPlanViewChange?.(active); };
   const execution = mode === 'execution';
   const [loading, setLoading] = useState(true);
   const [denied, setDenied] = useState<'forbidden' | 'session' | null>(null);
@@ -183,14 +186,13 @@ export default function ProjectTakeoffs({ projectId, mode = 'forecast' }: { proj
 
   const canMeasure = !execution && actions.canWrite && !allAwarded;
   if (canMeasure && onPlan) return <div className="space-y-2">
-    <button className={secondaryAction} disabled={busy} onClick={() => showPlan(false)}>← Métrés</button>
-    <PlanTakeoff key={projectId} projectId={projectId} error={error} busy={busy}
+      <PlanTakeoff key={projectId} projectId={projectId} error={error} busy={busy}
+      lots={lots.filter(l => !l.awarded).map(l => ({ id: l.requestId, label: l.title }))}
       items={lots.filter(l => !l.awarded).flatMap(l => l.items.flatMap(i => {
         const model = i.workId && templates.get(i.workId);
         return i.status === 'active' && i.measurable && model && i.unitCode === model.outputUnitCode
-          ? [{ id: i.id, label: l.title + ' · ' + i.label, unit: i.unitCode, precision: model.roundingScale }] : [];
-      }))}
-      save={body => command({ ...body, project_id: projectId, idempotency_key: idem('plan') }, 'Brouillon issu du plan enregistré.')} />
+          ? [{ id: i.id, requestId: l.requestId, label: l.title + ' · ' + i.label, unit: i.unitCode, precision: model.roundingScale }] : [];
+      }))} />
   </div>;
 
   return <div className="space-y-5">
@@ -368,22 +370,33 @@ function TakeoffEditor({ work, template, takeoff, takenScopes, busy, onCancel, o
   </Card>;
 }
 
-function QuantitySource({ reference }: { reference?: string }) {
+function QuantitySource({ reference, projectId }: { reference?: string; projectId: string }) {
   const [failed, setFailed] = useState(false);
-  const plan = /^Plan ([0-9a-f-]{36}) · révision [0-9a-f-]{36} V\d+ · p\. (\d+)/i.exec(reference ?? '');
+  const [replacement, setReplacement] = useState<string | null>(null);
+  const plan = parsePlanSource(reference);
+  useEffect(() => {
+    let active = true;
+    setReplacement(null);
+    const origin = parsePlanSource(reference);
+    if (origin) void loadDossier(projectId).then(dossier => {
+      if (active && replacedPlan(dossier.families, origin)) setReplacement(reference ?? null);
+    }).catch(() => { /* Aucun état de remplacement supposé si le dossier n’est pas accessible. */ });
+    return () => { active = false; };
+  }, [projectId, reference]);
   return <div className="space-y-2 break-words">
     <p>Quantité saisie · {reference || 'Sans référence'}</p>
+    {replacement !== null && replacement === reference && <p role="status" className="rounded-field bg-amber-50 p-3 text-sm text-amber-900">Plan remplacé depuis ce métré, à revoir. La quantité et le plan d’origine restent inchangés.</p>}
     {plan && <button className={secondaryAction} onClick={async () => {
       setFailed(false);
       try {
-        const url = await signedDocumentUrl(plan[1]);
+        const url = await signedDocumentUrl(plan.documentId);
         const link = document.createElement('a');
-        link.href = url + '#page=' + plan[2];
+        link.href = url + '#page=' + plan.page;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.click();
       } catch { setFailed(true); }
-    }}>Ouvrir le plan d’origine · p. {plan[2]}</button>}
+    }}>Ouvrir le plan d’origine · p. {plan.page}</button>}
     {failed && <p role="alert">Plan indisponible ou accès refusé.</p>}
   </div>;
 }
@@ -426,7 +439,7 @@ function TakeoffDetail({ takeoff, frozen, projectId, work, template, catalogVers
     {cur && <details className="group mt-5 rounded-xl border border-black/[0.06] [&_summary::-webkit-details-marker]:hidden" open>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-semibold text-ink"><ClipboardCheck size={15} aria-hidden="true" />Calcul justifié<ChevronDown size={15} aria-hidden="true" className="ml-auto text-ink/50 transition group-open:rotate-180" /></summary>
       <div className="space-y-3 border-t border-black/[0.06] px-3.5 py-3 text-sm text-ink/80">
-        {j.entry === 'direct' ? <QuantitySource reference={j.reference} /> : <>
+        {j.entry === 'direct' ? <QuantitySource reference={j.reference} projectId={projectId} /> : <>
         <p><span className="font-semibold">Formule :</span> {formulaText(cur.formula?.ast ?? template?.formulaAst, schema)} = {sym(cur.formula?.outputUnitCode)}</p>
         <div className="overflow-x-auto"><table className="w-full min-w-[28rem] text-left text-xs"><caption className="sr-only">Dimensions saisies et conversions</caption>
           <thead><tr className="border-b border-black/10 text-ink/60"><th className="py-1.5 pr-2 font-medium">Dimension</th><th className="py-1.5 pr-2 font-medium">Saisie</th><th className="py-1.5 pr-2 font-medium">Convertie</th><th className="py-1.5 font-medium">Provenance</th></tr></thead>
@@ -437,7 +450,7 @@ function TakeoffDetail({ takeoff, frozen, projectId, work, template, catalogVers
         {Array.isArray(j.steps) && j.steps.length > 0 && <div><p className="font-semibold">Opérations</p><ol className="mt-1 list-decimal space-y-0.5 pl-5 text-xs tabular-nums">{j.steps.map((s: any, i: number) => <li key={i}>{
           s.op === 'identity' ? `${fieldLabel(s.field, schema)} = ${fmt(s.value)} ${sym(s.unit)}` : s.op === 'multiply' ? `Produit = ${fmt(s.value)} ${sym(s.unit)}` : s.op === 'subtract' ? `${fmt(s.left)} − ${fmt(s.right)} = ${fmt(s.value)} ${sym(s.unit)}` : JSON.stringify(s)}</li>)}</ol></div>}
         {(cur.formula?.assumptions ?? []).length > 0 && <div><p className="font-semibold">Hypothèses du modèle</p><ul className="mt-1 list-disc pl-5 text-xs">{cur.formula.assumptions.map((a: string) => <li key={a}>{a}</li>)}</ul></div>}
-        <p className="text-xs text-ink/60">Modèle : {versionLabel} · source {cur.formula?.sourceRef ?? '—'} · moteur {cur.formula?.engineVersion ?? '—'} · révision du {when(cur.createdAt)} par {actor(cur.createdBy)}</p>
+        <p className="text-xs text-ink/60">Modèle : {versionLabel} · source {cur.formula?.sourceRef ?? 'À préciser'} · moteur {cur.formula?.engineVersion ?? 'À préciser'} · révision du {when(cur.createdAt)} par {actor(cur.createdBy)}</p>
         <p className="break-all text-[11px] text-ink/50">Empreintes SHA-256 — entrées {cur.inputSha256?.slice(0, 16)}… · résultat {cur.resultSha256?.slice(0, 16)}…</p>
       </div>
     </details>}
@@ -469,7 +482,7 @@ function BudgetPanel({ projectId, estimate, error, works, takeoffs }: { projectI
       <div className="mt-3 flex flex-wrap items-center gap-2"><Badge tone={coverage.tone}>{coverage.label}</Badge><span className="text-xs text-ink/60">{result.coverage.pricedLines}/{result.coverage.totalLines} ligne(s) chiffrée(s) · tarifs sourcés vérifiés uniquement</span></div>
       {result.lines?.length > 0 && <ul className="mt-3 space-y-1.5" aria-label="Causes par ligne">{result.lines.map((line: any, index: number) => <li key={`${line.workItemId ?? line.workId}/${line.scopeKey ?? index}`} className="rounded-lg bg-sand px-3 py-2 text-xs">
         <span className="font-semibold text-ink">{line.itemLabel ?? line.workLabel ?? works.get(line.workId)?.label ?? line.workId}</span>{line.requestTitle && <span className="text-ink/60"> · {line.requestTitle}</span>}
-        <span className="text-ink/60"> · {line.quantitySource?.kind === 'takeoff' ? `métré validé (révision ${line.quantitySource.revision ?? '—'})` : line.quantitySource?.kind === 'declared' ? 'quantité déclarée' : 'sans quantité'}</span>
+        <span className="text-ink/60"> · {line.quantitySource?.kind === 'takeoff' ? `métré validé (révision ${line.quantitySource.revision ?? 'À préciser'})` : line.quantitySource?.kind === 'declared' ? 'quantité déclarée' : 'sans quantité'}</span>
         {line.status === 'missing' ? <ul className="mt-1 list-disc pl-5 text-red-800">{(line.missing ?? []).map((c: string) => <li key={c}>{ESTIMATE_CAUSES[c] ?? c}</li>)}</ul> : <span className="text-emerald-800"> · chiffrée</span>}
       </li>)}</ul>}
     </>}

@@ -10,13 +10,25 @@ export function createBtpTakeoffHandler(service:BtpTakeoffService,resolveActor:(
     try {
       if(request.method==='GET') {
         const query=new URL(request.url).searchParams;
+        if(query.has('plan_project_id')||query.has('plan_workspace_id')) {
+          if([...query.keys()].some(k=>!['plan_project_id','plan_workspace_id','revision'].includes(k))
+            || [...query.keys()].some(k=>query.getAll(k).length!==1)
+            || query.has('plan_project_id')===query.has('plan_workspace_id')
+            || (query.has('revision')&&!query.has('plan_workspace_id')))
+            return fail(400,'BAD_REQUEST','Paramètres de plan invalides.');
+          const rev=query.get('revision');
+          if(rev!==null&&!/^[1-9][0-9]{0,8}$/.test(rev)) return fail(400,'BAD_REQUEST','Révision invalide.');
+          const data=query.has('plan_project_id') ? await service.planList(query.get('plan_project_id'))
+            : await service.planRead(query.get('plan_workspace_id'),rev===null?null:Number(rev));
+          return Response.json({data},{headers});
+        }
         if([...query.keys()].some(key=>!['project_id','takeoff_id'].includes(key))||query.getAll('project_id').length!==1||query.getAll('takeoff_id').length>1) {
           return fail(400,'BAD_REQUEST','Paramètres de métré invalides.');
         }
         return Response.json({data:await service.snapshot(query.get('project_id'),query.get('takeoff_id'))},{headers});
       }
       if(request.method!=='POST') return fail(405,'METHOD_NOT_ALLOWED','Méthode refusée.',{Allow:'GET, POST'});
-      const raw=await request.text(); if(raw.length>131_072) return fail(413,'PAYLOAD_TOO_LARGE','Commande trop volumineuse.');
+      const raw=await request.text(); if(raw.length>1_100_000) return fail(413,'PAYLOAD_TOO_LARGE','Commande trop volumineuse.');
       let input:unknown; try{input=JSON.parse(raw);}catch{return fail(400,'BAD_REQUEST','Corps JSON invalide.');}
       if(!input||Array.isArray(input)||typeof input!=='object') return fail(400,'BAD_REQUEST','Commande de métré invalide.');
       return Response.json({data:await service.command(input as Record<string,unknown>)},{headers});

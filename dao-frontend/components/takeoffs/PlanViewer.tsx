@@ -1,9 +1,21 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Move, MousePointer2, SquareDashed, Slash, DoorOpen, Undo2, RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { ToolButton } from '../ui';
 import { signedDocumentUrl, type DossierDocument } from '../documents/dossier-model';
 import { distance, type Point } from './planGeometry';
+import { PDF_THEME, type PdfRgb } from '../../../dao-backend/src/services/pdfTheme';
+
+const pdfColor = (rgb: PdfRgb) => `rgb(${rgb.map(c => Math.round(c * 255)).join(',')})`;
 
 type Frame = { url: string; width: number; height: number; pages: number };
+type PrintSheet = {
+  title: string;
+  scale: string;
+  traces: { id: string; name: string; points: Point[]; closed: boolean; assumptions: string }[];
+  quantities: { trace: string; title: string; value: string; formula: string; selected: boolean }[];
+};
 async function raster(file: DossierDocument, page: number, signal: AbortSignal): Promise<Frame> {
   const response = await fetch(await signedDocumentUrl(file.id), { signal });
   if (!response.ok) throw Error();
@@ -54,6 +66,15 @@ export default function PlanViewer({
   onPages,
   zone,
   colors,
+  compact = false,
+  otherTraces,
+  onUndo,
+  onDelete,
+  onContour,
+  onLine,
+  onOpening,
+  printSheet,
+  onFrame,
 }: {
   file: DossierDocument;
   page: number;
@@ -64,6 +85,15 @@ export default function PlanViewer({
   onPages: (n: number) => void;
   zone?: Point[];
   colors?: boolean;
+  compact?: boolean;
+  otherTraces?: { points: Point[]; closed: boolean }[];
+  onUndo?: () => void;
+  onDelete?: () => void;
+  onContour?: () => void;
+  onLine?: () => void;
+  onOpening?: () => void;
+  printSheet?: PrintSheet;
+  onFrame?: (size: { width: number; height: number }) => void;
 }) {
   const [frame, setFrame] = useState<Frame>(),
     [error, setError] = useState(false);
@@ -86,6 +116,7 @@ export default function PlanViewer({
         url = result.url;
         setFrame(result);
         onPages(result.pages);
+        onFrame?.({ width: result.width, height: result.height });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -94,7 +125,7 @@ export default function PlanViewer({
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [file, page, onPages]);
+  }, [file, page, onPages, onFrame]);
   if (!frame)
     return (
       <p role="status">
@@ -131,11 +162,29 @@ export default function PlanViewer({
   }
   const displayed = points.map((p, i) => (cursor && drag.current?.index === i ? cursor : p));
   const path = (p: Point[]) => p.map(({ x, y }) => x + ',' + y).join(' ');
+  const drawingTool = 'min-w-0 shrink-0 justify-center gap-1 px-2 py-1 text-xs aria-pressed:bg-deck-open aria-pressed:text-teal max-[500px]:flex-col max-[500px]:gap-0.5 max-[500px]:px-1 max-[500px]:text-[10px]';
   return (
-    <div className="min-w-0">
-      <div className="relative overflow-hidden rounded-xl border bg-white">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-panel border border-deck-line bg-white">
+      {!compact && <div role="toolbar" aria-label="Outils du plan" className="flex flex-wrap gap-1 border-b border-deck-line bg-deck-card p-1">
+        <ToolButton className={drawingTool} aria-pressed={pan} onClick={() => setPan(true)}><Move size={17} aria-hidden />Déplacer</ToolButton>
+        {onContour ? <>
+          <ToolButton className={drawingTool} onClick={() => { setPan(false); onContour(); }}><SquareDashed size={17} aria-hidden />Contour</ToolButton>
+          <ToolButton className={drawingTool} onClick={() => { setPan(false); onLine?.(); }}><Slash size={17} aria-hidden />Ligne</ToolButton>
+          {onOpening && <ToolButton className={drawingTool} onClick={onOpening}><DoorOpen size={17} aria-hidden />Ouverture</ToolButton>}
+        </> : <ToolButton className={drawingTool} aria-pressed={!pan} onClick={() => setPan(false)}><MousePointer2 size={17} aria-hidden />Points de calibration</ToolButton>}
+        <ToolButton className={drawingTool} disabled={!points.length} onClick={onUndo}><Undo2 size={17} aria-hidden />Annuler</ToolButton>
+        <ToolButton className={drawingTool} disabled={!points.length} onClick={onDelete}>Supprimer</ToolButton>
+      </div>}
+      <div className="relative min-w-0 flex-1 overflow-hidden">
+        {compact && <div role="toolbar" aria-label="Outils du plan" className="flex flex-wrap gap-1 border-b border-deck-line bg-deck-card p-1">
+          <ToolButton className="justify-center px-2" aria-label="Déplacer le plan" aria-pressed={pan} onClick={() => setPan(!pan)}><Move size={17} aria-hidden /><span className="hidden sm:inline">Déplacer</span></ToolButton>
+          <ToolButton className="justify-center px-2" aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
+          <ToolButton className="justify-center px-2" aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
+          <ToolButton className="justify-center px-2" aria-label="Recentrer" onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden /><span className="hidden sm:inline">Recentrer</span></ToolButton>
+          <ToolButton className="justify-center px-2" aria-label="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden />90°</ToolButton>
+        </div>}
         <svg
-          className="h-[44dvh] w-full touch-none lg:h-[62vh]"
+          className={compact ? "aspect-[16/9] w-full lg:aspect-[4/3]" : "h-[min(42dvh,322px)] min-h-56 w-full touch-none lg:h-[min(72dvh,780px)] lg:min-h-[480px]"}
           aria-label="Plan à mesurer"
           viewBox={rotated ? '0 0 ' + h + ' ' + w : '0 0 ' + w + ' ' + h}
           onPointerDown={(e) => {
@@ -188,24 +237,29 @@ export default function PlanViewer({
                 y={Math.min(zone[0].y, zone[1].y)}
                 width={Math.abs(zone[0].x - zone[1].x)}
                 height={Math.abs(zone[0].y - zone[1].y)}
-                fill="#00808012"
-                stroke="teal"
+                className="fill-teal/10 stroke-teal"
                 strokeWidth={radius / 3}
               />
             )}
-            <g stroke="#F26B1D" strokeWidth={radius / 2} fill="none">
+            {otherTraces?.map((t, i) => t.closed ? <polygon key={i} points={path(t.points)} className="fill-vif/5 stroke-vif/50" strokeWidth={radius / 3} /> : <polyline key={i} points={path(t.points)} fill="none" className="stroke-vif/50" strokeWidth={radius / 3} />)}
+            <g className="stroke-vif" strokeWidth={radius / 2} fill="none">
               {colors ? (
                 <>
                   <polyline points={path(displayed.slice(0, 2))} />
-                  <polyline stroke="teal" points={path(displayed.slice(2))} />
+                  <polyline className="stroke-emerald-700" points={path(displayed.slice(2))} />
                 </>
               ) : closed ? (
-                <polygon points={path(displayed)} fill="#F26B1D22" />
+                <polygon points={path(displayed)} className="fill-vif/15" />
               ) : (
                 <polyline points={path(displayed)} />
               )}
               {displayed.map((p, i) => (
-                <circle key={i} cx={p.x} cy={p.y} r={radius} fill="white" />
+                <g key={i}>
+                  <circle cx={p.x} cy={p.y} r={radius} fill="white" className={colors && i > 1 ? 'stroke-emerald-700' : undefined} />
+                  <text x={p.x + radius * 1.2} y={p.y - radius * 1.2} className="fill-ink stroke-none" fontSize={radius * 1.8} fontWeight="700">
+                    {colors ? ['A', 'B', 'C', 'D'][i] : `${i + 1}`}
+                  </text>
+                </g>
               ))}
             </g>
           </g>
@@ -219,29 +273,53 @@ export default function PlanViewer({
             <g transform={`rotate(${angle}) scale(${(1 / radius) * 10}) translate(${-cursor.x} ${-cursor.y})`}>
               <image href={url} width={w} height={h} />
             </g>
-            <path d="M-14 0H14 M0 -14V14" stroke="#F26B1D" />
+            <path d="M-14 0H14 M0 -14V14" className="stroke-vif" />
           </svg>
         )}
-      </div>
-      <div className="flex flex-wrap gap-3 text-sm font-semibold [&>button]:min-h-11 [&>button]:px-2">
-        <button aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}>
-          −
-        </button>
-        <button
-          onClick={() => {
-            setOffset({ x: 0, y: 0 });
-            setZoom(1);
-          }}
-        >
-          Recentrer
-        </button>
-        <button aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}>
-          +
-        </button>
-        <button onClick={() => setAngle((angle + 90) % 360)}>↻ 90°</button>
-        <button aria-pressed={pan} onClick={() => setPan(!pan)}>
-          {pan ? 'Reprendre la visée' : 'Déplacer le plan'}
-        </button>
+      {!compact && <div className="flex gap-1 border-t border-deck-line bg-deck-card p-1 text-xs font-semibold">
+        <ToolButton className="justify-center px-2" aria-label="Réduire" onClick={() => setZoom(Math.max(1, zoom / 1.5))}><ZoomOut size={16} aria-hidden />−</ToolButton>
+        <ToolButton className="justify-center px-2" aria-label="Recentrer" title="Recentrer" onClick={() => { setOffset({ x: 0, y: 0 }); setZoom(1); }}><RotateCcw size={15} aria-hidden /></ToolButton>
+        <ToolButton className="justify-center px-2" aria-label="Agrandir" onClick={() => setZoom(Math.min(16, zoom * 1.5))}><ZoomIn size={16} aria-hidden />+</ToolButton>
+        <ToolButton className="justify-center px-2" aria-label="Tourner 90°" title="Tourner 90°" onClick={() => setAngle((angle + 90) % 360)}><RotateCw size={15} aria-hidden /></ToolButton>
+      </div>}
+      {printSheet && <>
+        {createPortal(
+          <div data-plan-print className="hidden">
+            <style>{`@media print {
+              body > :not([data-plan-print]) { display: none !important; }
+              body > [data-plan-print] { display: block !important; color: ${pdfColor(PDF_THEME.ink)}; background: ${pdfColor(PDF_THEME.white)}; padding: 8mm; font: 11pt sans-serif; }
+              [data-plan-print] svg { width: 100%; max-height: 155mm; }
+              [data-plan-print] section { break-inside: avoid; margin: 4mm 0; }
+              [data-plan-print] table { width: 100%; border-collapse: collapse; }
+              [data-plan-print] td, [data-plan-print] th { border-bottom: 1px solid ${pdfColor(PDF_THEME.line)}; padding: 2mm; text-align: left; }
+            }`}</style>
+            <h1>{printSheet.title}</h1>
+            <p>{printSheet.scale}</p>
+            <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Plan annoté">
+              <image href={url} width={w} height={h} />
+              {printSheet.traces.map((trace, index) => {
+                const color = pdfColor([PDF_THEME.orangeDark, PDF_THEME.ink, PDF_THEME.muted, PDF_THEME.orange][index % 4]);
+                const points = path(trace.points);
+                const start = trace.points[0];
+                return <g key={index} stroke={color} strokeWidth={Math.max(w, h) / 300}>
+                  {trace.closed ? <polygon points={points} fill={color} fillOpacity=".12" /> : <polyline points={points} fill="none" />}
+                  {start && <text x={start.x} y={start.y} fill={color} stroke={pdfColor(PDF_THEME.white)} strokeWidth={Math.max(w, h) / 350}
+                    paintOrder="stroke" fontSize={Math.max(w, h) / 45} fontWeight="bold">{index + 1} · {trace.name}</text>}
+                </g>;
+              })}
+            </svg>
+            {printSheet.traces.map((trace, index) => <section key={trace.id}>
+              <strong>{index + 1} · {trace.name}</strong><p>{trace.assumptions}</p>
+              <table><thead><tr><th>Quantité</th><th>Valeur</th><th>Calcul</th><th>Retenue</th></tr></thead>
+                <tbody>{printSheet.quantities.filter(q => q.trace === trace.id).map((q, i) => <tr key={i}>
+                  <td>{q.title}</td><td>{q.value}</td><td>{q.formula}</td><td>{q.selected ? 'Oui' : 'Non'}</td>
+                </tr>)}</tbody>
+              </table>
+            </section>)}
+            <p>Aperçu de calcul : seules les quantités explicitement enregistrées et validées font foi.</p>
+          </div>, document.body,
+        )}
+      </>}
       </div>
     </div>
   );

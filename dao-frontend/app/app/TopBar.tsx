@@ -18,12 +18,13 @@ import { useProjectTitle } from '../../lib/use-project-title';
 /** Fil d'Ariane de la maquette validée : `Accueil › Chantier › Entrée`. Grand écran seulement ; vide pour le personnel D.A.O. */
 function Breadcrumb() {
   const pathname = usePathname() ?? '';
-  const tab = useSearchParams().get('tab');
-  const id = /^\/app\/projects\/([0-9a-f-]{36})$/i.exec(pathname)?.[1] ?? '';
+  const params = useSearchParams();
+  const tab = params.get('tab');
+  const id = /^\/app\/projects\/([0-9a-f-]{36})(?:\/(?:metres|ouvrages))?$/i.exec(pathname)?.[1] ?? '';
   const title = useProjectTitle(id);
-  const base = buildBreadcrumb(pathname, tab, title);
+  const base = buildBreadcrumb(pathname, tab, title, params.get('vue') === 'plan');
   // Maquette 5 : sur un écran de chantier dont le titre diffère de l'entrée (Travaux), le titre de l'écran termine le fil.
-  const pageTitle = id ? PROJECT_HERO[resolveProjectTab(tab) ?? 'today'].title : null;
+  const pageTitle = id && !pathname.endsWith('/metres') && !pathname.endsWith('/ouvrages') ? PROJECT_HERO[resolveProjectTab(tab) ?? 'today'].title : null;
   const crumbs = pageTitle && base.length > 0 && pageTitle !== base[base.length - 1].label ? [...base, { label: pageTitle }] : base;
   if (crumbs.length === 0) return <div className="mr-auto" />;
   return <nav aria-label="Fil d’Ariane" className="mr-auto hidden min-w-0 lg:block">

@@ -33,3 +33,11 @@ test('fil d’Ariane : chantier, entrée, écrans généraux, personnel D.A.O.',
   assert.equal(screenName('/app/settings', null), 'Paramètres');
   assert.equal(heroTabLabel('today'), 'Synthèse');
 });
+
+ test('métrés natifs : entrée Travaux et fil d’Ariane selon la vue', () => {
+  const path = `/app/projects/${ID}/metres`;
+  assert.deepEqual(buildBreadcrumb(path, null, 'Villa', true).map(c => c.label), ['Accueil', 'Villa', 'Travaux', 'Métré sur plan']);
+  assert.equal(buildBreadcrumb(path, null, 'Villa')[3].label, 'Quantités (métrés)');
+  assert.equal(screenName(path, null), 'Travaux');
+  assert.equal(screenName(`/app/projects/${ID}/ouvrages`, null), 'Travaux');
+});

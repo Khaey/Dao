@@ -20,7 +20,7 @@ import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } f
 
 export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
-const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})(?:\/(?:metres|ouvrages))?$/i;
 const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
@@ -32,7 +32,7 @@ function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: {
   const folded = useFoldedProjectTabs(id);
   const title = useProjectTitle(id);
   if (!match) return null;
-  const current = resolveProjectTab(tab) ?? 'today';
+  const current = pathname.endsWith('/metres') || pathname.endsWith('/ouvrages') ? 'works' : resolveProjectTab(tab) ?? 'today';
   const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
   const visible = PROJECT_TABS.map(entry => entry.id).filter(entry => !closed.includes(entry));
   return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
@@ -79,7 +79,7 @@ function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: {
   const closed = useClosedProjectTabs(id);
   const folded = useFoldedProjectTabs(id);
   const unread = useUnreadTotal();
-  const current = carnet ? 'proofs' : resolveProjectTab(tab) ?? 'today';
+  const current = carnet ? 'proofs' : pathname.endsWith('/metres') || pathname.endsWith('/ouvrages') ? 'works' : resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
   const items: Item[] = match
     ? mobileBarTabs([...closed, ...folded]).map(key => ({ key, label: key === 'today' ? 'Synthèse' : PROJECT_TABS.find(entry => entry.id === key)!.label, href: `/app/projects/${id}?tab=${projectTabSlug(key)}`, icon: projectTabIcons[key], on: current === key, badge: key === 'decisions' ? decisionCount : undefined }))
