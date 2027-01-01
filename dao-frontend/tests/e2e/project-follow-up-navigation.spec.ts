@@ -49,6 +49,10 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
   await expect(page.getByRole('navigation', { name: 'Sections du suivi' }).getByRole('button', { name: 'Paiements', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
   await page.screenshot({ path: info.outputPath('1124-b13-b14-pc-1440.png'), fullPage: true });
+  await page.evaluate(() => { const url = new URL(window.location.href); url.searchParams.set('lot', 'award-first'); window.history.pushState(window.history.state, '', url); });
+  await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Premier lot fictif');
+  await page.evaluate(() => { const url = new URL(window.location.href); url.searchParams.set('lot', 'award-second'); window.history.pushState(window.history.state, '', url); });
+  await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
 
   const scopeLink = page.getByTestId('payment-lot').getByRole('link', { name: 'Modifications des travaux — Second lot fictif' });
   await expect(scopeLink).toHaveAttribute('href', `/app/native-execution/${project.projectId}?section=perimetre&lot=award-second`);
