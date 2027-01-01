@@ -1,4 +1,5 @@
 import { backofficeCases } from './backoffice-cases.mjs';
+import { directLotConsultationCases } from './direct-lot-consultation-cases.mjs';
 import { professionalCases } from './professional-cases.mjs';
 import { awardLifecycleCases } from './award-lifecycle-cases.mjs';
 import { projectAssistantCases, projectAssistantRealReferentialCases } from './project-assistant-cases.mjs';
@@ -786,5 +787,6 @@ await supplierAccountCases(db,test,{U,as});
 await supplyRequestCases(db,test,{U,as});
 await settingsMissingCases(db,test,{U});
 await accountPreferencesCases(db,test,{U});
+await directLotConsultationCases(db,test,{gov,trade});
 writeFileSync(new URL('./local-results.json',import.meta.url),JSON.stringify({engine:'PGlite PostgreSQL WASM',auth:'Simulated SQL sub claims; NO real JWT, NO Supabase Auth or HTTP gateway',concurrency:'NOT tested with independent sessions',fixtures:'Synthetic local only, not verified geographic seed',results,passed:results.filter(x=>x.result==='PASS').length,failed:fails},null,2));
 console.log(JSON.stringify({passed:results.length-fails,failed:fails,failures:results.filter(x=>x.result==='FAIL')}));await db.close();process.exitCode=fails?1:0;
