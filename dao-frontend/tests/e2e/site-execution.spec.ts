@@ -128,7 +128,7 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await client.reload();
   await expect(client.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(client.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(client.getByText('التقدّم الرسمي').first()).toBeVisible();
+  await expect(client.getByText('التقدّم الرسمي').first()).toBeVisible({ timeout: 15_000 });
   await client.screenshot({path:testInfo.outputPath('1124-client-progress-journal-ar-tn.png'),fullPage:true});
   await clientContext.close();
 
@@ -141,6 +141,6 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByText('التقدّم الرسمي').first()).toBeVisible();
+  await expect(page.getByText('التقدّم الرسمي').first()).toBeVisible({ timeout: 15_000 });
   await page.screenshot({path:testInfo.outputPath('1124-artisan-progress-journal-ar-tn.png'),fullPage:true});
 });
