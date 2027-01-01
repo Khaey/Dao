@@ -122,12 +122,17 @@ export default function SiteExecutionJournal({ projectId, userId, documents, req
   }, [requestId, snapshot]);
   useEffect(() => {
     if (!eventId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId) || !snapshot || loadingMore) return;
-    if (snapshot.events.some(row => row.id === eventId)) {
-      document.getElementById(`journal-event-${eventId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const requestedLot = requestId ? snapshot.lots.find(item => item.request_id === requestId) : null;
+    if (requestId && !requestedLot) return;
+    const event = snapshot.events.find(row => row.id === eventId);
+    if (event) {
+      if (event.kind === 'intervention' && (!requestedLot || event.award_item_id === requestedLot.award_item_id)) {
+        document.getElementById(`journal-event-${eventId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     } else if (snapshot.next_cursor) {
       void load(snapshot.next_cursor, true);
     }
-  }, [eventId, snapshot, loadingMore, load]);
+  }, [eventId, requestId, snapshot, loadingMore, load]);
   useEffect(() => {
     const lots = snapshot?.lots ?? [];
     const writable = lots.find(lot => lot.can_write)?.award_item_id ?? '';
