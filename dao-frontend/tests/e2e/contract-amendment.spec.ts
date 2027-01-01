@@ -19,9 +19,10 @@ async function shot(page: Page, name: string) {
   await noSideScroll(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, height: await page.evaluate(() => { scrollTo(0, 0); return document.documentElement.scrollHeight; }) }); await page.waitForTimeout(400);
-  // Attach images explicitly so the Playwright report and CI artifact keep them for review.
-  const image = await page.screenshot({ fullPage: true });
-  await test.info().attach(`1083-${name}-${test.info().project.name}`, { body: image, contentType: 'image/png' });
+  // Save each PNG in the uploaded test-results folder and attach it to the Playwright report.
+  const imagePath = test.info().outputPath(`1083-${name}-${test.info().project.name}.png`);
+  await page.screenshot({ path: imagePath, fullPage: true });
+  await test.info().attach(`1083-${name}-${test.info().project.name}`, { path: imagePath, contentType: 'image/png' });
   await page.setViewportSize(size);
 }
 async function open(page: Page, { dao = true, items = [] as object[], total = '43500000', canAmend = true } = {}) {
