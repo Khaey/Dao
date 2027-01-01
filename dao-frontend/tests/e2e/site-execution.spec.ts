@@ -34,6 +34,11 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
   await expect(page.getByText(project.lotTitle, { exact: false }).first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('private-carnet-client.png'), fullPage: true });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { name: /كراس/ })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('private-carnet-client-ar-rtl.png'), fullPage: true });
 
   // Le même carnet refuse un Client tiers, y compris avec l’URL directe.
   const otherClientContext = await browser.newContext({ viewport: testInfo.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
@@ -49,7 +54,17 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await page.goto(`/app/carnet/${project.projectId}`);
   await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
   await expect(page.getByTestId('carnet-camera')).toHaveCount(1);
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await page.reload();
+  await expect(page.getByTestId('carnet-camera')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('private-carnet-artisan.png'), fullPage: true });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByTestId('carnet-camera')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('private-carnet-artisan-ar-rtl.png'), fullPage: true });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await page.reload();
   await page.goto(`/app/projects/${project.projectId}`);
   await openProjectTab(page, 'Documents');
   await page.getByLabel('Partage du nouveau document').selectOption('project_members');
