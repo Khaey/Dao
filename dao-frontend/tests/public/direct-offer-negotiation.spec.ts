@@ -87,7 +87,7 @@ test('Artisan : retrait, nouvelle offre et relecture',async({page})=>{
   await expect(panel.getByRole('button',{name:"Envoyer l'offre au Client"})).toBeVisible();
   await expect(panel.getByRole('button',{name:'Retirer l’offre'})).toBeVisible();
   await panel.getByRole('button',{name:'Retirer l’offre'}).click();
-  await panel.getByLabel('Lot privé',{exact:true}).selectOption('r1');
+  await panel.getByLabel('Lot',{exact:true}).selectOption('r1');
   await expect(panel.getByRole('button',{name:'Nouvelle offre'})).toBeVisible();
   await panel.getByLabel('Prix en TND').fill('9500');
   await panel.getByLabel('Prestations incluses').fill('Murs et enduits');
@@ -121,7 +121,7 @@ for(const role of ['client','contractor'] as const)for(const lang of ['fr','ar']
       await panel.getByRole('button',{name:lang==='fr'?'Contre-proposer':'اقترح سوم آخر'}).click();
       await expect(panel.locator('form')).toBeVisible();
     } else {
-      await panel.getByRole('combobox',{name:lang==='fr'?'Lot privé':'الحصّة الخاصة'}).selectOption('r1');
+      await panel.getByRole('combobox',{name:lang==='fr'?'Lot':'القسم'}).selectOption('r1');
       await expect(panel.locator('form')).toBeVisible();
     }
     await noSideScroll(page);
