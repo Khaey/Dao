@@ -178,9 +178,9 @@ export async function lotPaymentsCases(db, test, { U, as }) {
     const remaining = revised - 2100n;
     if (remaining > 0n) {
       const finalPayment = await as('clientA', () => cmd('declare', {
-        ...base, kind: 'settlement', amountMillimes: String(remaining), historyComplete: true,
+        ...base, kind: 'settlement', amountMillimes: String(remaining),
       }));
-      await as('proA', () => cmd('confirm', { paymentId: finalPayment.paymentId, historyComplete: true }));
+      await as('proA', () => cmd('confirm', { paymentId: finalPayment.paymentId }));
     }
     const settled = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
     eq(settled.automatic, true); eq(settled.status, 'paid'); eq(settled.canOpenPayments, true);
