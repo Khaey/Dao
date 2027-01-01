@@ -114,7 +114,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
         </select>
       </label>
       <TermsFields form={form} setForm={setForm} />
-      <div><Button className="bg-vif hover:bg-teal" disabled={busy || !form.requestId}>
+      <div><Button className="bg-vif text-ink hover:bg-tealdark hover:text-white" disabled={busy || !form.requestId}>
         {selectedHistory ? 'Nouvelle offre' : "Envoyer l’offre au Client"}
       </Button></div>
     </form>}
@@ -131,7 +131,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
         {offer.blocked === 'pending' && <p className="text-sm">Contre-proposition en attente.</p>}
         {offer.blocked === 'response' && <p className="text-sm">Une nouvelle version est nécessaire.</p>}
         <div className="flex flex-wrap gap-2">
-          {offer.can_accept && <Button className="bg-vif hover:bg-teal" disabled={busy}
+          {offer.can_accept && <Button className="bg-vif text-ink hover:bg-tealdark hover:text-white" disabled={busy}
             onClick={() => void run('award_bid_item_atomic', { p_idempotency_key: key(), p_bid_item_id: offer.bid_item_id }, 'Offre acceptée : le lot est attribué. Aucun contrat ni paiement créé.')}>Accepter et attribuer</Button>}
           {offer.can_counter && <Button className="border border-deck-line bg-transparent text-ink hover:bg-sand" disabled={busy}
             onClick={() => openAction({ kind: 'counter', item: offer.bid_item_id }, offer)}>Contre-proposer</Button>}
@@ -150,7 +150,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
             <Input required={action.kind === 'revision_requested'} maxLength={2000} value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy} className="bg-vif hover:bg-teal">Envoyer la réponse</Button>
+            <Button disabled={busy} className="bg-vif text-ink hover:bg-tealdark hover:text-white">Envoyer la réponse</Button>
             <Button type="button" className="border border-deck-line bg-transparent text-ink hover:bg-sand" onClick={() => { setAction(null); setForm(initial); }}>Annuler</Button>
           </div>
         </form>}
@@ -173,7 +173,7 @@ export function DirectOfferNegotiationPanel({ projectId, onChanged, revision = 0
             {counter.terms.exclusions && <p>Prestations exclues : {counter.terms.exclusions}</p>}
             {counter.note && <p>{counter.note}</p>}
             {view.viewer_role === 'contractor' && version.can_respond && counter.status === 'pending' && <div className="flex flex-wrap gap-2">
-              <Button className="bg-vif hover:bg-teal" disabled={busy} onClick={() => void run('respond_bid_counter', { p_id: counter.id, p_accept: true, p_key: crypto.randomUUID() }, 'Conditions acceptées. Une nouvelle version de l’offre est disponible.')}>Accepter les conditions</Button>
+              <Button className="bg-vif text-ink hover:bg-tealdark hover:text-white" disabled={busy} onClick={() => void run('respond_bid_counter', { p_id: counter.id, p_accept: true, p_key: crypto.randomUUID() }, 'Conditions acceptées. Une nouvelle version de l’offre est disponible.')}>Accepter les conditions</Button>
               <Button className="border border-deck-line bg-transparent text-ink hover:bg-sand" disabled={busy} onClick={() => void run('respond_bid_counter', { p_id: counter.id, p_accept: false, p_key: crypto.randomUUID() }, 'Contre-proposition refusée.')}>Refuser</Button>
             </div>}
           </div>)}

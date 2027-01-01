@@ -56,6 +56,18 @@ test('Client : négocier les conditions et conserver le rattachement après refu
   await panel.getByLabel('Prix en TND').fill('9000');
   await panel.getByLabel('Délai en jours').fill('25');
   await panel.getByLabel('Commentaire').fill('Délai proposé');
+  const contrast=await panel.getByRole('button',{name:'Envoyer la réponse'}).evaluate(el=>{
+    const style=getComputedStyle(el);
+    const luminance=(color:string)=>{
+      const rgb=(color.match(/[\d.]+/g)??[]).slice(0,3).map(Number).map(v=>{
+        const c=v/255; return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;
+      });
+      return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+    };
+    const a=luminance(style.color), b=luminance(style.backgroundColor);
+    return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(4.5);
   await panel.getByRole('button',{name:'Envoyer la réponse'}).click();
   await expect(panel.getByText('Contre-proposition en attente.')).toBeVisible();
   expect(calls[0]).toMatchObject({name:'propose_direct_offer_counter_v1',body:{p_item:'i1',p_price:9000000,p_days:25,p_inclusions:'Murs et enduits',p_exclusions:'Peinture'}});
