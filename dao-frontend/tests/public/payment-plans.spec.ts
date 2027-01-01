@@ -198,3 +198,35 @@ test('D.A.O. confirms deposits and payments, and the Admin chooses the holder', 
   await page.getByTestId('held-settings').getByRole('button', { name: 'Enregistrer' }).click();
   await expect.poll(() => sent[1]).toEqual({ kind: 'provider', ...holder }); await expect(toggle).toBeEnabled(); await shot(page, '11-admin-reglages');
 });
+
+// #1124 B19/B20 : données fictives, lot accepté à 10 000 TND.
+const money = (confirmed: string, confirmedCount: number, pending: string, pendingCount: number) => ({ agreedMillimes: '10000000', netChangesMillimes: '0', acceptedChanges: 0, revisedMillimes: '10000000', confirmedMillimes: confirmed, confirmedCount, advanceMillimes: '0', settlementMillimes: confirmed,
+  pendingMillimes: pending, pendingCount, disputedMillimes: '0', disputedCount: 0, history: { state: 'unknown', role: null, at: null, reason: null }, paidMillimes: null, balanceMillimes: null, maxBalanceMillimes: String(10000000 - Number(confirmed)),
+  works: { situations: 0, valuedMillimes: null, unpricedLines: 0, duplicatedLines: 0, overQuantityLines: 0, indicative: true } });
+const paid = (n: number, amountMillimes: string, state: string, method: string) => ({ id: id(60 + n), state, kind: 'settlement', amountMillimes, paidOn: `2026-12-1${n}`, method, note: null, declaredAt: '2026-12-10T09:00:00Z', installmentNo: null, replacesId: null, pendingCancel: null, documents: [], history: [],
+  canConfirm: false, canDispute: false, canCorrect: false, canWithdraw: false, canAttach: false, canRequestCancel: state === 'confirmed', canAnswerCancel: false });
+
+test('pending payments already cover the rest: warn before paying again', async ({ page }) => {
+  await open(page, 'client', null, { requests: [], summary: money('3000000', 1, '10000000', 1), payments: [paid(1, '3000000', 'confirmed', 'cash'), paid(2, '10000000', 'declared', 'transfer')] });
+  await expect(page.getByTestId('payment-pending-cover')).toContainText('reste 0 TND, et 3 000 TND versés en plus');
+  await expect(page.getByTestId('payment-pending-cover')).toContainText('Ne payez pas à nouveau');
+  await expect(page.getByTestId('payment-excess')).toHaveCount(0);
+  await shot(page, '4-en-attente', 'payment-lot');
+});
+
+test('13 000 confirmed on 10 000 is shown as paid beyond the commitment', async ({ page }) => {
+  await open(page, 'client', null, { requests: [], summary: money('13000000', 3, '0', 0), payments: [paid(1, '8000000', 'confirmed', 'transfer'), paid(2, '2000000', 'confirmed', 'transfer'), paid(3, '3000000', 'confirmed', 'cash')] });
+  await expect(page.getByTestId('payment-excess')).toContainText('3 000 TND versés en plus (+30 %)');
+  await expect(page.getByTestId('payment-reconciliation')).toContainText('Reste à payer0 TND');
+  await expect(page.getByTestId('payment-counts')).toContainText('Confirmés : 3. En attente : 0. Contestés : 0.');
+  await expect(page.getByTestId('payment-lot')).toContainText('Espèces');
+  await shot(page, '5-trop-verse', 'payment-lot');
+});
+
+test('the overpaid notice is read in Tunisian Arabic', async ({ page }) => {
+  await open(page, 'client', null, { requests: [], summary: money('13000000', 3, '0', 0), payments: [paid(3, '3000000', 'confirmed', 'cash')] });
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.getByTestId('payment-excess')).toContainText('تدفعو زايد');
+  await shot(page, '6-trop-verse-arabe', 'payment-lot');
+});

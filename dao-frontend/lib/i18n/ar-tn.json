@@ -8701,5 +8701,16 @@
  "Partiellement confirmé": "تأكّد جزئياً",
  "Contrat et avenants": "العقد والملحقات",
  "Non déclaré": "ما تصرّحش بيه",
- "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد."
+ "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد.",
+ "Tous les versements sont déclarés": "الدفعات الكلّ تصرّح بيهم",
+ "Versements tous déclarés : {}/{} lot{}": "الدفعات الكلّ تصرّح بيهم: {0}/{1}",
+ "Saisie déclarée complète": "التصريح كامل",
+ "{} TND versés en plus (+{} %). Ouvrez un paiement ci-dessous pour le vérifier ou demander son annulation.": "{0} د.ت تدفعو زايد (+{1}%). حلّ دفعة لوطا باش تثبّت فيها ولا تطلب إلغاءها.",
+ "{} TND versés en plus": "{0} د.ت تدفعو زايد",
+ "{} TND versés en plus (+{} %)": "{0} د.ت تدفعو زايد (+{1}%)",
+ "Les versements en attente couvrent déjà ce reste. S’ils sont tous confirmés : reste 0 TND. Ne payez pas à nouveau avant leur confirmation.": "الدفعات اللي تستنّى تغطّي الباقي. كان يتأكّدو الكلّ: يبقى 0 د.ت. ما تخلّصش مرّة أخرى قبل ما يتأكّدو.",
+ "Les versements en attente couvrent déjà ce reste. S’ils sont tous confirmés : reste 0 TND, et {} TND versés en plus. Ne payez pas à nouveau avant leur confirmation.": "الدفعات اللي تستنّى تغطّي الباقي. كان يتأكّدو الكلّ: يبقى 0 د.ت، و{0} د.ت زايدة. ما تخلّصش مرّة أخرى قبل ما يتأكّدو.",
+ "Les deux parties ont déclaré tous les versements.": "الزوز أطراف صرّحو بالدفعات الكلّ.",
+ "Confirmés : {}. En attente : {}. Contestés : {}. Ceci n’est pas une quittance.": "المؤكّدين: {0}. اللي يستنّاو: {1}. المعترض عليهم: {2}. هاذا موش وصل خلاص.",
+ "Le solde définitif sera confirmé quand le Client et l’Artisan auront indiqué que tous les paiements de ce lot sont saisis.": "الباقي النهائي يتأكّد كي الحريف والصنايعي يقولو إنّ خلاص القسم هاذا الكلّ تكتب."
 }
