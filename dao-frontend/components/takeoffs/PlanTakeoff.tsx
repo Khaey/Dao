@@ -51,6 +51,7 @@ export default function PlanTakeoff(props: Props) {
   const [centralError, setCentralError] = useState('');
   const [centralLoading, setCentralLoading] = useState(false);
   const [rebaseApproved, setRebaseApproved] = useState(false);
+  const [historyView, setHistoryView] = useState(false);
   const [reload, setReload] = useState(0);
   const [restore, setRestore] = useState<PlanSnapshot>();
   const [restoreKey, setRestoreKey] = useState(0);
@@ -110,7 +111,7 @@ export default function PlanTakeoff(props: Props) {
     setCentral(s);
   }
   async function saveCentral(work: PlanWork) {
-    if (!lot || !ready || centralLoading || centralError || (central && central.work.revisionId !== work.revisionId && !rebaseApproved)) return false;
+    if (!lot || !ready || centralLoading || centralError || historyView || (central && central.work.revisionId !== work.revisionId && !rebaseApproved)) return false;
     setCentralError('');
     try { updateCentral(await planPersistence.save(props.projectId, lot, central?.currentRevision ?? 0, work)); setDirty(false); return true; }
     catch (e) { setCentralError((e instanceof Error ? e.message : 'Sauvegarde impossible.') + ' Rechargez la version centrale avant de réessayer.'); return false; }
@@ -132,7 +133,8 @@ export default function PlanTakeoff(props: Props) {
       if (!target) throw Error('Plan historique inaccessible.');
       const snapshot = { ...historical.work, savedAt: historical.createdAt };
       if (id !== target.revision || page !== historical.work.page) pendingRestore.current = snapshot;
-      setId(target.revision); setPage(historical.work.page); setRestore(snapshot); setRestoreKey(k => k + 1); setDirty(true);
+      setHistoryView(revision !== central.currentRevision);
+      setId(target.revision); setPage(historical.work.page); setRestore(snapshot); setRestoreKey(k => k + 1); setDirty(false);
     } catch (e) { setCentralError(e instanceof Error ? e.message : 'Version inaccessible.'); }
   }
   function openSnapshot(snapshot: PlanSnapshot) {
@@ -178,6 +180,7 @@ export default function PlanTakeoff(props: Props) {
         onChange={(event) => {
           if (!canLeave()) return;
           setDirty(false);
+          setHistoryView(false);
           setId(event.target.value);
           setRestore(undefined);
           setPage(1);
@@ -201,7 +204,7 @@ export default function PlanTakeoff(props: Props) {
       </select>
       <label className="block text-xs font-semibold">Lot du métré
         <select className={`${fieldClass} max-w-full sm:max-w-md`} value={lot} disabled={props.busy} onChange={event => {
-          if (canLeave()) { setDirty(false); setLot(event.target.value); setRestore(undefined); }
+          if (canLeave()) { setDirty(false); setHistoryView(false); setLot(event.target.value); setRestore(undefined); }
         }}><option value="">Choisir un lot</option>{props.lots.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
       </label>
       {centralError && <p role="alert" className="text-sm font-semibold text-red-700">{centralError} <button type="button" className={secondaryAction} onClick={() => {
@@ -225,6 +228,12 @@ export default function PlanTakeoff(props: Props) {
           </select>
         </label>}
       </div>}
+      {historyView && <p role="status" className="text-sm font-semibold">Version historique : consultation uniquement.{' '}
+        <button type="button" className={secondaryAction} onClick={() => {
+          if (!central) return;
+          setHistoryView(false); setDirty(false); setId(central.work.revisionId); setPage(central.page); setReload(n => n + 1);
+        }}>Revenir à la version centrale actuelle</button>
+      </p>}
       <details className="rounded-field border border-deck-line bg-deck-card px-3 py-2">
         <summary className="cursor-pointer text-xs font-semibold text-ink">Rouvrir un fichier de travail du chantier</summary>
         <label className="mt-2 inline-flex min-h-10 cursor-pointer items-center rounded-field border border-deck-line px-3 text-xs font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-teal">
@@ -259,18 +268,19 @@ export default function PlanTakeoff(props: Props) {
           <button type="button" className={secondaryAction} onClick={() => openSnapshot(after)}>Rouvrir cette version</button>
         </>}
       </details>}
-      {plan && lot && ready && !centralLoading && (!central || central.work.revisionId === plan.revision || rebaseApproved) && (
+      {plan && lot && ready && !centralLoading && (historyView || !central || central.work.revisionId === plan.revision || rebaseApproved) && (
         <Workspace
           {...props}
           key={`${id}:${lot}:${page}:${restoreKey}`}
           plan={plan}
           page={page}
           pages={pages}
-          setPage={n => { if (canLeave()) { setDirty(false); setPage(n); } }}
+          setPage={n => { if (canLeave()) { setDirty(false); setHistoryView(false); setPage(n); } }}
           setPages={setPages}
           initial={restore?.revisionId === id && restore.page === page ? restore : undefined}
           onSave={saveArchive} central={central} lot={lot} saveCentral={saveCentral} integrate={integrate}
           onDirty={setDirty}
+          historyView={historyView}
         />
       )}
     </div>
@@ -287,7 +297,7 @@ function Workspace({
   busy,
   initial,
   onSave,
-  central, lot, saveCentral, integrate, onDirty,
+  central, lot, saveCentral, integrate, onDirty, historyView,
 }: Props & {
   plan: Plan;
   page: number;
@@ -299,6 +309,7 @@ function Workspace({
   central?: SavedPlan; lot: string; saveCentral: (work: PlanWork) => Promise<boolean>;
   integrate: (traceId: string, quantityKey: string, itemId: string) => Promise<boolean>;
   onDirty: (dirty: boolean) => void;
+  historyView: boolean;
 }) {
   const [step, setStep] = useState(initial?.acceptedScale ? 1 : 0);
   const [marks, setMarks] = useState<Point[]>(initial?.marks ?? []);
@@ -341,8 +352,8 @@ function Workspace({
   [plan.file.id, plan.revision, page, marks, zone, multipleScales, first, second, acceptedScale, traces]);
   const baseline = useRef(initial && central ? canonical(central.work) : initial ? '' : canonical(work));
   const workKey = canonical(work);
-  useEffect(() => { onDirty(workKey !== baseline.current); }, [workKey, onDirty]);
-  const saved = Boolean(central && central.revision === central.currentRevision && sameWork(central.work, work));
+  useEffect(() => { onDirty(!historyView && workKey !== baseline.current); }, [workKey, onDirty, historyView]);
+  const saved = Boolean(!historyView && central && central.revision === central.currentRevision && sameWork(central.work, work));
   async function persist() {
     setSaving(true);
     try { if (await saveCentral(work)) { baseline.current = workKey; onDirty(false); setSent([]); } }
@@ -402,7 +413,7 @@ function Workspace({
   const matched = (row: GroupedRow) => items.find(
     (item) => item.id === selection[row.key] && item.unit === row.unit && optionsFor(row).some((option) => option.id === item.id),
   );
-  const valid = saved && withinFrame && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
+  const valid = !historyView && saved && withinFrame && step === 2 && acceptedScale && Boolean(scale) && selectedRows.length > 0 && selectedRows.every((row) => {
     const item = matched(row);
     return Boolean(row.trace.name.trim() && item && eligible(row) && !isUsed(row, item.id) && row.value !== null && row.value < 1e9 && Number(row.value.toFixed(item.precision)) > 0);
   });
@@ -576,7 +587,7 @@ function Workspace({
         </span>
       </nav>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={secondaryAction} disabled={saved || saving} onClick={() => void persist()}>
+        <button type="button" className={secondaryAction} disabled={historyView || saved || saving} onClick={() => void persist()}>
           {saving ? 'Sauvegarde…' : 'Enregistrer le travail dans D.A.O.'}
         </button>
         <span role="status" className="text-xs text-ink/70">{saved ? `Version centrale v${central?.currentRevision} enregistrée` : 'Travail non enregistré dans D.A.O.'}</span>
