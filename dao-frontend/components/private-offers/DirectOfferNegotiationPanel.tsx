@@ -34,7 +34,7 @@ function TermsFields({ form, setForm }: { form: typeof initial; setForm: (v: typ
     <label className="grid gap-1 text-sm font-semibold">Prix en TND
       <Input inputMode="decimal" required value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
     </label>
-    <label className="grid gap-1 text-sm font-semibold">Délai en jours
+    <label className="grid gap-1 text-sm font-semibold">Délai (jours)
       <Input inputMode="numeric" type="number" min={1} max={3650} required value={form.days} onChange={e => setForm({ ...form, days: e.target.value })} />
     </label>
     <label className="grid gap-1 text-sm font-semibold">Prestations incluses

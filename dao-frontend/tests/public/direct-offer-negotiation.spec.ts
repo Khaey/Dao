@@ -61,7 +61,7 @@ test('Client : négocier les conditions et conserver le rattachement après refu
   await expect(panel.getByRole('heading',{name:'Offres directes (professionnels connus)'})).toBeVisible();
   await panel.getByRole('button',{name:'Contre-proposer'}).click();
   await panel.getByLabel('Prix en TND').fill('9000');
-  await panel.getByLabel('Délai en jours').fill('25');
+  await panel.getByLabel('Délai (jours)').fill('25');
   await panel.getByLabel('Commentaire').fill('Délai proposé');
   const contrast=await panel.getByRole('button',{name:'Envoyer la réponse'}).evaluate(el=>{
     const style=getComputedStyle(el);

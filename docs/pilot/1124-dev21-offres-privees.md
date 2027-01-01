@@ -24,3 +24,7 @@ Le chemin réellement servi à un compte DEV et le SHA de cette session restent 
 - Le test d'intégration Supabase exerce les commandes sous JWT distincts sur la pile locale.
 - `tests/public/direct-offer-negotiation.spec.ts` vérifie les interactions et joint les captures FR et ar-TN RTL pour les deux rôles et les deux formats.
 - Les trois gates et le SHA candidat sont publiés dans la PR. Aucun déploiement, envoi réel, changement de réglage partagé ou action financière réelle n'est autorisé par cette tranche.
+
+## Reprise SQL
+
+La migration de négociation inédite porte `20270102170100`. Le contrat de schéma suit cette version. Les réservations concurrentes `20270102170000` de #1031 et #1146 restent à leurs responsables. Le rejeu sur pile jetable et les gates du SHA candidat sont requis avant toute intégration. Le libellé de délai du panneau est « Délai (jours) ».
