@@ -73,11 +73,7 @@ begin
 end; $$;
 
 create function public.site_photo_attach_v1(p_event_id uuid,p_document_ids uuid[],p_idempotency_key text) returns jsonb
-language plpgsql security definer set search_path='' as $
-begin
-  return dao_private.site_photo_attach_v1(p_event_id,p_document_ids,p_idempotency_key);
-end;
-$;
+language plpgsql security definer set search_path='' as 'begin return dao_private.site_photo_attach_v1(p_event_id,p_document_ids,p_idempotency_key); end;';
 
 revoke all on function dao_private.site_photo_attach_v1(uuid,uuid[],text),
   public.site_photo_attach_v1(uuid,uuid[],text) from public,anon,authenticated;
