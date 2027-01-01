@@ -69,6 +69,7 @@ test('fiche publique → inscription : conserve le professionnel choisi sur PC e
   await expect(page.getByRole('link', { name: 'Connexion' })).toHaveAttribute('href', '/auth/login?retour=' + encodeURIComponent(target));
   await page.waitForLoadState('networkidle');
   await shot(page, 'inscription-pro-conserve', info.project.name);
+  await page.screenshot({ path: info.outputPath('signup-selected-professional.png'), fullPage: info.project.name === 'mobile' });
 
   await page.goto('/auth/register?returnTo=' + encodeURIComponent('//external.example'));
   await expect(page.getByRole('radio', { name: /Client/ })).not.toBeChecked();
