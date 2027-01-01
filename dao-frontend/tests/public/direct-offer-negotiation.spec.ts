@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn, noSideScroll } from './support/signed-in';
 
+// Les captures de visa sont produites localement sur demande, jamais dans les
+// artefacts de ce dépôt public, y compris en cas d'échec du test.
+test.use({screenshot:'off',trace:'off',video:'off'});
+
 const project='20000000-0000-4000-8000-000000000001';
 const user='10000000-0000-4000-8000-000000000001';
 const version={bid_item_id:'i1',bid_version_id:'v1',request_id:'r1',version_no:1,status:'submitted',
@@ -124,8 +128,6 @@ for(const role of ['client','contractor'] as const)for(const lang of ['fr','ar']
     await form.evaluate(el=>el.scrollIntoView({block:'start'}));
     await page.evaluate(()=>window.scrollBy(0,-75));
     await page.addStyleTag({content:'nextjs-portal { display: none !important; }'});
-    const image=await page.screenshot({animations:'disabled'});
-    await test.info().attach(`1124-${role}-${lang}-${isMobile?'390':'1440'}`,{body:image,contentType:'image/png'});
     if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/1124-${role}-${lang}-${isMobile?'390':'1440'}.png`,animations:'disabled'});
   });
 }
