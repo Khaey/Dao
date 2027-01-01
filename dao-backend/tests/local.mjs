@@ -40,6 +40,7 @@ import { engineeringControlCases } from './engineering-control-cases.mjs';
 import { engineeringFeesCases } from './engineering-fees-cases.mjs';
 import { engineeringDaoOfficeCases } from './engineering-dao-office-cases.mjs';
 import { engineeringOfferOpinionsCases } from './engineering-offer-opinions-cases.mjs';
+import { btpFacticePendingMigrationCases } from './btp-factice-pending-migration-cases.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -52,13 +53,22 @@ create schema auth;create table auth.users(id uuid primary key,email text,email_
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema public,auth to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;
 create schema storage; create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;grant usage on schema storage to anon,authenticated;grant select,insert,update,delete on storage.objects to anon,authenticated;create policy test_broad_policy on storage.objects for all to anon,authenticated using(true) with check(true); create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`);
-for(const f of readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(f=>!f.startsWith('20261028000000_provider_secret_vault_bridge') && !f.startsWith('20261028100000_provider_connection_secret_binding')).sort())await test('migration '+f,()=>db.exec(readFileSync(new URL('../supabase/migrations/'+f,import.meta.url),'utf8')));
+const stopBeforeMigration=process.env.DAO_STOP_BEFORE_MIGRATION||'';
+const migrationFiles=readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')&&!f.startsWith('20261028000000_provider_secret_vault_bridge')&&!f.startsWith('20261028100000_provider_connection_secret_binding')).sort();
+if(stopBeforeMigration&&!migrationFiles.some(f=>f.startsWith(stopBeforeMigration+'_')))throw Error('DAO_STOP_BEFORE_MIGRATION does not match a migration');
+for(const f of migrationFiles.filter(f=>!stopBeforeMigration||f.split('_',1)[0]<stopBeforeMigration))await test('migration '+f,()=>db.exec(readFileSync(new URL('../supabase/migrations/'+f,import.meta.url),'utf8')));
 if(fails)throw Error(JSON.stringify(results));
 // PGlite does not create Supabase CLI's migration ledger; this metadata-only
 // fixture lets the shared schema contract validate the actual DAO migrations.
 await db.exec('create schema supabase_migrations;create table supabase_migrations.schema_migrations(version text primary key);');
-for(const f of readdirSync(new URL('../supabase/migrations/',import.meta.url)).filter(name=>name.endsWith('.sql')).sort())await db.query('insert into supabase_migrations.schema_migrations(version) values($1)',[f.split('_',1)[0]]);
+for(const f of migrationFiles.filter(name=>!stopBeforeMigration||name.split('_',1)[0]<stopBeforeMigration))await db.query('insert into supabase_migrations.schema_migrations(version) values($1)',[f.split('_',1)[0]]);
 await db.exec(readFileSync(new URL('../supabase/seed.sql',import.meta.url),'utf8'));
+if(stopBeforeMigration){
+ await btpFacticePendingMigrationCases(db,test);
+ writeFileSync(new URL('./local-results.json',import.meta.url),JSON.stringify({engine:'PGlite PostgreSQL WASM',scope:'disposable pre-migration #1140 fixtures only',stopBeforeMigration,results,passed:results.filter(x=>x.result==='PASS').length,failed:fails},null,2));
+ console.log(JSON.stringify({passed:results.length-fails,failed:fails,failures:results.filter(x=>x.result==='FAIL')}));
+ await db.close();process.exitCode=fails?1:0;process.exit();
+}
 await test('bid sub-lots contract (#325)',async()=>{await db.exec('begin');try{await db.exec(readFileSync(new URL('./bid-sub-lots-contract.sql',import.meta.url),'utf8'));}finally{await db.exec('rollback');}});
 await test('project plan contract (#325 B)',async()=>{await db.exec('begin');try{await db.exec(readFileSync(new URL('./project-plan-contract.sql',import.meta.url),'utf8'));}finally{await db.exec('rollback');}});
 await test('shared fresh-database schema contract',()=>db.exec(readFileSync(new URL('./schema-contract.sql',import.meta.url),'utf8')));
