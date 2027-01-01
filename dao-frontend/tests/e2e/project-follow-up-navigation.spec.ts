@@ -19,9 +19,9 @@ function paymentLot(awardItemId: string, title: string) {
   };
 }
 
-test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot', async ({ page, e2eClient }, info) => {
-  test.skip(!e2eClient, 'E2E Supabase credentials are not available');
-  await login(page, e2eClient!);
+test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot', async ({ page, e2eDualRole }, info) => {
+  test.skip(!e2eDualRole, 'E2E Supabase credentials are not available');
+  await login(page, e2eDualRole!);
   const project = await createProjectWithMainLot(page, info, 'follow-up-navigation');
 
   const lots = [
@@ -48,13 +48,23 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
   await expect(paymentLink).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('navigation', { name: 'Sections du suivi' }).getByRole('button', { name: 'Paiements', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-pc-1440-fr.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-fr.png'), fullPage: true });
+  await expect(page.getByRole('button', { name: 'Artisan', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Artisan', exact: true }).click();
+  await expect(page).toHaveURL('/app');
+  await page.goto(nativeUrl);
+  await expect(page.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-pc-1440-fr.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Client', exact: true }).click();
+  await expect(page).toHaveURL('/app');
+  await page.goto(nativeUrl);
+  await expect(page.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('payment-lot')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-pc-1440-ar-tn.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-ar-tn.png'), fullPage: true });
   await page.evaluate(() => localStorage.removeItem('dao:langue'));
   await page.reload();
   await expect(page.locator('html')).not.toHaveAttribute('dir', 'rtl');
@@ -85,7 +95,7 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
   await menu.getByTestId('project-payments-link').click();
   await expect(page).toHaveURL(new RegExp(`/app/native-execution/${project.projectId}\\?section=versements&lot=award-second`));
   await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-mobile-390-fr.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-fr.png'), fullPage: true });
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -93,5 +103,16 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
   await rtlBar.locator('button').last().click();
   const rtlMenu = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
   await expect(rtlMenu.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-mobile-390-ar-tn.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Fermer le menu' }).click();
+  await page.getByRole('button', { name: 'Client', exact: true }).click();
+  await expect(page).toHaveURL('/app');
+  await page.goto(nativeUrl);
+  await page.evaluate(() => localStorage.removeItem('dao:langue'));
+  await page.reload();
+  await expect(page.locator('html')).not.toHaveAttribute('dir', 'rtl');
+  await page.getByTestId('mobile-tab-bar').locator('button').last().click();
+  const artisanMenu = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
+  await expect(artisanMenu.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-mobile-390-fr.png'), fullPage: true });
 });
