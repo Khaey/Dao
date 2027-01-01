@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+export async function existingTeamV2Consultation({db,as,client,other,contractor}) {
+  const gov=(await db.query("select id from public.governorates where code='E2E_TEST'")).rows[0].id;
+  const trade=(await db.query("select id from public.trades where code='plumbing'")).rows[0].id;
+  const staff=randomUUID();await db.query('insert into auth.users(id) values($1)',[staff]);
+  await db.query("insert into public.user_roles(user_id,role) values($1,'dao_reviewer')",[staff]);
+  const pid=randomUUID(),aid=randomUUID(),op=randomUUID();
+  const rpc=(actor,sql,params=[])=>as(actor,()=>db.query(sql,params).then(r=>r.rows[0]?.out));
+  await rpc(client,'select public.create_existing_team_v2($1,$2,$3,null,null,$4) out',[pid,'Titre privé fictif',gov,JSON.stringify([{id:aid,name:'Connu',lots:[{id:randomUUID(),title:'Démolition',price_millimes:2000000},{id:randomUUID(),title:'Fondations',price_millimes:8000000},{id:randomUUID(),title:'Maçonnerie',price_millimes:15000000}]}])]);
+  const snap=await rpc(client,'select public.existing_team_v2_snapshot($1) out',[pid]);const privateLots=snap.artisans[0].lots.map(l=>l.id); assert.equal(privateLots.length,3); assert.equal(snap.artisans[0].lots.reduce((sum,l)=>sum+l.notes[0].amount_millimes,0),25000000);
+  await assert.rejects(rpc(client,'select public.submit_project_for_review($1) out',[pid]),{code:'23514'});
+  const args=[pid,op,trade,'Plomberie','Périmètre public fictif',6500000];
+  const add=actor=>rpc(actor,'select public.add_existing_team_v2_consultation($1,$2,$3,$4,$5,$6) out',args);
+  await assert.rejects(add(other),{code:'42501'});
+  const lot=await add(client);assert.equal(await add(client),lot);
+  await assert.rejects(rpc(client,'select public.add_existing_team_v2_consultation($1,$2,$3,$4,$5,$6) out',[...args.slice(0,5),7000000]),{code:'23514'});
+  assert.deepEqual(await rpc(staff,'select public.publication_eligible_request_ids_1114($1) out',[pid]),[lot]);
+  const state=await rpc(client,'select public.existing_team_v2_consultation_state($1) out',[pid]);assert.equal(state.lots.length,1);assert.equal(state.lots[0].budget_millimes,6500000);
+  await rpc(client,'select public.submit_project_for_review($1) out',[pid]);
+  await rpc(staff,"select public.backoffice_command('claim',jsonb_build_object('project_id',$1::uuid),$2) out",[pid,randomUUID()]);
+  await rpc(staff,'select public.review_project($1,true,null) out',[pid]);
+  const queue=await rpc(staff,"select public.backoffice_read('projects','{}') out");
+  assert.equal(queue.rows.find(x=>x.id===pid).publishable_lots,1);
+  const pub=lots=>rpc(staff,"select (public.publish_project($1,'public',$2::uuid[],null,null)).id out",[pid,lots]);
+  await assert.rejects(pub([...privateLots,lot]),{code:'23514'});
+  assert.equal((await db.query('select count(*)::int n from public.publications where project_id=$1',[pid])).rows[0].n,0);
+  const publication=await pub([lot]);
+  const rows=await as(contractor,()=>db.query('select safe_title,safe_description,indicative_budget_millimes from public.publications where id=$1',[publication]).then(r=>r.rows));
+  assert.deepEqual(rows,[{safe_title:'Consultation de travaux',safe_description:'Consultation des lots sélectionnés',indicative_budget_millimes:null}]);
+  const publicLots=await as(contractor,()=>db.query('select safe_title,safe_scope from public.publication_requests where publication_id=$1',[publication]).then(r=>r.rows));
+  assert.deepEqual(publicLots,[{safe_title:'Plomberie',safe_scope:'Périmètre public fictif'}]);
+  assert.equal(await rpc(contractor,'select count(*)::int out from public.project_requests where project_id=$1',[pid]),0);
+  await assert.rejects(rpc(client,"select public.issue_project_invitation($1,'contractor',null,'Fixture',$2,false) out",[pid,lot]),{code:'23514'});
+  const after=await rpc(client,'select public.existing_team_v2_consultation_state($1) out',[pid]);assert.equal(after.lots[0].published,true);
+  console.log(JSON.stringify({suite:'#1114 V2 mixed consultation and candidate isolation',result:'PASS',scope:'PGlite fresh schema; real JWT remains required'}));
+}

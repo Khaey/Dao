@@ -214,3 +214,12 @@ français ; ce que saisissent les utilisateurs n'est jamais traduit.
   (`notifications.reminded_at`) ce que `notification_awaits_answer` dit encore sans réponse après `notifications.answer_reminder_days`.
   `offerAlerts()` propose l'activation après une publication ou une offre (`AlertOffer`, téléphone seulement, une fois par mois).
 - Contrôles : `tests/public/notifications-compact.spec.ts`, `tests/public/carnet.spec.ts`, `tests/site-photo-journal-cases.mjs`, `tests/site-photos-handler.test.ts`.
+
+
+## Carnet Client existant V2 (#1114)
+
+Le carnet utilise les projets, demandes et versions canoniques. Les groupes, notes, photos et réponses privées sont conservés dans `dao_private`. Les façades RPC contrôlent le compte actif, le propriétaire et le rattachement au lot. Le lien seul ne donne aucun accès. La confirmation d’identité par le Client précède l’acceptation de l’Artisan.
+
+La consultation explicite est séparée des lots privés. Les gardes SQL et la file de publication ne retiennent que les lots choisis. Les propositions privées ne modifient pas les contrats ou le registre des paiements. Après attribution, les moteurs existants gèrent contrats, paiements, réception et avancement. Le tableau d’ouvrages existant reste groupé par lot.
+
+La capacité de création est désactivée par défaut. Les projets antérieurs restent inchangés. Voir [le carnet et les transitions](product/existing-team-v2-foundation.md) et [les tests du suivi](product/existing-team-v2-reviews.md).

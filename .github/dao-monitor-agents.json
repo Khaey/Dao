@@ -450,6 +450,18 @@
       "agent": "CLAUDE Paramètres",
       "role": "DEV",
       "watchdog": false
+    },
+    {
+      "issue": 1010,
+      "agent": "DAO DEV 20",
+      "role": "DEV",
+      "watchdog": false
+    },
+    {
+      "issue": 1124,
+      "agent": "DAO DEV 20",
+      "role": "DEV",
+      "watchdog": false
     }
   ]
 }
