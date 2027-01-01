@@ -47,7 +47,6 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   const intervention = page.locator('details').filter({ hasText: 'Consigner une intervention' });
   await intervention.locator('summary').click();
   await intervention.getByLabel('Rapport court').fill('Pose du réseau principal et contrôle visuel.');
-  await intervention.getByLabel('Progression après intervention — facultatif').fill('20');
   await intervention.getByText('preuve-intervention.jpg', { exact: true }).click();
   await intervention.getByRole('button', { name: 'Ajouter l’intervention' }).click();
   await expect(page.getByRole('status')).toContainText('Intervention ajoutée');
