@@ -28,10 +28,12 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
     paymentLot('award-first', 'Premier lot fictif'),
     paymentLot('award-second', 'Second lot fictif'),
   ];
+  let allowPaymentRead = true;
   await page.route('**/api/projects/payments**', async route => {
     const url = new URL(route.request().url());
     if (url.searchParams.get('project_id') !== project.projectId) return route.continue();
     if (route.request().method() !== 'GET') return route.abort();
+    if (!allowPaymentRead) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Opération non autorisée.' }) });
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: {
       projectId: project.projectId, declarativeOnly: true, moneyMoved: false, debtCreated: false, lots,
     } }) });
@@ -50,11 +52,15 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
   await expect(page.getByTestId('payment-lot')).toHaveAttribute('aria-label', 'Paiements du lot Second lot fictif');
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-fr.png'), fullPage: true });
   await expect(page.getByRole('button', { name: 'Artisan', exact: true })).toBeVisible();
+  allowPaymentRead = false;
   await page.getByRole('button', { name: 'Artisan', exact: true }).click();
   await expect(page).toHaveURL('/app');
   await page.goto(nativeUrl);
   await expect(page.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-pc-1440-fr.png'), fullPage: true });
+  await expect(page.getByTestId('lot-payments')).toContainText('Les paiements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.');
+  await expect(page.getByTestId('lot-payments')).not.toContainText('10 000 TND');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-tier-pc-1440-fr.png'), fullPage: true });
+  allowPaymentRead = true;
   await page.getByRole('button', { name: 'Client', exact: true }).click();
   await expect(page).toHaveURL('/app');
   await page.goto(nativeUrl);
@@ -110,11 +116,14 @@ test('OPT5 #1124 B13/B14/B17: native suivi keeps the chantier and requested lot'
   await page.reload();
   await page.getByTestId('mobile-tab-bar').locator('button').last().click();
   const workspaceMenu = page.getByRole('dialog', { name: 'Menu de navigation' });
+  allowPaymentRead = false;
   await workspaceMenu.getByRole('button', { name: 'Artisan', exact: true }).click();
   await expect(page).toHaveURL('/app');
   await page.goto(nativeUrl);
+  await expect(page.getByTestId('lot-payments')).toContainText('Les paiements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.');
+  await expect(page.getByTestId('lot-payments')).not.toContainText('10 000 TND');
   await page.getByTestId('mobile-tab-bar').locator('button').last().click();
   const artisanMenu = page.getByRole('dialog', { name: 'Menu de navigation' }).getByRole('group', { name: 'Ce chantier' });
   await expect(artisanMenu.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
-  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-mobile-390-fr.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-artisan-tier-mobile-390-fr.png'), fullPage: true });
 });
