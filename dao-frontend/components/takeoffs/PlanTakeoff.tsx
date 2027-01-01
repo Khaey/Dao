@@ -560,7 +560,7 @@ function Workspace({
   </>;
 
   return (
-    <fieldset disabled={busy || sending || saving} className="min-w-0 space-y-3 border-0 p-0">
+    <fieldset disabled={busy || sending || saving || historyView} className="min-w-0 space-y-3 border-0 p-0">
       <nav aria-label="Étapes du métré sur plan" className="flex min-h-11 items-center gap-0.5 whitespace-nowrap rounded-field border border-deck-line bg-deck-card px-1 py-1 sm:gap-2">
         {['Échelle', 'Tracé', 'Quantités'].map((label, index) => (
           <button
