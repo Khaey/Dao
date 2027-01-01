@@ -14,7 +14,7 @@ import { supportAvailability } from '../../../lib/support-client';
 import { onUnreadChanged } from '../../../lib/unread-events';
 
 const dates=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short'});
-const icons={review_approved:ClipboardCheck,review_rejected:ClipboardCheck,invitation_received:Mail,invitation_accepted:CheckCheck,project_message:MessageCircle,invitation_expiring:Bell,rfi_question:MessageCircle,rfi_clarification:ClipboardCheck,bid_result:ClipboardCheck,bid_received:Bell,
+const icons={review_approved:ClipboardCheck,review_rejected:ClipboardCheck,invitation_received:Mail,invitation_accepted:CheckCheck,project_message:MessageCircle,invitation_expiring:Bell,rfi_question:MessageCircle,rfi_clarification:ClipboardCheck,bid_result:ClipboardCheck,bid_received:Bell,direct_offer_negotiation:MessageCircle,
   engineering_mandate_received:Mail,engineering_mandate_accepted:CheckCheck,engineering_mandate_revoked:Bell,engineering_mandate_priced:Bell,supply_sale_request:Bell,supply_sale_order:CheckCheck,supply_sale_delivery:CheckCheck,supply_sale_issue:Bell,supply_sale_answer:MessageCircle,supply_sale_payment:Bell,supply_sale_rental:Bell,supply_buy_rental:Bell,supply_buy_quote:Bell,supply_buy_issue:Bell,supply_buy_answer:MessageCircle,supply_buy_payment:Bell,offer_opinion_requested:Bell,offer_opinion_received:ClipboardCheck,engineering_mandate_price_answered:CheckCheck,engineering_mandate_paid:Bell,engineering_mandate_payment_disputed:Bell,
   engineering_study_submitted:ClipboardCheck,engineering_study_correction_requested:ClipboardCheck,
   engineering_question_received:MessageCircle,engineering_question_answered:MessageCircle,

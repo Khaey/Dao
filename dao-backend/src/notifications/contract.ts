@@ -1,5 +1,5 @@
 /** Shared, pure S1 contract. Authorization belongs to JWT-scoped SQL RPCs. */
-export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result' | 'bid_received'
+export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result' | 'bid_received' | 'direct_offer_negotiation'
   | 'engineering_mandate_received' | 'engineering_mandate_accepted' | 'engineering_mandate_revoked'
   | 'engineering_study_submitted' | 'engineering_study_correction_requested'
   | 'engineering_question_received' | 'engineering_question_answered'
@@ -33,6 +33,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   project_message: 'Nouveau message', invitation_expiring: 'Invitation bientôt expirée',
   rfi_question: 'Nouvelle question technique', rfi_clarification: 'Clarification technique publiée',
   bid_result: 'Résultat de votre offre par lot', bid_received: 'Nouvelle offre reçue',
+  direct_offer_negotiation: 'Réponse sur une offre directe',
   engineering_mandate_received: 'Nouvelle mission technique', engineering_mandate_accepted: 'Mission technique acceptée',
   engineering_mandate_revoked: 'Mission technique révoquée', engineering_study_submitted: 'Étude déposée',
   engineering_study_correction_requested: 'Corrections demandées', engineering_question_received: 'Question technique reçue',
@@ -110,6 +111,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   }
   if (kind === 'offer_opinion_requested') return '/app/engineering/offers';
   // Offre privée : aucune publication, la source le dit ; la cible est alors le chantier.
+  if (kind === 'direct_offer_negotiation') return `/app/projects/${targetId}?tab=decisions#direct-offers`;
   if (kind === 'bid_received' && sourceId != null) return `/app/projects/${targetId}?tab=decisions#direct-offers`;
   if (kind === 'bid_received' || kind === 'offer_opinion_received') return `/app/publications/${targetId}#offres`;
   if (kind === 'bid_result') return '/app/artisan/offers';
