@@ -70,7 +70,7 @@ function ItemRow({ projectId, item, lot, editable, busy, run }: { projectId: str
       {item.measurable && !lot.awarded && lot.lockReason !== 'awarded' && <Link href={`/app/projects/${projectId}/metres?item=${item.id}`} className={cn(secondaryAction, 'min-h-11 px-3')} aria-label={`Renseigner les dimensions : ${item.label}`}><Ruler size={14} aria-hidden="true" />Dimensions</Link>}
     </div>
     {editable && <div className="mt-2 flex flex-wrap items-center gap-2">
-      {lot.subLots.length > 0 && <label className="min-w-0 flex-1 text-xs text-ink/65"><span className="sr-only">Sous-lot de {item.label}</span>
+      {lot.subLots.length > 0 && <label className="w-full min-w-0 basis-full text-xs text-ink/65 min-[701px]:w-auto min-[701px]:flex-1 min-[701px]:basis-0"><span className="sr-only">Sous-lot de {item.label}</span>
         <select className={cn(fieldClass, 'min-h-11 py-1.5')} disabled={busy} value={item.subLotCurrent ? item.subLotId ?? DIRECT : DIRECT} aria-label={`Sous-lot de ${item.label}`}
           onChange={e => void run({ action: 'update', itemId: item.id, expectedRevision: item.revision, subLotId: e.target.value || null }, 'Ouvrage déplacé.')}>
           <option value={DIRECT}>Directement dans le lot</option>{lot.subLots.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}

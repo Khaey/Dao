@@ -55,6 +55,15 @@ test('Ouvrages #577 : lot, sous-lot manuel, ouvrages du référentiel et hors r�
   const works = lot().getByTestId('lot-works');
   await expect(works.getByTestId('work-item')).toHaveCount(3);
   await expect(works.getByTestId('work-group-title')).toHaveText(['Directement dans le lot', 'Salle de bain']);
+  if ((page.viewportSize()?.width ?? 0) < 701) {
+    // Le sous-lot reste lisible sur sa propre ligne, sans chevaucher les actions.
+    const item = works.getByTestId('work-item').first();
+    const select = await item.getByLabel(/^Sous-lot de /).boundingBox();
+    const action = await item.getByRole('button', { name: /À confirmer|Confirmer/ }).boundingBox();
+    expect(select).not.toBeNull();
+    expect(action).not.toBeNull();
+    expect(select!.y + select!.height).toBeLessThanOrEqual(action!.y);
+  }
 
   // « À confirmer », puis retrait de l'ouvrage hors référentiel (trace conservée côté base).
   const custom = works.getByTestId('work-item').filter({ hasText: 'Pose d’une niche murale sur mesure' });
