@@ -21,6 +21,10 @@ export async function lotPaymentsCases(db, test, { U, as }) {
   let advance;
 
   await test('payments: unknown is never shown as zero; competitor, other Client and anon see nothing', async () => {
+    const projectStatus = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+    eq(projectStatus.automatic, false); eq(projectStatus.status, null); eq(projectStatus.canOpenPayments, true);
+    const holderStatus = await as('proA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+    eq(holderStatus.automatic, false); eq(holderStatus.status, null); eq(holderStatus.canOpenPayments, true);
     const snap = await as('clientA', () => read(award.project_id));
     const lot = lotOf(snap);
     eq(snap.declarativeOnly, true); eq(snap.moneyMoved, false); eq(snap.debtCreated, false);
@@ -58,6 +62,8 @@ export async function lotPaymentsCases(db, test, { U, as }) {
     const input = { ...base, historyComplete: true };
     const declared = await as('clientA', () => cmd('declare', input, key));
     advance = declared.paymentId;
+    const pendingProjectStatus = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+    eq(pendingProjectStatus.automatic, true); eq(pendingProjectStatus.status, 'unpaid');
     const again = await as('clientA', () => cmd('declare', input, key));
     eq(again.paymentId, advance); eq(again.replayed, true); eq(lotOf(again).payments.length, 1);
     await as('clientA', () => rejects(() => cmd('declare', { ...input, amountMillimes: '1' }, key), '22023'));
@@ -73,15 +79,23 @@ export async function lotPaymentsCases(db, test, { U, as }) {
       eq(c.summary.paidMillimes, '2100'); eq(c.summary.advanceMillimes, '2100'); eq(c.summary.settlementMillimes, '0'); eq(c.summary.pendingMillimes, '0');
       eq(c.summary.balanceMillimes, String(revised - 2100n));
     }
+    const confirmedProjectStatus = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+    eq(confirmedProjectStatus.automatic, true);
+    eq(confirmedProjectStatus.status, revised <= 2100n ? 'paid' : 'partial');
+    const scopedProjectStatus = await as('proA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+    eq(scopedProjectStatus.automatic, true); eq(scopedProjectStatus.status, null); eq(scopedProjectStatus.canOpenPayments, true);
     await as('proA', () => rejects(() => cmd('confirm', { paymentId: advance }), '23514', 'payment_closed'));
     await as('clientA', () => rejects(() => cmd('withdraw', { paymentId: advance }), '23514', 'payment_closed'));
   });
 
   await test('payments: dispute, traced correction and withdrawal never change the confirmed total', async () => {
+    const beforeProjectStatus = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
     const d = await as('clientA', () => cmd('declare', { ...base, kind: 'settlement', amountMillimes: '900' }));
     await as('proA', () => rejects(() => cmd('dispute', { paymentId: d.paymentId }), '22023'));
     const x = await as('proA', () => cmd('dispute', { paymentId: d.paymentId, reason: 'Montant reçu différent' }));
     eq(payOf(x, d.paymentId).state, 'disputed'); eq(lotOf(x).summary.disputedMillimes, '900'); eq(lotOf(x).summary.paidMillimes, '2100');
+    const disputedProjectStatus = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+    eq(disputedProjectStatus.automatic, true); eq(disputedProjectStatus.status, beforeProjectStatus.status);
     await as('clientA', () => rejects(() => cmd('correct', { paymentId: d.paymentId, kind: 'settlement', amountMillimes: '800', paidOn: '2026-01-16', method: 'cash' }), '22023'));
     const c = await as('clientA', () => cmd('correct', { paymentId: d.paymentId, kind: 'settlement', amountMillimes: '800', paidOn: '2026-01-16', method: 'cash', reason: 'Erreur de saisie du montant' }));
     eq(payOf(c, d.paymentId).state, 'replaced'); eq(payOf(c, c.paymentId).replacesId, d.paymentId); eq(payOf(c, c.paymentId).state, 'declared');
@@ -156,5 +170,47 @@ export async function lotPaymentsCases(db, test, { U, as }) {
     await rejects(() => db.query('delete from public.lot_payment_events where payment_id=$1', [advance]), '23514');
     const kinds = (await db.query(`select kind, count(*)::int n from public.notifications where kind like 'payment_%' group by kind order by kind`)).rows;
     eq(kinds.map(k => k.kind).join(','), 'payment_answered,payment_to_answer');
+  });
+
+  await test('payments: project status reflects confirmed amounts and hides the global total from a holder', async () => {
+    await db.exec('begin');
+    try {
+      const before = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+      eq(before.automatic, true); eq(before.status, 'partial');
+
+      // The global status covers every active awarded lot in the project. Settle
+      // each remaining synthetic lot so this test reaches the true project-level
+      // paid state instead of mistaking one lot's balance for the whole project.
+      const activeItems = (await db.query(`select ai.id, cp.user_id
+        from public.award_items ai
+        join public.contractor_profiles cp on cp.id = ai.contractor_id
+        where ai.project_id = $1 and ai.active and dao_private.lot_award_active(ai.id)
+        order by ai.created_at, ai.id`, [award.project_id])).rows;
+      const actors = new Map([['proA', U.proA], ['proB', U.proB], ['general', U.general]]);
+      for (const item of activeItems) {
+        const snapshot = await as('clientA', () => read(award.project_id));
+        const summary = snapshot.lots.find(lot => lot.awardItemId === item.id)?.summary;
+        if (!summary) throw Error('Synthetic active award missing from client payment snapshot');
+        const total = BigInt(summary.revisedMillimes);
+        const confirmed = BigInt(summary.confirmedMillimes);
+        const remaining = total - confirmed;
+        if (remaining <= 0n) continue;
+        if (BigInt(summary.pendingMillimes) !== 0n || BigInt(summary.disputedMillimes) !== 0n)
+          throw Error('Synthetic project fixture has an unresolved payment on an active lot');
+        const holder = [...actors].find(([, userId]) => userId === item.user_id)?.[0];
+        if (!holder) throw Error('Synthetic project fixture has an unknown active lot holder');
+        const payment = await as('clientA', () => cmd('declare', {
+          ...base, awardItemId: item.id, kind: 'settlement', amountMillimes: String(remaining),
+        }));
+        await as(holder, () => cmd('confirm', { paymentId: payment.paymentId }));
+      }
+
+      const settled = await as('clientA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+      eq(settled.automatic, true); eq(settled.status, 'paid'); eq(settled.canOpenPayments, true);
+      const holder = await as('proA', () => one('select public.project_payment_status_v1($1)', [award.project_id]));
+      eq(holder.automatic, true); eq(holder.status, null); eq(holder.canOpenPayments, true);
+    } finally {
+      await db.exec('rollback');
+    }
   });
 }
