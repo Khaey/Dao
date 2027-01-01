@@ -130,6 +130,8 @@ export async function btpPlanPersistenceCases(db, test, { U, gov, as }) {
       const v2 = await save(project, lot, 1, changed); equal(v2.currentRevision, 2);
       const stale = work(); stale.first = '6';
       await rejects(() => save(project, lot, 1, stale), '40001');
+      const removed = { ...changed, traces: changed.traces.slice(1) };
+      await rejects(() => save(project, lot, 2, removed), '40001');
       await rejects(() => integrate(saved.id, 1, '1', 'floor', floor), '40001');
       // Register a new document revision; the former plan can no longer be integrated.
       await db.exec('reset role');

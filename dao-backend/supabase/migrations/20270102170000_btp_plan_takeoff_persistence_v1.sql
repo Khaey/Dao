@@ -284,6 +284,14 @@ begin
       raise exception using errcode='42501',message='plan access required'; end if;
     if old.work_hash=hash then return dao_private.btp_plan_read(w.id,null); end if;
     if p_expected<>w.current_revision then raise exception using errcode='40001',message='plan revision changed'; end if;
+    -- Linked trace identities cannot disappear or change kind: otherwise a
+    -- re-created trace would create a second takeoff for the same quantity.
+    if exists(select 1 from dao_private.btp_plan_links l
+      where l.workspace_id=w.id and not exists(
+        select 1 from jsonb_array_elements(old.work->'traces') a
+        join jsonb_array_elements(p_work->'traces') b on b->>'id'=a->>'id' and b->>'kind'=a->>'kind'
+        where a->>'id'=l.trace_id)) then
+      raise exception using errcode='40001',message='linked plan trace identity must be preserved'; end if;
     select revision_no into old_no from public.document_revisions where id=old.document_revision_id;
     if doc_no<old_no then raise exception using errcode='40001',message='newer plan already in workspace'; end if;
     rev:=w.current_revision+1;

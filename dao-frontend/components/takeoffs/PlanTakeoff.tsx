@@ -219,8 +219,14 @@ export default function PlanTakeoff(props: Props) {
             savedAt: central.createdAt, marks: [], zone: [], acceptedScale: false, traces: central.work.traces.map(t => ({ ...t, heightConfirmed: false, openingsConfirmed: false })) });
           setRebaseApproved(true); setRestoreKey(k => k + 1); setDirty(true);
         }}>Reporter les tracés sur ce plan et recalibrer</button>}
-        {central.work.revisionId !== plan?.revision && !rebaseApproved && <button type="button" className={secondaryAction} onClick={() => {
-          setRebaseApproved(true); setRestore(undefined); setRestoreKey(k => k + 1);
+        {central.work.revisionId !== plan?.revision && !rebaseApproved && central.links.length === 0 && <button type="button" className={secondaryAction} onClick={() => {
+          if (!plan || !canLeave()) return;
+          // A fresh trace must not inherit the identity of a quantity linked
+          // on the previous plan. Only an explicit report preserves identities.
+          setRestore({ documentId: plan.file.id, revisionId: plan.revision, page, savedAt: central.createdAt,
+            marks: [], zone: [], multipleScales: false, first: '', second: '', acceptedScale: false,
+            traces: [emptyTrace(crypto.randomUUID(), 'piece', 'Pièce 1')] });
+          setRebaseApproved(true); setRestoreKey(k => k + 1); setDirty(true);
         }}>Commencer une nouvelle version sans reporter les tracés</button>}
         {central.history.length > 1 && <label className="block text-xs">Versions centrales
           <select className={fieldClass} value="" onChange={e => void openCentralRevision(Number(e.target.value))}>
