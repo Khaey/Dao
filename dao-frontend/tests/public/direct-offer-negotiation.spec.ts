@@ -7,9 +7,9 @@ const version={bid_item_id:'i1',bid_version_id:'v1',request_id:'r1',version_no:1
   lot_title:'Maçonnerie',contractor_name:'Atelier Sami',price_millimes:10000000,duration_days:30,
   inclusions:'Murs et enduits',exclusions:'Peinture',can_respond:true,counters:[],feedback:[]};
 
-async function open(page: Page, role:'client'|'contractor') {
+async function open(page: Page, role:'client'|'contractor', initialPending=false) {
   const calls:{name:string;body:any}[]=[];
-  let pending=false, withdrawn=false, resubmitted=false;
+  let pending=initialPending, withdrawn=false, resubmitted=false, answered=false;
   await page.route('**/rest/v1/**', route => {
     const name=new URL(route.request().url()).pathname.split('/').pop()!;
     const body=route.request().method()==='POST'?route.request().postDataJSON():null;
@@ -18,10 +18,12 @@ async function open(page: Page, role:'client'|'contractor') {
       const offer={...current,awarded:false,can_accept:role==='client'&&!pending&&!withdrawn,
         can_counter:role==='client'&&!pending&&!withdrawn,can_withdraw:role==='contractor'&&!withdrawn,
         blocked:pending?'pending':null};
+      const previous={...version,status:resubmitted?'superseded':'submitted',can_respond:role==='contractor'&&pending,
+        counters:pending||answered?[{id:'c1',status:answered?'accepted':'pending',amount_millimes:9000000,terms:{duration_days:25,inclusions:'Murs et enduits',exclusions:'Peinture'},note:'Délai proposé',author_id:'client',respondent_id:'artisan'}]:[],feedback:[]};
       return route.fulfill({json:{viewer_role:role,eligible_lots:role==='contractor'?[{request_id:'r1',title:'Maçonnerie'}]:[],
         offers:withdrawn&&role==='client'?[]:[offer],
-        history:[{...current,status:withdrawn?'withdrawn':'submitted',can_respond:role==='contractor'&&!withdrawn,
-          counters:pending?[{id:'c1',status:'pending',amount_millimes:9000000,terms:{duration_days:25,inclusions:'Murs et enduits',exclusions:'Peinture'},note:'Délai proposé',author_id:'client',respondent_id:'artisan'}]:[],feedback:[]}]
+        history:resubmitted&&answered?[{...current,status:'submitted',can_respond:false,counters:[],feedback:[]},previous]:
+          [{...previous,status:withdrawn?'withdrawn':previous.status}]
       }});
     }
     if(['propose_direct_offer_counter_v1','record_direct_offer_feedback_v1','withdraw_bid_version','submit_direct_offer_v1','respond_bid_counter'].includes(name)) {
@@ -29,6 +31,7 @@ async function open(page: Page, role:'client'|'contractor') {
       if(name==='propose_direct_offer_counter_v1')pending=true;
       if(name==='withdraw_bid_version')withdrawn=true;
       if(name==='submit_direct_offer_v1'){withdrawn=false;resubmitted=true;}
+      if(name==='respond_bid_counter'){pending=false;answered=true;resubmitted=body.p_accept;}
       return route.fulfill({json:{id:'c1'}});
     }
     if(name==='projects')return route.fulfill({json:{id:project,status:'draft',project_type:'renovation',project_stage:'not_started',client_id:user,confirmed_at:'2026-01-01T00:00:00Z'}});
@@ -86,6 +89,18 @@ test('Artisan : retrait, nouvelle offre et relecture',async({page})=>{
   await panel.getByRole('button',{name:'Nouvelle offre'}).click();
   await expect.poll(()=>calls.map(c=>c.name)).toEqual(['withdraw_bid_version','submit_direct_offer_v1']);
   await panel.getByText('Historique des offres').click();
+  await expect(panel.getByText(/Version 2/)).toBeVisible();
+});
+
+test('Artisan : réponse aux conditions proposées',async({page})=>{
+  const {calls,goto}=await open(page,'contractor',true); await goto();
+  const panel=page.locator('#direct-offers');
+  await panel.getByText('Historique des offres').click();
+  await expect(panel.getByText('Délai proposé')).toBeVisible();
+  await panel.getByRole('button',{name:'Accepter les conditions'}).click();
+  await expect.poll(()=>calls.map(c=>c.name)).toEqual(['respond_bid_counter']);
+  expect(calls[0].body).toMatchObject({p_id:'c1',p_accept:true});
+  await expect(panel.getByRole('status')).toContainText('Conditions acceptées');
   await expect(panel.getByText(/Version 2/)).toBeVisible();
 });
 
