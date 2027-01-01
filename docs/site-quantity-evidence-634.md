@@ -1,5 +1,11 @@
 # #634 — Réconciliation des quantités d'exécution par preuves, sans second moteur
 
+**Correction #1124 (01/01/2027)** : dans le suivi natif, la projection Artisan
+masque l’identifiant du profil. La déclaration d’une situation résout uniquement
+le profil de l’utilisateur connecté quand un lot autorise la déclaration.
+En cas d’échec, l’écran propose de réessayer ; les commandes restent contrôlées
+par le serveur. Test de régression : `native-work-situations.spec.ts`.
+
 **BIS 3, 13/12/2026 — PR #647, migration unique `20261213120000_site_quantity_evidence_links_v1.sql`. Non fusionnée ni déployée sur DEV avant revue indépendante.**
 
 ## Sources d'autorité, immuables par nature
