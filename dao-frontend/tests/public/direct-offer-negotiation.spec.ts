@@ -67,7 +67,7 @@ test('Artisan : retrait, nouvelle offre et relecture',async({page})=>{
   const panel=page.locator('#direct-offers');
   await expect(panel.getByRole('button',{name:'Retirer l’offre'})).toBeVisible();
   await panel.getByRole('button',{name:'Retirer l’offre'}).click();
-  await panel.getByLabel('Lot',{exact:true}).selectOption('r1');
+  await panel.getByRole('combobox',{name:'Lot',exact:true}).selectOption('r1');
   await expect(panel.getByRole('button',{name:'Nouvelle offre'})).toBeVisible();
   await panel.getByLabel('Prix en TND').fill('9500');
   await panel.getByLabel('Prestations incluses').fill('Murs et enduits');
@@ -85,9 +85,17 @@ for(const role of ['client','contractor'] as const)for(const lang of ['fr','ar']
     const panel=page.locator('#direct-offers');
     await expect(panel).toBeVisible();
     if(lang==='ar')await expect(page.locator('html')).toHaveAttribute('dir','rtl');
-    await panel.getByText(lang==='fr'?'Historique des offres':'تاريخ العروض').click();
+    if(role==='client') {
+      await panel.getByRole('button',{name:lang==='fr'?'Contre-proposer':'اقترح عرض مقابل'}).click();
+      await expect(panel.locator('form')).toBeVisible();
+    } else {
+      await panel.getByRole('combobox',{name:lang==='fr'?'Lot':'الحصّة'}).selectOption('r1');
+      await expect(panel.locator('form')).toBeVisible();
+    }
     await noSideScroll(page);
-    await panel.scrollIntoViewIfNeeded();
+    const form=panel.locator('form');
+    await form.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await page.evaluate(()=>window.scrollBy(0,-75));
     await page.addStyleTag({content:'nextjs-portal { display: none !important; }'});
     const image=await page.screenshot({animations:'disabled'});
     await test.info().attach(`1124-${role}-${lang}-${isMobile?'390':'1440'}`,{body:image,contentType:'image/png'});
