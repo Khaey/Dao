@@ -8,7 +8,7 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
 import { readAgreement } from '../../lib/precontract';
 import { professionalRead } from '../../lib/professionals';
 import { ContractorLotDossier, groupAwardedLotsByContractor } from '../../lib/contractor-lot-dossiers';
-import { awardedLotsLabel } from '../../../dao-backend/src/project-journey/presentation';
+import { actionableOfferLots, awardedLotsLabel } from '../../../dao-backend/src/project-journey/presentation';
 
 // Client commercial progress of a published chantier (#346, #360): which lots already have a chosen Artisan, where
 // to compare offers, and the next step. Computed from rows the Client may already read (publications, active
@@ -56,12 +56,13 @@ export function useCommercialProgress(projectId: string, activeLotIds: string[],
       const [publications, items, bids, contracts] = await Promise.all([
         supabase.from('publications').select('id,safe_title,status,published_at').eq('project_id', projectId).order('published_at', { ascending: false }),
         supabase.from('award_items').select('award_id,request_id,contractor_id,agreed_millimes').eq('project_id', projectId).eq('active', true),
-        supabase.from('bids').select('id').eq('project_id', projectId),
+        supabase.from('bids').select('id,direct_request_id').eq('project_id', projectId),
         supabase.from('contracts').select('award_id,status').eq('project_id', projectId),
       ]);
       if (!active) return;
       // A failed read is shown as such (#360): never an empty « en attente d’offres » built on missing data.
       if (publications.error || items.error) return fail((publications.error || items.error) as ReadError);
+      const all = (publications.data ?? []) as Publication[];
       const lotIds = new Set(activeLotIds);
       let rows = ((items.data ?? []) as { award_id: string; request_id: string; contractor_id: string; agreed_millimes: number }[]).filter(row => lotIds.has(row.request_id));
       if (rows.length) {
@@ -79,12 +80,21 @@ export function useCommercialProgress(projectId: string, activeLotIds: string[],
         const bidIds = (bids.data ?? []).map(row => row.id);
         if (!bidIds.length) { lotsWithOffers = 0; offerLots = []; }
         else {
-          const versions = await supabase.from('bid_versions').select('id').in('bid_id', bidIds).eq('status', 'submitted').eq('validity', 'current');
+          const versions = await supabase.from('bid_versions').select('id,bid_id,publication_id').in('bid_id', bidIds).eq('status', 'submitted').eq('validity', 'current');
           const versionIds = (versions.data ?? []).map(row => row.id);
-          const offered = versionIds.length ? await supabase.from('bid_items').select('request_id').in('bid_version_id', versionIds) : { data: [], error: null };
+          const offered = versionIds.length ? await supabase.from('bid_items').select('request_id,request_version_id,bid_version_id').in('bid_version_id', versionIds) : { data: [], error: null };
           if (!versions.error && !offered.error) {
-            offerLots = [...new Set(((offered.data ?? []) as { request_id: string }[]).map(row => row.request_id).filter(id => lotIds.has(id)))];
-            lotsWithOffers = offerLots.filter(id => !awardedLots.has(id)).length;
+            const publishedLots = all.length && offered.data?.length
+              ? await supabase.from('publication_requests').select('id,publication_id,request_version_id').in('publication_id', all.map(p => p.id))
+              : { data: [], error: null };
+            const publishedLotIds = (publishedLots.data ?? []).map(row => row.id);
+            const withdrawals = publishedLotIds.length
+              ? await supabase.from('publication_lot_withdrawals').select('publication_request_id').in('publication_request_id', publishedLotIds)
+              : { data: [], error: null };
+            if (!publishedLots.error && !withdrawals.error) {
+              offerLots = actionableOfferLots(all, publishedLots.data ?? [], withdrawals.data ?? [], bids.data ?? [], versions.data ?? [], offered.data ?? []).filter(id => lotIds.has(id));
+              lotsWithOffers = offerLots.filter(id => !awardedLots.has(id)).length;
+            }
           }
         }
       }
@@ -94,7 +104,6 @@ export function useCommercialProgress(projectId: string, activeLotIds: string[],
         const directory = await professionalRead({ view: 'directory', review: 'false' }).catch(() => null) as { id: string; name: string }[] | null;
         for (const row of Array.isArray(directory) ? directory : []) if (row?.id && row.name) names.set(row.id, row.name);
       }
-      const all = (publications.data ?? []) as Publication[];
       const current = all.find(row => row.status === 'published') ?? all[0];
       const byLot: Record<string, LotAward> = {};
       for (const row of rows) byLot[row.request_id] = { awardId: row.award_id, contractorId: row.contractor_id, name: names.get(row.contractor_id) ?? null, agreedMillimes: Number(row.agreed_millimes), publicationId: current?.id ?? null };

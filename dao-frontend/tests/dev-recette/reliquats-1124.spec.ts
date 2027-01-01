@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectNoHorizontalOverflow, test, waitForContent } from "./support";
+import { expect, expectNoHorizontalOverflow, openDossier, test, waitForContent } from "./support";
 import { syntheticLabel } from "./transaction-fixtures";
 
 // #1124 — Recette ciblée D16 (clôture, réouverture, soldes inconnus, comparaison À la clôture du / Aujourd'hui)
@@ -116,6 +116,7 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(lot2Card).toBeVisible({ timeout: 20_000 });
   await expect(lot2Card).not.toContainText("Lot attribué");
   await expect(lot2Card.getByRole("button", { name: "Choisir cette offre" })).toBeVisible();
+  await expect(lot2Card.getByRole("link", { name: "contactez D.A.O." })).toBeVisible();
   await snap(client, "D02-avant-cloture");
 
   // 4. D16 — Soldes inconnus (« À préciser ») tant que l'historique n'est pas complet.
@@ -154,6 +155,7 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   const lot2AfterClose = client.getByRole("heading", { name: "Comparer les offres" }).locator("..").getByRole("heading", { name: lot2Title, exact: true }).locator("xpath=../..");
   await expect(lot2AfterClose).toBeVisible({ timeout: 20_000 });
   await expect(lot2AfterClose).not.toContainText("Lot attribué");
+  await expect(lot2AfterClose.getByRole("button", { name: "Choisir cette offre" })).toBeVisible();
   await snap(client, "D02-apres-cloture");
 
   // 6. D16 — Modifier la situation actuelle (marquer l'historique des paiements complet) et comparer
@@ -180,4 +182,23 @@ test("D16 & D02 : soldes inconnus, lot non attribué, clôture et réouverture",
   await expect(closureCard.getByRole("button", { name: "Clôturer le chantier" })).toBeVisible();
   await expectNoHorizontalOverflow(client);
   await snap(client, "D16-reouverture");
+
+  // Le retrait motivé « Report » conserve l’historique sans affecter l’autre lot.
+  await open(staff, `/app/publications/${publicationId}`);
+  const staffLot2 = staff.getByRole("article").filter({ has: staff.getByRole("heading", { name: lot2Title, exact: true }) });
+  await staffLot2.getByRole("button", { name: "Retirer de la publication" }).click();
+  const dialog = staff.getByRole("dialog", { name: `Retirer ${lot2Title}` });
+  await dialog.getByLabel("Motif").selectOption("postponed");
+  await dialog.getByRole("button", { name: "Confirmer le retrait" }).click();
+  await expect(staffLot2).toContainText("Retiré de la publication", { timeout: 20_000 });
+  await open(client, `/app/publications/${publicationId}`);
+  await expect(lot2AfterClose).toContainText("Lot retiré", { timeout: 20_000 });
+  await expect(lot2AfterClose.getByRole("button", { name: "Choisir cette offre" })).toHaveCount(0);
+  await expect(lot2AfterClose).toContainText("Offre archivée : ce lot retiré ne peut plus être attribué.");
+  await expect(lot1Comparison).toContainText("Lot attribué");
+  await open(client, `/app/projects/${projectId}`);
+  await openDossier(client);
+  const commercial = client.getByRole("region", { name: "Offres et attribution" });
+  await expect(commercial.getByRole("link", { name: "Voir les offres et l’attribution" })).toBeVisible({ timeout: 20_000 });
+  await expect(commercial.getByRole("link", { name: /Comparer et choisir/ })).toHaveCount(0);
 });

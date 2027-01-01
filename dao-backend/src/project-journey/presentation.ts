@@ -33,6 +33,32 @@ export type JourneyInput = {
 export type JourneyTone = 'neutral' | 'clay' | 'teal' | 'red';
 export type JourneyStep = { text: string; owner: 'you' | 'dao' | 'client' | 'none' };
 
+/** Une offre d’un lot retiré ou d’une publication remplacée reste historique. */
+export function actionableOfferLots(
+  publications: Array<{ id: string; status: string }>,
+  lots: Array<{ id: string; publication_id: string; request_version_id: string }>,
+  withdrawals: Array<{ publication_request_id: string }>,
+  bids: Array<{ id: string; direct_request_id: string | null }>,
+  versions: Array<{ id: string; bid_id: string; publication_id: string | null }>,
+  items: Array<{ request_id: string; request_version_id: string; bid_version_id: string }>,
+): string[] {
+  const live = new Set(publications.filter(p => ['published', 'suspended', 'closed'].includes(p.status)).map(p => p.id));
+  const removed = new Set(withdrawals.map(w => w.publication_request_id));
+  const byVersion = new Map(versions.map(v => [v.id, v]));
+  const directByBid = new Map(bids.map(b => [b.id, b.direct_request_id]));
+  const available = lots.filter(lot => live.has(lot.publication_id) && !removed.has(lot.id));
+  const withdrawnVersions = new Set(lots.filter(lot => removed.has(lot.id)).map(lot => lot.request_version_id));
+  return [...new Set(items.filter(item => {
+    const version = byVersion.get(item.bid_version_id);
+    if (!version) return false;
+    const directRequest = directByBid.get(version.bid_id);
+    if (directRequest) return !version.publication_id && directRequest === item.request_id;
+    const publication = version.publication_id;
+    if (!publication && withdrawnVersions.has(item.request_version_id)) return false;
+    return available.some(lot => lot.request_version_id === item.request_version_id && (!publication || lot.publication_id === publication));
+  }).map(item => item.request_id))];
+}
+
 const PUBLISHED_LIKE = ['open', 'published', 'closed', 'suspended'];
 const DOSSIER = ['draft', 'rejected', 'client_review', 'dao_review', 'approved'];
 
@@ -119,7 +145,11 @@ export function nextStep(role: JourneyRole, input: JourneyInput): JourneyStep {
           ? { text: `Comparez les offres des lots restants${remaining != null ? ` (${plural(remaining, 'lot')})` : ''} et attribuez-les ; convenez des conditions avec les Artisans retenus.`, owner: 'you' }
           : { text: `${remaining != null ? `${plural(remaining, 'lot')} sans Artisan, en attente d’offres` : 'Lots restants en attente d’offres'} ; convenez des conditions avec les Artisans retenus.`, owner: 'you' };
       case 'awarded': return { text: 'Convenez des conditions avec les Artisans retenus, puis suivez le chantier.', owner: 'you' };
-      case 'works': return { text: 'Suivez l’avancement dans le suivi du chantier.', owner: 'you' };
+      case 'works': return remaining != null && remaining > 0
+        ? { text: input.offersToCompare
+          ? 'Suivez les travaux et comparez les offres des lots restants.'
+          : 'Suivez les travaux et consultez les lots restant sans Artisan.', owner: 'you' }
+        : { text: 'Suivez l’avancement dans le suivi du chantier.', owner: 'you' };
       case 'completed': return { text: 'Travaux terminés : le suivi et les documents restent consultables.', owner: 'none' };
     }
   }
@@ -142,7 +172,9 @@ export function nextStep(role: JourneyRole, input: JourneyInput): JourneyStep {
         if (phase === 'closed') return { text: 'Publication clôturée sans lot attribué.', owner: 'none' };
         return { text: phase === 'partially_awarded' ? 'Le Client compare les offres des lots restants et attribue.' : 'Publication en ligne : le Client compare les offres et attribue.', owner: 'client' };
       case 'awarded': return { text: 'Tous les lots sont attribués : le Client et les Artisans conviennent des conditions.', owner: 'client' };
-      case 'works': return { text: 'Travaux en cours : suivi par le Client et les Artisans retenus.', owner: 'none' };
+      case 'works': return remaining != null && remaining > 0
+        ? { text: 'Travaux en cours : le Client traite aussi les lots restants.', owner: 'client' }
+        : { text: 'Travaux en cours : suivi par le Client et les Artisans retenus.', owner: 'none' };
       case 'completed': return { text: 'Travaux terminés.', owner: 'none' };
     }
   }

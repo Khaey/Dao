@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awardedLotsLabel, canPreparePublication, journeyPhase, nextStep, phaseLabel, phaseTone, type JourneyInput } from '../src/project-journey/presentation.js';
+import { actionableOfferLots, awardedLotsLabel, canPreparePublication, journeyPhase, nextStep, phaseLabel, phaseTone, type JourneyInput } from '../src/project-journey/presentation.js';
 
 const published = (extra: Partial<JourneyInput> = {}): JourneyInput => ({ projectStatus: 'open', versionStatus: 'approved', stage: 'not_started', lots: 2, awardedLots: 0, ...extra });
 
@@ -69,6 +69,44 @@ test('Client next step after publication depends on offers and remaining lots', 
   assert.match(nextStep('client', published({ lots: 3, awardedLots: 1 })).text, /^2 lots sans Artisan/);
   assert.match(nextStep('client', published({ awardedLots: 2 })).text, /conditions/);
   assert.match(nextStep('client', published({ awardedLots: 2, stage: 'in_progress' })).text, /suivi du chantier/);
+  assert.match(nextStep('client', published({ awardedLots: 1, stage: 'in_progress', offersToCompare: true })).text, /comparez les offres des lots restants/i);
+  assert.match(nextStep('client', published({ awardedLots: 1, stage: 'started' })).text, /sans Artisan/);
+  assert.equal(nextStep('staff', published({ awardedLots: 1, stage: 'in_progress' })).owner, 'client');
+});
+
+test('withdrawn or superseded publication offers never prompt a new choice', () => {
+  const publications = [{ id: 'current', status: 'closed' }, { id: 'old', status: 'superseded' }];
+  const lots = [
+    { id: 'l1', publication_id: 'current', request_version_id: 'v1' },
+    { id: 'l2', publication_id: 'current', request_version_id: 'v2' },
+    { id: 'l3', publication_id: 'old', request_version_id: 'v3' },
+  ];
+  const bids = [{ id: 'direct', direct_request_id: 'r4' }];
+  const versions = [
+    { id: 'b1', bid_id: 'published-1', publication_id: 'current' },
+    { id: 'b2', bid_id: 'published-2', publication_id: 'old' },
+    { id: 'legacy', bid_id: 'legacy-bid', publication_id: null },
+    { id: 'direct-version', bid_id: 'direct', publication_id: null },
+  ];
+  const items = [
+    { request_id: 'r1', request_version_id: 'v1', bid_version_id: 'b1' },
+    { request_id: 'r2', request_version_id: 'v2', bid_version_id: 'legacy' },
+    { request_id: 'r3', request_version_id: 'v3', bid_version_id: 'b2' },
+    { request_id: 'r4', request_version_id: 'private-v4', bid_version_id: 'direct-version' },
+    { request_id: 'wrong', request_version_id: 'v1', bid_version_id: 'direct-version' },
+  ];
+  assert.deepEqual(actionableOfferLots(publications, lots, [{ publication_request_id: 'l2' }], bids, versions, items), ['r1', 'r4']);
+  assert.deepEqual(actionableOfferLots(publications, lots, [], bids, versions, items), ['r1', 'r2', 'r4']);
+  assert.deepEqual(actionableOfferLots([], [], [], bids, versions, items), ['r4']);
+  // Une offre historique sans publication reste bloquée si ce lot a été retiré,
+  // même si la même version a ensuite été republiée.
+  assert.deepEqual(actionableOfferLots(
+    [{ id: 'old', status: 'superseded' }, { id: 'new', status: 'published' }],
+    [{ id: 'removed', publication_id: 'old', request_version_id: 'v1' }, { id: 'new-lot', publication_id: 'new', request_version_id: 'v1' }],
+    [{ publication_request_id: 'removed' }], [],
+    [{ id: 'legacy', bid_id: 'legacy-bid', publication_id: null }, { id: 'new-bid', bid_id: 'new-bid', publication_id: 'new' }],
+    [{ request_id: 'legacy-lot', request_version_id: 'v1', bid_version_id: 'legacy' }, { request_id: 'new-lot', request_version_id: 'v1', bid_version_id: 'new-bid' }],
+  ), ['new-lot']);
 });
 
 test('staff actions are owned only by the assigned manager or an Admin', () => {
