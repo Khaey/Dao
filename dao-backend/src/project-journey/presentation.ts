@@ -147,8 +147,8 @@ export function nextStep(role: JourneyRole, input: JourneyInput): JourneyStep {
       case 'awarded': return { text: 'Convenez des conditions avec les Artisans retenus, puis suivez le chantier.', owner: 'you' };
       case 'works': return remaining != null && remaining > 0
         ? { text: input.offersToCompare
-          ? `Suivez les travaux et comparez les offres des lots restants (${plural(remaining, 'lot')}).`
-          : `Suivez les travaux et consultez les lots restant sans Artisan (${plural(remaining, 'lot')}).`, owner: 'you' }
+          ? 'Suivez les travaux et comparez les offres des lots restants.'
+          : 'Suivez les travaux et consultez les lots restant sans Artisan.', owner: 'you' }
         : { text: 'Suivez l’avancement dans le suivi du chantier.', owner: 'you' };
       case 'completed': return { text: 'Travaux terminés : le suivi et les documents restent consultables.', owner: 'none' };
     }

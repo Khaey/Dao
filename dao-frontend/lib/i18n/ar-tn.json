@@ -8701,5 +8701,12 @@
  "Partiellement confirmé": "تأكّد جزئياً",
  "Contrat et avenants": "العقد والملحقات",
  "Non déclaré": "ما تصرّحش بيه",
- "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد."
+ "Une participation acceptée ne confirme aucun prix et ne signe aucun contrat.": "قبول المشاركة ما يأكّد حتى سعر وما يمضّي حتى عقد.",
+ "Aucune offre affichée pour ce lot.": "ما فما حتّى عرض ظاهر للقسم هذا.",
+ "Pour retirer ou reporter ce lot avec un motif,": "باش تنحّي القسم هذا ولا تأجّلو مع السبب،",
+ "contactez D.A.O.": "كلّم D.A.O.",
+ "Offre archivée : ce lot retiré ne peut plus être attribué.": "العرض في السجلّ: القسم اللي تنحّى ما عادش ينجم يتعطى.",
+ "Suivez les travaux et comparez les offres des lots restants.": "تبّع الأشغال وقارن عروض الأقسام اللي مازالوا من غير صنايعي.",
+ "Suivez les travaux et consultez les lots restant sans Artisan.": "تبّع الأشغال وشوف الأقسام اللي مازالوا من غير صنايعي.",
+ "Travaux en cours : le Client traite aussi les lots restants.": "الأشغال ماشية: الكليون يتصرّف زادة في الأقسام اللي مازالوا."
 }
