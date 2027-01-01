@@ -21,6 +21,7 @@ for (const language of ['fr', 'ar'] as const) {
         if (name === 'interrupt_private_intervention_v1') interrupted = true; else added = true;
         return route.fulfill({ json: 'event-a' });
       }
+      if (name === 'my_effective_settings') return route.fulfill({ json: { catalog_version: 1, version: 1, workspace: 'client', project_id: project, settings: {} } });
       if (name === 'direct_offers_v1') return route.fulfill({ json: { viewer_role: 'client', offers: [], eligible_lots: [] } });
       if (name === 'existing_team_v2_reviews') return route.fulfill({ json: { reviews: [] } });
       if (name === 'existing_team_v2_consultation_state') return route.fulfill({ json: { project_status: 'open', version_status: 'approved', lots: [] } });
