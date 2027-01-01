@@ -37,6 +37,12 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
     if (name === 'project_request_versions') return route.fulfill({ json: state.lots ? [{ id: 'rv1', request_id: 'r1', trade_id: 't2', version_no: 1, title: 'Refaire la salle de bain', scope: 'Carrelage et douche', budget_millimes: 5000000 }] : [] });
     if (name === 'project_version_requests') return route.fulfill({ json: state.lots ? [{ request_version_id: 'rv1' }] : [] });
     if (name === 'project_decisions_v1') return route.fulfill({ json: { items: [], total: 0, mineCount: 0, byKind: {} } });
+    // Un nouveau chantier sans mandat technique a une lecture réussie et vide.
+    // Ne pas afficher un incident de lecture artificiel dans les captures du guide.
+    if (name === 'engineering_followup_v1') return route.fulfill({ json: {
+      version: 'engineering_followup_v1', projectId: id, viewerRole: state.privateRole ?? 'client',
+      truncated: false, mandates: [], studies: [], missions: [], inspections: [], decisions: null,
+    } });
     if (name === 'direct_offers_v1' && state.privateRole) {
       if (state.privateStep === 'error') return route.fulfill({ status: 503, json: { message: 'indisponible' } });
       return route.fulfill({ json: { viewer_role: state.privateRole, eligible_lots: state.privateRole === 'contractor' && state.privateStep === 'assigned' ? [{ request_id: 'r1', title: 'Plomberie' }] : [], offers: ['offered', 'awarded'].includes(state.privateStep ?? '') ? [{ request_id: 'r1', status: 'submitted', awarded: state.privateStep === 'awarded', can_accept: state.privateStep === 'offered' && state.privateRole === 'client' }] : [] } });
