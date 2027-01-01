@@ -23,10 +23,11 @@ export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDa
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
 const NATIVE_FOLLOW_PATH = /^\/app\/native-execution\/([0-9a-f-]{36})$/i;
 const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
-const nativeProjectTab = (section: string | null): ProjectTab => ({
+const nativeSectionTabs: Record<string, ProjectTab | 'dashboard'> = {
   planning: 'planning', journal: 'proofs', metres: 'works', perimetre: 'works',
   choix: 'decisions', versements: 'dashboard', reception: 'planning', documents: 'documents', conditions: 'budget',
-}[section ?? 'planning'] as ProjectTab | undefined) ?? 'planning';
+};
+const nativeProjectTab = (section: string | null): ProjectTab | 'dashboard' => nativeSectionTabs[section ?? 'planning'] ?? 'planning';
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
   const search = useSearchParams();
