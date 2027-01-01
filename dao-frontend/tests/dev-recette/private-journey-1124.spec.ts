@@ -68,10 +68,15 @@ test("#1124 DEV : chantier privé, du premier écran au suivi et à la clôture"
     }
     await checkpoint(client, v2 ? "carnet-v2-prive" : "invitation-classique");
     if (v2) {
-      // Vérifier le formulaire de consultation sans choisir ni publier un lot.
+      // Mélange explicite : un lot séparé reste en brouillon, sans publication.
       await click(button(client, "Ajouter d’autres travaux"));
       await expect(client.getByLabel("Travaux à consulter")).toBeVisible();
-      await click(button(client, "Annuler"));
+      await client.getByLabel("Nom du lot", { exact: true }).fill("Plomberie consultation RECETTE");
+      await client.getByLabel("Métier", { exact: true }).selectOption({ label: "Plomberie" });
+      await client.getByLabel("Travaux à consulter").fill("Réseau fictif de recette, à ne pas publier.");
+      await click(button(client, "Choisir ce lot pour consultation"));
+      await expect(client.getByRole("heading", { name: "Plomberie consultation RECETTE" })).toBeVisible();
+      await expect(client.getByText("Consultation souhaitée", { exact: true })).toBeVisible();
       await click(button(client, "Inviter cet artisan"));
     }
     const invitation = await client.getByLabel(/Lien d’invitation/).inputValue();
@@ -153,6 +158,32 @@ test("#1124 DEV : chantier privé, du premier écran au suivi et à la clôture"
       if (!v2) await openProjectTab(client, "Aujourd’hui");
     }
     await checkpoint(client, "attribution-privee");
+    if (v2) {
+      // Seul le lot de consultation est envoyé en revue ; aucune publication automatique.
+      await click(button(client, "Envoyer pour revue"));
+      await click(client.getByRole("dialog").getByRole("button", { name: "Envoyer pour revue", exact: true }));
+      await expect(client.getByText("En revue", { exact: true })).toBeVisible();
+      const manager = await as("gestionnaire");
+      await manager.goto("/app/dao");
+      await waitForContent(manager);
+      await click(manager.getByRole("link", { name: /Ouvrir la file/ }));
+      const row = manager.getByRole("grid", { name: "Revues en attente" }).getByRole("row").filter({ hasText: title });
+      await click(row);
+      const panel = manager.getByRole("dialog", { name: "Examen du dossier" });
+      await expect(panel.getByText("Plomberie consultation RECETTE", { exact: true })).toBeVisible();
+      if (await panel.getByRole("button", { name: "Prendre en charge" }).isVisible())
+        await click(panel.getByRole("button", { name: "Prendre en charge" }));
+      await click(panel.getByRole("button", { name: "Passer en revue DAO" }));
+      await click(panel.getByRole("button", { name: "Approuver", exact: true }));
+      await expect(row).toHaveCount(0);
+      // La revue peut voir le dossier complet, mais seuls les lots éligibles
+      // doivent être proposés à la publication. Ne pas publier.
+      await click(manager.getByRole("link", { name: "Préparer la publication" }));
+      await expect(manager.getByRole("checkbox", { name: /Plomberie consultation RECETTE/ })).toBeVisible();
+      await expect(manager.getByRole("checkbox", { name: new RegExp(lots[0]) })).toHaveCount(0);
+      await checkpoint(manager, "consultation-revue-sans-publication");
+      await client.reload();
+    }
     await click(client.getByTestId(v2 ? "notebook-journey-guide" : "private-journey-guide")
       .getByRole("link", { name: "Ouvrir le suivi du chantier" }));
     await artisan.reload();

@@ -17,6 +17,8 @@ test('carnet privé : garder le suivi personnel et n’inviter ni publier par d�
 test('carnet mixte et Artisan : actions explicites, sans confondre offre et accord', () => {
   assert.equal(notebookGuide({ ...base, consultation: [{ status: 'open', published: false }] }).target, 'consultation');
   assert.equal(notebookGuide({ ...base, consultation: [{ status: 'open', published: true }] }).target, 'artisans');
+  assert.equal(notebookGuide({ ...base, consultation: [{ status: 'open', published: false }],
+    offers: [{ can_accept: false, awarded: true, status: 'submitted', request_id: 'r' }] }).target, 'followup');
   const artisan = { ...base, role: 'contractor' as const, eligibleRequestIds: ['r'] };
   assert.equal(notebookGuide(artisan).target, 'offers');
   assert.equal(notebookGuide({ ...artisan, reviews: [{ decision: null, superseded: false }] }).target, 'reviews');
