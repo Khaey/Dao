@@ -112,7 +112,11 @@ test('Carnet d’exécution : lot attribué, intervention justifiée et observat
   await expect(destination).toBeVisible();
   await destination.selectOption(existingIntervention.id);
   await expect(page.getByRole('status')).toContainText('L’avancement déclaré restera inchangé');
+  const attachResponsePromise = page.waitForResponse(response => response.url().includes('/api/projects/site-photos') && response.request().method() === 'POST' && (response.request().postData() ?? '').includes('"action":"attach"'));
   await page.getByRole('button', { name: 'Envoyer' }).click();
+  const attachResponse = await attachResponsePromise;
+  const attachBody = await attachResponse.text();
+  expect(attachResponse.status(), `Rattachement photo refusé (${attachResponse.status()}): ${attachBody}`).toBe(200);
   await expect(page.getByRole('heading', { name: 'Carnet de chantier' })).toBeVisible();
   await expect.poll(async () => (await adminRows('site_log_evidence', `event_id=eq.${existingIntervention.id}&select=document_id`)).length).toBe(evidenceBefore.length + 2);
   expect((await adminRows('site_log_events', `project_id=eq.${project.projectId}&select=id`)).length).toBe(eventsBefore.length);
