@@ -26,7 +26,7 @@ export default function Privacy() {
     <LegalSection title="Qui voit vos données">
       <ul>
         <li>Les participants d’un chantier, chacun selon son rôle. Un professionnel ne voit jamais les offres, les prix ou les documents d’un concurrent.</li>
-        <p>Si le Client mandate un architecte-conseil pour examiner certaines offres, celui-ci reçoit les informations utiles sur les offres des lots concernés, sans le nom de l’Artisan. Les prix et totaux ne sont partagés avec lui que si le Client active cette autorisation dans la mission. Les autres professionnels ne reçoivent pas les offres concurrentes.</p>
+        <li><p>Si le Client mandate un architecte-conseil pour examiner certaines offres, celui-ci reçoit les informations utiles sur les offres des lots concernés, sans le nom de l’Artisan. Les prix et totaux ne sont partagés avec lui que si le Client active cette autorisation dans la mission. Les autres professionnels ne reçoivent pas les offres concurrentes.</p></li>
         <li>Tout le monde, sans compte, pour la fiche d’un professionnel qui a donné son accord : nom commercial, métiers, ville et zones, réalisations et photos approuvées, note et avis. Ses coordonnées et ses justificatifs n’y figurent jamais, l’auteur d’un avis n’y est pas nommé, et le professionnel peut retirer sa fiche à tout moment.</li>
         <li>Les prix indicatifs calculés à partir des devis peuvent apparaître dans le simulateur et les estimations. Ils ne mentionnent ni le professionnel, ni le client, ni le chantier.</li>
         <li>L’équipe D.A.O. habilitée, pour vérifier les demandes et vous aider.</li>
