@@ -482,9 +482,9 @@ function Workspace({
         </span>
       </nav>
 
-      <button type="button" className={`${secondaryAction} lg:hidden print:hidden`} onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}>Aide D.A.O.</button>
+      {step !== 2 && <button type="button" className={`${secondaryAction} lg:hidden print:hidden`} onClick={() => window.dispatchEvent(new Event('dao:open-assistant'))}>Aide D.A.O.</button>}
       <div className={`grid min-w-0 gap-3 ${step === 2 ? 'lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
-        <section aria-label="Plan à mesurer" className="min-w-0">
+        <section id="plan-mesures" aria-label="Plan à mesurer" className={`min-w-0 ${step === 2 ? 'order-2 scroll-mt-24 lg:order-1' : ''}`}>
           <PlanViewer
             file={plan.file}
             page={page}
@@ -533,7 +533,7 @@ function Workspace({
           />
         </section>
 
-        <Card className="flex min-w-0 flex-col gap-3 p-3 lg:p-4">
+        <Card className={`flex min-w-0 flex-col gap-3 p-3 lg:p-4 ${step === 2 ? 'order-1 lg:order-2' : ''}`}>
           {step === 0 && (
             <>
               <div>
@@ -603,6 +603,7 @@ function Workspace({
               <div>
                 <h2 className="text-base font-bold">Quantités à ajouter</h2>
                 <p className="mt-1 text-sm text-ink/65">{selectedRows.length || sent.length ? 'Vérifiez les ouvrages et quantités retenus.' : 'Aucune ligne n’est sélectionnée.'}</p>
+                <a href="#plan-mesures" className={`${secondaryAction} mt-2 lg:hidden`}>Voir le plan annoté</a>
                 {rows.some(row => eligible(row) && !row.displayOnly && row.quantityKey !== 'baseboards' && !optionsFor(row).length) && <p className="mt-1 text-xs text-ink/65">Ajoutez les ouvrages manquants dans Travaux pour pouvoir les retenir.</p>}
               </div>
               {rows.length > 0 && <DataTable deck compactDeck collapsible label="Quantités calculées sur le plan" rows={rows} rowKey={(row) => row.key} columns={columns} groupBy={row => ({
