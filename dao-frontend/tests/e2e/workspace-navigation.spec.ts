@@ -204,11 +204,13 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.goto(`/app/projects/${projectId}`);
   await expect(page).toHaveURL(new RegExp(`/app/projects/${projectId}(?:\\\\?.*)?$`));
   await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
-  const openMobileMenu = async (rtl = false) => {
+  const openMobileMenu = async () => {
     const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
     const bar = page.getByTestId('mobile-tab-bar');
-    if (rtl) await bar.locator('button').last().click();
-    else await bar.getByRole('button', { name: /^Plus/ }).click();
+    const menuButton = bar.locator('button[aria-haspopup="dialog"]');
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+    await menuButton.click();
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
     await expect(menu).toBeVisible();
     const group = menu.getByRole('group', { name: 'Ce chantier' });
     await expect(group).toBeVisible();
@@ -224,5 +226,8 @@ async function runFollowUpNavigation(page: any, info: any) {
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
+  await openMobileMenu();
   await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Menu de navigation' })).toHaveCount(0);
 }

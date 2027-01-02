@@ -89,7 +89,7 @@ export function ProjectTreeView({ title, current, decisionCount, href, paymentsH
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
-function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; supplier: boolean; onMore: () => void }) {
+function MobileTabBar({ pathname, staff, client, engineer, supplier, menuOpen, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; supplier: boolean; menuOpen: boolean; onMore: () => void }) {
   const search = useSearchParams();
   const tab = search.get('tab');
   // Le carnet du Client reste dans son chantier ; un Artisan titulaire n'est pas toujours membre du chantier.
@@ -120,12 +120,12 @@ function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: {
     ];
   if (staff && !match) return null;
   const more = match ? !items.some(item => item.on) : false;
-  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
+  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} menuOpen={menuOpen} onMore={onMore} />;
 }
 
-export function MobileNavigation({ items, more, unread, chantier, onMore, select }: {
+export function MobileNavigation({ items, more, unread, chantier, menuOpen, onMore, select }: {
   items: { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null }[];
-  more: boolean; unread: number; chantier: boolean; onMore: () => void; select?: (index: number) => void;
+  more: boolean; unread: number; chantier: boolean; menuOpen: boolean; onMore: () => void; select?: (index: number) => void;
 }) {
   const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
   return <nav aria-label={chantier ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
@@ -133,7 +133,7 @@ export function MobileNavigation({ items, more, unread, chantier, onMore, select
       {items.map((item, index) => { const Icon = item.icon; return <Link key={item.key} href={item.href} onClick={select ? event => { event.preventDefault(); select(index); } : undefined} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
         <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
         <span className="max-w-full truncate">{item.label}</span></Link>; })}
-      <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
+      <button type="button" onClick={onMore} aria-haspopup="dialog" aria-expanded={menuOpen} className={[base, more || menuOpen ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
     </div>
   </nav>;
 }
@@ -381,7 +381,7 @@ export default function RoleNav() {
         <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
       </div>
     </header>}
-    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} supplier={supplier} onMore={() => setOpen(true)} /></Suspense>
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} supplier={supplier} menuOpen={open} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card'].join(' ')}>
       <div className={'sticky top-0 flex h-dvh min-h-0 flex-col p-4'}>
        <div className={'flex min-h-0 flex-1 flex-col'}>

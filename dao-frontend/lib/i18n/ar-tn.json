@@ -3170,6 +3170,7 @@
  "Engagé moins payé et confirmé": "المتّفق عليه ناقص اللي تخلّص وتأكّد",
  "Connu quand chaque historique est complet": "يتعرف كي كلّ سجلّ يكمل",
  "Paiements par lot": "الدفوعات بالقسم",
+ "Ce lot n’est pas disponible. Choisissez un lot dans la liste pour continuer.": "القسم هاذا موش متوفّر. اختار قسم من القائمة باش تواصل.",
  "Suivi déclaratif : D.A.O. n’encaisse et ne transfère aucun argent. Le reste à payer n’est pas une somme exigible aujourd’hui.": "متابعة بالتصريح: D.A.O. لا تقبض لا تحوّل حتّى فلوس. باقي العقد موش مبلغ لازم يتخلّص اليوم.",
  "Voir les paiements : {}": "شوف الدفوعات: {0}",
  "lot attribué": "قسم معطي",
