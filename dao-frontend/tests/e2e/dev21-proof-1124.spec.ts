@@ -8,8 +8,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN', async ({ page, browser, e2eClient, e2eReviewer, e2eArtisan, e2eSecondArtisan }, info) => {
   test.setTimeout(300_000);
   expect(info.project.name).toBe('mobile');
-  page.on('pageerror', error => console.error('B17 pageerror:', error.message));
-  page.on('console', message => { if (message.type() === 'error') console.error('B17 console:', message.text()); });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(e2eClient).toBeTruthy();
   expect(e2eReviewer).toBeTruthy();
@@ -95,7 +93,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await expect(menu).toBeVisible();
     return menu;
   };
-  const enterPayments = async () => {
+  const enterPayments = async (lang: 'fr' | 'ar-TN') => {
     const menu = await openMenu();
     const snapshotResponse = page.waitForResponse(response =>
       new URL(response.url()).pathname === '/api/projects/payments' && response.request().method() === 'GET',
@@ -107,8 +105,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     expect(response.status(), 'payments snapshot must load for the authorized synthetic Client').toBe(200);
     const paymentsRoot = page.getByTestId('lot-payments');
     await expect(paymentsRoot).toBeVisible();
-    console.log('B17 payments UI state:', (await paymentsRoot.innerText()).slice(0, 500));
-    const paymentsGrid = page.getByRole('grid', { name: 'Paiements par lot' });
+    const paymentsGrid = page.getByRole('grid', { name: lang === 'fr' ? 'Paiements par lot' : 'الدفوعات بالقسم' });
     await expect(paymentsGrid).toBeVisible({ timeout: 30_000 });
     const lotRow = paymentsGrid.locator('tbody tr[aria-label]').filter({ hasText: lotB });
     await expect(lotRow).toHaveCount(1);
@@ -122,7 +119,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
   mkdirSync(output, { recursive: true });
   const evidence: Record<string, unknown> = { productSha: '6a5f3cb9dfcf67520f9d65ab2ab9efaa477da2fd', projectId: project.projectId, awardB };
   const verifyAndTap = async (lang: 'fr' | 'ar-TN') => {
-    const detail = await enterPayments();
+    const detail = await enterPayments(lang);
     const link = detail.getByRole('link', { name: `Modifications des travaux — ${lotB}` });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', new RegExp(`lot=${awardB}`));
