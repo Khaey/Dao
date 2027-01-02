@@ -58,6 +58,7 @@ for (const language of ['fr', 'ar'] as const) {
     await page.goto('/app/projects/' + project + '/existing-team');
     const history = page.getByText(/10[ \u00a0\u202f]000/).first();
     await expect(history).toBeVisible();
+    // Arabic formatting inserts bidi isolation marks between digits and currency.
     const visibleMoney = (await page.locator('body').innerText()).replace(/[\u200e\u200f\u061c\u2066-\u2069\s]/g, '');
     const currency = language === 'fr' ? 'TND' : 'د.ت';
     expect(visibleMoney).toContain('13000' + currency);
