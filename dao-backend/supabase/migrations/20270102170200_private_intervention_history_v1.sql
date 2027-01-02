@@ -192,6 +192,39 @@ revoke all on function dao_private.add_private_active_lot_v1(uuid,uuid,uuid,text
   public.add_private_active_lot_v1(uuid,uuid,uuid,text,text,text) from public,anon;
 grant execute on function dao_private.add_private_active_lot_v1(uuid,uuid,uuid,text,text,text),
   public.add_private_active_lot_v1(uuid,uuid,uuid,text,text,text) to authenticated,service_role;
+-- A client may revoke a participant without cancelling the awarded lot. Keep the
+-- award/history intact while detaching only the live project-member link.
+create or replace function dao_private.guard_existing_team_v2_assignment() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare group_id uuid;
+begin
+  if new.contractor_member_id is not distinct from old.contractor_member_id then return new; end if;
+  select artisan_id into group_id from dao_private.existing_team_v2_lots where request_id=new.id;
+  if group_id is not null then
+    if new.contractor_member_id is null and old.contractor_member_id is not null
+      and dao_private.owner(new.project_id)
+      and exists(select 1 from public.project_members m where m.id=old.contractor_member_id
+        and m.project_id=new.project_id and m.status='revoked' and m.participation_role='contractor') then
+      return new;
+    end if;
+    if old.contractor_member_id is not null or new.contractor_member_id is null
+      or not exists(select 1 from public.project_invitations i
+        join dao_private.existing_team_v2_lots principal on principal.request_id=i.principal_request_id
+        join public.project_members m on m.id=new.contractor_member_id and m.project_id=i.project_id
+        join public.projects p on p.id=i.project_id
+        where principal.artisan_id=group_id and i.project_id=new.project_id
+          and i.expected_role='contractor' and i.status in ('pending','accepted')
+          and i.expires_at>now() and i.claimant_id=auth.uid() and i.claimant_id=m.user_id
+          and m.status='accepted' and m.participation_role='contractor'
+          and i.claimant_approved_at is not null and i.claimant_approved_by=p.client_id
+          and (i.status='pending' or i.accepted_by=auth.uid())) then
+      raise exception using errcode='42501',message='Rattachement non autorisé';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
 create function dao_private.release_private_replacement_v1(p_proposal uuid) returns uuid
 language plpgsql security definer set search_path='' as $$
 declare q dao_private.private_replacement_proposals; i public.award_items;
@@ -204,6 +237,8 @@ begin
     raise exception using errcode='42501',message='Proposition indisponible';
   end if;
   perform 1 from public.projects where id=i.project_id for no key update;
+  perform 1 from public.award_items where id=i.id for update;
+  select * into i from public.award_items where id=i.id;
   select request_id into released from dao_private.private_replacement_releases where award_item_id=i.id;
   if not exists(select 1 from dao_private.private_intervention_interruptions where award_item_id=i.id) then
     raise exception using errcode='23514',message='Interruption requise';
@@ -220,6 +255,9 @@ begin
   end if;
   select * into v from public.project_request_versions where request_id=i.request_id order by version_no desc limit 1;
   if v.request_id is null or v.trade_id is null then raise exception using errcode='23514',message='Lot d’origine indisponible'; end if;
+  if lower(btrim(q.scope))=lower(btrim(v.scope)) then
+    raise exception using errcode='23514',message='Le périmètre reprend le lot attribué à A',hint='replacement_overlap';
+  end if;
   released:=dao_private.add_private_active_lot_v1(i.project_id,q.id,v.trade_id,v.title,q.scope,q.artisan_name);
   insert into dao_private.private_replacement_releases(award_item_id,proposal_id,request_id) values(i.id,q.id,released);
   return released;

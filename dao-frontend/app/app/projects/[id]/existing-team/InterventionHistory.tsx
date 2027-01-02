@@ -49,7 +49,12 @@ function ReplacementDraft({ awardId, proposal, onSaved }: {
     setBusy(true); setError('');
     try {
       const { error: failure } = await supabaseBrowser().rpc('release_private_replacement_v1', { p_proposal: proposal.id });
-      if (failure) { setError('Invitation indisponible. Vérifiez l’attribution d’origine.'); return; }
+      if (failure) {
+        setError(failure.hint === 'replacement_overlap'
+          ? 'Le périmètre proposé reprend le lot attribué à A. Décrivez le restant distinct avant de continuer.'
+          : 'Invitation indisponible. Vérifiez l’attribution d’origine.');
+        return;
+      }
       await onSaved();
     } finally { setBusy(false); }
   }
@@ -83,42 +88,6 @@ function ReplacementDraft({ awardId, proposal, onSaved }: {
         <button type="button" className={secondaryAction} disabled={busy} onClick={() => setOpen(false)}>Annuler</button></div>
     </form>}
   </div>;
-}
-
-function AwardRemoval({ awardId, onSaved }: { awardId: string; onSaved: () => Promise<void> }) {
-  const [open, setOpen] = useState(false), [reason, setReason] = useState(''), [comment, setComment] = useState('');
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const key = useRef('');
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!reason || (reason === 'other' && !comment.trim()) || busy) return;
-    setBusy(true); setError(''); key.current ||= crypto.randomUUID();
-    try {
-      const { error: failure } = await supabaseBrowser().rpc('cancel_award_item_atomic', {
-        p_idempotency_key: key.current, p_award_item_id: awardId, p_reason: reason, p_comment: comment.trim() || null
-      });
-      if (failure) { setError('Retrait refusé. Un contrat accepté ou signé peut nécessiter un traitement préalable.'); return; }
-      setOpen(false); key.current = ''; await onSaved();
-    } finally { setBusy(false); }
-  }
-  if (!open) return <button type="button" className={secondaryAction} onClick={() => setOpen(true)}>Retirer l’attribution</button>;
-  return <form onSubmit={submit} className="space-y-3 rounded-field border border-deck-line p-3">
-    <h4 className="font-semibold">Retirer l’attribution</h4>
-    <p className="text-sm">Le retrait suit la procédure d’annulation existante. Les contrats et versements restent inchangés.</p>
-    <label className="grid gap-1 text-sm font-semibold">Motif du retrait
-      <select required value={reason} onChange={e => setReason(e.target.value)} className="rounded-field border border-deck-line bg-white p-3 text-ink">
-        <option value="">Choisir un motif</option><option value="disagreement">Désaccord</option>
-        <option value="withdrawal">Retrait</option><option value="financing">Financement</option>
-        <option value="unavailable">Indisponibilité</option><option value="award_error">Erreur d’attribution</option>
-        <option value="mutual_agreement">Accord mutuel</option><option value="deadline">Délai</option><option value="other">Autre</option>
-      </select></label>
-    <label className="grid gap-1 text-sm font-semibold">Commentaire
-      <textarea required={reason === 'other'} value={comment} maxLength={2000} onChange={e => setComment(e.target.value)}
-        className="rounded-field border border-deck-line bg-white p-3 text-ink" /></label>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    <div className="flex flex-wrap gap-2"><button type="submit" className={primaryAction} disabled={busy || !reason}>Confirmer le retrait</button>
-      <button type="button" className={secondaryAction} disabled={busy} onClick={() => { setOpen(false); setError(''); key.current = ''; }}>Annuler</button></div>
-  </form>;
 }
 
 /** Owner-only operational history. Contract and payment changes stay in their own flows. */
@@ -165,6 +134,7 @@ export default function InterventionHistory({ projectId, titles }: { projectId: 
       const event = latest ? journal?.events.find(entry => entry.id === latest.id) : undefined;
       const disputed = event?.observations.filter(o => o.outcome === 'disputed') ?? [];
       const validated = event?.observations.some(o => o.outcome === 'technical_validated');
+      const excessMillimes = BigInt(row.summary.confirmedMillimes) - BigInt(row.agreedMillimes);
       return <article key={row.awardItemId} className="space-y-3 rounded-xl border border-deck-line p-3">
       <h3 className="font-bold text-ink">{titles[row.requestId] ?? 'Lot attribué'}</h3>
       <Pill tone={row.interruption ? 'clay' : 'neutral'}>{row.interruption ? 'Intervention interrompue' : row.active ? 'Attribution active' : 'Attribution historique'}</Pill>
@@ -172,6 +142,7 @@ export default function InterventionHistory({ projectId, titles }: { projectId: 
         <div className="flex flex-wrap justify-between gap-2"><dt>Montant convenu</dt><dd className="font-semibold">{formatMillimes(row.agreedMillimes)}</dd></div>
         <div className="flex flex-wrap justify-between gap-2"><dt>Versements confirmés</dt><dd className="font-semibold">{formatMillimes(row.summary.confirmedMillimes)}</dd></div>
       </dl>
+      {excessMillimes > 0n && <p className="text-sm text-amber-900"><span>Écart arithmétique à examiner</span> · {formatMillimes(excessMillimes.toString())}. <span>Cela ne décide d’aucun remboursement.</span></p>}
       <div className="space-y-1 text-sm">
         {latest?.percent != null && <p>Avancement déclaré · {latest.percent} %</p>}
         {validated && latest?.percent != null && <p>Confirmation technique · {latest.percent} %</p>}
@@ -184,7 +155,6 @@ export default function InterventionHistory({ projectId, titles }: { projectId: 
         <p>Date · <time dateTime={row.interruption.createdAt}>{new Date(row.interruption.createdAt).toLocaleDateString('fr-TN')}</time></p>
         <p>Les versements restent liés au titulaire initial. Vérifiez les conditions du contrat avant de préparer un périmètre distinct.</p>
       </div>}
-      {row.interruption && row.active && <AwardRemoval awardId={row.awardItemId} onSaved={load} />}
       {row.interruption && <ReplacementDraft awardId={row.awardItemId} proposal={row.proposal} onSaved={load} />}
       {editing === row.awardItemId ? <form onSubmit={interrupt} className="space-y-3">
         <label className="grid gap-1 text-sm font-semibold">Motif de l’interruption

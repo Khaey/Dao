@@ -32,6 +32,7 @@ DECLARE
   state record;
   provider_secret_definition text;
   private_release_definition text;
+  private_assignment_definition text;
   provider_secret_signature constant text := 'public.provider_secret_put(text,text)';
 BEGIN
   expected_versions := expected_versions || ARRAY['20261027013511'];
@@ -1209,6 +1210,17 @@ BEGIN
       AND pg_get_function_identity_arguments(p.oid)='p_proposal uuid';
   IF NOT FOUND OR position('i.active' IN private_release_definition)>0 THEN
     RAISE EXCEPTION 'replacement must preserve the original active award';
+  END IF;
+  IF position('for update' IN lower(private_release_definition))=0
+    OR position('replacement_overlap' IN private_release_definition)=0 THEN
+    RAISE EXCEPTION 'replacement release must lock the original award and reject an exact duplicate scope';
+  END IF;
+  SELECT p.prosrc INTO private_assignment_definition
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='dao_private' AND p.proname='guard_existing_team_v2_assignment'
+      AND pg_get_function_identity_arguments(p.oid)='';
+  IF NOT FOUND OR position('m.status=''revoked''' IN private_assignment_definition)=0 THEN
+    RAISE EXCEPTION 'revoked participant detachment must preserve the award assignment history';
   END IF;
 
   RAISE NOTICE 'schema contract passed: migrations, RLS, event trigger, RPCs, immutability, Storage, trades, and E2E seed';

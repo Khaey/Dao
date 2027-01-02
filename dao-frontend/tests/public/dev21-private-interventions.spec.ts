@@ -5,7 +5,7 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const project = '20000000-0000-4000-8000-000000000001';
 for (const language of ['fr', 'ar'] as const) {
   test('intervention privée : historique et ajout ' + language, async ({ page }, info) => {
-    let interrupted = false, added = false, proposed = false, active = true;
+    let interrupted = false, added = false, proposed = false, released = false, active = true;
     let proposal: Record<string, string> | null = null;
     const commands: string[] = [];
     await page.route('**/rest/v1/**', route => {
@@ -16,7 +16,9 @@ for (const language of ['fr', 'ar'] as const) {
         interruption: interrupted ? { id: 'event-a', reason: 'Litige', createdAt: '2027-01-01T10:00:00Z' } : null
       }] });
       if (name === 'release_private_replacement_v1') {
-        commands.push(name); if (proposal) proposal.releasedRequestId = 'new-lot';
+        commands.push(name);
+        if (proposal?.scope.trim() === 'Maçonnerie') return route.fulfill({ status: 400, json: { code: '23514', message: 'périmètre déjà attribué', hint: 'replacement_overlap' } });
+        if (proposal) proposal.releasedRequestId = 'new-lot'; released = true;
         return route.fulfill({ json: 'new-lot' });
       }
       if (name === 'prepare_private_replacement_v1') {
@@ -56,6 +58,9 @@ for (const language of ['fr', 'ar'] as const) {
     await page.goto('/app/projects/' + project + '/existing-team');
     const history = page.getByText(/10[ \u00a0\u202f]000/).first();
     await expect(history).toBeVisible();
+    await expect(page.getByText(/13[ \u00a0\u202f]000[ \u00a0\u202f]TND/).first()).toBeVisible();
+    await expect(page.getByText(/3[ \u00a0\u202f]000[ \u00a0\u202f]TND/).first()).toBeVisible();
+    await expect(page.getByText(language === 'fr' ? 'Écart arithmétique à examiner' : 'فرق حسابي يلزم يتراجع')).toBeVisible();
     await expect(page.getByText(language === 'fr' ? 'Avancement déclaré · 70 %' : /70.*%/).first()).toBeVisible();
     await noSideScroll(page);
     if (language === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -72,7 +77,7 @@ for (const language of ['fr', 'ar'] as const) {
     await expect.poll(() => interrupted).toBe(true);
     await expect(page.getByText('Litige', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: language === 'fr' ? 'Préparer le remplacement' : 'حضّر التعويض' }).click();
-    await page.locator('textarea').last().fill('Travaux restants');
+    await page.locator('textarea').last().fill('Maçonnerie');
     await page.getByRole('textbox', { name: language === 'fr' ? 'Prix proposé (TND)' : 'السوم المقترح (د.ت)' }).fill('4500');
     await page.getByRole('textbox', { name: language === 'fr' ? 'Nom de l’artisan à inviter' : 'اسم الصنايعي اللي باش تدعيو' }).fill('Artisan B');
     await capture('replacement-draft');
@@ -80,6 +85,16 @@ for (const language of ['fr', 'ar'] as const) {
     await expect.poll(() => proposed).toBe(true);
     await expect(page.getByText(language === 'fr' ? 'Proposition de remplacement préparée' : 'مقترح التعويض حاضر')).toBeVisible();
     await page.getByRole('button', { name: language === 'fr' ? 'Préparer l’invitation' : 'حضّر الدعوة' }).click();
+    await expect(page.getByRole('alert').getByText(language === 'fr'
+      ? 'Le périmètre proposé reprend le lot attribué à A. Décrivez le restant distinct avant de continuer.'
+      : 'النطاق المقترح يعاود نفس القسم المسند للصنايعي أ. وضّح الأشغال الباقية والمختلفة قبل ما تكمّل.')).toBeVisible();
+    expect(released).toBe(false);
+    await page.getByRole('button', { name: language === 'fr' ? 'Préparer une nouvelle version' : 'حضّر نسخة جديدة' }).click();
+    await page.locator('textarea').last().fill('Travaux restants distincts');
+    await page.getByRole('button', { name: language === 'fr' ? 'Enregistrer la proposition' : 'سجّل المقترح' }).click();
+    await expect.poll(() => proposed).toBe(true);
+    await page.getByRole('button', { name: language === 'fr' ? 'Préparer l’invitation' : 'حضّر الدعوة' }).click();
+    await expect.poll(() => released).toBe(true);
     await expect.poll(() => active).toBe(true);
     await capture('invitation-ready');
     await expect(page.getByText(language === 'fr' ? 'Lot privé préparé. Retrouvez l’invitation dans Équipe.' : 'القسم الخاص حاضر. تلقى الدعوة في الفريق.')).toBeVisible();
@@ -91,7 +106,7 @@ for (const language of ['fr', 'ar'] as const) {
     await capture('new-lot');
     await page.getByRole('button', { name: language === 'fr' ? 'Ajouter le lot' : 'زيد القسم' }).click();
     await expect.poll(() => added).toBe(true);
-    expect(commands).toEqual(['interrupt_private_intervention_v1', 'prepare_private_replacement_v1', 'release_private_replacement_v1', 'add_private_active_lot_v1']);
+    expect(commands).toEqual(['interrupt_private_intervention_v1', 'prepare_private_replacement_v1', 'release_private_replacement_v1', 'prepare_private_replacement_v1', 'release_private_replacement_v1', 'add_private_active_lot_v1']);
     expect(active).toBe(true);
   });
 }

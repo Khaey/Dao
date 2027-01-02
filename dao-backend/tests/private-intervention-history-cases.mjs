@@ -48,15 +48,20 @@ try {
   await assert.rejects(() => sql(add.replace('Tableau','Autre')));
 
   assert.equal((await db.query('select active from award_items')).rows[0].active,true);
-  const prepare = "select public.prepare_private_replacement_v1('30000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','Travaux restants',4500000,'Artisan B')";
+  const prepareOverlap = "select public.prepare_private_replacement_v1('30000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','Initial',4500000,'Artisan B')";
+  await sql(prepareOverlap); await sql(prepareOverlap);
+  await sql(`insert into public.project_request_versions values
+    ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',1,
+     '60000000-0000-4000-8000-000000000001','Maçonnerie','Initial',10000000);`);
+  const overlapDraft = (await db.query(read)).rows[0].private_interventions_v1[0].proposal;
+  const overlapRelease = "select public.release_private_replacement_v1('" + overlapDraft.id + "')";
+  await assert.rejects(() => sql(overlapRelease));
+  const prepare = "select public.prepare_private_replacement_v1('30000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000002','Travaux restants',4500000,'Artisan B')";
   await sql(prepare); await sql(prepare);
   const draft = (await db.query(read)).rows[0].private_interventions_v1[0].proposal;
   assert.equal(draft.artisanName,'Artisan B'); assert.equal(draft.proposedMillimes,'4500000');
   await assert.rejects(() => sql(prepare.replace('4500000','4600000')));
   const release = "select public.release_private_replacement_v1('" + draft.id + "')";
-  await sql(`insert into public.project_request_versions values
-    ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',1,
-     '60000000-0000-4000-8000-000000000001','Maçonnerie','Initial',10000000);`);
   await sql(release); await sql(release);
   const links = (await db.query('select * from dao_private.private_replacement_releases')).rows;
   assert.equal(links.length,1);

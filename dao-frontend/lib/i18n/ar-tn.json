@@ -8743,4 +8743,18 @@
  "Observation contestée": "ملاحظة محلّ اعتراض",
  "Avancement indisponible.": "التقدّم موش متاح.",
  "Observations à consulter dans le carnet de chantier.": "الملاحظات تلقاها في كراس المرمّة."
+,
+ "Le périmètre proposé reprend le lot attribué à A. Décrivez le restant distinct avant de continuer.": "النطاق المقترح يعاود نفس القسم المسند للصنايعي أ. وضّح الأشغال الباقية والمختلفة قبل ما تكمّل.",
+ "Écart arithmétique à examiner": "فرق حسابي يلزم يتراجع",
+ "Cela ne décide d’aucun remboursement.": "ما فيهاش قرار باسترجاع الفلوس.",
+ "Historique des interventions indisponible.": "سجلّ التدخّلات موش متاح.",
+ "Interruption non enregistrée. Vérifiez la disponibilité du lot.": "الإيقاف ما تسجّلش. ثبّت اللي القسم متاح.",
+ "Aucune attribution enregistrée.": "ما فما حتى إسناد مسجّل.",
+ "Avancement déclaré · {} %": "التقدّم المصرّح بيه · {} %",
+ "Confirmation technique · {} %": "التأكيد الفني · {} %",
+ "Observation contestée · {} %{}": "ملاحظة محلّ اعتراض · {} %{}",
+ "Motif · {}": "السبب · {}",
+ "Date ·": "التاريخ ·",
+ "Les versements restent liés au titulaire initial. Vérifiez les conditions du contrat avant de préparer un périmètre distinct.": "الخلاصات تبقى مربوطة بالصنايعي الأول. ثبّت في شروط العقد قبل ما تحضّر نطاق مختلف.",
+ "Cette action conserve l’historique et ne modifie aucun contrat ni paiement.": "الإجراء يحافظ على السجلّ وما يبدّل لا عقد لا خلاص."
 }
