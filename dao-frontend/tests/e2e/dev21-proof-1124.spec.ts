@@ -35,7 +35,9 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
   const card = reviewer.getByRole('heading', { name: project.title, exact: true }).locator('xpath=../../..');
   await card.getByRole('button', { name: 'Passer en revue DAO' }).click();
   await card.getByRole('button', { name: 'Approuver' }).click();
+  await expect(reviewer.getByRole('heading', { name: project.title, exact: true })).toHaveCount(0);
   await reviewer.goto(`/app/dao/publications/new?project_id=${project.projectId}`);
+  await expect(reviewer.getByRole('button', { name: 'Publier le DAO' })).toBeEnabled();
   await reviewer.getByRole('button', { name: 'Publier le DAO' }).click();
   await expect(reviewer).toHaveURL(/\/app\/publications\/[^/]+/);
   const publicationId = reviewer.url().split('/').pop()!;
