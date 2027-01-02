@@ -1,0 +1,75 @@
+name: DEV21 isolated proof 1124
+on:
+  push:
+    branches: [dev21/proof-1124-3e388aa]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1.7.3
+        with:
+          version: 2.118.0
+      - name: Install dependencies
+        run: |
+          npm ci --no-audit --no-fund --prefix dao-backend
+          npm ci --no-audit --no-fund --prefix dao-frontend
+      - name: Start disposable Supabase
+        working-directory: dao-backend
+        run: bash ../.github/scripts/start-disposable-supabase.sh
+      - name: Export local test credentials
+        working-directory: dao-backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(supabase status -o env)"
+          value() { printf '%s\n' "$status" | sed -n "s/^$1=//p" | head -n1 | tr -d '"'; }
+          url="$(value API_URL)"; anon="$(value ANON_KEY)"; secret="$(value SERVICE_ROLE_KEY)"
+          test "$url" = http://127.0.0.1:54321
+          test -n "$anon"; test -n "$secret"
+          echo "::add-mask::$secret"
+          {
+            echo "DAO_SUPABASE_URL=$url"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$url"
+            echo "DAO_SUPABASE_PUBLISHABLE_KEY=$anon"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$anon"
+            echo "DAO_SUPABASE_SECRET_KEY=$secret"
+          } >> "$GITHUB_ENV"
+      - name: Build and install browser
+        run: |
+          npm run build --prefix dao-frontend
+          cd dao-frontend
+          npx playwright install --with-deps chromium
+      - name: Targeted mobile and payment proof
+        working-directory: dao-frontend
+        env:
+          PROOF_DIR: /tmp/dao-private-proof
+        run: npx playwright test --config=playwright.proof-1124.config.ts
+      - name: Encrypt private evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d /tmp/dao-private-proof ]; then
+            tar -C /tmp/dao-private-proof -czf /tmp/dao-proof.tar.gz .
+            openssl cms -encrypt -binary -aes256 -in /tmp/dao-proof.tar.gz -outform DER -out /tmp/dao-proof.enc .github/dev21-proof-1124-cert.pem
+            rm -f /tmp/dao-proof.tar.gz
+          fi
+      - name: Upload encrypted evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev21-private-proof-1124
+          path: /tmp/dao-proof.enc
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Stop disposable stack
+        if: always()
+        working-directory: dao-backend
+        run: supabase stop --no-backup
