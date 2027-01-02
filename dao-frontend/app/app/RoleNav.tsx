@@ -21,26 +21,42 @@ import { expiredSessionLoginUrl, noteDeliberateSignOut, wasDeliberateSignOut } f
 export const projectTabIcons: Record<ProjectTab, LucideIcon> = { today: LayoutDashboard, decisions: Inbox, works: Hammer, planning: CalendarDays, budget: Wallet, proofs: Camera, team: Users, documents: FileText, history: History, consultation: ShieldCheck };
 
 const CHANTIER_PATH = /^\/app\/projects\/([0-9a-f-]{36})$/i;
+const NATIVE_FOLLOW_PATH = /^\/app\/native-execution\/([0-9a-f-]{36})$/i;
 const CARNET_PATH = /^\/app\/carnet\/([0-9a-f-]{36})$/i;
+const nativeSectionTabs: Record<string, ProjectTab | 'dashboard'> = {
+  planning: 'planning', journal: 'proofs', metres: 'works', perimetre: 'works',
+  choix: 'decisions', versements: 'dashboard', reception: 'planning', documents: 'documents', conditions: 'budget',
+};
+const nativeProjectTab = (section: string | null): ProjectTab | 'dashboard' => nativeSectionTabs[section ?? 'planning'] ?? 'planning';
 /** Décision d'Ahmed (13/12/2026) : un seul menu en arborescence ; le chantier ouvert se déplie sous « Mes chantiers », son nom est sa synthèse. */
 function ProjectTree({ pathname, onNavigate, dark = false, unfolded = false }: { pathname: string; onNavigate: () => void; dark?: boolean; unfolded?: boolean }) {
-  const tab = useSearchParams().get('tab');
-  const match = CHANTIER_PATH.exec(pathname);
+  const search = useSearchParams();
+  const tab = search.get('tab');
+  const followUp = NATIVE_FOLLOW_PATH.exec(pathname);
+  const match = CHANTIER_PATH.exec(pathname) ?? followUp;
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
   const closed = useClosedProjectTabs(id);
   const folded = useFoldedProjectTabs(id);
   const title = useProjectTitle(id);
   if (!match) return null;
-  const current = resolveProjectTab(tab) ?? 'today';
-  const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}`;
+  const nativeSection = followUp ? search.get('section') : null;
+  const current = followUp ? nativeProjectTab(nativeSection) : resolveProjectTab(tab) ?? 'today';
+  const origin = search.get('from') === 'dao' ? '&from=dao' : '';
+  const href = (entry: ProjectTab) => `/app/projects/${id}?tab=${projectTabSlug(entry)}${origin}`;
+  const lot = followUp ? search.get('lot') : null;
+  const paymentQuery = new URLSearchParams({ section: 'versements' });
+  if (lot) paymentQuery.set('lot', lot);
+  if (origin) paymentQuery.set('from', 'dao');
+  const paymentsHref = `/app/native-execution/${id}?${paymentQuery.toString()}`;
   const visible = PROJECT_TABS.map(entry => entry.id).filter(entry => !closed.includes(entry));
-  return <ProjectTreeView {...{ title, current, decisionCount, href, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
+  return <ProjectTreeView {...{ title, current, decisionCount, href, paymentsHref, paymentsCurrent: Boolean(followUp && nativeSection === 'versements'), native: !!followUp, onNavigate, dark, visible, folded: unfolded || dark ? undefined : folded }} key={id} />;
 }
 
-export function ProjectTreeView({ title, current, decisionCount, href, onNavigate, visible, folded, dark = false }: {
+export function ProjectTreeView({ title, current, decisionCount, href, paymentsHref, paymentsCurrent = false, native = false, onNavigate, visible, folded, dark = false }: {
   title?: string | null; current: ProjectTab | 'dashboard'; decisionCount: number | null;
-  href: (entry: ProjectTab) => string; onNavigate: (event: React.MouseEvent<HTMLAnchorElement>, entry: ProjectTab) => void;
+  href: (entry: ProjectTab) => string; paymentsHref?: string; paymentsCurrent?: boolean; native?: boolean;
+  onNavigate: (event: React.MouseEvent<HTMLAnchorElement>, entry: ProjectTab) => void;
   visible?: readonly ProjectTab[];
   /** Entrées rangées sous « Plus » ; celle qui est ouverte reste toujours affichée. */
   folded?: readonly ProjectTab[];
@@ -57,11 +73,16 @@ export function ProjectTreeView({ title, current, decisionCount, href, onNavigat
   };
   const later = PROJECT_TABS.filter(entry => entry.id !== 'today' && entry.id !== current && folded?.includes(entry.id) && (!visible || visible.includes(entry.id)));
   const now = (entry: { id: ProjectTab }) => entry.id !== 'today' && !later.some(item => item.id === entry.id);
+  const paymentLink = paymentsHref && (native
+        ? <a href={paymentsHref} onClick={event => onNavigate(event, 'budget')} aria-current={paymentsCurrent ? 'page' : undefined} data-testid="project-payments-link" className={cls(paymentsCurrent, true)}><Wallet size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>Paiements</span>{dot(paymentsCurrent)}</a>
+        : <Link href={paymentsHref} scroll={false} onClick={event => onNavigate(event, 'budget')} aria-current={paymentsCurrent ? 'page' : undefined} data-testid="project-payments-link" className={cls(paymentsCurrent, true)}><Wallet size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>Paiements</span>{dot(paymentsCurrent)}</Link>);
   const synthesis = current === 'today';
   return <div role="group" aria-label="Ce chantier" className={`ml-3 border-l pl-2 ${dark ? 'border-white/15' : 'border-black/10'}`}>
     <Link href={href('today')} scroll={false} onClick={event => onNavigate(event, 'today')} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
       <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
-    <div className="space-y-1 pl-2">{PRIMARY_PROJECT_TABS.filter(now).map(link)}</div>
+    <div className="space-y-1 pl-2">{PRIMARY_PROJECT_TABS.filter(now).map(link)}
+      {(native || !folded?.length || showAll || paymentsCurrent) && paymentLink}
+    </div>
     <div className={`mt-1 space-y-1 border-t pl-2 pt-1 ${dark ? 'border-white/10' : 'border-black/5'}`}>{SECONDARY_PROJECT_TABS.filter(now).map(link)}
       {showAll && later.map(link)}
       {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className={cls(false, true) + ' w-full'}><ChevronDown size={19} strokeWidth={1.8} className={`shrink-0 transition ${showAll ? 'rotate-180' : ''}`} aria-hidden="true" /><span>{showAll ? 'Moins' : 'Plus'}</span></button>}</div>
@@ -69,17 +90,19 @@ export function ProjectTreeView({ title, current, decisionCount, href, onNavigat
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
-function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; supplier: boolean; onMore: () => void }) {
-  const tab = useSearchParams().get('tab');
+function MobileTabBar({ pathname, staff, client, engineer, supplier, menuOpen, onMore }: { pathname: string; staff: boolean; client: boolean; engineer: boolean; supplier: boolean; menuOpen: boolean; onMore: () => void }) {
+  const search = useSearchParams();
+  const tab = search.get('tab');
   // Le carnet du Client reste dans son chantier ; un Artisan titulaire n'est pas toujours membre du chantier.
   const carnet = client ? CARNET_PATH.exec(pathname) : null;
-  const match = CHANTIER_PATH.exec(pathname) ?? carnet;
+  const followUp = NATIVE_FOLLOW_PATH.exec(pathname);
+  const match = CHANTIER_PATH.exec(pathname) ?? carnet ?? followUp;
   const id = match?.[1] ?? '';
   const decisionCount = useDecisionNavigationCount(id);
   const closed = useClosedProjectTabs(id);
   const folded = useFoldedProjectTabs(id);
   const unread = useUnreadTotal();
-  const current = carnet ? 'proofs' : resolveProjectTab(tab) ?? 'today';
+  const current = carnet ? 'proofs' : followUp ? nativeProjectTab(search.get('section')) : resolveProjectTab(tab) ?? 'today';
   type Item = { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null };
   const items: Item[] = match
     ? mobileBarTabs([...closed, ...folded]).map(key => ({ key, label: key === 'today' ? 'Synthèse' : PROJECT_TABS.find(entry => entry.id === key)!.label, href: `/app/projects/${id}?tab=${projectTabSlug(key)}`, icon: projectTabIcons[key], on: current === key, badge: key === 'decisions' ? decisionCount : undefined }))
@@ -98,12 +121,12 @@ function MobileTabBar({ pathname, staff, client, engineer, supplier, onMore }: {
     ];
   if (staff && !match) return null;
   const more = match ? !items.some(item => item.on) : false;
-  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} onMore={onMore} />;
+  return <MobileNavigation items={items} more={more} unread={unread} chantier={!!match} menuOpen={menuOpen} onMore={onMore} />;
 }
 
-export function MobileNavigation({ items, more, unread, chantier, onMore, select }: {
+export function MobileNavigation({ items, more, unread, chantier, menuOpen, onMore, select }: {
   items: { key: string; label: string; href: string; icon: LucideIcon; on: boolean; badge?: number | null }[];
-  more: boolean; unread: number; chantier: boolean; onMore: () => void; select?: (index: number) => void;
+  more: boolean; unread: number; chantier: boolean; menuOpen: boolean; onMore: () => void; select?: (index: number) => void;
 }) {
   const base = 'relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition';
   return <nav aria-label={chantier ? 'Navigation du chantier' : 'Navigation principale'} data-testid="mobile-tab-bar" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
@@ -111,15 +134,18 @@ export function MobileNavigation({ items, more, unread, chantier, onMore, select
       {items.map((item, index) => { const Icon = item.icon; return <Link key={item.key} href={item.href} onClick={select ? event => { event.preventDefault(); select(index); } : undefined} scroll={false} aria-current={item.on ? 'page' : undefined} className={[base, item.on ? 'text-teal' : 'text-black/55'].join(' ')}>
         <span className="relative"><Icon size={21} strokeWidth={item.on ? 2.2 : 1.8} aria-hidden="true" />{item.badge !== undefined && (item.badge === null || item.badge > 0) && <span data-testid={item.key === 'decisions' ? 'decision-navigation-count' : undefined} className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-vif px-1 text-center text-[10px] font-bold leading-4 text-ink">{item.badge === null ? '—' : item.badge}</span>}</span>
         <span className="max-w-full truncate">{item.label}</span></Link>; })}
-      <button type="button" onClick={onMore} aria-haspopup="dialog" className={[base, more ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
+      <button type="button" onClick={onMore} aria-haspopup="dialog" aria-expanded={menuOpen} className={[base, more || menuOpen ? 'text-teal' : 'text-black/55'].join(' ')}><span className="relative"><Menu size={21} strokeWidth={1.8} aria-hidden="true" />{unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-clay" />}</span><span>Plus</span></button>
     </div>
   </nav>;
 }
 
 /** En-tête mobile : nom de l'écran courant à côté du logo (maquette validée). */
 function MobileScreenName({ pathname, fallback, staff }: { pathname: string; fallback: string; staff: boolean }) {
-  const tab = useSearchParams().get('tab');
-  const name = staff ? '' : screenName(pathname, tab);
+  const search = useSearchParams();
+  const tab = search.get('tab');
+  const name = staff ? '' : NATIVE_FOLLOW_PATH.test(pathname)
+    ? ({ planning: 'Suivi du chantier', journal: 'Carnet de chantier', metres: 'Quantités réalisées', perimetre: 'Modifications des travaux', choix: 'Choix du Client', versements: 'Paiements', reception: 'Réception', documents: 'Documents', conditions: 'Conditions et échéances' } as Record<string, string>)[search.get('section') ?? 'planning'] ?? 'Suivi du chantier'
+    : screenName(pathname, tab);
   return <span className={staff ? 'block truncate text-[10px] font-semibold text-black/55' : 'min-w-0 truncate text-sm font-medium text-black/55'}>{name || fallback}</span>;
 }
 
@@ -356,7 +382,7 @@ export default function RoleNav() {
         <Suspense fallback={<span className="truncate text-sm font-medium text-black/55">{workspaceLabel}</span>}><MobileScreenName pathname={pathname} fallback={workspaceLabel} staff={false} /></Suspense>
       </div>
     </header>}
-    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} supplier={supplier} onMore={() => setOpen(true)} /></Suspense>
+    <Suspense fallback={null}><MobileTabBar pathname={pathname} staff={staff} client={has('client') && workspace === 'client'} engineer={engineer} supplier={supplier} menuOpen={open} onMore={() => setOpen(true)} /></Suspense>
     <aside className={['hidden w-64 shrink-0 border-r lg:flex lg:flex-col', darkMenu ? 'border-night bg-night text-white' : 'border-deck-line bg-deck-card'].join(' ')}>
       <div className={'sticky top-0 flex h-dvh min-h-0 flex-col p-4'}>
        <div className={'flex min-h-0 flex-1 flex-col'}>

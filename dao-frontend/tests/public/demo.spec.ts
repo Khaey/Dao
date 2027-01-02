@@ -1,8 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 
 test.setTimeout(100000);
-test.use({actionTimeout:15000});
-async function enter(page:Page, role:'Artisan'|'Client') {
+test.use({actionTimeout:15000,screenshot:'off',trace:'off',video:'off'});
+async function enter(page:Page, role:'Artisan'|'Client'|'Architecte') {
   await page.getByRole('button',{name:new RegExp(role)}).click();
   const app=page.frameLocator('iframe');
   await expect(app.locator('[data-app-content]')).toBeVisible({timeout:15000});
@@ -20,7 +20,7 @@ function monitor(page:Page,info:TestInfo) {
     const app=page.frameLocator('iframe');
     await expect(page.getByText(info.project.name==='mobile'?'Démo':'Mode démonstration',{exact:true})).toBeVisible();
     expect(await app.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-    await page.screenshot({path:info.outputPath(label+'.png')});
+    if (!label.startsWith('budget')) await page.screenshot({path:info.outputPath(label+'.png')});
     expect(effects).toEqual([]);
   };
 }
@@ -37,7 +37,45 @@ test('Artisan · même suivi et même carnet que le compte connecté',async({pag
   await awarded.getByRole('link',{name:'Suivi du chantier'}).first().click();
   await expect(a.locator('#follow-up-title')).toContainText('Suivi du chantier');
   await expect(a.getByText('Carrelage intérieur',{exact:true}).first()).toBeVisible();
-  await capture('suivi');
+  const sections=a.getByRole('navigation',{name:'Sections du suivi'});
+  await expect(sections.getByRole('button',{name:'Carnet de chantier'})).toBeVisible();
+  await expect(sections.getByRole('button',{name:'Paiements'})).toBeVisible();
+  if(info.project.name==='mobile') {
+    expect(await sections.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+    const tabs=await sections.getByRole('button').evaluateAll(items=>items.map(el=>({top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height})));
+    expect(new Set(tabs.map(tab=>tab.top)).size).toBe(1);
+    expect(tabs.every(tab=>tab.height>=44)).toBe(true);
+    const first=sections.getByRole('button',{name:'Lots et planning',exact:true});
+    const journal=sections.getByRole('button',{name:'Carnet de chantier',exact:true});
+    await sections.getByRole('button').last().focus();
+    expect(await sections.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+    await first.focus();
+    await first.press('Tab');
+    await expect(journal).toBeFocused();
+    await journal.press('Enter');
+    await expect(journal).toHaveAttribute('aria-current','true');
+    const payments=sections.getByRole('button',{name:'Paiements',exact:true});
+    await payments.tap();
+    await expect(payments).toHaveAttribute('aria-current','true');
+    await first.click();
+    await expect(first).toHaveAttribute('aria-current','true');
+  }
+  await capture('suivi-onglets');
+  const action=a.getByRole('button',{name:'Déclarer l’avancement',exact:true});
+  await expect(action).toHaveCSS('background-color','rgb(242, 107, 29)');
+  await expect(action).toHaveCSS('color','rgb(16, 27, 26)');
+  const contrast=await action.evaluate(el=>{
+    const css=getComputedStyle(el);
+    const luminance=(rgb:string)=>{
+      const channels=(rgb.match(/\d+/g)??[]).slice(0,3).map(Number).map(n=>n/255).map(n=>n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4);
+      return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+    };
+    const foreground=luminance(css.color),background=luminance(css.backgroundColor);
+    return (Math.max(foreground,background)+0.05)/(Math.min(foreground,background)+0.05);
+  });
+  expect(contrast).toBeGreaterThanOrEqual(4.5);
+  await action.scrollIntoViewIfNeeded();
+  await capture('suivi-action');
   await a.getByRole('button',{name:'Carnet de chantier'}).click();
   await expect(a.getByText("30 m² posés sur 150 m²",{exact:true})).toBeVisible();
   await a.getByText('Déclarer un avancement',{exact:true}).click();
@@ -81,6 +119,15 @@ test('Client · synthèse, budget, planning et preuves du dossier',async({page},
   await go('Budget');
   await expect(app.getByTestId('budget-payments').locator('dd')).toHaveText(['227 900 TND','103 600 TND']);
   await expect(app.locator('main')).toContainText('Études et implantation');
+  const tiles=app.getByTestId('project-budget-tiles');
+  await expect(tiles.locator(':scope > div')).toHaveCount(4);
+  expect(await tiles.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(4);
+  const changes=tiles.locator(':scope > div').nth(2);
+  await expect(changes).toContainText('Aucune');
+  await expect(changes).toContainText('modification acceptée');
+  await expect(changes).not.toContainText('—');
+  await tiles.scrollIntoViewIfNeeded();
+  await capture('budget-indicateurs');
   await app.getByTestId('budget-payments').scrollIntoViewIfNeeded();
   const tile=app.getByRole('row').filter({hasText:'Carrelage intérieur'}).filter({hasText:/8\s*100/}).first();
   await expect(tile).toContainText(/16\s*200\s*TND[\s\S]*8\s*100\s*TND[\s\S]*8\s*100\s*TND/);
@@ -236,3 +283,90 @@ for(const first of ['plinthes','carrelage'] as const){
     }
   });
 }
+
+
+test('Une route absente en démo affiche une sortie et revient à l’accueil',async({page},info)=>{
+  const capture=monitor(page,info);
+  await page.goto('/demo',{waitUntil:'networkidle'});
+  const app=await enter(page,'Client');
+  await expect(app.getByTestId('dashboard-counters')).toBeVisible();
+  await app.locator('body').evaluate(body=>{const a=document.createElement('a');a.href='/app/demo-route-inexistante';body.append(a);a.click();a.remove();});
+  await expect(app.getByText('Cette page de démonstration est indisponible.',{exact:true})).toBeVisible();
+  await capture('route-indisponible');
+  await app.getByRole('button',{name:'Retour à l’accueil'}).click();
+  await expect(app.getByTestId('dashboard-counters')).toBeVisible();
+  await capture('retour-accueil');
+});
+
+test('Architecte · missions, étude, contrôle et honoraires fictifs',async({page},info)=>{
+  const capture=monitor(page,info);
+  await page.goto('/demo',{waitUntil:'networkidle'});
+  const app=await enter(page,'Architecte');
+  await expect(app.getByRole('heading',{name:'À faire',exact:true})).toBeVisible();
+  await expect(app.locator('main')).toContainText('Étude de rénovation du séjour');
+  await capture('architecte-dashboard');
+  const route=async(href:string)=>app.locator('body').evaluate((body,href)=>{const a=document.createElement('a');a.href=href;body.append(a);a.click();a.remove();},href);
+  await route('/app/engineering/mandates');
+  await expect(app.locator('main')).toContainText('Villa Jasmin');
+  await expect(app.locator('main')).toContainText('Appartement Les Berges');
+  await capture('architecte-mandats');
+  await route('/app/engineering/studies');
+  await expect(app.getByText('Étude de rénovation du séjour',{exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Démarrer',exact:true}).click();
+  await expect(app.getByRole('button',{name:'Transmettre au Client',exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Ajouter le plan fictif',exact:true}).click();
+  await expect(app.getByText('Plan fictif ajouté. Aucun fichier réel n’a été envoyé.',{exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Consulter',exact:true}).click();
+  await expect(app.getByRole('img',{name:'Plan fictif de démonstration'})).toBeVisible();
+  await capture('architecte-etudes');
+  await app.getByRole('button',{name:'Fermer l’aperçu',exact:true}).click();
+  await app.getByRole('button',{name:'Transmettre au Client',exact:true}).click();
+  await expect(app.getByText('Transmise',{exact:true})).toBeVisible();
+  await route('/app/engineering/controls?lot=00000000-0000-4000-8000-000000000701');
+  await expect(app.locator('main')).toContainText('Carrelage intérieur');
+  await capture('architecte-controles');
+  await route('/app/engineering/offers?lot=00000000-0000-4000-8000-000000100700');
+  await expect(app.locator('main')).toContainText('Carrelage séjour et cuisine');
+  await expect(app.locator('main')).not.toContainText('Carthage Carrelage');
+  await expect(app.locator('main')).not.toContainText(/9\s*400\s*TND/);
+  await capture('architecte-offres');
+  await route('/app/engineering/payments');
+  await expect(app.getByRole('button',{name:'J’ai reçu',exact:true})).toBeVisible();
+  await expect(app.locator('main')).toContainText(/1\s*200\s*TND/);
+  await app.getByRole('button',{name:'J’ai reçu',exact:true}).click();
+  await expect(app.getByText(/confirmé par l’architecte/)).toBeVisible();
+  await capture('architecte-paiement-confirme');
+  await route('/app/engineering/qualifications');
+  await expect(app.locator('main')).toContainText('Architecture (fictif)');
+  await capture('architecte-dossier');
+  await route('/app/projects/00000000-0000-4000-8000-000000000001');
+  await expect(app.getByText('Cette page de démonstration est indisponible.',{exact:true})).toBeVisible();
+  await expect(app.getByRole('group',{name:'Ce chantier'})).toHaveCount(0);
+  await capture('architecte-acces-refuse');
+  await page.getByRole('button',{name:'Changer de rôle'}).click();
+  await enter(page,'Client');
+  await route('/app/projects/00000000-0000-4000-8000-000000100001?tab=equipe');
+  await expect(app.getByText('Étude de rénovation du séjour',{exact:true})).toBeVisible();
+  const review=app.getByRole('button',{name:'Revue technique terminée',exact:true});
+  const receive=app.getByRole('button',{name:'Réception technique',exact:true});
+  await expect(receive).toHaveCSS('background-color','rgb(242, 107, 29)');
+  await expect(receive).toHaveCSS('color','rgb(16, 27, 26)');
+  await expect(review).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(review).toHaveCSS('border-top-style','solid');
+  await review.scrollIntoViewIfNeeded();
+  await capture('client-revue-action');
+  await review.click();
+  await expect(app.getByText('Revue technique enregistrée.',{exact:true})).toBeVisible();
+  await app.getByRole('button',{name:'Réception technique',exact:true}).click();
+  await expect(app.getByText('Reçue techniquement',{exact:true})).toBeVisible();
+  await capture('client-reception-etude');
+  await page.getByRole('button',{name:'Changer de rôle'}).click();
+  await enter(page,'Architecte');
+  await route('/app/engineering/payments');
+  await expect(app.getByText(/confirmé par l’architecte/)).toBeVisible();
+  await page.getByRole('button',{name:'Recommencer'}).click();
+  await enter(page,'Architecte');
+  await route('/app/engineering/payments');
+  await expect(app.getByRole('button',{name:'J’ai reçu',exact:true})).toBeVisible();
+  await capture('architecte-reset');
+});

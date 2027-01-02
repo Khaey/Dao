@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // The mandatory aggregate check is only green when both independent browser
-// projects actually ran the complete 98-test inventory with no omissions.
+// projects actually ran the complete 106-test inventory with no omissions.
 export function verifyProjectReport(report, project, expected = 98) {
-  if (!Number.isInteger(expected) || expected < 1 || expected > 98) throw Error('Invalid expected test count');
+  if (!Number.isInteger(expected) || expected < 1 || expected > 106) throw Error('Invalid expected test count');
   if (!['desktop', 'mobile'].includes(project)) throw Error('Unknown browser project');
   const stats = report?.stats;
   if (!stats || stats.expected !== expected || stats.unexpected !== 0 ||
@@ -44,7 +44,7 @@ export function verifyPartition(full, first, second, project, shard) {
   const a = inventory(first);
   const b = inventory(second);
   const combined = [...a, ...b].sort();
-  if (![98, 104].includes(all.length) || combined.length !== all.length ||
+  if (![98, 104, 106].includes(all.length) || combined.length !== all.length ||
       all.some((line, index) => line !== combined[index])) {
     throw Error('Shard inventories overlap or omit tests from the project');
   }

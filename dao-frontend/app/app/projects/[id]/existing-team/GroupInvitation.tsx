@@ -13,7 +13,7 @@ type Claim = { claimant_id:string; display_name:string|null; business_name:strin
 type State = { artisan_id:string; invitation_id:string|null; status:string|null; expires_at:string|null; claim:Claim|null };
 type Contact = { id:string; name:string; email:string|null; phone:string|null };
 
-export default function GroupInvitation({ projectId, artisans }: {projectId:string;artisans:Contact[]}) {
+export default function GroupInvitation({ projectId, artisans, onChanged, revision=0 }: {projectId:string;artisans:Contact[];onChanged?:()=>void;revision?:number}) {
   const [states,setStates]=useState<State[]>([]), [loading,setLoading]=useState(true);
   const [prepared,setPrepared]=useState<(PreparedInvitation & {artisanId:string;link:string})|null>(null);
   const [pending,setPending]=useState<string|null>(null), [error,setError]=useState(''), [copied,setCopied]=useState(false);
@@ -28,14 +28,14 @@ export default function GroupInvitation({ projectId, artisans }: {projectId:stri
     } catch {setError('Impossible de charger les invitations.');}
     finally{setLoading(false);}
   },[projectId]);
-  useEffect(()=>{void reload();},[reload]);
+  useEffect(()=>{void reload();},[reload,revision]);
   async function issue(a:Contact) {
     setPending(a.id);setError('');setCopied(false);
     try{
       const {data,error}=await supabaseBrowser().rpc('invite_existing_team_v2',{p_artisan_id:a.id,p_email:a.email||null});
       if(error) throw error;
       setPrepared({id:data.id,token:data.token,hasEmail:Boolean(a.email),artisanId:a.id,link:`${window.location.origin}/invite/${data.token}`});
-      await reload();
+      await reload();onChanged?.();
     }catch{setError('Impossible de préparer cette invitation.');}
     finally{setPending(null);}
   }
@@ -47,19 +47,19 @@ export default function GroupInvitation({ projectId, artisans }: {projectId:stri
     try {
       const {error}=await supabaseBrowser().rpc('review_direct_invitation_claim_1114',{p_invitation_id:s.invitation_id,p_claimant_id:s.claim.claimant_id,p_confirm:confirm});
       if(error) throw error;
-      if(!confirm)setPrepared(null);await reload();
+      if(!confirm)setPrepared(null);await reload();onChanged?.();
     }catch{setError('Impossible de confirmer cette identité. Actualisez le statut.');}
     finally{setPending(null);}
   }
   async function revoke(s:State) {
     if(!s.invitation_id||!await ask({title:'Annuler cette invitation ?',text:'Le lien ne pourra plus être utilisé.',confirm:'Annuler l’invitation'}))return;
     setPending(s.artisan_id);setError('');
-    try {await projectApi('/api/projects/invitations/revoke',{invitation_id:s.invitation_id});setPrepared(null);await reload();}
+    try {await projectApi('/api/projects/invitations/revoke',{invitation_id:s.invitation_id});setPrepared(null);await reload();onChanged?.();}
     catch{setError('Impossible d’annuler cette invitation.');}
     finally{setPending(null);}
   }
   return <section className="space-y-4 rounded-panel border border-deck-line bg-deck-card p-4 sm:p-6">
-    {dialog}<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-ink">Vos artisans</h2><button className={secondaryAction} disabled={loading||!!pending} onClick={()=>void reload()}>Actualiser</button></div>
+    {dialog}<div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold text-ink">Vos artisans</h2><button className={secondaryAction} disabled={loading||!!pending} onClick={async()=>{await reload();onChanged?.();}}>Actualiser</button></div>
     {loading&&<p role="status" className="text-sm text-ink/65">Chargement…</p>}
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
     {!loading&&artisans.map(a=>{
@@ -71,7 +71,7 @@ export default function GroupInvitation({ projectId, artisans }: {projectId:stri
       const text=link?`Je vous invite à rejoindre votre chantier sur D.A.O. : ${link.link}`:'';
       return <article key={a.id} className="min-w-0 space-y-3 rounded-xl border border-deck-line p-3 sm:p-4">
         <div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold break-words">{a.name}</h3><Pill tone={status==='accepted'?'teal':'neutral'}>{label}</Pill></div>
-        {status!=='accepted'&&status!=='pending'&&allowed&&<button type="button" className={primaryAction} disabled={!!pending||!s} onClick={()=>void issue(a)}><UserPlus size={16}/>Inviter cet artisan</button>}
+        {status!=='accepted'&&status!=='pending'&&allowed&&<button type="button" className={secondaryAction} disabled={!!pending||!s} onClick={()=>void issue(a)}><UserPlus size={16}/>Inviter cet artisan</button>}
         {status==='pending'&&s?.claim&&!s.claim.approved&&<div className="space-y-2 bg-sand/60 rounded-xl p-3">
           <p className="text-sm text-ink/70">Ce compte demande à rejoindre vos lots :</p><p className="font-semibold break-words">{s.claim.business_name||s.claim.display_name||'Compte Artisan'}</p>{s.claim.business_name&&s.claim.display_name&&<p className="text-sm break-words">{s.claim.display_name}</p>}
           <div className="flex flex-wrap gap-2"><button className={primaryAction} disabled={!!pending} onClick={()=>void review(s,true)}>C’est bien mon artisan</button><button className={secondaryAction} disabled={!!pending} onClick={()=>void review(s,false)}>Ce n’est pas lui</button></div>

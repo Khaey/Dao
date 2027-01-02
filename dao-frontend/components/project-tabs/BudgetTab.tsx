@@ -12,15 +12,17 @@ import { isReady } from '../client/CommercialProgress';
 import ProjectBudget, { useProjectBudget } from '../execution-native/ProjectBudget';
 import GlobalCost, { useDirectSpend } from '../supply/GlobalCost';
 import { SupplyCard } from '../supply/BuyerPages';
+import HolderLotFinances from './HolderLotFinances';
 export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const { activeRequests, budgetWarning, canEdit, commercial, id, isClient, lotName, lotStatus, project, requestCountLabel, toneOf, totalLotBudget } = ctx;
   // Le rôle concerne ce chantier. L’API Budget vérifie elle-même chaque lecture.
   const viewer = ctx.trackedDecisions.view;
   const manager = viewer?.projectId === id && viewer?.viewerRole === 'manager';
-  const canRead = isClient || canEdit || manager;
+  const canRead = isClient || manager;
   const read = useProjectBudget(canRead ? id : null);
   const snapshot = read.data;
   const spend = useDirectSpend(isClient ? id : null);
+  if (!canRead) return <HolderLotFinances projectId={id} />;
   const lots = new Map(snapshot?.lots.map(lot => [lot.requestId, lot]));
   const budgetRows: BudgetRow[] = activeRequests.map((request, index) => ({ request, index }));
   const agreedOf = (request: BudgetRow['request']) => {
@@ -35,7 +37,7 @@ export default function BudgetTab({ ctx }: { ctx: ProjectDetailContext }) {
   const money = (value: number | null) => value === null ? <span className="text-ink/50">—</span> : <span className="whitespace-nowrap tabular-nums">{formatTnd(value)}</span>;
   const showAwarded = snapshot && (snapshot.awarded.count > 0 || (isClient && isReady(commercial) && commercial.publications.length > 0));
   const budgetColumns: DataColumn<BudgetRow>[] = [
-    { id: 'lot', header: 'Lot', cell: ({ request, index }) => { const [Icon, color] = lotIcon(lotName(request, index)); return <span className="flex items-center gap-2.5"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="block min-w-0"><span className="block font-semibold text-ink">{lotName(request, index)}</span><span className="block text-xs text-ink/60">{request.trade_name ?? 'Métier à préciser'}</span></span></span>; }, sortValue: ({ request, index }) => lotName(request, index) },
+    { id: 'lot', header: 'Lot', cell: ({ request, index }) => { const [Icon, color] = lotIcon(lotName(request, index)); return <span className="flex items-center gap-2.5"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="block min-w-0"><span className="block font-semibold text-ink">{lotName(request, index)}</span><span className="block text-xs text-ink/60">{request.trade_name ?? 'Métier à préciser'}</span>{ctx.workItems.state === 'ready' && ctx.workLots.get(request.id)?.items.length === 0 && <span className="block text-xs text-ink/65">Aucun ouvrage détaillé</span>}</span></span>; }, sortValue: ({ request, index }) => lotName(request, index) },
     { id: 'budget', header: 'Budget saisi', stackLabel: 'Budget', cell: ({ request }) => <span className="whitespace-nowrap tabular-nums">{formatTnd(request.budget_millimes)}</span>, sortValue: ({ request }) => Number(request.budget_millimes ?? -1), align: 'right', width: '6.5rem' },
     ...(showAwarded ? [
       { id: 'awarded', header: 'Attribué', stackLabel: 'Attribué', cell: ({ request }: BudgetRow) => money(agreedOf(request)), sortValue: ({ request }: BudgetRow) => agreedOf(request) ?? -1, align: 'right' as const, width: '6.5rem' },

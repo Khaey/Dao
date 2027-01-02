@@ -28,7 +28,7 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
   const dated = (rows ?? []).filter(row => row.bar);
   const next = dated.filter(row => row.bar!.start >= today).sort((a, b) => a.bar!.start.localeCompare(b.bar!.start))[0];
   const done = (rows ?? []).filter(row => (row.progress?.percent ?? 0) >= 100).length;
-  const loading = publishedLike && rows === null;
+  const loading = rows === null;
   return <>
     <div className={summaryGrid} data-testid="planning-tiles">
       <SummaryTile icon={<CalendarDays size={20} />} value={loading ? '…' : String(dated.length)} label={dated.length === 1 ? 'lot planifié' : 'lots planifiés'} />
@@ -38,13 +38,12 @@ export function PlanningOverview({ id, publishedLike, rows, planError, maxDelay,
     </div>
     <section aria-labelledby="planning-lots-title" className={card}>
       <h2 id="planning-lots-title" className="mb-3.5 text-[19px] font-bold leading-normal text-ink">Planning des lots attribués</h2>
-      {!publishedLike && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué : le planning apparaît dès la première attribution.</p>}
       {loading && <p role="status" className="text-sm text-[#6b6f6e]">Chargement du planning…</p>}
-      {planError === 'refused' && <p className="text-sm text-ink">Le planning s’ouvre aux entreprises une fois un lot attribué.</p>}
-      {planError === 'failed' && <p role="alert" className="text-sm text-ink">Le planning est momentanément indisponible. Le suivi du chantier reste accessible par le lien ci-dessus.</p>}
+      {planError === 'refused' && <p className="text-sm text-ink">Accès au planning refusé.</p>}
+      {planError === 'failed' && <p role="alert" className="text-sm text-ink">Suivi du projet temporairement indisponible.</p>}
       {rows && rows.length > 0 && <PlanningGantt rows={rows} today={today} />}
-      {publishedLike && rows && rows.length === 0 && !planError && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué ne porte encore de dates.</p>}
-      {publishedLike && <p className="mt-3 text-right"><Link href={`/app/native-execution/${id}?section=planning`} className={link}>Ouvrir le suivi du chantier →</Link></p>}
+      {rows && rows.length === 0 && !planError && <p className="text-sm text-[#6b6f6e]">Aucun lot attribué</p>}
+      {(publishedLike || (rows !== null && rows.length > 0 && !planError)) && <p className="mt-3 text-right"><Link href={`/app/native-execution/${id}?section=planning`} className={link}>Ouvrir le suivi du chantier →</Link></p>}
     </section>
   </>;
 }
@@ -59,14 +58,13 @@ export default function PlanningTab({ ctx }: { ctx: ProjectDetailContext }) {
   const today = useMemo(() => tunisDay(), []);
 
   useEffect(() => {
-    if (!publishedLike) { setRows([]); return; }
     const controller = new AbortController();
     setRows(null); setPlanError(false);
     readNativeExecutionPlan(id, controller.signal).then(plan => {
       const awarded = new Set(plan.lots.filter(lot => lot.award).map(lot => lot.requestId));
       setRows(buildGanttModel(plan).rows.filter(row => row.kind === 'lot' && awarded.has(row.requestId)));
     }, reason => { if (!controller.signal.aborted) { setRows([]); setPlanError(reason instanceof NativePlanReadError && reason.status === 403 ? 'refused' : 'failed'); } });
-    supabaseBrowser().rpc('schedule_delays_v1', { p_project_id: id }).then(({ data, error }) => { if (!controller.signal.aborted) setDelays(error ? null : (data as DelaysSnapshot)); }, () => undefined);
+    if (publishedLike) supabaseBrowser().rpc('schedule_delays_v1', { p_project_id: id }).then(({ data, error }) => { if (!controller.signal.aborted) setDelays(error ? null : (data as DelaysSnapshot)); }, () => undefined);
     return () => controller.abort();
   }, [id, publishedLike]);
 

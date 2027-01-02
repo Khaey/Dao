@@ -4,13 +4,14 @@
 import { ServerTimeoutError, timedFetch } from './timed-fetch';
 import { supabaseBrowser } from './supabase-browser';
 
-export type JournalLot = { awardItemId: string; title: string; contractorName: string; canWrite: boolean; percent: number; places: string[] };
-export type JournalObservation = { id: string; createdAt: string; outcome: 'acknowledged' | 'disputed' | 'technical_validated' | 'question'; reason: string | null; reply: { body: string; createdAt: string } | null };
+export type ProgressAgreement = 'not_started' | 'pending' | 'confirmed' | 'contested' | 'evidence_requested';
+export type JournalLot = { awardItemId: string; title: string; contractorName: string; canWrite: boolean; percent: number; declaredPercent: number | null; agreementStatus: ProgressAgreement; places: string[] };
+export type JournalObservation = { id: string; createdAt: string; outcome: 'acknowledged' | 'disputed' | 'technical_validated' | 'question' | 'progress_confirmed' | 'evidence_requested'; reason: string | null; reply: { body: string; createdAt: string } | null };
 export type JournalPhoto = { documentId: string; mime: string; name: string; url?: string | null };
-export type JournalEntry = { id: string; createdAt: string; awardItemId: string; note: string; place: string | null; percent: number | null; previousPercent: number | null; photos: JournalPhoto[]; observations: JournalObservation[] };
+export type JournalEntry = { id: string; createdAt: string; awardItemId: string; note: string; place: string | null; percent: number | null; previousPercent: number | null; agreementStatus: ProgressAgreement; officialPercent: number; isCurrentDeclaration: boolean; photos: JournalPhoto[]; observations: JournalObservation[] };
 export type PhotoJournal = { projectId: string; projectTitle: string; role: 'client' | 'contractor'; lots: JournalLot[]; entries: JournalEntry[]; next: string | null };
 export type PendingPhoto = { key: string; blob: Blob; documentId?: string; sent?: boolean };
-export type PendingEntry = { key: string; userId: string; projectId: string; awardItemId: string; note: string; place: string | null; percent: number | null; createdAt: string; photos: PendingPhoto[]; error?: string };
+export type PendingEntry = { key: string; userId: string; projectId: string; awardItemId: string; eventId?: string; note: string; place: string | null; percent: number | null; createdAt: string; photos: PendingPhoto[]; error?: string };
 
 export class JournalError extends Error { constructor(readonly status: number, readonly code: string, message: string) { super(message); } }
 
@@ -25,7 +26,7 @@ async function call<T>(path: string, body?: object): Promise<T> {
 const PATH = '/api/projects/site-photos';
 export const readJournal = (projectId: string, options: { event?: string; before?: string } = {}) =>
   call<PhotoJournal>(`${PATH}?${new URLSearchParams({ project_id: projectId, ...(options.event ? { event_id: options.event } : {}), ...(options.before ? { before: options.before } : {}) })}`);
-export const answerEntry = (eventId: string, outcome: 'acknowledged' | 'question' | 'disputed', reason: string | null, key: string) => call(PATH, { action: 'answer', eventId, outcome, reason, key });
+export const answerEntry = (eventId: string, outcome: 'acknowledged' | 'question' | 'disputed' | 'progress_confirmed' | 'evidence_requested', reason: string | null, key: string) => call(PATH, { action: 'answer', eventId, outcome, reason, key });
 export const replyToClient = (observationId: string, body: string) => call(PATH, { action: 'reply', observationId, body });
 
 /** Pas de réseau, serveur lent ou en panne : l'envoi attend. Tout autre refus demande une action de l'utilisateur. */
@@ -107,7 +108,9 @@ async function sendEntry(entry: PendingEntry) {
     await run('pending', 'readwrite', store => store.put(entry)); // Reprise à la photo suivante après une coupure.
   }
   try {
-    await call(PATH, { action: 'send', awardItemId: entry.awardItemId, note: entry.note, place: entry.place, percent: entry.percent, documentIds: entry.photos.map(photo => photo.documentId), key: entry.key });
+    const documentIds = entry.photos.map(photo => photo.documentId);
+    if (entry.eventId) await call(PATH, { action: 'attach', eventId: entry.eventId, documentIds, key: entry.key });
+    else await call(PATH, { action: 'send', awardItemId: entry.awardItemId, note: entry.note, place: entry.place, percent: entry.percent, documentIds, key: entry.key });
   } catch (error) {
     if (error instanceof JournalError && error.code === 'PHOTO_MISSING') await run('pending', 'readwrite', store => store.put({ ...entry, photos: entry.photos.map(photo => ({ ...photo, sent: false })) }));
     throw error;

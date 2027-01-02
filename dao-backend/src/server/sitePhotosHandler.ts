@@ -59,7 +59,7 @@ export function createSitePhotosHandler({ db, service, resolveActor, signUpload,
         const project = query.get('project_id'), event = query.get('event_id'), before = query.get('before');
         const cursor = before === null ? null : /^(\d{4}-\d{2}-\d{2}T[\d:.]{8,15}(?:Z|\+00:00))~([0-9a-f-]{36})$/i.exec(before);
         if (!id(project) || (event !== null && !id(event)) || (before !== null && (!cursor || !id(cursor[2])))) return fail(400, 'BAD_REQUEST', 'Paramètres invalides.');
-        const { data, error } = await db.rpc('site_photo_journal_v1', { p_project_id: project, p_event_id: event, p_before_created_at: cursor?.[1] ?? null, p_before_id: cursor?.[2] ?? null, p_limit: 20 });
+        const { data, error } = await db.rpc('site_photo_journal_v2', { p_project_id: project, p_event_id: event, p_before_created_at: cursor?.[1] ?? null, p_before_id: cursor?.[2] ?? null, p_limit: 20 });
         if (error) return refused(error);
         const last = data.entries.length === 20 ? data.entries.at(-1) : null;
         const photos = data.entries.flatMap((entry: any) => entry.photos).filter((photo: any) => String(photo.mime).startsWith('image/'));
@@ -91,9 +91,18 @@ export function createSitePhotosHandler({ db, service, resolveActor, signUpload,
         if (error) return refused(error);
         return Response.json({ data }, { headers });
       }
+      if (body.action === 'attach') {
+        const { eventId, documentIds, key } = body;
+        if (!only(body, ['eventId', 'documentIds', 'key']) || !id(eventId) || !Array.isArray(documentIds) || documentIds.length < 1 || documentIds.length > 10 || !documentIds.every(id) || !KEY.test(String(key))) return bad();
+        const problem = (await Promise.all(documentIds.map(document => checkPhoto(document, actor.id)))).find(Boolean);
+        if (problem) return problem;
+        const { data, error } = await db.rpc('site_photo_attach_v1', { p_event_id: eventId, p_document_ids: documentIds, p_idempotency_key: key });
+        if (error) return refused(error);
+        return Response.json({ data }, { headers });
+      }
       if (body.action === 'answer') {
         const { eventId, outcome, reason = null, key } = body;
-        if (!only(body, ['eventId', 'outcome', 'reason', 'key']) || !id(eventId) || !['acknowledged', 'question', 'disputed'].includes(outcome) || (reason !== null && typeof reason !== 'string') || !KEY.test(String(key))) return bad();
+        if (!only(body, ['eventId', 'outcome', 'reason', 'key']) || !id(eventId) || !['acknowledged', 'question', 'disputed', 'progress_confirmed', 'evidence_requested'].includes(outcome) || (reason !== null && typeof reason !== 'string') || !KEY.test(String(key))) return bad();
         const { data, error } = await db.rpc('record_site_observation', { p_event_id: eventId, p_outcome: outcome, p_reason: reason, p_idempotency_key: key });
         if (error) return refused(error);
         return Response.json({ data: { id: data.id } }, { headers });

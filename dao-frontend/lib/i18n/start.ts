@@ -5,8 +5,8 @@ export async function startLanguage() {
   if (currentLanguage() !== 'ar') return () => undefined;
   const root = document.documentElement;
   try {
-    const [{ createTranslator }, { translatePage }, dictionary] = await Promise.all([import('./translate'), import('./dom'), import('./ar-tn.json')]);
-    const translate = createTranslator(dictionary.default as Record<string, string>);
+    const [{ createTranslator }, { translatePage }, dictionary, directDictionary] = await Promise.all([import('./translate'), import('./dom'), import('./ar-tn.json'), import('./direct-offers-ar.json')]);
+    const translate = createTranslator({ ...directDictionary.default, ...dictionary.default } as Record<string, string>);
     const stop = translatePage(document, translate);
     const { confirm, alert } = window;
     window.confirm = message => confirm.call(window, translate(String(message ?? '')) ?? message);

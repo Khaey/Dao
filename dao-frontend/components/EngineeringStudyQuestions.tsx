@@ -13,6 +13,8 @@ export default function EngineeringStudyQuestions({studyId}:{studyId:string}){
   const [answers,setAnswers]=useState<Answer[]>([]);
   const [attachments,setAttachments]=useState<Attachment[]>([]);
   const [actor,setActor]=useState('');
+  const [demo,setDemo]=useState(false);
+  useEffect(()=>{setDemo(window.origin==='null');},[]);
   const [draft,setDraft]=useState('');
   const [responses,setResponses]=useState<Record<string,string>>({});
   const [busy,setBusy]=useState(false);
@@ -62,6 +64,7 @@ export default function EngineeringStudyQuestions({studyId}:{studyId:string}){
   }
   return <section className="mt-4 border-t border-black/10 pt-3 text-sm">
     <h4 className="font-semibold">Questions techniques de l’étude</h4>
+    {demo&&<p className="mt-1 text-xs text-ink/75">Questions fictives : pièces jointes personnelles désactivées.</p>}
     {error&&<p role="alert" className="mt-2 text-red-700">{error}</p>}
     <ul className="mt-2 space-y-3">{questions.map(question=>{
       const replies=answers.filter(answer=>answer.question_id===question.id);
@@ -71,12 +74,12 @@ export default function EngineeringStudyQuestions({studyId}:{studyId:string}){
         {replies.map(reply=><p key={reply.id} className="mt-2 pl-3"><strong>Réponse v{reply.version_no} :</strong> {reply.body}</p>)}
         {files.length>0&&<div className="mt-2 flex flex-wrap gap-2">{files.map(file=><button type="button" key={file.id} onClick={()=>void download(file.id)} className="underline">{file.original_name}</button>)}</div>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {question.author_id===actor&&<label className="cursor-pointer rounded-lg border px-2 py-1">Joindre un fichier<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file)void upload(question.id,null,file);event.target.value='';}} /></label>}
-          {question.author_id!==actor&&replies.some(reply=>reply.author_id===actor)&&<label className="cursor-pointer rounded-lg border px-2 py-1">Joindre à la réponse<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={event=>{const file=event.target.files?.[0];const last=replies.filter(reply=>reply.author_id===actor).at(-1);if(file&&last)void upload(question.id,last.id,file);event.target.value='';}} /></label>}
+          {!demo&&question.author_id===actor&&<label className="cursor-pointer rounded-lg border px-2 py-1">Joindre un fichier<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file)void upload(question.id,null,file);event.target.value='';}} /></label>}
+          {!demo&&question.author_id!==actor&&replies.some(reply=>reply.author_id===actor)&&<label className="cursor-pointer rounded-lg border px-2 py-1">Joindre à la réponse<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={event=>{const file=event.target.files?.[0];const last=replies.filter(reply=>reply.author_id===actor).at(-1);if(file&&last)void upload(question.id,last.id,file);event.target.value='';}} /></label>}
         </div>
-        {question.author_id!==actor&&<div className="mt-2 flex gap-2"><input aria-label="Réponse technique" value={responses[question.id]??''} onChange={event=>setResponses(value=>({...value,[question.id]:event.target.value}))} maxLength={4000} className="min-h-10 flex-1 rounded-lg border px-2" /><button disabled={busy||!responses[question.id]?.trim()} onClick={()=>void command('answer',question.id,responses[question.id])} className="rounded-lg border px-3 disabled:opacity-50">Répondre</button></div>}
+        {question.author_id!==actor&&<div className="mt-2 flex gap-2"><input aria-label="Réponse technique" value={responses[question.id]??''} onChange={event=>setResponses(value=>({...value,[question.id]:event.target.value}))} maxLength={4000} className="min-h-11 min-w-0 flex-1 rounded-field border border-deck-line px-2" /><button disabled={busy||!responses[question.id]?.trim()} onClick={()=>void command('answer',question.id,responses[question.id])} className="rounded-lg border px-3 disabled:opacity-50">Répondre</button></div>}
       </li>;
     })}</ul>
-    <div className="mt-3 flex gap-2"><input aria-label="Nouvelle question technique" value={draft} onChange={event=>setDraft(event.target.value)} maxLength={4000} className="min-h-10 flex-1 rounded-lg border px-2" placeholder="Poser une question sur cette étude" /><button disabled={busy||!draft.trim()} onClick={()=>void command('ask',null,draft)} className="rounded-lg border px-3 disabled:opacity-50">Envoyer</button></div>
+    <div className="mt-3 flex gap-2"><input aria-label="Nouvelle question technique" value={draft} onChange={event=>setDraft(event.target.value)} maxLength={4000} className="min-h-11 min-w-0 flex-1 rounded-field border border-deck-line px-2" placeholder="Votre question" /><button disabled={busy||!draft.trim()} onClick={()=>void command('ask',null,draft)} className="rounded-lg border px-3 disabled:opacity-50">Envoyer</button></div>
   </section>;
 }

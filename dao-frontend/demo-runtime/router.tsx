@@ -6,10 +6,11 @@ let index = 0;
 let current = new URL('/app', location.href.startsWith('http') ? location.href : 'https://demo.invalid');
 let params: Record<string,string> = {};
 let revision = 0;
+Object.assign(window,{__demoSearch:current.search,__demoHash:current.hash});
 export function setParams(value:Record<string,string>) { params = value; }
 function update() {
   current = new URL(trail[index],current);
-  Object.assign(window,{__demoSearch:current.search});
+  Object.assign(window,{__demoSearch:current.search,__demoHash:current.hash});
   revision++;
   listeners.forEach(fn=>fn());
   window.scrollTo(0,0);

@@ -31,6 +31,8 @@ DECLARE
   missing_name text;
   state record;
   provider_secret_definition text;
+  private_release_definition text;
+  private_assignment_definition text;
   provider_secret_signature constant text := 'public.provider_secret_put(text,text)';
 BEGIN
   expected_versions := expected_versions || ARRAY['20261027013511'];
@@ -155,7 +157,15 @@ BEGIN
   -- #1088 : suivi des locations.
   expected_versions := expected_versions || ARRAY['20270102140000'];
   -- #1114 : private existing-team foundation, feature OFF by default.
-  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000'];
+  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000','20270102170300'];
+  -- #1153 : historique et ajout de lots privés.
+  expected_versions := expected_versions || ARRAY['20270102170200'];
+  -- #1124 : le pourcentage officiel dépend de l’accord explicite sur la version courante.
+
+  -- #1149 : rattachement tardif et idempotent de photos au même événement privé.
+  expected_versions := expected_versions || ARRAY['20270102170500'];
+  -- #1148 : négociation directe.
+  expected_versions := expected_versions || ARRAY['20270102170100'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -629,6 +639,7 @@ BEGIN
     'public.material_photo_upload_v1(uuid,text,bigint,text)',
     'public.site_photo_upload_v1(uuid,text,bigint,text)',
     'public.site_photo_entry_v1(uuid,text,text,integer,uuid[],text)',
+    'public.site_photo_attach_v1(uuid,uuid[],text)',
     'public.site_observation_reply_v1(uuid,text)',
     'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
     'public.push_subscribe_v1(text,text,text,text)',
@@ -660,6 +671,10 @@ BEGIN
      OR has_function_privilege('authenticated','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: material photo check must stay server only';
+  END IF;
+  IF has_function_privilege('anon','dao_private.site_photo_attach_v1(uuid,uuid[],text)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.site_photo_attach_v1(uuid,uuid[],text)','EXECUTE') THEN
+    RAISE EXCEPTION 'schema contract: private photo attachment helper must stay internal';
   END IF;
   -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
   FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])','public.send_answer_reminders()']) LOOP
@@ -1184,6 +1199,39 @@ BEGIN
     END IF;
   ELSE
     RAISE NOTICE 'provider_secret_put contract skipped: Vault bridge is excluded from the PGlite fixture';
+  END IF;
+
+  -- #1153: replacement release is independent of cancelling the original award.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger t
+    JOIN pg_class c ON c.oid=t.tgrelid
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='site_log_events'
+      AND t.tgname='reject_interrupted_site_entry_v1' AND NOT t.tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'private intervention stop-write trigger is missing';
+  END IF;
+  IF has_function_privilege('anon','dao_private.reject_interrupted_site_entry_v1()','EXECUTE')
+    OR has_function_privilege('authenticated','dao_private.reject_interrupted_site_entry_v1()','EXECUTE') THEN
+    RAISE EXCEPTION 'private intervention trigger helper is directly executable';
+  END IF;
+  SELECT p.prosrc INTO private_release_definition
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='dao_private' AND p.proname='release_private_replacement_v1'
+      AND pg_get_function_identity_arguments(p.oid)='p_proposal uuid';
+  IF NOT FOUND OR position('i.active' IN private_release_definition)>0 THEN
+    RAISE EXCEPTION 'replacement must preserve the original active award';
+  END IF;
+  IF position('for update' IN lower(private_release_definition))=0
+    OR position('replacement_overlap' IN private_release_definition)=0 THEN
+    RAISE EXCEPTION 'replacement release must lock the original award and reject an exact duplicate scope';
+  END IF;
+  SELECT p.prosrc INTO private_assignment_definition
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='dao_private' AND p.proname='guard_existing_team_v2_assignment'
+      AND pg_get_function_identity_arguments(p.oid)='';
+  IF NOT FOUND OR position('m.status=''revoked''' IN private_assignment_definition)=0 THEN
+    RAISE EXCEPTION 'revoked participant detachment must preserve the award assignment history';
   END IF;
 
   RAISE NOTICE 'schema contract passed: migrations, RLS, event trigger, RPCs, immutability, Storage, trades, and E2E seed';

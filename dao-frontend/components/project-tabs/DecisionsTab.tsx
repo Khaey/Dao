@@ -18,7 +18,7 @@ export type TrackedView = { projectId?: string; viewerRole?: 'client' | 'manager
 const kindLabels: Record<TrackedDecision['kind'], string> = { scope_change: 'Périmètre', scope_price: 'Prix', direct_offer: 'Offres directes', takeoff: 'Métrés', situation: 'Situations', reserve: 'Réserves', payment: 'Paiements', material_choice: 'Choix' };
 const targetSection: Record<string, string> = { offers: 'offers', scope: 'perimetre', takeoffs: 'metres', situations: 'planning', reserves: 'planning', payments: 'versements' };
 
-export type TrackedDecisionState = { status: 'loading' | 'ready' | 'error'; view: TrackedView | null; reload: () => void };
+export type TrackedDecisionState = { status: 'loading' | 'ready' | 'error'; view: TrackedView | null; revision: number; reload: () => void };
 export function useTrackedDecisions(projectId: string, enabled: boolean, decisionsOpen: boolean): TrackedDecisionState {
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision(n => n + 1), []);
@@ -39,7 +39,7 @@ export function useTrackedDecisions(projectId: string, enabled: boolean, decisio
     })();
     return () => { live = false; };
   }, [projectId, enabled, decisionsOpen, revision]);
-  return !enabled || state.projectId !== projectId ? { status: 'loading', view: null, reload } : { status: state.status, view: state.view, reload };
+  return !enabled || state.projectId !== projectId ? { status: 'loading', view: null, revision, reload } : { status: state.status, view: state.view, revision, reload };
 }
 
 type UnifiedRow = { key: string; type: string; subject: string; detail: string | null; amount: string | null; mine: boolean; since: string | null; action: ReactNode };
@@ -101,7 +101,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       {tracked?.truncated && <p className="mt-3 text-xs text-ink/60">Seule une partie des décisions est affichée. Les compteurs incluent toute la file.</p>}
     </section>}
     <ChosenFinishes data={materials} home={decisionsHome} />
-    <div id="direct-offers"><DirectOffersPanel projectId={id} onChanged={trackedDecisions.reload} /></div>
+    <div id="direct-offers"><DirectOffersPanel projectId={id} revision={trackedDecisions.revision} onChanged={() => { trackedDecisions.reload(); void ctx.load(true); }} /></div>
     {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications des travaux, quantités réalisées et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications des travaux</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Quantités réalisées</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link>{materials?.canPropose && <Link href={`${decisionsHome.href}&choix=nouveau`} className={secondaryAction}>Faire choisir un matériau au Client</Link>}</div></Card>}
   </div>;
   return (

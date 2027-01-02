@@ -8,10 +8,10 @@ import { recordE2EValue } from './support/state';
 // offers are classified from the real decisions. No team membership is created.
 test.use({ actionTimeout: 20_000, navigationTimeout: 30_000 });
 
-test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalogue et classement', async ({ page, browser, e2eClient, e2eReviewer, e2eArtisan, e2eSecondArtisan }, info) => {
-  test.skip(!e2eClient || !e2eReviewer || !e2eArtisan || !e2eSecondArtisan, 'E2E Supabase credentials are not available');
+test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalogue et classement', async ({ page, browser, e2eClient, e2eOtherClient, e2eReviewer, e2eArtisan, e2eSecondArtisan }, info) => {
+  test.skip(!e2eClient || !e2eOtherClient || !e2eReviewer || !e2eArtisan || !e2eSecondArtisan, 'E2E Supabase credentials are not available');
   test.setTimeout(300_000);
-  const viewport = info.project.name === 'mobile' ? { width: 375, height: 812 } : { width: 1440, height: 900 };
+  const viewport = info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
   const lotA = `Lot A multi ${info.project.name}`, lotB = `Lot B multi ${info.project.name}`;
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'artisan-multilot', 'Électricité du rez-de-chaussée.', lotA);
@@ -113,6 +113,52 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   await second.goto('/app/artisan/offers');
   await second.getByRole('button', { name: /^Résultats et historique/ }).click();
   await expect(second.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title }).getByText('Retenue', { exact: true })).toBeVisible();
+
+  // B14/B17: verify the exact lot URL against two real active award items and never fall back for an unavailable ID.
+  const requests = await adminRows<{ id: string; request_id: string; title: string }>('project_request_versions', `project_id=eq.${project.projectId}&select=id,request_id,title`);
+  const awarded = await adminRows<{ id: string; request_id: string; contractor_id: string }>('award_items', `project_id=eq.${project.projectId}&active=eq.true&select=id,request_id,contractor_id`);
+  const requestA = requests.find(row => row.title === lotA), requestB = requests.find(row => row.title === lotB);
+  const itemA = awarded.find(row => row.request_id === requestA?.request_id), itemB = awarded.find(row => row.request_id === requestB?.request_id);
+  expect(itemA?.id).toBeTruthy(); expect(itemB?.id).toBeTruthy(); expect(itemA?.id).not.toBe(itemB?.id);
+  const paymentUrl = (lotId: string) => `/app/native-execution/${project.projectId}?section=versements&lot=${lotId}`;
+  await page.setViewportSize(viewport);
+  await page.goto(paymentUrl(itemB!.id));
+  await expect(page.getByTestId('payment-lot')).toContainText(lotB);
+  const scopeLink = page.getByTestId('payment-lot').locator('a[href*="section=perimetre"]');
+  const scopeHref = await scopeLink.getAttribute('href');
+  expect(scopeHref).toBeTruthy();
+  const scopeUrl = new URL(scopeHref ?? '/', 'http://local.invalid');
+  expect(scopeUrl.searchParams.get('lot')).toBe(itemB!.id);
+  await page.screenshot({ path: info.outputPath(`1124-b17-payments-${info.project.name}-fr.png`), fullPage: true });
+
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const selectedLotLabel = await page.getByTestId('payment-lot').getAttribute('aria-label');
+  expect((selectedLotLabel ?? '').replace(/[\u2066-\u2069]/g, '')).toContain(lotB.replace(/^Lot\s+/, ''));
+  await page.screenshot({ path: info.outputPath(`1124-b17-payments-${info.project.name}-ar-tn.png`), fullPage: true });
+
+  const invalidLot = '00000000-0000-4000-8000-0000000000ff';
+  await page.goto(paymentUrl(invalidLot));
+  await expect(page.getByTestId('payment-lot-unavailable')).toBeVisible();
+  await expect(page.getByTestId('payment-lot')).toHaveCount(0);
+  const paymentGrid = page.getByRole('grid').first();
+  const lotAKey = lotA.replace(/^Lot\s+/, '');
+  const lotARowIndex = await paymentGrid.getByRole('row').evaluateAll((rows, title) => rows.findIndex(row => (row.textContent ?? '').replace(/[\u2066-\u2069]/g, '').includes(title)), lotAKey);
+  expect(lotARowIndex).toBeGreaterThan(0);
+  await paymentGrid.getByRole('row').nth(lotARowIndex).click();
+  const selectedLotAfterChoice = await page.getByTestId('payment-lot').getAttribute('aria-label');
+  expect((selectedLotAfterChoice ?? '').replace(/[\u2066-\u2069]/g, '')).toContain(lotAKey);
+
+  // A genuinely unrelated Client cannot see either awarded lot and gets no fallback detail.
+  const outsiderContext = await browser.newContext({ viewport });
+  const outsider = await outsiderContext.newPage();
+  await login(outsider, e2eOtherClient!);
+  await outsider.goto(paymentUrl(itemA!.id));
+  await expect(outsider.getByText('Les paiements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.')).toBeVisible();
+  await expect(outsider.getByTestId('payment-lot')).toHaveCount(0);
+  await outsiderContext.close();
+
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&participation_role=eq.contractor&select=id`)).toHaveLength(0);
   expect(await second.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await ac.close(); await sc.close();

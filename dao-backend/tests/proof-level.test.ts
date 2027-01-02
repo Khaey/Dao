@@ -6,6 +6,7 @@ test('#619 C4 : déclaré sans justificatif, photographié avec justificatif', (
   assert.deepEqual(proofLevel({ evidenceCount: 0 }), { level: 'declared', contested: false });
   assert.deepEqual(proofLevel({ evidenceCount: 2 }), { level: 'photographed', contested: false });
   assert.equal(PROOF_LEVEL_LABELS.photographed, 'Photographié');
+  assert.deepEqual(proofLevel({ evidenceCount: 0, observations: ['progress_confirmed'] }), { level: 'declared', contested: false }, 'an agreement is not a technical inspection or legal receipt');
 });
 
 test('#619 C4 : constaté par validation technique Client ou contrôle ; simple prise de connaissance insuffisante', () => {

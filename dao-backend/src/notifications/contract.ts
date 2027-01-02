@@ -1,5 +1,5 @@
 /** Shared, pure S1 contract. Authorization belongs to JWT-scoped SQL RPCs. */
-export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result' | 'bid_received'
+export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitation_received' | 'invitation_accepted' | 'project_message' | 'invitation_expiring' | 'rfi_question' | 'rfi_clarification' | 'bid_result' | 'bid_received' | 'direct_offer_negotiation'
   | 'engineering_mandate_received' | 'engineering_mandate_accepted' | 'engineering_mandate_revoked'
   | 'engineering_study_submitted' | 'engineering_study_correction_requested'
   | 'engineering_question_received' | 'engineering_question_answered'
@@ -11,7 +11,7 @@ export type NotificationKind = 'review_approved' | 'review_rejected' | 'invitati
   | 'contract_suggested' | 'contract_received' | 'contract_answered' | 'reception_to_answer' | 'reception_answered'
   | 'rating_invited' | 'rating_received' | 'rating_answered'
   | 'material_choice_to_answer' | 'material_choice_answered'
-  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'insurance_expiring'
+  | 'site_photo' | 'site_photo_question' | 'site_photo_reported' | 'site_photo_reply' | 'site_progress_review' | 'site_progress_decision' | 'insurance_expiring'
   | 'technical_control_requested' | 'technical_control_correction' | 'technical_control_result'
   | 'supply_sale_request' | 'supply_sale_order' | 'supply_sale_delivery' | 'supply_sale_issue' | 'supply_sale_answer' | 'supply_sale_payment' | 'supply_sale_rental'
   | 'supply_buy_quote' | 'supply_buy_issue' | 'supply_buy_answer' | 'supply_buy_payment' | 'supply_buy_rental'
@@ -33,6 +33,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   project_message: 'Nouveau message', invitation_expiring: 'Invitation bientôt expirée',
   rfi_question: 'Nouvelle question technique', rfi_clarification: 'Clarification technique publiée',
   bid_result: 'Résultat de votre offre par lot', bid_received: 'Nouvelle offre reçue',
+  direct_offer_negotiation: 'Réponse sur une offre directe',
   engineering_mandate_received: 'Nouvelle mission technique', engineering_mandate_accepted: 'Mission technique acceptée',
   engineering_mandate_revoked: 'Mission technique révoquée', engineering_study_submitted: 'Étude déposée',
   engineering_study_correction_requested: 'Corrections demandées', engineering_question_received: 'Question technique reçue',
@@ -62,6 +63,7 @@ export const notificationTitles: Record<NotificationKind, string> = {
   engineering_mandate_paid: 'Paiement noté : à confirmer', engineering_mandate_payment_disputed: 'Architecte : paiement non reçu',
   offer_opinion_requested: 'Offre reçue : votre avis est attendu', offer_opinion_received: 'Avis de l’architecte sur les offres',
   site_photo_reported: 'Le Client signale un point', site_photo_reply: 'Réponse de l’Artisan',
+  site_progress_review: 'Avancement à confirmer', site_progress_decision: 'Décision du Client sur l’avancement',
 };
 export class NotificationContractError extends Error {
   constructor(public readonly code: 'BAD_REQUEST' | 'INVALID_NOTIFICATION_DATA') {
@@ -110,6 +112,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
   }
   if (kind === 'offer_opinion_requested') return '/app/engineering/offers';
   // Offre privée : aucune publication, la source le dit ; la cible est alors le chantier.
+  if (kind === 'direct_offer_negotiation') return `/app/projects/${targetId}?tab=decisions#direct-offers`;
   if (kind === 'bid_received' && sourceId != null) return `/app/projects/${targetId}?tab=decisions#direct-offers`;
   if (kind === 'bid_received' || kind === 'offer_opinion_received') return `/app/publications/${targetId}#offres`;
   if (kind === 'bid_result') return '/app/artisan/offers';
@@ -129,7 +132,7 @@ export function notificationHref(kind: NotificationKind, targetId: unknown, work
     if (kind !== 'technical_control_result') return `/app/engineering/controls?controle=${control}`;
     return workspace === 'contractor' ? `/app/native-execution/${targetId}?controle=${control}` : `/app/projects/${targetId}?tab=works&controle=${control}`;
   }
-  if (kind.startsWith('site_photo')) return `/app/carnet/${targetId}?photo=${notificationId(sourceId)}`;
+  if (kind.startsWith('site_photo') || kind.startsWith('site_progress_')) return `/app/carnet/${targetId}?photo=${notificationId(sourceId)}`;
   if (kind.startsWith('situation_')) return `/app/native-execution/${targetId}`;
   if (kind.startsWith('engineering_') || kind === 'decision_expected') {
     const source = notificationId(sourceId);

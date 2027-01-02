@@ -38,6 +38,7 @@ export function BlobPhoto({ blob, alt }: { blob: Blob; alt: string }) {
 export function LotCard({ lot, selected, onSelect }: { lot: JournalLot; selected?: boolean; onSelect?: () => void }) {
   const [Icon, color] = lotIcon(lot.title);
   const content = <><span className="flex items-center gap-2.5"><Icon size={20} color={color} aria-hidden="true" className="shrink-0" /><span className="min-w-0 flex-1 truncate text-base font-bold text-ink">{lot.title}</span><span className="text-base font-bold tabular-nums text-ink">{lot.percent} %</span></span>
+    {lot.declaredPercent !== null && <span className="mt-1 block text-xs text-ink/65">Officiel · dernière déclaration {lot.declaredPercent} % · {lot.agreementStatus === 'confirmed' ? 'confirmée' : lot.agreementStatus === 'contested' ? 'contestée' : lot.agreementStatus === 'evidence_requested' ? 'justificatifs demandés' : 'en attente du Client'}</span>}
     <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[#e6ded3]" role="progressbar" aria-label={`Avancement ${lot.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={lot.percent}><span className="block h-full rounded-full bg-vif" style={{ width: `${lot.percent}%` }} /></span></>;
   const look = cn(panel, 'block px-3.5 py-3 text-left', onSelect && 'w-[78%] shrink-0 snap-start lg:w-full', selected && 'border-vif bg-deck-open');
   return onSelect ? <button type="button" aria-pressed={selected} onClick={onSelect} className={look}>{content}</button> : <div className={look}>{content}</div>;
@@ -49,7 +50,9 @@ export function EntryBadges({ entry, role }: { entry: JournalEntry; role: PhotoJ
   const client = role === 'client';
   return <>
     {entry.photos.length ? <Badge vivid tone="clay">Photographié</Badge> : <Badge vivid>Déclaré</Badge>}
-    {entry.observations.some(item => item.outcome === 'disputed') ? <Badge vivid tone="red">Point signalé</Badge>
+    {entry.agreementStatus === 'confirmed' ? <Badge vivid tone="success">Avancement confirmé</Badge>
+      : entry.agreementStatus === 'evidence_requested' ? <Badge vivid tone="waiting">Justificatifs demandés</Badge>
+      : entry.agreementStatus === 'contested' || entry.observations.some(item => item.outcome === 'disputed') ? <Badge vivid tone="red">Point signalé</Badge>
       : openQuestion(entry) ? <Badge vivid tone="waiting">{client ? 'Question posée' : 'Question du Client'}</Badge>
       : seen(entry) ? <Badge vivid tone="success"><CheckCheck size={14} aria-hidden="true" className="mr-1" />{client ? 'Vu' : 'Vu par le Client'}</Badge>
       : client ? <Badge vivid tone="teal">Nouveau</Badge> : <Badge vivid>Client prévenu</Badge>}

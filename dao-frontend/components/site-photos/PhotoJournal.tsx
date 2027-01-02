@@ -75,7 +75,7 @@ export default function PhotoJournal({ projectId }: { projectId: string }) {
   const writable = journal.lots.filter(item => item.canWrite); const artisan = journal.role === 'contractor';
   const lots = artisan ? writable : journal.lots;
   const back = artisan ? { href: `/app/native-execution/${projectId}?section=journal`, label: 'Suivi du chantier' } : { href: `/app/projects/${projectId}?tab=preuves`, label: 'Preuves' };
-  if (files && writable.length) return <AddPhotos files={files} lots={writable} lotId={lot ?? writable[0].awardItemId} projectTitle={journal.projectTitle} onBack={() => setFiles(null)} onSend={send} />;
+  if (files && writable.length) return <AddPhotos files={files} lots={writable} entries={journal.entries} lotId={lot ?? writable[0].awardItemId} projectTitle={journal.projectTitle} onBack={() => setFiles(null)} onSend={send} />;
   const entry = selected ? (focused?.id === selected ? focused : journal.entries.find(item => item.id === selected)) : undefined;
   if (entry) return <EntryDetail key={entry.id} entry={entry} lot={journal.lots.find(item => item.awardItemId === entry.awardItemId)} role={journal.role} projectTitle={journal.projectTitle} onBack={() => router.replace(base, { scroll: false })} onChanged={async () => { await Promise.all([focus(), load()]); }} />;
 
@@ -101,7 +101,7 @@ export default function PhotoJournal({ projectId }: { projectId: string }) {
     {journal.next && <SideButton type="button" disabled={more} onClick={() => void loadMore()}>{more ? 'Chargement…' : 'Voir plus ancien'}</SideButton>}
     {!isDemo() && <Link href="/app/telephone" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-teal lg:hidden"><Smartphone size={17} aria-hidden="true" />Icône et alertes sur ce téléphone</Link>}
     {artisan && writable.length > 0 && <>
-      <input ref={camera} type="file" accept="image/*" hidden data-testid="carnet-camera" {...(typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? { capture: 'environment' as const } : { multiple: true })} onChange={event => { const list = [...event.target.files ?? []]; event.target.value = ''; if (list.length) setFiles(list); }} />
+      <input ref={camera} type="file" accept="image/*" multiple hidden data-testid="carnet-camera" {...(typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? { capture: 'environment' as const } : {})} onChange={event => { const list = [...event.target.files ?? []]; event.target.value = ''; if (list.length) setFiles(list); }} />
       <MainButton type="button" onClick={() => camera.current?.click()} className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-3.5 z-30 min-h-[54px] rounded-tile shadow-[0_8px_22px_rgba(16,27,26,.28)] lg:hidden">{take}</MainButton>
     </>}
   </section>;

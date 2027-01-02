@@ -1,3 +1,4 @@
+import type { Page, TestInfo } from '@playwright/test';
 import { compareDemo } from './support/demo-parity';
 import { test, expect } from './support/fixtures';
 import { createProjectWithMainLot, login, openReview } from './support/flow';
@@ -7,12 +8,20 @@ import { recordE2EValue } from './support/state';
 // #356 P0 (owner report): after a real award — and WITHOUT any team membership — the awarded Artisan finds the
 // chantier in their dashboard and « Mes chantiers », and the winning offer leaves « En cours » for the results.
 // A cancelled award immediately leaves the active space while the history stays readable.
+
+async function saveDeckProof(page: Page, info: TestInfo, name: string) {
+  const path = info.outputPath(`${name}.png`);
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await info.attach(name, { path, contentType: 'image/png' });
+}
+
 test.use({ actionTimeout: 20_000, navigationTimeout: 30_000 });
 
-test('Artisan #356 : chantier attribué visible sans appartenance, offre classée dans les résultats, annulation', async ({ page, browser, e2eClient, e2eReviewer, e2eArtisan }, info) => {
-  test.skip(!e2eClient || !e2eReviewer || !e2eArtisan, 'E2E Supabase credentials are not available');
+test('Artisan #356 : chantier attribué visible sans appartenance, offre classée dans les résultats, annulation', async ({ page, browser, e2eClient, e2eReviewer, e2eArtisan, e2eOtherClient }, info) => {
+  test.skip(!e2eClient || !e2eReviewer || !e2eArtisan || !e2eOtherClient, 'E2E Supabase credentials are not available');
   test.setTimeout(240_000);
-  const viewport = info.project.name === 'mobile' ? { width: 375, height: 812 } : { width: 1440, height: 900 };
+  const viewport = info.project.name === 'mobile' ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  await page.setViewportSize(viewport);
   const lotTitle = `Lot attribué Artisan ${info.project.name}`;
   await login(page, e2eClient!);
   const project = await createProjectWithMainLot(page, info, 'artisan-awarded', 'Carrelage de la salle d’eau.', lotTitle);
@@ -58,6 +67,132 @@ test('Artisan #356 : chantier attribué visible sans appartenance, offre classé
   await lot.getByRole('button', { name: 'Confirmer mon choix' }).click();
   await expect(comparison.getByText('Lot attribué', { exact: true })).toBeVisible();
   expect(await adminRows('project_members', `project_id=eq.${project.projectId}&user_id=eq.${e2eArtisan!.id}&select=id`)).toHaveLength(0);
+
+  // PILOT 14 #1124: the native read must follow the actual active award, without granting project membership.
+  const nativeUrl = '/app/native-execution/' + project.projectId;
+  const [clientPlanResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    page.goto(nativeUrl),
+  ]);
+  const clientPlan = await clientPlanResponse.json() as any;
+  expect(clientPlan.data.viewer.workspace).toBe('client');
+  expect(clientPlan.data.lots).toHaveLength(1);
+  expect(clientPlan.data.lots[0].title).toBe(lotTitle);
+  expect(clientPlan.data.lots[0].award.awardItemId).toBeTruthy();
+  expect(clientPlan.data.lots[0].dates.plan).toBeNull();
+
+  const clientTrack = page.getByRole('region', { name: 'Suivi natif du chantier' });
+  const clientRow = clientTrack.getByText(lotTitle, { exact: true }).locator('xpath=../../..');
+  await expect(clientTrack.getByRole('heading', { name: 'Lots et planning', exact: true })).toBeVisible();
+  await expect(clientRow.getByText('Non renseignées', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.innerWidth)).toBe(viewport.width);
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-fr-sans-dates');
+
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByText('موش مكتوبة', { exact: true }).first()).toBeVisible();
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-ar-tn-rtl-sans-dates');
+
+  const [artisanPlanResponse] = await Promise.all([
+    artisan.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    artisan.goto(nativeUrl),
+  ]);
+  const artisanPlan = await artisanPlanResponse.json() as any;
+  expect(artisanPlan.data.viewer.workspace).toBe('contractor');
+  expect(artisanPlan.data.lots).toHaveLength(1);
+  expect(artisanPlan.data.lots[0].title).toBe(lotTitle);
+  expect(artisanPlan.data.lots[0].award.awardItemId).toBeTruthy();
+  expect(artisanPlan.data.lots[0].dates.plan).toBeNull();
+  const artisanTrack = artisan.getByRole('region', { name: 'Suivi natif du chantier' });
+  const artisanRow = artisanTrack.getByText(lotTitle, { exact: true }).locator('xpath=../../..');
+  await expect(artisanTrack.getByRole('heading', { name: 'Lots et planning', exact: true })).toBeVisible();
+  await expect(artisanRow.getByText('Non renseignées', { exact: true })).toBeVisible();
+  expect(await artisan.evaluate(() => window.innerWidth)).toBe(viewport.width);
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-fr-sans-dates');
+
+  await artisan.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await artisan.reload();
+  await expect(artisan.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(artisan.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(artisan.getByText('موش مكتوبة', { exact: true }).first()).toBeVisible();
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-ar-tn-rtl-sans-dates');
+
+  // An unrelated Client is not an award holder and must be refused by the real JWT-scoped endpoint.
+  const outsiderContext = await browser.newContext({ viewport });
+  const outsider = await outsiderContext.newPage();
+  await login(outsider, e2eOtherClient!);
+  const [deniedResponse] = await Promise.all([
+    outsider.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403),
+    outsider.goto(nativeUrl),
+  ]);
+  expect(deniedResponse.status()).toBe(403);
+  await expect(outsider.getByTestId('native-access-denied')).toBeVisible();
+  await expect(outsider.getByText(lotTitle, { exact: true })).toHaveCount(0);
+
+  // Restore French before using the French-only date form labels.
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await page.reload();
+  expect(await page.locator('html').getAttribute('dir')).toBeNull();
+
+  // The Client records indicative dates through the existing lot-date form; only the assigned Artisan reads them.
+  await clientTrack.getByRole('button', { name: 'Options', exact: true }).click();
+  const dateSection = clientTrack.locator('details').filter({ hasText: 'Dates prévues du lot' }).first();
+  if ((await dateSection.getAttribute('open')) === null) await dateSection.locator('summary').click();
+  await expect(dateSection.getByLabel('Début prévu')).toBeVisible();
+  await dateSection.getByLabel('Début prévu').fill('2027-01-03');
+  await dateSection.getByLabel('Fin prévue').fill('2027-01-10');
+  await dateSection.getByRole('button', { name: 'Enregistrer les dates', exact: true }).click();
+  await expect(dateSection.getByRole('status')).toContainText('Dates prévues enregistrées.');
+  const [datedClientResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    page.reload(),
+  ]);
+  const datedClientPlan = await datedClientResponse.json() as any;
+  expect(datedClientPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
+  await expect(clientRow.getByText(/2027/)).toBeVisible();
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-fr-avec-dates');
+
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar-TN');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByText(/2027/)).toBeVisible();
+  await saveDeckProof(page, info, 'opt20-client-' + info.project.name + '-ar-tn-rtl-avec-dates');
+
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await page.reload();
+  expect(await page.locator('html').getAttribute('dir')).toBeNull();
+  await expect(clientRow.getByText(/2027/)).toBeVisible();
+
+  const [stillDenied] = await Promise.all([
+    outsider.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 403),
+    outsider.reload(),
+  ]);
+  expect(stillDenied.status()).toBe(403);
+  await expect(outsider.getByTestId('native-access-denied')).toBeVisible();
+
+  const [datedArtisanResponse] = await Promise.all([
+    artisan.waitForResponse(response => new URL(response.url()).pathname === '/api/projects/native-execution' && response.status() === 200),
+    artisan.reload(),
+  ]);
+  const datedArtisanPlan = await datedArtisanResponse.json() as any;
+  expect(datedArtisanPlan.data.viewer.workspace).toBe('contractor');
+  expect(datedArtisanPlan.data.lots[0].dates.plan).toMatchObject({ start: '2027-01-03', end: '2027-01-10' });
+  await expect(artisan.getByText(/2027/)).toBeVisible();
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-ar-tn-rtl-avec-dates');
+
+  await artisan.evaluate(() => localStorage.setItem('dao:langue', 'fr'));
+  await artisan.reload();
+  expect(await artisan.locator('html').getAttribute('dir')).toBeNull();
+  await expect(artisanRow.getByText(/2027/)).toBeVisible();
+  await saveDeckProof(artisan, info, 'opt20-artisan-' + info.project.name + '-fr-avec-dates');
+  await outsiderContext.close();
+
+  // Restore the Client publication page for the original award lifecycle assertions below.
+  await page.goto('/app/publications/' + publicationId);
+  await expect(comparison).toBeVisible();
 
   // 1/1 lot awarded: the DAO leaves « DAO disponibles » (no « Fermé » card in the catalogue).
   await artisan.goto('/app/artisan');

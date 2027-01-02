@@ -109,8 +109,8 @@ lot.
 ## Hors périmètre
 
 Réception juridique, signature, pénalités, facturation, paiement, BOQ, mesures
-certifiées, modification des contrats/awards, notification nouvelle et toute
-interaction OCE/VPS restent exclus.
+certifiées, modification des contrats/awards, notifications hors revue/décision
+d’avancement, et toute interaction OCE/VPS restent exclus.
 
 ## Extension P9-A2 — sous-lots et quantités réelles
 
@@ -137,3 +137,7 @@ d'équipe, mais une révocation explicite bloque l'accès au carnet. Les justifi
 restent privés et vérifiés indépendamment : l'attribution seule n'autorise pas la
 lecture des documents d'un autre membre ou d'un autre lot. L’historique
 append-only n’est ni révisé ni supprimé lors d’une annulation/réattribution.
+
+## Extension #1124 — accord explicite sur une version d’avancement
+
+La déclaration de progression reste une ligne append-only avec son auteur, sa date et son pourcentage. Elle n’écrit pas le pourcentage officiel. Le Client peut agir sur la version courante exacte : confirmer l’avancement, contester avec motif, ou demander des justificatifs avec motif. Une décision sur une version remplacée est refusée ; la répétition de la même commande est idempotente. Une correction Artisan crée une nouvelle version sans réécrire l’ancienne. La dernière version explicitement confirmée donne l’officiel ; une contestation ultérieure garde cette dernière valeur officielle jusqu’à confirmation d’une nouvelle version. En l’absence de confirmation, l’officiel est 0. Une demande de preuve ne remplace pas un accord antérieur. Les anciens `acknowledged` et `technical_validated` ne sont pas convertis en confirmation. Les notifications internes pointent vers l’événement exact. Aucun effet de paiement, réception, signature ou clôture n’est associé.
