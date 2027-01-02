@@ -81,12 +81,12 @@ export function ProjectTreeView({ title, current, decisionCount, href, paymentsH
     <Link href={href('today')} scroll={false} onClick={event => onNavigate(event, 'today')} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
       <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
     <div className="space-y-1 pl-2">{PRIMARY_PROJECT_TABS.filter(now).map(link)}
-      {native && paymentLink}
+      {(native || !folded) && paymentLink}
     </div>
     <div className={`mt-1 space-y-1 border-t pl-2 pt-1 ${dark ? 'border-white/10' : 'border-black/5'}`}>{SECONDARY_PROJECT_TABS.filter(now).map(link)}
       {showAll && later.map(link)}
       {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className={cls(false, true) + ' w-full'}><ChevronDown size={19} strokeWidth={1.8} className={`shrink-0 transition ${showAll ? 'rotate-180' : ''}`} aria-hidden="true" /><span>{showAll ? 'Moins' : 'Plus'}</span></button>}</div>
-  </div>{!native && paymentsHref && (showAll || !folded || paymentsCurrent) && <div className="ml-3 border-l pl-4">{paymentLink}</div>}</>;
+  </div>{!native && folded && paymentsHref && (showAll || paymentsCurrent) && <div className="ml-3 border-l pl-4">{paymentLink}</div>}</>;
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
