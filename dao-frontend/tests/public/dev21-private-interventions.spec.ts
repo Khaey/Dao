@@ -58,8 +58,9 @@ for (const language of ['fr', 'ar'] as const) {
     await page.goto('/app/projects/' + project + '/existing-team');
     const history = page.getByText(/10[ \u00a0\u202f]000/).first();
     await expect(history).toBeVisible();
-    await expect(page.getByText(/13[ \u00a0\u202f]000[ \u00a0\u202f]TND/).first()).toBeVisible();
-    await expect(page.getByText(/3[ \u00a0\u202f]000[ \u00a0\u202f]TND/).first()).toBeVisible();
+    const visibleMoney = (await page.locator('body').innerText()).replace(/[\u200e\u200f\u061c\s]/g, '');
+    expect(visibleMoney).toContain('13000TND');
+    expect(visibleMoney).toContain('3000TND');
     await expect(page.getByText(language === 'fr' ? 'Écart arithmétique à examiner' : 'فرق حسابي يلزم يتراجع')).toBeVisible();
     await expect(page.getByText(language === 'fr' ? 'Avancement déclaré · 70 %' : /70.*%/).first()).toBeVisible();
     await noSideScroll(page);
