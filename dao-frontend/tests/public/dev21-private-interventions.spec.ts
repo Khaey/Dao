@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signIn, noSideScroll } from './support/signed-in';
 
+// Preserve exact-SHA visual evidence for all FR and ar-TN intervention states.
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const project = '20000000-0000-4000-8000-000000000001';
 for (const language of ['fr', 'ar'] as const) {
