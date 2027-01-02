@@ -118,6 +118,7 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
     const form = page.getByTestId('payment-form');
     await form.getByLabel('Montant versé (TND)').fill(amount);
     await form.getByLabel('Nature').selectOption('settlement');
+    await form.getByLabel('Date du paiement').fill(new Date().toISOString().slice(0,10));
     if (complete) await form.getByRole('checkbox').check();
     await form.getByRole('button', {name:'Noter', exact:true}).click();
     await expect(form).toHaveCount(0);
@@ -151,7 +152,7 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
   const finalA = await adminRows('lot_payments', `award_item_id=eq.${a}&select=id,amount_millimes`);
   expect(finalA).toEqual(initialA);
   evidence.amounts = { A: 'unchanged', B: { engaged: 2900, partialConfirmed:1000, partialRemaining:1900, finalConfirmed:2900, finalRemaining:0 } };
-  await detail.evaluate(el => el.scrollIntoView({block:'end'}));
+  await detail.evaluate(el => el.scrollIntoView({block:'end',behavior:'instant'}));
   await shot('fr-b17-bottom');
   const returnLink = detail.locator('a[href*="section=perimetre"]');
   await returnLink.scrollIntoViewIfNeeded();
@@ -165,7 +166,7 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
   await shot('ar-b13-b14-menu');
   await menu.getByRole('group',{name:'Ce chantier'}).getByTestId('project-payments-link').click();
   await expect(detail).toContainText(lotB);
-  await detail.evaluate(el => el.scrollIntoView({block:'end'}));
+  await detail.evaluate(el => el.scrollIntoView({block:'end',behavior:'instant'}));
   await shot('ar-b17-return-bottom');
   await detail.locator('a[href*="section=perimetre"]').click();
   await expect(page.getByTestId('scope-changes')).toBeVisible();
@@ -173,7 +174,7 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
   await shot('ar-b17-scope');
   await enterPayments();
   await expect(detail).toContainText(lotB);
-  await detail.evaluate(el => el.scrollIntoView({block:'end'}));
+  await detail.evaluate(el => el.scrollIntoView({block:'end',behavior:'instant'}));
   await shot('ar-b17-final-bottom');
   writeFileSync(`${out}/metrics.json`, JSON.stringify(evidence,null,2));
   await ac.close(); await sc.close();
