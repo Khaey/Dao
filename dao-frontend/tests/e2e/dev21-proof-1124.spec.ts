@@ -106,7 +106,8 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     const response = await snapshotResponse;
     expect(response.status(), 'payments snapshot must load for the authorized synthetic Client').toBe(200);
     const payload = await response.json();
-    console.log('B17 synthetic payments snapshot:', JSON.stringify({ keys: Object.keys(payload ?? {}), lotCount: Array.isArray(payload?.lots) ? payload.lots.length : null, lotTitles: Array.isArray(payload?.lots) ? payload.lots.map((lot: { title?: string }) => lot.title) : null }));
+    const data = payload?.data;
+    console.log('B17 synthetic payments snapshot:', JSON.stringify({ keys: Object.keys(payload ?? {}), dataKeys: Object.keys(data ?? {}), lotCount: Array.isArray(data?.lots) ? data.lots.length : null, lotTitles: Array.isArray(data?.lots) ? data.lots.map((lot: { title?: string }) => lot.title) : null }));
     await expect(page.getByTestId('lot-payments')).toBeVisible();
     const paymentsGrid = page.getByRole('grid', { name: 'Paiements par lot' });
     await expect(paymentsGrid).toBeVisible({ timeout: 30_000 });
