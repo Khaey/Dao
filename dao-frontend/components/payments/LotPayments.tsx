@@ -145,7 +145,7 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
   ];
   const held = lot.held?.deposits.some(heldOpen);
   const line = (name: string, value: string, strong = false) => <div className="min-w-0"><dt className="text-xs text-ink/60">{name}</dt><dd className={cn('mt-0.5 tabular-nums text-ink', strong ? 'text-lg font-bold' : 'font-semibold')}>{value}</dd></div>;
-  return <div ref={anchor} className="scroll-mt-20"><Card className="space-y-4 p-3.5 sm:p-6" data-testid="payment-lot" aria-label={`Paiements du lot ${lot.title ?? 'attribué'}`}>
+  return <div ref={anchor} className="scroll-mt-20 pb-28 sm:pb-0"><Card className="space-y-4 p-3.5 sm:p-6" data-testid="payment-lot" aria-label={`Paiements du lot ${lot.title ?? 'attribué'}`}>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-r-field border-l-4 border-vif bg-deck-open px-3 py-3">
       <h2 className="flex min-w-0 items-center gap-2.5 text-[15px] font-bold text-ink"><Icon size={18} aria-hidden="true" className="flex-none" style={{ color }} /><span className="min-w-0">{lot.title ?? 'Lot attribué'}<span className="block text-xs font-normal text-ink/65">{lot.contractorName}</span></span></h2>
       {lot.canDeclare && !held && !form && <Primary type="button" disabled={busy} onClick={() => setForm({ correct: null })}><Plus size={16} aria-hidden="true" />Noter un paiement</Primary>}
@@ -193,10 +193,10 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
       rowActionLabel={p => `Ouvrir le paiement de ${formatMillimes(p.amountMillimes)} du ${day(p.paidOn)}`} empty="Aucun paiement noté sur ce lot." />
 
     {lot.viewerRole !== 'observer' && <nav aria-label="Pièces du lot" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-deck-line pt-3 text-sm font-semibold">
-      <Link href={`/app/awards/${lot.awardId}/conditions`} className="inline-flex min-h-10 items-center text-teal hover:underline">Conditions et échéances</Link>
-      <Link href={`/app/awards/${lot.awardId}/contrat`} className="inline-flex min-h-10 items-center text-teal hover:underline">Contrat (facultatif)</Link>
-      <a href={scopeHref} aria-label={`Modifications des travaux — ${lot.title ?? 'lot attribué'}`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications des travaux</a>
-      <Link href={`/app/native-execution/${projectId}?section=documents`} className="inline-flex min-h-10 items-center text-teal hover:underline">Documents</Link>
+      <Link href={`/app/awards/${lot.awardId}/conditions`} className="inline-flex min-h-10 scroll-mb-28 items-center text-teal hover:underline">Conditions et échéances</Link>
+      <Link href={`/app/awards/${lot.awardId}/contrat`} className="inline-flex min-h-10 scroll-mb-28 items-center text-teal hover:underline">Contrat (facultatif)</Link>
+      <a href={scopeHref} aria-label={`Modifications des travaux — ${lot.title ?? 'lot attribué'}`} className="inline-flex min-h-10 scroll-mb-28 items-center text-teal hover:underline">Modifications des travaux</a>
+      <Link href={`/app/native-execution/${projectId}?section=documents`} className="inline-flex min-h-10 scroll-mb-28 items-center text-teal hover:underline">Documents</Link>
     </nav>}
 
     </Card>
