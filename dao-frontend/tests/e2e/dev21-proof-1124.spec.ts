@@ -171,15 +171,15 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
   menu = await openMenu();
   await shot('ar-b13-b14-menu');
   await menu.getByTestId('project-payments-link').click();
-  await expect(detail).toContainText(lotB);
+  await expect(detail).toContainText('B multi mobile');
   await detail.evaluate(el => el.scrollIntoView({block:'end',behavior:'instant'}));
   await shot('ar-b17-return-bottom');
   await detail.locator('a[href*="section=perimetre"]').click();
   await expect(page.getByTestId('scope-changes')).toBeVisible();
-  await expect(page.getByTestId('scope-lot').filter({hasText:lotB})).toHaveAttribute('aria-current','true');
+  await expect(page.getByTestId('scope-lot').filter({hasText:'B multi mobile'})).toHaveAttribute('aria-current','true');
   await shot('ar-b17-scope');
   await enterPayments();
-  await expect(detail).toContainText(lotB);
+  await expect(detail).toContainText('B multi mobile');
   await detail.evaluate(el => el.scrollIntoView({block:'end',behavior:'instant'}));
   await shot('ar-b17-final-bottom');
   writeFileSync(`${out}/metrics.json`, JSON.stringify(evidence,null,2));
