@@ -134,7 +134,8 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByTestId('payment-lot')).toContainText(lotB);
+  const selectedLotLabel = await page.getByTestId('payment-lot').getAttribute('aria-label');
+  expect((selectedLotLabel ?? '').replace(/[\u2066-\u2069]/g, '')).toContain(lotB.replace(/^Lot\s+/, ''));
   await page.screenshot({ path: info.outputPath(`1124-b17-payments-${info.project.name}-ar-tn.png`), fullPage: true });
 
   const invalidLot = '00000000-0000-4000-8000-0000000000ff';
