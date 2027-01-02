@@ -126,7 +126,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await link.scrollIntoViewIfNeeded();
     const geometry = await link.evaluate(el => {
       const r = el.getBoundingClientRect();
-      const nav = el.closest('nav[aria-label="Pièces du lot"]');
+      const nav = el.closest('nav');
       const navRect = nav?.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
       const hit = document.elementFromPoint(x, y);
