@@ -59,8 +59,9 @@ for (const language of ['fr', 'ar'] as const) {
     const history = page.getByText(/10[ \u00a0\u202f]000/).first();
     await expect(history).toBeVisible();
     const visibleMoney = (await page.locator('body').innerText()).replace(/[\u200e\u200f\u061c\s]/g, '');
-    expect(visibleMoney).toContain('13000TND');
-    expect(visibleMoney).toContain('3000TND');
+    const currency = language === 'fr' ? 'TND' : 'د.ت';
+    expect(visibleMoney).toContain('13000' + currency);
+    expect(visibleMoney).toContain('3000' + currency);
     await expect(page.getByText(language === 'fr' ? 'Écart arithmétique à examiner' : 'فرق حسابي يلزم يتراجع')).toBeVisible();
     await expect(page.getByText(language === 'fr' ? 'Avancement déclaré · 70 %' : /70.*%/).first()).toBeVisible();
     await noSideScroll(page);
