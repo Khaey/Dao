@@ -15,6 +15,35 @@ Décision d’Ahmed du 30 décembre 2026 pour toutes les équipes D.A.O., Codex 
 3. Distinguer une décision validée, une proposition et un constat daté. Les dernières décisions explicites d’Ahmed priment sur les anciennes passations. Une PR ouverte ne décrit pas le code de main. Un changement fusionné ne prouve ni le déploiement ni l’activation.
 4. Si une étape attend une validation, poursuivre les travaux indépendants autorisés. Corriger les erreurs d’outil récupérables et éviter les relances identiques. Ne jamais modifier les droits ou contourner une protection pour se débloquer.
 
+## Développer et corriger sans attendre entre chaque ajustement
+
+Consigne commune du 2 janvier 2027 ([#1108](https://github.com/Khaey/Dao/issues/1108), [application à #1124](https://github.com/Khaey/Dao/issues/1124#issuecomment-8298441458)). Elle s’applique aux nouvelles fonctionnalités comme aux corrections.
+
+1. Un responsable part du dernier résultat utile. Identifier le cas à faire passer et le cas voisin que le changement risque de casser. Les vérifier ensemble dans l’environnement local isolé. S’il manque, préparer un changement cohérent pour la CI et signaler les vérifications locales indisponibles.
+2. **Un envoi par étape cohérente.** Regrouper les commits de code, tests, traductions et documentation associés. Sur une PR même en brouillon, un envoi peut annuler le précédent et relancer plusieurs suites sur le diff cumulé. Déposer les bilans et liens d’artefacts en commentaire. Maintenir les [sauvegardes de reprise](../ai-context/WORK_CHECKPOINTS.md) avant contrôle long, pause ou limite de quota.
+3. Pendant la CI, préparer le raccord local, les données fictives et les contrôles complémentaires en parallèle. Un seul intégrateur assemble les branches. Réutiliser les preuves du même SHA avec les mêmes entrées. Dès qu’une dépendance est satisfaite, poursuivre les étapes déjà autorisées.
+4. Avant livraison, vérifier la base et le candidat intégré sous les trois contrôles obligatoires et les validations applicables (public, droits, SQL, finances, visa visuel). Conserver la parité et la recette du SHA activé. Les contrôles ciblés de développement ne remplacent aucun contrôle de livraison.
+
+### Choisir le premier contrôle utile
+
+Exemples avec les dépendances installées, en local sans secrets DEV ou production. Adapter la sélection au changement.
+
+- **Interface et traductions** — Réutiliser le serveur local. Vérifier la vue touchée sur PC/mobile et dans les langues concernées. Pour les types, dans `dao-frontend`, utiliser `npx --no-install tsc --noEmit --incremental`.
+- **API et métier** — Dans `dao-backend`, après compilation à jour avec `npm run build`, cibler le fichier concerné, par exemple `node --test dist/tests/site-photos-handler.test.js`.
+- **SQL, droits, paiements** — Cibler sur base jetable le contrat et le scénario d’intégration concernés, y compris les refus, l’historique et les montants selon le risque.
+
+Exemple du menu partagé de #1154, depuis `dao-frontend`. Vérifier les deux parcours sur PC et mobile, chacun avec son propre serveur local. Pour le Client avec les données simulées de la suite publique, utiliser les paramètres fictifs de [la validation publique](../../.github/workflows/public-homepage-validation.yml).
+
+```sh
+PLAYWRIGHT_WEB_SERVER_COMMAND='npm run dev' npx --no-install playwright test -c playwright.public.config.ts tests/public/simple-client.spec.ts -g 'Synthèse d.un chantier neuf'
+```
+
+Pour le Gestionnaire, utiliser uniquement [la pile Supabase jetable configurée](../e2e-environments.md) et le serveur applicatif qui lui correspond. Arrêter tout serveur d’une autre cible avant ce contrôle.
+
+```sh
+node tests/e2e/verify-supabase-target.mjs && npx --no-install playwright test tests/e2e/workspace-navigation.spec.ts -g 'Gestionnaire .*navigation mobile'
+```
+
 ## Où publier après chaque travail
 
 | Ce qui a changé | Mise à jour à effectuer par le responsable |
