@@ -9,6 +9,8 @@ import GroupInvitation from './GroupInvitation';
 import MixedConsultation from './MixedConsultation';
 import SharedReviews from './SharedReviews';
 import LotLifecycle from './LotLifecycle';
+import InterventionHistory from './InterventionHistory';
+import AddPrivateLot from './AddPrivateLot';
 import PrivatePhotos from './PrivatePhotos';
 import { DirectOffersPanel } from '../../../../../components/private-offers/DirectOffersPanel';
 import Link from 'next/link';
@@ -110,6 +112,7 @@ export default function ExistingTeamNotebook() {
     {summary.excludedLots>0&&<p className="text-sm text-ink/70 min-[701px]:hidden">{summary.pricedLots} lot(s) chiffré(s) sur {summary.lots}</p>}
     {message&&<p role="status" className="rounded-panel border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-teal">{message}</p>}
     {summary.contestedPayments>0&&<p className="rounded-panel border border-amber-300 p-3 text-sm">Versements contestés exclus du reste estimé · {formatMillimes(summary.paidContested)}. Différence à résoudre · {formatMillimes(summary.differenceToResolve)}</p>}
+    <AddPrivateLot projectId={id} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/>
     <GroupInvitation projectId={id} artisans={data.artisans}/>
     <MixedConsultation projectId={id}/>
     <SharedReviews projectId={id} notes={data.artisans.flatMap(a=>a.lots.flatMap(l=>l.notes.map(n=>({...n,request_id:l.id,title:l.title}))))}/>
@@ -159,6 +162,7 @@ export default function ExistingTeamNotebook() {
       <p className="text-sm text-ink/65">« Noté par vous » : c’est votre carnet. Ce n’est pas un accord avec l’artisan.</p>
     </section>
     <DirectOffersPanel projectId={id} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/>
+    <InterventionHistory projectId={id} titles={Object.fromEntries(data.artisans.flatMap(a=>a.lots.map(l=>[l.id,l.title])))}/>
     <LotLifecycle projectId={id} revision={revision}/>
     <nav className="flex flex-wrap gap-2" aria-label="Suivi du chantier">
       <Link className={secondaryAction} href={`/app/native-execution/${id}`}>Lots et avancement</Link>

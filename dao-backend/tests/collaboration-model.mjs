@@ -131,6 +131,8 @@ const { collaborationCommands } = await import('./collaboration-command-cases.mj
 await collaborationCommands({db,as,client,other,contractor});
 const { existingTeamV2Foundation } = await import('./existing-team-v2-foundation-cases.mjs');
 await existingTeamV2Foundation({db,as,client,other,contractor});
+const { privateInterventionRealSchema }=await import('./private-intervention-real-schema-cases.mjs');
+await privateInterventionRealSchema({db,as,client,other,contractor});
 const { existingTeamV2Identity }=await import('./existing-team-v2-identity-cases.mjs');
 await existingTeamV2Identity({db,as,client,other,contractor});
 const { existingTeamV2Consultation }=await import('./existing-team-v2-consultation-cases.mjs');

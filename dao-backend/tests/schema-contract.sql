@@ -31,6 +31,8 @@ DECLARE
   missing_name text;
   state record;
   provider_secret_definition text;
+  private_release_definition text;
+  private_assignment_definition text;
   provider_secret_signature constant text := 'public.provider_secret_put(text,text)';
 BEGIN
   expected_versions := expected_versions || ARRAY['20261027013511'];
@@ -156,6 +158,8 @@ BEGIN
   expected_versions := expected_versions || ARRAY['20270102140000'];
   -- #1114 : private existing-team foundation, feature OFF by default.
   expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000'];
+  -- Phase 3 : historique et ajout de lots privés.
+  expected_versions := expected_versions || ARRAY['20270102170200'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -1184,6 +1188,39 @@ BEGIN
     END IF;
   ELSE
     RAISE NOTICE 'provider_secret_put contract skipped: Vault bridge is excluded from the PGlite fixture';
+  END IF;
+
+  -- #1153: replacement release is independent of cancelling the original award.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger t
+    JOIN pg_class c ON c.oid=t.tgrelid
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='site_log_events'
+      AND t.tgname='reject_interrupted_site_entry_v1' AND NOT t.tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'private intervention stop-write trigger is missing';
+  END IF;
+  IF has_function_privilege('anon','dao_private.reject_interrupted_site_entry_v1()','EXECUTE')
+    OR has_function_privilege('authenticated','dao_private.reject_interrupted_site_entry_v1()','EXECUTE') THEN
+    RAISE EXCEPTION 'private intervention trigger helper is directly executable';
+  END IF;
+  SELECT p.prosrc INTO private_release_definition
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='dao_private' AND p.proname='release_private_replacement_v1'
+      AND pg_get_function_identity_arguments(p.oid)='p_proposal uuid';
+  IF NOT FOUND OR position('i.active' IN private_release_definition)>0 THEN
+    RAISE EXCEPTION 'replacement must preserve the original active award';
+  END IF;
+  IF position('for update' IN lower(private_release_definition))=0
+    OR position('replacement_overlap' IN private_release_definition)=0 THEN
+    RAISE EXCEPTION 'replacement release must lock the original award and reject an exact duplicate scope';
+  END IF;
+  SELECT p.prosrc INTO private_assignment_definition
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='dao_private' AND p.proname='guard_existing_team_v2_assignment'
+      AND pg_get_function_identity_arguments(p.oid)='';
+  IF NOT FOUND OR position('m.status=''revoked''' IN private_assignment_definition)=0 THEN
+    RAISE EXCEPTION 'revoked participant detachment must preserve the award assignment history';
   END IF;
 
   RAISE NOTICE 'schema contract passed: migrations, RLS, event trigger, RPCs, immutability, Storage, trades, and E2E seed';
