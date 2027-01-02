@@ -67,6 +67,7 @@ for (const language of ['fr', 'ar'] as const) {
     await expect(page.getByText(language === 'fr' ? 'Écart arithmétique à examiner' : 'فرق حسابي يلزم يتراجع')).toBeVisible();
     await expect(page.getByText(language === 'fr' ? 'Avancement déclaré · 70 %' : /70.*%/).first()).toBeVisible();
     await noSideScroll(page);
+    if (language === 'ar') await expect(page.getByText('Aucun autre lot sélectionné.', { exact: true })).toHaveCount(0);
     if (language === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const section = page.getByRole('heading', { name: language === 'fr' ? 'Interventions et historique' : 'التدخّلات والسجلّ' });
     await section.scrollIntoViewIfNeeded();
