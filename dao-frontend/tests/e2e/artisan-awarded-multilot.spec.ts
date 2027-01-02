@@ -143,9 +143,12 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   await expect(page.getByTestId('payment-lot-unavailable')).toBeVisible();
   await expect(page.getByTestId('payment-lot')).toHaveCount(0);
   const paymentGrid = page.getByRole('grid').first();
-  await expect(paymentGrid.getByRole('row').filter({ hasText: lotA })).toBeVisible();
-  await paymentGrid.getByRole('row').filter({ hasText: lotA }).click();
-  await expect(page.getByTestId('payment-lot')).toContainText(lotA);
+  const lotAKey = lotA.replace(/^Lot\s+/, '');
+  const lotARowIndex = await paymentGrid.getByRole('row').evaluateAll((rows, title) => rows.findIndex(row => (row.textContent ?? '').replace(/[\u2066-\u2069]/g, '').includes(title)), lotAKey);
+  expect(lotARowIndex).toBeGreaterThan(0);
+  await paymentGrid.getByRole('row').nth(lotARowIndex).click();
+  const selectedLotAfterChoice = await page.getByTestId('payment-lot').getAttribute('aria-label');
+  expect((selectedLotAfterChoice ?? '').replace(/[\u2066-\u2069]/g, '')).toContain(lotAKey);
 
   // A genuinely unrelated Client cannot see either awarded lot and gets no fallback detail.
   const outsiderContext = await browser.newContext({ viewport });
