@@ -8,6 +8,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN', async ({ page, browser, e2eClient, e2eReviewer, e2eArtisan, e2eSecondArtisan }, info) => {
   test.setTimeout(300_000);
   expect(info.project.name).toBe('mobile');
+  page.on('pageerror', error => console.error('B17 pageerror:', error.message));
+  page.on('console', message => { if (message.type() === 'error') console.error('B17 console:', message.text()); });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(e2eClient).toBeTruthy();
   expect(e2eReviewer).toBeTruthy();
@@ -103,6 +105,8 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await expect(menu).toHaveCount(0);
     const response = await snapshotResponse;
     expect(response.status(), 'payments snapshot must load for the authorized synthetic Client').toBe(200);
+    const payload = await response.json();
+    console.log('B17 synthetic payments snapshot:', JSON.stringify({ keys: Object.keys(payload ?? {}), lotCount: Array.isArray(payload?.lots) ? payload.lots.length : null, lotTitles: Array.isArray(payload?.lots) ? payload.lots.map((lot: { title?: string }) => lot.title) : null }));
     await expect(page.getByTestId('lot-payments')).toBeVisible();
     const paymentsGrid = page.getByRole('grid', { name: 'Paiements par lot' });
     await expect(paymentsGrid).toBeVisible({ timeout: 30_000 });
