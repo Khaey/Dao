@@ -3,7 +3,8 @@ import { createProjectWithMainLot, login } from './support/flow';
 
 import { signOut } from './support/collaboration';
 
-test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran court', async ({ page, e2eClient, e2eReviewer }, info) => {
+test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran court', async ({ page, e2eClient, e2eReviewer, e2eDualRole }, info) => {
+  test.setTimeout(180_000);
   expect(e2eClient).toBeTruthy();
   expect(e2eReviewer).toBeTruthy();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -83,6 +84,11 @@ test('Gestionnaire : navigation mobile avec dossier rempli, portrait et écran c
   await expect(page).toHaveURL(/\/app\/dao\/tracking$/);
   await expect(page.getByRole('heading', { name: 'Suivi terrain', exact: true })).toBeVisible();
   await expect(page.getByRole('search').getByLabel('Rechercher un chantier suivi')).toBeVisible();
+  if (e2eDualRole) {
+    await signOut(page);
+    await login(page, e2eDualRole);
+    await runFollowUpNavigation(page, info);
+  }
 });
 
 test('Avis : navigation Admin visible et accès Client refusé', async ({ page, e2eAdmin, e2eClient }, info) => {
@@ -171,3 +177,57 @@ test('Avis : navigation Admin visible et accès Client refusé', async ({ page, 
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('1115-menu-mobile.png')});
 });
+
+
+async function runFollowUpNavigation(page: any, info: any) {
+  const followUpProject = await createProjectWithMainLot(page, info, 'follow-up-navigation');
+  const projectId = followUpProject.projectId;
+  const projectTitle = followUpProject.title;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const nativeUrl = `/app/native-execution/${projectId}?section=versements&lot=award-second`;
+  await page.goto(nativeUrl);
+  const projectMenu = page.getByRole('group', { name: 'Ce chantier' });
+  await expect(projectMenu).toBeVisible();
+  await expect(projectMenu).toContainText(projectTitle);
+  const paymentLink = projectMenu.getByTestId('project-payments-link');
+  await expect(paymentLink).toHaveAttribute('href', nativeUrl);
+  await expect(paymentLink).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-fr.png'), fullPage: true });
+
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByTestId('project-payments-link')).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-pc-1440-ar-tn.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/app/projects/${projectId}`);
+  await expect(page).toHaveURL(new RegExp(`/app/projects/${projectId}(?:\\\\?.*)?$`));
+  await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
+  const openMobileMenu = async () => {
+    const menu = page.locator('#mobile-workspace-menu');
+    const bar = page.getByTestId('mobile-tab-bar');
+    const menuButton = bar.locator('button[aria-haspopup="dialog"]');
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+    await menuButton.click();
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu).toBeVisible();
+    const group = menu.locator('[role=group]').filter({ hasText: projectTitle });
+    await expect(group).toBeVisible();
+    await expect(group).toContainText(projectTitle);
+    await expect(group.getByTestId('project-payments-link')).toHaveAttribute('href', `/app/native-execution/${projectId}?section=versements`);
+  };
+  await page.evaluate(() => localStorage.removeItem('dao:langue'));
+  await page.reload();
+  await openMobileMenu();
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-fr.png'), fullPage: true });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.setItem('dao:langue', 'ar'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByTestId('mobile-tab-bar')).toBeVisible();
+  await openMobileMenu();
+  await page.screenshot({ path: info.outputPath('1124-b13-b14-client-mobile-390-ar-tn.png'), fullPage: true });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mobile-workspace-menu')).toHaveCount(0);
+}

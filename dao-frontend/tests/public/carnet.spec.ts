@@ -173,7 +173,7 @@ test.describe('comme sur un téléphone', () => {
     await page.getByRole('button', { name: /Artisan/ }).first().click();
     const frame = page.frameLocator('iframe');
     await frame.locator('[data-app-content]').waitFor();
-    await frame.locator('body').evaluate(body => { const link = document.createElement('a'); link.href = '/app/carnet/visite'; body.append(link); link.click(); link.remove(); });
+    await frame.getByRole('region',{name:'Mes chantiers attribués'}).getByRole('link',{name:'Carnet photo'}).first().click();
     await expect(frame.getByTestId('carnet-entry').first()).toBeVisible();
     const before = await frame.getByTestId('carnet-entry').count();
     await frame.getByTestId('carnet-camera').setInputFiles({ name: 'photo.webp', mimeType: 'image/webp', buffer: image });

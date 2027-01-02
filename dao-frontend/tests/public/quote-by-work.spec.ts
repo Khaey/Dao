@@ -60,10 +60,13 @@ test('Artisan : prix par ouvrage, total calculé, ouvrage sans prix laissé de c
   }, `/app/artisan/publications/${id}`);
   const lot = page.getByRole('region', { name: 'Prix du lot Maçonnerie et enduits' });
   await expect(lot.getByLabel('Prix proposé (TND)')).toHaveCount(0);
+  if (isMobile) await expect(lot.getByText('Votre prix (TND)', { exact: true }).last()).toBeVisible();
+  else await expect(lot.getByRole('columnheader', { name: 'Votre prix (TND)' })).toBeVisible();
   for (const [label, quantity, price] of [['Maçonnerie en briques', '120', '52'], ['Enduit intérieur', '260', '20'], ['Enduit de façade', '140', '28']]) {
     await lot.getByLabel(`Quantité, ${label}`).fill(quantity);
     await lot.getByLabel(`Prix, ${label}`).fill(price);
   }
+  if (isMobile) await expect(lot.getByText('Votre prix (TND)', { exact: true }).last()).toBeVisible();
   await lot.getByRole('button', { name: 'Ajouter un poste' }).click();
   await lot.getByLabel('Nom du poste ajouté').fill('Nettoyage du chantier');
   await lot.getByLabel('Prix, Nettoyage du chantier').fill('350');

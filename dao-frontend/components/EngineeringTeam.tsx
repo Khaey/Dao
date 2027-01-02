@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from './ui/primary-action';
 import { FormEvent, useEffect, useState } from 'react';
 import { supabaseBrowser } from '../lib/supabase-browser';
 import { useOpenServices } from '../lib/open-services';
@@ -91,7 +92,7 @@ export default function EngineeringTeam({projectId,canManage,lots}:{projectId:st
       <label className="text-sm font-semibold">Périmètre<select className="mt-2 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3" value={requestId} onChange={event=>setRequestId(event.target.value)}><option value="">Ensemble du chantier</option>{lots.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select></label>
       {kind!=='local_representative'&&<label className="text-sm font-semibold sm:col-span-2">Responsabilité<input className="mt-2 min-h-11 w-full rounded-xl border border-black/15 px-3" maxLength={160} required value={responsibility} onChange={event=>setResponsibility(event.target.value)} /></label>}
       <fieldset className="sm:col-span-2"><legend className="mb-2 text-sm font-semibold">Capacités accordées</legend><div className="grid gap-2 sm:grid-cols-2">{Object.entries(options).filter(([key])=>kind!=='local_representative'||localCapabilities.has(key)).map(([key,title])=><label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={capabilities.includes(key)} onChange={event=>setCapabilities(current=>event.target.checked?[...current,key]:current.filter(value=>value!==key))} />{title}</label>)}</div></fieldset>
-      <button disabled={busy||!(kind==='local_representative'?recipientEmail.trim():candidate)||!capabilities.length} className="min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50 sm:col-span-2">Envoyer la proposition</button>
+      <button disabled={busy||!(kind==='local_representative'?recipientEmail.trim():candidate)||!capabilities.length} className={`min-h-11 rounded-xl px-4 font-semibold disabled:opacity-50 sm:col-span-2 ${primaryAction}`}>Envoyer la proposition</button>
     </form></details>}
   </Card><EngineeringStudies projectId={projectId} canManage={canManage} mandates={mandates} lots={lots} /><EngineeringExpertMissions projectId={projectId} canManage={canManage} mandates={mandates} lots={lots} /><EngineeringChecklists projectId={projectId} canManage={canManage} /></>;
   // Aucune mission sur ce chantier : ces panneaux restent repliés, « Qui contrôle les travaux ? » suffit.

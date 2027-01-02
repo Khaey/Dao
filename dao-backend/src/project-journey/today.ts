@@ -6,6 +6,8 @@ export type TodayLotStatus = 'not_started' | 'in_progress' | 'completed';
 export type TodayLot = {
   award_item_id: string; request_id: string; title: string; contractor_name: string;
   agreed_millimes: number; percent: number; status: TodayLotStatus;
+  declared_percent?: number | null; declared_status?: TodayLotStatus; agreement_status?: 'not_started' | 'pending' | 'confirmed' | 'contested' | 'evidence_requested';
+  declared_event_id?: string | null; official_event_id?: string | null;
   progress_at: string | null; evidence_count: number;
 };
 

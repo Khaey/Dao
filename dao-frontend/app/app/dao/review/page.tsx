@@ -250,7 +250,7 @@ function ReviewCard({ row, state, admin, busy, locked, comment, error, confirmin
       {confirming ? <div className="space-y-3 rounded-xl border border-red-200 bg-red-50/60 p-4" role="group" aria-label="Confirmer la demande de corrections">
         <p className="text-sm text-ink">Le dossier sera renvoyé au client avec ce motif. La décision est enregistrée dans l’historique.</p>
         <blockquote className="whitespace-pre-wrap break-words border-l-2 border-red-300 pl-3 text-sm text-black/70">{comment.trim()}</blockquote>
-        <div className="grid gap-2 sm:flex"><Button type="button" disabled={disabled} className="bg-red-700 hover:bg-red-800" onClick={() => onDecide(false, true)}>{busy ? 'Envoi…' : 'Confirmer la demande de corrections'}</Button><Button type="button" disabled={busy} className={secondary} onClick={onCancel}>Annuler</Button></div>
+        <div className="grid gap-2 sm:flex"><Button type="button" disabled={disabled} className="bg-red-700 text-white hover:bg-red-800" onClick={() => onDecide(false, true)}>{busy ? 'Envoi…' : 'Confirmer la demande de corrections'}</Button><Button type="button" disabled={busy} className={secondary} onClick={onCancel}>Annuler</Button></div>
       </div>
       : <div className="grid gap-2 sm:flex"><Button type="button" disabled={disabled} onClick={() => onDecide(true)}>{busy ? 'Enregistrement…' : row.status === 'client_review' ? 'Passer en revue DAO' : 'Approuver'}</Button><Button type="button" disabled={disabled} className="bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50" onClick={() => onDecide(false)}>Refuser</Button></div>}
     </div>}

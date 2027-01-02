@@ -37,6 +37,8 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     const projectId=page.url().match(/\/app\/projects\/([0-9a-f-]{36})\/existing-team$/)![1];
     recordE2EValue(info,'projects',projectId);
     await expect(page.getByRole('heading',{name:'Démolition V2 E2E',exact:true,level:1})).toBeVisible();
+    await expect(page.getByTestId('notebook-journey-guide')).toContainText('Votre carnet reste privé');
+    await page.screenshot({path:info.outputPath('1124-carnet-client.png'),fullPage:true});
     await expect(page.getByRole('heading',{name:'Artisan fictif V2'})).toHaveCount(2);
     expect(await adminRows('project_requests',`project_id=eq.${projectId}&select=id,consultation_intent`)).toHaveLength(3);
     expect(await adminRows('project_invitations',`project_id=eq.${projectId}&select=id`)).toHaveLength(0);
@@ -86,14 +88,19 @@ test('#1114 V2: commencer seul, trois lots pour un artisan et paiement privé',a
     await page.getByRole('button',{name:'Confirmer mon identité'}).click();
     await page.getByRole('button',{name:'Confirmer et rejoindre le chantier'}).click();
     await expect(page).toHaveURL(new RegExp('/app/projects/'+projectId+'/shared-notes$'));
+    await expect(page.getByTestId('notebook-journey-guide')).toContainText('Vous pouvez envoyer votre offre privée');
+    await page.screenshot({path:info.outputPath('1124-carnet-artisan.png'),fullPage:true});
     await page.goto('/app');await signOut(page);await login(page,e2eClient!);
     await page.goto('/app/projects/'+projectId+'/existing-team');
     await page.getByRole('button',{name:'Partager pour confirmation'}).first().click();
     await page.getByRole('dialog').getByRole('button',{name:'Partager',exact:true}).click();
     await page.goto('/app');await signOut(page);await login(page,e2eArtisan!);
     await page.goto('/app/projects/'+projectId+'/shared-notes');
+    await expect(page.getByTestId('notebook-journey-guide')).toContainText('Une proposition du Client attend votre réponse');
     await page.getByRole('button',{name:'Confirmer',exact:true}).first().click();
     await expect(page.getByText('Confirmé par l’artisan')).toBeVisible();
+    await page.getByRole('button',{name:'Actualiser',exact:true}).first().click();
+    await expect(page.getByTestId('notebook-journey-guide')).toContainText('Vous pouvez envoyer votre offre privée');
     await page.getByLabel('Lot', {exact:true}).selectOption({label:'Démolition V2 E2E'});
     await page.getByLabel('Prix en TND').fill('2000');
     await page.getByLabel('Prestations incluses').fill('Démolition et évacuation');

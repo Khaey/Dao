@@ -74,7 +74,7 @@ export const validRib = (value: string) => { const rib = cleanRib(value); return
 /** Banque, agence, compte, clé : la présentation des relevés tunisiens. */
 export const showRib = (rib: string) => `${rib.slice(0, 2)} ${rib.slice(2, 5)} ${rib.slice(5, 18)} ${rib.slice(18)}`;
 export const historyState: Record<MoneySummary['history']['state'], { label: string; tone: StatusTone }> = {
-  unknown: { label: 'Historique à compléter', tone: 'neutral' }, stated: { label: 'Historique à confirmer', tone: 'waiting' }, complete: { label: 'Historique complet', tone: 'neutral' },
+  unknown: { label: 'Historique à compléter', tone: 'neutral' }, stated: { label: 'Historique à confirmer', tone: 'waiting' }, complete: { label: 'Saisie déclarée complète', tone: 'neutral' },
 };
 export const paymentEvent: Record<string, string> = {
   declared: 'Paiement noté', confirmed: 'Réception confirmée', disputed: 'Paiement contesté', withdrawn: 'Paiement retiré', replaced: 'Remplacé par une correction',

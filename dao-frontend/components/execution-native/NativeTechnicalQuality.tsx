@@ -1,5 +1,6 @@
 'use client';
 
+import { primaryAction } from '../ui/primary-action';
 import { qualityRequest } from './quality-request';
 import OptionSection from './OptionSection';
 import { cn } from '../../lib/utils';
@@ -25,7 +26,7 @@ type Action = { target: 'inspection' | 'reserve'; id: string; revision: number; 
 
 const field = 'mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2.5 text-sm text-ink';
 const button = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-50';
-const primary = cn(button, 'border-teal bg-teal text-white hover:bg-teal/90');
+const primary = cn(button, 'border-vif', primaryAction);
 export const inspectionStatus: Record<string, string> = { requested: 'Demandé', in_progress: 'En cours', technical_check_complete: 'Contrôle technique terminé', withdrawn: 'Retiré' };
 export const reserveStatus: Record<string, string> = { open: 'Ouverte', correction_declared: 'Correction déclarée', recheck_requested: 'Nouveau contrôle demandé', resolved_confirmed: 'Levée confirmée', reopened: 'Rouverte', withdrawn: 'Retirée' };
 export const categories: Record<string, string> = { workmanship: 'Mise en œuvre', materials: 'Matériaux', completeness: 'Ouvrage incomplet', safety: 'Sécurité', other: 'Autre' };

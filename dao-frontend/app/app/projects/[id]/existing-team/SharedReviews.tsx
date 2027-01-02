@@ -14,7 +14,7 @@ function parseAmount(value:string) {
  const [whole,fraction='']=clean.split('.');const n=Number(whole)*1000+Number(fraction.padEnd(3,'0'));
  if(!Number.isSafeInteger(n)||n<0)throw new Error('Montant invalide.');return n;
 }
-export default function SharedReviews({projectId,notes=[]}:{projectId:string;notes?:ShareNote[]}) {
+export default function SharedReviews({projectId,notes=[],onChanged,revision=0}:{projectId:string;notes?:ShareNote[];onChanged?:()=>void;revision?:number}) {
  const [view,setView]=useState<View|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [assigned,setAssigned]=useState<Set<string>>(new Set());
  const [replacement,setReplacement]=useState<Record<string,string>>({});
@@ -29,7 +29,7 @@ export default function SharedReviews({projectId,notes=[]}:{projectId:string;not
    setAssigned(new Set((q.data??[]).filter(r=>r.contractor_member_id).map(r=>r.id)));
   }
  },[projectId]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{void load();},[load,revision]);
  async function share(note:ShareNote) {
   const prior=view?.reviews.find(r=>!r.superseded&&r.kind===note.kind&&
     (note.kind==='price_noted'||note.kind==='scope_noted') && r.request_id===note.request_id)
@@ -38,7 +38,7 @@ export default function SharedReviews({projectId,notes=[]}:{projectId:string;not
   if(!await ask({title:'Partager cette proposition ?',text:'L’artisan de ce lot pourra confirmer ou contester cette proposition. Vos notes personnelles restent privées.',confirm:'Partager'}))return;
   setBusy(true);setError('');
   try{const r=await supabaseBrowser().rpc('share_existing_team_v2_note',{p_note_id:note.id,p_previous_id:prior?.id??null});
-   if(r.error)throw r.error;await load();
+   if(r.error)throw r.error;await load();onChanged?.();
   }catch{setError('Partage impossible. Vérifiez le rattachement de l’artisan et les versions.');}
   finally{setBusy(false);}
  }
@@ -48,7 +48,7 @@ export default function SharedReviews({projectId,notes=[]}:{projectId:string;not
    if(decision==='contested'&&!reason.trim())throw new Error('Précisez le motif.');
    const r=await supabaseBrowser().rpc('answer_existing_team_v2_review',{p_review_id:review.id,p_decision:decision,p_amount:n,p_reason:decision==='contested'?reason:null});
    if(r.error)throw new Error('Réponse impossible ou version remplacée.');
-   setSelected(null);await load();
+   setSelected(null);await load();onChanged?.();
   }catch(e){setError(e instanceof Error?e.message:'Réponse impossible.');}finally{setBusy(false);}
  }
  if(!view)return error?<p role="alert">{error}</p>:null;

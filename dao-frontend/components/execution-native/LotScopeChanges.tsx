@@ -47,7 +47,7 @@ const PARTY: Record<Role, string> = { client: 'le Client', contractor: 'l’Arti
 const STATE: Record<ScopeChange['state'], string> = { pending: 'En attente de validation', accepted: 'Acceptée', rejected: 'Refusée', withdrawn: 'Retirée' };
 const date = (value: string | null) => value ? new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
-export default function LotScopeChanges({ projectId, canSeeTakeoffs }: { projectId: string; canSeeTakeoffs: boolean }) {
+export default function LotScopeChanges({ projectId, canSeeTakeoffs, requestedLot = null }: { projectId: string; canSeeTakeoffs: boolean; requestedLot?: string | null }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
   const [message, setMessage] = useState('');
@@ -55,10 +55,16 @@ export default function LotScopeChanges({ projectId, canSeeTakeoffs }: { project
   const [busy, setBusy] = useState(false);
   const path = `/api/projects/scope-changes?project_id=${encodeURIComponent(projectId)}`;
   const reload = useCallback(async () => {
-    try { setSnapshot(await workItemsApi<Snapshot>(path)); setState('ready'); }
+    try { const data = await workItemsApi<Snapshot>(path); if (data.projectId !== projectId) throw new Error('Suivi indisponible.'); setSnapshot(data); setState('ready'); }
     catch (e: any) { if (e instanceof WorkItemsError && (e.status === 403 || e.status === 401)) setState('forbidden'); else { setState('error'); setError(e?.message ?? 'Indisponible.'); } }
-  }, [path]);
-  useEffect(() => { void reload(); }, [reload]);
+  }, [path, projectId]);
+  useEffect(() => { setState('loading'); setSnapshot(null); void reload(); }, [reload]);
+  const selectedLot = snapshot?.projectId === projectId && snapshot.lots.some(lot => lot.awardItemId === requestedLot) ? requestedLot : null;
+  useEffect(() => {
+    if (!selectedLot) return;
+    const card = document.getElementById('scope-lot-' + selectedLot);
+    if (card) { card.focus({ preventScroll: true }); card.scrollIntoView({ block: 'start' }); }
+  }, [selectedLot]);
 
   async function run(body: Record<string, unknown>, done: string) {
     setBusy(true); setError(''); setMessage('');
@@ -80,18 +86,19 @@ export default function LotScopeChanges({ projectId, canSeeTakeoffs }: { project
     {state === 'error' && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {message && <p role="status" className="rounded-xl bg-teal/10 px-4 py-3 text-sm text-teal" data-testid="scope-message">{message}{canSeeTakeoffs && message.includes('Version') && <> <Link href={`/app/native-execution/${projectId}?section=metres`} className="font-semibold underline">Ouvrir les quantités réalisées</Link></>}</p>}
     {state === 'ready' && error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {state === 'ready' && snapshot && (snapshot.lots.length === 0
+    {state === 'ready' && snapshot?.projectId === projectId && requestedLot && !selectedLot && <p role="status" className="text-sm text-ink/60">Ce lot n’est pas accessible dans ce suivi.</p>}
+    {state === 'ready' && snapshot?.projectId === projectId && (snapshot.lots.length === 0
       ? <p className="text-sm text-ink/60">Aucun lot attribué sur ce chantier pour l’instant.</p>
-      : snapshot.lots.map(lot => <LotCard key={lot.awardItemId} lot={lot} busy={busy} run={run} />))}
+      : snapshot.lots.map(lot => <LotCard key={lot.awardItemId} lot={lot} selected={selectedLot === lot.awardItemId} busy={busy} run={run} />))}
   </Card>;
 }
 
-function LotCard({ lot, busy, run }: { lot: ScopeLot; busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<boolean> }) {
+function LotCard({ lot, selected, busy, run }: { lot: ScopeLot; selected: boolean; busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<boolean> }) {
   const [proposing, setProposing] = useState(false);
   const pending = lot.changes.find(c => c.state === 'pending');
   const past = lot.changes.filter(c => c.state !== 'pending');
   const subLot = (id: string | null) => id ? lot.subLots.find(s => s.id === id)?.title ?? null : null;
-  return <section className="rounded-xl border border-black/[0.08] p-4" data-testid="scope-lot" aria-label={`Lot ${lot.title}`}>
+  return <section id={"scope-lot-" + lot.awardItemId} tabIndex={selected ? -1 : undefined} aria-current={selected || undefined} className={cn("scroll-mt-20 rounded-xl border p-4", selected ? "border-vif" : "border-black/[0.08]")} data-testid="scope-lot" aria-label={`Lot ${lot.title}`}>
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0"><h3 className="font-semibold text-ink">{lot.title}</h3>
         <p className="text-sm text-ink/60">Titulaire : {lot.contractorName} · <span data-testid="scope-version">Version {lot.currentVersion.versionNo} du périmètre</span> · {lot.currentVersion.works.length} ouvrage(s)</p></div>

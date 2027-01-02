@@ -139,7 +139,7 @@ export class SiteExecutionService {
       }
     }
     const pageSize = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 50) : 30;
-    const { data, error } = await this.db.rpc('site_execution_snapshot_v2', {
+    const { data, error } = await this.db.rpc('site_execution_snapshot_v3', {
       p_project_id: projectId,
       p_before_created_at: cursor?.created_at ?? null,
       p_before_id: cursor?.id ?? null,

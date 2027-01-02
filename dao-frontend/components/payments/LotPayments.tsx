@@ -4,6 +4,7 @@
 // Suivi déclaratif : aucun mouvement d'argent, aucune facture, dette ni somme exigible. Les droits, l'ordre des
 // étapes et les montants viennent de la base ; cet écran n'affiche que les actions que la base autorise.
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, Clock3, Coins, Download, FileCheck2, Plus, Scale, Upload } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -20,7 +21,7 @@ import PaymentPlan, { type Agree } from './PaymentPlan';
 import HeldPayments from './HeldPayments';
 import PaymentRequests from './PaymentRequests';
 import { balanceParts } from '../../../dao-backend/src/project-journey/balance';
-import { overpaid } from './balance';
+import { excessText, lotExcess, overpaid, pendingCover } from './balance';
 import { ClientCommission } from '../commission/ClientCommission';
 import { COMMISSION_API, commissionOn, type Commission } from '../../lib/commission';
 import { heldOpen, historyState, lotNeedsAnswer, partyName, paymentEvent, paymentKind, paymentMethod, paymentState, paymentTotals, type LotPayment, type PaymentLot, type PaymentRequest, type PaymentsSnapshot, type PlanOptions } from './model';
@@ -29,8 +30,6 @@ const API = '/api/projects/payments';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
 const tnd = (value: string | null) => value === null ? 'À préciser' : formatMillimes(value);
 const signed = (value: string) => { const n = BigInt(value); return n === BigInt(0) ? '0 TND' : `${n < BigInt(0) ? '−' : '+'} ${formatMillimes(String(n < BigInt(0) ? -n : n))}`; };
-/** L'historique complet peut dépasser l'engagement : le trop-versé est nommé, jamais affiché en solde négatif. */
-const balance = (value: string | null) => value !== null && BigInt(value) < BigInt(0) ? `${formatMillimes(String(-BigInt(value)))} versés en plus` : tnd(value);
 const roleHelp: Record<PaymentLot['viewerRole'], string> = {
   client: 'Vous payez l’Artisan depuis votre banque, puis vous notez le paiement et joignez sa preuve. L’Artisan confirme ce qu’il a reçu.',
   contractor: 'Vous demandez un paiement avec votre RIB. Le Client vire l’argent depuis sa banque et le note. Vous confirmez ce que vous avez reçu.',
@@ -38,9 +37,12 @@ const roleHelp: Record<PaymentLot['viewerRole'], string> = {
 };
 
 export default function LotPayments({ projectId }: { projectId: string }) {
+  const search = useSearchParams();
+  const requestedLot = search.get('lot');
   const [snapshot, setSnapshot] = useState<PaymentsSnapshot | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(requestedLot);
+  useEffect(() => { setSelected(requestedLot); }, [projectId, requestedLot]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,7 +79,9 @@ export default function LotPayments({ projectId }: { projectId: string }) {
   };
 
   const lots = snapshot?.lots ?? [];
-  const current = lots.find(lot => lot.awardItemId === selected) ?? lots.find(lotNeedsAnswer) ?? lots[0] ?? null;
+  // An explicit URL selection is authoritative. If it is stale or outside this viewer's
+  // authorized snapshot, wait for a deliberate row selection instead of opening another lot.
+  const current = selected ? lots.find(lot => lot.awardItemId === selected) ?? null : lots.find(lotNeedsAnswer) ?? lots[0] ?? null;
   const totals = useMemo(() => paymentTotals(lots), [lots]);
   const parts = balanceParts(lots.filter(lot => lot.active).map(lot => lot.summary.balanceMillimes));
   const columns = useMemo<DataColumn<PaymentLot>[]>(() => [
@@ -85,7 +89,7 @@ export default function LotPayments({ projectId }: { projectId: string }) {
     { id: 'engaged', header: 'Engagé', stackLabel: 'Engagé', align: 'right', sortValue: l => Number(l.summary.revisedMillimes), cell: l => formatMillimes(l.summary.revisedMillimes) },
     { id: 'confirmed', header: 'Payé et confirmé', stackLabel: 'Payé', align: 'right', sortValue: l => Number(l.summary.confirmedMillimes), cell: l => l.summary.paidMillimes === null && l.summary.confirmedCount === 0 ? 'À préciser' : formatMillimes(l.summary.confirmedMillimes) },
     { id: 'pending', header: 'À confirmer', stackLabel: 'À confirmer', align: 'right', sortValue: l => Number(l.summary.pendingMillimes), cell: l => l.summary.pendingCount ? formatMillimes(l.summary.pendingMillimes) : '—' },
-    { id: 'balance', header: 'Reste à payer', stackLabel: 'Reste', align: 'right', sortValue: l => l.summary.balanceMillimes === null ? null : Number(l.summary.balanceMillimes), cell: l => <strong>{balance(l.summary.balanceMillimes)}</strong> },
+    { id: 'balance', header: 'Reste à payer', stackLabel: 'Reste', align: 'right', sortValue: l => l.summary.balanceMillimes === null ? null : Number(l.summary.balanceMillimes), cell: l => { const excess = lotExcess(l.summary); return <strong>{excess ? <>0 TND<span className="block text-xs font-semibold">{excessText(excess)}</span></> : tnd(l.summary.balanceMillimes)}</strong>; } },
     { id: 'history', header: 'Historique', cell: l => <StatusBadge vivid tone={historyState[l.summary.history.state].tone}>{historyState[l.summary.history.state].label}</StatusBadge> },
   ], []);
 
@@ -94,9 +98,10 @@ export default function LotPayments({ projectId }: { projectId: string }) {
     {state === 'forbidden' && <Card><p className="text-sm text-ink/70">Les paiements sont réservés au Client, à l’Artisan titulaire du lot et au gestionnaire du chantier.</p></Card>}
     {state === 'error' && <Card className="space-y-3"><p role="alert" className="text-sm text-red-700">{error}</p><ToolButton onClick={() => { setError(''); setState('loading'); void reload(); }}>Réessayer</ToolButton></Card>}
     {state === 'ready' && snapshot && <>
+      {selected && !current && <p role="alert" data-testid="payment-lot-unavailable" className="rounded-field border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">Ce lot n’est pas disponible. Choisissez un lot dans la liste pour continuer.</p>}
       {lots.length > 0 && <div className={summaryGrid} data-testid="payment-tiles">
         <SummaryTile icon={<Scale size={20} />} testId="payments-engaged" value={formatMillimes(totals.revisedMillimes)} label="Engagé" hint="Devis attribués et modifications acceptées" />
-        <SummaryTile icon={<CheckCircle2 size={20} />} testId="payments-paid" value={totals.known || totals.confirmedMillimes !== '0' ? formatMillimes(totals.confirmedMillimes) : 'À préciser'} label={totals.known ? 'Payé et confirmé' : 'Payé et confirmé à ce jour'} mobileLabel="Payé" hint={totals.known ? 'Historique complet' : `Historique complet : ${totals.complete}/${totals.lots} lot${totals.lots > 1 ? 's' : ''}`} />
+        <SummaryTile icon={<CheckCircle2 size={20} />} testId="payments-paid" value={totals.known || totals.confirmedMillimes !== '0' ? formatMillimes(totals.confirmedMillimes) : 'À préciser'} label={totals.known ? 'Payé et confirmé' : 'Payé et confirmé à ce jour'} mobileLabel="Payé" hint={totals.known ? 'Tous les versements sont déclarés' : `Versements tous déclarés : ${totals.complete}/${totals.lots} lot${totals.lots > 1 ? 's' : ''}`} />
         <SummaryTile icon={<Clock3 size={20} />} testId="payments-pending" value={formatMillimes(totals.pendingMillimes)} label="Noté, à confirmer" mobileLabel="À confirmer" hint={totals.disputedCount ? `${formatMillimes(totals.disputedMillimes)} contesté` : null} />
         <SummaryTile icon={<Coins size={20} />} testId="payments-balance" value={parts ? formatMillimes(parts.remainingMillimes) : 'À préciser'} label="Reste à payer" hint={parts ? overpaid(parts) ?? 'Engagé moins payé et confirmé' : 'Connu quand chaque historique est complet'} />
       </div>}
@@ -114,6 +119,10 @@ export default function LotPayments({ projectId }: { projectId: string }) {
 }
 
 function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError, commission, onFee }: { commission: Commission | null; onFee: (amountMillimes: string) => void; lot: PaymentLot; scroll: boolean; projectId: string; options?: PlanOptions; busy: boolean; run: Run; agree: Agree; onError: (text: string) => void }) {
+  const search = useSearchParams();
+  const scopeQuery = new URLSearchParams({ section: 'perimetre', lot: lot.awardItemId });
+  if (search.get('from') === 'dao') scopeQuery.set('from', 'dao');
+  const scopeHref = `/app/native-execution/${projectId}?${scopeQuery.toString()}`;
   const [form, setForm] = useState<null | { correct: LotPayment | null; request?: PaymentRequest }>(null);
   /** Demande en préparation : `0` sans échéance, sinon le numéro de l'échéance choisie. */
   const [asking, setAsking] = useState<number | null>(null);
@@ -123,12 +132,13 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
   useEffect(() => { if (scroll) anchor.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, [scroll]);
   const [rejecting, setRejecting] = useState(false);
   const s = lot.summary; const history = s.history;
+  const excess = lotExcess(s); const cover = pendingCover(s);
   const [Icon, color] = lotIcon(lot.title ?? '');
   const open = lot.payments.find(p => p.id === openId) ?? null;
   const columns: DataColumn<LotPayment>[] = [
     { id: 'date', header: 'Date', sortValue: p => p.paidOn, cell: p => day(p.paidOn) },
     { id: 'kind', header: 'Nature', sortValue: p => paymentKind[p.kind], cell: p => <>{paymentKind[p.kind]}{p.installmentNo ? <span className="text-ink/60"> · échéance {p.installmentNo}</span> : null}</> },
-    { id: 'method', header: 'Moyen', hideBelow: 'md', cell: p => paymentMethod[p.method] },
+    { id: 'method', header: 'Moyen', cell: p => paymentMethod[p.method] },
     { id: 'amount', header: 'Montant', align: 'right', sortValue: p => Number(p.amountMillimes), cell: p => <strong className={['withdrawn', 'replaced', 'cancelled'].includes(p.state) ? 'font-normal text-ink/55 line-through' : undefined}>{formatMillimes(p.amountMillimes)}</strong> },
     { id: 'state', header: 'État', cell: p => <span className="flex flex-wrap gap-1.5"><StatusBadge vivid tone={paymentState[p.state].tone}>{paymentState[p.state].label}</StatusBadge>{p.pendingCancel && <StatusBadge vivid tone="waiting">Annulation demandée</StatusBadge>}</span> },
     { id: 'proof', header: 'Justificatif', hideBelow: 'sm', cell: p => p.documents.length ? `${p.documents.length} joint${p.documents.length > 1 ? 's' : ''}` : 'Aucun' },
@@ -146,8 +156,11 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
       {line('Modifications acceptées', s.acceptedChanges ? signed(s.netChangesMillimes) : 'Aucune')}
       {line('Engagé', formatMillimes(s.revisedMillimes))}
       {line('Payé et confirmé', s.paidMillimes === null && s.confirmedCount === 0 ? 'À préciser' : formatMillimes(s.confirmedMillimes))}
-      {line('Reste à payer', balance(s.balanceMillimes), true)}
+      {line('Reste à payer', excess ? '0 TND' : tnd(s.balanceMillimes), true)}
     </dl>
+    {excess && <p role="status" data-testid="payment-excess" className="rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm font-semibold text-ink">{`${excessText(excess)}. Ouvrez un paiement ci-dessous pour le vérifier ou demander son annulation.`}</p>}
+    {cover && <p role="status" data-testid="payment-pending-cover" className="rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm text-ink">{cover.excessMillimes === '0' ? 'Les versements en attente couvrent déjà ce reste. S’ils sont tous confirmés : reste 0 TND. Ne payez pas à nouveau avant leur confirmation.' : `Les versements en attente couvrent déjà ce reste. S’ils sont tous confirmés : reste 0 TND, et ${formatMillimes(cover.excessMillimes)} versés en plus. Ne payez pas à nouveau avant leur confirmation.`}</p>}
+    <p className="text-sm text-ink/70" data-testid="payment-counts">{history.state === 'complete' && <span>Les deux parties ont déclaré tous les versements. </span>}<span>{`Confirmés : ${s.confirmedCount}. En attente : ${s.pendingCount}. Contestés : ${s.disputedCount}. Ceci n’est pas une quittance.`}</span></p>
     {(BigInt(s.advanceMillimes) > BigInt(0) || s.works.situations > 0 || s.disputedCount > 0) && <ul className="space-y-1 text-sm text-ink/75">
       {BigInt(s.advanceMillimes) > BigInt(0) && <li>Dont {formatMillimes(s.advanceMillimes)} d’avances et {formatMillimes(s.settlementMillimes)} de règlements.</li>}
       {s.disputedCount > 0 && <li>{formatMillimes(s.disputedMillimes)} contesté : non compté dans le payé.</li>}
@@ -160,7 +173,7 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
 
     {history.state !== 'complete' && <div className="space-y-2.5 rounded-field border border-deck-line border-l-4 border-l-deck-amber p-3.5 text-sm text-ink" data-testid="payment-history-state">
       {history.state === 'unknown'
-        ? <p>Le payé et le reste à payer seront annoncés quand le Client et l’Artisan auront indiqué que tous les paiements de ce lot sont saisis.{history.reason ? ` Dernier refus : ${history.reason}` : ''}</p>
+        ? <p>{excess ? 'Le solde définitif sera confirmé' : 'Le payé et le reste à payer seront annoncés'} quand le Client et l’Artisan auront indiqué que tous les paiements de ce lot sont saisis.{history.reason ? ` Dernier refus : ${history.reason}` : ''}</p>
         : <p>{history.role === 'client' ? 'Le Client' : 'L’Artisan'} indique que tous les paiements de ce lot sont saisis. {lot.canAnswerHistory ? 'Est-ce exact ?' : `En attente de la réponse de ${partyName[history.role === 'client' ? 'contractor' : 'client']}.`}</p>}
       {lot.canStateHistory && <ToolButton disabled={busy} onClick={() => void run({ action: 'history_state', awardItemId: lot.awardItemId }, 'Indication envoyée à l’autre partie pour confirmation.')}>{lot.payments.length ? 'Tous les paiements sont saisis' : 'Aucun paiement à ce jour'}</ToolButton>}
       {lot.canAnswerHistory && !rejecting && <div className="flex flex-wrap gap-2">
@@ -182,7 +195,7 @@ function LotDetail({ lot, scroll, projectId, options, busy, run, agree, onError,
     {lot.viewerRole !== 'observer' && <nav aria-label="Pièces du lot" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-deck-line pt-3 text-sm font-semibold">
       <Link href={`/app/awards/${lot.awardId}/conditions`} className="inline-flex min-h-10 items-center text-teal hover:underline">Conditions et échéances</Link>
       <Link href={`/app/awards/${lot.awardId}/contrat`} className="inline-flex min-h-10 items-center text-teal hover:underline">Contrat (facultatif)</Link>
-      <Link href={`/app/native-execution/${projectId}?section=perimetre`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications des travaux</Link>
+      <a href={scopeHref} aria-label={`Modifications des travaux — ${lot.title ?? 'lot attribué'}`} className="inline-flex min-h-10 items-center text-teal hover:underline">Modifications des travaux</a>
       <Link href={`/app/native-execution/${projectId}?section=documents`} className="inline-flex min-h-10 items-center text-teal hover:underline">Documents</Link>
     </nav>}
 
@@ -205,7 +218,9 @@ function PaymentForm({ lot, projectId, correct, request, busy, onSubmit, onCance
   const [paidOn, setPaidOn] = useState(correct?.paidOn ?? '');
   const [method, setMethod] = useState<LotPayment['method']>(correct?.method ?? (request?.paymentLink ? 'card' : 'transfer'));
   const [installment, setInstallment] = useState(correct?.installmentNo ? String(correct.installmentNo) : only ? String(only.no) : '');
-  const [note, setNote] = useState(correct?.note ?? (request ? `${request.paymentLink ? 'Paiement' : 'Virement'} ${request.reference}` : ''));
+  const [typedNote, setNote] = useState(correct?.note ?? null);
+  // La note proposée suit le moyen choisi : un paiement en espèces n'est jamais nommé « Virement ».
+  const note = typedNote ?? (request ? `${method === 'transfer' ? 'Virement' : 'Paiement'} ${request.reference}` : '');
   const [reason, setReason] = useState('');
   const form = useRef<HTMLFormElement>(null);
   // Ouvert depuis une demande : le formulaire vient sous les yeux.

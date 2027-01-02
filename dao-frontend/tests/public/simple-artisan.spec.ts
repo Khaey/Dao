@@ -40,16 +40,25 @@ test('dossier Artisan : il sait tout de suite qu’il peut faire des offres', as
   await shot(page, '9-dossier');
 });
 
-test('suivi : l’avancement d’abord, chaque option sur une ligne', async ({ page }) => {
+test('suivi : l’avancement d’abord, chaque option sur une ligne', async ({ page, isMobile }) => {
   await page.goto(`/app/native-execution/${project}`);
   const declare = page.getByRole('button', { name: 'Déclarer l’avancement' });
   await expect(declare).toBeInViewport();
   const tabs = page.getByRole('navigation', { name: 'Sections du suivi' });
-  await expect(tabs.getByRole('button', { name: 'Conditions' })).toHaveCount(0);
   await shot(page, '10-suivi');
-  await tabs.getByRole('button', { name: 'Plus' }).click();
-  await expect(tabs.getByRole('button', { name: 'Conditions' })).toBeVisible();
-  await expect(tabs.getByRole('button', { name: 'Modifications des travaux' })).toBeVisible();
+  if (isMobile) {
+    await expect(tabs.getByRole('button', { name: 'Plus' })).toHaveCount(0);
+    const conditions = tabs.getByRole('button', { name: 'Conditions' });
+    await conditions.scrollIntoViewIfNeeded();
+    await expect(conditions).toBeInViewport();
+    await expect(tabs.getByRole('button', { name: 'Modifications des travaux' })).toBeVisible();
+    await tabs.getByRole('button', { name: 'Lots et planning' }).focus();
+  } else {
+    await expect(tabs.getByRole('button', { name: 'Conditions' })).toHaveCount(0);
+    await tabs.getByRole('button', { name: 'Plus' }).click();
+    await expect(tabs.getByRole('button', { name: 'Conditions' })).toBeVisible();
+    await expect(tabs.getByRole('button', { name: 'Modifications des travaux' })).toBeVisible();
+  }
 
   // Une option déjà utilisée s'ouvre seule ; les autres restent sur une ligne.
   await page.getByRole('button', { name: 'Options', exact: true }).first().click();

@@ -155,7 +155,13 @@ BEGIN
   -- #1088 : suivi des locations.
   expected_versions := expected_versions || ARRAY['20270102140000'];
   -- #1114 : private existing-team foundation, feature OFF by default.
-  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000'];
+  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000','20270102170300'];
+  -- #1124 : le pourcentage officiel dépend de l’accord explicite sur la version courante.
+
+  -- #1149 : rattachement tardif et idempotent de photos au même événement privé.
+  expected_versions := expected_versions || ARRAY['20270102170500'];
+  -- #1148 : négociation directe.
+  expected_versions := expected_versions || ARRAY['20270102170100'];
   expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
   expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
   expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
@@ -629,6 +635,7 @@ BEGIN
     'public.material_photo_upload_v1(uuid,text,bigint,text)',
     'public.site_photo_upload_v1(uuid,text,bigint,text)',
     'public.site_photo_entry_v1(uuid,text,text,integer,uuid[],text)',
+    'public.site_photo_attach_v1(uuid,uuid[],text)',
     'public.site_observation_reply_v1(uuid,text)',
     'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
     'public.push_subscribe_v1(text,text,text,text)',
@@ -660,6 +667,10 @@ BEGIN
      OR has_function_privilege('authenticated','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE') THEN
     RAISE EXCEPTION 'schema contract: material photo check must stay server only';
+  END IF;
+  IF has_function_privilege('anon','dao_private.site_photo_attach_v1(uuid,uuid[],text)','EXECUTE')
+     OR has_function_privilege('authenticated','dao_private.site_photo_attach_v1(uuid,uuid[],text)','EXECUTE') THEN
+    RAISE EXCEPTION 'schema contract: private photo attachment helper must stay internal';
   END IF;
   -- #926 : le contrôle d'une photo et l'envoi des alertes sont réservés au serveur.
   FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])','public.send_answer_reminders()']) LOOP

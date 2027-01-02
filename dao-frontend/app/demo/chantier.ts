@@ -52,7 +52,7 @@ export type LotDraft = { slug:string; title:string; scope:string; budget:number|
 export type Site = { base:number; title:string; place:string; client:string; type:string; surface:number; stage:'not_started'|'in_progress'|'completed';
   status:'draft'|'published'; review?:'dao_review'; createdAt:string; about:string; envelope:number|null; estimate:readonly [number,number];
   stages:readonly StageRow[]; gallery:typeof gallery; lots?:LotDraft[]; deadline?:number; start?:string; closed?:boolean; projectId?:string; publicationId?:string };
-export function scenario(isClient: boolean, progress: number, site: Site, awarded: readonly StageRow[]) {
+export function scenario(isClient: boolean, progress: number, site: Site, awarded: readonly StageRow[], progressAt?: string) {
   const jasmin = site.base === 0;
   const rows: StageRow[] =
     [...site.stages,...awarded].filter(row => isClient || row[2] === artisan).sort((a,b)=>a[6].localeCompare(b[6]));
@@ -62,7 +62,7 @@ export function scenario(isClient: boolean, progress: number, site: Site, awarde
     return { award_item_id:id, request_id:id, title:name, contractor_name:company,
       agreed_millimes:Math.round(amount * 1000), percent,
       status:percent === 100 ? 'completed' : percent ? 'in_progress' : 'not_started',
-      progress_at:percent ? (percent === 100 && !(jasmin && id === 'sol') ? _end : today) : null,
+      progress_at:jasmin && id === 'sol' && progressAt ? progressAt : percent ? (percent === 100 && !(jasmin && id === 'sol') ? _end : today) : null,
       evidence_count:photos.filter(p => p.lot === id).length };
   });
   const total = lots.reduce((v,l) => v + l.agreed_millimes,0);
