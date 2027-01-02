@@ -81,10 +81,10 @@ test('phase 3 private intervention: dispute, immutable history, replacement and 
       awardItemId: awardA, kind: 'advance', amountMillimes: '13000000', paidOn: '2026-12-10', method: 'transfer', historyComplete: true,
     }, p_idempotency_key: 'phase3-payment-' + suffix });
     await call(a, 'lot_payment_command_v1', { p_action: 'confirm', p_input: { paymentId: payment.paymentId, historyComplete: true }, p_idempotency_key: 'phase3-payment-confirm-' + suffix });
-    const first = await call(a, 'record_site_progress_v2', { p_award_item_id: awardA, p_previous_event_id: null,
+    const first = await call(a, 'record_site_progress_v2', { p_award_item_id: awardA, p_bid_sub_lot_id: null,
       p_status: 'in_progress', p_percent: 30, p_reason: 'Étape antérieure reconnue', p_document_ids: [], p_idempotency_key: 'phase3-progress-30-' + suffix });
     await call(client, 'record_site_observation', { p_event_id: first.id, p_outcome: 'acknowledged', p_reason: 'Reconnu', p_idempotency_key: 'phase3-ack-' + suffix });
-    const disputed = await call(a, 'record_site_progress_v2', { p_award_item_id: awardA, p_previous_event_id: null,
+    const disputed = await call(a, 'record_site_progress_v2', { p_award_item_id: awardA, p_bid_sub_lot_id: null,
       p_status: 'in_progress', p_percent: 70, p_reason: 'Avancement déclaré, à vérifier', p_document_ids: [], p_idempotency_key: 'phase3-progress-70-' + suffix });
     await call(client, 'record_site_observation', { p_event_id: disputed.id, p_outcome: 'disputed', p_reason: 'Mesure à vérifier', p_idempotency_key: 'phase3-dispute-' + suffix });
     const proofId = randomUUID();
@@ -108,7 +108,7 @@ test('phase 3 private intervention: dispute, immutable history, replacement and 
     const retainedEvent = snapshotAfter.events.find((x: any) => x.id === disputed.id);
     assert.equal(retainedEvent.percent, 70); assert.ok(retainedEvent.observations.some((x: any) => x.outcome === 'disputed'));
     assert.ok(retainedEvent.evidence.some((x: any) => x.document_id === proofId || x.name === 'preuve-intervention.jpg'));
-    assert.ok((await a.db.rpc('record_site_progress_v2', { p_award_item_id: awardA, p_previous_event_id: null,
+    assert.ok((await a.db.rpc('record_site_progress_v2', { p_award_item_id: awardA, p_bid_sub_lot_id: null,
       p_status: 'in_progress', p_percent: 75, p_reason: 'Après interruption', p_document_ids: [], p_idempotency_key: 'phase3-after-' + suffix })).error);
     await deny(other, 'private_interventions_v1', { p_project_id: projectId });
     await deny(other, 'interrupt_private_intervention_v1', { p_award_item_id: awardA, p_operation_id: randomUUID(), p_reason: 'Tiers' });
