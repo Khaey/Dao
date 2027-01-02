@@ -13,7 +13,8 @@ test('phase 3 private intervention: dispute, immutable history, replacement and 
   const admin = createClient(url, secret, opts);
   const suffix = randomUUID(), password = 'P3!' + randomUUID();
   async function actor(label: string, role: 'client' | 'contractor' | 'dao_admin') {
-    const email = `phase3-${label}-${suffix}@example.invalid`;
+    const safeLabel = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const email = `phase3-${safeLabel}-${suffix}@example.invalid`;
     const created = await admin.auth.admin.createUser({ email, password, email_confirm: true }); assert.ifError(created.error);
     const id = created.data.user!.id;
     assert.ifError((await admin.from('profiles').insert({ user_id: id, display_name: label, last_workspace: role === 'contractor' ? 'contractor' : 'client' })).error);
