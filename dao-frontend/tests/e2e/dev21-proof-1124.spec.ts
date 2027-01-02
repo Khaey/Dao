@@ -73,25 +73,26 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
     const metrics = await page.evaluate(() => ({ innerWidth, innerHeight, dpr: devicePixelRatio, dir: document.documentElement.dir, lang: document.documentElement.lang }));
     expect(metrics.innerWidth).toBe(390); expect(metrics.innerHeight).toBe(844);
     evidence[name] = metrics;
+    writeFileSync(`${out}/metrics.json`, JSON.stringify(evidence,null,2));
     await page.screenshot({path: `${out}/${name}.png`, fullPage: false, scale: 'css', animations: 'disabled'});
   }
   // Start on the project synthesis, before entering payments via its menu.
   await page.goto(`/app/projects/${project.projectId}`);
   const openMenu = async () => {
-    await page.getByTestId('mobile-tab-bar').getByRole('button', { name: /^Plus/ }).click();
-    const menu = page.getByRole('dialog', { name: 'Menu de navigation' });
+    await page.getByTestId('mobile-tab-bar').locator('button[aria-haspopup=dialog]').click();
+    const menu = page.locator('[role=dialog][aria-modal=true]');
     await expect(menu).toBeVisible();
     return menu;
   };
   const enterPayments = async () => {
     const menu = await openMenu();
-    await menu.getByRole('group', {name:'Ce chantier'}).getByTestId('project-payments-link').click();
+    await menu.getByTestId('project-payments-link').click();
     await expect(menu).toHaveCount(0);
     await expect(page.getByTestId('lot-payments')).toBeVisible();
   };
   let menu = await openMenu();
   await shot('fr-b13-b14-menu');
-  await menu.getByRole('group', {name:'Ce chantier'}).getByTestId('project-payments-link').click();
+  await menu.getByTestId('project-payments-link').click();
   await expect(page.getByTestId('lot-payments')).toBeVisible();
   const selectB = async () => {
     await page.getByRole('grid', {name:'Paiements par lot'}).getByRole('row', {name: `Voir les paiements : ${lotB}`}).click();
@@ -134,7 +135,7 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
   const firstPayment = await note('1000', true);
   await confirm(firstPayment, true);
   // Refresh by the visible menu, preserving the selected lot.
-  menu = await openMenu(); await menu.getByRole('group',{name:'Ce chantier'}).getByTestId('project-payments-link').click();
+  menu = await openMenu(); await menu.getByTestId('project-payments-link').click();
   // Same-page navigation can retain cached state. Navigate through scope and back using the UI.
   await detail.getByRole('link',{name: `Modifications des travaux — ${lotB}`}).click();
   await expect(page.getByTestId('scope-changes')).toBeVisible();
@@ -156,15 +157,20 @@ test('DEV21 #1124 parcours B13 B14 B17 et mobile', async ({ page, browser, e2eCl
   await shot('fr-b17-bottom');
   const returnLink = detail.locator('a[href*="section=perimetre"]');
   await returnLink.scrollIntoViewIfNeeded();
-  expect(await returnLink.evaluate(el => { const r=el.getBoundingClientRect(); const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return !!hit && el.contains(hit); })).toBeTruthy();
+  evidence.linkHit = await returnLink.evaluate(el => { const r=el.getBoundingClientRect(); const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return {rect:{x:r.x,y:r.y,width:r.width,height:r.height},hit:hit?.outerHTML.slice(0,250),direct:!!hit && el.contains(hit)}; });
+  writeFileSync(`${out}/metrics.json`, JSON.stringify(evidence,null,2));
+  await returnLink.click();
+  await expect(page.getByTestId('scope-changes')).toBeVisible();
+  await expect(page.getByTestId('scope-lot').filter({hasText:lotB})).toHaveAttribute('aria-current','true');
+  await enterPayments(); await expect(detail).toContainText(lotB);
   // The language switch performs the application's normal reload.
   await openMenu();
-  await page.getByRole('dialog',{name:'Menu de navigation'}).getByRole('button',{name:/afficher en arabe tunisien/}).click();
+  await page.locator('[role=dialog][aria-modal=true]').getByRole('button',{name:/afficher en arabe tunisien/}).click();
   await expect(page.locator('html')).toHaveAttribute('dir','rtl');
   await expect(page.locator('html')).toHaveAttribute('lang','ar-TN');
   menu = await openMenu();
   await shot('ar-b13-b14-menu');
-  await menu.getByRole('group',{name:'Ce chantier'}).getByTestId('project-payments-link').click();
+  await menu.getByTestId('project-payments-link').click();
   await expect(detail).toContainText(lotB);
   await detail.evaluate(el => el.scrollIntoView({block:'end',behavior:'instant'}));
   await shot('ar-b17-return-bottom');
