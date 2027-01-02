@@ -141,7 +141,7 @@ test('phase 3 private intervention: dispute, immutable history, replacement and 
       const group = state.artisans.find((x: any) => x.name === name); assert.ok(group);
       const invite = await call(client, 'invite_existing_team_v2', { p_artisan_id: group.id, p_email: who.email });
       const notice = await call(who, 'my_notifications', { p_limit: 20, p_before: null, p_before_id: null, p_unread: false });
-      assert.ok(notice.some((x: any) => x.kind === 'invitation_received' && x.target_id === invite.id));
+      assert.ok(notice.rows.some((x: any) => x.kind === 'invitation_received' && x.target_id === invite.id));
       await call(who, 'claim_direct_invitation_1114', { p_token: invite.token });
       await call(client, 'review_direct_invitation_claim_1114', { p_invitation_id: invite.id, p_claimant_id: who.id, p_confirm: true });
       await call(who, 'respond_project_invitation', { p_token: invite.token, p_accept: true });
