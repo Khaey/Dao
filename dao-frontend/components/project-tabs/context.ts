@@ -32,7 +32,7 @@ export type ProjectDetailContext = {
   formRef: RefObject<HTMLDivElement | null>;
   id: string;
   isClient: boolean;
-  load: () => Promise<void>;
+  load: (silent?: boolean) => Promise<void>;
   location: string;
   lotName: (request: RequestView, index: number) => string;
   lotStatus: (request: RequestView) => { label: string; tone: "teal" | "clay" | "neutral"; };

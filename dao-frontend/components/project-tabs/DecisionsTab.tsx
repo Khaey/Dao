@@ -101,7 +101,7 @@ export default function DecisionsTab({ ctx }: { ctx: ProjectDetailContext }) {
       {tracked?.truncated && <p className="mt-3 text-xs text-ink/60">Seule une partie des décisions est affichée. Les compteurs incluent toute la file.</p>}
     </section>}
     <ChosenFinishes data={materials} home={decisionsHome} />
-    <div id="direct-offers"><DirectOffersPanel projectId={id} revision={trackedDecisions.revision} onChanged={() => { trackedDecisions.reload(); void ctx.load(); }} /></div>
+    <div id="direct-offers"><DirectOffersPanel projectId={id} revision={trackedDecisions.revision} onChanged={() => { trackedDecisions.reload(); void ctx.load(true); }} /></div>
     {publishedLike && <Card className="p-5 sm:p-6"><SectionHeading title="Après attribution" description="Modifications des travaux, quantités réalisées et conditions se décident lot par lot dans le suivi." /><div className="mt-4 flex flex-wrap gap-2"><Link href={`/app/native-execution/${id}?section=perimetre`} className={secondaryAction}>Modifications des travaux</Link>{(isClient || canEdit) && <Link href={`/app/native-execution/${id}?section=metres`} className={secondaryAction}>Quantités réalisées</Link>}<Link href={`/app/native-execution/${id}?section=conditions`} className={secondaryAction}>Conditions par lot</Link>{materials?.canPropose && <Link href={`${decisionsHome.href}&choix=nouveau`} className={secondaryAction}>Faire choisir un matériau au Client</Link>}</div></Card>}
   </div>;
   return (

@@ -171,7 +171,7 @@ export default function NativeExecutionLiveTable({ projectId, onOpenJournal }: {
         url.searchParams.delete('request_id'); url.searchParams.delete('event_id');
         window.history.replaceState(window.history.state, '', url.pathname + url.search);
         onOpenJournal();
-      }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold ${primaryAction}">Déclarer l’avancement</button> : undefined} />
+      }} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold ${primaryAction}`}>Déclarer l’avancement</button> : undefined} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-black/60">{role && <>Vue <strong>{workspaceLabels[role]}</strong> · </>}Lecture de vos lots autorisés</div>
         <div className="flex flex-wrap items-center gap-2">

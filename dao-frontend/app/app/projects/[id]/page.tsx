@@ -176,10 +176,10 @@ export default function ProjectDetail() {
     mainLotPrefillVersion.current = version?.id ?? null;
   }
 
-  async function load() {
+  async function load(silent = false) {
     const generation = ++loadGeneration.current;
     const isCurrentLoad = () => generation === loadGeneration.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     const supabase = supabaseBrowser();
     const [projectResult, versionsResult, requestsResult, requestVersionsResult, tradesResult, reviewsResult, privateResult, documentResult, runsResult, teamResult, sessionResult, subLotsResult] = await Promise.all([

@@ -30,7 +30,7 @@ export default function PrivateJourneyGuide({ id, role, completed, lots, team, u
   useEffect(() => {
     let active = true;
     setState({ status: 'loading', view: null });
-    void supabaseBrowser().rpc('direct_offers_v1', { p_project_id: id }).then(({ data, error }) => {
+    void supabaseBrowser().rpc('direct_offer_negotiation_v1', { p_project: id }).then(({ data, error }) => {
       if (!active) return;
       const view = data as PrivateOfferView | null;
       if (error || !view || view.viewer_role !== role || !Array.isArray(view.eligible_lots) || !Array.isArray(view.offers)) setState({ status: 'error', view: null });

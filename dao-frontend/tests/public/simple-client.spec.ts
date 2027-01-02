@@ -54,9 +54,17 @@ async function signIn(page: Page, state: { lots: boolean; dates: boolean; starte
       version: 'engineering_followup_v1', projectId: id, viewerRole: state.privateRole ?? 'client',
       truncated: false, mandates: [], studies: [], missions: [], inspections: [], decisions: null,
     } });
-    if (name === 'direct_offers_v1' && state.privateRole) {
+    if (name === 'direct_offer_negotiation_v1' && state.privateRole) {
       if (state.privateStep === 'error') return route.fulfill({ status: 503, json: { message: 'indisponible' } });
-      return route.fulfill({ json: { viewer_role: state.privateRole, eligible_lots: state.privateRole === 'contractor' && state.privateStep === 'assigned' ? [{ request_id: 'r1', title: 'Plomberie' }] : [], offers: ['offered', 'awarded'].includes(state.privateStep ?? '') ? [{ request_id: 'r1', status: 'submitted', awarded: state.privateStep === 'awarded', can_accept: state.privateStep === 'offered' && state.privateRole === 'client' }] : [] } });
+      const offered = ['offered', 'awarded'].includes(state.privateStep ?? '');
+      const offer = { bid_item_id: 'i1', bid_version_id: 'v1', request_id: 'r1', version_no: 1,
+        lot_title: 'Salle de bain', contractor_name: 'Artisan de recette', price_millimes: 1500000,
+        duration_days: 30, inclusions: 'Pose', exclusions: null, status: 'submitted',
+        awarded: state.privateStep === 'awarded', can_accept: state.privateStep === 'offered' && state.privateRole === 'client',
+        can_counter: false, can_withdraw: state.privateRole === 'contractor', blocked: null, counters: [], feedback: [] };
+      return route.fulfill({ json: { viewer_role: state.privateRole,
+        eligible_lots: state.privateRole === 'contractor' && state.privateStep === 'assigned' ? [{ request_id: 'r1', title: 'Plomberie' }] : [],
+        offers: offered ? [offer] : [], history: offered ? [offer] : [] } });
     }
     return route.fulfill({ json: route.request().url().includes('/rpc/') ? null : [] });
   });
@@ -255,7 +263,7 @@ test('offre privée : attribution unique et actualisation sans rechargement', as
   let awarded = false, writes = 0;
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/rest/v1/rpc/direct_offers_v1', route => route.fulfill({ json: {
+  await page.route('**/rest/v1/rpc/direct_offer_negotiation_v1', route => route.fulfill({ json: { history: [],
     viewer_role: 'client', eligible_lots: [], offers: [{ bid_item_id: 'i1', bid_version_id: 'v1', request_id: 'r1',
       lot_title: 'Salle de bain', contractor_name: 'Artisan de recette', price_millimes: 1500000,
       duration_days: 30, inclusions: 'Pose', status: 'submitted', awarded, can_accept: !awarded, can_withdraw: false }],

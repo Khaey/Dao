@@ -74,18 +74,18 @@ export function ProjectTreeView({ title, current, decisionCount, href, paymentsH
   const later = PROJECT_TABS.filter(entry => entry.id !== 'today' && entry.id !== current && folded?.includes(entry.id) && (!visible || visible.includes(entry.id)));
   const now = (entry: { id: ProjectTab }) => entry.id !== 'today' && !later.some(item => item.id === entry.id);
   const synthesis = current === 'today';
-  return <div role="group" aria-label="Ce chantier" className={`ml-3 border-l pl-2 ${dark ? 'border-white/15' : 'border-black/10'}`}>
+  return <><div role="group" aria-label="Ce chantier" className={`ml-3 border-l pl-2 ${dark ? 'border-white/15' : 'border-black/10'}`}>
     <Link href={href('today')} scroll={false} onClick={event => onNavigate(event, 'today')} data-testid="project-synthesis-link" aria-current={synthesis ? 'page' : undefined} className={cls(synthesis, true)}>
       <span className="min-w-0 flex-1 truncate font-bold">{title || 'Ce chantier'}</span></Link>
     <div className="space-y-1 pl-2">{PRIMARY_PROJECT_TABS.filter(now).map(link)}
-      {paymentsHref && (native
-        ? <a href={paymentsHref} onClick={event => onNavigate(event, 'budget')} aria-current={paymentsCurrent ? 'page' : undefined} data-testid="project-payments-link" className={cls(paymentsCurrent, true)}><Wallet size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>Paiements</span>{dot(paymentsCurrent)}</a>
-        : <Link href={paymentsHref} scroll={false} onClick={event => onNavigate(event, 'budget')} aria-current={paymentsCurrent ? 'page' : undefined} data-testid="project-payments-link" className={cls(paymentsCurrent, true)}><Wallet size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>Paiements</span>{dot(paymentsCurrent)}</Link>)}
+
     </div>
     <div className={`mt-1 space-y-1 border-t pl-2 pt-1 ${dark ? 'border-white/10' : 'border-black/5'}`}>{SECONDARY_PROJECT_TABS.filter(now).map(link)}
       {showAll && later.map(link)}
       {later.length > 0 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)} className={cls(false, true) + ' w-full'}><ChevronDown size={19} strokeWidth={1.8} className={`shrink-0 transition ${showAll ? 'rotate-180' : ''}`} aria-hidden="true" /><span>{showAll ? 'Moins' : 'Plus'}</span></button>}</div>
-  </div>;
+  </div>{(showAll || !folded || paymentsCurrent) && <div className="ml-3 border-l pl-4">{paymentsHref && (native
+        ? <a href={paymentsHref} onClick={event => onNavigate(event, 'budget')} aria-current={paymentsCurrent ? 'page' : undefined} data-testid="project-payments-link" className={cls(paymentsCurrent, true)}><Wallet size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>Paiements</span>{dot(paymentsCurrent)}</a>
+        : <Link href={paymentsHref} scroll={false} onClick={event => onNavigate(event, 'budget')} aria-current={paymentsCurrent ? 'page' : undefined} data-testid="project-payments-link" className={cls(paymentsCurrent, true)}><Wallet size={19} strokeWidth={1.8} className="shrink-0" aria-hidden="true" /><span>Paiements</span>{dot(paymentsCurrent)}</Link>)}</div>}</>;
 }
 
 /** Barre du bas façon application (mobile) : entrées du chantier ouvert, sinon entrées générales ; « Plus » ouvre le menu complet. */
