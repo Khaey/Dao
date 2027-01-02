@@ -9,6 +9,8 @@ import GroupInvitation from './GroupInvitation';
 import MixedConsultation from './MixedConsultation';
 import SharedReviews from './SharedReviews';
 import LotLifecycle from './LotLifecycle';
+import AddPrivateLot from './AddPrivateLot';
+import InterventionHistory from './InterventionHistory';
 import PrivatePhotos from './PrivatePhotos';
 import { DirectOffersPanel } from '../../../../../components/private-offers/DirectOffersPanel';
 import NotebookJourneyGuide from '../../../../../components/project-tabs/NotebookJourneyGuide';
@@ -112,6 +114,7 @@ export default function ExistingTeamNotebook() {
     {summary.excludedLots>0&&<p className="text-sm text-ink/70 min-[701px]:hidden">{summary.pricedLots} lot(s) chiffré(s) sur {summary.lots}</p>}
     {message&&<p role="status" className="rounded-panel border border-teal/20 bg-teal/5 px-4 py-3 text-sm text-teal">{message}</p>}
     {summary.contestedPayments>0&&<p className="rounded-panel border border-amber-300 p-3 text-sm">Versements contestés exclus du reste estimé · {formatMillimes(summary.paidContested)}. Différence à résoudre · {formatMillimes(summary.differenceToResolve)}</p>}
+    <AddPrivateLot projectId={id} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/>
     <div id="notebook-artisans" tabIndex={-1} className="scroll-mt-24"><GroupInvitation projectId={id} artisans={data.artisans} revision={revision} onChanged={()=>setRevision(v=>v+1)}/></div>
     <div id="notebook-consultation" tabIndex={-1} className="scroll-mt-24"><MixedConsultation projectId={id} revision={revision} onChanged={()=>setRevision(v=>v+1)}/></div>
     <div id="notebook-reviews" tabIndex={-1} className="scroll-mt-24"><SharedReviews projectId={id} revision={revision} onChanged={()=>setRevision(v=>v+1)} notes={data.artisans.flatMap(a=>a.lots.flatMap(l=>l.notes.map(n=>({...n,request_id:l.id,title:l.title}))))}/></div>
@@ -161,6 +164,7 @@ export default function ExistingTeamNotebook() {
       <p className="text-sm text-ink/65">« Noté par vous » : c’est votre carnet. Ce n’est pas un accord avec l’artisan.</p>
     </section>
     <div id="notebook-offers" tabIndex={-1} className="scroll-mt-24"><DirectOffersPanel projectId={id} revision={revision} onChanged={()=>{setRevision(v=>v+1);void refresh();}}/></div>
+    <InterventionHistory projectId={id} titles={Object.fromEntries(data.artisans.flatMap(a=>a.lots.map(l=>[l.id,l.title])))}/>
     <div id="notebook-followup" tabIndex={-1} className="scroll-mt-24"><LotLifecycle projectId={id} revision={revision}/></div>
     <nav className="flex flex-wrap gap-2" aria-label="Suivi du chantier">
       <Link className={secondaryAction} href={`/app/native-execution/${id}`}>Lots et avancement</Link>

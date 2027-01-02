@@ -109,7 +109,7 @@ test('planning privé : lots attribués, dates absentes, suivi déclaratif et ar
 
 test('planning privé : chargement, absence, refus et erreur restent distincts', async ({ page, e2eClient }, testInfo) => {
   let mode: 'loading' | 'empty' | 'awarded' | 'refused' | 'failed' = 'loading';
-  let releaseLoading: (() => void) | null = null;
+  let releaseLoading: () => void = () => {};
   await page.route(/\/api\/projects\/native-execution\?/, async route => {
     if (mode === 'loading') await new Promise<void>(resolve => { releaseLoading = resolve; });
     if (mode === 'refused') return fulfillJson(route, 403, { code: 'FORBIDDEN', error: 'Accès refusé.' });
@@ -128,7 +128,7 @@ test('planning privé : chargement, absence, refus et erreur restent distincts',
   await expect(page.getByText('Aucun lot attribué', { exact: true })).toHaveCount(0);
 
   mode = 'empty';
-  releaseLoading?.();
+  releaseLoading();
   await expect(page.getByText('Aucun lot attribué', { exact: true })).toBeVisible();
 
   mode = 'awarded';
