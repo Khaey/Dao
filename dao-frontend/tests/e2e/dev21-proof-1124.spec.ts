@@ -37,7 +37,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
   await card.getByRole('button', { name: 'Approuver' }).click();
   await reviewer.goto(`/app/dao/publications/new?project_id=${project.projectId}`);
   await reviewer.getByRole('button', { name: 'Publier le DAO' }).click();
-  await expect(reviewer).toHaveURL(/\\/app\\/publications\\/[^/]+/);
+  await expect(reviewer).toHaveURL(/\/app\/publications\/[^/]+/);
   const publicationId = reviewer.url().split('/').pop()!;
   await rc.close();
 
@@ -104,7 +104,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
 
   const output = process.env.PROOF_DIR!;
   mkdirSync(output, { recursive: true });
-  const evidence: Record<string, unknown> = { productSha: '3e388aa64611402225c435ec478a412fa8689672', projectId: project.projectId, awardB };
+  const evidence: Record<string, unknown> = { productSha: '6a5f3cb9dfcf67520f9d65ab2ab9efaa477da2fd', projectId: project.projectId, awardB };
   const verifyAndTap = async (lang: 'fr' | 'ar-TN') => {
     const detail = await enterPayments();
     const link = detail.getByRole('link', { name: `Modifications des travaux — ${lotB}` });
