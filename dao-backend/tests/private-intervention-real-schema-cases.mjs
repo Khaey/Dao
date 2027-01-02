@@ -23,12 +23,17 @@ export async function privateInterventionRealSchema({ db, as, client, other, con
   const snapshot = await as(client, () => db.query('select public.existing_team_v2_snapshot($1) data', [project]).then(r => r.rows[0].data));
   const artisan = snapshot.artisans.find(a => a.name === 'Artisan C');
   assert.equal(artisan.lots[0].id, request);
-  const invitation = await as(client, () => db.query('select public.invite_existing_team_v2($1,null) data', [artisan.id]).then(r => r.rows[0].data));
-  assert.ok(invitation.id && invitation.token);
+  // Notification lookup intentionally resolves only existing, confirmed
+  // identities; keep this recipient synthetic and seed it before invitation.
   const contractorC = randomUUID();
-  await db.query('insert into auth.users(id) values($1)', [contractorC]);
+  await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [contractorC,'artisan-c@example.test']);
   await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')", [contractorC]);
+  await db.query("insert into public.profiles(user_id,display_name,last_workspace) values($1,'Artisan C','contractor')", [contractorC]);
   await db.query("insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,'Artisan C','pending')", [contractorC]);
+  const invitation = await as(client, () => db.query('select public.invite_existing_team_v2($1,$2) data', [artisan.id,'artisan-c@example.test']).then(r => r.rows[0].data));
+  assert.ok(invitation.id && invitation.token);
+  const inboxC = await rpc(contractorC, 'my_notifications', [20, null, null, false]);
+  assert.ok(inboxC.rows.some(row => row.kind === 'invitation_received' && row.target_id === invitation.id));
   await rpc(contractorC, 'claim_direct_invitation_1114', [invitation.token]);
   await rpc(client, 'review_direct_invitation_claim_1114', [invitation.id, contractorC, true]);
   await rpc(contractorC, 'respond_project_invitation', [invitation.token, true]);
@@ -153,8 +158,9 @@ export async function privateInterventionRealSchema({ db, as, client, other, con
   // D receives a second, non-overlapping lot on the active project.
   const contractorD = randomUUID();
   for (const [user, name] of [[contractorD, 'Artisan D']]) {
-    await db.query('insert into auth.users(id) values($1)', [user]);
+    await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [user,'artisan-d@example.test']);
     await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')", [user]);
+    await db.query("insert into public.profiles(user_id,display_name,last_workspace) values($1,$2,'contractor')", [user, name]);
     await db.query("insert into public.contractor_profiles(user_id,business_name,verification_status) values($1,$2,'pending')", [user, name]);
   }
   const offerC = await rpc(contractorC, 'submit_direct_offer_v1', [randomUUID(), request, 6000000, 20, 'Électricité — tableau distinct', null]);
@@ -163,7 +169,9 @@ export async function privateInterventionRealSchema({ db, as, client, other, con
   const requestD = await rpc(client, 'add_private_active_lot_v1', [project, randomUUID(), trade, 'Peinture', 'Murs du bureau, périmètre séparé', 'Artisan D']);
   const groupD = (await rpc(client, 'existing_team_v2_snapshot', [project])).artisans.find(a => a.name === 'Artisan D');
   assert.equal(groupD.lots[0].id, requestD);
-  const inviteD = await rpc(client, 'invite_existing_team_v2', [groupD.id, null]);
+  const inviteD = await rpc(client, 'invite_existing_team_v2', [groupD.id, 'artisan-d@example.test']);
+  const inboxD = await rpc(contractorD, 'my_notifications', [20, null, null, false]);
+  assert.ok(inboxD.rows.some(row => row.kind === 'invitation_received' && row.target_id === inviteD.id));
   await rpc(contractorD, 'claim_direct_invitation_1114', [inviteD.token]);
   await rpc(client, 'review_direct_invitation_claim_1114', [inviteD.id, contractorD, true]);
   await rpc(contractorD, 'respond_project_invitation', [inviteD.token, true]);

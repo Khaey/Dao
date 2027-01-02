@@ -142,7 +142,7 @@ export default function InterventionHistory({ projectId, titles }: { projectId: 
         <div className="flex flex-wrap justify-between gap-2"><dt>Montant convenu</dt><dd className="font-semibold">{formatMillimes(row.agreedMillimes)}</dd></div>
         <div className="flex flex-wrap justify-between gap-2"><dt>Versements confirmés</dt><dd className="font-semibold">{formatMillimes(row.summary.confirmedMillimes)}</dd></div>
       </dl>
-      {excessMillimes > 0n && <p className="text-sm text-amber-900"><span>Écart arithmétique à examiner</span> · {formatMillimes(excessMillimes.toString())}. <span>Cela ne décide d’aucun remboursement.</span></p>}
+      {excessMillimes > BigInt(0) && <p className="text-sm text-amber-900"><span>Écart arithmétique à examiner</span> · {formatMillimes(excessMillimes.toString())}. <span>Cela ne décide d’aucun remboursement.</span></p>}
       <div className="space-y-1 text-sm">
         {latest?.percent != null && <p>Avancement déclaré · {latest.percent} %</p>}
         {validated && latest?.percent != null && <p>Confirmation technique · {latest.percent} %</p>}
