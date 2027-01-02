@@ -115,10 +115,10 @@ test('Artisan #356 multi-lots : attribution partielle, lot du concurrent, catalo
   await expect(second.getByRole('grid', { name: 'Mes offres' }).getByRole('row').filter({ hasText: project.title }).getByText('Retenue', { exact: true })).toBeVisible();
 
   // B14/B17: verify the exact lot URL against two real active award items and never fall back for an unavailable ID.
-  const requests = await adminRows<{ id: string; title: string }>('project_requests', `project_id=eq.${project.projectId}&select=id,title`);
+  const requests = await adminRows<{ id: string; request_id: string; title: string }>('project_request_versions', `project_id=eq.${project.projectId}&select=id,request_id,title`);
   const awarded = await adminRows<{ id: string; request_id: string; contractor_id: string }>('award_items', `project_id=eq.${project.projectId}&active=eq.true&select=id,request_id,contractor_id`);
   const requestA = requests.find(row => row.title === lotA), requestB = requests.find(row => row.title === lotB);
-  const itemA = awarded.find(row => row.request_id === requestA?.id), itemB = awarded.find(row => row.request_id === requestB?.id);
+  const itemA = awarded.find(row => row.request_id === requestA?.request_id), itemB = awarded.find(row => row.request_id === requestB?.request_id);
   expect(itemA?.id).toBeTruthy(); expect(itemB?.id).toBeTruthy(); expect(itemA?.id).not.toBe(itemB?.id);
   const paymentUrl = (lotId: string) => `/app/native-execution/${project.projectId}?section=versements&lot=${lotId}`;
   await page.setViewportSize(viewport);
