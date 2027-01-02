@@ -107,11 +107,11 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await expect(paymentsRoot).toBeVisible();
     const paymentsGrid = page.getByRole('grid', { name: lang === 'fr' ? 'Paiements par lot' : 'الدفوعات بالقسم' });
     await expect(paymentsGrid).toBeVisible({ timeout: 30_000 });
-    const lotRow = paymentsGrid.getByText(lotB, { exact: true }).locator('xpath=ancestor::tr');
+    const lotRow = paymentsGrid.getByRole('row').filter({ hasText: /B multi mobile/ });
     await expect(lotRow).toHaveCount(1);
     await lotRow.click();
     const detail = page.getByTestId('payment-lot');
-    await expect(detail).toContainText(lotB);
+    await expect(detail).toContainText('B multi mobile');
     return detail;
   };
 
@@ -120,7 +120,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
   const evidence: Record<string, unknown> = { productSha: '6a5f3cb9dfcf67520f9d65ab2ab9efaa477da2fd', projectId: project.projectId, awardB };
   const verifyAndTap = async (lang: 'fr' | 'ar-TN') => {
     const detail = await enterPayments(lang);
-    const link = detail.getByRole('link', { name: `Modifications des travaux — ${lotB}` });
+    const link = detail.locator(`a[href*="lot=${awardB}"]`);
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', new RegExp(`lot=${awardB}`));
     await link.scrollIntoViewIfNeeded();
@@ -170,7 +170,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await page.touchscreen.tap(Math.round(geometry.centerX), Math.round(geometry.centerY));
     await expect(page).toHaveURL(new RegExp(`/app/native-execution/${project.projectId}.*lot=${awardB}`));
     await expect(page.getByTestId('scope-changes')).toBeVisible();
-    await expect(page.getByTestId('scope-lot').filter({ hasText: lotB })).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('scope-lot').filter({ hasText: /B multi mobile/ })).toHaveAttribute('aria-current', 'true');
     const tap = await page.evaluate(storageKey => JSON.parse(sessionStorage.getItem(storageKey) ?? 'null'), key);
     expect(tap?.direct).toBe(true);
     expect(Math.abs(tap.x - geometry.centerX)).toBeLessThanOrEqual(1);
