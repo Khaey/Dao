@@ -107,7 +107,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await expect(paymentsRoot).toBeVisible();
     const paymentsGrid = page.getByRole('grid', { name: lang === 'fr' ? 'Paiements par lot' : 'الدفوعات بالقسم' });
     await expect(paymentsGrid).toBeVisible({ timeout: 30_000 });
-    const lotRow = paymentsGrid.locator('tbody tr[aria-label]').filter({ hasText: lotB });
+    const lotRow = paymentsGrid.getByText(lotB, { exact: true }).locator('xpath=ancestor::tr');
     await expect(lotRow).toHaveCount(1);
     await lotRow.click();
     const detail = page.getByTestId('payment-lot');
