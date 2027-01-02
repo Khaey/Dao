@@ -123,7 +123,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
       const barRect = bar?.getBoundingClientRect();
       return {
         innerWidth, innerHeight, dpr: devicePixelRatio,
-        dir: document.documentElement.dir, lang: document.documentElement.lang,
+        dir: document.documentElement.dir, direction: getComputedStyle(document.documentElement).direction, lang: document.documentElement.lang,
         scrollY, centerX: x, centerY: y, width: r.width, height: r.height, linkBottom: r.bottom, navBottom: navRect?.bottom ?? null,
         direct: !!hit && (hit === el || el.contains(hit)),
         hitTag: hit?.tagName ?? null, toolbarTop: barRect?.top ?? null,
@@ -133,7 +133,7 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     expect(geometry.innerWidth).toBe(390);
     expect(geometry.innerHeight).toBe(844);
     expect(geometry.dpr).toBeCloseTo(2.75, 2);
-    expect(geometry.dir).toBe(lang === 'fr' ? 'ltr' : 'rtl');
+    expect(geometry.direction).toBe(lang === 'fr' ? 'ltr' : 'rtl');
     expect(geometry.lang).toMatch(lang === 'fr' ? /^fr(?:-|$)/ : /^ar-TN$/);
     expect(geometry.toolbarPosition).toBe('fixed');
     expect(geometry.toolbarTop).not.toBeNull();
