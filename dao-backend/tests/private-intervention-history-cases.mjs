@@ -21,6 +21,7 @@ try {
     insert into public.trades values ('60000000-0000-4000-8000-000000000001',true);
     create table public.award_items(id uuid primary key, project_id uuid, request_id uuid,
       active boolean, agreed_millimes bigint, created_at timestamptz default now());
+    create table public.site_log_events(id uuid primary key, award_item_id uuid, event_kind text);
     create function dao_private.account_active(uuid) returns boolean language sql as $$select $1 is not null$$;
     create function dao_private.owner(uuid) returns boolean language sql as
       $$select auth.uid()='10000000-0000-4000-8000-000000000001'::uuid$$;
@@ -38,6 +39,7 @@ try {
   const write = "select public.interrupt_private_intervention_v1('30000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','Litige')";
   await assert.rejects(() => sql(read));
   await sql("set test.actor='10000000-0000-4000-8000-000000000001'");
+  await sql("insert into public.site_log_events values ('a0000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','progress')");
   await sql(write); await sql(write);
   const add = "select public.add_private_active_lot_v1('20000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','Électricité','Tableau','Artisan C')";
   await sql(add); await sql(add);
@@ -52,22 +54,20 @@ try {
   assert.equal(draft.artisanName,'Artisan B'); assert.equal(draft.proposedMillimes,'4500000');
   await assert.rejects(() => sql(prepare.replace('4500000','4600000')));
   const release = "select public.release_private_replacement_v1('" + draft.id + "')";
-  await assert.rejects(() => sql(release));
   await sql(`insert into public.project_request_versions values
     ('40000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',1,
-     '60000000-0000-4000-8000-000000000001','Maçonnerie','Initial',10000000);
-    update public.award_items set active=false;`);
+     '60000000-0000-4000-8000-000000000001','Maçonnerie','Initial',10000000);`);
   await sql(release); await sql(release);
   const links = (await db.query('select * from dao_private.private_replacement_releases')).rows;
   assert.equal(links.length,1);
   assert.equal((await db.query('select * from public.project_requests')).rows.length,2);
-  await assert.rejects(() => sql('update public.award_items set active=true'));
+  await assert.rejects(() => sql("insert into public.site_log_events values (gen_random_uuid(),'30000000-0000-4000-8000-000000000001','progress')"));
   await assert.rejects(() => sql(prepare.replace('80000000','90000000')));
 
   const rows = (await db.query('select * from dao_private.private_intervention_interruptions')).rows;
   assert.equal(rows.length,1);
   const item = (await db.query('select * from award_items')).rows[0];
-  assert.equal(item.active,false); assert.equal(String(item.agreed_millimes),'10000000');
+  assert.equal(item.active,true); assert.equal(String(item.agreed_millimes),'10000000');
   const result = (await db.query(read)).rows[0].private_interventions_v1;
   assert.equal(result[0].interruption.reason,'Litige');
   await assert.rejects(() => sql(write.replace('Litige','Autre')));

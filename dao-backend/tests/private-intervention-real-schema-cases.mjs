@@ -35,20 +35,40 @@ export async function privateInterventionRealSchema({ db, as, client, other, con
   const offer = await rpc(contractor, 'submit_direct_offer_v1', [randomUUID(), initial.lots[0].id, 10000000, 30, 'Maçonnerie', null]);
   const awarded = await rpc(client, 'award_bid_item_atomic', [randomUUID(), offer.bid_item_id]);
   const award = awarded.award_item_id;
+  const payment = async (actor, action, input) => as(actor, () => db.query(
+    'select public.lot_payment_command_v1($1,$2::jsonb,$3) result',
+    [action, JSON.stringify(input), 'phase3-' + randomUUID()]
+  ).then(r => r.rows[0].result));
+  const declared = await payment(client, 'declare', {
+    awardItemId: award, kind: 'advance', amountMillimes: '13000000',
+    paidOn: '2026-12-10', method: 'transfer', historyComplete: true,
+  });
+  await payment(contractor, 'confirm', { paymentId: declared.paymentId, historyComplete: true });
+  const progress = await rpc(contractor, 'record_site_progress_v2', [
+    award, null, 'in_progress', 70, 'Avancement déclaré, à vérifier', [], randomUUID(),
+  ]);
+  await rpc(client, 'record_site_observation', [progress.id, 'disputed', 'Le 70 % est contesté', randomUUID()]);
+  const technical = await rpc(client, 'site_execution_snapshot_v2', [project, null, null, 50]);
+  const entry = technical.events.find(e => e.id === progress.id);
+  assert.equal(entry.percent, 70);
+  assert.equal(entry.observations.some(o => o.outcome === 'disputed'), true);
+
   await rpc(client, 'interrupt_private_intervention_v1', [award, randomUUID(), 'Litige']);
   const before = await rpc(client, 'private_interventions_v1', [project]);
-  assert.equal(before[0].active, true);
+  assert.equal(before.find(x => x.awardItemId === award).active, true);
+  assert.equal(before.find(x => x.awardItemId === award).agreedMillimes, '10000000');
+  assert.equal(before.find(x => x.awardItemId === award).summary.confirmedMillimes, '13000000');
   await assert.rejects(rpc(other, 'interrupt_private_intervention_v1', [award, randomUUID(), 'Litige']), { code: '42501' });
-  const proposal = await rpc(client, 'prepare_private_replacement_v1', [award, randomUUID(), 'Travaux restants distincts', 4500000, 'Artisan B']);
-  await assert.rejects(rpc(client, 'release_private_replacement_v1', [proposal]), { code: '23514' });
-  await rpc(client, 'cancel_award_item_atomic', [randomUUID(), award, 'disagreement', null]);
+  await assert.rejects(rpc(contractor, 'record_site_progress_v2', [
+    award, null, 'in_progress', 75, 'Nouvel avancement après interruption', [], randomUUID(),
+  ]), { code: '23514' });
+  const proposal = await rpc(client, 'prepare_private_replacement_v1', [award, randomUUID(), 'Travaux restants, périmètre distinct de la maçonnerie', 4500000, 'Artisan B']);
   const replacement = await rpc(client, 'release_private_replacement_v1', [proposal]);
   assert.equal(await rpc(client, 'release_private_replacement_v1', [proposal]), replacement);
   const old = (await db.query('select active,agreed_millimes from public.award_items where id=$1', [award])).rows[0];
-  assert.equal(old.active, false); assert.equal(String(old.agreed_millimes), '10000000');
-  await assert.rejects(db.query('update public.award_items set active=true where id=$1', [award]), { code: '23514' });
+  assert.equal(old.active, true); assert.equal(String(old.agreed_millimes), '10000000');
   const after = await rpc(client, 'private_interventions_v1', [project]);
-  assert.equal(after[0].proposal.releasedRequestId, replacement);
+  assert.equal(after.find(x => x.awardItemId === award).proposal.releasedRequestId, replacement);
   const replacementUser = randomUUID();
   await db.query('insert into auth.users(id) values($1)', [replacementUser]);
   await db.query("insert into public.user_roles(user_id,role) values($1,'contractor')", [replacementUser]);
@@ -63,11 +83,20 @@ export async function privateInterventionRealSchema({ db, as, client, other, con
   const offerB = await rpc(replacementUser, 'submit_direct_offer_v1', [randomUUID(), replacement, 4500000, 15, 'Restant distinct', null]);
   const awardedB = await rpc(client, 'award_bid_item_atomic', [randomUUID(), offerB.bid_item_id]);
   assert.notEqual(awardedB.award_item_id, award);
+  const preserved = (await rpc(client, 'private_interventions_v1', [project])).find(x => x.awardItemId === award);
+  assert.equal(preserved.active, true);
+  assert.equal(preserved.agreedMillimes, '10000000');
+  assert.equal(preserved.summary.confirmedMillimes, '13000000');
+  assert.equal((await db.query("select dao_private.lot_money_summary($1)->>'confirmedMillimes' value", [awardedB.award_item_id])).rows[0].value, '0');
+  const afterReplacement = await rpc(client, 'site_execution_snapshot_v2', [project, null, null, 50]);
+  const preservedProgress = afterReplacement.events.find(e => e.id === progress.id);
+  assert.equal(preservedProgress.percent, 70);
+  assert.equal(preservedProgress.observations.some(o => o.outcome === 'disputed'), true);
   await as(replacementUser, async () => {
     const visible = await db.query('select id from public.project_requests where project_id=$1', [project]);
     assert.ok(visible.rows.some(r => r.id === replacement));
     assert.ok(!visible.rows.some(r => r.id === initial.lots[0].id));
   });
 
-  console.log(JSON.stringify({ suite: 'Phase 3 private lot, invitation without email and cross-account denial', result: 'PASS', scope: 'full PGlite schema, simulated JWT' }));
+  console.log(JSON.stringify({ suite: 'Phase 3 10k award, 13k confirmed, disputed 70%, non-cancelling replacement and private lot', result: 'PASS', scope: 'full PGlite schema, simulated JWT' }));
 }

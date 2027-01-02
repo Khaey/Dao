@@ -24,8 +24,8 @@ function proposedAmount(value: string): number | null {
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
-function ReplacementDraft({ awardId, active, proposal, onSaved }: {
-  awardId: string; active: boolean; proposal: Intervention['proposal']; onSaved: () => Promise<void>;
+function ReplacementDraft({ awardId, proposal, onSaved }: {
+  awardId: string; proposal: Intervention['proposal']; onSaved: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false), [scope, setScope] = useState('');
   const [price, setPrice] = useState(''), [artisan, setArtisan] = useState('');
@@ -45,7 +45,7 @@ function ReplacementDraft({ awardId, active, proposal, onSaved }: {
     } finally { setBusy(false); }
   }
   async function release() {
-    if (!proposal || busy || active) return;
+    if (!proposal || busy) return;
     setBusy(true); setError('');
     try {
       const { error: failure } = await supabaseBrowser().rpc('release_private_replacement_v1', { p_proposal: proposal.id });
@@ -60,9 +60,7 @@ function ReplacementDraft({ awardId, active, proposal, onSaved }: {
       <p className="whitespace-pre-wrap">{proposal.scope}</p>
       <p className="text-ink/70">Aucun accord ni attribution. Le contrat précédent reste inchangé.</p>
     </div>}
-    {proposal && !proposal.releasedRequestId && !open && (active
-      ? <p className="text-sm text-ink/70">L’attribution d’origine est active. Réglez son retrait dans le parcours autorisé avant de préparer l’invitation.</p>
-      : <button type="button" className={primaryAction} disabled={busy} onClick={() => void release()}>Préparer l’invitation</button>)}
+    {proposal && !proposal.releasedRequestId && !open && <button type="button" className={primaryAction} disabled={busy} onClick={() => void release()}>Préparer l’invitation</button>}
     {proposal?.releasedRequestId && <p className="text-sm text-ink/70">Lot privé préparé. Retrouvez l’invitation dans Équipe.</p>}
     {error && !open && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {!open && !proposal?.releasedRequestId && <button type="button" className={secondaryAction} onClick={() => {
@@ -187,7 +185,7 @@ export default function InterventionHistory({ projectId, titles }: { projectId: 
         <p>Les versements restent liés au titulaire initial. Vérifiez les conditions du contrat avant de préparer un périmètre distinct.</p>
       </div>}
       {row.interruption && row.active && <AwardRemoval awardId={row.awardItemId} onSaved={load} />}
-      {row.interruption && <ReplacementDraft awardId={row.awardItemId} active={row.active} proposal={row.proposal} onSaved={load} />}
+      {row.interruption && <ReplacementDraft awardId={row.awardItemId} proposal={row.proposal} onSaved={load} />}
       {editing === row.awardItemId ? <form onSubmit={interrupt} className="space-y-3">
         <label className="grid gap-1 text-sm font-semibold">Motif de l’interruption
           <textarea required maxLength={2000} value={reason} onChange={e => setReason(e.target.value)}

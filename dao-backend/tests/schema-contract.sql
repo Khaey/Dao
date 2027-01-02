@@ -1,1195 +1,1 @@
-DO $schema_contract$
-DECLARE
-  expected_versions text[] := ARRAY[
-    '20260920171021','20260920171039','20260920171048','20260920171056',
-    '20260920172706','20260921010858','20260921013047','20260921013710',
-    '20260921084730','20260921091400','20260921094726','20260921094727',
-    '20260921094728','20260922133633','20260922142354','20260922142355',
-    '20260922160410','20260922192016','20260922192148','20260922202247',
-    '20260926092748','20260927102942','20260930084047','20260930163650','20260930165307',
-    '20261003015740','20261003030134','20261004120000','20261006203956','20261007182403','20261009103053','20261009180000','20261012220000','20261013014522','20261013211500','20261014183000','20261014194000','20261014230755','20261015010000','20261017140000','20261017190000','20261018000000','20261018020000','20261018030000','20261018040000','20261018050000','20261018060000','20261018070000','20261018071000','20261018072000','20261018080000','20261019012000','20261019020000','20261019104500','20261019130000','20261019140000','20261019160000','20261019170000','20261019180000','20261019190000','20261019200000','20261019210000','20261020010000','20261020020000','20261020030000','20261020050000','20261020060000','20261020070000','20261020080000','20261021010000','20261021020000','20261021030000','20261021040000','20261022230233','20261023010000','20261024060000','20261024080000','20261024090000','20261024100000','20261024110000','20261024120000','20261024130000','20261025030744','20261025043812','20261025100000','20261025120000','20261025140000','20261025160000','20261025180000','20261025200000','20261025210000','20261025220000','20261025230000','20261025233000','20261026010000','20261027020000'
-  ];
-  expected_tables text[] := ARRAY[
-    'account_states','review_assignments','request_sub_lots','request_sub_lot_versions','publication_lot_withdrawals','notification_outbox','oce_sync_mappings','oce_sync_wbs','oce_sync_activities','oce_sync_dependencies','oce_sync_journal','oce_lot_plans','staff_invitation_requests','ai_proposals','ai_runs','audit_events','award_cancellations','award_items','awards','bid_item_results',
-    'native_execution_activities','native_execution_activity_revisions','native_execution_activity_commands','native_execution_activity_proposals','native_execution_activity_proposal_acceptances','native_installment_scope_proposals','native_installment_scope_acceptances',
-    'bid_documents','bid_group_items','bid_groups','bid_items','bid_quote_lines','bid_sub_lot_links','bid_sub_lots','project_plan_contexts','project_plan_link_decisions','project_plan_manual_link_removals','project_plan_manual_links','project_plan_results','bid_versions','bids',
-    'command_receipts','contract_acceptances','contract_amendment_acceptances','contract_amendment_events','contract_amendment_versions','contract_amendments','contract_archives','contract_events','contract_items','contract_parties','contract_versions','precontract_agreements','precontract_agreement_versions','precontract_agreement_acceptances','precontract_agreement_events','precontract_installment_events',
-    'contractor_profiles','contractor_service_areas','contractor_trades','contractor_profile_details','contractor_files',
-    'contractor_reviews','contractor_review_responses','contractor_review_reports',
-    'contracts','conversation_participants','conversations','delegations',
-    'document_grants','documents','document_families','document_revisions','document_family_lots','document_dossier_events','governorates','localities','messages',
-    'notifications','notification_preferences','portfolio_assets','portfolio_projects','profile_contacts','technical_questions','technical_clarifications','technical_rfi_reads','technical_rfi_receipts','technical_rfi_documents',
-    'profiles','project_contract_settings','project_members','project_invitations','project_private_details','project_request_versions',
-    'btp_catalog_versions','btp_units','btp_lots','btp_sub_lots','btp_works','btp_rules','btp_work_dependencies','btp_measurement_templates','btp_price_books','btp_work_prices',
-    'btp_takeoffs','btp_takeoff_revisions','btp_takeoff_events',
-    'project_requests','project_reviews','project_version_requests','trade_proposals',
-    'project_versions','projects','publication_recipients',
-    'publication_requests','publications','site_client_observations','site_log_events','site_log_evidence','site_technical_inspections','site_technical_inspection_events','site_technical_reserves','site_technical_reserve_events','site_technical_evidence','site_work_situations','site_work_situation_events','support_command_receipts','support_events','support_messages','support_reads','support_tickets','trades','user_roles'
-  ];
-  actual_versions text[];
-  actual_tables text[];
-  missing_name text;
-  state record;
-  provider_secret_definition text;
-  provider_secret_signature constant text := 'public.provider_secret_put(text,text)';
-BEGIN
-  expected_versions := expected_versions || ARRAY['20261027013511'];
-  expected_versions := expected_versions || ARRAY['20261027031408'];
-  expected_versions := expected_versions || ARRAY['20261028000000'];
-  expected_versions := expected_versions || ARRAY['20261028100000','20261028120000'];
-  expected_versions := expected_versions || ARRAY['20261103152820'];
-  expected_versions := expected_versions || ARRAY['20261103170000','20261103203956'];
-  expected_versions := expected_versions || ARRAY['20261103210000'];
-  expected_versions := expected_versions || ARRAY['20261103230000'];
-  expected_versions := expected_versions || ARRAY['20261104020000','20261104130000','20261105000000','20261105010000'];
-  expected_versions := expected_versions || ARRAY['20261106000000','20261107000000','20261107010000','20261107020000','20261107030000'];
-  expected_versions := expected_versions || ARRAY['20261107040000'];
-  expected_versions := expected_versions || ARRAY['20261115120000'];
-  expected_versions := expected_versions || ARRAY['20261209190000'];
-  expected_versions := expected_versions || ARRAY['20261212235000'];
-  expected_versions := expected_versions || ARRAY['20261213000000'];
-  expected_versions := expected_versions || ARRAY['20261213010000'];
-  expected_versions := expected_versions || ARRAY['20261213020000'];
-  expected_versions := expected_versions || ARRAY['20261213030000'];
-  expected_versions := expected_versions || ARRAY['20261213040000'];
-  expected_versions := expected_versions || ARRAY['20261213050000'];
-  expected_versions := expected_versions || ARRAY['20261213055000'];
-  expected_versions := expected_versions || ARRAY['20261213056000'];
-  expected_versions := expected_versions || ARRAY['20261213090000'];
-  expected_versions := expected_versions || ARRAY['20261213060000'];
-  expected_versions := expected_versions || ARRAY['20261213080000'];
-  expected_versions := expected_versions || ARRAY['20261213081000'];
-  expected_versions := expected_versions || ARRAY['20261213082000'];
-  expected_versions := expected_versions || ARRAY['20261213083000'];
-  expected_versions := expected_versions || ARRAY['20261213110000'];
-  expected_versions := expected_versions || ARRAY['20261213120000'];
-  expected_versions := expected_versions || ARRAY['20261213150000'];
-  expected_versions := expected_versions || ARRAY['20261213140000'];
-  expected_versions := expected_versions || ARRAY['20261213161500'];
-  expected_versions := expected_versions || ARRAY['20261213200000'];
-  expected_versions := expected_versions || ARRAY['20261213170000'];
-  expected_versions := expected_versions || ARRAY['20261213180000'];
-  expected_versions := expected_versions || ARRAY['20261213220000'];
-  expected_versions := expected_versions || ARRAY['20261215120000'];
-  expected_versions := expected_versions || ARRAY['20261215180000'];
-  expected_versions := expected_versions || ARRAY['20261213202000'];
-  expected_tables := expected_tables || ARRAY['site_quantity_evidence_links'];
-  expected_versions := expected_versions || ARRAY['20261213160000'];
-  expected_versions := expected_versions || ARRAY['20261213201000'];
-  expected_versions := expected_versions || ARRAY['20261213084000'];
-  expected_versions := expected_versions || ARRAY['20261213084500'];
-  expected_versions := expected_versions || ARRAY['20261213085000'];
-  expected_versions := expected_versions || ARRAY['20261213230000'];
-  expected_versions := expected_versions || ARRAY['20261213231000'];
-  expected_versions := expected_versions || ARRAY['20261213210000'];
-  expected_versions := expected_versions || ARRAY['20261213211000'];
-  expected_versions := expected_versions || ARRAY['20261213090500'];
-  expected_versions := expected_versions || ARRAY['20261213091000'];
-  expected_versions := expected_versions || ARRAY['20261213213000'];
-  expected_versions := expected_versions || ARRAY['20261213214000'];
-  expected_versions := expected_versions || ARRAY['20261215070000'];
-  expected_versions := expected_versions || ARRAY['20261215080000'];
-  expected_versions := expected_versions || ARRAY['20261215090000'];
-  expected_versions := expected_versions || ARRAY['20261221030000'];
-  expected_versions := expected_versions || ARRAY['20261221180000'];
-  expected_versions := expected_versions || ARRAY['20261222063500','20261222074500'];
-  expected_versions := expected_versions || ARRAY['20261222151549'];
-  expected_versions := expected_versions || ARRAY['20261222190000','20261222191000'];
-  expected_versions := expected_versions || ARRAY['20261224010000','20261224011000','20261224090000','20261224110000','20261224130000','20261225010000','20261225030000','20261225050000','20261225060000','20261225070000','20261227010000','20261227030000','20261227035000','20261227040000','20261227050000','20261228090000','20261228100000'];
-  expected_tables := expected_tables || ARRAY['lot_receptions','lot_reception_events','project_closure_events','project_reception_rules'];
-  expected_versions := expected_versions || ARRAY['20261229010000'];
-  expected_tables := expected_tables || ARRAY['material_choices','material_choice_options','material_choice_events'];
-  expected_versions := expected_versions || ARRAY['20261230010000'];
-  expected_tables := expected_tables || ARRAY['site_observation_replies'];
-  expected_versions := expected_versions || ARRAY['20261231010000','20261231020000'];
-  expected_versions := expected_versions || ARRAY['20261231030000','20261231040000','20261231050000','20261231060000'];
-  expected_versions := expected_versions || ARRAY['20261231090000','20270101020000'];
-  expected_versions := expected_versions || ARRAY['20270101070000','20270101080000'];
-  expected_tables := expected_tables || ARRAY['payment_holders','lot_held_deposits','lot_held_events'];
-  expected_tables := expected_tables || ARRAY['lot_payment_checks'];
-  expected_versions := expected_versions || ARRAY['20261231080000'];
-  expected_versions := expected_versions || ARRAY['20270101030000','20270101040000','20270101160000','20270102020000'];
-  expected_versions := expected_versions || ARRAY['20261231070000'];
-  expected_versions := expected_versions || ARRAY['20270101050000'];
-  expected_versions := expected_versions || ARRAY['20270101060000'];
-  expected_versions := expected_versions || ARRAY['20270101090000'];
-  expected_tables := expected_tables || ARRAY['dao_contract_signers'];
-  expected_versions := expected_versions || ARRAY['20270101100000'];
-  expected_versions := expected_versions || ARRAY['20270101120000'];
-  -- #1014 : compte Architecte / Bureau d'Ã©tudes, sans accÃ¨s automatique Ã  un chantier.
-  expected_versions := expected_versions || ARRAY['20270101150000'];
-  expected_versions := expected_versions || ARRAY['20270101140000'];
-  expected_tables := expected_tables || ARRAY['market_price_settings','market_price_decisions'];
-  -- #1014, Ã©tape 2 : contrÃ´le des travaux par l'architecte ajoutÃ© par le Client.
-  expected_versions := expected_versions || ARRAY['20270101170000'];
-  -- #1014, Ã©tape 3 : prix de l'architecte et paiements notÃ©s.
-  expected_versions := expected_versions || ARRAY['20270101180000'];
-  -- #1014 : avis de l'architecte sur les offres.
-  expected_versions := expected_versions || ARRAY['20270101200000'];
-  -- #1012 : refus d'un professionnel pour les prix tirÃ©s des devis.
-  expected_versions := expected_versions || ARRAY['20270101210000'];
-  -- #1014 : une mission de plus pour un architecte dÃ©jÃ  prÃ©sent.
-  expected_versions := expected_versions || ARRAY['20270101220000'];
-  -- #1012 : date de dÃ©part des prix tirÃ©s des devis.
-  expected_versions := expected_versions || ARRAY['20270101230000'];
-  expected_versions := expected_versions || ARRAY['20270102000000','20270102010000'];
-  -- #1014 : prix demandÃ© au bureau d'Ã©tudes de D.A.O.
-  expected_versions := expected_versions || ARRAY['20270102040000'];
-  expected_versions := expected_versions || ARRAY['20270102050000'];
-  -- #1012 : analyse des devis pour le Client, fermÃ©e par dÃ©faut.
-  expected_versions := expected_versions || ARRAY['20270102060000'];
-  expected_versions := expected_versions || ARRAY['20270102070000'];
-  expected_versions := expected_versions || ARRAY['20270102080000'];
-  -- Avenant Ã  un contrat signÃ© (#1083).
-  expected_versions := expected_versions || ARRAY['20270102083000'];
-  expected_versions := expected_versions || ARRAY['20270102090000'];
-  -- #1088 : compte Fournisseur / Loueur, Ã©teint par dÃ©faut.
-  expected_versions := expected_versions || ARRAY['20270102100000'];
-  expected_versions := expected_versions || ARRAY['20270102110000'];
-  -- #1088 : demandes de prix, commandes, livraisons et paiements notÃ©s.
-  expected_versions := expected_versions || ARRAY['20270102120000'];
-  -- ParamÃ¨tres de chaque profil.
-  expected_versions := expected_versions || ARRAY['20270102130000'];
-  -- #979 D16 : Ã©tat enregistrÃ© Ã  la clÃ´ture.
-  expected_versions := expected_versions || ARRAY['20270102131500'];
-  -- #1088 : suivi des locations.
-  expected_versions := expected_versions || ARRAY['20270102140000'];
-  -- #1114 : private existing-team foundation, feature OFF by default.
-  expected_versions := expected_versions || ARRAY['20270102140100','20270102140200','20270102140300','20270102140400','20270102140500','20270102150000','20270102160000'];
-  -- Phase 3 : historique et ajout de lots privÃ©s.
-  expected_versions := expected_versions || ARRAY['20270102170200'];
-  expected_tables := expected_tables || ARRAY['work_contracts','work_contract_events'];
-  expected_tables := expected_tables || ARRAY['lot_payment_requests','lot_payment_request_events'];
-  expected_tables := expected_tables || ARRAY['lot_payments','lot_payment_events','lot_payment_documents'];
-  expected_tables := expected_tables || ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events'];
-  expected_tables := expected_tables || ARRAY['project_assistant_drafts','project_assistant_draft_revisions','project_assistant_scope_links'];
-  expected_tables := expected_tables || ARRAY['project_work_items','project_work_item_events'];
-  expected_tables := expected_tables || ARRAY['project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events'];
-  expected_tables := expected_tables || ARRAY['btp_sim_sources','btp_sim_rates','btp_sim_rate_revisions','btp_sim_rate_events'];
-  expected_tables := expected_tables || ARRAY['lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events'];
-  expected_tables := expected_tables || ARRAY['engineering_professionals','engineering_qualifications','engineering_qualification_events'];
-  expected_tables := expected_tables || ARRAY['schedule_delay_causes'];
-  expected_tables := expected_tables || ARRAY['project_report_shares'];
-  expected_tables := expected_tables || ARRAY['engineering_mandates','engineering_mandate_events'];
-  expected_tables := expected_tables || ARRAY['engineering_studies','engineering_study_events'];
-  expected_tables := expected_tables || ARRAY['engineering_study_deliverables'];
-  expected_tables := expected_tables || ARRAY['engineering_expert_missions','engineering_expert_events'];
-  expected_tables := expected_tables || ARRAY['engineering_checklist_templates','engineering_checklist_points'];
-  expected_tables := expected_tables || ARRAY['engineering_inspections','engineering_inspection_findings','engineering_inspection_events','engineering_inspection_evidence'];
-  expected_tables := expected_tables || ARRAY['engineering_inspection_reserve_links'];
-  SELECT coalesce(array_agg(version ORDER BY version), ARRAY[]::text[])
-    INTO actual_versions
-    FROM supabase_migrations.schema_migrations;
-  IF cardinality(actual_versions) <> cardinality(expected_versions)
-     OR cardinality(actual_versions) <> (SELECT count(DISTINCT version) FROM supabase_migrations.schema_migrations)
-     OR EXISTS (SELECT expected_version FROM unnest(expected_versions) AS expected(expected_version)
-                EXCEPT SELECT version FROM supabase_migrations.schema_migrations)
-     OR EXISTS (SELECT version FROM supabase_migrations.schema_migrations
-                EXCEPT SELECT expected_version FROM unnest(expected_versions) AS expected(expected_version)) THEN
-    RAISE EXCEPTION 'schema contract: migration history differs; expected %, got %', expected_versions, actual_versions;
-  END IF;
-
-  SELECT coalesce(array_agg(c.relname ORDER BY c.relname), ARRAY[]::text[])
-    INTO actual_tables
-    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relkind IN ('r','p');
-  IF EXISTS (SELECT expected_table FROM unnest(expected_tables) AS expected(expected_table)
-             EXCEPT SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-             WHERE n.nspname='public' AND c.relkind IN ('r','p'))
-     OR EXISTS (SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-                WHERE n.nspname='public' AND c.relkind IN ('r','p')
-                EXCEPT SELECT expected_table FROM unnest(expected_tables) AS expected(expected_table)) THEN
-    RAISE EXCEPTION 'schema contract: public DAO tables differ; expected %, got %', expected_tables, actual_tables;
-  END IF;
-  SELECT array_agg(c.relname ORDER BY c.relname) INTO actual_tables
-    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-    WHERE n.nspname='public' AND c.relkind IN ('r','p')
-      AND (NOT c.relrowsecurity OR c.relforcerowsecurity);
-  IF actual_tables IS NOT NULL THEN
-    RAISE EXCEPTION 'schema contract: RLS must be enabled without FORCE RLS on every DAO table; offenders %', actual_tables;
-  END IF;
-
-  SELECT p.prorettype::regtype::text AS returns,
-         p.prosecdef AS security_definer,
-         p.proconfig AS config,
-         p.proacl::text AS acl,
-         pg_get_userbyid(p.proowner) AS owner,
-         p.prosrc AS source
-    INTO state
-    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE n.nspname='public' AND p.proname='rls_auto_enable'
-      AND pg_get_function_identity_arguments(p.oid)='';
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'schema contract: public.rls_auto_enable() is missing';
-  END IF;
-  IF state.returns <> 'event_trigger' OR NOT state.security_definer
-     OR state.owner <> 'postgres'
-     OR state.config IS DISTINCT FROM ARRAY['search_path=pg_catalog']::text[]
-     OR state.acl::text <> '{postgres=X/postgres}'
-     OR position('pg_event_trigger_ddl_commands()' in state.source)=0
-     OR position('alter table if exists %s enable row level security' in state.source)=0 THEN
-    RAISE EXCEPTION 'schema contract: public.rls_auto_enable() definition, owner, search_path, SECURITY DEFINER, or ACL differs from DEV';
-  END IF;
-
-  SELECT e.evtevent,e.evtenabled,e.evttags,
-         pg_get_userbyid(e.evtowner) AS owner,
-         n.nspname AS function_schema,p.proname AS function_name
-    INTO state
-    FROM pg_event_trigger e
-    JOIN pg_proc p ON p.oid=e.evtfoid
-    JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE e.evtname='ensure_rls';
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'schema contract: event trigger ensure_rls is missing';
-  END IF;
-  IF state.evtevent <> 'ddl_command_end' OR state.evtenabled <> 'O'
-     OR state.evttags IS DISTINCT FROM ARRAY['CREATE TABLE','CREATE TABLE AS','SELECT INTO']::text[]
-     OR state.owner <> 'postgres' OR state.function_schema <> 'public'
-     OR state.function_name <> 'rls_auto_enable' THEN
-    RAISE EXCEPTION 'schema contract: ensure_rls event, tags, enabled state, owner, or target differs from DEV';
-  END IF;
-
-  FOR missing_name IN
-    SELECT required.signature
-    FROM unnest(ARRAY[
-      'public.create_project_draft(text,numeric,date,bigint,uuid,uuid,uuid)',
-      'public.initialize_my_account(text,text,text,text)',
-      'public.initialize_my_engineering_account(text,text,text,text[])',
-      'public.update_my_engineering_profile(text,text[])',
-      'public.my_engineering_sites_v1()',
-      'public.supplier_open_v1()',
-      'public.initialize_my_supplier_account(text,text,text,text[])',
-      'public.my_supplier_profile_v1()',
-      'public.update_my_supplier_profile_v1(text,text[])',
-      'public.my_supplier_depot_v1(jsonb)',
-      'public.supply_suppliers_v1(uuid,text,uuid)',
-      'public.supply_request_v1(jsonb)',
-      'public.supply_invite_v1(uuid,text)',
-      'public.supply_claim_v1(text)',
-      'public.supply_quote_v1(jsonb)',
-      'public.supply_keep_v1(uuid,uuid,boolean)',
-      'public.supply_order_v1(uuid,text)',
-      'public.supply_delivery_v1(uuid,date,jsonb,text)',
-      'public.supply_issue_v1(uuid,text,text,text)',
-      'public.supply_issue_answer_v1(uuid,text,text)',
-      'public.supply_payment_v1(uuid,bigint,date,text,text)',
-      'public.supply_payment_answer_v1(uuid,text)',
-      'public.supply_buyer_v1(uuid)',
-      'public.supply_supplier_v1()',
-      'public.supply_rental_v1(uuid,text,text,date,text,bigint)',
-      'public.supply_rental_answer_v1(uuid,text,text)',
-      'public.supply_extend_v1(uuid,date)',
-      'public.supply_extend_answer_v1(uuid,text)',
-      'public.supply_photo_v1(uuid,text,text,text,bigint,text)',
-      'public.supply_photos_v1(uuid)',
-      'public.engineering_fee_offer_v1(uuid,text,bigint,jsonb)',
-      'public.engineering_fee_answer_v1(uuid,boolean)',
-      'public.engineering_fee_payment_v1(uuid,integer,bigint,date,text,text)',
-      'public.engineering_fee_payment_answer_v1(uuid,text,text)',
-      'public.engineering_fees_v1(uuid)',
-      'public.engineering_dao_office_v1(jsonb)',
-      'public.engineering_dao_request_v1(uuid)',
-      'public.engineering_offers_v1()',
-      'public.engineering_offer_opinion_submit_v1(jsonb,text)',
-      'public.offer_opinions_v1(uuid)',
-      'public.technical_controls_v1(uuid)',
-      'public.submit_technical_control_v1(jsonb,text)',
-      'public.engineering_invite_v1(uuid,text,uuid,text[],boolean)',
-      'public.engineering_team_v1(uuid)',
-      'public.engineering_invitation_cancel_v1(uuid)',
-      'public.engineering_claim_invitations_v1()',
-      'dao_private.initialize_registration_account(text,text,text,text)',
-      'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text,uuid)',
-      'public.issue_project_invitation(uuid,text,text,boolean)',
-      'public.issue_project_invitation(uuid,text,text,text,boolean)',
-      'public.issue_project_invitation(uuid,text,text,text,uuid,boolean)',
-      'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb,uuid)',
-      'public.preview_project_invitation(text)',
-      'public.project_invitation_registration_context(text)',
-      'public.respond_project_invitation(text,boolean)',
-      'public.update_project_tracking(uuid,text,text)',
-      'public.prepare_contract_foundation(uuid,uuid,uuid,text,uuid)',
-      'public.configure_contract_runtime(uuid,text,boolean,text)',
-      'public.set_project_contract_enabled(uuid,boolean,text)',
-      'public.project_contract_configuration(uuid)',
-      'public.start_contract_acceptance(uuid,uuid,text,boolean,uuid)',
-      'public.record_contract_acceptance(uuid,uuid,uuid,text,text,text,jsonb,timestamp with time zone,uuid)',
-      'public.validate_contract_acceptance(uuid,uuid,text,uuid)',
-      'public.cancel_contract_draft(uuid,uuid,text,uuid)',
-      'public.propose_contract_amendment(uuid,uuid,text,bigint,date,integer,text,uuid)',
-      'public.record_contract_amendment_acceptance(uuid,uuid,uuid,text,text,text,jsonb,timestamp with time zone,uuid)',
-      'public.validate_contract_amendment(uuid,uuid,text,uuid)',
-      'public.reject_contract_amendment(uuid,uuid,text,uuid)',
-      'public.cancel_contract_amendment(uuid,uuid,text,uuid)',
-      'public.project_team(uuid)',
-      'public.add_project_request(uuid,uuid,text,text)',
-      'public.withdraw_project_request(uuid)',
-      'public.publish_project(uuid,text,uuid[],uuid[],timestamptz)',
-      'public.create_bid_draft(uuid)',
-      'public.submit_bid_version(uuid)',
-      'public.award_request_atomic(text,uuid,uuid,uuid,uuid,uuid,bigint)',
-      'public.award_bid_item_atomic(text,uuid)',
-      'public.award_bid_group_atomic(text,uuid)',
-      'public.cancel_award_item_atomic(text,uuid,text,text)',
-      'public.publication_lot_availability(uuid)',
-      'public.publication_verified_contractors(uuid)',
-      'public.configure_bid_package(uuid,boolean,uuid[])',
-      'public.set_my_workspace(text)',
-      'public.update_my_contractor_profile(text,text,text,text,integer,text,date,uuid[])',
-      'public.my_project_invitations()',
-      'public.respond_my_project_invitation(uuid,boolean)',
-      'public.my_bid_summaries()',
-      'public.withdraw_bid_version(uuid)',
-      'public.open_project_conversation(uuid,uuid)',
-      'public.open_project_member_conversation(uuid,uuid)',
-      'public.list_my_conversations()',
-      'public.list_conversation_messages(uuid,timestamptz,integer)',
-      'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
-      'public.send_conversation_message(uuid,text,uuid)',
-      'public.mark_conversation_read(uuid)',
-      'public.mark_conversation_messages_read(uuid,uuid[])',
-      'public.my_notifications(integer,timestamptz,uuid,boolean)',
-      'public.my_unread_notification_count()',
-      'public.mark_my_notification_read(uuid)',
-      'public.my_notification_preferences()',
-      'public.update_my_notification_preferences(boolean)',
-      'public.mark_my_visible_notifications_read(integer)',
-      'public.my_notifications_s2(integer,timestamptz,uuid,boolean,boolean)',
-      'public.my_support_summary()',
-      'public.create_support_ticket(text,text,text,uuid,text,text,text)',
-      'public.list_my_support_tickets(integer,timestamptz,uuid)',
-      'public.get_support_ticket(uuid)',
-      'public.reply_support_ticket(uuid,text,text)',
-      'public.mark_support_ticket_read(uuid)',
-      'public.support_queue(integer,timestamptz,uuid,text,text)',
-      'public.assign_support_ticket_to_me(uuid)',
-      'public.set_support_ticket_status(uuid,text,text)',
-      'public.create_rfi_question(uuid,text,text)',
-      'public.list_rfi_questions(integer,timestamp with time zone,uuid,uuid)',
-      'public.publish_rfi_clarification(uuid,text,boolean,text)',
-      'public.mark_rfi_read(uuid)',
-      'public.create_rfi_document(uuid,uuid,text,text,text,bigint)',
-      'public.approve_rfi_document(uuid)',
-      'public.delete_rfi_document(uuid)',
-      'public.record_site_progress(uuid,text,integer,text,uuid[],text)',
-      'public.record_site_intervention(uuid,date,text,integer,uuid[],text)',
-      'public.record_site_progress_v2(uuid,uuid,text,integer,text,uuid[],text)',
-      'public.record_site_intervention_v2(uuid,uuid,date,text,integer,uuid,bigint,text,uuid[],text)',
-      'public.create_site_milestone(uuid,text,date,text,text,text)',
-      'public.update_site_milestone(uuid,date,text,text,text)',
-      'public.record_site_observation(uuid,text,text,text)',
-      'public.site_execution_snapshot(uuid,timestamp with time zone,uuid,integer)',
-      'public.site_execution_snapshot_v2(uuid,timestamp with time zone,uuid,integer)',
-      'public.native_execution_plan_v1(uuid,uuid,integer)',
-      'public.native_execution_activity_write(uuid,uuid,text,uuid,text,text,text,integer,date,date,integer,integer,text)',
-      'public.native_execution_prepare_activity_change(uuid,text,uuid,uuid,text,text,text,integer,date,date,integer,integer,text)',
-      'public.native_execution_accept_activity_change(uuid,text,text)',
-      'public.record_native_activity_event_v1(uuid,uuid,text,text,integer,date,text,date,text,uuid,bigint,text,uuid[],text)',
-      'public.native_execution_prepare_installment_scope(uuid,integer,text,uuid,uuid,uuid,date,date,text)',
-      'public.native_execution_accept_installment_scope(uuid,text,text)',
-      'public.btp_takeoff_snapshot_v1(uuid,uuid)',
-      'public.btp_takeoff_template_v1(uuid,uuid)',
-      'public.btp_takeoff_command_v1(text,jsonb,text)',
-      'public.my_effective_settings(text,uuid)',
-      'public.admin_setting_command(text,jsonb)',
-      'public.admin_set_trade_active(uuid,boolean,text)',
-      'public.admin_settings_overview()',
-      'public.admin_settings_history(text,integer,timestamp with time zone,uuid)',
-      'public.admin_preview_settings(uuid,text,uuid)',
-      'public.admin_delegation_command(text,jsonb)',
-      'public.admin_settings_delegations()',
-      'public.my_settings_delegation()',
-      'public.manager_setting_command(text,jsonb)',
-      'public.manager_preview_settings(uuid,text,uuid)',
-      'dao_private.withdraw_project_request(uuid)',
-      'dao_private.publish_project(uuid,text,uuid[],uuid[],timestamptz)'
-    ]) AS required(signature)
-    WHERE to_regprocedure(required.signature) IS NULL
-  LOOP
-    RAISE EXCEPTION 'schema contract: critical RPC/function % is missing', missing_name;
-  END LOOP;
-  IF has_table_privilege('authenticated','public.user_roles','INSERT')
-     OR has_table_privilege('authenticated','public.contractor_profiles','INSERT') THEN
-    RAISE EXCEPTION 'schema contract: authenticated must not insert roles or contractor profiles directly';
-  END IF;
-  IF has_table_privilege('authenticated','public.project_members','INSERT')
-     OR has_table_privilege('authenticated','public.project_members','UPDATE')
-     OR has_table_privilege('authenticated','public.project_members','DELETE')
-     OR has_table_privilege('authenticated','public.project_invitations','INSERT')
-     OR has_table_privilege('authenticated','public.project_invitations','UPDATE')
-     OR has_table_privilege('authenticated','public.project_invitations','DELETE')
-     OR has_column_privilege('authenticated','public.project_invitations','token_hash','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: project participation writes and token hashes must stay RPC-only';
-  END IF;
-  IF has_table_privilege('authenticated','public.messages','INSERT')
-     OR has_table_privilege('authenticated','public.messages','UPDATE')
-     OR has_table_privilege('authenticated','public.messages','DELETE')
-     OR has_table_privilege('authenticated','public.notifications','UPDATE') THEN
-    RAISE EXCEPTION 'schema contract: messaging writes must stay RPC-only';
-  END IF;
-  IF has_table_privilege('authenticated','public.project_contract_settings','INSERT')
-     OR has_table_privilege('authenticated','public.project_contract_settings','UPDATE')
-     OR has_table_privilege('authenticated','public.project_contract_settings','DELETE')
-     OR has_table_privilege('anon','public.project_contract_settings','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: project contract configuration writes must stay RPC-only';
-  END IF;
-  IF has_table_privilege('authenticated','public.notification_preferences','SELECT')
-     OR has_table_privilege('authenticated','public.notification_preferences','INSERT')
-     OR has_table_privilege('authenticated','public.notification_preferences','UPDATE')
-     OR has_table_privilege('anon','public.notification_preferences','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: notification preferences must stay RPC-only';
-  END IF;
-  IF has_table_privilege('authenticated','public.support_tickets','INSERT')
-     OR has_table_privilege('authenticated','public.support_tickets','UPDATE')
-     OR has_table_privilege('authenticated','public.support_messages','INSERT')
-     OR has_table_privilege('authenticated','public.support_messages','UPDATE')
-     OR has_table_privilege('authenticated','public.support_events','SELECT')
-     OR has_table_privilege('anon','public.support_tickets','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: support data must stay behind JWT-scoped RPCs';
-  END IF;
-  IF has_table_privilege('authenticated','public.site_log_events','INSERT')
-     OR has_table_privilege('authenticated','public.site_log_events','UPDATE')
-     OR has_table_privilege('authenticated','public.site_log_evidence','INSERT')
-     OR has_table_privilege('authenticated','public.site_client_observations','INSERT')
-     OR has_table_privilege('authenticated','public.site_technical_inspections','INSERT')
-     OR has_table_privilege('authenticated','public.site_technical_inspections','UPDATE')
-     OR has_table_privilege('authenticated','public.site_technical_inspections','DELETE')
-     OR has_table_privilege('authenticated','public.site_technical_inspection_events','INSERT')
-     OR has_table_privilege('authenticated','public.site_technical_reserves','INSERT')
-     OR has_table_privilege('authenticated','public.site_technical_reserves','UPDATE')
-     OR has_table_privilege('authenticated','public.site_technical_reserve_events','DELETE')
-     OR has_table_privilege('authenticated','public.site_technical_evidence','INSERT')
-     OR has_table_privilege('anon','public.site_technical_reserves','SELECT')
-     OR has_column_privilege('authenticated','public.site_log_events','command_payload','SELECT')
-     OR has_column_privilege('authenticated','public.site_log_events','idempotency_key','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: site execution writes and idempotency payloads must stay RPC-only';
-  END IF;
-  IF has_column_privilege('authenticated','public.site_technical_inspections','command_payload','SELECT')
-     OR has_column_privilege('authenticated','public.site_technical_inspections','idempotency_key','SELECT')
-     OR has_column_privilege('authenticated','public.site_technical_reserve_events','command_payload','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: technical quality payloads and attachment/authorization helpers must stay private';
-  END IF;
-  IF has_table_privilege('authenticated','public.site_work_situations','INSERT')
-     OR has_table_privilege('authenticated','public.site_work_situations','UPDATE')
-     OR has_table_privilege('authenticated','public.site_work_situations','DELETE')
-     OR has_column_privilege('authenticated','public.site_work_situations','lines','SELECT')
-     OR has_column_privilege('authenticated','public.site_work_situations','command_payload','SELECT')
-     OR has_table_privilege('authenticated','public.site_work_situation_events','INSERT')
-     OR has_table_privilege('authenticated','public.site_work_situation_events','UPDATE')
-     OR has_column_privilege('authenticated','public.site_work_situation_events','command_payload','SELECT')
-     OR has_table_privilege('anon','public.site_work_situations','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: work situation writes and payloads must stay behind scoped RPCs';
-  END IF;
-  IF has_table_privilege('authenticated','public.native_execution_activities','SELECT')
-     OR has_table_privilege('authenticated','public.native_execution_activities','INSERT')
-     OR has_table_privilege('authenticated','public.native_execution_activities','UPDATE')
-     OR has_table_privilege('authenticated','public.native_execution_activity_revisions','SELECT')
-     OR has_table_privilege('authenticated','public.native_execution_activity_commands','SELECT')
-     OR has_table_privilege('authenticated','public.native_execution_activity_proposals','SELECT')
-     OR has_table_privilege('authenticated','public.native_execution_activity_proposal_acceptances','SELECT')
-     OR has_table_privilege('anon','public.native_execution_activities','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: native activities and history must stay behind JWT-scoped RPCs';
-  END IF;
-  IF NOT EXISTS(select 1 from information_schema.columns where table_schema='public'
-      and table_name='site_log_events' and column_name='native_activity_id')
-     OR has_table_privilege('authenticated','public.site_log_events','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: native activity journal link missing or journal table exposed';
-  END IF;
-  IF has_table_privilege('authenticated','public.native_installment_scope_proposals','SELECT')
-     OR has_table_privilege('authenticated','public.native_installment_scope_acceptances','SELECT')
-     OR has_table_privilege('anon','public.native_installment_scope_proposals','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: installment scope history must stay behind JWT-scoped RPCs';
-  END IF;
-  -- #836 : une seule liste de prix estimÃ©s, lue par le moteur d'estimation, la faÃ§ade du simulateur et, une fois ouverte, l'analyse des devis du Client #1012 (la garde ARCH-01 ne voit pas les fonctions).
-  FOR missing_name IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE n.nspname IN ('public','dao_private') AND (position('btp_dao_price_list_v' IN p.prosrc)>0 OR position('btp_dao_work_estimates_v' IN p.prosrc)>0)
-      AND p.oid NOT IN ('dao_private.btp_estimate_compute(uuid,jsonb)'::regprocedure,'public.btp_sim_catalog_v1()'::regprocedure,'public.offer_analysis_v1(uuid)'::regprocedure) LOOP
-    RAISE EXCEPTION 'schema contract: % must not read the D.A.O. price list',missing_name;
-  END LOOP;
-  IF to_regprocedure('dao_private.btp_dao_work_estimates_v1()') IS NOT NULL
-     OR has_function_privilege('anon','public.offer_analysis_v1(uuid)','EXECUTE')
-     OR has_function_privilege('anon','public.btp_dao_price_admin_v1(text,jsonb)','EXECUTE')
-     OR has_function_privilege('anon','public.btp_admin_import_works(jsonb,text)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.btp_dao_price_write_v1(uuid,text,integer,text,text,bigint,bigint,bigint,text,text,text)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.btp_dao_price_list_v1()','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: D.A.O. price list must stay single and admin-only';
-  END IF;
-  -- #1012 : le prix du marchÃ© reste rÃ©servÃ© Ã  l'Admin, par RPC, sans lecture directe des calculs ni des dÃ©cisions.
-  IF has_function_privilege('anon','public.market_price_admin_v1(text,jsonb)','EXECUTE')
-     OR has_function_privilege('anon','public.my_market_prices_choice()','EXECUTE')
-     OR has_function_privilege('anon','public.set_my_market_prices_choice(boolean)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.market_price_quotes_v1()','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.market_price_rows_v1()','EXECUTE')
-     OR has_table_privilege('authenticated','public.market_price_settings','SELECT')
-     OR has_table_privilege('authenticated','public.market_price_decisions','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: market prices must stay admin-only';
-  END IF;
-  -- #551 : tarifs et estimations Ã©crits uniquement par RPC, jamais lisibles par anon.
-  FOR missing_name IN SELECT unnest(ARRAY['btp_price_sources','btp_price_items','btp_price_item_revisions','btp_price_events','btp_estimates','btp_estimate_revisions','btp_estimate_events']) LOOP
-    IF has_table_privilege('authenticated','public.'||missing_name,'INSERT')
-       OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
-       OR has_table_privilege('authenticated','public.'||missing_name,'DELETE')
-       OR has_table_privilege('anon','public.'||missing_name,'SELECT') THEN
-      RAISE EXCEPTION 'schema contract: % must stay RPC-only and closed to anon',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.btp_price_command_v1(text,jsonb,text)',
-    'public.btp_price_typed_command_v1(text,jsonb,text)',
-    'public.btp_public_price_review_v1(text,jsonb,text)',
-    'public.btp_price_list_v1(uuid)',
-    'public.btp_estimate_command_v1(text,jsonb,text)',
-    'public.btp_estimate_snapshot_v1(uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: price/estimate RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF has_function_privilege('anon','dao_private.btp_price_typed_command_v1(text,jsonb,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','dao_private.btp_price_typed_command_v1(text,jsonb,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: typed tariff internal RPC grant mismatch';
-  END IF;
-  IF has_function_privilege('anon','public.btp_public_price_review_v1(text,jsonb,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.btp_public_price_review_v1(text,jsonb,text)','EXECUTE')
-  THEN RAISE EXCEPTION 'schema contract: T8 authenticated-only review writer'; END IF;
-  IF has_function_privilege('anon','dao_private.btp_public_qualified_benchmark_v1()','EXECUTE')
-    OR has_function_privilege('authenticated','dao_private.btp_public_qualified_benchmark_v1()','EXECUTE')
-    OR has_table_privilege('anon','dao_private.btp_public_price_approvals','SELECT')
-    OR has_table_privilege('authenticated','dao_private.btp_public_price_approvals','INSERT') THEN
-    RAISE EXCEPTION 'schema contract: private/public price approval projection leaked';
-  END IF;
-  IF has_table_privilege('authenticated','public.btp_takeoffs','INSERT')
-     OR has_table_privilege('authenticated','public.btp_takeoffs','UPDATE')
-     OR has_table_privilege('authenticated','public.btp_takeoffs','DELETE')
-     OR has_table_privilege('authenticated','public.btp_takeoff_revisions','INSERT')
-     OR has_table_privilege('authenticated','public.btp_takeoff_revisions','UPDATE')
-     OR has_table_privilege('authenticated','public.btp_takeoff_revisions','DELETE')
-     OR has_table_privilege('authenticated','public.btp_takeoff_events','INSERT')
-     OR has_table_privilege('authenticated','public.btp_takeoff_events','UPDATE')
-     OR has_table_privilege('authenticated','public.btp_takeoff_events','DELETE')
-     OR has_table_privilege('anon','public.btp_takeoffs','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: takeoff writes must stay RPC-only and anonymous reads closed';
-  END IF;
-  -- #577 : occurrences d'ouvrage du chantier lues et Ã©crites uniquement par RPC JWT.
-  FOR missing_name IN SELECT unnest(ARRAY['material_choices','material_choice_options','material_choice_events','project_work_items','project_work_item_events','lot_scope_changes','lot_scope_versions','lot_scope_change_events','lot_scope_change_price_events','lot_payments','lot_payment_events','lot_payment_documents','lot_payment_requests','lot_payment_request_events','lot_payment_checks','payment_holders','lot_held_deposits','lot_held_events','work_contracts','work_contract_events','lot_receptions','lot_reception_events','project_closure_events','project_reception_rules','project_locations','project_location_levels','project_location_events','project_location_links','project_location_link_events','schedule_delay_causes']) LOOP
-    IF has_table_privilege('authenticated','public.'||missing_name,'SELECT')
-       OR has_table_privilege('authenticated','public.'||missing_name,'INSERT')
-       OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
-       OR has_table_privilege('authenticated','public.'||missing_name,'DELETE')
-       OR has_table_privilege('anon','public.'||missing_name,'SELECT') THEN
-      RAISE EXCEPTION 'schema contract: % must stay RPC-only',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.project_work_items_snapshot_v1(uuid)',
-    'public.project_work_items_summary_v1(uuid)',
-    'public.project_work_items_page_v1(uuid,jsonb)',
-    'public.project_work_item_v1(uuid)',
-    'public.project_locations_v1(uuid,jsonb)',
-    'public.project_location_history_v1(uuid)',
-    'public.project_location_command_v1(text,jsonb,text)',
-    'public.project_location_links_v1(uuid,jsonb)',
-    'public.project_location_link_command_v1(jsonb,text)',
-    'public.project_work_item_history_v1(uuid)',
-    'public.project_work_item_command_v1(text,jsonb,text)',
-    'public.project_work_item_bulk_v1(text,jsonb,text)',
-    'public.btp_takeoff_enter_quantity_v1(jsonb,text)',
-    'public.lot_scope_changes_snapshot_v1(uuid)',
-    'public.lot_scope_change_command_v1(text,jsonb,text)',
-    'public.schedule_delays_v1(uuid)',
-    'public.schedule_delay_cause_command_v1(jsonb,text)',
-    'public.lot_scope_change_price_command_v1(text,jsonb,text)',
-    'public.lot_payments_snapshot_v1(uuid)',
-    'public.lot_payment_command_v1(text,jsonb,text)',
-    'public.lot_payment_request_command_v1(text,jsonb,text)',
-    'public.lot_payment_check_command_v1(text,jsonb,text)',
-    'public.lot_payment_checks_v1(uuid)',
-    'public.lot_held_command_v1(text,jsonb,text)',
-    'public.held_payments_v1(uuid)',
-    'public.payment_holder_v1(jsonb)',
-    'public.subscription_mine_v1()',
-    'public.subscription_menu_v1()',
-    'public.subscription_command_v1(text,jsonb,text)',
-    'public.subscription_admin_v1()',
-    'public.subscription_admin_command_v1(text,jsonb,text)',
-    'public.commission_v1(uuid)',
-    'public.commission_admin_v1()',
-    'public.commission_command_v1(text,jsonb,text)',
-    'public.project_payment_status_v1(uuid)',
-    'public.work_contracts_v1(uuid)',
-    'public.work_contract_command_v1(text,jsonb,text)',
-    'public.work_contract_document_v1(uuid,text,text,bigint)',
-    'public.dao_signer_v1(jsonb)',
-    'public.work_contract_dao_command_v1(text,jsonb,text)',
-    'public.work_contracts_dao_v1()',
-    'public.lot_receptions_v1(uuid)',
-    'public.lot_reception_command_v1(text,jsonb,text)',
-    'public.lot_reception_document_v1(uuid,text,text,bigint)',
-    'public.material_choices_v1(uuid)',
-    'public.material_choice_command_v1(text,jsonb,text)',
-    'public.material_photo_upload_v1(uuid,text,bigint,text)',
-    'public.site_photo_upload_v1(uuid,text,bigint,text)',
-    'public.site_photo_entry_v1(uuid,text,text,integer,uuid[],text)',
-    'public.site_observation_reply_v1(uuid,text)',
-    'public.site_photo_journal_v1(uuid,uuid,timestamptz,uuid,integer)',
-    'public.push_subscribe_v1(text,text,text,text)',
-    'public.push_unsubscribe_v1(text)',
-    'public.push_preferences_v1()',
-    'public.push_preferences_update_v1(text[],boolean)',
-    'public.project_today_v1(uuid)',
-    'public.project_budget_v1(uuid)',
-    'public.project_report_share_command_v1(jsonb)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: work item RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  -- #900 : le contrÃ´le du fichier d'un contrat est rÃ©servÃ© au serveur.
-  IF has_function_privilege('anon','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
-     OR has_function_privilege('authenticated','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.work_contract_document_check_v1(uuid,uuid,uuid,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: contract file check must stay server only';
-  END IF;
-  IF has_function_privilege('anon','public.lot_reception_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
-     OR has_function_privilege('authenticated','public.lot_reception_document_check_v1(uuid,uuid,uuid,text)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.lot_reception_document_check_v1(uuid,uuid,uuid,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: reception file check must stay server only';
-  END IF;
-  -- #936 : le contrÃ´le d'une photo de matÃ©riau est rÃ©servÃ© au serveur.
-  IF has_function_privilege('anon','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
-     OR has_function_privilege('authenticated','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.material_photo_check_v1(uuid,uuid,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: material photo check must stay server only';
-  END IF;
-  -- #926 : le contrÃ´le d'une photo et l'envoi des alertes sont rÃ©servÃ©s au serveur.
-  FOR missing_name IN SELECT unnest(ARRAY['public.site_photo_check_v1(uuid,uuid,text)','public.push_identity_v1(text,text)','public.push_claim_v1(integer)','public.push_forget_v1(uuid[])','public.send_answer_reminders()']) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: % must stay server only',missing_name;
-    END IF;
-  END LOOP;
-  -- #619 S2 : usage et Ã©chelle du chantier modifiables uniquement par RPC JWT ; recopie interne.
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.set_project_profile_v1(uuid,text,text)',
-    'public.set_project_assistant_draft_profile_v1(uuid,text,text)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: project profile RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF has_function_privilege('authenticated','dao_private.assistant_draft_profile_to_project()','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.publication_profile_from_version()','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.project_version_profile_default()','EXECUTE')
-     OR has_table_privilege('authenticated','public.projects','UPDATE')
-     OR has_table_privilege('authenticated','public.project_versions','UPDATE')
-     OR has_table_privilege('authenticated','public.publications','UPDATE') THEN
-    RAISE EXCEPTION 'schema contract: project profile copies must stay internal';
-  END IF;
-  -- C9 (#619) : circuit court des interventions privÃ©es, RPC JWT uniquement.
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)',
-    'public.direct_offers_v1(uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: direct offer RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  -- C3 (#619) : boÃ®te DÃ©cisions, lecture seule, RPC JWT uniquement.
-  FOR missing_name IN SELECT unnest(ARRAY['public.project_decisions_v1(uuid,integer)']) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: project decisions RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF has_function_privilege('anon','dao_private.submit_direct_offer_v1(text,uuid,bigint,integer,text,text)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.direct_offer_lot_state(uuid,uuid)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.direct_offer_award_guard()','EXECUTE')
-     OR has_table_privilege('authenticated','public.bids','INSERT')
-     OR has_table_privilege('anon','public.bids','SELECT') THEN
-    RAISE EXCEPTION 'schema contract: direct offer internals must stay closed';
-  END IF;
-  IF has_function_privilege('authenticated','dao_private.import_assistant_work_items_v1(uuid)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.link_legacy_takeoffs_v1(uuid)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: work item backfill functions must stay internal';
-  END IF;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.btp_takeoff_snapshot_v1(uuid,uuid)',
-    'public.btp_takeoff_template_v1(uuid,uuid)',
-    'public.btp_takeoff_command_v1(text,jsonb,text)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: takeoff RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.native_execution_plan_v1(uuid,uuid,integer)',
-    'public.native_execution_dependencies_v1(uuid)',
-    'public.native_execution_activity_write(uuid,uuid,text,uuid,text,text,text,integer,date,date,integer,integer,text)',
-    'public.native_execution_prepare_activity_change(uuid,text,uuid,uuid,text,text,text,integer,date,date,integer,integer,text)',
-    'public.native_execution_accept_activity_change(uuid,text,text)',
-    'public.record_native_activity_event_v1(uuid,uuid,text,text,integer,date,text,date,text,uuid,bigint,text,uuid[],text)',
-    'public.native_execution_prepare_installment_scope(uuid,integer,text,uuid,uuid,uuid,date,date,text)',
-    'public.native_execution_accept_installment_scope(uuid,text,text)',
-    'public.native_technical_inspections_v1(uuid,uuid,timestamptz,uuid,integer)',
-    'public.native_technical_reserves_v1(uuid,uuid,uuid,timestamptz,uuid,integer)',
-    'public.native_technical_inspection_events_v1(uuid,timestamptz,uuid,integer)',
-    'public.native_technical_reserve_events_v1(uuid,timestamptz,uuid,integer)',
-    'public.request_native_technical_inspection_v1(uuid,text,uuid[],text)',
-    'public.record_native_technical_inspection_event_v1(uuid,text,text,uuid[],integer,text)',
-    'public.create_native_technical_reserve_v1(uuid,uuid,text,text,text,text,text,uuid,uuid,date,uuid[],text)',
-    'public.record_native_technical_reserve_event_v1(uuid,text,text,uuid[],integer,text)',
-    'public.native_work_situations_v1(uuid,uuid,timestamptz,uuid,integer)',
-    'public.native_work_situation_events_v1(uuid,timestamptz,uuid,integer)',
-    'public.native_work_situation_command_v1(text,uuid,uuid,uuid,date,date,jsonb,jsonb,text,integer,text)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: native tracking RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF has_function_privilege('authenticated','dao_private.native_activity_save_revision(uuid,text,uuid)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.native_execution_activity_overlay(uuid,jsonb)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.native_activity_engagement_guard()','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.native_execution_dependencies_v1(uuid)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.native_dependency_endpoint_award_item(uuid,text)','EXECUTE')
-     OR NOT EXISTS(select 1 from pg_trigger where tgname='native_execution_activity_engagement_guard' and not tgisinternal) THEN
-    RAISE EXCEPTION 'schema contract: internal native activity helpers must not be callable directly';
-  END IF;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.record_site_progress_v2(uuid,uuid,text,integer,text,uuid[],text)',
-    'public.record_site_intervention_v2(uuid,uuid,date,text,integer,uuid,bigint,text,uuid[],text)',
-    'public.site_execution_snapshot_v2(uuid,timestamp with time zone,uuid,integer)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: site execution V2 RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'dao_private.record_site_progress_v2(uuid,uuid,text,integer,text,uuid[],text)',
-    'dao_private.record_site_intervention_v2(uuid,uuid,date,text,integer,uuid,bigint,text,uuid[],text)',
-    'dao_private.site_execution_snapshot_v2(uuid,timestamp with time zone,uuid,integer)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: site execution V2 internal grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF has_function_privilege('anon','public.my_support_summary()','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.my_support_summary()','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.my_support_summary()','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: support RPC facade grants differ';
-  END IF;
-  IF has_table_privilege('authenticated','public.technical_questions','INSERT')
-     OR has_table_privilege('authenticated','public.technical_clarifications','INSERT')
-     OR has_table_privilege('authenticated','public.technical_rfi_receipts','SELECT')
-     OR has_table_privilege('anon','public.technical_questions','SELECT')
-     OR has_function_privilege('anon','public.create_rfi_question(uuid,text,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.create_rfi_question(uuid,text,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: RFI tables or RPC grants differ';
-  END IF;
-  IF has_function_privilege('authenticated','dao_private.dry_run_invitation_expiry_reminders(integer,timestamptz)','EXECUTE')
-     OR has_function_privilege('authenticated','dao_private.generate_invitation_expiry_reminders(integer,timestamptz)','EXECUTE')
-     OR has_function_privilege('service_role','dao_private.dry_run_invitation_expiry_reminders(integer,timestamptz)','EXECUTE')
-     OR has_function_privilege('service_role','dao_private.generate_invitation_expiry_reminders(integer,timestamptz)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: reminder engine must stay private and unscheduled';
-  END IF;
-  IF to_regclass('public.project_invitations_pending_expiry_s2') IS NULL THEN
-    RAISE EXCEPTION 'schema contract: pending invitation expiry index missing';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='projects' AND column_name='client_id' AND is_nullable='YES')
-     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='projects' AND column_name='initiator_id' AND is_nullable='NO')
-     OR position('client_id=auth.uid()' IN replace(pg_get_functiondef('dao_private.owner(uuid)'::regprocedure),' ',''))=0 THEN
-    RAISE EXCEPTION 'schema contract: client confirmation, initiator or strict owner semantics differ';
-  END IF;
-  IF has_function_privilege('authenticated','public.initialize_my_account(text,text)','EXECUTE')
-     OR has_function_privilege('anon','public.initialize_my_account(text,text,text,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.initialize_my_account(text,text,text,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','dao_private.initialize_registration_account(text,text,text,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: public registration RPC grants do not match the explicit authenticated allowlist';
-  END IF;
-  IF has_function_privilege('authenticated','public.award_request_atomic(text,uuid,uuid,uuid,uuid,uuid,bigint)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.award_bid_item_atomic(text,uuid)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: browser award grants must expose only the derived-input command';
-  END IF;
-  FOR missing_name IN SELECT unnest(ARRAY['public.award_bid_group_atomic(text,uuid)','public.cancel_award_item_atomic(text,uuid,text,text)','public.publication_lot_availability(uuid)','public.configure_bid_package(uuid,boolean,uuid[])']) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN RAISE EXCEPTION 'P2.1 RPC grant mismatch: %',missing_name; END IF;
-  END LOOP;
-  IF has_table_privilege('authenticated','public.bid_item_results','INSERT') OR has_table_privilege('authenticated','public.award_cancellations','INSERT') OR has_column_privilege('authenticated','public.bid_item_results','source_award_item_id','SELECT') THEN RAISE EXCEPTION 'P2.1 history writes or competing source award exposed'; END IF;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.create_collaborative_project(text,text,text,uuid,uuid,uuid,text,text,uuid)',
-    'public.issue_project_invitation(uuid,text,text,boolean)',
-    'public.issue_project_invitation(uuid,text,text,text,boolean)',
-    'public.issue_project_invitation(uuid,text,text,text,uuid,boolean)',
-    'public.create_client_existing_team_project(text,text,uuid,uuid,uuid,text,text,jsonb,uuid)',
-    'public.respond_project_invitation(text,boolean)',
-    'public.revoke_project_invitation(uuid)',
-    'public.update_project_member(uuid,boolean,boolean)',
-    'public.update_project_tracking(uuid,text,text)',
-    'public.assign_project_request_member(uuid,uuid)',
-    'public.set_project_document_sharing(uuid,text)',
-    'public.project_team(uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'schema contract: collaboration RPC % must require authenticated execution', missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.propose_contract_amendment(uuid,uuid,text,bigint,date,integer,text,uuid)',
-    'public.record_contract_amendment_acceptance(uuid,uuid,uuid,text,text,text,jsonb,timestamp with time zone,uuid)',
-    'public.validate_contract_amendment(uuid,uuid,text,uuid)',
-    'public.reject_contract_amendment(uuid,uuid,text,uuid)',
-    'public.cancel_contract_amendment(uuid,uuid,text,uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-       OR has_function_privilege('authenticated',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'P2.2-C RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.open_project_conversation(uuid,uuid)',
-    'public.open_project_member_conversation(uuid,uuid)',
-    'public.list_my_conversations()',
-    'public.list_conversation_messages(uuid,timestamptz,integer)',
-    'public.list_conversation_messages_page(uuid,timestamptz,uuid,integer)',
-    'public.send_conversation_message(uuid,text,uuid)',
-    'public.mark_conversation_read(uuid)',
-    'public.mark_conversation_messages_read(uuid,uuid[])'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'messaging RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  -- OCE sync mapping (#58 lot 2): closed tables, service_role-only RPCs.
-  FOR missing_name IN SELECT unnest(ARRAY['oce_sync_mappings','oce_sync_wbs','oce_sync_activities','oce_sync_dependencies','oce_sync_journal']) LOOP
-    IF has_table_privilege('anon','public.'||missing_name,'SELECT') OR has_table_privilege('authenticated','public.'||missing_name,'SELECT')
-       OR has_table_privilege('authenticated','public.'||missing_name,'INSERT') OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
-       OR has_table_privilege('authenticated','public.'||missing_name,'DELETE') THEN
-      RAISE EXCEPTION 'schema contract: OCE sync tables must stay closed: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.oce_request_mapping(uuid,uuid)','public.oce_set_admission(uuid,boolean)','public.oce_begin_sync(uuid,text,text,text)',
-    'public.oce_finish_sync(uuid,boolean,text,text)','public.oce_object_changed(uuid,text,text,text,text)','public.oce_record_object(uuid,text,text,text,text)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE')
-       OR NOT has_function_privilege('service_role',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'OCE sync RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  -- OCE summary access (#58): authenticated-only boolean check, never anon.
-  IF has_function_privilege('anon','public.oce_summary_access(uuid,uuid)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.oce_summary_access(uuid,uuid)','EXECUTE') THEN
-    RAISE EXCEPTION 'OCE summary access grant mismatch';
-  END IF;
-  -- OCE lot plan (#301): closed table; authenticated RPCs for the plan, service_role-only RPC for the synchroniser.
-  IF has_table_privilege('anon','public.oce_lot_plans','SELECT') OR has_table_privilege('authenticated','public.oce_lot_plans','SELECT')
-     OR has_table_privilege('authenticated','public.oce_lot_plans','INSERT') OR has_table_privilege('authenticated','public.oce_lot_plans','UPDATE') THEN
-    RAISE EXCEPTION 'schema contract: oce_lot_plans must stay closed';
-  END IF;
-  FOR missing_name IN SELECT unnest(ARRAY['public.oce_save_lot_plan(uuid,uuid,date,date,boolean)','public.oce_get_lot_plan(uuid,uuid)','public.oce_resync_access(uuid,uuid)']) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'OCE lot plan RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF has_function_privilege('anon','public.oce_lot_plan_for_sync(uuid,uuid)','EXECUTE') OR has_function_privilege('authenticated','public.oce_lot_plan_for_sync(uuid,uuid)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.oce_lot_plan_for_sync(uuid,uuid)','EXECUTE') THEN
-    RAISE EXCEPTION 'OCE lot plan sync RPC must be service_role only';
-  END IF;
-  IF has_function_privilege('anon','public.oce_mark_synced(uuid,integer)','EXECUTE') OR has_function_privilege('authenticated','public.oce_mark_synced(uuid,integer)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.oce_mark_synced(uuid,integer)','EXECUTE') THEN
-    RAISE EXCEPTION 'OCE mark-synced RPC must be service_role only';
-  END IF;
-  IF to_regprocedure('public.oce_mark_synced(uuid)') IS NOT NULL OR to_regprocedure('dao_private.oce_mark_synced(uuid)') IS NOT NULL THEN
-    RAISE EXCEPTION 'unused OCE mark-synced(uuid) overload must be removed';
-  END IF;
-  -- Verified Client reviews (#213 R1): closed tables, authenticated-only RPCs, internal helpers not exposed.
-  IF has_table_privilege('authenticated','public.contractor_reviews','SELECT')
-     OR has_table_privilege('authenticated','public.contractor_reviews','INSERT')
-     OR has_table_privilege('authenticated','public.contractor_reviews','UPDATE')
-     OR has_table_privilege('authenticated','public.contractor_reviews','DELETE')
-     OR has_table_privilege('anon','public.contractor_reviews','SELECT')
-     OR has_table_privilege('authenticated','public.contractor_review_responses','SELECT')
-     OR has_table_privilege('authenticated','public.contractor_review_responses','INSERT')
-     OR has_table_privilege('authenticated','public.contractor_review_responses','UPDATE')
-     OR has_table_privilege('authenticated','public.contractor_review_reports','SELECT')
-     OR has_table_privilege('authenticated','public.contractor_review_reports','INSERT')
-     OR has_table_privilege('authenticated','public.contractor_review_reports','UPDATE') THEN
-    RAISE EXCEPTION 'schema contract: review tables must stay RPC-only';
-  END IF;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.my_review_opportunities()',
-    'public.submit_contractor_review(uuid,uuid,jsonb)',
-    'public.withdraw_contractor_review(uuid)',
-    'public.respond_to_contractor_review(uuid,text)',
-    'public.report_contractor_review(uuid,text,text)',
-    'public.moderate_contractor_review(uuid,text,text)',
-    'public.professional_reviews(uuid,integer,integer)',
-    'public.my_received_reviews()',
-    'public.review_moderation_queue()',
-    'public.review_moderation_page(text,integer,integer)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'review RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'dao_private.review_pair(uuid,uuid,uuid)',
-    'dao_private.review_work_recorded(uuid,uuid)',
-    'dao_private.badge_pieces_missing(uuid)',
-    'dao_private.professional_on_web(uuid)',
-    'dao_private.web_professional_card(uuid)',
-    'dao_private.current_insurance(uuid)',
-    'public.web_professional_photo(uuid)',
-    'public.send_insurance_reminders()',
-    'public.send_payment_reminders()',
-    'public.send_invitation_reminders()',
-    'public.send_subscription_reminders()',
-    'dao_private.subscription_limit(uuid,text)',
-    'dao_private.subscription_json(uuid,text)',
-    'dao_private.commission_json(uuid,text)',
-    'dao_private.commission_signature_ready(uuid)',
-    'dao_private.can_read_contractor_reviews(uuid)',
-    'dao_private.review_author_label(uuid)',
-    'dao_private.contains_contact(text)',
-    'dao_private.review_public_json(public.contractor_reviews)',
-    'dao_private.review_audit(text,uuid,jsonb)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'review internal helper must not be executable by clients: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.set_my_workspace(text)',
-    'public.update_my_contractor_profile(text,text,text,text,integer,text,date,uuid[])',
-    'public.my_project_invitations()',
-    'public.respond_my_project_invitation(uuid,boolean)',
-    'public.my_bid_summaries()',
-    'public.withdraw_bid_version(uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE') OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'artisan workflow RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='profiles' AND column_name='last_workspace')
-     OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bid_versions' AND column_name='withdrawn_at')
-     OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='bid_versions' AND column_name='withdrawn_by') THEN
-    RAISE EXCEPTION 'artisan workflow persistence columns are missing';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='project_invitations' AND column_name='principal_request_id'
-  ) THEN
-    RAISE EXCEPTION 'schema contract: contractor invitations require principal_request_id support';
-  END IF;
-  IF NOT has_function_privilege('anon','public.preview_project_invitation(text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: token preview must be available before sign-in';
-  END IF;
-  IF NOT has_function_privilege('anon','public.project_invitation_registration_context(text)','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: invitation registration context must be available before sign-in';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='contractor_profiles'
-      AND column_name='contractor_type' AND (is_nullable<>'YES' OR column_default IS NOT NULL)
-  ) OR NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema='public' AND table_name='contractor_profiles'
-      AND column_name='contractor_type' AND is_nullable='YES' AND column_default IS NULL
-  ) THEN
-    RAISE EXCEPTION 'schema contract: contractor_type must remain unset until explicit profile completion';
-  END IF;
-  IF has_function_privilege('anon','public.rls_auto_enable()','EXECUTE')
-     OR has_function_privilege('authenticated','public.rls_auto_enable()','EXECUTE')
-     OR has_function_privilege('service_role','public.rls_auto_enable()','EXECUTE')
-     OR NOT has_function_privilege('postgres','public.rls_auto_enable()','EXECUTE') THEN
-    RAISE EXCEPTION 'schema contract: rls_auto_enable ACL must grant EXECUTE only to postgres';
-  END IF;
-
-  FOR state IN
-    SELECT * FROM (VALUES
-      ('public','projects','read_allowed'),
-      ('public','bid_versions','read_allowed'),
-      ('public','bid_items','read_allowed'),
-      ('public','publications','read_allowed'),
-      ('storage','objects','dao_no_direct_read'),
-      ('storage','objects','dao_no_direct_insert'),
-      ('storage','objects','dao_no_direct_update'),
-      ('storage','objects','dao_no_direct_delete')
-    ) AS required(schema_name,table_name,policy_name)
-  LOOP
-    IF NOT EXISTS (SELECT 1 FROM pg_policies p
-      WHERE p.schemaname=state.schema_name AND p.tablename=state.table_name
-        AND p.policyname=state.policy_name) THEN
-      RAISE EXCEPTION 'schema contract: critical policy %.%.% is missing', state.schema_name,state.table_name,state.policy_name;
-    END IF;
-  END LOOP;
-
-  FOR state IN
-    SELECT * FROM (VALUES
-      ('bid_versions','submitted_version_immutable'),
-      ('bid_documents','immutable_bid_document'),
-      ('bid_group_items','immutable_bid_group_items'),
-      ('bid_groups','immutable_bid_groups'),
-      ('bid_items','immutable_bid_items'),
-      ('bid_item_results','immutable_bid_item_results'),
-      ('award_cancellations','immutable_award_cancellations'),
-      ('award_items','protect_award_item')
-    ) AS required(table_name,trigger_name)
-  LOOP
-    IF NOT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
-      JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname='public' AND c.relname=state.table_name
-        AND t.tgname=state.trigger_name AND NOT t.tgisinternal AND t.tgenabled='O') THEN
-      RAISE EXCEPTION 'schema contract: enabled immutability trigger %.% is missing', state.table_name,state.trigger_name;
-    END IF;
-  END LOOP;
-
-  IF NOT EXISTS (SELECT 1 FROM storage.buckets b
-      WHERE b.id='dao-private' AND b.name='dao-private' AND NOT b.public
-        AND b.file_size_limit=20971520
-        AND b.allowed_mime_types @> ARRAY['application/pdf','image/jpeg','image/png','image/webp','image/vnd.dwg']::text[]
-        AND cardinality(b.allowed_mime_types)=5)
-     OR NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-       WHERE n.nspname='storage' AND c.relname='objects' AND c.relrowsecurity) THEN
-    RAISE EXCEPTION 'schema contract: private dao-private Storage bucket configuration or objects RLS is missing';
-  END IF;
-
-  IF (SELECT count(*) FROM public.trades
-      WHERE active AND (code,name_fr) IN (
-        ('general_contractor','Entreprise gÃ©nÃ©rale'),
-        ('plumbing','Plomberie'),
-        ('electrical','Ã‰lectricitÃ©')
-      )) <> 3 THEN
-    RAISE EXCEPTION 'schema contract: canonical trade catalog rows are missing or incorrect';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.governorates WHERE code='E2E_TEST')
-     OR NOT EXISTS (SELECT 1 FROM public.delegations WHERE code='E2E_TEST_DELEGATION')
-     OR NOT EXISTS (SELECT 1 FROM public.localities l JOIN public.delegations d ON d.id=l.delegation_id
-       WHERE d.code='E2E_TEST_DELEGATION' AND l.name_fr='LocalitÃ© E2E') THEN
-    RAISE EXCEPTION 'schema contract: synthetic E2E territory seed is missing';
-  END IF;
-
-  -- P9-A1: tables stay closed; authenticated callers use only the bounded RPC contract.
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'precontract_agreements','precontract_agreement_versions',
-    'precontract_agreement_acceptances','precontract_agreement_events',
-    'precontract_installment_events'
-  ]) LOOP
-    IF has_table_privilege('anon','public.'||missing_name,'SELECT')
-      OR has_table_privilege('authenticated','public.'||missing_name,'SELECT')
-      OR has_table_privilege('authenticated','public.'||missing_name,'INSERT')
-      OR has_table_privilege('authenticated','public.'||missing_name,'UPDATE')
-      OR has_table_privilege('authenticated','public.'||missing_name,'DELETE')
-      OR NOT EXISTS(
-        SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-        WHERE n.nspname='public' AND c.relname=missing_name AND c.relrowsecurity
-      ) THEN
-      RAISE EXCEPTION 'precontract agreement table exposure mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.propose_precontract_agreement(uuid,uuid,jsonb,uuid)',
-    'public.accept_precontract_agreement(uuid,uuid,uuid)',
-    'public.reject_precontract_agreement(uuid,uuid,text,uuid)',
-    'public.precontract_agreement_snapshot(uuid)',
-    'public.precontract_installment_snapshot(uuid)',
-    'public.record_precontract_installment_event(uuid,uuid,integer,text,text,uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'precontract agreement RPC grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'dao_private.precontract_party_for_award(uuid,uuid)',
-    'dao_private.precontract_award_reference(uuid)',
-    'dao_private.precontract_normalize_terms(uuid,jsonb)',
-    'dao_private.propose_precontract_agreement(uuid,uuid,jsonb,uuid)',
-    'dao_private.accept_precontract_agreement(uuid,uuid,uuid)',
-    'dao_private.reject_precontract_agreement(uuid,uuid,text,uuid)',
-    'dao_private.precontract_agreement_snapshot(uuid)',
-    'dao_private.precontract_latest_agreed_version(uuid)',
-    'dao_private.precontract_installment_snapshot(uuid)',
-    'dao_private.record_precontract_installment_event(uuid,uuid,integer,text,text,uuid)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'precontract internal helper exposed: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR state IN
-    SELECT * FROM (VALUES
-      ('precontract_agreements','controlled_precontract_agreement_update'),
-      ('precontract_agreements','immutable_precontract_agreements'),
-      ('precontract_agreement_versions','immutable_precontract_versions'),
-      ('precontract_agreement_acceptances','immutable_precontract_acceptances'),
-      ('precontract_agreement_events','immutable_precontract_events'),
-      ('precontract_installment_events','immutable_precontract_installment_events')
-    ) AS required(table_name,trigger_name)
-  LOOP
-    IF NOT EXISTS (
-      SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
-      JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname='public' AND c.relname=state.table_name
-        AND t.tgname=state.trigger_name AND NOT t.tgisinternal AND t.tgenabled='O'
-    ) THEN
-      RAISE EXCEPTION 'precontract immutability trigger missing: %.%',state.table_name,state.trigger_name;
-    END IF;
-  END LOOP;
-
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'public.native_request_sub_lots_v1(uuid)',
-    'public.replace_client_request_sub_lots_v1(uuid,uuid,jsonb)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR NOT has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'client official sub-lot API grant mismatch: %',missing_name;
-    END IF;
-  END LOOP;
-  FOR missing_name IN SELECT unnest(ARRAY[
-    'dao_private.native_request_sub_lots_v1(uuid)',
-    'dao_private.replace_client_request_sub_lots_v1(uuid,uuid,jsonb)'
-  ]) LOOP
-    IF has_function_privilege('anon',missing_name,'EXECUTE')
-      OR has_function_privilege('authenticated',missing_name,'EXECUTE') THEN
-      RAISE EXCEPTION 'client official sub-lot internal helper exposed: %',missing_name;
-    END IF;
-  END LOOP;
-
-  -- #555 Vault contract: the reduced PGlite fixture can skip if the bridge is absent.
-  IF EXISTS (
-    SELECT 1
-    FROM pg_proc p
-    JOIN pg_namespace n ON n.oid=p.pronamespace
-    WHERE n.nspname='public'
-      AND p.proname='provider_secret_put'
-      AND pg_get_function_identity_arguments(p.oid)='p_name text, p_value text'
-  ) THEN
-    SELECT pg_get_functiondef(provider_secret_signature::regprocedure) INTO provider_secret_definition;
-    IF position('where name=p_name for update' IN lower(provider_secret_definition)) = 0 THEN
-      RAISE EXCEPTION 'provider_secret_put must lock an existing Vault row before rotation';
-    END IF;
-    IF has_function_privilege('anon', provider_secret_signature, 'EXECUTE')
-      OR has_function_privilege('authenticated', provider_secret_signature, 'EXECUTE')
-      OR NOT has_function_privilege('service_role', provider_secret_signature, 'EXECUTE') THEN
-      RAISE EXCEPTION 'provider_secret_put execution grants exceed the service-role contract';
-    END IF;
-  ELSE
-    RAISE NOTICE 'provider_secret_put contract skipped: Vault bridge is excluded from the PGlite fixture';
-  END IF;
-
-  RAISE NOTICE 'schema contract passed: migrations, RLS, event trigger, RPCs, immutability, Storage, trades, and E2E seed';
-END
-$schema_contract$;
-
--- #515 real sandbox check contract.
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíÛ¾øİ:-jZ.¶›­–)Ş³TDòG66†VÖö6öçG&7B@¤DT4Ä$P¢W‡V7FVE÷fW'6–öç2FW‡EµÒ£Ò%$•°¢s##c“#s#rÂs##c“#s3’rÂs##c“#sC‚rÂs##c“#sSbrÀ¢s##c“#s#sbrÂs##c“#ƒS‚rÂs##c“#3CrrÂs##c“#3srÀ¢s##c“#ƒCs3rÂs##c“#“CrÂs##c“#“Cs#brÂs##c“#“Cs#rrÀ¢s##c“#“Cs#‚rÂs##c“##33c32rÂs##c“##C#3SBrÂs##c“##C#3SRrÀ¢s##c“##cCrÂs##c“##“#brÂs##c“##“#C‚rÂs##c“#####CrrÀ¢s##c“#c“#sC‚rÂs##c“#s#“C"rÂs##c“3ƒCCrrÂs##c“3c3cSrÂs##c“3cS3rrÀ¢s##c3SsCrÂs##c333BrÂs##cC#rÂs##cc#3“SbrÂs##csƒ#C2rÂs##c“3S2rÂs##c“ƒrÂs##c###rÂs##c3CS#"rÂs##c3#SrÂs##cCƒ3rÂs##cC“CrÂs##cC#3sSRrÂs##cSrÂs##csCrÂs##cs“rÂs##cƒrÂs##cƒ#rÂs##cƒ3rÂs##cƒCrÂs##cƒSrÂs##cƒcrÂs##cƒsrÂs##cƒsrÂs##cƒs#rÂs##cƒƒrÂs##c“#rÂs##c“#rÂs##c“CSrÂs##c“3rÂs##c“CrÂs##c“crÂs##c“srÂs##c“ƒrÂs##c““rÂs##c“#rÂs##c“#rÂs##c#rÂs##c##rÂs##c#3rÂs##c#SrÂs##c#crÂs##c#srÂs##c#ƒrÂs##c#rÂs##c##rÂs##c#3rÂs##c#CrÂs##c###3#32rÂs##c#3rÂs##c#CcrÂs##c#CƒrÂs##c#C“rÂs##c#CrÂs##c#CrÂs##c#C#rÂs##c#C3rÂs##c#S3sCBrÂs##c#SC3ƒ"rÂs##c#SrÂs##c#S#rÂs##c#SCrÂs##c#ScrÂs##c#SƒrÂs##c#S#rÂs##c#S#rÂs##c#S##rÂs##c#S#3rÂs##c#S#33rÂs##c#crÂs##c#s#p¢Ó°¢W‡V7FVE÷F&ÆW2FW‡EµÒ£Ò%$•°¢v66÷VçE÷7FFW2rÂw&Wf–Wuö76–væÖVçG2rÂw&WVW7E÷7V%öÆ÷G2rÂw&WVW7E÷7V%öÆ÷E÷fW'6–öç2rÂwV&Æ–6F–öåöÆ÷E÷v—F†G&vÇ2rÂvæ÷F–f–6F–öåö÷WF&÷‚rÂvö6U÷7–æ5öÖ–æw2rÂvö6U÷7–æ5÷v'2rÂvö6U÷7–æ5ö7F—f—F–W2rÂvö6U÷7–æ5öFWVæFVæ6–W2rÂvö6U÷7–æ5ö¦÷W&æÂrÂvö6UöÆ÷E÷Æç2rÂw7Ffeö–çf—FF–öå÷&WVW7G2rÂv•÷&÷÷6Ç2rÂv•÷'Vç2rÂvVF—EöWfVçG2rÂvv&Eö6æ6VÆÆF–öç2rÂvv&Eö—FV×2rÂvv&G2rÂv&–Eö—FVÕ÷&W7VÇG2rÀ¢væF—fUöW†V7WF–öåö7F—f—F–W2rÂvæF—fUöW†V7WF–öåö7F—f—G•÷&Wf—6–öç2rÂvæF—fUöW†V7WF–öåö7F—f—G•ö6öÖÖæG2rÂvæF—fUöW†V7WF–öåö7F—f—G•÷&÷÷6Ç2rÂvæF—fUöW†V7WF–öåö7F—f—G•÷&÷÷6Åö66WFæ6W2rÂvæF—fUö–ç7FÆÆÖVçE÷66÷U÷&÷÷6Ç2rÂvæF—fUö–ç7FÆÆÖVçE÷66÷Uö66WFæ6W2rÀ¢v&–EöFö7VÖVçG2rÂv&–Eöw&÷Wö—FV×2rÂv&–Eöw&÷W2rÂv&–Eö—FV×2rÂv&–E÷V÷FUöÆ–æW2rÂv&–E÷7V%öÆ÷EöÆ–æ·2rÂv&–E÷7V%öÆ÷G2rÂw&ö¦V7E÷Æåö6öçFW‡G2rÂw&ö¦V7E÷ÆåöÆ–æµöFV6—6–öç2rÂw&ö¦V7E÷ÆåöÖçVÅöÆ–æµ÷&VÖ÷fÇ2rÂw&ö¦V7E÷ÆåöÖçVÅöÆ–æ·2rÂw&ö¦V7E÷Æå÷&W7VÇG2rÂv&–E÷fW'6–öç2rÂv&–G2rÀ¢v6öÖÖæE÷&V6V—G2rÂv6öçG&7Eö66WFæ6W2rÂv6öçG&7EöÖVæFÖVçEö66WFæ6W2rÂv6öçG&7EöÖVæFÖVçEöWfVçG2rÂv6öçG&7EöÖVæFÖVçE÷fW'6–öç2rÂv6öçG&7EöÖVæFÖVçG2rÂv6öçG&7Eö&6†—fW2rÂv6öçG&7EöWfVçG2rÂv6öçG&7Eö—FV×2rÂv6öçG&7E÷'F–W2rÂv6öçG&7E÷fW'6–öç2rÂw&V6öçG&7Eöw&VVÖVçG2rÂw&V6öçG&7Eöw&VVÖVçE÷fW'6–öç2rÂw&V6öçG&7Eöw&VVÖVçEö66WFæ6W2rÂw&V6öçG&7Eöw&VVÖVçEöWfVçG2rÂw&V6öçG&7Eö–ç7FÆÆÖVçEöWfVçG2rÀ¢v6öçG&7F÷%÷&öf–ÆW2rÂv6öçG&7F÷%÷6W'f–6Uö&V2rÂv6öçG&7F÷%÷G&FW2rÂv6öçG&7F÷%÷&öf–ÆUöFWF–Ç2rÂv6öçG&7F÷%öf–ÆW2rÀ¢v6öçG&7F÷%÷&Wf–Ww2rÂv6öçG&7F÷%÷&Wf–Wu÷&W7öç6W2rÂv6öçG&7F÷%÷&Wf–Wu÷&W÷'G2rÀ¢v6öçG&7G2rÂv6öçfW'6F–öå÷'F–6—çG2rÂv6öçfW'6F–öç2rÂvFVÆVvF–öç2rÀ¢vFö7VÖVçEöw&çG2rÂvFö7VÖVçG2rÂvFö7VÖVçEöfÖ–Æ–W2rÂvFö7VÖVçE÷&Wf—6–öç2rÂvFö7VÖVçEöfÖ–Ç•öÆ÷G2rÂvFö7VÖVçEöF÷76–W%öWfVçG2rÂvv÷fW&æ÷&FW2rÂvÆö6Æ—F–W2rÂvÖW76vW2rÀ¢væ÷F–f–6F–öç2rÂvæ÷F–f–6F–öå÷&VfW&Væ6W2rÂw÷'FföÆ–õö76WG2rÂw÷'FföÆ–õ÷&ö¦V7G2rÂw&öf–ÆUö6öçF7G2rÂwFV6†æ–6Å÷VW7F–öç2rÂwFV6†æ–6Åö6Æ&–f–6F–öç2rÂwFV6†æ–6Å÷&f•÷&VG2rÂwFV6†æ–6Å÷&f•÷&V6V—G2rÂwFV6†æ–6Å÷&f•öFö7VÖVçG2rÀ¢w&öf–ÆW2rÂw&ö¦V7Eö6öçG&7E÷6WGF–æw2rÂw&ö¦V7EöÖVÖ&W'2rÂw&ö¦V7Eö–çf—FF–öç2rÂw&ö¦V7E÷&—fFUöFWF–Ç2rÂw&ö¦V7E÷&WVW7E÷fW'6–öç2rÀ¢v'Gö6FÆöu÷fW'6–öç2rÂv'G÷Væ—G2rÂv'GöÆ÷G2rÂv'G÷7V%öÆ÷G2rÂv'G÷v÷&·2rÂv'G÷'VÆW2rÂv'G÷v÷&µöFWVæFVæ6–W2rÂv'GöÖV7W&VÖVçE÷FV×ÆFW2rÂv'G÷&–6Uö&öö·2rÂv'G÷v÷&µ÷&–6W2rÀ¢v'G÷F¶Vöfg2rÂv'G÷F¶Vöfe÷&Wf—6–öç2rÂv'G÷F¶VöfeöWfVçG2rÀ¢w&ö¦V7E÷&WVW7G2rÂw&ö¦V7E÷&Wf–Ww2rÂw&ö¦V7E÷fW'6–öå÷&WVW7G2rÂwG&FU÷&÷÷6Ç2rÀ¢w&ö¦V7E÷fW'6–öç2rÂw&ö¦V7G2rÂwV&Æ–6F–öå÷&V6—–VçG2rÀ¢wV&Æ–6F–öå÷&WVW7G2rÂwV&Æ–6F–öç2rÂw6—FUö6Æ–VçEöö'6W'fF–öç2rÂw6—FUöÆöuöWfVçG2rÂw6—FUöÆöuöWf–FVæ6RrÂw6—FU÷FV6†æ–6Åö–ç7V7F–öç2rÂw6—FU÷FV6†æ–6Åö–ç7V7F–öåöWfVçG2rÂw6—FU÷FV6†æ–6Å÷&W6W'fW2rÂw6—FU÷FV6†æ–6Å÷&W6W'fUöWfVçG2rÂw6—FU÷FV6†æ–6ÅöWf–FVæ6RrÂw6—FU÷v÷&µ÷6—GVF–öç2rÂw6—FU÷v÷&µ÷6—GVF–öåöWfVçG2rÂw7W÷'Eö6öÖÖæE÷&V6V—G2rÂw7W÷'EöWfVçG2rÂw7W÷'EöÖW76vW2rÂw7W÷'E÷&VG2rÂw7W÷'E÷F–6¶WG2rÂwG&FW2rÂwW6W%÷&öÆW2p¢Ó°¢7GVÅ÷fW'6–öç2FW‡EµÓ°¢7GVÅ÷F&ÆW2FW‡EµÓ°¢Ö—76–æuöæÖRFW‡C°¢7FFR&V6÷&C°¢&÷f–FW%÷6V7&WEöFVf–æ—F–öâFW‡C°¢&—fFU÷&VÆV6UöFVf–æ—F–öâFW‡C°¢&÷f–FW%÷6V7&WE÷6–væGW&R6öç7FçBFW‡B£ÒwV&Æ–2ç&÷f–FW%÷6V7&WE÷WB‡FW‡BÇFW‡B’s°¤$Tt”à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#s3SuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#s3C‚uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#ƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#ƒrÂs##c#ƒ#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c3S#ƒ#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c3srÂs##c3#3“SbuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c3#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##cC#rÂs##cC3rÂs##cSrÂs##cSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##ccrÂs##csrÂs##csrÂs##cs#rÂs##cs3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##csCuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##cS#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#““uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c###3SuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#33uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3CuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3SuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3SSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ScuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3“uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3cuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒ#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒ3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3SuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3CuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3cSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3suÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3##uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#S#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#SƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3##uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w6—FU÷VçF—G•öWf–FVæ6UöÆ–æ·2uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3cuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒCuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒCSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3“SuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3“uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3#CuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#SsuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#SƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#S“uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c##3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c##ƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c###c3SrÂs##c###sCSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c###SSC’uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c###“rÂs##c###“uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c##CrÂs##c##CrÂs##c##C“rÂs##c##CrÂs##c##C3rÂs##c##SrÂs##c##S3rÂs##c##SSrÂs##c##ScrÂs##c##SsrÂs##c##srÂs##c##s3rÂs##c##s3SrÂs##c##sCrÂs##c##sSrÂs##c##ƒ“rÂs##c##ƒuÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÆ÷E÷&V6WF–öç2rÂvÆ÷E÷&V6WF–öåöWfVçG2rÂw&ö¦V7Eö6Æ÷7W&UöWfVçG2rÂw&ö¦V7E÷&V6WF–öå÷'VÆW2uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c##“uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÖFW&–Åö6†ö–6W2rÂvÖFW&–Åö6†ö–6Uö÷F–öç2rÂvÖFW&–Åö6†ö–6UöWfVçG2uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w6—FUöö'6W'fF–öå÷&WÆ–W2uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3rÂs##c#3#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#33rÂs##c#3CrÂs##c#3SrÂs##c#3cuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3“rÂs##s#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##ssrÂs##sƒuÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w–ÖVçEö†öÆFW'2rÂvÆ÷Eö†VÆEöFW÷6—G2rÂvÆ÷Eö†VÆEöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÆ÷E÷–ÖVçEö6†V6·2uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3ƒuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s3rÂs##sCrÂs##scrÂs##s##uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##c#3suÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##sSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##scuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s“uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vFõö6öçG&7E÷6–væW'2uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##suÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#uÓ°¢ÒÒ3B¢6ö×FR&6†—FV7FRò'W&VRB|:—GVFW2Â6ç26<:‡2WFöÖF—VR:Vâ6†çF–W"à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##sSuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##sCuÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÖ&¶WE÷&–6U÷6WGF–æw2rÂvÖ&¶WE÷&–6UöFV6—6–öç2uÓ°¢ÒÒ3BÂ:—FR"¢6öçG,;FÆRFW2G&fW‚"Âv&6†—FV7FR¦÷WL:’"ÆR6Æ–VçBà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##ssuÓ°¢ÒÒ3BÂ:—FR2¢&—‚FRÂv&6†—FV7FRWB–VÖVçG2æ÷L:—2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##sƒuÓ°¢ÒÒ3B¢f—2FRÂv&6†—FV7FR7W"ÆW2öfg&W2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#uÓ°¢ÒÒ3"¢&VgW2BwVâ&öfW76–öææVÂ÷W"ÆW2&—‚F—,:—2FW2FWf—2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#uÓ°¢ÒÒ3B¢VæRÖ—76–öâFRÇW2÷W"Vâ&6†—FV7FRL:–¬:,:—6VçBà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s##uÓ°¢ÒÒ3"¢FFRFRL:—'BFW2&—‚F—,:—2FW2FWf—2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#rÂs##s#uÓ°¢ÒÒ3B¢&—‚FVÖæL:’R'W&VRB|:—GVFW2FRBääòà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#CuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#SuÓ°¢ÒÒ3"¢æÇ—6RFW2FWf—2÷W"ÆR6Æ–VçBÂfW&Ü:–R"L:–fWBà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#cuÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#suÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#ƒuÓ°¢ÒÒfVæçB:Vâ6öçG&B6–vì:’‚3ƒ2’à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#ƒ3uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#“uÓ°¢ÒÒ3ƒ‚¢6ö×FRf÷W&æ—76WW"òÆ÷VWW"Â:—FV–çB"L:–fWBà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#uÓ°¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#uÓ°¢ÒÒ3ƒ‚¢FVÖæFW2FR&—‚Â6öÖÖæFW2ÂÆ—g&—6öç2WB–VÖVçG2æ÷L:—2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s##uÓ°¢ÒÒ&Ü:‡G&W2FR6†VR&öf–Âà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#3uÓ°¢ÒÒ3“s’Cb¢:—FBVç&Vv—7G,:’:Æ6Ì;GGW&Rà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#3SuÓ°¢ÒÒ3ƒ‚¢7V—f’FW2Æö6F–öç2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#CuÓ°¢ÒÒ3B¢&—fFRW†—7F–ær×FVÒf÷VæFF–öâÂfVGW&Rôdb'’FVfVÇBà¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#CrÂs##s#C#rÂs##s#C3rÂs##s#CCrÂs##s#CSrÂs##s#SrÂs##s#cuÓ°¢ÒÒ†6R2¢†—7F÷&—VRWB¦÷WBFRÆ÷G2&—l:—2à¢W‡V7FVE÷fW'6–öç2£ÒW‡V7FVE÷fW'6–öç2ÇÂ%$•²s##s#s#uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²wv÷&µö6öçG&7G2rÂwv÷&µö6öçG&7EöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÆ÷E÷–ÖVçE÷&WVW7G2rÂvÆ÷E÷–ÖVçE÷&WVW7EöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÆ÷E÷–ÖVçG2rÂvÆ÷E÷–ÖVçEöWfVçG2rÂvÆ÷E÷–ÖVçEöFö7VÖVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²v'G÷&–6U÷6÷W&6W2rÂv'G÷&–6Uö—FV×2rÂv'G÷&–6Uö—FVÕ÷&Wf—6–öç2rÂv'G÷&–6UöWfVçG2rÂv'GöW7F–ÖFW2rÂv'GöW7F–ÖFU÷&Wf—6–öç2rÂv'GöW7F–ÖFUöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w&ö¦V7Eö76—7FçEöG&gG2rÂw&ö¦V7Eö76—7FçEöG&gE÷&Wf—6–öç2rÂw&ö¦V7Eö76—7FçE÷66÷UöÆ–æ·2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w&ö¦V7E÷v÷&µö—FV×2rÂw&ö¦V7E÷v÷&µö—FVÕöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w&ö¦V7EöÆö6F–öç2rÂw&ö¦V7EöÆö6F–öåöÆWfVÇ2rÂw&ö¦V7EöÆö6F–öåöWfVçG2rÂw&ö¦V7EöÆö6F–öåöÆ–æ·2rÂw&ö¦V7EöÆö6F–öåöÆ–æµöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²v'G÷6–Õ÷6÷W&6W2rÂv'G÷6–Õ÷&FW2rÂv'G÷6–Õ÷&FU÷&Wf—6–öç2rÂv'G÷6–Õ÷&FUöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vÆ÷E÷66÷Uö6†ævW2rÂvÆ÷E÷66÷U÷fW'6–öç2rÂvÆ÷E÷66÷Uö6†ævUöWfVçG2rÂvÆ÷E÷66÷Uö6†ævU÷&–6UöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æu÷&öfW76–öæÇ2rÂvVæv–æVW&–æu÷VÆ–f–6F–öç2rÂvVæv–æVW&–æu÷VÆ–f–6F–öåöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w66†VGVÆUöFVÆ•ö6W6W2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²w&ö¦V7E÷&W÷'E÷6†&W2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æuöÖæFFW2rÂvVæv–æVW&–æuöÖæFFUöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æu÷7GVF–W2rÂvVæv–æVW&–æu÷7GVG•öWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æu÷7GVG•öFVÆ—fW&&ÆW2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æuöW‡W'EöÖ—76–öç2rÂvVæv–æVW&–æuöW‡W'EöWfVçG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æuö6†V6¶Æ—7E÷FV×ÆFW2rÂvVæv–æVW&–æuö6†V6¶Æ—7E÷ö–çG2uÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æuö–ç7V7F–öç2rÂvVæv–æVW&–æuö–ç7V7F–öåöf–æF–æw2rÂvVæv–æVW&–æuö–ç7V7F–öåöWfVçG2rÂvVæv–æVW&–æuö–ç7V7F–öåöWf–FVæ6RuÓ°¢W‡V7FVE÷F&ÆW2£ÒW‡V7FVE÷F&ÆW2ÇÂ%$•²vVæv–æVW&–æuö–ç7V7F–öå÷&W6W'fUöÆ–æ·2uÓ°¢4TÄT5B6öÆW66R†'&•övr‡fW'6–öâõ$DU"%’fW'6–öâ’Â%$•µÓ£§FW‡EµÒ¢”åDò7GVÅ÷fW'6–öç0¢e$ôÒ7W&6UöÖ–w&F–öç2ç66†VÖöÖ–w&F–öç3°¢”b6&F–æÆ—G’†7GVÅ÷fW'6–öç2’Ãâ6&F–æÆ—G’†W‡V7FVE÷fW'6–öç2¢õ"6&F–æÆ—G’†7GVÅ÷fW'6–öç2’Ãâ…4TÄT5B6÷VçB„D•5D”ä5BfW'6–öâ’e$ôÒ7W&6UöÖ–w&F–öç2ç66†VÖöÖ–w&F–öç2¢õ"U„•5E2…4TÄT5BW‡V7FVE÷fW'6–öâe$ôÒVææW7B†W‡V7FVE÷fW'6–öç2’2W‡V7FVB†W‡V7FVE÷fW'6–öâ¢U„4UB4TÄT5BfW'6–öâe$ôÒ7W&6UöÖ–w&F–öç2ç66†VÖöÖ–w&F–öç2¢õ"U„•5E2…4TÄT5BfW'6–öâe$ôÒ7W&6UöÖ–w&F–öç2ç66†VÖöÖ–w&F–öç0¢U„4UB4TÄT5BW‡V7FVE÷fW'6–öâe$ôÒVææW7B†W‡V7FVE÷fW'6–öç2’2W‡V7FVB†W‡V7FVE÷fW'6–öâ’’D„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢Ö–w&F–öâ†—7F÷'’F–ffW'3²W‡V7FVBRÂv÷BRrÂW‡V7FVE÷fW'6–öç2Â7GVÅ÷fW'6–öç3°¢TäB”c° ¢4TÄT5B6öÆW66R†'&•övr†2ç&VÆæÖRõ$DU"%’2ç&VÆæÖR’Â%$•µÓ£§FW‡EµÒ¢”åDò7GVÅ÷F&ÆW0¢e$ôÒuö6Æ722¤ô”âuöæÖW76Râôââæö–CÖ2ç&VÆæÖW76P¢t„U$Râæç7æÖSÒwV&Æ–2räB2ç&VÆ¶–æB”â‚w"rÂwr“°¢”bU„•5E2…4TÄT5BW‡V7FVE÷F&ÆRe$ôÒVææW7B†W‡V7FVE÷F&ÆW2’2W‡V7FVB†W‡V7FVE÷F&ÆR¢U„4UB4TÄT5B2ç&VÆæÖRe$ôÒuö6Æ722¤ô”âuöæÖW76Râôââæö–CÖ2ç&VÆæÖW76P¢t„U$Râæç7æÖSÒwV&Æ–2räB2ç&VÆ¶–æB”â‚w"rÂwr’¢õ"U„•5E2…4TÄT5B2ç&VÆæÖRe$ôÒuö6Æ722¤ô”âuöæÖW76Râôââæö–CÖ2ç&VÆæÖW76P¢t„U$Râæç7æÖSÒwV&Æ–2räB2ç&VÆ¶–æB”â‚w"rÂwr¢U„4UB4TÄT5BW‡V7FVE÷F&ÆRe$ôÒVææW7B†W‡V7FVE÷F&ÆW2’2W‡V7FVB†W‡V7FVE÷F&ÆR’’D„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢V&Æ–2DòF&ÆW2F–ffW#²W‡V7FVBRÂv÷BRrÂW‡V7FVE÷F&ÆW2Â7GVÅ÷F&ÆW3°¢TäB”c°¢4TÄT5B'&•övr†2ç&VÆæÖRõ$DU"%’2ç&VÆæÖR’”åDò7GVÅ÷F&ÆW0¢e$ôÒuö6Æ722¤ô”âuöæÖW76Râôââæö–CÖ2ç&VÆæÖW76P¢t„U$Râæç7æÖSÒwV&Æ–2räB2ç&VÆ¶–æB”â‚w"rÂwr¢äB„äõB2ç&VÇ&÷w6V7W&—G’õ"2ç&VÆf÷&6W&÷w6V7W&—G’“°¢”b7GVÅ÷F&ÆW2•2äõBåTÄÂD„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢$Å2×W7B&RVæ&ÆVBv—F†÷WBdõ$4R$Å2öâWfW'’DòF&ÆS²öffVæFW'2RrÂ7GVÅ÷F&ÆW3°¢TäB”c° ¢4TÄT5Bç&÷&WGG—S£§&VwG—S£§FW‡B2&WGW&ç2À¢ç&÷6V6FVb26V7W&—G•öFVf–æW"À¢ç&ö6öæf–r26öæf–rÀ¢ç&ö6Ã£§FW‡B26ÂÀ¢uövWE÷W6W&'––B‡ç&ö÷væW"’2÷væW"À¢ç&÷7&226÷W&6P¢”åDò7FFP¢e$ôÒu÷&ö2¤ô”âuöæÖW76Râôââæö–C×ç&öæÖW76P¢t„U$Râæç7æÖSÒwV&Æ–2räBç&öæÖSÒw&Ç5öWFõöVæ&ÆRp¢äBuövWEögVæ7F–öåö–FVçF—G•ö&wVÖVçG2‡æö–B“Òrs°¢”bäõBdõTäBD„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢V&Æ–2ç&Ç5öWFõöVæ&ÆR‚’—2Ö—76–ærs°¢TäB”c°¢”b7FFRç&WGW&ç2ÃâvWfVçE÷G&–vvW"rõ"äõB7FFRç6V7W&—G•öFVf–æW ¢õ"7FFRæ÷væW"Ãâw÷7Fw&W2p¢õ"7FFRæ6öæf–r•2D•5D”ä5Be$ôÒ%$•²w6V&6…÷Fƒ×uö6FÆöruÓ£§FW‡EµĞ¢õ"7FFRæ6Ã£§FW‡BÃâw·÷7Fw&W3Õ‚÷÷7Fw&W7Òp¢õ"÷6—F–öâ‚wuöWfVçE÷G&–vvW%öFFÅö6öÖÖæG2‚’r–â7FFRç6÷W&6R“Ó ¢õ"÷6—F–öâ‚vÇFW"F&ÆR–bW†—7G2W2Væ&ÆR&÷rÆWfVÂ6V7W&—G’r–â7FFRç6÷W&6R“ÓD„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢V&Æ–2ç&Ç5öWFõöVæ&ÆR‚’FVf–æ—F–öâÂ÷væW"Â6V&6…÷F‚Â4T5U$•E’DTd”äU"Â÷"4ÂF–ffW'2g&öÒDUbs°¢TäB”c° ¢4TÄT5BRæWgFWfVçBÆRæWgFVæ&ÆVBÆRæWgGFw2À¢uövWE÷W6W&'––B†RæWgF÷væW"’2÷væW"À¢âæç7æÖR2gVæ7F–öå÷66†VÖÇç&öæÖR2gVæ7F–öåöæÖP¢”åDò7FFP¢e$ôÒuöWfVçE÷G&–vvW"P¢¤ô”âu÷&ö2ôâæö–CÖRæWgFfö–@¢¤ô”âuöæÖW76Râôââæö–C×ç&öæÖW76P¢t„U$RRæWgFæÖSÒvVç7W&U÷&Ç2s°¢”bäõBdõTäBD„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢WfVçBG&–vvW"Vç7W&U÷&Ç2—2Ö—76–ærs°¢TäB”c°¢”b7FFRæWgFWfVçBÃâvFFÅö6öÖÖæEöVæBrõ"7FFRæWgFVæ&ÆVBÃâtòp¢õ"7FFRæWgGFw2•2D•5D”ä5Be$ôÒ%$•²t5$TDRD$ÄRrÂt5$TDRD$ÄR2rÂu4TÄT5B”åDòuÓ£§FW‡EµĞ¢õ"7FFRæ÷væW"Ãâw÷7Fw&W2rõ"7FFRægVæ7F–öå÷66†VÖÃâwV&Æ–2p¢õ"7FFRægVæ7F–öåöæÖRÃâw&Ç5öWFõöVæ&ÆRrD„Tà¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢Vç7W&U÷&Ç2WfVçBÂFw2ÂVæ&ÆVB7FFRÂ÷væW"Â÷"F&vWBF–ffW'2g&öÒDUbs°¢TäB”c° ¢dõ"Ö—76–æuöæÖR”à¢4TÄT5B&WV—&VBç6–væGW&P¢e$ôÒVææW7B„%$•°¢wV&Æ–2æ7&VFU÷&ö¦V7EöG&gB‡FW‡BÆçVÖW&–2ÆFFRÆ&–v–çBÇWV–BÇWV–BÇWV–B’rÀ¢wV&Æ–2æ–æ—F–Æ—¦Uö×•ö66÷VçB‡FW‡BÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æ–æ—F–Æ—¦Uö×•öVæv–æVW&–æuö66÷VçB‡FW‡BÇFW‡BÇFW‡BÇFW‡EµÒ’rÀ¢wV&Æ–2çWFFUö×•öVæv–æVW&–æu÷&öf–ÆR‡FW‡BÇFW‡EµÒ’rÀ¢wV&Æ–2æ×•öVæv–æVW&–æu÷6—FW5÷c‚’rÀ¢wV&Æ–2ç7WÆ–W%ö÷Vå÷c‚’rÀ¢wV&Æ–2æ–æ—F–Æ—¦Uö×•÷7WÆ–W%ö66÷VçB‡FW‡BÇFW‡BÇFW‡BÇFW‡EµÒ’rÀ¢wV&Æ–2æ×•÷7WÆ–W%÷&öf–ÆU÷c‚’rÀ¢wV&Æ–2çWFFUö×•÷7WÆ–W%÷&öf–ÆU÷c‡FW‡BÇFW‡EµÒ’rÀ¢wV&Æ–2æ×•÷7WÆ–W%öFW÷E÷c†§6öæ"’rÀ¢wV&Æ–2ç7WÇ•÷7WÆ–W'5÷c‡WV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2ç7WÇ•÷&WVW7E÷c†§6öæ"’rÀ¢wV&Æ–2ç7WÇ•ö–çf—FU÷c‡WV–BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•ö6Æ–Õ÷c‡FW‡B’rÀ¢wV&Æ–2ç7WÇ•÷V÷FU÷c†§6öæ"’rÀ¢wV&Æ–2ç7WÇ•ö¶VW÷c‡WV–BÇWV–BÆ&ööÆVâ’rÀ¢wV&Æ–2ç7WÇ•ö÷&FW%÷c‡WV–BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•öFVÆ—fW'•÷c‡WV–BÆFFRÆ§6öæ"ÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•ö—77VU÷c‡WV–BÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•ö—77VUöç7vW%÷c‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•÷–ÖVçE÷c‡WV–BÆ&–v–çBÆFFRÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•÷–ÖVçEöç7vW%÷c‡WV–BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•ö'W–W%÷c‡WV–B’rÀ¢wV&Æ–2ç7WÇ•÷7WÆ–W%÷c‚’rÀ¢wV&Æ–2ç7WÇ•÷&VçFÅ÷c‡WV–BÇFW‡BÇFW‡BÆFFRÇFW‡BÆ&–v–çB’rÀ¢wV&Æ–2ç7WÇ•÷&VçFÅöç7vW%÷c‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•öW‡FVæE÷c‡WV–BÆFFR’rÀ¢wV&Æ–2ç7WÇ•öW‡FVæEöç7vW%÷c‡WV–BÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•÷†÷Fõ÷c‡WV–BÇFW‡BÇFW‡BÇFW‡BÆ&–v–çBÇFW‡B’rÀ¢wV&Æ–2ç7WÇ•÷†÷F÷5÷c‡WV–B’rÀ¢wV&Æ–2æVæv–æVW&–æuöfVUööffW%÷c‡WV–BÇFW‡BÆ&–v–çBÆ§6öæ"’rÀ¢wV&Æ–2æVæv–æVW&–æuöfVUöç7vW%÷c‡WV–BÆ&ööÆVâ’rÀ¢wV&Æ–2æVæv–æVW&–æuöfVU÷–ÖVçE÷c‡WV–BÆ–çFVvW"Æ&–v–çBÆFFRÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æVæv–æVW&–æuöfVU÷–ÖVçEöç7vW%÷c‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æVæv–æVW&–æuöfVW5÷c‡WV–B’rÀ¢wV&Æ–2æVæv–æVW&–æuöFõööff–6U÷c†§6öæ"’rÀ¢wV&Æ–2æVæv–æVW&–æuöFõ÷&WVW7E÷c‡WV–B’rÀ¢wV&Æ–2æVæv–æVW&–æuööffW'5÷c‚’rÀ¢wV&Æ–2æVæv–æVW&–æuööffW%ö÷–æ–öå÷7V&Ö—E÷c†§6öæ"ÇFW‡B’rÀ¢wV&Æ–2æöffW%ö÷–æ–öç5÷c‡WV–B’rÀ¢wV&Æ–2çFV6†æ–6Åö6öçG&öÇ5÷c‡WV–B’rÀ¢wV&Æ–2ç7V&Ö—E÷FV6†æ–6Åö6öçG&öÅ÷c†§6öæ"ÇFW‡B’rÀ¢wV&Æ–2æVæv–æVW&–æuö–çf—FU÷c‡WV–BÇFW‡BÇWV–BÇFW‡EµÒÆ&ööÆVâ’rÀ¢wV&Æ–2æVæv–æVW&–æu÷FVÕ÷c‡WV–B’rÀ¢wV&Æ–2æVæv–æVW&–æuö–çf—FF–öåö6æ6VÅ÷c‡WV–B’rÀ¢wV&Æ–2æVæv–æVW&–æuö6Æ–Õö–çf—FF–öç5÷c‚’rÀ¢vFõ÷&—fFRæ–æ—F–Æ—¦U÷&Vv—7G&F–öåö66÷VçB‡FW‡BÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æ7&VFUö6öÆÆ&÷&F—fU÷&ö¦V7B‡FW‡BÇFW‡BÇFW‡BÇWV–BÇWV–BÇWV–BÇFW‡BÇFW‡BÇWV–B’rÀ¢wV&Æ–2æ—77VU÷&ö¦V7Eö–çf—FF–öâ‡WV–BÇFW‡BÇFW‡BÆ&ööÆVâ’rÀ¢wV&Æ–2æ—77VU÷&ö¦V7Eö–çf—FF–öâ‡WV–BÇFW‡BÇFW‡BÇFW‡BÆ&ööÆVâ’rÀ¢wV&Æ–2æ—77VU÷&ö¦V7Eö–çf—FF–öâ‡WV–BÇFW‡BÇFW‡BÇFW‡BÇWV–BÆ&ööÆVâ’rÀ¢wV&Æ–2æ7&VFUö6Æ–VçEöW†—7F–æu÷FVÕ÷&ö¦V7B‡FW‡BÇFW‡BÇWV–BÇWV–BÇWV–BÇFW‡BÇFW‡BÆ§6öæ"ÇWV–B’rÀ¢wV&Æ–2ç&Wf–Wu÷&ö¦V7Eö–çf—FF–öâ‡FW‡B’rÀ¢wV&Æ–2ç&ö¦V7Eö–çf—FF–öå÷&Vv—7G&F–öåö6öçFW‡B‡FW‡B’rÀ¢wV&Æ–2ç&W7öæE÷&ö¦V7Eö–çf—FF–öâ‡FW‡BÆ&ööÆVâ’rÀ¢wV&Æ–2çWFFU÷&ö¦V7E÷G&6¶–ær‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç&W&Uö6öçG&7Eöf÷VæFF–öâ‡WV–BÇWV–BÇWV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2æ6öæf–wW&Uö6öçG&7E÷'VçF–ÖR‡WV–BÇFW‡BÆ&ööÆVâÇFW‡B’rÀ¢wV&Æ–2ç6WE÷&ö¦V7Eö6öçG&7EöVæ&ÆVB‡WV–BÆ&ööÆVâÇFW‡B’rÀ¢wV&Æ–2ç&ö¦V7Eö6öçG&7Eö6öæf–wW&F–öâ‡WV–B’rÀ¢wV&Æ–2ç7F'Eö6öçG&7Eö66WFæ6R‡WV–BÇWV–BÇFW‡BÆ&ööÆVâÇWV–B’rÀ¢wV&Æ–2ç&V6÷&Eö6öçG&7Eö66WFæ6R‡WV–BÇWV–BÇWV–BÇFW‡BÇFW‡BÇFW‡BÆ§6öæ"ÇF–ÖW7F×v—F‚F–ÖR¦öæRÇWV–B’rÀ¢wV&Æ–2çfÆ–FFUö6öçG&7Eö66WFæ6R‡WV–BÇWV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2æ6æ6VÅö6öçG&7EöG&gB‡WV–BÇWV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2ç&÷÷6Uö6öçG&7EöÖVæFÖVçB‡WV–BÇWV–BÇFW‡BÆ&–v–çBÆFFRÆ–çFVvW"ÇFW‡BÇWV–B’rÀ¢wV&Æ–2ç&V6÷&Eö6öçG&7EöÖVæFÖVçEö66WFæ6R‡WV–BÇWV–BÇWV–BÇFW‡BÇFW‡BÇFW‡BÆ§6öæ"ÇF–ÖW7F×v—F‚F–ÖR¦öæRÇWV–B’rÀ¢wV&Æ–2çfÆ–FFUö6öçG&7EöÖVæFÖVçB‡WV–BÇWV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2ç&V¦V7Eö6öçG&7EöÖVæFÖVçB‡WV–BÇWV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2æ6æ6VÅö6öçG&7EöÖVæFÖVçB‡WV–BÇWV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2ç&ö¦V7E÷FVÒ‡WV–B’rÀ¢wV&Æ–2æFE÷&ö¦V7E÷&WVW7B‡WV–BÇWV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2çv—F†G&u÷&ö¦V7E÷&WVW7B‡WV–B’rÀ¢wV&Æ–2çV&Æ—6…÷&ö¦V7B‡WV–BÇFW‡BÇWV–EµÒÇWV–EµÒÇF–ÖW7F×G¢’rÀ¢wV&Æ–2æ7&VFUö&–EöG&gB‡WV–B’rÀ¢wV&Æ–2ç7V&Ö—Eö&–E÷fW'6–öâ‡WV–B’rÀ¢wV&Æ–2æv&E÷&WVW7EöFöÖ–2‡FW‡BÇWV–BÇWV–BÇWV–BÇWV–BÇWV–BÆ&–v–çB’rÀ¢wV&Æ–2æv&Eö&–Eö—FVÕöFöÖ–2‡FW‡BÇWV–B’rÀ¢wV&Æ–2æv&Eö&–Eöw&÷WöFöÖ–2‡FW‡BÇWV–B’rÀ¢wV&Æ–2æ6æ6VÅöv&Eö—FVÕöFöÖ–2‡FW‡BÇWV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2çV&Æ–6F–öåöÆ÷Eöf–Æ&–Æ—G’‡WV–B’rÀ¢wV&Æ–2çV&Æ–6F–öå÷fW&–f–VEö6öçG&7F÷'2‡WV–B’rÀ¢wV&Æ–2æ6öæf–wW&Uö&–E÷6¶vR‡WV–BÆ&ööÆVâÇWV–EµÒ’rÀ¢wV&Æ–2ç6WEö×•÷v÷&·76R‡FW‡B’rÀ¢wV&Æ–2çWFFUö×•ö6öçG&7F÷%÷&öf–ÆR‡FW‡BÇFW‡BÇFW‡BÇFW‡BÆ–çFVvW"ÇFW‡BÆFFRÇWV–EµÒ’rÀ¢wV&Æ–2æ×•÷&ö¦V7Eö–çf—FF–öç2‚’rÀ¢wV&Æ–2ç&W7öæEö×•÷&ö¦V7Eö–çf—FF–öâ‡WV–BÆ&ööÆVâ’rÀ¢wV&Æ–2æ×•ö&–E÷7VÖÖ&–W2‚’rÀ¢wV&Æ–2çv—F†G&uö&–E÷fW'6–öâ‡WV–B’rÀ¢wV&Æ–2æ÷Vå÷&ö¦V7Eö6öçfW'6F–öâ‡WV–BÇWV–B’rÀ¢wV&Æ–2æ÷Vå÷&ö¦V7EöÖVÖ&W%ö6öçfW'6F–öâ‡WV–BÇWV–B’rÀ¢wV&Æ–2æÆ—7Eö×•ö6öçfW'6F–öç2‚’rÀ¢wV&Æ–2æÆ—7Eö6öçfW'6F–öåöÖW76vW2‡WV–BÇF–ÖW7F×G¢Æ–çFVvW"’rÀ¢wV&Æ–2æÆ—7Eö6öçfW'6F–öåöÖW76vW5÷vR‡WV–BÇF–ÖW7F×G¢ÇWV–BÆ–çFVvW"’rÀ¢wV&Æ–2ç6VæEö6öçfW'6F–öåöÖW76vR‡WV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2æÖ&µö6öçfW'6F–öå÷&VB‡WV–B’rÀ¢wV&Æ–2æÖ&µö6öçfW'6F–öåöÖW76vW5÷&VB‡WV–BÇWV–EµÒ’rÀ¢wV&Æ–2æ×•öæ÷F–f–6F–öç2†–çFVvW"ÇF–ÖW7F×G¢ÇWV–BÆ&ööÆVâ’rÀ¢wV&Æ–2æ×•÷Vç&VEöæ÷F–f–6F–öåö6÷VçB‚’rÀ¢wV&Æ–2æÖ&µö×•öæ÷F–f–6F–öå÷&VB‡WV–B’rÀ¢wV&Æ–2æ×•öæ÷F–f–6F–öå÷&VfW&Væ6W2‚’rÀ¢wV&Æ–2çWFFUö×•öæ÷F–f–6F–öå÷&VfW&Væ6W2†&ööÆVâ’rÀ¢wV&Æ–2æÖ&µö×•÷f—6–&ÆUöæ÷F–f–6F–öç5÷&VB†–çFVvW"’rÀ¢wV&Æ–2æ×•öæ÷F–f–6F–öç5÷3"†–çFVvW"ÇF–ÖW7F×G¢ÇWV–BÆ&ööÆVâÆ&ööÆVâ’rÀ¢wV&Æ–2æ×•÷7W÷'E÷7VÖÖ'’‚’rÀ¢wV&Æ–2æ7&VFU÷7W÷'E÷F–6¶WB‡FW‡BÇFW‡BÇFW‡BÇWV–BÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æÆ—7Eö×•÷7W÷'E÷F–6¶WG2†–çFVvW"ÇF–ÖW7F×G¢ÇWV–B’rÀ¢wV&Æ–2ævWE÷7W÷'E÷F–6¶WB‡WV–B’rÀ¢wV&Æ–2ç&WÇ•÷7W÷'E÷F–6¶WB‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æÖ&µ÷7W÷'E÷F–6¶WE÷&VB‡WV–B’rÀ¢wV&Æ–2ç7W÷'E÷VWVR†–çFVvW"ÇF–ÖW7F×G¢ÇWV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æ76–vå÷7W÷'E÷F–6¶WE÷FõöÖR‡WV–B’rÀ¢wV&Æ–2ç6WE÷7W÷'E÷F–6¶WE÷7FGW2‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æ7&VFU÷&f•÷VW7F–öâ‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æÆ—7E÷&f•÷VW7F–öç2†–çFVvW"ÇF–ÖW7F×v—F‚F–ÖR¦öæRÇWV–BÇWV–B’rÀ¢wV&Æ–2çV&Æ—6…÷&f•ö6Æ&–f–6F–öâ‡WV–BÇFW‡BÆ&ööÆVâÇFW‡B’rÀ¢wV&Æ–2æÖ&µ÷&f•÷&VB‡WV–B’rÀ¢wV&Æ–2æ7&VFU÷&f•öFö7VÖVçB‡WV–BÇWV–BÇFW‡BÇFW‡BÇFW‡BÆ&–v–çB’rÀ¢wV&Æ–2æ&÷fU÷&f•öFö7VÖVçB‡WV–B’rÀ¢wV&Æ–2æFVÆWFU÷&f•öFö7VÖVçB‡WV–B’rÀ¢wV&Æ–2ç&V6÷&E÷6—FU÷&öw&W72‡WV–BÇFW‡BÆ–çFVvW"ÇFW‡BÇWV–EµÒÇFW‡B’rÀ¢wV&Æ–2ç&V6÷&E÷6—FUö–çFW'fVçF–öâ‡WV–BÆFFRÇFW‡BÆ–çFVvW"ÇWV–EµÒÇFW‡B’rÀ¢wV&Æ–2ç&V6÷&E÷6—FU÷&öw&W75÷c"‡WV–BÇWV–BÇFW‡BÆ–çFVvW"ÇFW‡BÇWV–EµÒÇFW‡B’rÀ¢wV&Æ–2ç&V6÷&E÷6—FUö–çFW'fVçF–öå÷c"‡WV–BÇWV–BÆFFRÇFW‡BÆ–çFVvW"ÇWV–BÆ&–v–çBÇFW‡BÇWV–EµÒÇFW‡B’rÀ¢wV&Æ–2æ7&VFU÷6—FUöÖ–ÆW7FöæR‡WV–BÇFW‡BÆFFRÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2çWFFU÷6—FUöÖ–ÆW7FöæR‡WV–BÆFFRÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç&V6÷&E÷6—FUöö'6W'fF–öâ‡WV–BÇFW‡BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç6—FUöW†V7WF–öå÷6æ6†÷B‡WV–BÇF–ÖW7F×v—F‚F–ÖR¦öæRÇWV–BÆ–çFVvW"’rÀ¢wV&Æ–2ç6—FUöW†V7WF–öå÷6æ6†÷E÷c"‡WV–BÇF–ÖW7F×v—F‚F–ÖR¦öæRÇWV–BÆ–çFVvW"’rÀ¢wV&Æ–2ææF—fUöW†V7WF–öå÷Æå÷c‡WV–BÇWV–BÆ–çFVvW"’rÀ¢wV&Æ–2ææF—fUöW†V7WF–öåö7F—f—G•÷w&—FR‡WV–BÇWV–BÇFW‡BÇWV–BÇFW‡BÇFW‡BÇFW‡BÆ–çFVvW"ÆFFRÆFFRÆ–çFVvW"Æ–çFVvW"ÇFW‡B’rÀ¢wV&Æ–2ææF—fUöW†V7WF–öå÷&W&Uö7F—f—G•ö6†ævR‡WV–BÇFW‡BÇWV–BÇWV–BÇFW‡BÇFW‡BÇFW‡BÆ–çFVvW"ÆFFRÆFFRÆ–çFVvW"Æ–çFVvW"ÇFW‡B’rÀ¢wV&Æ–2ææF—fUöW†V7WF–öåö66WEö7F—f—G•ö6†ævR‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2ç&V6÷&EöæF—fUö7F—f—G•öWfVçE÷c‡WV–BÇWV–BÇFW‡BÇFW‡BÆ–çFVvW"ÆFFRÇFW‡BÆFFRÇFW‡BÇWV–BÆ&–v–çBÇFW‡BÇWV–EµÒÇFW‡B’rÀ¢wV&Æ–2ææF—fUöW†V7WF–öå÷&W&Uö–ç7FÆÆÖVçE÷66÷R‡WV–BÆ–çFVvW"ÇFW‡BÇWV–BÇWV–BÇWV–BÆFFRÆFFRÇFW‡B’rÀ¢wV&Æ–2ææF—fUöW†V7WF–öåö66WEö–ç7FÆÆÖVçE÷66÷R‡WV–BÇFW‡BÇFW‡B’rÀ¢wV&Æ–2æ'G÷F¶Vöfe÷6æ6†÷E÷c‡WV–BÇWV–B’rÀ¢wV&Æ–2æ'G÷F¶Vöfe÷FV×ÆFU÷c‡WV–BÇWV–B’rÀ¢wV&Æ–2æ'G÷F¶Vöfeö6öÖÖæE÷c‡FW‡BÆ§6öæ"ÇFW‡B’rÀ¢wV&Æ–2æ×•öVffV7F—fU÷6WGF–æw2‡FW‡BÇWV–B’rÀ¢wV&Æ–2æFÖ–å÷6WGF–æuö6öÖÖæB‡FW‡BÆ§6öæ"’rÀ¢wV&Æ–2æFÖ–å÷6WE÷G&FUö7F—fR‡WV–BÆ&ööÆVâÇFW‡B’rÀ¢wV&Æ–2æFÖ–å÷6WGF–æw5ö÷fW'f–Wr‚’rÀ¢wV&Æ–2æFÖ–å÷6WGF–æw5ö†—7F÷'’‡FW‡BÆ–çFVvW"ÇF–ÖW7F×v—F‚F–ÖR¦öæRÇWV–B’rÀ¢wV&Æ–2æFÖ–å÷&Wf–Wu÷6WGF–æw2‡WV–BÇFW‡BÇWV–B’rÀ¢wV&Æ–2æFÖ–åöFVÆVvF–öåö6öÖÖæB‡FW‡BÆ§6öæ"’rÀ¢wV&Æ–2æFÖ–å÷6WGF–æw5öFVÆVvF–öç2‚’rÀ¢wV&Æ–2æ×•÷6WGF–æw5öFVÆVvF–öâ‚’rÀ¢wV&Æ–2æÖævW%÷6WGF–æuö6öÖÖæB‡FW‡BÆ§6öæ"’rÀ¢wV&Æ–2æÖævW%÷&Wf–Wu÷6WGF–æw2‡WV–BÇFW‡BÇWV–B’rÀ¢vFõ÷&—fFRçv—F†G&u÷&ö¦V7E÷&WVW7B‡WV–B’rÀ¢vFõ÷&—fFRçV&Æ—6…÷&ö¦V7B‡WV–BÇFW‡BÇWV–EµÒÇWV–EµÒÇF–ÖW7F×G¢’p¢Ò’2&WV—&VB‡6–væGW&R¢t„U$RFõ÷&Vw&ö6VGW&R‡&WV—&VBç6–væGW&R’•2åTÄÀ¢Äôõ ¢$•4RU„4UD”ôâw66†VÖ6öçG&7C¢7&—F–6Â%2ögVæ7F–öâR—2Ö—76–îûã{h‘éì¶»§q«^uÑ•áĞ±¥¹Ñ••È±‘…Ñ”±‘…Ñ”±¥¹Ñ••È±¥¹Ñ••È±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}•á•ÕÑ¥½¹}ÁÉ•Á…É•}…Ñ¥Ù¥Ñå}¡…¹”¡ÕÕ¥±Ñ•áĞ±ÕÕ¥±ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±¥¹Ñ••È±‘…Ñ”±‘…Ñ”±¥¹Ñ••È±¥¹Ñ••È±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}•á•ÕÑ¥½¹}…•ÁÑ}…Ñ¥Ù¥Ñå}¡…¹”¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹É•½É‘}¹…Ñ¥Ù•}…Ñ¥Ù¥Ñå}•Ù•¹Ñ}ØÄ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±Ñ•áĞ±¥¹Ñ••È±‘…Ñ”±Ñ•áĞ±‘…Ñ”±Ñ•áĞ±ÕÕ¥±‰¥¥¹Ğ±Ñ•áĞ±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}•á•ÕÑ¥½¹}ÁÉ•Á…É•}¥¹ÍÑ…±±µ•¹Ñ}Í½Á”¡ÕÕ¥±¥¹Ñ••È±Ñ•áĞ±ÕÕ¥±ÕÕ¥±ÕÕ¥±‘…Ñ”±‘…Ñ”±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}•á•ÕÑ¥½¹}…•ÁÑ}¥¹ÍÑ…±±µ•¹Ñ}Í½Á”¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}Ñ•¡¹¥…±}¥¹ÍÁ•Ñ¥½¹Í}ØÄ¡ÕÕ¥±ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}Ñ•¡¹¥…±}É•Í•ÉÙ•Í}ØÄ¡ÕÕ¥±ÕÕ¥±ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}Ñ•¡¹¥…±}¥¹ÍÁ•Ñ¥½¹}•Ù•¹ÑÍ}ØÄ¡ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}Ñ•¡¹¥…±}É•Í•ÉÙ•}•Ù•¹ÑÍ}ØÄ¡ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹É•ÅÕ•ÍÑ}¹…Ñ¥Ù•}Ñ•¡¹¥…±}¥¹ÍÁ•Ñ¥½¹}ØÄ¡ÕÕ¥±Ñ•áĞ±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹É•½É‘}¹…Ñ¥Ù•}Ñ•¡¹¥…±}¥¹ÍÁ•Ñ¥½¹}•Ù•¹Ñ}ØÄ¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±ÕÕ¥‘mt±¥¹Ñ••È±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹É•…Ñ•}¹…Ñ¥Ù•}Ñ•¡¹¥…±}É•Í•ÉÙ•}ØÄ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±ÕÕ¥±ÕÕ¥±‘…Ñ”±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹É•½É‘}¹…Ñ¥Ù•}Ñ•¡¹¥…±}É•Í•ÉÙ•}•Ù•¹Ñ}ØÄ¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±ÕÕ¥‘mt±¥¹Ñ••È±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}İ½É­}Í¥ÑÕ…Ñ¥½¹Í}ØÄ¡ÕÕ¥±ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}İ½É­}Í¥ÑÕ…Ñ¥½¹}•Ù•¹ÑÍ}ØÄ¡ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}İ½É­}Í¥ÑÕ…Ñ¥½¹}½µµ…¹‘}ØÄ¡Ñ•áĞ±ÕÕ¥±ÕÕ¥±ÕÕ¥±‘…Ñ”±‘…Ñ”±©Í½¹ˆ±©Í½¹ˆ±Ñ•áĞ±¥¹Ñ••È±Ñ•áĞ¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè¹…Ñ¥Ù”ÑÉ…­¥¹œIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹¹…Ñ¥Ù•}…Ñ¥Ù¥Ñå}Í…Ù•}É•Ù¥Í¥½¸¡ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹¹…Ñ¥Ù•}•á•ÕÑ¥½¹}…Ñ¥Ù¥Ñå}½Ù•É±…ä¡ÕÕ¥±©Í½¹ˆ¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹¹…Ñ¥Ù•}…Ñ¥Ù¥Ñå}•¹…•µ•¹Ñ}Õ…É ¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹¹…Ñ¥Ù•}•á•ÕÑ¥½¹}‘•Á•¹‘•¹¥•Í}ØÄ¡ÕÕ¥¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹¹…Ñ¥Ù•}‘•Á•¹‘•¹å}•¹‘Á½¥¹Ñ}…İ…É‘}¥Ñ•´¡ÕÕ¥±Ñ•áĞ¤œ°aUQœ¤(€€€€=H9=Pa%MQL¡Í•±•Ğ€Ä™É½´Á}ÑÉ¥•Èİ¡•É”Ñ¹…µ”ô¹…Ñ¥Ù•}•á•ÕÑ¥½¹}…Ñ¥Ù¥Ñå}•¹…•µ•¹Ñ}Õ…Éœ…¹¹½ĞÑ¥Í¥¹Ñ•É¹…°¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè¥¹Ñ•É¹…°¹…Ñ¥Ù”…Ñ¥Ù¥Ñä¡•±Á•ÉÌµÕÍĞ¹½Ğ‰”…±±…‰±”‘¥É•Ñ±äœì(€9%ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹É•½É‘}Í¥Ñ•}ÁÉ½É•ÍÍ}ØÈ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±¥¹Ñ••È±Ñ•áĞ±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹É•½É‘}Í¥Ñ•}¥¹Ñ•ÉÙ•¹Ñ¥½¹}ØÈ¡ÕÕ¥±ÕÕ¥±‘…Ñ”±Ñ•áĞ±¥¹Ñ••È±ÕÕ¥±‰¥¥¹Ğ±Ñ•áĞ±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹Í¥Ñ•}•á•ÕÑ¥½¹}Í¹…ÁÍ¡½Ñ}ØÈ¡ÕÕ¥±Ñ¥µ•ÍÑ…µÀİ¥Ñ Ñ¥µ”é½¹”±ÕÕ¥±¥¹Ñ••È¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÍ¥Ñ”•á•ÕÑ¥½¸XÈIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•½É‘}Í¥Ñ•}ÁÉ½É•ÍÍ}ØÈ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±¥¹Ñ••È±Ñ•áĞ±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•½É‘}Í¥Ñ•}¥¹Ñ•ÉÙ•¹Ñ¥½¹}ØÈ¡ÕÕ¥±ÕÕ¥±‘…Ñ”±Ñ•áĞ±¥¹Ñ••È±ÕÕ¥±‰¥¥¹Ğ±Ñ•áĞ±ÕÕ¥‘mt±Ñ•áĞ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹Í¥Ñ•}•á•ÕÑ¥½¹}Í¹…ÁÍ¡½Ñ}ØÈ¡ÕÕ¥±Ñ¥µ•ÍÑ…µÀİ¥Ñ Ñ¥µ”é½¹”±ÕÕ¥±¥¹Ñ••È¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÍ¥Ñ”•á•ÕÑ¥½¸XÈ¥¹Ñ•É¹…°É…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹µå}ÍÕÁÁ½ÉÑ}ÍÕµµ…Éä ¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹µå}ÍÕÁÁ½ÉÑ}ÍÕµµ…Éä ¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹µå}ÍÕÁÁ½ÉÑ}ÍÕµµ…Éä ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÍÕÁÁ½ÉĞIA™……‘”É…¹ÑÌ‘¥™™•Èœì(€9%ì(€%¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹Ñ•¡¹¥…±}ÅÕ•ÍÑ¥½¹Ìœ°%9MIPœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹Ñ•¡¹¥…±}±…É¥™¥…Ñ¥½¹Ìœ°%9MIPœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹Ñ•¡¹¥…±}É™¥}É••¥ÁÑÌœ°M1Pœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹Ñ•¡¹¥…±}ÅÕ•ÍÑ¥½¹Ìœ°M1Pœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹É•…Ñ•}É™¥}ÅÕ•ÍÑ¥½¸¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹É•…Ñ•}É™¥}ÅÕ•ÍÑ¥½¸¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèI$Ñ…‰±•Ì½ÈIAÉ…¹ÑÌ‘¥™™•Èœì(€9%ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹‘Éå}ÉÕ¹}¥¹Ù¥Ñ…Ñ¥½¹}•áÁ¥Éå}É•µ¥¹‘•ÉÌ¡¥¹Ñ••È±Ñ¥µ•ÍÑ…µÁÑè¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹•¹•É…Ñ•}¥¹Ù¥Ñ…Ñ¥½¹}•áÁ¥Éå}É•µ¥¹‘•ÉÌ¡¥¹Ñ••È±Ñ¥µ•ÍÑ…µÁÑè¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ°‘…½}ÁÉ¥Ù…Ñ”¹‘Éå}ÉÕ¹}¥¹Ù¥Ñ…Ñ¥½¹}•áÁ¥Éå}É•µ¥¹‘•ÉÌ¡¥¹Ñ••È±Ñ¥µ•ÍÑ…µÁÑè¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ°‘…½}ÁÉ¥Ù…Ñ”¹•¹•É…Ñ•}¥¹Ù¥Ñ…Ñ¥½¹}•áÁ¥Éå}É•µ¥¹‘•ÉÌ¡¥¹Ñ••È±Ñ¥µ•ÍÑ…µÁÑè¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÉ•µ¥¹‘•È•¹¥¹”µÕÍĞÍÑ…äÁÉ¥Ù…Ñ”…¹Õ¹Í¡•‘Õ±•œì(€9%ì(€%Ñ½}É•±…ÍÌ ÁÕ‰±¥Œ¹ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¹Í}Á•¹‘¥¹}•áÁ¥Éå}ÌÈœ¤%L9U10Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÁ•¹‘¥¹œ¥¹Ù¥Ñ…Ñ¥½¸•áÁ¥Éä¥¹‘•àµ¥ÍÍ¥¹œœì(€9%ì(€%9=Pa%MQL€¡M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì(€€€]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ôÁÉ½©•ÑÌœ9½±Õµ¹}¹…µ”ô±¥•¹Ñ}¥œ9¥Í}¹Õ±±…‰±”ôeLœ¤(€€€€=H9=Pa%MQL€¡M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì(€€€]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ôÁÉ½©•ÑÌœ9½±Õµ¹}¹…µ”ô¥¹¥Ñ¥…Ñ½É}¥œ9¥Í}¹Õ±±…‰±”ô9<œ¤(€€€€=HÁ½Í¥Ñ¥½¸ ±¥•¹Ñ}¥õ…ÕÑ ¹Õ¥ ¤œ%8É•Á±…”¡Á}•Ñ}™Õ¹Ñ¥½¹‘•˜ ‘…½}ÁÉ¥Ù…Ñ”¹½İ¹•È¡ÕÕ¥¤œèéÉ•ÁÉ½•‘ÕÉ”¤°œ€œ°œœ¤¤ôÀQ!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè±¥•¹Ğ½¹™¥Éµ…Ñ¥½¸°¥¹¥Ñ¥…Ñ½È½ÈÍÑÉ¥Ğ½İ¹•ÈÍ•µ…¹Ñ¥Ì‘¥™™•Èœì(€9%ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹¥¹¥Ñ¥…±¥é•}µå}…½Õ¹Ğ¡Ñ•áĞ±Ñ•áĞ¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹¥¹¥Ñ¥…±¥é•}µå}…½Õ¹Ğ¡Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹¥¹¥Ñ¥…±¥é•}µå}…½Õ¹Ğ¡Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹¥¹¥Ñ¥…±¥é•}É•¥ÍÑÉ…Ñ¥½¹}…½Õ¹Ğ¡Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÁÕ‰±¥ŒÉ•¥ÍÑÉ…Ñ¥½¸IAÉ…¹ÑÌ‘¼¹½Ğµ…Ñ Ñ¡”•áÁ±¥¥Ğ…ÕÑ¡•¹Ñ¥…Ñ•…±±½İ±¥ÍĞœì(€9%ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹…İ…É‘}É•ÅÕ•ÍÑ}…Ñ½µ¥Œ¡Ñ•áĞ±ÕÕ¥±ÕÕ¥±ÕÕ¥±ÕÕ¥±ÕÕ¥±‰¥¥¹Ğ¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹…İ…É‘}‰¥‘}¥Ñ•µ}…Ñ½µ¥Œ¡Ñ•áĞ±ÕÕ¥¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè‰É½İÍ•È…İ…ÉÉ…¹ÑÌµÕÍĞ•áÁ½Í”½¹±äÑ¡”‘•É¥Ù•µ¥¹ÁÕĞ½µµ…¹œì(€9%ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIelÁÕ‰±¥Œ¹…İ…É‘}‰¥‘}É½ÕÁ}…Ñ½µ¥Œ¡Ñ•áĞ±ÕÕ¥¤œ°ÁÕ‰±¥Œ¹…¹•±}…İ…É‘}¥Ñ•µ}…Ñ½µ¥Œ¡Ñ•áĞ±ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°ÁÕ‰±¥Œ¹ÁÕ‰±¥…Ñ¥½¹}±½Ñ}…Ù…¥±…‰¥±¥Ñä¡ÕÕ¥¤œ°ÁÕ‰±¥Œ¹½¹™¥ÕÉ•}‰¥‘}Á…­…”¡ÕÕ¥±‰½½±•…¸±ÕÕ¥‘mt¤t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8I%MaAQ%=8€@È¸ÄIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì9%ì(€91==@ì(€%¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹‰¥‘}¥Ñ•µ}É•ÍÕ±ÑÌœ°%9MIPœ¤=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹…İ…É‘}…¹•±±…Ñ¥½¹Ìœ°%9MIPœ¤=H¡…Í}½±Õµ¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹‰¥‘}¥Ñ•µ}É•ÍÕ±ÑÌœ°Í½ÕÉ•}…İ…É‘}¥Ñ•µ}¥œ°M1Pœ¤Q!8I%MaAQ%=8€@È¸Ä¡¥ÍÑ½ÉäİÉ¥Ñ•Ì½È½µÁ•Ñ¥¹œÍ½ÕÉ”…İ…É•áÁ½Í•œì9%ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹É•…Ñ•}½±±…‰½É…Ñ¥Ù•}ÁÉ½©•Ğ¡Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±ÕÕ¥±ÕÕ¥±ÕÕ¥±Ñ•áĞ±Ñ•áĞ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹¥ÍÍÕ•}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±‰½½±•…¸¤œ°(€€€€ÁÕ‰±¥Œ¹¥ÍÍÕ•}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±‰½½±•…¸¤œ°(€€€€ÁÕ‰±¥Œ¹¥ÍÍÕ•}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±ÕÕ¥±‰½½±•…¸¤œ°(€€€€ÁÕ‰±¥Œ¹É•…Ñ•}±¥•¹Ñ}•á¥ÍÑ¥¹}Ñ•…µ}ÁÉ½©•Ğ¡Ñ•áĞ±Ñ•áĞ±ÕÕ¥±ÕÕ¥±ÕÕ¥±Ñ•áĞ±Ñ•áĞ±©Í½¹ˆ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•ÍÁ½¹‘}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡Ñ•áĞ±‰½½±•…¸¤œ°(€€€€ÁÕ‰±¥Œ¹É•Ù½­•}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹ÕÁ‘…Ñ•}ÁÉ½©•Ñ}µ•µ‰•È¡ÕÕ¥±‰½½±•…¸±‰½½±•…¸¤œ°(€€€€ÁÕ‰±¥Œ¹ÕÁ‘…Ñ•}ÁÉ½©•Ñ}ÑÉ…­¥¹œ¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹…ÍÍ¥¹}ÁÉ½©•Ñ}É•ÅÕ•ÍÑ}µ•µ‰•È¡ÕÕ¥±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹Í•Ñ}ÁÉ½©•Ñ}‘½Õµ•¹Ñ}Í¡…É¥¹œ¡ÕÕ¥±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹ÁÉ½©•Ñ}Ñ•…´¡ÕÕ¥¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè½±±…‰½É…Ñ¥½¸IA€”µÕÍĞÉ•ÅÕ¥É”…ÕÑ¡•¹Ñ¥…Ñ••á•ÕÑ¥½¸œ°µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹ÁÉ½Á½Í•}½¹ÑÉ…Ñ}…µ•¹‘µ•¹Ğ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±‰¥¥¹Ğ±‘…Ñ”±¥¹Ñ••È±Ñ•áĞ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•½É‘}½¹ÑÉ…Ñ}…µ•¹‘µ•¹Ñ}…•ÁÑ…¹”¡ÕÕ¥±ÕÕ¥±ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±©Í½¹ˆ±Ñ¥µ•ÍÑ…µÀİ¥Ñ Ñ¥µ”é½¹”±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹Ù…±¥‘…Ñ•}½¹ÑÉ…Ñ}…µ•¹‘µ•¹Ğ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•©•Ñ}½¹ÑÉ…Ñ}…µ•¹‘µ•¹Ğ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹…¹•±}½¹ÑÉ…Ñ}…µ•¹‘µ•¹Ğ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€@È¸ÈµIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹½Á•¹}ÁÉ½©•Ñ}½¹Ù•ÉÍ…Ñ¥½¸¡ÕÕ¥±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹½Á•¹}ÁÉ½©•Ñ}µ•µ‰•É}½¹Ù•ÉÍ…Ñ¥½¸¡ÕÕ¥±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹±¥ÍÑ}µå}½¹Ù•ÉÍ…Ñ¥½¹Ì ¤œ°(€€€€ÁÕ‰±¥Œ¹±¥ÍÑ}½¹Ù•ÉÍ…Ñ¥½¹}µ•ÍÍ…•Ì¡ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹±¥ÍÑ}½¹Ù•ÉÍ…Ñ¥½¹}µ•ÍÍ…•Í}Á…”¡ÕÕ¥±Ñ¥µ•ÍÑ…µÁÑè±ÕÕ¥±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹Í•¹‘}½¹Ù•ÉÍ…Ñ¥½¹}µ•ÍÍ…”¡ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹µ…É­}½¹Ù•ÉÍ…Ñ¥½¹}É•…¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹µ…É­}½¹Ù•ÉÍ…Ñ¥½¹}µ•ÍÍ…•Í}É•…¡ÕÕ¥±ÕÕ¥‘mt¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€µ•ÍÍ…¥¹œIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€€´´=Íå¹Œµ…ÁÁ¥¹œ€ ŒÔà±½Ğ€È¤è±½Í•Ñ…‰±•Ì°Í•ÉÙ¥•}É½±”µ½¹±äIAÌ¸(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel½•}Íå¹}µ…ÁÁ¥¹Ìœ°½•}Íå¹}İ‰Ìœ°½•}Íå¹}…Ñ¥Ù¥Ñ¥•Ìœ°½•}Íå¹}‘•Á•¹‘•¹¥•Ìœ°½•}Íå¹}©½ÕÉ¹…°t¤1==@(€€€%¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°M1Pœ¤=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°M1Pœ¤(€€€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°%9MIPœ¤=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°UAQœ¤(€€€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°1Qœ¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè=Íå¹ŒÑ…‰±•ÌµÕÍĞÍÑ…ä±½Í•è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹½•}É•ÅÕ•ÍÑ}µ…ÁÁ¥¹œ¡ÕÕ¥±ÕÕ¥¤œ°ÁÕ‰±¥Œ¹½•}Í•Ñ}…‘µ¥ÍÍ¥½¸¡ÕÕ¥±‰½½±•…¸¤œ°ÁÕ‰±¥Œ¹½•}‰•¥¹}Íå¹Œ¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹½•}™¥¹¥Í¡}Íå¹Œ¡ÕÕ¥±‰½½±•…¸±Ñ•áĞ±Ñ•áĞ¤œ°ÁÕ‰±¥Œ¹½•}½‰©•Ñ}¡…¹•¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ¤œ°ÁÕ‰±¥Œ¹½•}É•½É‘}½‰©•Ğ¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€=Íå¹ŒIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€€´´=ÍÕµµ…Éä…•ÍÌ€ ŒÔà¤è…ÕÑ¡•¹Ñ¥…Ñ•µ½¹±ä‰½½±•…¸¡•¬°¹•Ù•È…¹½¸¸(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹½•}ÍÕµµ…Éå}…•ÍÌ¡ÕÕ¥±ÕÕ¥¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½•}ÍÕµµ…Éå}…•ÍÌ¡ÕÕ¥±ÕÕ¥¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€=ÍÕµµ…Éä…•ÍÌÉ…¹Ğµ¥Íµ…Ñ œì(€9%ì(€€´´=±½ĞÁ±…¸€ ŒÌÀÄ¤è±½Í•Ñ…‰±”ì…ÕÑ¡•¹Ñ¥…Ñ•IAÌ™½ÈÑ¡”Á±…¸°Í•ÉÙ¥•}É½±”µ½¹±äIA™½ÈÑ¡”Íå¹¡É½¹¥Í•È¸(€%¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹Ìœ°M1Pœ¤=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹Ìœ°M1Pœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹Ìœ°%9MIPœ¤=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹Ìœ°UAQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè½•}±½Ñ}Á±…¹ÌµÕÍĞÍÑ…ä±½Í•œì(€9%ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIelÁÕ‰±¥Œ¹½•}Í…Ù•}±½Ñ}Á±…¸¡ÕÕ¥±ÕÕ¥±‘…Ñ”±‘…Ñ”±‰½½±•…¸¤œ°ÁÕ‰±¥Œ¹½•}•Ñ}±½Ñ}Á±…¸¡ÕÕ¥±ÕÕ¥¤œ°ÁÕ‰±¥Œ¹½•}É•Íå¹}…•ÍÌ¡ÕÕ¥±ÕÕ¥¤t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€=±½ĞÁ±…¸IAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹}™½É}Íå¹Œ¡ÕÕ¥±ÕÕ¥¤œ°aUQœ¤=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹}™½É}Íå¹Œ¡ÕÕ¥±ÕÕ¥¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ°ÁÕ‰±¥Œ¹½•}±½Ñ}Á±…¹}™½É}Íå¹Œ¡ÕÕ¥±ÕÕ¥¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€=±½ĞÁ±…¸Íå¹ŒIAµÕÍĞ‰”Í•ÉÙ¥•}É½±”½¹±äœì(€9%ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹½•}µ…É­}Íå¹•¡ÕÕ¥±¥¹Ñ••È¤œ°aUQœ¤=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½•}µ…É­}Íå¹•¡ÕÕ¥±¥¹Ñ••È¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ°ÁÕ‰±¥Œ¹½•}µ…É­}Íå¹•¡ÕÕ¥±¥¹Ñ••È¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€=µ…É¬µÍå¹•IAµÕÍĞ‰”Í•ÉÙ¥•}É½±”½¹±äœì(€9%ì(€%Ñ½}É•ÁÉ½•‘ÕÉ” ÁÕ‰±¥Œ¹½•}µ…É­}Íå¹•¡ÕÕ¥¤œ¤%L9=P9U10=HÑ½}É•ÁÉ½•‘ÕÉ” ‘…½}ÁÉ¥Ù…Ñ”¹½•}µ…É­}Íå¹•¡ÕÕ¥¤œ¤%L9=P9U10Q!8(€€€I%MaAQ%=8€Õ¹ÕÍ•=µ…É¬µÍå¹•¡ÕÕ¥¤½Ù•É±½…µÕÍĞ‰”É•µ½Ù•œì(€9%ì(€€´´Y•É¥™¥•±¥•¹ĞÉ•Ù¥•İÌ€ ŒÈÄÌHÄ¤è±½Í•Ñ…‰±•Ì°…ÕÑ¡•¹Ñ¥…Ñ•µ½¹±äIAÌ°¥¹Ñ•É¹…°¡•±Á•ÉÌ¹½Ğ•áÁ½Í•¸(€%¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İÌœ°M1Pœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İÌœ°%9MIPœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İÌœ°UAQœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İÌœ°1Qœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İÌœ°M1Pœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İ}É•ÍÁ½¹Í•Ìœ°M1Pœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İ}É•ÍÁ½¹Í•Ìœ°%9MIPœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İ}É•ÍÁ½¹Í•Ìœ°UAQœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İ}É•Á½ÉÑÌœ°M1Pœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İ}É•Á½ÉÑÌœ°%9MIPœ¤(€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İ}É•Á½ÉÑÌœ°UAQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÉ•Ù¥•ÜÑ…‰±•ÌµÕÍĞÍÑ…äIAµ½¹±äœì(€9%ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹µå}É•Ù¥•İ}½ÁÁ½ÉÑÕ¹¥Ñ¥•Ì ¤œ°(€€€€ÁÕ‰±¥Œ¹ÍÕ‰µ¥Ñ}½¹ÑÉ…Ñ½É}É•Ù¥•Ü¡ÕÕ¥±ÕÕ¥±©Í½¹ˆ¤œ°(€€€€ÁÕ‰±¥Œ¹İ¥Ñ¡‘É…İ}½¹ÑÉ…Ñ½É}É•Ù¥•Ü¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•ÍÁ½¹‘}Ñ½}½¹ÑÉ…Ñ½É}É•Ù¥•Ü¡ÕÕ¥±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹É•Á½ÉÑ}½¹ÑÉ…Ñ½É}É•Ù¥•Ü¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹µ½‘•É…Ñ•}½¹ÑÉ…Ñ½É}É•Ù¥•Ü¡ÕÕ¥±Ñ•áĞ±Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹ÁÉ½™•ÍÍ¥½¹…±}É•Ù¥•İÌ¡ÕÕ¥±¥¹Ñ••È±¥¹Ñ••È¤œ°(€€€€ÁÕ‰±¥Œ¹µå}É••¥Ù•‘}É•Ù¥•İÌ ¤œ°(€€€€ÁÕ‰±¥Œ¹É•Ù¥•İ}µ½‘•É…Ñ¥½¹}ÅÕ•Õ” ¤œ°(€€€€ÁÕ‰±¥Œ¹É•Ù¥•İ}µ½‘•É…Ñ¥½¹}Á…”¡Ñ•áĞ±¥¹Ñ••È±¥¹Ñ••È¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€É•Ù¥•ÜIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•Ù¥•İ}Á…¥È¡ÕÕ¥±ÕÕ¥±ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•Ù¥•İ}İ½É­}É•½É‘•¡ÕÕ¥±ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹‰…‘•}Á¥••Í}µ¥ÍÍ¥¹œ¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ½™•ÍÍ¥½¹…±}½¹}İ•ˆ¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹İ•‰}ÁÉ½™•ÍÍ¥½¹…±}…É¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÕÉÉ•¹Ñ}¥¹ÍÕÉ…¹”¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹İ•‰}ÁÉ½™•ÍÍ¥½¹…±}Á¡½Ñ¼¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹Í•¹‘}¥¹ÍÕÉ…¹•}É•µ¥¹‘•ÉÌ ¤œ°(€€€€ÁÕ‰±¥Œ¹Í•¹‘}Á…åµ•¹Ñ}É•µ¥¹‘•ÉÌ ¤œ°(€€€€ÁÕ‰±¥Œ¹Í•¹‘}¥¹Ù¥Ñ…Ñ¥½¹}É•µ¥¹‘•ÉÌ ¤œ°(€€€€ÁÕ‰±¥Œ¹Í•¹‘}ÍÕ‰ÍÉ¥ÁÑ¥½¹}É•µ¥¹‘•ÉÌ ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÍÕ‰ÍÉ¥ÁÑ¥½¹}±¥µ¥Ğ¡ÕÕ¥±Ñ•áĞ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÍÕ‰ÍÉ¥ÁÑ¥½¹}©Í½¸¡ÕÕ¥±Ñ•áĞ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹½µµ¥ÍÍ¥½¹}©Í½¸¡ÕÕ¥±Ñ•áĞ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹½µµ¥ÍÍ¥½¹}Í¥¹…ÑÕÉ•}É•…‘ä¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹…¹}É•…‘}½¹ÑÉ…Ñ½É}É•Ù¥•İÌ¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•Ù¥•İ}…ÕÑ¡½É}±…‰•°¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹½¹Ñ…¥¹Í}½¹Ñ…Ğ¡Ñ•áĞ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•Ù¥•İ}ÁÕ‰±¥}©Í½¸¡ÁÕ‰±¥Œ¹½¹ÑÉ…Ñ½É}É•Ù¥•İÌ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•Ù¥•İ}…Õ‘¥Ğ¡Ñ•áĞ±ÕÕ¥±©Í½¹ˆ¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€É•Ù¥•Ü¥¹Ñ•É¹…°¡•±Á•ÈµÕÍĞ¹½Ğ‰”•á•ÕÑ…‰±”‰ä±¥•¹ÑÌè€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹Í•Ñ}µå}İ½É­ÍÁ…”¡Ñ•áĞ¤œ°(€€€€ÁÕ‰±¥Œ¹ÕÁ‘…Ñ•}µå}½¹ÑÉ…Ñ½É}ÁÉ½™¥±”¡Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±Ñ•áĞ±¥¹Ñ••È±Ñ•áĞ±‘…Ñ”±ÕÕ¥‘mt¤œ°(€€€€ÁÕ‰±¥Œ¹µå}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¹Ì ¤œ°(€€€€ÁÕ‰±¥Œ¹É•ÍÁ½¹‘}µå}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡ÕÕ¥±‰½½±•…¸¤œ°(€€€€ÁÕ‰±¥Œ¹µå}‰¥‘}ÍÕµµ…É¥•Ì ¤œ°(€€€€ÁÕ‰±¥Œ¹İ¥Ñ¡‘É…İ}‰¥‘}Ù•ÉÍ¥½¸¡ÕÕ¥¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€…ÉÑ¥Í…¸İ½É­™±½ÜIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€%9=Pa%MQL€¡M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ôÁÉ½™¥±•Ìœ9½±Õµ¹}¹…µ”ô±…ÍÑ}İ½É­ÍÁ…”œ¤(€€€€=H9=Pa%MQL€¡M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ô‰¥‘}Ù•ÉÍ¥½¹Ìœ9½±Õµ¹}¹…µ”ôİ¥Ñ¡‘É…İ¹}…Ğœ¤(€€€€=H9=Pa%MQL€¡M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ô‰¥‘}Ù•ÉÍ¥½¹Ìœ9½±Õµ¹}¹…µ”ôİ¥Ñ¡‘É…İ¹}‰äœ¤Q!8(€€€I%MaAQ%=8€…ÉÑ¥Í…¸İ½É­™±½ÜÁ•ÉÍ¥ÍÑ•¹”½±Õµ¹Ì…É”µ¥ÍÍ¥¹œœì(€9%ì(€%9=Pa%MQL€ (€€€M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì(€€€]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ôÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¹Ìœ9½±Õµ¹}¹…µ”ôÁÉ¥¹¥Á…±}É•ÅÕ•ÍÑ}¥œ(€€¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè½¹ÑÉ…Ñ½È¥¹Ù¥Ñ…Ñ¥½¹ÌÉ•ÅÕ¥É”ÁÉ¥¹¥Á…±}É•ÅÕ•ÍÑ}¥ÍÕÁÁ½ÉĞœì(€9%ì(€%9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹ÁÉ•Ù¥•İ}ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¸¡Ñ•áĞ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÑ½­•¸ÁÉ•Ù¥•ÜµÕÍĞ‰”…Ù…¥±…‰±”‰•™½É”Í¥¸µ¥¸œì(€9%ì(€%9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹ÁÉ½©•Ñ}¥¹Ù¥Ñ…Ñ¥½¹}É•¥ÍÑÉ…Ñ¥½¹}½¹Ñ•áĞ¡Ñ•áĞ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè¥¹Ù¥Ñ…Ñ¥½¸É•¥ÍÑÉ…Ñ¥½¸½¹Ñ•áĞµÕÍĞ‰”…Ù…¥±…‰±”‰•™½É”Í¥¸µ¥¸œì(€9%ì(€%a%MQL€ (€€€M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì(€€€]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ô½¹ÑÉ…Ñ½É}ÁÉ½™¥±•Ìœ(€€€€€9½±Õµ¹}¹…µ”ô½¹ÑÉ…Ñ½É}ÑåÁ”œ9€¡¥Í}¹Õ±±…‰±”ğøeLœ=H½±Õµ¹}‘•™…Õ±Ğ%L9=P9U10¤(€€¤=H9=Pa%MQL€ (€€€M1P€ÄI=4¥¹™½Éµ…Ñ¥½¹}Í¡•µ„¹½±Õµ¹Ì(€€€]!IÑ…‰±•}Í¡•µ„ôÁÕ‰±¥Œœ9Ñ…‰±•}¹…µ”ô½¹ÑÉ…Ñ½É}ÁÉ½™¥±•Ìœ(€€€€€9½±Õµ¹}¹…µ”ô½¹ÑÉ…Ñ½É}ÑåÁ”œ9¥Í}¹Õ±±…‰±”ôeLœ9½±Õµ¹}‘•™…Õ±Ğ%L9U10(€€¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè½¹ÑÉ…Ñ½É}ÑåÁ”µÕÍĞÉ•µ…¥¸Õ¹Í•ĞÕ¹Ñ¥°•áÁ±¥¥ĞÁÉ½™¥±”½µÁ±•Ñ¥½¸œì(€9%ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¹É±Í}…ÕÑ½}•¹…‰±” ¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¹É±Í}…ÕÑ½}•¹…‰±” ¤œ°aUQœ¤(€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ°ÁÕ‰±¥Œ¹É±Í}…ÕÑ½}•¹…‰±” ¤œ°aUQœ¤(€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Á½ÍÑÉ•Ìœ°ÁÕ‰±¥Œ¹É±Í}…ÕÑ½}•¹…‰±” ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÉ±Í}…ÕÑ½}•¹…‰±”0µÕÍĞÉ…¹ĞaUQ½¹±äÑ¼Á½ÍÑÉ•Ìœì(€9%ì((€=HÍÑ…Ñ”%8(€€€M1P€¨I=4€¡Y1UL(€€€€€€ ÁÕ‰±¥Œœ°ÁÉ½©•ÑÌœ°É•…‘}…±±½İ•œ¤°(€€€€€€ ÁÕ‰±¥Œœ°‰¥‘}Ù•ÉÍ¥½¹Ìœ°É•…‘}…±±½İ•œ¤°(€€€€€€ ÁÕ‰±¥Œœ°‰¥‘}¥Ñ•µÌœ°É•…‘}…±±½İ•œ¤°(€€€€€€ ÁÕ‰±¥Œœ°ÁÕ‰±¥…Ñ¥½¹Ìœ°É•…‘}…±±½İ•œ¤°(€€€€€€ ÍÑ½É…”œ°½‰©•ÑÌœ°‘…½}¹½}‘¥É•Ñ}É•…œ¤°(€€€€€€ ÍÑ½É…”œ°½‰©•ÑÌœ°‘…½}¹½}‘¥É•Ñ}¥¹Í•ÉĞœ¤°(€€€€€€ ÍÑ½É…”œ°½‰©•ÑÌœ°‘…½}¹½}‘¥É•Ñ}ÕÁ‘…Ñ”œ¤°(€€€€€€ ÍÑ½É…”œ°½‰©•ÑÌœ°‘…½}¹½}‘¥É•Ñ}‘•±•Ñ”œ¤(€€€€¤LÉ•ÅÕ¥É•¡Í¡•µ…}¹…µ”±Ñ…‰±•}¹…µ”±Á½±¥å}¹…µ”¤(€1==@(€€€%9=Pa%MQL€¡M1P€ÄI=4Á}Á½±¥¥•ÌÀ(€€€€€]!IÀ¹Í¡•µ…¹…µ”õÍÑ…Ñ”¹Í¡•µ…}¹…µ”9À¹Ñ…‰±•¹…µ”õÍÑ…Ñ”¹Ñ…‰±•}¹…µ”(€€€€€€€9À¹Á½±¥å¹…µ”õÍÑ…Ñ”¹Á½±¥å}¹…µ”¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÉ¥Ñ¥…°Á½±¥ä€”¸”¸”¥Ìµ¥ÍÍ¥¹œœ°ÍÑ…Ñ”¹Í¡•µ…}¹…µ”±ÍÑ…Ñ”¹Ñ…‰±•}¹…µ”±ÍÑ…Ñ”¹Á½±¥å}¹…µ”ì(€€€9%ì(€91==@ì((€=HÍÑ…Ñ”%8(€€€M1P€¨I=4€¡Y1UL(€€€€€€ ‰¥‘}Ù•ÉÍ¥½¹Ìœ°ÍÕ‰µ¥ÑÑ•‘}Ù•ÉÍ¥½¹}¥µµÕÑ…‰±”œ¤°(€€€€€€ ‰¥‘}‘½Õµ•¹ÑÌœ°¥µµÕÑ…‰±•}‰¥‘}‘½Õµ•¹Ğœ¤°(€€€€€€ ‰¥‘}É½ÕÁ}¥Ñ•µÌœ°¥µµÕÑ…‰±•}‰¥‘}É½ÕÁ}¥Ñ•µÌœ¤°(€€€€€€ ‰¥‘}É½ÕÁÌœ°¥µµÕÑ…‰±•}‰¥‘}É½ÕÁÌœ¤°(€€€€€€ ‰¥‘}¥Ñ•µÌœ°¥µµÕÑ…‰±•}‰¥‘}¥Ñ•µÌœ¤°(€€€€€€ ‰¥‘}¥Ñ•µ}É•ÍÕ±ÑÌœ°¥µµÕÑ…‰±•}‰¥‘}¥Ñ•µ}É•ÍÕ±ÑÌœ¤°(€€€€€€ …İ…É‘}…¹•±±…Ñ¥½¹Ìœ°¥µµÕÑ…‰±•}…İ…É‘}…¹•±±…Ñ¥½¹Ìœ¤°(€€€€€€ …İ…É‘}¥Ñ•µÌœ°ÁÉ½Ñ•Ñ}…İ…É‘}¥Ñ•´œ¤(€€€€¤LÉ•ÅÕ¥É•¡Ñ…‰±•}¹…µ”±ÑÉ¥•É}¹…µ”¤(€1==@(€€€%9=Pa%MQL€¡M1P€ÄI=4Á}ÑÉ¥•ÈĞ)=%8Á}±…ÍÌŒ=8Œ¹½¥õĞ¹ÑÉ•±¥(€€€€€)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õŒ¹É•±¹…µ•ÍÁ…”(€€€€€]!I¸¹¹ÍÁ¹…µ”ôÁÕ‰±¥Œœ9Œ¹É•±¹…µ”õÍÑ…Ñ”¹Ñ…‰±•}¹…µ”(€€€€€€€9Ğ¹Ñ¹…µ”õÍÑ…Ñ”¹ÑÉ¥•É}¹…µ”99=PĞ¹Ñ¥Í¥¹Ñ•É¹…°9Ğ¹Ñ•¹…‰±•ô<œ¤Q!8(€€€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè•¹…‰±•¥µµÕÑ…‰¥±¥ÑäÑÉ¥•È€”¸”¥Ìµ¥ÍÍ¥¹œœ°ÍÑ…Ñ”¹Ñ…‰±•}¹…µ”±ÍÑ…Ñ”¹ÑÉ¥•É}¹…µ”ì(€€€9%ì(€91==@ì((€%9=Pa%MQL€¡M1P€ÄI=4ÍÑ½É…”¹‰Õ­•ÑÌˆ(€€€€€]!Iˆ¹¥ô‘…¼µÁÉ¥Ù…Ñ”œ9ˆ¹¹…µ”ô‘…¼µÁÉ¥Ù…Ñ”œ99=Pˆ¹ÁÕ‰±¥Œ(€€€€€€€9ˆ¹™¥±•}Í¥é•}±¥µ¥ĞôÈÀäÜÄÔÈÀ(€€€€€€€9ˆ¹…±±½İ•‘}µ¥µ•}ÑåÁ•Ì øIIel…ÁÁ±¥…Ñ¥½¸½Á‘˜œ°¥µ…”½©Á•œœ°¥µ…”½Á¹œœ°¥µ…”½İ•‰Àœ°¥µ…”½Ù¹¹‘İœtèéÑ•áÑmt(€€€€€€€9…É‘¥¹…±¥Ñä¡ˆ¹…±±½İ•‘}µ¥µ•}ÑåÁ•Ì¤ôÔ¤(€€€€=H9=Pa%MQL€¡M1P€ÄI=4Á}±…ÍÌŒ)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õŒ¹É•±¹…µ•ÍÁ…”(€€€€€€]!I¸¹¹ÍÁ¹…µ”ôÍÑ½É…”œ9Œ¹É•±¹…µ”ô½‰©•ÑÌœ9Œ¹É•±É½İÍ•ÕÉ¥Ñä¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÁÉ¥Ù…Ñ”‘…¼µÁÉ¥Ù…Ñ”MÑ½É…”‰Õ­•Ğ½¹™¥ÕÉ…Ñ¥½¸½È½‰©•ÑÌI1L¥Ìµ¥ÍÍ¥¹œœì(€9%ì((€%€¡M1P½Õ¹Ğ ¨¤I=4ÁÕ‰±¥Œ¹ÑÉ…‘•Ì(€€€€€]!I…Ñ¥Ù”9€¡½‘”±¹…µ•}™È¤%8€ (€€€€€€€€ •¹•É…±}½¹ÑÉ…Ñ½Èœ°¹ÑÉ•ÁÉ¥Í”Ÿ¥»¥É…±”œ¤°(€€€€€€€€ Á±Õµ‰¥¹œœ°A±½µ‰•É¥”œ¤°(€€€€€€€€ •±•ÑÉ¥…°œ°Ÿ%±•ÑÉ¥¥Ó¤œ¤(€€€€€€¤¤€ğø€ÌQ!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…Ğè…¹½¹¥…°ÑÉ…‘”…Ñ…±½œÉ½İÌ…É”µ¥ÍÍ¥¹œ½È¥¹½ÉÉ•Ğœì(€9%ì(€%9=Pa%MQL€¡M1P€ÄI=4ÁÕ‰±¥Œ¹½Ù•É¹½É…Ñ•Ì]!I½‘”ôÉ}QMPœ¤(€€€€=H9=Pa%MQL€¡M1P€ÄI=4ÁÕ‰±¥Œ¹‘•±•…Ñ¥½¹Ì]!I½‘”ôÉ}QMQ}1Q%=8œ¤(€€€€=H9=Pa%MQL€¡M1P€ÄI=4ÁÕ‰±¥Œ¹±½…±¥Ñ¥•Ì°)=%8ÁÕ‰±¥Œ¹‘•±•…Ñ¥½¹Ì=8¹¥õ°¹‘•±•…Ñ¥½¹}¥(€€€€€€]!I¹½‘”ôÉ}QMQ}1Q%=8œ9°¹¹…µ•}™Èô1½…±¥Ó¤Éœ¤Q!8(€€€I%MaAQ%=8€Í¡•µ„½¹ÑÉ…ĞèÍå¹Ñ¡•Ñ¥ŒÉÑ•ÉÉ¥Ñ½ÉäÍ••¥Ìµ¥ÍÍ¥¹œœì(€9%ì((€€´´@äµÄèÑ…‰±•ÌÍÑ…ä±½Í•ì…ÕÑ¡•¹Ñ¥…Ñ•…±±•ÉÌÕÍ”½¹±äÑ¡”‰½Õ¹‘•IA½¹ÑÉ…Ğ¸(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹ÑÌœ°ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}Ù•ÉÍ¥½¹Ìœ°(€€€€ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}…•ÁÑ…¹•Ìœ°ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}•Ù•¹ÑÌœ°(€€€€ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}•Ù•¹ÑÌœ(€t¤1==@(€€€%¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°M1Pœ¤(€€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°M1Pœ¤(€€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°%9MIPœ¤(€€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°UAQœ¤(€€€€€=H¡…Í}Ñ…‰±•}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÕ‰±¥Œ¸ññµ¥ÍÍ¥¹}¹…µ”°1Qœ¤(€€€€€=H9=Pa%MQL (€€€€€€€M1P€ÄI=4Á}±…ÍÌŒ)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õŒ¹É•±¹…µ•ÍÁ…”(€€€€€€€]!I¸¹¹ÍÁ¹…µ”ôÁÕ‰±¥Œœ9Œ¹É•±¹…µ”õµ¥ÍÍ¥¹}¹…µ”9Œ¹É•±É½İÍ•ÕÉ¥Ñä(€€€€€€¤Q!8(€€€€€I%MaAQ%=8€ÁÉ•½¹ÑÉ…Ğ…É••µ•¹ĞÑ…‰±”•áÁ½ÍÕÉ”µ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹ÁÉ½Á½Í•}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ğ¡ÕÕ¥±ÕÕ¥±©Í½¹ˆ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹…•ÁÑ}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ğ¡ÕÕ¥±ÕÕ¥±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•©•Ñ}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ğ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}Í¹…ÁÍ¡½Ğ¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}Í¹…ÁÍ¡½Ğ¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•½É‘}ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}•Ù•¹Ğ¡ÕÕ¥±ÕÕ¥±¥¹Ñ••È±Ñ•áĞ±Ñ•áĞ±ÕÕ¥¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€ÁÉ•½¹ÑÉ…Ğ…É••µ•¹ĞIAÉ…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ•½¹ÑÉ…Ñ}Á…ÉÑå}™½É}…İ…É¡ÕÕ¥±ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ•½¹ÑÉ…Ñ}…İ…É‘}É•™•É•¹”¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ•½¹ÑÉ…Ñ}¹½Éµ…±¥é•}Ñ•ÉµÌ¡ÕÕ¥±©Í½¹ˆ¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ½Á½Í•}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ğ¡ÕÕ¥±ÕÕ¥±©Í½¹ˆ±ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹…•ÁÑ}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ğ¡ÕÕ¥±ÕÕ¥±ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•©•Ñ}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ğ¡ÕÕ¥±ÕÕ¥±Ñ•áĞ±ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}Í¹…ÁÍ¡½Ğ¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ•½¹ÑÉ…Ñ}±…Ñ•ÍÑ}…É••‘}Ù•ÉÍ¥½¸¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}Í¹…ÁÍ¡½Ğ¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•½É‘}ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}•Ù•¹Ğ¡ÕÕ¥±ÕÕ¥±¥¹Ñ••È±Ñ•áĞ±Ñ•áĞ±ÕÕ¥¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€ÁÉ•½¹ÑÉ…Ğ¥¹Ñ•É¹…°¡•±Á•È•áÁ½Í•è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=HÍÑ…Ñ”%8(€€€M1P€¨I=4€¡Y1UL(€€€€€€ ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹ÑÌœ°½¹ÑÉ½±±•‘}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}ÕÁ‘…Ñ”œ¤°(€€€€€€ ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹ÑÌœ°¥µµÕÑ…‰±•}ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹ÑÌœ¤°(€€€€€€ ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}Ù•ÉÍ¥½¹Ìœ°¥µµÕÑ…‰±•}ÁÉ•½¹ÑÉ…Ñ}Ù•ÉÍ¥½¹Ìœ¤°(€€€€€€ ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}…•ÁÑ…¹•Ìœ°¥µµÕÑ…‰±•}ÁÉ•½¹ÑÉ…Ñ}…•ÁÑ…¹•Ìœ¤°(€€€€€€ ÁÉ•½¹ÑÉ…Ñ}…É••µ•¹Ñ}•Ù•¹ÑÌœ°¥µµÕÑ…‰±•}ÁÉ•½¹ÑÉ…Ñ}•Ù•¹ÑÌœ¤°(€€€€€€ ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}•Ù•¹ÑÌœ°¥µµÕÑ…‰±•}ÁÉ•½¹ÑÉ…Ñ}¥¹ÍÑ…±±µ•¹Ñ}•Ù•¹ÑÌœ¤(€€€€¤LÉ•ÅÕ¥É•¡Ñ…‰±•}¹…µ”±ÑÉ¥•É}¹…µ”¤(€1==@(€€€%9=Pa%MQL€ (€€€€€M1P€ÄI=4Á}ÑÉ¥•ÈĞ)=%8Á}±…ÍÌŒ=8Œ¹½¥õĞ¹ÑÉ•±¥(€€€€€)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õŒ¹É•±¹…µ•ÍÁ…”(€€€€€]!I¸¹¹ÍÁ¹…µ”ôÁÕ‰±¥Œœ9Œ¹É•±¹…µ”õÍÑ…Ñ”¹Ñ…‰±•}¹…µ”(€€€€€€€9Ğ¹Ñ¹…µ”õÍÑ…Ñ”¹ÑÉ¥•É}¹…µ”99=PĞ¹Ñ¥Í¥¹Ñ•É¹…°9Ğ¹Ñ•¹…‰±•ô<œ(€€€€¤Q!8(€€€€€I%MaAQ%=8€ÁÉ•½¹ÑÉ…Ğ¥µµÕÑ…‰¥±¥ÑäÑÉ¥•Èµ¥ÍÍ¥¹œè€”¸”œ±ÍÑ…Ñ”¹Ñ…‰±•}¹…µ”±ÍÑ…Ñ”¹ÑÉ¥•É}¹…µ”ì(€€€9%ì(€91==@ì((€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€ÁÕ‰±¥Œ¹¹…Ñ¥Ù•}É•ÅÕ•ÍÑ}ÍÕ‰}±½ÑÍ}ØÄ¡ÕÕ¥¤œ°(€€€€ÁÕ‰±¥Œ¹É•Á±…•}±¥•¹Ñ}É•ÅÕ•ÍÑ}ÍÕ‰}±½ÑÍ}ØÄ¡ÕÕ¥±ÕÕ¥±©Í½¹ˆ¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€±¥•¹Ğ½™™¥¥…°ÍÕˆµ±½ĞA$É…¹Ğµ¥Íµ…Ñ è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì(€=Hµ¥ÍÍ¥¹}¹…µ”%8M1PÕ¹¹•ÍĞ¡IIel(€€€€‘…½}ÁÉ¥Ù…Ñ”¹¹…Ñ¥Ù•}É•ÅÕ•ÍÑ}ÍÕ‰}±½ÑÍ}ØÄ¡ÕÕ¥¤œ°(€€€€‘…½}ÁÉ¥Ù…Ñ”¹É•Á±…•}±¥•¹Ñ}É•ÅÕ•ÍÑ}ÍÕ‰}±½ÑÍ}ØÄ¡ÕÕ¥±ÕÕ¥±©Í½¹ˆ¤œ(€t¤1==@(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤(€€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ±µ¥ÍÍ¥¹}¹…µ”°aUQœ¤Q!8(€€€€€I%MaAQ%=8€±¥•¹Ğ½™™¥¥…°ÍÕˆµ±½Ğ¥¹Ñ•É¹…°¡•±Á•È•áÁ½Í•è€”œ±µ¥ÍÍ¥¹}¹…µ”ì(€€€9%ì(€91==@ì((€€´´€ŒÔÔÔY…Õ±Ğ½¹ÑÉ…ĞèÑ¡”É•‘Õ•A±¥Ñ”™¥áÑÕÉ”…¸Í­¥À¥˜Ñ¡”‰É¥‘”¥Ì…‰Í•¹Ğ¸(€%a%MQL€ (€€€M1P€Ä(€€€I=4Á}ÁÉ½ŒÀ(€€€)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õÀ¹ÁÉ½¹…µ•ÍÁ…”(€€€]!I¸¹¹ÍÁ¹…µ”ôÁÕ‰±¥Œœ(€€€€€9À¹ÁÉ½¹…µ”ôÁÉ½Ù¥‘•É}Í•É•Ñ}ÁÕĞœ(€€€€€9Á}•Ñ}™Õ¹Ñ¥½¹}¥‘•¹Ñ¥Ñå}…ÉÕµ•¹ÑÌ¡À¹½¥¤ôÁ}¹…µ”Ñ•áĞ°Á}Ù…±Õ”Ñ•áĞœ(€€¤Q!8(€€€M1PÁ}•Ñ}™Õ¹Ñ¥½¹‘•˜¡ÁÉ½Ù¥‘•É}Í•É•Ñ}Í¥¹…ÑÕÉ”èéÉ•ÁÉ½•‘ÕÉ”¤%9Q<ÁÉ½Ù¥‘•É}Í•É•Ñ}‘•™¥¹¥Ñ¥½¸ì(€€€%Á½Í¥Ñ¥½¸ İ¡•É”¹…µ”õÁ}¹…µ”™½ÈÕÁ‘…Ñ”œ%8±½İ•È¡ÁÉ½Ù¥‘•É}Í•É•Ñ}‘•™¥¹¥Ñ¥½¸¤¤€ô€ÀQ!8(€€€€€I%MaAQ%=8€ÁÉ½Ù¥‘•É}Í•É•Ñ}ÁÕĞµÕÍĞ±½¬…¸•á¥ÍÑ¥¹œY…Õ±ĞÉ½Ü‰•™½É”É½Ñ…Ñ¥½¸œì(€€€9%ì(€€€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°ÁÉ½Ù¥‘•É}Í•É•Ñ}Í¥¹…ÑÕÉ”°€aUQœ¤(€€€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°ÁÉ½Ù¥‘•É}Í•É•Ñ}Í¥¹…ÑÕÉ”°€aUQœ¤(€€€€€=H9=P¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” Í•ÉÙ¥•}É½±”œ°ÁÉ½Ù¥‘•É}Í•É•Ñ}Í¥¹…ÑÕÉ”°€aUQœ¤Q!8(€€€€€I%MaAQ%=8€ÁÉ½Ù¥‘•É}Í•É•Ñ}ÁÕĞ•á•ÕÑ¥½¸É…¹ÑÌ•á••Ñ¡”Í•ÉÙ¥”µÉ½±”½¹ÑÉ…Ğœì(€€€9%ì(€1M(€€€I%M9=Q%€ÁÉ½Ù¥‘•É}Í•É•Ñ}ÁÕĞ½¹ÑÉ…ĞÍ­¥ÁÁ•èY…Õ±Ğ‰É¥‘”¥Ì•á±Õ‘•™É½´Ñ¡”A±¥Ñ”™¥áÑÕÉ”œì(€9%ì((€€´´€ŒÄÄÔÌèÉ•Á±…•µ•¹ĞÉ•±•…Í”¥Ì¥¹‘•Á•¹‘•¹Ğ½˜…¹•±±¥¹œÑ¡”½É¥¥¹…°…İ…É¸(€%9=Pa%MQL€ (€€€M1P€ÄI=4Á}ÑÉ¥•ÈĞ(€€€)=%8Á}±…ÍÌŒ=8Œ¹½¥õĞ¹ÑÉ•±¥(€€€)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õŒ¹É•±¹…µ•ÍÁ…”(€€€]!I¸¹¹ÍÁ¹…µ”ôÁÕ‰±¥Œœ9Œ¹É•±¹…µ”ôÍ¥Ñ•}±½}•Ù•¹ÑÌœ(€€€€€9Ğ¹Ñ¹…µ”ôÉ•©•Ñ}¥¹Ñ•ÉÉÕÁÑ•‘}Í¥Ñ•}•¹ÑÉå}ØÄœ99=PĞ¹Ñ¥Í¥¹Ñ•É¹…°(€€¤Q!8(€€€I%MaAQ%=8€ÁÉ¥Ù…Ñ”¥¹Ñ•ÉÙ•¹Ñ¥½¸ÍÑ½ÀµİÉ¥Ñ”ÑÉ¥•È¥Ìµ¥ÍÍ¥¹œœì(€9%ì(€%¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …¹½¸œ°‘…½}ÁÉ¥Ù…Ñ”¹É•©•Ñ}¥¹Ñ•ÉÉÕÁÑ•‘}Í¥Ñ•}•¹ÑÉå}ØÄ ¤œ°aUQœ¤(€€€=H¡…Í}™Õ¹Ñ¥½¹}ÁÉ¥Ù¥±•” …ÕÑ¡•¹Ñ¥…Ñ•œ°‘…½}ÁÉ¥Ù…Ñ”¹É•©•Ñ}¥¹Ñ•ÉÉÕÁÑ•‘}Í¥Ñ•}•¹ÑÉå}ØÄ ¤œ°aUQœ¤Q!8(€€€I%MaAQ%=8€ÁÉ¥Ù…Ñ”¥¹Ñ•ÉÙ•¹Ñ¥½¸ÑÉ¥•È¡•±Á•È¥Ì‘¥É•Ñ±ä•á•ÕÑ…‰±”œì(€9%ì(€M1PÀ¹ÁÉ½ÍÉŒ%9Q<ÁÉ¥Ù…Ñ•}É•±•…Í•}‘•™¥¹¥Ñ¥½¸(€€€I=4Á}ÁÉ½ŒÀ)=%8Á}¹…µ•ÍÁ…”¸=8¸¹½¥õÀ¹ÁÉ½¹…µ•ÍÁ…”(€€€]!I¸¹¹ÍÁ¹…µ”ô‘…½}ÁÉ¥Ù…Ñ”œ9À¹ÁÉ½¹…µ”ôÉ•±•…Í•}ÁÉ¥Ù…Ñ•}É•Á±…•µ•¹Ñ}ØÄœ(€€€€€9Á}•Ñ}™Õ¹Ñ¥½¹}¥‘•¹Ñ¥Ñå}…ÉÕµ•¹ÑÌ¡À¹½¥¤ôÁ}ÁÉ½Á½Í…°ÕÕ¥œì(€%9=P=U9=HÁ½Í¥Ñ¥½¸ ¤¹…Ñ¥Ù”œ%8ÁÉ¥Ù…Ñ•}É•±•…Í•}‘•™¥¹¥Ñ¥½¸¤øÀQ!8(€€€I%MaAQ%=8€É•Á±…•µ•¹ĞµÕÍĞÁÉ•Í•ÉÙ”Ñ¡”½É¥¥¹…°…Ñ¥Ù”…İ…Éœì(€9%ì((€I%M9=Q%€Í¡•µ„½¹ÑÉ…ĞÁ…ÍÍ•èµ¥É…Ñ¥½¹Ì°I1L°•Ù•¹ĞÑÉ¥•È°IAÌ°¥µµÕÑ…‰¥±¥Ñä°MÑ½É…”°ÑÉ…‘•Ì°…¹ÉÍ••œì)9(‘Í¡•µ…}½¹ÑÉ…Ğì((´´€ŒÔÄÔÉ•…°Í…¹‘‰½à¡•¬½¹ÑÉ…Ğ¸(

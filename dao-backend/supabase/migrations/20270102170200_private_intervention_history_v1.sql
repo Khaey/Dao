@@ -67,8 +67,8 @@ revoke all on function dao_private.prepare_private_replacement_v1(uuid,uuid,text
 grant execute on function dao_private.prepare_private_replacement_v1(uuid,uuid,text,bigint,text),
   public.prepare_private_replacement_v1(uuid,uuid,text,bigint,text) to authenticated,service_role;
 
--- Release only after the existing atomic cancellation has removed the active award.
--- The new private request does not inherit payments or an accepted price.
+-- Release creates an independent private request. It does not cancel the original
+-- award, rewrite the contract, or inherit payments, proofs, or history.
 create table dao_private.private_replacement_releases (
   award_item_id uuid primary key references public.award_items(id),
   proposal_id uuid not null unique references dao_private.private_replacement_proposals(id),
@@ -113,6 +113,8 @@ begin
     raise exception using errcode='22023',message='Motif requis';
   end if;
   perform 1 from public.projects where id=item.project_id for no key update;
+  -- Match the lock used by work-entry writers so interruption is a clear boundary.
+  perform 1 from public.award_items where id=p_award_item_id for update;
   select * into item from public.award_items where id=p_award_item_id;
   select * into prior from dao_private.private_intervention_interruptions where award_item_id=item.id;
   if prior.id is not null then
@@ -203,6 +205,9 @@ begin
   end if;
   perform 1 from public.projects where id=i.project_id for no key update;
   select request_id into released from dao_private.private_replacement_releases where award_item_id=i.id;
+  if not exists(select 1 from dao_private.private_intervention_interruptions where award_item_id=i.id) then
+    raise exception using errcode='23514',message='Interruption requise';
+  end if;
   if released is not null then
     if exists(select 1 from dao_private.private_replacement_releases where award_item_id=i.id and proposal_id=q.id)
       then return released; end if;
@@ -210,8 +215,8 @@ begin
   end if;
   select id into newest from dao_private.private_replacement_proposals where award_item_id=i.id
     order by created_at desc,id desc limit 1;
-  if newest<>q.id or i.active or exists(select 1 from public.award_items where request_id=i.request_id and active) then
-    raise exception using errcode='23514',message='Attribution active ou proposition périmée';
+  if newest<>q.id then
+    raise exception using errcode='23514',message='Proposition périmée';
   end if;
   select * into v from public.project_request_versions where request_id=i.request_id order by version_no desc limit 1;
   if v.request_id is null or v.trade_id is null then raise exception using errcode='23514',message='Lot d’origine indisponible'; end if;
@@ -238,5 +243,23 @@ create function public.release_private_replacement_v1(p_proposal uuid) returns u
 language sql security invoker set search_path='' as $$select dao_private.release_private_replacement_v1($1)$$;
 revoke all on function dao_private.release_private_replacement_v1(uuid),public.release_private_replacement_v1(uuid) from public,anon;
 grant execute on function dao_private.release_private_replacement_v1(uuid),public.release_private_replacement_v1(uuid) to authenticated,service_role;
+
+-- After interruption, new progress/intervention entries stop. Historical rows and
+-- evidence remain readable; payment and contract commands use their existing paths.
+create function dao_private.reject_interrupted_site_entry_v1() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if new.event_kind in ('progress','intervention') and exists(
+    select 1 from dao_private.private_intervention_interruptions h
+    where h.award_item_id=new.award_item_id
+  ) then
+    raise exception using errcode='23514',message='Intervention interrupted; no new work entries';
+  end if;
+  return new;
+end $$;
+create trigger reject_interrupted_site_entry_v1
+  before insert on public.site_log_events
+  for each row execute function dao_private.reject_interrupted_site_entry_v1();
+revoke all on function dao_private.reject_interrupted_site_entry_v1() from public,anon,authenticated;
 
 commit;

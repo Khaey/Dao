@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { signIn, noSideScroll } from './support/signed-in';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 const project = '20000000-0000-4000-8000-000000000001';
 for (const language of ['fr', 'ar'] as const) {
-  test('intervention privée : historique et ajout ' + language, async ({ page }) => {
+  test('intervention privée : historique et ajout ' + language, async ({ page }, info) => {
     let interrupted = false, added = false, proposed = false, active = true;
     let proposal: Record<string, string> | null = null;
     const commands: string[] = [];
@@ -17,12 +15,12 @@ for (const language of ['fr', 'ar'] as const) {
         summary: { confirmedMillimes: '13000000' }, proposal,
         interruption: interrupted ? { id: 'event-a', reason: 'Litige', createdAt: '2027-01-01T10:00:00Z' } : null
       }] });
-      if (name === 'cancel_award_item_atomic') { commands.push(name); active = false; return route.fulfill({ json: {} }); }
       if (name === 'release_private_replacement_v1') {
         commands.push(name); if (proposal) proposal.releasedRequestId = 'new-lot';
         return route.fulfill({ json: 'new-lot' });
       }
       if (name === 'prepare_private_replacement_v1') {
+        commands.push(name);
         const input = route.request().postDataJSON();
         proposal = { id: 'proposal-b', scope: input.p_scope, proposedMillimes: String(input.p_millimes), artisanName: input.p_artisan };
         proposed = true; return route.fulfill({ json: 'proposal-b' });
@@ -63,12 +61,11 @@ for (const language of ['fr', 'ar'] as const) {
     if (language === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const section = page.getByRole('heading', { name: language === 'fr' ? 'Interventions et historique' : 'التدخّلات والسجلّ' });
     await section.scrollIntoViewIfNeeded();
-    const shots = process.env.DEV21_PRIVATE_SHOTS;
-    if (shots && !process.env.CI) {
-      mkdirSync(shots, { recursive: true });
+    const capture = async (state: string) => {
       await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
-      await page.screenshot({ path: join(shots, 'phase3-history-' + language + '-' + test.info().project.name + '.png') });
-    }
+      await page.screenshot({ path: info.outputPath('1153-' + state + '-' + language + '.png') });
+    };
+    await capture('history');
     await page.getByRole('button', { name: language === 'fr' ? 'Interrompre l’intervention' : 'وقّف التدخّل' }).click();
     await page.getByRole('textbox', { name: language === 'fr' ? 'Motif de l’interruption' : 'سبب الإيقاف' }).fill('Litige');
     await page.getByRole('button', { name: language === 'fr' ? 'Confirmer l’interruption' : 'أكّد الإيقاف' }).click();
@@ -78,26 +75,23 @@ for (const language of ['fr', 'ar'] as const) {
     await page.locator('textarea').last().fill('Travaux restants');
     await page.getByRole('textbox', { name: language === 'fr' ? 'Prix proposé (TND)' : 'السوم المقترح (د.ت)' }).fill('4500');
     await page.getByRole('textbox', { name: language === 'fr' ? 'Nom de l’artisan à inviter' : 'اسم الصنايعي اللي باش تدعيو' }).fill('Artisan B');
-    if (shots && !process.env.CI) await page.screenshot({ path: join(shots, 'phase3-replacement-' + language + '-' + test.info().project.name + '.png') });
+    await capture('replacement-draft');
     await page.getByRole('button', { name: language === 'fr' ? 'Enregistrer la proposition' : 'سجّل المقترح' }).click();
     await expect.poll(() => proposed).toBe(true);
     await expect(page.getByText(language === 'fr' ? 'Proposition de remplacement préparée' : 'مقترح التعويض حاضر')).toBeVisible();
-    await expect(page.getByRole('button', { name: language === 'fr' ? 'Préparer l’invitation' : 'حضّر الدعوة' })).toHaveCount(0);
-    await page.getByRole('button', { name: language === 'fr' ? 'Retirer l’attribution' : 'اسحب الإسناد' }).click();
-    const removal = page.locator('form').filter({ has: page.getByRole('heading', { name: language === 'fr' ? 'Retirer l’attribution' : 'اسحب الإسناد' }) });
-    await removal.locator('select').selectOption('disagreement');
-    await removal.getByRole('button', { name: language === 'fr' ? 'Confirmer le retrait' : 'أكّد السحب' }).click();
-    await expect.poll(() => active).toBe(false);
     await page.getByRole('button', { name: language === 'fr' ? 'Préparer l’invitation' : 'حضّر الدعوة' }).click();
+    await expect.poll(() => active).toBe(true);
+    await capture('invitation-ready');
     await expect(page.getByText(language === 'fr' ? 'Lot privé préparé. Retrouvez l’invitation dans Équipe.' : 'القسم الخاص حاضر. تلقى الدعوة في الفريق.')).toBeVisible();
     await page.getByRole('button', { name: language === 'fr' ? 'Ajouter un lot privé' : 'زيد قسم خاص' }).click();
     await page.locator('#phase3-title').fill('Électricité');
     await page.locator('#phase3-trade').selectOption('electricity');
     await page.locator('#phase3-scope').fill('Tableau électrique');
     await page.locator('#phase3-artisan').fill('Artisan C');
-    if (shots && !process.env.CI) await page.screenshot({ path: join(shots, 'phase3-new-lot-' + language + '-' + test.info().project.name + '.png') });
+    await capture('new-lot');
     await page.getByRole('button', { name: language === 'fr' ? 'Ajouter le lot' : 'زيد القسم' }).click();
     await expect.poll(() => added).toBe(true);
-    expect(commands).toEqual(['interrupt_private_intervention_v1', 'cancel_award_item_atomic', 'release_private_replacement_v1', 'add_private_active_lot_v1']);
+    expect(commands).toEqual(['interrupt_private_intervention_v1', 'prepare_private_replacement_v1', 'release_private_replacement_v1', 'add_private_active_lot_v1']);
+    expect(active).toBe(true);
   });
 }
