@@ -105,7 +105,9 @@ test('DEV7 #1154 B17 : cible tactile au-dessus de la barre fixe en FR et ar-TN',
     await expect(menu).toHaveCount(0);
     const response = await snapshotResponse;
     expect(response.status(), 'payments snapshot must load for the authorized synthetic Client').toBe(200);
-    await expect(page.getByTestId('lot-payments')).toBeVisible();
+    const paymentsRoot = page.getByTestId('lot-payments');
+    await expect(paymentsRoot).toBeVisible();
+    console.log('B17 payments UI state:', (await paymentsRoot.innerText()).slice(0, 500));
     const paymentsGrid = page.getByRole('grid', { name: 'Paiements par lot' });
     await expect(paymentsGrid).toBeVisible({ timeout: 30_000 });
     const lotRow = paymentsGrid.locator('tbody tr[aria-label]').filter({ hasText: lotB });
