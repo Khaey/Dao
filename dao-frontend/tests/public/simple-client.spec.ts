@@ -209,7 +209,9 @@ for (const [name, state, action] of [
   await expect(menu.getByRole('link', { name: /Planning|Budget|Preuves|Historique|Décisions/ })).toHaveCount(0);
   await menu.getByRole('button', { name: 'Plus' }).click();
   const all = isMobile ? page.getByRole('dialog').getByRole('group', { name: 'Ce chantier' }) : menu;
-  await expect(all.getByRole('link')).toHaveCount(10);
+  // Le menu complet contient aussi le lien Paiements du suivi natif.
+  await expect(all.getByRole('link')).toHaveCount(11);
+  await expect(all.getByTestId('project-payments-link')).toHaveAttribute('href', `/app/native-execution/${id}?section=versements`);
   await shot(page, `5-menu-${name}`, false);
   await all.getByRole('link', { name: 'Budget' }).click();
   await expect(page).toHaveURL(/tab=budget/);
@@ -289,7 +291,8 @@ test('travaux engagés : le menu complet revient tout seul', async ({ page, isMo
   await page.goto(`/app/projects/${id}`);
   const menu = isMobile ? page.getByTestId('mobile-tab-bar') : page.getByRole('group', { name: 'Ce chantier' });
   await expect(menu.getByRole('link', { name: 'Planning' })).toBeVisible();
-  await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 10);
+  await expect(menu.getByRole('link')).toHaveCount(isMobile ? 4 : 11);
+  if (!isMobile) await expect(menu.getByTestId('project-payments-link')).toHaveAttribute('href', `/app/native-execution/${id}?section=versements`);
 });
 
 // #1088 — Exemple d'Ahmed : 30 000 de pose + 45 000 de matériaux + 2 000 de location = 77 000 TND, la caution et l'achat annulé à part.
